@@ -142,7 +142,7 @@ function MoarSettings({
       {option(
         'artist',
         'More by this artist',
-        "How popular a track is (Last.fm) and how you've rated it, together.",
+        'Track popularity (Last.fm) and your ratings, combined.',
         <>
           <span className="flex items-center gap-2 text-xs text-muted">
             <span>Deep cuts</span>
@@ -164,10 +164,10 @@ function MoarSettings({
       {option(
         'alike',
         'Something that sounds like this',
-        "From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the same few). It can be by the same artist.",
+        "From the sound analysis: one of the closest tracks, chosen at random (not always the closest, so the same few aren't added every time). Can be by the same artist.",
       )}
       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
-        <span>It remembers what it's added ({count} so far) and leaves those out for 30 days.</span>
+        <span>Tracks already added ({count} so far) are left out for 30 days.</span>
         {count > 0 && (
           <button
             type="button"

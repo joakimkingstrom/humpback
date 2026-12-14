@@ -14,12 +14,12 @@ export function UnsplashKeyCard() {
       query={useUnsplashKey(true)}
       save={useSetUnsplashKey()}
     >
-      Lets people search Unsplash’s photos for a playlist’s image (the playlist editor → Image → Unsplash). Make an app at{' '}
+      Lets people search Unsplash photos for a playlist image (playlist editor → Image → Unsplash). Create an app at{' '}
       <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer" className="text-accent underline">
         unsplash.com/oauth/applications
       </a>{' '}
-      and paste its <em>Access Key</em>. A new app is in demo mode, 50 searches an hour, which is plenty here. Each photo is credited to its
-      photographer in Humpback, as Unsplash asks.
+      and paste its <em>Access Key</em>. New apps are in demo mode, with 50 searches per hour, which is plenty. Each photo is credited to
+      its photographer in Humpback, as Unsplash requires.
     </ServiceKeyCard>
   )
 }

@@ -74,7 +74,8 @@ export function GigsPage() {
       {adding && <GigDialog onClose={() => setAdding(false)} />}
       {filters.unplaced && (
         <p className="text-sm text-muted">
-          These aren’t pinned at their venue on the map: only the town was found, or nothing was. Edit a gig to pick its place by hand.
+          These aren’t pinned to their venue on the map, because only the town was found, or nothing was. Edit a gig to choose its place
+          manually.
         </p>
       )}
       {gigs.isPending ? (
@@ -86,14 +87,14 @@ export function GigsPage() {
           <p className="text-sm text-muted">
             {filtered
               ? 'No gigs match.'
-              : 'No gigs yet. Add the ones you’ve been to, or star gigs under Upcoming: once they’ve happened, they’re offered here.'}
+              : 'No gigs yet. Add the ones you’ve been to, or star gigs under Upcoming. Once they’ve happened, they’re suggested here.'}
           </p>
         </Card>
       ) : (
         <GigList gigs={gigs.data.gigs} />
       )}
       <p className="text-xs text-muted">
-        Bring gigs in from setlist.fm, a CSV, or a calendar file, or take them with you, in{' '}
+        Import gigs from setlist.fm, a CSV, or a calendar file, or export them, in{' '}
         <Link to="/settings/you/data/gigs" className="underline hover:text-text">
           Settings → Import &amp; Export
         </Link>
@@ -244,8 +245,8 @@ function WhereMap({ focus }: { focus?: MapPoint[] | null }) {
       </Suspense>
       {waiting > 0 && (
         <p className="mt-2 text-xs text-muted">
-          {waiting} {waiting === 1 ? 'gig isn’t' : 'gigs aren’t'} on the map yet: places are looked up in the background (a venue a second),
-          or there isn’t one to look up.
+          {waiting} {waiting === 1 ? 'gig isn’t' : 'gigs aren’t'} on the map yet. Places are looked up in the background (one venue per
+          second), or there’s no venue to look up.
         </p>
       )}
     </Card>
@@ -403,7 +404,7 @@ function OtherGigs({
           Yes, all {count + 1} gigs
         </Button>
         <Button busy={busy === 'no'} disabled={busy !== null} onClick={() => onAnswer(false)}>
-          Just this one
+          Only this one
         </Button>
         <Button variant="ghost" disabled={busy !== null} onClick={onBack}>
           Back
@@ -420,7 +421,7 @@ function filledIn(found: SetlistLookup): string {
   return (
     `Filled in from setlist.fm: ${acts} ${acts === 1 ? 'artist' : 'artists'}` +
     (songs ? ` and ${songs} ${songs === 1 ? 'track' : 'tracks'} played` : '') +
-    '. Check it over, then save.'
+    '. Check the details, then save.'
   )
 }
 
@@ -451,7 +452,7 @@ function GigDialog({ gig, onClose }: { gig?: Gig; onClose: () => void }) {
       </Dialog>
     )
   return (
-    <Dialog title="Add a gig" subtitle="Find it on setlist.fm to fill in the night, the bill, and what was played." onClose={onClose}>
+    <Dialog title="Add a gig" subtitle="Find it on setlist.fm to fill in the date, the line-up, and the setlist." onClose={onClose}>
       <GigFinder onFound={setFound} onByHand={() => setByHand(true)} />
     </Dialog>
   )
@@ -533,7 +534,7 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
       {lookup.isError && <Notice tone="error">{errorMessage(lookup.error)}</Notice>}
       {results.data &&
         (results.data.items.length === 0 ? (
-          <p className="text-muted">Nothing found on setlist.fm. Try fewer words, or add it by hand.</p>
+          <p className="text-muted">Nothing found on setlist.fm. Try fewer words, or add it manually.</p>
         ) : (
           <div className={results.isPlaceholderData ? 'opacity-60' : ''}>
             <ul className="-mx-2 divide-y divide-border" aria-label="Setlists found">
@@ -580,7 +581,7 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
       <p className="border-t border-border pt-3 text-muted">
         Not on setlist.fm?{' '}
         <button type="button" className="text-accent hover:underline" onClick={onByHand}>
-          Add it by hand
+          Add it manually
         </button>
       </p>
     </div>
@@ -693,7 +694,7 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
         <p className="text-xs text-muted">
           {lookup.isPending
             ? 'Looking it up on setlist.fm…'
-            : (filled ?? 'Paste a setlist.fm link to fill in the rest: the date, the venue, everyone on the bill, and what they played.')}
+            : (filled ?? 'Paste a setlist.fm link to fill in the rest: the date, the venue, everyone on the bill, and their setlists.')}
         </p>
         {lookup.isError && <Notice tone="error">{errorMessage(lookup.error)}</Notice>}
       </div>
@@ -708,7 +709,7 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
         <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
       <label className="space-y-1 text-sm sm:col-span-2">
-        <span className="block font-medium">Artists (one a line, the headliner first)</span>
+        <span className="block font-medium">Artists (one per line, headliner first)</span>
         <textarea required rows={3} value={artists} onChange={(e) => setArtists(e.target.value)} className={field} />
       </label>
       <label className="space-y-1 text-sm">
@@ -760,9 +761,9 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
         />
       ) : asking === 'place' ? (
         <OtherGigs
-          text={`You’ve been to ${toPlace} other ${toPlace === 1 ? 'gig' : 'gigs'} at ${venueName(venue, city)}. Put ${
+          text={`You’ve been to ${toPlace} other ${toPlace === 1 ? 'gig' : 'gigs'} at ${venueName(venue, city)}. Move ${
             toPlace === 1 ? 'it' : 'them'
-          } at this place on the map too?`}
+          } to this place on the map too?`}
           count={toPlace}
           busy={save.isPending ? (save.variables?.gig.place_others ? 'yes' : 'no') : null}
           onAnswer={(yes) => submit(renameOthers, yes)}

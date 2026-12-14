@@ -69,7 +69,7 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
   const result = ask.data
   return (
     <>
-      <Tooltip content={adds ? 'Add it' : 'Request it'}>
+      <Tooltip content={adds ? 'Add' : 'Request'}>
         <Button variant="ghost" size="xs" onClick={() => setOpen(true)} aria-label={`${verb} ${item.title}`}>
           <RequestIcon add={adds} />
         </Button>
@@ -105,9 +105,9 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
             >
               <p className="text-muted">
                 {adds
-                  ? `It goes straight to Lidarr${left ? ` (you’ve added ${left})` : ''}. Beyond your limits, it becomes a request for an admin instead.`
+                  ? `Sent straight to Lidarr${left ? ` (you’ve added ${left})` : ''}. Beyond your limits, it becomes a request for an admin instead.`
                   : item.kind === 'artist'
-                    ? 'An admin decides, and which of their albums to get.'
+                    ? 'An admin decides whether to add them, and which albums to get.'
                     : 'An admin decides; you’ll get a notification either way.'}
               </p>
               {!adds && (

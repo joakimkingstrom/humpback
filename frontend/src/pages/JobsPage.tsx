@@ -118,12 +118,12 @@ export function JobsPage() {
   return (
     <div className="space-y-4">
       <Card
-        help="Jobs on the same music folder take turns (a scan, writing tags, renaming, finding duplicates), so one can wait for another; a waiting job says what for."
+        help="Jobs on the same music folder take turns (scans, writing tags, renaming, finding duplicates), so one can wait for another. A waiting job shows what it's waiting for."
         title="Active and queued"
         action={active.length > 0 ? <Badge>{formatCount(active.length)}</Badge> : undefined}
       >
         {active.length === 0 ? (
-          <p className="text-sm text-muted">Nothing's running or waiting.</p>
+          <p className="text-sm text-muted">Nothing running or waiting.</p>
         ) : (
           <ul className="-my-3 divide-y divide-border">
             {active.map((job) => (

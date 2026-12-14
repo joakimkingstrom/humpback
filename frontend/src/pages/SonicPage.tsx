@@ -49,7 +49,7 @@ import { useQueryClient } from '@tanstack/react-query'
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Library), so analysed files can’t be matched to the library’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
-  'newer-format': 'The analyser’s results file is from a newer humpback-sonic than this Humpback can read.',
+  'newer-format': 'The analyser’s results file is from a newer humpback-sonic than this version of Humpback can read.',
 }
 type Level = 'quick' | 'good' | 'thorough'
 const LEVELS: [Level, string][] = [
@@ -59,9 +59,10 @@ const LEVELS: [Level, string][] = [
 ]
 const LEVEL_TIPS: Record<Level, string> = {
   quick:
-    'Where each track starts and ends, how loud it is, and a first idea of what it sounds like, from its loudest half-minute. About a quarter of the time.',
-  good: 'The whole track, with every other ten seconds through the slower model. About four-fifths of the time.',
-  thorough: 'Everything, every ten seconds: what the sound curve and the instruments need.',
+    'Enables smooth fades by analysing the start and end of each track, and gets a first idea of what it sounds like from its loudest 30 seconds.\n\nTakes about a quarter of the time of the thorough option: two to three hours for a library of 20,000 tracks.',
+  good: 'Analyses each track in ten-second intervals, like the thorough option, but with a different model.\n\nAbout 20% quicker than thorough: eight to ten hours for a library of 20,000 tracks.',
+  thorough:
+    'Analyses each track in ten-second intervals. Needed for the improved sound curve, and takes a few seconds per track.\n\nAbout twelve hours for a library of 20,000 tracks, depending on the CPU.',
 }
 /** As many tracks at once as can be asked for here (a core and about a gigabyte each). */
 const MOST_JOBS = 16
@@ -83,7 +84,7 @@ export function AnalysisStart() {
         <p className="text-muted">
           {now.on
             ? 'It’s switched on: it starts with what you play most.'
-            : 'The analyser listens to every track, for the DJs, the radios and what sounds alike. It keeps the disks and the processor busy for a while, so it waits till you say.'}
+            : 'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. This can take a long time, so it waits for you to start it.'}
         </p>
         {!now.on && (
           <Button
@@ -124,20 +125,18 @@ export function Analyser() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-on" className="block font-medium">
-              <Help text="Off, the analyser reads nothing: it waits till it’s switched on, and what it has analysed stays. It reads every track in full, so it keeps the disks and the processor busy for days on a big library.">
-                Analysing
-              </Help>
+              <Help text="When this is off, radios, DJs, and smooth fades won’t work.">Analysing</Help>
             </span>
           </span>
           <Switch on={now.on === true} onChange={(on) => set({ on })} labelledBy="sonic-on" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span>
-            <span className="block font-medium">How much of each track it hears</span>
+            <span className="block font-medium">How much of each track is analysed</span>
             <span className="block text-muted">
               {now.level
                 ? 'Tracks already analysed at a lower level are done again.'
-                : 'Not chosen here yet: it goes by how it was started.'}
+                : 'Not chosen here yet: the analyser uses its start-up setting.'}
             </span>
           </span>
           <Segmented<Level | ''>
@@ -145,7 +144,7 @@ export function Analyser() {
             options={LEVELS}
             tips={LEVEL_TIPS}
             onChange={(level) => level && set({ level })}
-            label="How much of each track the analyser hears"
+            label="How much of each track is analysed"
           />
         </div>
         {timed && (
@@ -158,7 +157,7 @@ export function Analyser() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">
-              <Help text="Everything gets the quick level before anything gets a better one, so the whole library has starts, ends and a first idea of its sound early.">
+              <Help text="Do a quick pass first to get radios, DJs, and smooth fades up and running. Once it's done, Humpback can do a deeper second pass to improve the radios and DJs, and to let you turn on the improved sound curve.">
                 Quick first
               </Help>
             </span>
@@ -177,9 +176,9 @@ export function Analyser() {
           {counted.length > 0
             ? `Analysed so far: ${counted.map(([level, name]) => `${formatCount(levels[level])} ${name.toLowerCase()}`).join(' · ')}.`
             : 'Nothing analysed yet.'}{' '}
-          {(now.first ?? 0) > 0 && `The most played go first: ${formatCount(now.first ?? 0)} tracks are on its list. `}
+          {(now.first ?? 0) > 0 && `The most played go first: ${formatCount(now.first ?? 0)} tracks are on the list. `}
           {now.looked_at && `Counted ${formatRelative(now.looked_at)}. `}A change reaches the analyser within a minute or two: it finishes
-          the tracks in hand and starts again.
+          the current tracks and restarts.
         </p>
         {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
       </div>
@@ -204,7 +203,7 @@ export function AnalyserModels() {
   if (kinds.length === 0) return null
   return (
     <Card
-      help="Tracks here have numbers by more than one model (from a newer analyser, or from other servers). The app goes by one at a time; the others are kept, so you can change back."
+      help="Some tracks have numbers from more than one model (from a newer analyser, or from other servers). The app uses one at a time. The others are kept, so you can switch back."
       title="Models"
     >
       <div className="space-y-4 text-sm">
@@ -216,8 +215,8 @@ export function AnalyserModels() {
               </span>
               <span className="block text-muted">
                 {kind.going_by && kind.chosen && kind.going_by !== kind.chosen
-                  ? 'Changing: the numbers are being read again.'
-                  : `Going by ${kind.going_by ?? 'none yet'}.`}
+                  ? 'Switching: the numbers are being loaded again.'
+                  : `Using ${kind.going_by ?? 'none yet'}.`}
               </span>
             </span>
             <Select
@@ -244,15 +243,15 @@ const SETS: Record<string, string> = {
   clap: 'CLAP',
   effnet: 'EffNet, by track',
   all: 'All of them together',
-  words: 'Not taught: the words at its two ends',
-  network: 'Taught elsewhere: what listeners on humpback.network taught it',
+  words: 'Not taught: the words at each end',
+  network: 'Taught on the network: what listeners on humpback.network taught it',
 }
 /** The dials taught by rounds, in words. */
 type DialWords = { question: string; about: string; name: string; more: string; top: string; bottom: string }
 const DIALS: Record<'heavy' | 'energy', DialWords> = {
   heavy: {
     question: 'Which is heavier?',
-    about: 'Two tracks, both rock of some kind; say which is heavier.',
+    about: 'Two tracks, both some kind of rock. Choose the heavier one.',
     name: 'soft-to-heavy',
     more: 'Heavier',
     top: 'The heaviest in the whole library',
@@ -261,7 +260,7 @@ const DIALS: Record<'heavy' | 'energy', DialWords> = {
   energy: {
     question: 'Which is more energetic?',
     about:
-      'Two tracks of any kind; say which has more energy: faster, busier, more driven. A slow track can be heavy without being energetic.',
+      'Two tracks of any kind. Choose the one with more energy: faster, busier, more driven. A slow track can be heavy without being energetic.',
     name: 'calm-to-energetic',
     more: 'More energetic',
     top: 'The most energetic in the whole library',
@@ -272,7 +271,7 @@ const DIALS: Record<'heavy' | 'energy', DialWords> = {
 const PRESET_WORDS: Record<string, DialWords> = {
   bright: {
     question: 'Which is brighter?',
-    about: 'Two tracks of any kind; say which is brighter: lighter, airier, more open. The other is the darker one.',
+    about: 'Two tracks of any kind. Choose the brighter one: lighter, airier, more open.',
     name: 'dark-to-bright',
     more: 'Brighter',
     top: 'The brightest in the whole library',
@@ -280,7 +279,8 @@ const PRESET_WORDS: Record<string, DialWords> = {
   },
   electronic: {
     question: 'Which is more electronic?',
-    about: 'Two tracks of any kind; say which is more electronic: synths, drum machines, programmed sounds rather than played instruments.',
+    about:
+      'Two tracks of any kind. Choose the more electronic one: synths, drum machines, and programmed sounds rather than played instruments.',
     name: 'acoustic-to-electronic',
     more: 'More electronic',
     top: 'The most electronic in the whole library',
@@ -288,7 +288,7 @@ const PRESET_WORDS: Record<string, DialWords> = {
   },
   happy: {
     question: 'Which is happier?',
-    about: 'Two tracks of any kind; say which is happier by what it sounds like, whatever the words are about.',
+    about: 'Two tracks of any kind. Choose the happier-sounding one, whatever the lyrics are about.',
     name: 'sad-to-happy',
     more: 'Happier',
     top: 'The happiest in the whole library',
@@ -375,8 +375,8 @@ function StartOver({
             title: 'Start over?',
             body:
               question === undefined
-                ? 'All your “which sounds more like it?” answers are thrown away, for every set of numbers.'
-                : `All your “${question.toLowerCase()}” answers are thrown away, and the dial with them.`,
+                ? 'All your “which sounds more like it?” answers are deleted, for every set of numbers.'
+                : `All your “${question.toLowerCase()}” answers are deleted, along with the dial.`,
             yes: 'Throw them away',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
@@ -419,8 +419,8 @@ export function SonicPart({ part }: { part: SonicPartName }) {
             <Notice tone="warn">{PROBLEMS[found.problem] ?? found.problem}</Notice>
           ) : !found.available ? (
             <p className="text-sm text-muted">
-              No results yet. Start the analyser (<code>docker compose --profile sonic up -d</code>); the worker reads what it has found
-              every hour.
+              No results yet. Start the analyser (<code>docker compose --profile sonic up -d</code>). The worker imports its results every
+              hour.
             </p>
           ) : (
             <p className="text-sm">
@@ -429,7 +429,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
               </span>{' '}
               tracks analysed ({formatShare(found.matched, found.tracks)})
               <span className="text-muted">
-                {found.imported_at && ` · read ${formatRelative(found.imported_at)}`}
+                {found.imported_at && ` · imported ${formatRelative(found.imported_at)}`}
                 {found.unreadable > 0 && ` · ${formatCount(found.unreadable)} files couldn’t be read`}
               </span>
             </p>
@@ -437,8 +437,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
         </Card>
       </div>
     )
-  if (!found.available)
-    return <Notice>Nothing to go by yet: this fills in once the analyser has results (Sonic analysis → General).</Notice>
+  if (!found.available) return <Notice>Nothing to show yet. This fills in once the analyser has results (Sonic analysis → General).</Notice>
   if (part === 'training')
     return (
       <div className="space-y-4">
@@ -494,7 +493,7 @@ function Ends({
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted">Out of a few thousand tracks drawn at random, so the lists change each time.</p>
+      <p className="text-xs text-muted">From a few thousand tracks chosen at random, so the lists change each time.</p>
     </>
   )
 }
@@ -567,11 +566,11 @@ function Heavier({
     >
       <p className="mb-3 text-sm text-muted">
         {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
-        answers it wasn’t taught with. A few hundred answers should do.
+        answers it wasn’t taught with. A few hundred answers should be enough.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
-      {nothing && <p className="text-sm text-muted">Nothing to ask about yet: fewer than two tracks are analysed.</p>}
+      {nothing && <p className="text-sm text-muted">Nothing to ask about yet: fewer than two tracks have been analysed.</p>}
       {!round ? (
         !nothing && (
           <Button variant="primary" busy={next.isPending} onClick={deal}>
@@ -628,15 +627,15 @@ function Heavier({
             <p className="text-muted">
               A first guess, from{' '}
               {dial.guess_from === 'words'
-                ? 'the words at its two ends'
+                ? 'the words at each end'
                 : dial.guess_from === 'network'
-                  ? 'what listeners on other servers of humpback.network taught it'
-                  : 'the artists you gave it'}
+                  ? 'what listeners on other humpback.network servers taught it'
+                  : 'the artists you added'}
               {dial.placed > 0
                 ? `: ${formatCount(dial.placed)} tracks have their place on it.`
-                : ': the tracks get their places on it within the hour.'}{' '}
-              Nothing says how good it is until {formatCount(dial.needed)} answers name a track ({formatCount(dial.decided)} so far); from
-              then on it has to agree with 75% of them to stay in use.
+                : ': tracks are placed on it within the hour.'}{' '}
+              Nothing says how good it is until {formatCount(dial.needed)} answers name a track ({formatCount(dial.decided)} so far). After
+              that, it has to agree with 75% of them to stay in use.
             </p>
             <Ends libraryId={libraryId} words={words} dial={dial} />
           </>
@@ -660,8 +659,8 @@ function Heavier({
               </p>
               <p className="text-muted">
                 {dial.placed > 0
-                  ? `In use: ${formatCount(dial.placed)} tracks have their place on it, worked out again every hour.`
-                  : 'Not in use yet: the library’s tracks get their places on it within the hour, once it agrees with 75%.'}
+                  ? `In use: ${formatCount(dial.placed)} tracks are placed on it, updated every hour.`
+                  : 'Not in use yet. Once it agrees with 75%, the library’s tracks are placed on it within the hour.'}
               </p>
               <table className="w-full max-w-md text-left tabular-nums">
                 <thead className="text-xs text-muted">
@@ -765,7 +764,7 @@ function ownWords(dial: OwnDial): DialWords {
   const [low, high] = [dial.low.toLowerCase(), dial.high.toLowerCase()]
   return {
     question: `Which is more ${high}?`,
-    about: `Two tracks of any kind; say which is more ${high}, and less ${low}.`,
+    about: `Two tracks of any kind. Choose the more ${high} and less ${low} one.`,
     name: `${low}-to-${high}`,
     more: `More ${high}`,
     top: `The most ${high} in the whole library`,
@@ -794,12 +793,12 @@ function OwnDials({ libraryId }: { libraryId: number }) {
   return (
     <>
       <Card
-        help="Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly, as with the ones on Dial presets."
+        help="Create your own dial: name its two ends and, if you like, add a few artists that sound like each end. With artists at both ends it can guess straight away. Without, it makes a first guess from the two names within a couple of hours. Your answers then train it, as with the Dial presets."
         title="Dials of your own"
       >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (
-          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to make another.</p>
+          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to create another.</p>
         ) : (
           <form
             className="space-y-3"
@@ -848,7 +847,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
               ))}
             </div>
             <Button type="submit" variant="primary" busy={make.isPending} disabled={!ready}>
-              Make the dial
+              Create the dial
             </Button>
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
           </form>
@@ -872,8 +871,8 @@ function OwnDials({ libraryId }: { libraryId: number }) {
                 onClick={() =>
                   ask({
                     title: 'Delete this dial?',
-                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial goes, with every answer given for it and the tracks’ places on it.`,
-                    yes: 'Delete it',
+                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is deleted, with every answer given for it and every track’s place on it.`,
+                    yes: 'Delete',
                     danger: true,
                     then: () => drop.mutate(dial.slug),
                   })
@@ -913,14 +912,14 @@ function Instruments({ libraryId }: { libraryId: number }) {
   const tracks = useInstrumentTracks(libraryId, chosen)
   return (
     <Card
-      help="The analysis’s own guess at where each instrument plays, from words alone (nobody has told it what’s right yet). Listen to what it finds: each track plays from where it hears the instrument most clearly. It’s worked out every hour, once the analyser has fetched its words (a 500 MB download, once)."
+      help="The analysis’s own guess at where each instrument plays, from words alone (nobody has trained it yet). Listen to what it finds: each track plays from where the instrument is clearest. It’s updated every hour, once the analyser has downloaded its word model (500 MB, once)."
       title="Instruments list"
     >
       {found.isPending ? (
         <Spinner />
       ) : instruments.length === 0 || chosen === null ? (
         <p className="text-sm text-muted">
-          Nothing yet: the analyser hasn’t worked out the instruments’ words, or the worker hasn’t read them.
+          Nothing yet: the analyser hasn’t worked out the instruments’ words, or the worker hasn’t processed them.
         </p>
       ) : (
         <div className="space-y-3 text-sm">
@@ -933,7 +932,7 @@ function Instruments({ libraryId }: { libraryId: number }) {
           {tracks.isPending ? (
             <Spinner />
           ) : (tracks.data ?? []).length === 0 ? (
-            <p className="text-muted">It doesn’t hear this one in a fifth or more of any track.</p>
+            <p className="text-muted">Not detected in a fifth or more of any track.</p>
           ) : (
             <ul className="space-y-1">
               {(tracks.data ?? []).map((t) => {
@@ -948,7 +947,7 @@ function Instruments({ libraryId }: { libraryId: number }) {
                       onPlay={() => playFrom(libraryId, t.track, clearest * 10_000, CLIP_SECONDS)}
                     />
                     <span className="min-w-0 flex-[2] truncate">{name(t.track)}</span>
-                    <Along along={t.along} label={`Where it’s heard in ${name(t.track)}`} />
+                    <Along along={t.along} label={`Where it’s detected in ${name(t.track)}`} />
                     <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{percent(t.share)}</span>
                   </li>
                 )
@@ -971,7 +970,7 @@ function IsItThere({ libraryId }: { libraryId: number }) {
   if (chosen === null) return null
   return (
     <Card
-      help="Ten seconds of a track: do you hear the instrument in them? It asks about stretches it’s sure of, stretches it’s in two minds about, stretches where it hears another instrument, and stretches from anywhere, one from a track. Your answers say how often it’s right, and are kept to teach it with."
+      help="Ten seconds of a track: can you hear the instrument? You’re asked about parts the analysis is sure of, unsure of, parts where it hears another instrument, and random parts, one per track. Your answers show how often it’s right, and are kept to train it."
       title="Instruments tuning"
     >
       <div className="space-y-3 text-sm">
@@ -1033,7 +1032,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
     <>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
-      {nothing && <p className="text-muted">Nothing left to ask about: you’ve had a stretch of every analysed track.</p>}
+      {nothing && <p className="text-muted">Nothing left to ask about. You’ve heard a part of every analysed track.</p>}
       {!round ? (
         !nothing && (
           <Button variant="primary" busy={next.isPending} onClick={deal}>
@@ -1073,17 +1072,17 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
       )}
       {last && (
         <p className="text-muted" role="status">
-          Last one: you said {last.heard ? 'yes' : 'no'}, and the analysis had said {last.said ? 'yes' : 'no'}.
+          Last one: you said {last.heard ? 'yes' : 'no'}, and the analysis said {last.said ? 'yes' : 'no'}.
         </p>
       )}
       {tally && answered > 0 && (
         <div className="space-y-1 border-t border-border pt-3">
           <p>
-            Where it said yes, you heard it in {formatCount(tally.right_yes)} of {formatCount(tally.said_yes)}
+            Where the analysis said yes, you heard it in {formatCount(tally.right_yes)} of {formatCount(tally.said_yes)}
             {tally.said_yes > 0 && ` (${percent(tally.right_yes / tally.said_yes)})`}.
           </p>
           <p>
-            Where it said no, you heard it in {formatCount(tally.missed)} of {formatCount(tally.said_no)}
+            Where the analysis said no, you heard it in {formatCount(tally.missed)} of {formatCount(tally.said_no)}
             {tally.said_no > 0 && ` (${percent(tally.missed / tally.said_no)})`}.
           </p>
           <Button
@@ -1093,7 +1092,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
             onClick={() =>
               ask({
                 title: 'Start over?',
-                body: `All your answers about ${instrument} are thrown away.`,
+                body: `All your answers about ${instrument} are deleted.`,
                 yes: 'Throw them away',
                 danger: true,
                 then: () =>

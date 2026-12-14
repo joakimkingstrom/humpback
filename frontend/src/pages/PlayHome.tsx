@@ -96,11 +96,11 @@ const GIG_H = 100
 const TEXT_H = 48
 
 const WIDGETS: Record<string, Widget> = {
-  played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed libraryId={id} /> },
+  played: { name: 'Recently played', size: 'l', about: "Albums you've played recently", body: (id) => <RecentlyPlayed libraryId={id} /> },
   radios: {
     name: 'Your radios',
     size: 'l',
-    about: 'Your stations, and the radios for your library',
+    about: 'Your stations and library radios',
     body: (id) => <Radios libraryId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
@@ -195,7 +195,7 @@ const WIDGETS: Record<string, Widget> = {
     name: 'Number ones on this day',
     size: 'm',
     fills: true,
-    about: "The charts' number ones 10, 20, 30… years ago, linked to your library where they're in it",
+    about: 'Chart number ones from 10, 20, 30… years ago, linked to your library where you have them',
     body: (id) => <TodayNumberOnes libraryId={id} />,
     settings: () => <TodayCharts />,
   },
@@ -262,7 +262,7 @@ export function PlayHomePage() {
         <h1 className="font-display text-3xl font-bold tracking-tight">Home</h1>
         {editing ? (
           <div className="flex items-center gap-2">
-            <Tooltip content="Back to the standard widgets, at their standard sizes">
+            <Tooltip content="Restore the default widgets and sizes">
               <button
                 type="button"
                 onClick={() => setResetting(true)}
@@ -271,7 +271,7 @@ export function PlayHomePage() {
                 Reset
               </button>
             </Tooltip>
-            <Tooltip content="Put it back as it was (Esc)">
+            <Tooltip content="Undo changes (Esc)">
               <button type="button" onClick={cancel} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text">
                 Cancel
               </button>
@@ -281,10 +281,10 @@ export function PlayHomePage() {
             </Button>
           </div>
         ) : (
-          <Tooltip content="Change what's here">
+          <Tooltip content="Edit widgets">
             <button
               type="button"
-              aria-label="Change what's here"
+              aria-label="Edit widgets"
               onClick={() => {
                 const p = me.data?.preferences
                 before.current = {
@@ -318,9 +318,9 @@ export function PlayHomePage() {
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
       <WidgetList libraryId={libraryId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
       {resetting && (
-        <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
+        <Dialog title="Reset Home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
-            <p>Your widgets go back to the standard set, in the standard order and sizes.</p>
+            <p>Your widgets are restored to the default set, order and sizes.</p>
             <div className="flex gap-2">
               <Button
                 onClick={() => {
@@ -340,7 +340,7 @@ export function PlayHomePage() {
           </div>
         </Dialog>
       )}
-      {!editing && shown.length === 0 && <p className="text-sm text-muted">Nothing here: the pencil adds widgets.</p>}
+      {!editing && shown.length === 0 && <p className="text-sm text-muted">No widgets yet. Select the pencil icon to add some.</p>}
     </div>
   )
 }
@@ -547,7 +547,7 @@ function WidgetList({
           >
             <div className="relative mb-3 flex items-center gap-2">
               {editing && (
-                <Tooltip content="Drag to move (or the arrow keys)">
+                <Tooltip content="Drag to move (or use the arrow keys)">
                   <button
                     type="button"
                     aria-label={`Move ${w.name}`}
@@ -608,7 +608,7 @@ function WidgetList({
                   </button>
                 </Tooltip>
                 {/* Its size: drag the corner (or the arrow keys on it). */}
-                <Tooltip content="Drag to size it (or the arrow keys)" className="absolute bottom-1 right-1 z-[2]">
+                <Tooltip content="Drag to resize (or use the arrow keys)" className="absolute bottom-1 right-1 z-[2]">
                   <button
                     type="button"
                     aria-label={`Size ${w.name}: ${WIDTH_NAMES[box.w]}, ${box.h} ${box.h === 1 ? 'row' : 'rows'}`}
@@ -998,7 +998,7 @@ function ArtistLinks({ libraryId, order }: { libraryId: number; order: 'islands'
   })
   if (found.isPending) return <Spinner />
   const artists = found.data ?? []
-  if (!artists.length) return <Empty text="Nothing says which artists are similar yet." />
+  if (!artists.length) return <Empty text="No similar artist data yet." />
   return (
     <Strip>
       {artists.map((a) => (
@@ -1198,7 +1198,7 @@ function Radios({ libraryId }: { libraryId: number }) {
   const mine = useRadioStations(libraryId)
   if (mine.isPending) return <Spinner />
   const ours = mine.data ?? []
-  if (!ours.length) return <Empty text="No radios yet: make a station on Radios." />
+  if (!ours.length) return <Empty text="No radios yet. Create a station on the Radios page." />
   return (
     <Strip>
       {ours.map((st) => (
@@ -1244,7 +1244,7 @@ function Gigs({ libraryId }: { libraryId: number }) {
   if (!settings.data?.place_name)
     return (
       <p className="text-sm text-muted">
-        Set your place on{' '}
+        Set your location on{' '}
         <Link to="/gigs" className="text-accent hover:underline">
           Gigs
         </Link>{' '}

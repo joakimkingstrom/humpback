@@ -130,7 +130,7 @@ export function OfferedFonts() {
             onClick={() =>
               ask({
                 title: 'Restore the default fonts?',
-                body: 'The list goes back to the standard 44 fonts.',
+                body: 'The list is reset to the standard 44 fonts.',
                 yes: 'Restore defaults',
                 then: () => reset.mutate(),
               })
@@ -143,11 +143,11 @@ export function OfferedFonts() {
     >
       <div className="space-y-5 text-sm">
         <p className="text-muted">
-          The fonts the Artwork tab offers for text logos. More can be added from{' '}
+          The fonts offered for text logos on the Artwork tab. You can add more from{' '}
           <NavLink to="/settings/explore/fonts/google" className="text-accent underline">
             Google Fonts
           </NavLink>
-          ; each is downloaded the first time someone uses it.
+          . Each one is downloaded the first time it's used.
         </p>
         <PreviewWith value={sample} onChange={setSample} />
         {error && <Notice tone="error">{errorMessage(error)}</Notice>}
@@ -214,7 +214,7 @@ export function AddFonts() {
     <Card title="Add fonts">
       <div className="space-y-5 text-sm">
         <p className="text-muted">
-          Google Fonts, most used first. Added fonts join their group in the{' '}
+          Google Fonts, most popular first. Added fonts join their group in the{' '}
           <NavLink to="/settings/explore/fonts/installed" className="text-accent underline">
             offered list
           </NavLink>
@@ -278,7 +278,7 @@ function FontBrowser({
       </div>
       {added && (
         <p className="text-sm text-ok" role="status">
-          {added.name} added{added.group ? ` to ${added.group}` : ''}: it's now offered on the Artwork page.
+          {added.name} added{added.group ? ` to ${added.group}` : ''}. It's now available on the Artwork page.
         </p>
       )}
       {page.isPending ? (
@@ -286,7 +286,7 @@ function FontBrowser({
       ) : page.isError ? (
         <Notice tone="error">{errorMessage(page.error)}</Notice>
       ) : !page.data.available ? (
-        <Notice tone="warn">Google Fonts couldn't be reached. Try again in a while.</Notice>
+        <Notice tone="warn">Google Fonts couldn't be reached. Try again later.</Notice>
       ) : page.data.items.length === 0 ? (
         <p className="text-muted">No Google Fonts match “{query}”.</p>
       ) : (
@@ -355,9 +355,9 @@ export function FanartKeyCard() {
         ) : (
           <p className="text-sm">
             {key.data.source === 'settings'
-              ? 'A key is set on this page.'
+              ? 'A key is saved on this page.'
               : key.data.source === 'environment'
-                ? 'Using FANART_API_KEY from the environment. A key saved here takes precedence.'
+                ? 'Using FANART_API_KEY from the environment. A key saved here takes priority.'
                 : 'No key is set.'}
           </p>
         )}
@@ -429,14 +429,14 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       onSuccess: (data) => {
         setSaved(data)
         setForm(data)
-        setNotice(rescoring ? 'Saved. Popularity is being recalculated in the background; rankings update within a minute.' : 'Saved.')
+        setNotice(rescoring ? 'Saved. Popularity is recalculated in the background, and rankings update within a minute.' : 'Saved.')
       },
     })
   }
 
   const footer = (
     <>
-      <p className="text-xs text-muted">These settings apply to everyone using this instance.</p>
+      <p className="text-xs text-muted">These settings apply to everyone on this server.</p>
       {update.isError && <Notice tone="error">{errorMessage(update.error)}</Notice>}
       {notice && <Notice>{notice}</Notice>}
       <div className="flex gap-2">
@@ -461,7 +461,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       left={
         <>
           <Card
-            help="Only tracks have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding up their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from outranking artists with a handful of big hits. It’s used wherever things are put in order of popularity: sorting the library, an artist’s top tracks, what Rate offers first, playlists made by rules, MOAR!’s favourites and deep cuts, and Guess the intro."
+            help="Only tracks have their own popularity (their Last.fm listener counts). Albums and artists are scored by adding up their most popular tracks. Counting only the top few stops artists with huge discographies or many compilations from outranking artists with a handful of big hits. It’s used wherever things are sorted by popularity: the library, an artist’s top tracks, what Rate suggests first, rule-based playlists, MOAR!'s favourites and deep cuts, and Guess the intro."
             title="Popularity"
           >
             <div className="space-y-5">
@@ -543,7 +543,7 @@ export function AccentCard() {
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
     <Card
-      help="Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark colours are adjusted a little so they stay readable in both themes."
+      help="Used for buttons, links, stars, and charts. It's saved to your account, so it's on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
       title="Accent colour"
     >
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
@@ -566,7 +566,7 @@ export function AccentCard() {
         ))}
       </div>
       <div className="mt-4 flex items-center gap-3 text-sm">
-        <span>{isPreset ? 'Or pick your own' : 'Your colour'}</span>
+        <span>{isPreset ? 'Or choose your own' : 'Your colour'}</span>
         <ColorPicker label="Custom accent colour" value={current} onChange={set} />
       </div>
       {save.isError && (
@@ -605,8 +605,8 @@ export function PhoneCard() {
           />
         </div>
         <p className="text-muted">
-          For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Humpback from its
-          icon.
+          For the full-screen app: in Safari, tap Share → Add to Home Screen (in Chrome: ⋮ → Add to Home screen), then open Humpback from
+          its icon.
         </p>
       </div>
     </Card>
@@ -621,7 +621,7 @@ export function PlexSyncCard({ libraryId }: { libraryId: number }) {
   if (!summary.data) return null
   return (
     <Card
-      help="Make your files' tags match Plex across the whole library, before the folder is read into Humpback's own. Only tags that differ are changed, and the whole run can be undone."
+      help="Make your files' tags match Plex across the whole library, before the folder is scanned into Humpback. Only tags that differ are changed, and you can undo the whole run."
       title="Plex's metadata"
       action={
         ready && (

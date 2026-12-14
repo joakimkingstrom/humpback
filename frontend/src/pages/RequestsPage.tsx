@@ -180,7 +180,7 @@ function Decide({ request }: { request: MusicRequest }) {
           >
             <label className="block space-y-1">
               <span className="block font-medium">
-                Why <span className="font-normal text-muted">(they’ll see it)</span>
+                Reason <span className="font-normal text-muted">(shown to the person who requested it)</span>
               </span>
               <textarea
                 value={reason}
@@ -212,7 +212,7 @@ export function RequestsPage() {
   if (me.isError) return <Notice tone="error">{errorMessage(me.error)}</Notice>
   const m = me.data
   const permission = m.permission.permission
-  if (permission === 'none') return <Notice>You can’t request music here. Ask an admin if you’d like to.</Notice>
+  if (permission === 'none') return <Notice>You don’t have permission to request music. Ask an admin for access.</Notice>
   const left = limitsText(m)
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -221,11 +221,11 @@ export function RequestsPage() {
           <div className="space-y-3">
             <p className="text-sm text-muted">
               {admin
-                ? 'Albums you choose go straight to Lidarr; artists wait for an approval, so you choose which of their albums to get.'
+                ? "Albums you choose are sent straight to Lidarr. Artists need an admin's approval first, so you can choose which of their albums to download."
                 : permission === 'add'
-                  ? `Albums you choose go straight to Lidarr${left ? `: you’ve added ${left}` : ''}. Artists, and anything beyond your limits, are requests for an admin.`
-                  : 'Find an album or an artist and request it. An admin decides, and you’ll get a notification either way.'}
-              {!m.lidarr && ' Lidarr isn’t connected here, so admins add what’s requested by hand.'}
+                  ? `Albums you choose are sent straight to Lidarr${left ? `: you’ve added ${left}` : ''}. Artists, and anything beyond your limits, need an admin's approval.`
+                  : 'Search for an album or artist to request it. You’ll get a notification when an admin approves or declines it.'}
+              {!m.lidarr && ' Lidarr isn’t connected, so admins add requested music manually.'}
             </p>
             <Search />
           </div>
@@ -244,7 +244,7 @@ export function RequestsPage() {
                       busy={cancel.isPending && cancel.variables === r.id}
                       onClick={() => cancel.mutate(r.id)}
                     >
-                      Take back
+                      Cancel request
                     </Button>
                   )}
                 </RequestRow>
@@ -261,7 +261,7 @@ export function RequestsPage() {
             ) : waiting.isError ? (
               <Notice tone="error">{errorMessage(waiting.error)}</Notice>
             ) : waiting.data.length === 0 ? (
-              <p className="text-sm text-muted">Nothing is waiting.</p>
+              <p className="text-sm text-muted">No requests waiting.</p>
             ) : (
               <ul className="-my-3 divide-y divide-border" aria-label="Waiting">
                 {waiting.data.map((r) => (

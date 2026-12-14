@@ -24,7 +24,7 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Similar artists, styles, and moods"
-      help={`Which artists are like an artist, and the styles and moods of artists and albums, have no source to look them up at. Servers say what they have, and a name is used here only when servers on ${formatCount(now.needed)} unrelated networks, each with standing here, say it. How popular a track is goes the same way: a number is used when they say about the same, and it’s the middle one. Only artists, albums and tracks that have none of their own are filled in.`}
+      help={`Similar artists, and the styles and moods of artists and albums, can't be looked up anywhere. Servers share what they have, and a name is only used here when trusted servers on ${formatCount(now.needed)} unrelated networks agree. Track popularity works the same way: when they report similar numbers, the median is used. Only artists, albums, and tracks without their own are filled in.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -32,20 +32,20 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
           {any
             ? `Filled in from what servers agree on: similar artists for ${formatCount(filled.similar ?? 0)}, styles for ${formatCount(filled.styles ?? 0)}, moods for ${formatCount(filled.moods ?? 0)}, popularity for ${formatCount(popular)} ${popular === 1 ? 'track' : 'tracks'}.`
             : 'Nothing has been filled in from what servers agree on yet.'}{' '}
-          {now.said > 0 && `Other servers have said something about ${formatCount(now.said)} of this library’s artists and albums.`}
+          {now.said > 0 && `Other servers have shared data on ${formatCount(now.said)} of this library’s artists and albums.`}
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Take what other servers say"
-          help="Asked a bucket at a time, so nothing in the question says what this library holds. What Plex or a person put on an artist or album is never changed."
+          label="Request what other servers share"
+          help="Requested in batches, so the request reveals nothing about what this library holds. What Plex or a person set on an artist or album is never changed."
           on={now.take}
           onChange={(on) => set.mutate({ take: on })}
           disabled={set.isPending}
         />
         <SwitchRow
-          label="Say what this server has"
-          help="The similar artists, styles and moods of artists and albums here, and how popular its tracks are, by their MusicBrainz IDs: what came with the library, never what was filled in from other servers."
-          note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to give`}
+          label="Share what this server has"
+          help="The similar artists, styles, and moods of artists and albums here, and the popularity of tracks, by MusicBrainz ID: only what came with the library, never what was filled in from other servers."
+          note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to share`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
           disabled={set.isPending}

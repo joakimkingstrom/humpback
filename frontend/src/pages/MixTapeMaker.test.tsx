@@ -146,7 +146,7 @@ const open = (kind: string, at = `/play/mixtape/12?kind=${kind}`) =>
     </QueryClientProvider>,
   )
 
-const onIt = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).length
+const onIt = () => screen.getAllByRole('button', { name: /^Remove / }).length
 
 it('puts on as many as fit, side A first; a CD holds less', async () => {
   open('tape')
@@ -157,12 +157,12 @@ it('puts on as many as fit, side A first; a CD holds less', async () => {
   // A CD: what doesn't fit comes off the end.
   fireEvent.click(screen.getByRole('button', { name: 'A CD' }))
   expect(onIt()).toBe(7)
-  expect(screen.getByText('Took 1 off the end to fit 74 minutes')).toBeTruthy()
+  expect(screen.getByText('Removed 1 tracks from the end to fit 74 minutes')).toBeTruthy()
   // Room for one more only once one's off.
-  fireEvent.click(screen.getByRole('button', { name: 'Put it on' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(screen.getByText(/That won’t fit/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Take Song 1 off' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Put it on' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Song 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(onIt()).toBe(7)
 })
 
@@ -170,15 +170,15 @@ it('puts a track on side B while side A has room, and numbers each side from 1',
   open('tape')
   expect(await screen.findByRole('heading', { name: 'Record a mix tape' })).toBeTruthy()
   // 8 tracks of 10 minutes: 4 a side. One off side A, then one onto side B (A keeps its room).
-  fireEvent.click(screen.getByRole('button', { name: 'Take Song 1 off' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Song 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Side B' }))
-  fireEvent.change(screen.getByLabelText('Find a track to put on'), { target: { value: 'Glory' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Put Glory Box on' }))
+  fireEvent.change(screen.getByLabelText('Find a track to add'), { target: { value: 'Glory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Glory Box' }))
   const sideB = screen.getByText('Side B', { selector: 'li' })
-  const row = screen.getByRole('button', { name: 'Take Glory Box off' }).closest('li')!
+  const row = screen.getByRole('button', { name: 'Remove Glory Box' }).closest('li')!
   expect(sideB.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(row.textContent).toMatch(/^5/) // (side B's fifth)
-  expect(screen.getByRole('button', { name: 'Take Song 2 off' }).closest('li')!.textContent).toMatch(/^1/) // (side A's first)
+  expect(screen.getByRole('button', { name: 'Remove Song 2' }).closest('li')!.textContent).toMatch(/^1/) // (side A's first)
   expect(screen.getByText(/15:00 left on side A, 0:00 on side B/)).toBeTruthy()
 })
 
@@ -186,10 +186,10 @@ it('makes the link with its songs and its look', async () => {
   open('tape')
   fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'For the drive. x Sam' } })
   fireEvent.click(screen.getByRole('radio', { name: 'Marker' }))
-  fireEvent.click(within(screen.getByRole('radiogroup', { name: 'The cassette’s colour' })).getByRole('radio', { name: 'Red' }))
+  fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Cassette colour' })).getByRole('radio', { name: 'Red' }))
   fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0]) // (beside the preview, and at the foot on narrow windows)
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Create link' }))
   await screen.findByLabelText('The link')
   expect(made).toHaveLength(1)
   expect(made[0]).toMatchObject({
@@ -204,19 +204,19 @@ it('makes the link with its songs and its look', async () => {
 it('records one from scratch: tracks found anywhere, then kept to come back to', async () => {
   open('tape', '/play/mixtape/new?kind=tape')
   expect(await screen.findByRole('heading', { name: /mix tape/ })).toBeTruthy()
-  expect(screen.queryAllByRole('button', { name: /^Take .* off$/ })).toHaveLength(0)
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Find a track to put on' }), { target: { value: 'glory' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Put Glory Box on' }))
-  expect(screen.getByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
+  expect(screen.queryAllByRole('button', { name: /^Remove / })).toHaveLength(0)
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Find a track to add' }), { target: { value: 'glory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Glory Box' }))
+  expect(screen.getByRole('button', { name: 'Remove Glory Box' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'To William' } })
   fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
-  expect(await screen.findByText(/^Saved: it’s in Mixes → Share/)).toBeTruthy()
+  expect(await screen.findByText(/^Saved to Mixes → Share/)).toBeTruthy()
   expect(kept[0]).toMatchObject({ kind: 'tape', songs: [900], playlist_id: null, look: { title: 'To William' } })
 })
 
 it('opens a kept one as it was left', async () => {
   open('cd', '/play/mixtape/saved/31')
-  expect(await screen.findByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Remove Glory Box' })).toBeTruthy()
   expect(screen.getByLabelText('Title')).toHaveValue('To William')
   expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0)
 })
@@ -225,8 +225,8 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   open('cd')
   // Moved down one (the arrow keys on its handle; dragging does the same).
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Song 1' }), { key: 'ArrowDown' })
-  const order = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).map((b) => b.getAttribute('aria-label'))
-  expect(order().slice(0, 2)).toEqual(['Take Song 2 off', 'Take Song 1 off'])
+  const order = () => screen.getAllByRole('button', { name: /^Remove / }).map((b) => b.getAttribute('aria-label'))
+  expect(order().slice(0, 2)).toEqual(['Remove Song 2', 'Remove Song 1'])
   // A paper of its own (one of the colour picker's swatches).
   fireEvent.click(screen.getByRole('button', { name: /^Your own paper/ }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('button', { name: '#d4d4d4' }))
@@ -238,7 +238,7 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   )
   fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0])
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Create link' }))
   await screen.findByLabelText('The link')
   expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#d4d4d4', cover: 'half' } })
 })
@@ -246,7 +246,7 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
 it('offers the handwriting fonts added in Settings too', async () => {
   open('tape')
   fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'x Sam' } })
-  const hands = screen.getByRole('radiogroup', { name: 'Its handwriting' })
+  const hands = screen.getByRole('radiogroup', { name: 'Handwriting' })
   // The app's six, then the Handwriting fonts offered (Indie Flower is one of the six already).
   const pacifico = await within(hands).findByRole('radio', { name: 'Pacifico' })
   expect(within(hands).getAllByRole('radio')).toHaveLength(7)
@@ -254,7 +254,7 @@ it('offers the handwriting fonts added in Settings too', async () => {
   fireEvent.click(pacifico)
   fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0])
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Create link' }))
   await screen.findByLabelText('The link')
   expect(made[0]).toMatchObject({ look: { hand: 'font:Pacifico' } })
 })

@@ -31,7 +31,7 @@ export function ScrobbledMissing({ libraryId, rows = 10, folded = true }: { libr
   return (
     <div className="space-y-3">
       {artists.length === 0 ? (
-        <p className="text-sm text-muted">Everyone you&rsquo;ve listened to is in your library.</p>
+        <p className="text-sm text-muted">Every artist you&rsquo;ve listened to is in your library.</p>
       ) : (
         <ol className="space-y-1" aria-label="Scrobbled, not in your library">
           {artists.map((a, i) => (
@@ -158,7 +158,7 @@ function LinkDialog({ libraryId, artist, onClose }: { libraryId: number; artist:
   return (
     <Dialog
       title={`Link ${artist.name}`}
-      subtitle="Which of your library's artists are they? Their listens will count as that artist's."
+      subtitle="Which of your library's artists are they? Their scrobbles will count as that artist's."
       onClose={onClose}
       panelClassName="w-full max-w-md"
     >

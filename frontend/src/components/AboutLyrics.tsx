@@ -277,8 +277,8 @@ export function LyricsView({ libraryId, item, player }: { libraryId: number; ite
     if (now < 0 || !el || !scroller) return
     scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
   }, [now])
-  if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
-  if (!lines.length) return <p className="text-muted">No lyrics for this track.</p>
+  if (lyrics.isPending) return <p className="text-muted">Searching for lyrics…</p>
+  if (!lines.length) return <p className="text-muted">No lyrics found.</p>
   return (
     <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
       {lines.map((line, i) => (

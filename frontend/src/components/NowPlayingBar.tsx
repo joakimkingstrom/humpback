@@ -626,7 +626,7 @@ function HistoryButton() {
       label={on ? 'Plays are recorded' : 'Plays aren’t recorded'}
       tip={
         on
-          ? 'Plays go into your history (and scrobbles): click to stop that while trying things'
+          ? 'Plays are added to your history and sent to your scrobble services. Click to listen in incognito mode.'
           : 'Not recorded: nothing played here goes into your history or scrobbles. Click to record again'
       }
       pressed={!on}
@@ -701,7 +701,7 @@ function Controls({ player }: { player: PlayerState }) {
       </IconButton>
       <IconButton
         label="Repeat"
-        tip={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : repeatTip}
+        tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
         pressed={player.repeat !== 'off'}
         disabled={radioLike(player)}
         onClick={cycleRepeat}

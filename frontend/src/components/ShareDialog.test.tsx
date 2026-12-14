@@ -61,7 +61,7 @@ it('makes a link at an https address, lasting as long as chosen', async () => {
   expect(await screen.findByText('music.example.org · EXTRA_ORIGINS')).toBeTruthy()
   // (http addresses aren't offered.)
   expect(screen.queryByText(/192\.168/)).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Make the link' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
   const link = (await screen.findByLabelText('The link')) as HTMLInputElement
   expect(link.value).toBe('https://music.example.org/s/tok-123')
   expect(made).toEqual([{ kind: 'album', item_key: 200, expiry: '7' }])

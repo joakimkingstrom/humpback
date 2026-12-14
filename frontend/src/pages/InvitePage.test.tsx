@@ -68,8 +68,8 @@ describe('InvitePage', () => {
     await waitFor(() => expect(requests.some((r) => new URL(r.url).pathname === '/api/auth/invite/xyz/password')).toBe(true))
 
     cleanup()
-    page('/invite/old', () => json({ detail: 'This link has been used or has run out' }, 404))
-    expect(await screen.findByText(/has been used or has run out/)).toBeInTheDocument()
+    page('/invite/old', () => json({ detail: 'This link has been used or has expired' }, 404))
+    expect(await screen.findByText(/has been used or has expired/)).toBeInTheDocument()
   })
 })
 

@@ -20,7 +20,7 @@ export function FontsCard() {
   const set = (family: string | null) => save.mutate({ fonts: { heading: null, display: null, text: null, ...fonts, [role]: family } })
   return (
     <Card
-      help="Your own fonts for Humpback, saved to your account so they follow you to other devices. They come from this server, not from anyone else’s."
+      help="Your own fonts for Humpback, saved to your account so they’re on all your devices. They’re served from this server, not from anyone else’s."
       title="Fonts"
     >
       <div className="space-y-4 text-sm">
@@ -39,14 +39,14 @@ export function FontsCard() {
         </div>
         <FontPicker value={chosen ?? ''} onChange={set} />
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        <div className="space-y-1 border-t border-border pt-4" aria-label="What it looks like">
+        <div className="space-y-1 border-t border-border pt-4" aria-label="Preview">
           <h2 className="text-xl">A heading like this one</h2>
           <p className="font-display text-2xl font-bold tabular-nums">Paramore · 1,234 plays</p>
-          <p className="text-muted">And the text everything else is written in, like this line.</p>
+          <p className="text-muted">And the font for all other text, like this line.</p>
         </div>
         {me.data?.is_admin && (
           <p className="text-xs text-muted">
-            Which fonts are offered is an admin&rsquo;s choice:{' '}
+            Admins choose which fonts are available:{' '}
             <Link to="/settings/explore/fonts/installed" className="text-accent underline">
               Text logo fonts
             </Link>

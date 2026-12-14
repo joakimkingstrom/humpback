@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { helpOf } from '../test/help'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OpenNetworkCard } from './OpenNetworkCard'
@@ -107,44 +107,42 @@ afterEach(() => {
 
 it('is off until it’s turned on, and says what taking part makes known', async () => {
   const calls = serve({ on: false, can: true })
-  const part = await screen.findByRole('switch', { name: 'Take part in humpback.network' })
+  const part = await screen.findByRole('switch', { name: 'Join humpback.network' })
   expect(part).toHaveAttribute('aria-checked', 'false')
-  expect(await helpOf('Take part in humpback.network')).toMatch(/makes this server’s address and name known/)
-  expect(screen.queryByText('A server that takes part')).not.toBeInTheDocument()
+  expect(await helpOf('Join humpback.network')).toMatch(/No personal data is ever shared/)
+  expect(screen.queryByText('A server on the network')).not.toBeInTheDocument()
   fireEvent.click(part)
   await waitFor(() => expect(part).toHaveAttribute('aria-checked', 'true'))
   expect(calls.find((c) => c.call === 'PUT /api/federation/open')?.body).toEqual({ on: true })
   expect(screen.getByText(/No servers known yet/)).toBeInTheDocument()
 
   // A way in: a server's address. What's wrong with one is said.
-  fireEvent.change(screen.getByLabelText('A server that takes part'), { target: { value: 'http://other.example' } })
+  fireEvent.change(screen.getByLabelText('A server on the network'), { target: { value: 'http://other.example' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(await screen.findByText(/has an https:\/\/ address/)).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('A server that takes part'), { target: { value: 'https://other.example' } })
+  fireEvent.change(screen.getByLabelText('A server on the network'), { target: { value: 'https://other.example' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(await screen.findByText('Other')).toBeInTheDocument()
-  expect(screen.getByText(/3 servers known, 1 of them asked in turn/)).toBeInTheDocument()
+  expect(screen.getByText(/3 servers known, 1 of them contacted in turn/)).toBeInTheDocument()
   expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
-  expect(screen.getByText(/40 answers agreed on by three servers with standing, 12 of them established/)).toBeInTheDocument()
+  expect(screen.getByText(/40 answers agreed on by 3 servers with standing, 12 of them established/)).toBeInTheDocument()
   // The day's budget for these servers.
   expect(screen.getByText(/3 so far today/)).toBeInTheDocument()
-  expect(screen.getByLabelText('Megabytes a day given to humpback.network')).toBeInTheDocument()
+  expect(screen.getByLabelText('Megabytes per day for humpback.network')).toBeInTheDocument()
   // How each one's answers have checked out, and one that was stopped for them.
-  expect(
-    screen.getByText('12 of its answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)'),
-  ).toBeInTheDocument()
-  expect(screen.getByText('3 of its 9 answers checked against the source didn’t match')).toBeInTheDocument()
+  expect(screen.getByText('12 answers checked against the source: none wrong · 2 slightly off (a spelling, an accent)')).toBeInTheDocument()
+  expect(screen.getByText('3 of 9 answers checked against the source didn’t match')).toBeInTheDocument()
   // How the other sees this server, as it said when last met.
   expect(screen.getByText(/^It gives this server standing \(said /)).toBeInTheDocument()
   // Each with its status: how far this server trusts it.
   expect(screen.getByText('Being checked')).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
-  expect(screen.getByText(/weren’t what the source says\. Nothing more is asked of it/)).toBeInTheDocument()
+  expect(screen.getByText(/weren’t what the source says\. No more requests are sent/)).toBeInTheDocument()
   expect(screen.getByText(/1,234 so far today/)).toBeInTheDocument()
 
   // Blocked, asked about first, and unblocked.
   fireEvent.click(screen.getByRole('button', { name: 'Block Other' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Block it' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Block' }))
   expect(await screen.findByText('Blocked')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Unblock Other' }))
   await waitFor(() => expect(screen.queryByText('Blocked')).not.toBeInTheDocument())
@@ -170,24 +168,24 @@ it('has the network’s logo beside it in Get started, a link to its site', asyn
 
 it('can’t be turned on without an https address of the server’s own', async () => {
   serve({ on: false, can: false })
-  expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
-  expect(screen.getByText(/needs an https address for it/)).toBeInTheDocument()
+  expect(await screen.findByRole('switch', { name: 'Join humpback.network' })).toBeDisabled()
+  expect(screen.getByText(/needs an https address/)).toBeInTheDocument()
 })
 
 it('is reached through the buoy by its network key alone, if the admin likes', async () => {
   const calls = serve({ on: false, can: true, through_buoy: true })
-  const part = await screen.findByRole('switch', { name: 'Take part in humpback.network' })
-  expect(await helpOf('Take part in humpback.network')).toMatch(/network key alone: never its address or name/)
+  const part = await screen.findByRole('switch', { name: 'Join humpback.network' })
+  expect(await helpOf('Join humpback.network')).toMatch(/either paired directly or through buoys/)
   expect(await helpOf('Reached through the buoy')).toMatch(/\(buoy\.humpback\.network\)/)
   fireEvent.click(part)
   // Its buoy address, for giving to another server's admin.
   expect(await screen.findByText(`buoy://buoy.humpback.network/${'c'.repeat(32)}`)).toBeInTheDocument()
   // A buoy address given is looked up at the echo container's next round.
-  fireEvent.change(screen.getByLabelText('A server that takes part'), {
+  fireEvent.change(screen.getByLabelText('A server on the network'), {
     target: { value: `buoy://buoy.humpback.network/${'d'.repeat(32)}` },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  expect(await screen.findByText(/Looked up through the buoy at the next round: buoy:\/\//)).toBeInTheDocument()
+  expect(await screen.findByText(/Looked up through the buoy in the next round: buoy:\/\//)).toBeInTheDocument()
   // Reached at its address instead.
   fireEvent.click(screen.getByRole('switch', { name: 'Reached through the buoy' }))
   await waitFor(() => expect(screen.queryByText(/This server’s buoy address/)).not.toBeInTheDocument())
@@ -196,6 +194,6 @@ it('is reached through the buoy by its network key alone, if the admin likes', a
 
 it('says what taking part through the buoy needs', async () => {
   serve({ on: false, can: false, through_buoy: true })
-  expect(await screen.findByRole('switch', { name: 'Take part in humpback.network' })).toBeDisabled()
+  expect(await screen.findByRole('switch', { name: 'Join humpback.network' })).toBeDisabled()
   expect(screen.getByText(/needs a buoy to connect to \(BUOY_URL\)/)).toBeInTheDocument()
 })

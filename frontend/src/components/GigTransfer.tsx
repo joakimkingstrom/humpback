@@ -38,13 +38,13 @@ export function GigImportCard() {
         <FilePicker
           accept=".csv,text/csv"
           label="A CSV file"
-          hint="With a header row: date and artist at least (venue, city, country, support, festival, notes are read too)."
+          hint="With a header row containing at least date and artist (venue, city, country, support, festival, and notes are imported too)."
           onFile={(file) => importer.mutate({ file, kind: 'csv' })}
         />
         <FilePicker
           accept=".ics,text/calendar"
           label="A calendar file (.ics)"
-          hint="Its past events, e.g. from Songkick or your own calendar."
+          hint="Its past events, for example from Songkick or your own calendar."
           onFile={(file) => importer.mutate({ file, kind: 'ical' })}
         />
         {result && (
@@ -71,7 +71,7 @@ export function GigImportCard() {
 export function GigExportCard() {
   return (
     <Card
-      help="No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere, import one of these files there."
+      help="No gig-tracking service lets apps add gigs for you (setlist.fm is read-only), so to move your gigs elsewhere, import one of these files there."
       title="Export gigs"
     >
       <div className="space-y-3 text-sm">

@@ -396,7 +396,7 @@ function KaraokeButton({ libraryId, item }: { libraryId: number; item: QueueItem
           {choice(
             'sing',
             'Sing along',
-            'Full screen, the lyrics scrolling, the line being sung lighting up.',
+            'Full screen, with scrolling lyrics and the current line lit up.',
             'M4 6h10M4 11h14M4 16h8M18 14v6M18 20a2 2 0 1 1-2-2',
           )}
           {!can && (

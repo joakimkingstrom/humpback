@@ -81,7 +81,7 @@ describe('More scrobble services', () => {
       expect(await screen.findByRole('link', { name: 'Connect again' })).toHaveAttribute('href', '/api/scrobblers/lastfm/connect')
       fireEvent.click(screen.getByRole('button', { name: /^Add a scrobble service/ }))
       fireEvent.click(screen.getByRole('option', { name: 'Last.fm' }))
-      expect(await screen.findByText(/an admin needs to add a Last.fm API key and its shared secret/)).toBeInTheDocument()
+      expect(await screen.findByText(/An admin needs to add a Last.fm API key and shared secret/)).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Connect Last.fm' })).not.toBeInTheDocument()
     } finally {
       targets.pop()

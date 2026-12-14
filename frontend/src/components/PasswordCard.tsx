@@ -45,7 +45,7 @@ export function PasswordCard() {
           hint={PASSWORD_HINT}
         />
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        {save.isSuccess && <Notice>Saved. Where else you were signed in, you’ve been signed out.</Notice>}
+        {save.isSuccess && <Notice>Saved. You’ve been signed out everywhere else.</Notice>}
         <Button type="submit" variant="primary" busy={save.isPending} disabled={next.length < MIN_PASSWORD || (has && !current)}>
           {has ? 'Change password' : 'Set password'}
         </Button>

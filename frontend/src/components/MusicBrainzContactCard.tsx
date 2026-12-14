@@ -25,8 +25,8 @@ export function MusicBrainzContactCard() {
     <Card title="MusicBrainz contact">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Humpback asks it nothing until there's one: covers,
-          new releases, band members and identifying files wait for it. An email address or a web page; it's sent only to MusicBrainz, with
+          Required. MusicBrainz asks every app for a way to contact whoever runs it, so Humpback makes no requests until one is set. Covers,
+          new releases, band members, and identifying files all wait for it. An email address or a web page, sent only to MusicBrainz with
           each request.
         </p>
         {current.isPending ? (
@@ -41,14 +41,14 @@ export function MusicBrainzContactCard() {
               </>
             ) : current.data.source === 'environment' ? (
               <>
-                Using MUSICBRAINZ_CONTACT from the environment: <span className="font-medium">{current.data.contact}</span>. One saved here
-                takes precedence.
+                Using MUSICBRAINZ_CONTACT from the environment: <span className="font-medium">{current.data.contact}</span>. A contact saved
+                here takes priority.
               </>
             ) : null}
           </p>
         )}
         {current.data && !current.data.source && (
-          <Notice tone="warn">No contact is set: nothing is asked of MusicBrainz until there is one.</Notice>
+          <Notice tone="warn">No contact is set, so no requests are made to MusicBrainz until there is one.</Notice>
         )}
         <form
           className="flex flex-wrap items-end gap-2"
@@ -64,7 +64,7 @@ export function MusicBrainzContactCard() {
           }}
         >
           <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium">{current.data?.contact ? 'Change it' : 'Email address or web page'}</span>
+            <span className="mb-1 block text-sm font-medium">{current.data?.contact ? 'Change' : 'Email address or web page'}</span>
             <input
               type="text"
               value={value}

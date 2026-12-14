@@ -27,13 +27,9 @@ const OPTIONS: ['before' | 'after', string, string][] = [
   [
     'before',
     'Before a gig',
-    "For gigs you've starred, from a month before: the tracks the artists have been playing lately (their recent setlists), refreshed weekly until the gig.",
+    "For gigs you've starred, from a month before: the tracks the artists have been playing recently (from their latest setlists), updated weekly until the gig.",
   ],
-  [
-    'after',
-    'After a gig',
-    'For gigs you went to (Gigs → Been to), in the two weeks after: what was played, once the setlist is on setlist.fm.',
-  ],
+  ['after', 'After a gig', "For gigs you've been to (Gigs → Been to), in the two weeks after: the setlist, once it's on setlist.fm."],
 ]
 
 /** Playlists made for gigs (from setlist.fm's setlists), if you want them. */
@@ -53,12 +49,12 @@ export function GigPlaylistsCard() {
 
   return (
     <Card
-      help="Playlists made from setlists on setlist.fm, with the tracks your library has, in the order they're played."
+      help="Playlists created from setlist.fm setlists, with the tracks in your library, in the order they were played."
       title="Gig playlists"
     >
       <div className="space-y-3 text-sm">
         {made.data && !made.data.setlistfm && (
-          <Notice tone="warn">These need setlist.fm: an admin can add its key on Settings → Services → Gigs.</Notice>
+          <Notice tone="warn">These need setlist.fm. An admin can add its key in Settings → Services → Gigs.</Notice>
         )}
         <fieldset className="space-y-2">
           <legend className="sr-only">Gig playlists</legend>
@@ -106,7 +102,7 @@ export function GigPlaylistsCard() {
                     options={UNITS}
                     onChange={(delete_unit) => set({ delete_unit })}
                   />
-                  <span>after the gig. They aren't made again.</span>
+                  <span>after the gig. They aren't created again.</span>
                 </div>
               ) : (
                 <span className="block text-xs text-muted">Kept until you delete them.</span>
@@ -115,7 +111,7 @@ export function GigPlaylistsCard() {
           </div>
         </fieldset>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        {check.isSuccess && <p className="text-xs text-muted">Looking for gigs now: playlists show up in a minute or two.</p>}
+        {check.isSuccess && <p className="text-xs text-muted">Looking for gigs now. Playlists appear in a minute or two.</p>}
         {made.isPending ? <Spinner small /> : items.length > 0 ? <GigPlaylistList items={items} /> : null}
       </div>
     </Card>
@@ -165,7 +161,7 @@ function GigPlaylistList({ items }: { items: GigPlaylistItem[] }) {
             >
               <path d="m9 6 6 6-6 6" />
             </svg>
-            Deleted or not made ({gone.length})
+            Deleted or not created ({gone.length})
           </button>
           {open && (
             <ul className="space-y-1.5">

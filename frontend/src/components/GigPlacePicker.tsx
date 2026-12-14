@@ -35,17 +35,17 @@ export function GigPlacePicker({
   const moved =
     gig !== undefined && ((gig.venue ?? '') !== venue.trim() || (gig.city ?? '') !== city.trim() || (gig.country ?? '') !== country.trim())
   const status = choice.picked
-    ? `Picked: ${choice.picked.name}${choice.picked.address ? `, ${choice.picked.address}` : ''}.`
+    ? `Chosen: ${choice.picked.name}${choice.picked.address ? `, ${choice.picked.address}` : ''}.`
     : choice.findAgain
       ? 'Looked up again from the venue and town when you save.'
       : gig && moved
         ? 'Looked up again from the new venue and town when you save.'
         : gig?.place_precision === 'manual'
-          ? 'Picked by you.'
+          ? 'Chosen by you.'
           : gig?.place_precision === 'venue'
-            ? 'Found on the map from the venue.'
+            ? 'Found on the map by the venue.'
             : gig?.place_precision === 'city'
-              ? `The venue wasn’t found, so it’s shown at ${gig.city ?? 'the town'}.`
+              ? `The venue wasn’t found, so the gig is shown at ${gig.city ?? 'the town'}.`
               : gig && gig.latitude == null && (gig.venue || gig.city)
                 ? 'Not found on the map yet.'
                 : 'Looked up from the venue and town when you save.'
@@ -64,7 +64,7 @@ export function GigPlacePicker({
         <p className={gig?.place_precision === 'city' && !choice.picked ? 'text-warn' : 'text-muted'}>{status}</p>
         {!open && (
           <button type="button" className="text-accent hover:underline" onClick={begin}>
-            {choice.picked || gig?.place_precision === 'manual' ? 'Pick another place' : 'Pick it yourself'}
+            {choice.picked || gig?.place_precision === 'manual' ? 'Choose another place' : 'Choose it yourself'}
           </button>
         )}
         {choice.picked && (
@@ -137,7 +137,7 @@ export function GigPlacePicker({
             </ul>
           )}
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted">From OpenStreetMap. Your other gigs at this venue get the same place.</p>
+            <p className="text-xs text-muted">From OpenStreetMap. Your other gigs at this venue use the same place.</p>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>

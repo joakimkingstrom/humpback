@@ -31,7 +31,7 @@ export function SharePage() {
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-bg p-6 text-center text-text">
         <Wordmark />
         <h1 className="font-display text-xl font-bold">This link doesn't work any more</h1>
-        <p className="max-w-sm text-sm text-muted">It may have been revoked, or run out. Ask whoever sent it for a new one.</p>
+        <p className="max-w-sm text-sm text-muted">It may have been revoked or expired. Ask whoever sent it for a new one.</p>
       </div>
     )
   const mix = share.data

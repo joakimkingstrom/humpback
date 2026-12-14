@@ -115,7 +115,7 @@ export function GigRow({
               type="button"
               onClick={() => setUndoTicket(true)}
               className="ml-2 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-medium text-ok hover:bg-ok/25"
-              title="Change it"
+              title="Change"
             >
               🎟 Got a ticket
             </button>
@@ -198,7 +198,7 @@ export function GigRow({
           </Tooltip>
         )}
         {show.can_share && !show.hidden && (
-          <Tooltip content={shared ? 'Shared with other servers: stop sharing it' : 'Share this gig with other servers'}>
+          <Tooltip content={shared ? 'Shared with other servers: stop sharing' : 'Share this gig with other servers'}>
             <button
               type="button"
               aria-pressed={shared}
@@ -229,10 +229,8 @@ export function GigRow({
                 onClick={() =>
                   ask({
                     title: `Remove ${title}?`,
-                    body: shared
-                      ? 'It’s yours: it goes from here, and from other servers as they next hear from this one.'
-                      : 'It’s yours: it goes from here.',
-                    yes: 'Remove it',
+                    body: shared ? 'It’s yours: removed here, and from other servers when they next sync.' : 'It’s yours: removed here.',
+                    yes: 'Remove',
                     danger: true,
                     then: () => remove.mutate(show.id),
                   })
@@ -251,14 +249,14 @@ export function GigRow({
             content={
               show.playlist_id
                 ? "Rebuild the playlist of what they've been playing lately"
-                : "Make a playlist of what they've been playing lately"
+                : "Create a playlist of what they've been playing lately"
             }
           >
             <button
               type="button"
               onClick={() => playlist.mutate(show.id)}
               disabled={playlist.isPending}
-              aria-label={show.playlist_id ? 'Rebuild the playlist for this gig' : 'Make a playlist for this gig'}
+              aria-label={show.playlist_id ? 'Rebuild the playlist for this gig' : 'Create a playlist for this gig'}
               className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:animate-pulse"
             >
               <PlaylistIcon />
@@ -402,7 +400,7 @@ function StarButton({ starred, onClick }: { starred: boolean; onClick: () => voi
       type="button"
       aria-pressed={starred}
       aria-label={starred ? 'Starred' : 'Star'}
-      title={starred ? 'Starred: kept and in your calendar' : 'Star: keep it and put it in your calendar'}
+      title={starred ? 'Starred: kept and in your calendar' : 'Star: keep it and add it to your calendar'}
       onClick={onClick}
       className={`rounded-lg px-2 py-1 text-lg leading-none ${starred ? 'text-accent' : 'text-muted hover:text-text'}`}
     >

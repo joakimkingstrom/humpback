@@ -86,9 +86,9 @@ export function MapPage() {
             <p className="mt-3 text-xs text-muted">
               {data.total === 0
                 ? 'No listens in this period.'
-                : `${formatCount(data.located)} of ${formatCount(data.total)} listens in this period have a place. `}
-              Only plays seen live while they played have one (imported scrobbles don't); plays at home count where your server is. Click a
-              country to zoom in.{' '}
+                : `${formatCount(data.located)} of ${formatCount(data.total)} plays in this period have a location. `}
+              Only plays recorded live have a location (imported scrobbles don't). Plays at home count where your server is. Click a country
+              to zoom in.{' '}
               <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline hover:text-text">
                 {data.attribution}
               </a>

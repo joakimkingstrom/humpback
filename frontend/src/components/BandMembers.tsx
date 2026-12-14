@@ -53,7 +53,7 @@ function MemberRow({ libraryId, member, onOpen }: { libraryId: number; member: M
         </span>
       </button>
       {member.item_key && (
-        <Tooltip content="Their own page in your library">
+        <Tooltip content="Their page in your library">
           <Link
             to={`/library/artists/${member.item_key}`}
             aria-label={`${member.name} in your library`}
@@ -86,7 +86,7 @@ function MemberDialog({ member, onClose }: { member: Member; onClose: () => void
       <div className="space-y-4 text-sm">
         <div className="flex items-start gap-4">
           <Photo member={member} className="size-28 shrink-0" />
-          <p className="leading-relaxed">{member.bio ?? 'Wikipedia has no article about them in English.'}</p>
+          <p className="leading-relaxed">{member.bio ?? 'No English Wikipedia article.'}</p>
         </div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {member.page_url && (
@@ -125,7 +125,7 @@ export function BandMembers({ libraryId, artistKey }: { libraryId: number; artis
     return (
       <Card title="Band members">
         <p className="flex items-center gap-2 text-sm text-muted" role="status">
-          <Spinner small /> Looking them up on MusicBrainz…
+          <Spinner small /> Looking up band members on MusicBrainz…
         </p>
       </Card>
     )

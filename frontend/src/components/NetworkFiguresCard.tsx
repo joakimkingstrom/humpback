@@ -38,8 +38,8 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
       title={on ? 'The network, as seen from here' : 'This server and its paired servers'}
       help={
         on
-          ? 'Added up by this server from what servers with standing here, and the paired servers it takes figures from, say of themselves. Nobody counts for everyone, so another server may show somewhat different figures.'
-          : 'Added up by this server from its own counts and those of the paired servers it takes figures from. Each server adds up its own, so a paired server may show somewhat different figures.'
+          ? "Added up on this server from what trusted servers, and the paired servers you request figures from, report about themselves. There's no central count, so another server may show slightly different figures."
+          : 'Added up on this server from its own counts and those of the paired servers you request figures from. Each server adds up its own, so a paired server may show slightly different figures.'
       }
       className={className}
     >
@@ -61,7 +61,7 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
         </div>
         {now.waiting > 0 && (
           <p className="text-muted">
-            {`${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server has' : 'servers have'} said what they hold, and ${now.waiting === 1 ? 'isn’t' : 'aren’t'} counted until ${now.waiting === 1 ? 'it has' : 'they have'} earned standing here (weeks of answers that checked out), or three servers with standing here vouch for ${now.waiting === 1 ? 'it' : 'them'}.`}
+            {`${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server has' : 'servers have'} reported their figures, and ${now.waiting === 1 ? 'isn’t' : 'aren’t'} counted until ${now.waiting === 1 ? 'it has' : 'they have'} earned trust here (weeks of answers that checked out), or three trusted servers vouch for ${now.waiting === 1 ? 'it' : 'them'}.`}
           </p>
         )}
         <p className="text-muted">
@@ -73,18 +73,18 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
             <p className="font-medium">This server’s part</p>
             <p className="text-muted">
               {`${formatCount(mine.tracks ?? 0)} tracks, ${formatCount(mine.answers ?? 0)} answers looked up. `}
-              {`${formatCount(mine.taken ?? 0)} answers taken from other servers and ${formatCount(mine.checked ?? 0)} checked`}
+              {`${formatCount(mine.taken ?? 0)} answers requested from other servers and ${formatCount(mine.checked ?? 0)} checked`}
               {(mine.mismatches ?? 0) > 0 ? `, ${formatCount(mine.mismatches ?? 0)} of them wrong` : ''}
-              {`. ${formatCount(mine.with_standing ?? 0)} ${mine.with_standing === 1 ? 'server has' : 'servers have'} standing here`}
+              {`. ${formatCount(mine.with_standing ?? 0)} ${mine.with_standing === 1 ? 'server is' : 'servers are'} trusted here`}
               {(mine.stopped ?? 0) > 0 ? `, ${formatCount(mine.stopped ?? 0)} stopped` : ''}
-              {`. ${formatCount(mine.given_mb ?? 0)} MB given today.`}
+              {`. ${formatCount(mine.given_mb ?? 0)} MB shared today.`}
             </p>
           </div>
         )}
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Be counted"
-          help={`${on ? 'Servers that meet this one, and the paired servers it gives figures to,' : 'The paired servers this one gives figures to'} are given its counts and three sketches: numbers that let different tracks, albums and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses or what the library holds.`}
+          label="Add this server’s stats to humpback.network"
+          help={`${on ? 'Servers that meet this one, and the paired servers it gives figures to,' : 'The paired servers this one gives figures to'} are sent its counts and three sketches: numbers that let tracks, albums, and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses, or what the library holds.`}
           on={now.counted}
           onChange={(on) => set.mutate(on)}
           disabled={set.isPending}

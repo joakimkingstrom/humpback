@@ -73,7 +73,7 @@ it('shows genres and release decades by year, and how old the music was', async 
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Genre202420252026', 'Rock50%25%0%', 'Trip Hop50%75%100%'])
-  expect(await helpOf('Your genres over the years')).toMatch(/Based on 80% of your listens: the rest/)
+  expect(await helpOf('Your genres over the years')).toMatch(/Based on 80% of your plays: the rest/)
   expect(screen.getByText(/In 2026, half of what you played came out in/).textContent).toBe(
     'In 2026, half of what you played came out in 2016 or earlier (10 years before).',
   )
@@ -94,5 +94,5 @@ it('shows genres and release decades by year, and how old the music was', async 
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Style202420252026', 'Art Rock100%60%20%'])
-  expect(await helpOf('Your styles over the years')).toMatch(/Your 1 most played styles\. Each listen counts towards its artist's styles/)
+  expect(await helpOf('Your styles over the years')).toMatch(/Your 1 most played styles\. Each play counts towards its artist's styles/)
 })

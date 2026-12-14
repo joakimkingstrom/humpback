@@ -82,7 +82,7 @@ function SourceMissing() {
   const me = useMe()
   return (
     <Notice tone="warn">
-      Upcoming gigs need a JamBase or Ticketmaster API key (or a calendar link of yours).{' '}
+      Upcoming gigs need a JamBase or Ticketmaster API key, or a calendar link of your own.{' '}
       {me.data?.is_admin ? (
         <>
           Add one in{' '}
@@ -106,14 +106,14 @@ function Summary({ settings, onEdit }: { settings: LiveSettings; onEdit: () => v
       <div className="space-y-3 text-sm">
         <p>
           Within <strong>{settings.radius_km} km</strong> of <strong>{settings.place_name}</strong>, for your top {settings.top_percent}% of{' '}
-          {describePeriod(settings.period_months)} ({settings.followed_artists} of {settings.listened_artists} artists you've played).
+          {describePeriod(settings.period_months)} ({settings.followed_artists} of {settings.listened_artists} artists you've played)
         </p>
         <p className="text-muted" aria-live="polite">
           {busy
             ? 'Looking up gigs…'
             : settings.refreshed_at
-              ? `Updated ${formatRelative(settings.refreshed_at)}. Gigs are looked up about once a day.`
-              : 'Not looked up yet.'}
+              ? `Updated ${formatRelative(settings.refreshed_at)}. Gigs are updated about once a day.`
+              : 'Not updated yet.'}
         </p>
         {settings.refresh_status === 'failed' && settings.refresh_error && <Notice tone="warn">{settings.refresh_error}</Notice>}
         {settings.datathistle_error && <Notice tone="warn">Data Thistle: {settings.datathistle_error}</Notice>}
@@ -168,7 +168,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
 
   const useMyLocation = () => {
     if (!navigator.geolocation) {
-      setLocateError("This browser can't share its location.")
+      setLocateError("This browser can't share your location.")
       return
     }
     setLocating(true)
@@ -183,14 +183,14 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
       },
       () => {
         setLocating(false)
-        setLocateError("Your location isn't available; search for a place instead.")
+        setLocateError("Your location isn't available. Search for a place instead.")
       },
       { timeout: 15000, maximumAge: 600000 },
     )
   }
 
   return (
-    <Card help="Only the place is stored, and it's used just to look up gigs (about once a day)." title="Where are you?">
+    <Card help="Only the place is stored, and it's only used to find gigs (about once a day)." title="Where are you?">
       <div className="space-y-4">
         {!settings.source_ready && <SourceMissing />}
         <div className="space-y-2">
@@ -200,7 +200,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                 <span className="font-medium">{place.name}</span>
               </span>
               <button type="button" className="text-xs text-accent underline" onClick={() => setPlace(null)}>
-                Change place
+                Change location
               </button>
             </div>
           ) : (
@@ -241,7 +241,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
 
         <div className="space-y-1">
           <span id={distanceId} className="block text-sm">
-            How far you'd go
+            Distance
           </span>
           <Select
             labelledBy={distanceId}
@@ -298,7 +298,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
           <p className="text-xs text-muted">
             {listened === 0
               ? periodMode === 'all'
-                ? "You haven't played any artists yet; gigs are found for the artists you play."
+                ? "You haven't played any artists yet. Gigs are found for the artists you play."
                 : `You haven't played any artists in ${describePeriod(periodMonths)}.`
               : `Your ${following} most played of the ${listened} artists you've played in ${describePeriod(periodMonths)}.${
                   following > 150
@@ -341,15 +341,15 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
               busy={forget.isPending}
               onClick={() =>
                 ask({
-                  title: 'Forget your place?',
-                  body: 'Your place, the gigs found near it, and your starred gigs all go.',
-                  yes: 'Forget my place',
+                  title: 'Forget your location?',
+                  body: 'Your location, the gigs found near it, and your starred gigs are all removed.',
+                  yes: 'Forget my location',
                   danger: true,
                   then: () => forget.mutate(undefined, { onSuccess: onDone }),
                 })
               }
             >
-              Forget my place
+              Forget my location
             </Button>
           )}
           {asking}
@@ -473,14 +473,14 @@ function Shows({ settings }: { settings: LiveSettings }) {
           <Card>
             <p className="text-sm text-muted">
               {range === 'starred'
-                ? 'No starred gigs yet: star a gig to keep it and put it in your calendar.'
+                ? 'No starred gigs yet. Star a gig to keep it and add it to your calendar.'
                 : range === 'tickets'
-                  ? 'No gigs with tickets yet: choose “I’ve got a ticket” on a gig once you have one.'
+                  ? 'No gigs with tickets yet. Choose “I’ve got a ticket” on a gig once you have one.'
                   : range === 'new'
-                    ? 'Nothing new this past week: gigs appear here for a week after they’re first found.'
+                    ? 'Nothing new this past week. New gigs are shown here for a week after they’re found.'
                     : artist || venue || range !== 'all'
                       ? 'No gigs match these filters.'
-                      : `No upcoming gigs within ${settings.radius_km} km by your top ${settings.followed_artists} artists. A larger distance or more artists may find some.`}
+                      : `No upcoming gigs within ${settings.radius_km} km by your top ${settings.followed_artists} artists. Try a larger distance or more artists.`}
             </p>
           </Card>
         ) : null
@@ -576,7 +576,7 @@ function CalendarCard() {
   const made = status.data?.created_at
   return (
     <Card
-      help="Star gigs (☆) to keep them and add them to a calendar you subscribe to once in Apple Calendar, Google Calendar, or Outlook. It stays up to date by itself."
+      help="Star gigs (☆) to keep them and add them to a calendar. Subscribe once in Apple Calendar, Google Calendar, or Outlook, and it stays up to date automatically."
       title="Your calendar"
     >
       <div className="space-y-3 text-sm">
@@ -608,22 +608,27 @@ function CalendarCard() {
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </div>
-            <Notice tone="warn">Subscribe or copy it now: it's only shown this once.</Notice>
+            <Notice tone="warn">Subscribe or copy it now. It's only shown once.</Notice>
             <p className="text-xs text-muted">
-              Anyone with this address can see your starred shows. Google Calendar: Other calendars → From URL.
+              Anyone with this address can see your starred gigs. In Google Calendar: Other calendars → From URL.
             </p>
           </div>
         ) : status.data?.exists ? (
           <div className="space-y-2">
             <p>
-              You have a calendar address{made ? `, made ${new Date(made).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}.
-              It's only shown when it's made: if you've lost it, make a new one.
+              You have a calendar address{made ? `, created ${new Date(made).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}.
+              It's only shown when it's created. If you've lost it, create a new one.
             </p>
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
             <Button
               busy={make.isPending}
               onClick={() =>
-                ask({ title: 'Make a new address?', body: 'The old one stops working.', yes: 'New address', then: () => make.mutate() })
+                ask({
+                  title: 'Create a new address?',
+                  body: 'The old address stops working.',
+                  yes: 'New address',
+                  then: () => make.mutate(),
+                })
               }
             >
               New address
@@ -634,7 +639,7 @@ function CalendarCard() {
           <div className="space-y-2">
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
             <Button busy={make.isPending} onClick={() => make.mutate()}>
-              Make calendar address
+              Create calendar address
             </Button>
           </div>
         )}
@@ -652,7 +657,7 @@ function FeedsCard() {
   const valid = /^(https?|webcal):\/\/\S+$/i.test(url.trim())
   return (
     <Card
-      help="Add a calendar link to list its gigs here too, such as your Songkick calendar (its export link, for the artists you track or your plans). It's read along with the other sources."
+      help="Add a calendar link to list its gigs here too, such as your Songkick calendar's export link. It's checked along with the other sources."
       title="Calendar links"
     >
       <div className="space-y-3 text-sm">
@@ -671,8 +676,8 @@ function FeedsCard() {
                       {f.error
                         ? f.error
                         : f.fetched_at
-                          ? `${f.show_count ?? 0} upcoming · read ${formatRelative(f.fetched_at)}`
-                          : 'Not read yet'}
+                          ? `${f.show_count ?? 0} upcoming · updated ${formatRelative(f.fetched_at)}`
+                          : 'Not updated yet'}
                     </p>
                   </div>
                   <Button

@@ -80,7 +80,7 @@ describe('MapPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(await screen.findByText(/9 of 12 listens in this period have a place/)).toBeInTheDocument()
+    expect(await screen.findByText(/9 of 12 plays in this period have a location/)).toBeInTheDocument()
     expect((await screen.findByRole('link', { name: /Radiohead/ })).getAttribute('href')).toBe('/library/artists/100')
     expect(await screen.findByText('Radiohead')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /United Kingdom/ }))

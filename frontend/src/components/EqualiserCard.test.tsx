@@ -61,8 +61,8 @@ it("says so where the browser can't (Safari)", () => {
 
 it('says whose it is where the output is known', async () => {
   render(<EqualiserCard />)
-  expect(await helpOf('Equaliser', 1)).toMatch(/kept in this browser/)
+  expect(await helpOf('Equaliser', 1)).toMatch(/saved in this browser/)
   act(() => setOutput('AirPods Pro'))
   expect(screen.getByText('AirPods Pro')).toBeInTheDocument()
-  expect(await helpOf('Equaliser', 1)).toMatch(/Each output keeps its own/)
+  expect(await helpOf('Equaliser', 1)).toMatch(/Each output has its own settings/)
 })

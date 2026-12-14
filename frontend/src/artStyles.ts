@@ -32,6 +32,6 @@ export function useSettled<T>(value: T, ms = 350): T {
 
 /** "2 rows, letters 132 px of 1000", or the warning for a name too long to read. */
 export function fitText(preview: { fits: boolean; rows: number; font_px: number; shown: string }): string {
-  if (!preview.fits) return `Too long to read: the image would say “${preview.shown}”.`
+  if (!preview.fits) return `Too long to fit: the image would show “${preview.shown}”.`
   return `${preview.rows === 1 ? 'One row' : `${preview.rows} rows`}, letters ${preview.font_px} px tall of 1000`
 }

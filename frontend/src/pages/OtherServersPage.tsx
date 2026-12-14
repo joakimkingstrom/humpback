@@ -58,7 +58,7 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
         >
           <label className="min-w-0 flex-1">
             <span className="mb-1 block font-medium">
-              <Help text="This server’s display name on the humpback.network.">Display name</Help>
+              <Help text="This server’s display name on humpback.network. Don’t use the server’s URL or IP address.">Display name</Help>
             </span>
             <input value={shown} onChange={(e) => setTyped(e.target.value)} maxLength={120} className={`w-full ${fieldClass}`} />
           </label>
@@ -83,19 +83,19 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
             onClick={() =>
               ask({
                 title: 'Change this server’s key?',
-                body: 'For when the key may have got out. Paired servers are told, signed with the old key; one that can’t be reached now follows the change when it next checks.',
-                yes: 'Change the key',
+                body: 'Use this if the key may have leaked. Paired servers are told, signed with the old key. Servers that can’t be reached now pick up the change next time they check.',
+                yes: 'Rotate key',
                 then: () => change.mutate(),
               })
             }
           >
-            Change the key
+            Rotate key
           </Button>
         </div>
         {!reachable && (
           <Notice tone="warn">
-            This address isn’t https. A link made here only works for a server that can reach this address as it is (on the same network or
-            tailnet). You can always use another server’s link instead: that needs only their address to be reachable.
+            This address isn’t https. A link created here only works for a server that can reach this address as it is (on the same network
+            or tailnet). You can always use another server’s link instead, which only needs their address to be reachable.
           </Notice>
         )}
         {change.data && (
@@ -120,8 +120,8 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
   const [link, setLink] = useState('')
   return (
     <Card
-      help="Two Humpback servers know each other once their admins have paired them: one makes a link, the other uses it. A link works once, for a week. Send it however you like; nobody else can do anything with it but pair with this server."
-      title="Pair with another humpback"
+      help="Two Humpback servers are paired when their admins connect them: one creates a link, the other uses it. A link works once, for a week. Send it however you like: nobody else can do anything with it except pair with this server."
+      title="Pair with another Humpback"
       className="lg:col-span-2"
     >
       <div className="space-y-4 text-sm">
@@ -148,7 +148,7 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
         </form>
         {make.data?.link && (
           <div className="space-y-2 rounded-lg border border-border bg-surface-2/60 p-3">
-            <p className="text-muted">Shown only now: copy it and send it to the other server’s admin.</p>
+            <p className="text-muted">Only shown now. Copy it and send it to the other server’s admin.</p>
             <ToCopy label="Link" value={make.data.link} />
           </div>
         )}
@@ -158,10 +158,10 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
               <li key={i.id} className="flex flex-wrap items-center gap-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{i.note || 'A link'}</span>
-                  <span className="block text-xs text-muted">Not used yet · works until {new Date(i.expires_at).toLocaleDateString()}</span>
+                  <span className="block text-xs text-muted">Not used yet · valid until {new Date(i.expires_at).toLocaleDateString()}</span>
                 </span>
                 <Button variant="ghost" busy={remove.isPending && remove.variables === i.id} onClick={() => remove.mutate(i.id)}>
-                  Take back
+                  Revoke
                 </Button>
               </li>
             ))}
@@ -238,7 +238,7 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
                 onClick={() =>
                   ask({
                     title: `Stop sharing with ${p.person}?`,
-                    body: 'Your music leaves their library at once, and what they’re playing from here stops.',
+                    body: 'Your music is removed from their library immediately, and anything they’re playing from here stops.',
                     yes: 'Stop sharing',
                     then: () => stop.mutate({ id: peer.id, grant: p.id }),
                   })
@@ -276,7 +276,7 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
           </div>
         ) : (
           <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-muted">Their name at {peer.name} (what they sign in with there)</span>
+            <span className="mb-1 block text-muted">Their name at {peer.name} (their username on that server)</span>
             <input
               value={person}
               onChange={(e) => setPerson(e.target.value)}
@@ -336,10 +336,10 @@ const EXCHANGED: Record<
     /** How much it has on offer, in words. */
     amount: (n: number) => string
     take: (name: string) => string
-    takeHelp: string
+    takeHelp: (name: string) => string
     give: string
     giveHelp: string
-    held: (n: number) => string
+    held: (n: number, name: string) => string
     checked: string
     out: (name: string, n: number) => { title: string; body: string }
   }
@@ -347,111 +347,111 @@ const EXCHANGED: Record<
   analysis: {
     row: 'Analysed tracks',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'recording' : 'recordings'}`,
-    take: (name) => `Take ${name}’s analysis`,
-    takeHelp:
-      'For recordings your library has that nothing has analysed yet: sounds like, radios, the dials and levelling work before your own analyser gets there, or with none at all. The other server learns which recordings those are. Your own analyser’s results take its place as it gets to the tracks, and what it gave is checked against them: when too much isn’t right, it’s all taken out.',
-    give: 'Give it your analysis',
+    take: (name) => `Request ${name}’s analysis`,
+    takeHelp: (name) =>
+      `For recordings in your library that haven’t been analysed yet, so sounds like, radios, the dials, and levelling work before your own analyser gets there, or without one. ${name} learns which recordings they are. Your own analyser’s results replace them as it processes each track, and are checked against them. If too many don’t match, everything shared is removed.`,
+    give: 'Share your analysis',
     giveHelp:
-      'It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here.',
-    held: (n) => `${tracks(n)} ${n === 1 ? 'goes' : 'go'} by its analysis`,
+      'Shares what your analyser worked out about recordings both servers have: measurements, styles, and the numbers used to compare tracks. Never the music, and only what was analysed here.',
+    held: (n, name) => `${tracks(n)} ${n === 1 ? 'uses' : 'use'} ${name}’s analysis`,
     checked: 'checked against yours',
     out: (name, n) => ({
-      title: `Stop taking ${name}’s analysis?`,
-      body: `${tracks(n)} ${n === 1 ? 'has' : 'have'} no analysis again until your own analyser, or another server, gets to ${n === 1 ? 'it' : 'them'}.`,
+      title: `Stop requesting ${name}’s analysis?`,
+      body: `${tracks(n)} ${n === 1 ? 'has' : 'have'} no analysis until your own analyser, or another server, processes ${n === 1 ? 'it' : 'them'}.`,
     }),
   },
   said: {
     row: 'Similar artists, styles and moods',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'}`,
-    take: (name) => `Take ${name}’s similar artists, styles and moods`,
-    takeHelp:
-      'What no source can be asked about: the similar artists, styles and moods of artists and albums, and how popular tracks are. Used only where your library has none of its own, and never given on as yours. The other server learns which artists, albums and tracks those are. Turned off, what it filled in is taken out.',
-    give: 'Give it your similar artists, styles and moods',
-    giveHelp: 'It may ask for your library’s own similar artists, styles, moods and popularity: never what was filled in from elsewhere.',
-    held: (n) => `${formatCount(n)} filled in from what it says`,
+    take: (name) => `Request ${name}’s similar artists, styles, and moods`,
+    takeHelp: (name) =>
+      `Data that can’t be looked up anywhere: similar artists, the styles and moods of artists and albums, and track popularity. Only used where your library has none of its own, and never shared on as yours. ${name} learns which artists, albums, and tracks they are. When turned off, everything filled in is removed.`,
+    give: 'Share your similar artists, styles, and moods',
+    giveHelp: 'Shares your library’s own similar artists, styles, moods, and popularity: never what was filled in from elsewhere.',
+    held: (n) => `${formatCount(n)} filled in`,
     checked: 'checked',
     out: (name, n) => ({
-      title: `Stop taking what ${name} says?`,
-      body: `What it filled in (${formatCount(n)}) is taken out, and filled in again only from what other servers say.`,
+      title: `Stop requesting from ${name}?`,
+      body: `Everything filled in (${formatCount(n)}) is removed, and only filled in again from other servers.`,
     }),
   },
   texts: {
     row: 'Biographies, reviews and ratings',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'item' : 'items'}`,
-    take: (name) => `Take ${name}’s biographies, reviews and ratings`,
-    takeHelp:
-      'What sources like Wikipedia have written about artists and albums, and how sources rate albums, where your library has none yet. Used before what humpback.network agrees on, and never given on as yours. The other server learns which artists and albums those are. A few texts an hour are held up against the source: when too many aren’t the same, all it gave is taken out.',
-    give: 'Give it your biographies, reviews and ratings',
-    giveHelp: 'It may ask for the texts and ratings your server looked up itself: never what came from elsewhere.',
-    held: (n) => `${formatCount(n)} ${n === 1 ? 'text or rating' : 'texts and ratings'} from it`,
-    checked: 'held up against the source',
+    take: (name) => `Request ${name}’s biographies, reviews, and ratings`,
+    takeHelp: (name) =>
+      `What sources like Wikipedia have written about artists and albums, and how sources rate albums, where your library has none yet. Used before what humpback.network agrees on, and never shared on as yours. ${name} learns which artists and albums they are. A few texts per hour are checked against the source: if too many don’t match, everything shared is removed.`,
+    give: 'Share your biographies, reviews, and ratings',
+    giveHelp: 'Shares the texts and ratings this server looked up itself: never what came from elsewhere.',
+    held: (n) => `${formatCount(n)} ${n === 1 ? 'text or rating' : 'texts and ratings'} received`,
+    checked: 'checked against the source',
     out: (name, n) => ({
-      title: `Stop taking ${name}’s biographies, reviews and ratings?`,
-      body: `What it gave (${formatCount(n)}) is taken out, until the sources are asked here or another server gives ${n === 1 ? 'it' : 'them'}.`,
+      title: `Stop requesting ${name}’s biographies, reviews, and ratings?`,
+      body: `Everything shared (${formatCount(n)}) is removed, until the sources are looked up here or another server shares ${n === 1 ? 'it' : 'them'}.`,
     }),
   },
   dials: {
     row: 'Taught dials',
     amount: (n) => (n === 1 ? '1 dial' : `${n} dials`),
-    take: (name) => `Take what ${name}’s listeners taught the dials`,
-    takeHelp:
-      'Which way soft to heavy and calm to energetic go, as its listeners taught them: a start for your dials while they have few answers of their own, and one more way to try once they have more, used only while nothing taught here does better. Used before what humpback.network agrees on. Asking tells it nothing about your library.',
-    give: 'Give it what your listeners taught the dials',
+    take: (name) => `Request ${name}’s taught dials`,
+    takeHelp: (name) =>
+      `How the soft-to-heavy and calm-to-energetic dials were taught by ${name}’s listeners. A starting point for your dials while they have few answers of their own, and an alternative later, used only while nothing taught here does better. Used before what humpback.network agrees on. Requesting reveals nothing about your library.`,
+    give: 'Share your taught dials',
     giveHelp:
-      'It may ask which way each dial goes as your listeners taught it, once the dial agrees well enough with answers it wasn’t taught with. Never the answers themselves.',
-    held: (n) => `${n === 1 ? '1 dial' : `${n} dials`} from it`,
+      'Shares how your listeners taught each dial, once the dial agrees well enough with answers it wasn’t trained on. Never the answers themselves.',
+    held: (n) => `${n === 1 ? '1 dial' : `${n} dials`} received`,
     checked: 'checked',
     out: (name) => ({
-      title: `Stop taking what ${name}’s listeners taught the dials?`,
-      body: 'Your dials go by your own answers again, or by what humpback.network agrees on, from their next update.',
+      title: `Stop requesting ${name}’s taught dials?`,
+      body: 'Your dials go back to your own answers, or what humpback.network agrees on, from their next update.',
     }),
   },
   gigs: {
     row: 'Gigs',
     amount: (n) => `${formatCount(n)} upcoming ${n === 1 ? 'gig' : 'gigs'}`,
-    take: (name) => `Take the gigs ${name}’s people share`,
-    takeHelp:
-      'Gigs the people of that server chose to share with other servers: who plays, when and where, nothing about them. Shown to the people here who choose to see gigs other servers shared, by artists they listen to and near them, which is worked out here. Asking tells it nothing about your library or your people.',
-    give: 'Give it the gigs your people share',
+    take: (name) => `Request ${name}’s gigs`,
+    takeHelp: (name) =>
+      `Gigs people on ${name} chose to share: who’s playing, when, and where, nothing about the people. Shown to people here who choose to see shared gigs, filtered by artists they listen to and their location, worked out on this server. Requesting reveals nothing about your library or your users.`,
+    give: 'Share your gigs',
     giveHelp:
-      'The gigs your people chose to share with other servers, as one list this server signs: who plays, when and where, nothing about who shared them.',
-    held: (n) => `${n === 1 ? '1 upcoming gig' : `${formatCount(n)} upcoming gigs`} from it`,
+      "The gigs people here chose to share, as one list signed by this server: who's playing, when, and where, nothing about who shared them.",
+    held: (n) => `${n === 1 ? '1 upcoming gig' : `${formatCount(n)} upcoming gigs`} received`,
     checked: 'checked',
     out: (name) => ({
-      title: `Stop taking the gigs ${name}’s people share?`,
-      body: 'Its gigs aren’t shown here any more, from the next time people’s gigs are looked for.',
+      title: `Stop requesting ${name}’s gigs?`,
+      body: `${name}’s gigs are no longer shown here, from the next gig update.`,
     }),
   },
   figures: {
     row: 'Library figures and shape',
     amount: (n) => (n >= 2 ? 'Both' : n === 1 ? 'One of the two' : 'Neither yet'),
-    take: (name) => `Take ${name}’s figures and library shape`,
-    takeHelp:
-      'Its counts and the shape of its library, as it would give them on humpback.network: added up with your own in the figures, and compared with yours on the map of gaps in your library, both under General, even while this server isn’t on humpback.network. Never what its library holds, and asking tells it nothing about yours.',
-    give: 'Give it your figures and library shape',
+    take: (name) => `Request ${name}’s figures and library shape`,
+    takeHelp: (name) =>
+      `${name}’s counts and library shape, as shared on humpback.network: added to your own figures, and compared with your library on the map of gaps, both under General, even if this server isn’t part of humpback.network. Never what the library holds, and requesting reveals nothing about yours.`,
+    give: 'Share your figures and library shape',
     giveHelp:
-      'It may ask for your server’s counts and the shape of your library, as made for humpback.network: only what you let go out under General (Be counted, Give this library’s shape). Never what the library holds.',
+      'Shares your server’s counts and library shape, as made for humpback.network: only what’s allowed under General (Be counted, Share this library’s shape). Never what the library holds.',
     held: (n) => (n >= 2 ? 'both in use here' : n === 1 ? 'one of the two in use here' : 'not in use yet'),
     checked: 'checked',
     out: (name) => ({
-      title: `Stop taking ${name}’s figures and library shape?`,
-      body: 'Its counts come out of the figures, and its library’s shape out of the map, straight away.',
+      title: `Stop requesting ${name}’s figures and library shape?`,
+      body: `${name}’s counts are removed from the figures, and ${name}’s library shape from the map, straight away.`,
     }),
   },
   pictures: {
     row: 'Artists’ pictures',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'picture' : 'pictures'}`,
-    take: (name) => `Count the artists’ pictures ${name}’s people chose`,
-    takeHelp:
-      'Which of fanart.tv’s header pictures and logos its people chose for artists your library has, and the part of a picture they showed. Each counts towards what’s popular: offered first when you choose, and what an artist gets where nobody here chose (Settings → Library → Folders → Pictures). Never replaces one chosen here. The other server learns which artists those are.',
-    give: 'Give it the artists’ pictures your people chose',
+    take: (name) => `Count ${name}’s artist picture choices`,
+    takeHelp: (name) =>
+      `Which of fanart.tv’s header pictures and logos are used in your library. Each counts towards what’s popular: offered first when you choose, and what an artist gets where nobody here chose (Settings → Library → Folders → Pictures). ${name} learns which artists they are. Artists with locked choices don’t change.`,
+    give: 'Share your artist picture choices',
     giveHelp:
-      'It may ask which of fanart.tv’s header pictures and logos your people chose, and the part of a picture they showed: by fanart.tv’s numbers, never the pictures. Uploads and pictures found on the web stay here.',
-    held: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} counted from it`,
+      'Shares which of fanart.tv’s pictures and logos are used here, including how they’re cropped. Only fanart.tv’s IDs are shared, never the pictures themselves. Uploads and pictures found through image search can’t be shared.',
+    held: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} counted`,
     checked: 'checked',
     out: (name, n) => ({
-      title: `Stop counting the pictures ${name}’s people chose?`,
-      body: `Its choices for ${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} aren’t counted any more; what’s popular is counted again without them.`,
+      title: `Stop counting ${name}’s picture choices?`,
+      body: `Choices for ${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} are no longer counted, and popularity is recounted without them.`,
     }),
   },
 }
@@ -545,9 +545,9 @@ function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
     if (take || held === 0) change()
     else
       ask({
-        title: `Stop taking from ${peer.name}?`,
+        title: `Stop requesting from ${peer.name}?`,
         body: 'What it gave is taken out, kind by kind: your own server, or other servers, fill it in again.',
-        yes: 'Stop taking it',
+        yes: 'Stop requesting',
         danger: true,
         then: change,
       })
@@ -555,7 +555,7 @@ function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
   const take = (now: Exchanged, on: boolean) => {
     const change = () => set.mutate({ id: peer.id, kind: now.kind, take: on })
     if (on || now.held === 0) change()
-    else ask({ ...EXCHANGED[now.kind].out(peer.name, now.held), yes: 'Stop taking it', danger: true, then: change })
+    else ask({ ...EXCHANGED[now.kind].out(peer.name, now.held), yes: 'Stop requesting', danger: true, then: change })
   }
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface-2/40 p-3">
@@ -583,16 +583,16 @@ function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
                     ? words.amount(now.offered)
                     : '—'
             let note: string | null = null
-            if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it`
+            if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is requested`
             else if (now.take) {
-              const parts = [words.held(now.held)]
-              if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} not right`)
+              const parts = [words.held(now.held, peer.name)]
+              if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} wrong`)
               note = parts.join(' · ')
             }
             return (
               <tr key={now.kind}>
                 <td className="py-2 pr-3 align-top">
-                  <Help text={`${words.takeHelp} Sharing yours: ${words.giveHelp}`}>{words.row}</Help>
+                  <Help text={`${words.takeHelp(peer.name)} Sharing yours: ${words.giveHelp}`}>{words.row}</Help>
                 </td>
                 <td className="py-2 pr-3 align-top">
                   <span className="block">{amount}</span>
@@ -679,7 +679,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
               <FoldChevron open={open} />
               {peer.name}
             </button>
-            <Badge>{peer.invited ? 'Used your link' : 'You used its link'}</Badge>
+            <Badge>{peer.invited ? 'Used your link' : 'You used their link'}</Badge>
           </span>
           <span className="block break-all text-xs text-muted">{peer.address}</span>
           <span className="block text-xs text-muted">
@@ -689,9 +689,9 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
               {status.help ? <Help text={status.help}>{status.text}</Help> : status.text}
             </span>
             {peer.last_heard_at ? ` · last heard from ${formatRelative(peer.last_heard_at)}` : ' · not heard from yet'}
-            {peer.key_changed_at ? ` · its key changed ${formatRelative(peer.key_changed_at)}` : ''}
-            {peer.reply_ms != null ? ` · answers in about ${formatCount(peer.reply_ms)} ms` : ''}
-            {peer.busy_until ? ` · busy: left alone until ${formatTime(peer.busy_until)}` : ''}
+            {peer.key_changed_at ? ` · key changed ${formatRelative(peer.key_changed_at)}` : ''}
+            {peer.reply_ms != null ? ` · responds in about ${formatCount(peer.reply_ms)} ms` : ''}
+            {peer.busy_until ? ` · busy: paused until ${formatTime(peer.busy_until)}` : ''}
           </span>
         </span>
         <Button busy={hello.isPending} onClick={() => hello.mutate(peer.id)}>
@@ -704,7 +704,7 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
           onClick={() =>
             ask({
               title: `End the pairing with ${peer.name}?`,
-              body: 'From that moment nothing it asks is answered here. It’s told, if it can be reached. Pairing again takes a new link.',
+              body: `From then on, no requests from ${peer.name} are answered. ${peer.name} is told, if reachable. Pairing again needs a new link.`,
               yes: 'End the pairing',
               danger: true,
               then: () => end.mutate(peer.id),
@@ -729,10 +729,10 @@ function Paired({ peer, canShare, full }: { peer: Peer; canShare: boolean; full:
                 value={typed}
                 onChange={(e) => setPerHour(e.target.value)}
                 inputMode="numeric"
-                aria-label={`Requests an hour from ${peer.name}`}
+                aria-label={`Requests per hour from ${peer.name}`}
                 className={`w-24 ${fieldClass}`}
               />
-              <span>requests an hour from it</span>
+              <span>requests per hour</span>
             </label>
             {wanted !== null && wanted !== peer.requests_per_hour && (
               <Button type="submit" size="sm" busy={limit.isPending}>
@@ -808,9 +808,9 @@ export function SharingPage() {
     <div className="space-y-4">
       {now.has_library && now.peers.length > 0 && (
         <Notice>
-          Sharing your library is for people you know, with music that’s yours to share with them: named people only, {now.most_people} at
-          most (now {now.shared_with}). They play it from this server, in their own Humpback; nothing is copied to theirs. You see how much
-          each has played, and this server sees which tracks.
+          Library sharing is for people you know, with music that’s yours to share: named people only, {now.most_people} at most (now{' '}
+          {now.shared_with}). They play it from this server, in their own Humpback. Nothing is copied. You can see how much each person has
+          played, and this server sees which tracks.
         </Notice>
       )}
       <div className={cardGrid}>

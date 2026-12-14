@@ -91,7 +91,7 @@ describe('An artwork job in the bell', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument() // read
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Best album covers applied' }))
     expect(screen.queryByText('Best album covers applied')).not.toBeInTheDocument()
-    expect(screen.getByText("Nothing needs a look. Everything's working.")).toBeInTheDocument()
+    expect(screen.getByText('No alerts. Amps are turned to 11.')).toBeInTheDocument()
   })
 
   it('stops or cancels a running job, saying first what cancelling takes back', async () => {

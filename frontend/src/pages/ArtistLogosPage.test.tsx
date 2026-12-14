@@ -257,14 +257,14 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   Object.defineProperty(kept, 'naturalHeight', { value: 3000 })
   fireEvent.load(kept)
   expect(screen.getByLabelText('Zoom')).toHaveAttribute('aria-valuetext', '2.00×')
-  fireEvent.click(await screen.findByRole('button', { name: 'As it is by itself' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Original' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(changes(calls).at(-1)?.body).toEqual({ spot: null, zoom: 1, across: 0.5 }))
 })
 
 it('picks another at random, under random popular', async () => {
   const calls = serve(true, true, 'random')
-  fireEvent.click(await screen.findByRole('button', { name: 'Pick another' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose another' }))
   await waitFor(() => expect(changes(calls)).toEqual([{ call: 'POST /api/libraries/1/library/artists/99/fanart/pick-again', body: '' }]))
 })
 

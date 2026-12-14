@@ -36,7 +36,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
     <div className={cardGrid}>
       <Card title="Rounds">
         <div className="space-y-5 text-sm">
-          <Row label="Round length" note="How long you have to guess. The artwork sharpens over the round.">
+          <Row label="Round length" note="How long you have to guess. The artwork gets sharper during the round.">
             <Segmented
               label="Round length"
               value={String(form.round_seconds)}
@@ -54,7 +54,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
           </Row>
           <Row
             label="Right artist?"
-            note="When guessing tracks or albums: say whether a guess (or the artist you pick) is by the right artist. Naming the right artist earns 3 points either way."
+            note="When guessing tracks or albums, show whether a guess (or the artist you choose) is by the right artist. Naming the right artist earns three points either way."
           >
             <Segmented
               label="Right artist feedback"
@@ -66,7 +66,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
               onChange={(v) => set({ artist_feedback: v === 'on' })}
             />
           </Row>
-          <Row label="Tracks" note="Which tracks come up: the cards' order, and which tracks play for albums and artists.">
+          <Row label="Tracks" note="Which tracks come up: the order of the cards, and which tracks play for albums and artists.">
             <Segmented
               label="Popularity"
               value={form.popularity}
@@ -96,7 +96,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
           </label>
           {playlists.data && playlists.data.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-muted">Pick one of your playlists, or type a new name.</p>
+              <p className="text-xs text-muted">Choose one of your playlists, or type a new name.</p>
               <div role="group" aria-label="Your playlists" className="flex flex-wrap gap-1.5">
                 {playlists.data
                   .filter((name) => name !== form.playlist && name.toLowerCase().includes(form.playlist.trim().toLowerCase()))

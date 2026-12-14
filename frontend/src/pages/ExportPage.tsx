@@ -10,7 +10,7 @@ export function LibraryExportCard() {
   const withLibrary = (servers.data ?? []).filter((s) => s.music_section_keys.length > 0)
   return (
     <Card
-      help="Every track with its album and artist, your rating, and play count. The JSON file also has artists and albums with their genres and your ratings."
+      help="Every track with its album, artist, your rating, and play count. The JSON file also includes artists and albums with their genres and your ratings."
       title="Library, with your ratings and plays"
     >
       <div className="space-y-3 text-sm">
@@ -40,10 +40,10 @@ export function LibraryExportCard() {
 
 export function HistoryExportCard() {
   return (
-    <Card help="One file in ListenBrainz's format (JSON lines), oldest first, with each play once." title="Export">
+    <Card help="One file in ListenBrainz format (JSON lines), oldest first, with each play once." title="Export">
       <div className="space-y-3 text-sm">
         <a className={linkButton} href="/api/listens/export.jsonl" download>
-          Download all listens
+          Download all plays
         </a>
       </div>
     </Card>

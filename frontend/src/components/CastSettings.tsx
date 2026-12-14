@@ -39,12 +39,12 @@ export function CastSettings() {
   const showing: Receiver = typed !== null && !ownId ? 'own' : chosen
   return (
     <Card
-      help="In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while it plays: Humpback’s shows the cover, what’s playing, and karaoke and sing-along when they’re open."
+      help="In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while playing: Humpback’s shows the cover, what’s playing, and karaoke and sing-along when they’re open."
       title="Casting"
     >
       <div className="space-y-4 text-sm">
         <Segmented<Receiver>
-          label="The Chromecast’s receiver"
+          label="Chromecast receiver"
           value={showing}
           options={[
             ['humpback', 'Humpback’s'],
@@ -56,17 +56,17 @@ export function CastSettings() {
         {showing === 'humpback' && (
           <div className="space-y-2 text-muted">
             <p>
-              Nothing to set up: the TV loads Humpback’s receiver from{' '}
+              Nothing to set up. The TV loads Humpback’s receiver from{' '}
               <span className="text-text">{hosted.replace(/^https:\/\//, '')}</span>. The music and covers still come straight from this
-              Humpback.
+              server.
             </p>
             <Notice tone="info">
-              It depends on that address: the Chromecast needs to reach it (on the internet), and its uptime can’t be guaranteed. If it
-              isn’t, cast with Google’s receiver instead, or register your own.
+              This depends on that address: the Chromecast needs to reach it over the internet, and its uptime can’t be guaranteed. If it’s
+              down, cast with Google’s receiver instead, or register your own.
             </Notice>
             {!hostedReady && (
               <Notice tone="warn">
-                Humpback’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.
+                Humpback’s receiver isn’t registered with Google yet. Until it is, casting uses Google’s receiver.
               </Notice>
             )}
           </div>
@@ -108,14 +108,14 @@ export function CastSettings() {
                     </span>
                   ) : (
                     <Notice tone="warn">
-                      It needs one of the app’s addresses to be https (APP_URL, or one in EXTRA_ORIGINS) that the Chromecast can reach.
+                      One of the app’s addresses must be https (APP_URL, or one in EXTRA_ORIGINS) and reachable by the Chromecast.
                     </Notice>
                   )}
                 </li>
                 <li>
                   Until it’s published, add your Chromecast’s serial number under Devices, and restart the Chromecast once it says Ready.
                 </li>
-                <li>Put the application’s ID here.</li>
+                <li>Enter the application ID here.</li>
               </ol>
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -124,7 +124,7 @@ export function CastSettings() {
                 value={value}
                 maxLength={8}
                 placeholder="Application ID"
-                aria-label="The Cast application’s ID"
+                aria-label="Cast application ID"
                 onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^0-9A-F]/g, ''))}
                 className={`w-40 ${fieldFrame} px-3 py-2 font-mono text-sm uppercase`}
               />
@@ -139,8 +139,8 @@ export function CastSettings() {
           </>
         )}
         <p className="text-xs text-muted">
-          The Chromecast fetches each track itself, from the address you opened Humpback at (a link that works for 12 hours), so cast from
-          an address it can reach: the local one, say, rather than the Tailscale one.
+          The Chromecast fetches each track itself, from the address you opened Humpback at (with a link valid for twelve hours), so cast
+          from an address it can reach: the local one, for example, rather than the Tailscale one.
         </p>
         {error && <Notice tone="error">{error}</Notice>}
       </div>

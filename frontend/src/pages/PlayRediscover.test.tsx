@@ -77,7 +77,9 @@ it("lists what's worth finding again, to play: from a track, all of it, or shuff
     </QueryClientProvider>,
   )
   const forgotten = await screen.findByRole('region', { name: 'Forgotten favourites' })
-  expect(within(forgotten).getByText(/Rated 4½ stars or more, but not played for a year\. The first 3 of 41\./)).toBeTruthy()
+  expect(
+    within(forgotten).getByText(/Rated 4½ stars or more, but not played for a year or more\. Showing the first 3 of 41\./),
+  ).toBeTruthy()
   expect(
     within(forgotten)
       .getAllByRole('listitem')
@@ -85,7 +87,7 @@ it("lists what's worth finding again, to play: from a track, all of it, or shuff
   ).toEqual(['Glory Box', 'Roads', 'Sour Times'])
   // The other list says why it's empty, and has nothing to play.
   const unplayed = screen.getByRole('region', { name: 'Loved but hardly played' })
-  expect(within(unplayed).getByText('None: the tracks you rate highly get played.')).toBeTruthy()
+  expect(within(unplayed).getByText('None. Your highly rated tracks all get played.')).toBeTruthy()
   expect(within(unplayed).queryByRole('button', { name: /Play/ })).toBeNull()
   // Explore's third list (played a lot, rated low) isn't Play's business.
   expect(screen.queryByText('Karma Police')).toBeNull()

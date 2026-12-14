@@ -45,7 +45,7 @@ const SERVICES: { value: ScrobbleService; label: string; group: string; url?: st
     label: 'Another ListenBrainz-compatible server',
     group: 'ListenBrainz-compatible',
     url: 'https://scrobbler.example.com',
-    token: 'The token the server gives you for ListenBrainz-style scrobbling.',
+    token: 'The token the server provides for ListenBrainz-style scrobbling.',
   },
   { value: 'lastfm', label: 'Last.fm', group: 'Last.fm-style' },
   { value: 'librefm', label: 'Libre.fm', group: 'Last.fm-style' },
@@ -173,12 +173,12 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
         <Spinner small />
       ) : lastfm.data?.available ? (
         <p className="text-muted">
-          You’ll go to last.fm to let Humpback scrobble for you, then come back here. Your Last.fm password isn’t shared with Humpback.
-          Plays from then on are sent (like ListenBrainz above).
+          You’ll be taken to last.fm to let Humpback scrobble for you, then brought back here. Your Last.fm password isn’t shared with
+          Humpback. Plays from then on are sent (like ListenBrainz above).
         </p>
       ) : (
         <p className="text-muted">
-          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings → Account → Scrobbling).
+          Not set up on this server yet. An admin needs to add a Last.fm API key and shared secret (Settings → Account → Scrobbling).
         </p>
       )}
       <div className="flex gap-2">
@@ -249,7 +249,7 @@ function AddForm({ service, url: knownUrl, onDone }: { service: ScrobbleService;
               />
             </label>
             <p id={`${hintId}-password`} className="text-xs text-muted">
-              Used once to sign in; only the session it gives is kept.
+              Only used once to sign in. Only the resulting session is kept.
             </p>
           </div>
           <label className="block space-y-1">

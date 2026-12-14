@@ -56,7 +56,7 @@ export function UsersCard({ selfId }: { selfId: number }) {
       {reset.isError && <Notice tone="error">{errorMessage(reset.error)}</Notice>}
       {reset.data?.token && (
         <LinkToCopy token={reset.data.token}>
-          A link that sets {reset.data.username}’s password. It works once, for a day, and is shown only now: send it to them.
+          A link that sets {reset.data.username}s password. It works once, for a day, and is only shown now: send it to them.
         </LinkToCopy>
       )}
       {users.isPending && <Spinner small />}
@@ -92,7 +92,7 @@ export function UsersCard({ selfId }: { selfId: number }) {
                   onClick={() =>
                     ask({
                       title: `Remove ${u.username}?`,
-                      body: 'All their Humpback data goes too. This can’t be undone.',
+                      body: 'All their Humpback data is deleted too. This can’t be undone.',
                       yes: 'Remove',
                       danger: true,
                       then: () => remove.mutate(u.id),
@@ -165,7 +165,7 @@ export function AchievementsCard() {
         />
         <span>
           <span className="font-medium">
-            <Help text="Small rewards for milestones, with a pop-up when one unlocks. Off: no pop-ups and no list, for anyone. Each person can also turn them off for themselves on their profile.">
+            <Help text="Small rewards for milestones, with a pop-up when one unlocks. When off, there are no pop-ups and no list, for anyone. Each person can also turn them off for themselves on their profile.">
               On for everyone
             </Help>
           </span>

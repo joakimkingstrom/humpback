@@ -138,15 +138,15 @@ it('lets each person choose which sources’ gigs they share, whatever found the
 
 it('says when the admin has turned sharing off', async () => {
   serve(<GigSharingCard />, { ...sharing(), server_on: false })
-  expect(await screen.findByText(/admin has turned sharing gigs off/)).toBeTruthy()
+  expect(await screen.findByText(/admin has turned off gig sharing/)).toBeTruthy()
 })
 
 it('says where gigs go when the server is only paired', async () => {
   serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: true })
-  expect(await screen.findByText(/only between it and the servers it’s paired with/)).toBeTruthy()
+  expect(await screen.findByText(/gigs are only shared with paired servers/)).toBeTruthy()
   cleanup()
   serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: false })
-  expect(await screen.findByText(/nothing goes out or comes in yet/)).toBeTruthy()
+  expect(await screen.findByText(/no gigs are shared yet/)).toBeTruthy()
 })
 
 it('adds a gig: who, when, where, and whether it’s shared', async () => {
@@ -160,11 +160,11 @@ it('adds a gig: who, when, where, and whether it’s shared', async () => {
   const grid = await screen.findByRole('grid')
   fireEvent.keyDown(grid, { key: 'PageDown' }) // a month from today
   fireEvent.keyDown(grid, { key: 'Enter' })
-  fireEvent.change(dialog.getByLabelText('Doors or start, if you know'), { target: { value: '20:00' } })
+  fireEvent.change(dialog.getByLabelText('Doors or start time, if known'), { target: { value: '20:00' } })
   fireEvent.change(dialog.getByLabelText('Venue'), { target: { value: 'Debaser' } })
   fireEvent.change(dialog.getByLabelText('Town or city'), { target: { value: 'Stockh' } })
   fireEvent.click(await dialog.findByRole('button', { name: 'Stockholm, Sweden' }))
-  fireEvent.click(dialog.getByRole('switch', { name: 'Share it with other servers' }))
+  fireEvent.click(dialog.getByRole('switch', { name: 'Share with other servers' }))
   await waitFor(() => expect(add.disabled).toBe(false))
   fireEvent.click(add)
   await waitFor(() => expect(calls.some((c) => c.call === 'POST /api/live/shows')).toBe(true))
@@ -209,14 +209,14 @@ it('shares one gig from its row, and only a gig that may be', async () => {
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/live/shared')?.body).toEqual({ ids: [7], shared: true }))
   // Removing asks first.
   fireEvent.click(screen.getByRole('button', { name: 'Remove Radiohead' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove it' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(calls.some((c) => c.call === 'DELETE /api/live/shows/7')).toBe(true))
 })
 
 it('shows the admin what goes out and comes in, with a switch over it', async () => {
   const calls = serve(<SharedGigsCard />)
-  expect(await screen.findByText(/3 gigs go out from here, chosen by 1 person/)).toBeTruthy()
-  expect(screen.getByText(/14 gigs held from 2 servers with standing here, and 1 more server’s not shown/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('switch', { name: 'Give out the gigs people here share' }))
+  expect(await screen.findByText(/3 gigs are shared from here, chosen gig by gig by 1 person/)).toBeTruthy()
+  expect(screen.getByText(/14 gigs from 2 trusted servers, and 1 more server’s not shown/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('switch', { name: 'Share gigs with other servers' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/gigs')?.body).toEqual({ on: false }))
 })

@@ -98,7 +98,7 @@ it('lists the presets, previews one, and says when a name is too long to read', 
   expect(await screen.findByRole('button', { name: /Amber night.*Default/ })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: /Artist photo.*Gigs/ })).toBeInTheDocument()
   expect(await screen.findByText('2 rows, letters 132 px tall of 1000', {}, { timeout: 2000 })).toBeInTheDocument()
-  expect(await screen.findByText(/Too long to read: the image would say “SONGS ABOUT THE SEA…”/, {}, { timeout: 2000 })).toBeInTheDocument()
+  expect(await screen.findByText(/Too long to fit: the image would show “SONGS ABOUT THE SEA…”/, {}, { timeout: 2000 })).toBeInTheDocument()
 })
 
 it('edits a preset (text size, font) and saves it', async () => {
@@ -151,6 +151,6 @@ it('makes another preset the default, and keeps defaults from being deleted', as
   expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: /Artist photo.*Gigs/ }))
   expect(screen.getByRole('button', { name: 'Used for gigs' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Make the default' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Make default' }))
   expect(await screen.findByRole('button', { name: 'The default' })).toBeDisabled()
 })

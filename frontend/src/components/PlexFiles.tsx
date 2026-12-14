@@ -87,11 +87,11 @@ export function PlexFiles({ libraryId }: { libraryId: number }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-muted">
                 {s.files > 0
-                  ? `${formatCount(s.files)} files read, ${formatCount(s.matched)} of them tracks in the Plex library.`
-                  : 'The files are read once, to compare their tags with Plex. Nothing is changed by it.'}
+                  ? `${formatCount(s.files)} files scanned, ${formatCount(s.matched)} of them tracks in the Plex library.`
+                  : 'The files are scanned once, to compare their tags with Plex. Nothing is changed.'}
               </span>
               <Button size="sm" busy={scan.isPending} onClick={() => scan.mutate()}>
-                {s.files > 0 ? 'Read them again' : 'Read the files'}
+                {s.files > 0 ? 'Scan them again' : 'Scan the files'}
               </Button>
             </div>
           )}
@@ -103,7 +103,7 @@ export function PlexFiles({ libraryId }: { libraryId: number }) {
         <div className="space-y-1 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-3">
             <span id={id} className="font-medium">
-              <Help text="The worker writes the tags you choose below; every change is recorded and can be undone, and nothing changed elsewhere is overwritten.">
+              <Help text="The tags you choose below are written in the background. Every change is recorded and can be undone, and changes made elsewhere aren't overwritten.">
                 Allow changing these files
               </Help>
             </span>

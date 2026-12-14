@@ -56,7 +56,7 @@ const shown = (ui: React.ReactNode) =>
 
 it('lets someone who isn’t an admin bring over their own ratings and plays', async () => {
   shown(<ConnectedServer server={server as never} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Bring them over' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Import' }))
   expect(await screen.findByText(/30 of 40 tracks are here too\. 12 ratings and 1 play count came over\./)).toBeInTheDocument()
   expect(sent).toEqual(['POST /api/own-library/import/7/mine'])
 })
@@ -70,11 +70,11 @@ it('leaves that to the whole import for an admin', async () => {
     </>,
   )
   await screen.findByText('Library sync')
-  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Bring them over' })).not.toBeInTheDocument())
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument())
   expect(screen.queryByText('From Plex')).not.toBeInTheDocument()
 })
 
 it('points someone with a Plex server connected to the Plex page', async () => {
   shown(<FromPlexCard />)
-  expect(await screen.findByRole('link', { name: 'bring them over on the Plex page' })).toHaveAttribute('href', '/settings/common/plex')
+  expect(await screen.findByRole('link', { name: 'import them on the Plex page' })).toHaveAttribute('href', '/settings/common/plex')
 })

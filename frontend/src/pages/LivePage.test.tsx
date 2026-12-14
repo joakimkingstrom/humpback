@@ -294,7 +294,7 @@ describe('LivePage', () => {
     })
 
     // A playlist of what they've been playing lately, made now.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Make a playlist for this gig' }).at(-1)!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Create a playlist for this gig' }).at(-1)!)
     expect(await screen.findByText(/Playlist ready: 12 tracks, 2 not in your library/)).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('button', { name: 'Star' }))
@@ -342,7 +342,7 @@ describe('LivePage', () => {
     settings = placed
     calendarMade = null
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Make calendar address' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create calendar address' }))
     expect(await screen.findByRole('textbox', { name: 'Calendar address' })).toHaveValue(
       'https://humpback.example/api/live/calendar/secret-token-1234567890.ics',
     )
@@ -350,14 +350,14 @@ describe('LivePage', () => {
       'href',
       'webcal://humpback.example/api/live/calendar/secret-token-1234567890.ics',
     )
-    expect(screen.getByText(/only shown this once/)).toBeInTheDocument()
+    expect(screen.getByText(/only shown once/)).toBeInTheDocument()
   })
 
   it('offers a new calendar address when there is one already (it is not shown again)', async () => {
     settings = placed
     calendarMade = '2026-11-01T10:00:00Z'
     renderPage()
-    expect(await screen.findByText(/You have a calendar address, made/)).toBeInTheDocument()
+    expect(await screen.findByText(/You have a calendar address, created/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Calendar address' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New address' })).toBeInTheDocument()
   })
@@ -372,7 +372,7 @@ describe('LivePage', () => {
     fireEvent.change(input, { target: { value: 'webcal://www.songkick.com/users/someone/calendars.ics' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     expect(await screen.findByText('Songkick: tracked artists')).toBeInTheDocument()
-    expect(screen.getByText('Not read yet')).toBeInTheDocument()
+    expect(screen.getByText('Not updated yet')).toBeInTheDocument()
   })
 
   it('credits Data Thistle with its logo and event links', async () => {

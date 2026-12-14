@@ -14,7 +14,7 @@ export function PairLinkPage() {
         <p className="font-medium">This is a link for pairing two Humpback servers.</p>
         <p className="text-muted">
           It isn’t a page to sign in on. If you run a Humpback server and were sent this link, copy it and paste it into your own server,
-          under <b className="font-medium text-text">Settings → humpback.network → Sharing → Pair with another humpback</b>. Only an admin
+          under <b className="font-medium text-text">Settings → humpback.network → Sharing → Pair with another Humpback</b>. Only an admin
           can do that.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -27,7 +27,7 @@ export function PairLinkPage() {
             {copied ? 'Copied' : 'Copy'}
           </Button>
         </div>
-        <p className="text-muted">A link works once, and for a limited time. If it has run out, ask whoever sent it for a new one.</p>
+        <p className="text-muted">A link works once, and for a limited time. If it has expired, ask whoever sent it for a new one.</p>
       </div>
     </LoginShell>
   )

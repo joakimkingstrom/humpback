@@ -29,7 +29,7 @@ it('saves the contact MusicBrainz is told, over the one from the environment', a
     </QueryClientProvider>,
   )
   expect(await screen.findByText(/Using MUSICBRAINZ_CONTACT from the environment/)).toBeInTheDocument()
-  const input = screen.getByRole('textbox', { name: 'Change it' })
+  const input = screen.getByRole('textbox', { name: 'Change' })
   const save = screen.getByRole('button', { name: 'Save' })
   fireEvent.change(input, { target: { value: 'not a contact' } })
   expect(save).toBeDisabled()

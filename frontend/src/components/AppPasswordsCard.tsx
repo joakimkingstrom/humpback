@@ -17,7 +17,7 @@ export function AppPasswordsCard() {
   const made = add.data?.password
   return (
     <Card
-      help="Play your music from another app: any that works with Subsonic or OpenSubsonic servers, such as Symfonium, Feishin or Substreamer. Give each app a password of its own here. It isn’t your account’s password, and taking it away signs only that app out."
+      help="Play your music in other apps that work with Subsonic or OpenSubsonic servers, such as Symfonium, Feishin, or Substreamer. Create a separate password for each app here. It isn’t your account password, and removing it only signs out that app."
       title="Other apps"
     >
       <form
@@ -28,7 +28,7 @@ export function AppPasswordsCard() {
         }}
       >
         <label className="min-w-0 flex-1 text-sm">
-          <span className="mb-1 block font-medium">Which app it’s for</span>
+          <span className="mb-1 block font-medium">App name</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -38,12 +38,12 @@ export function AppPasswordsCard() {
           />
         </label>
         <Button type="submit" variant="primary" busy={add.isPending} disabled={!name.trim()}>
-          Make a password
+          Create password
         </Button>
       </form>
       {made && (
         <div className="mb-3 space-y-2 rounded-lg border border-border bg-surface-2/60 p-3 text-sm">
-          <p className="text-muted">Type these into the app. The password is shown this once: make another if it’s lost.</p>
+          <p className="text-muted">Enter these in the app. The password is only shown once: create another if you lose it.</p>
           <ToCopy label="Server" value={window.location.origin} />
           <ToCopy label="User name" value={mine.data.username} />
           <ToCopy label="Password" value={made} />

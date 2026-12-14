@@ -81,7 +81,7 @@ export function loadHand(family: string, url: string) {
 /** How a tape sounds (see tapeSound.ts). */
 export const TAPE_SOUNDS: Record<MixLook['sound'], [string, string]> = {
   chrome: ['A new chrome tape', 'Clean, a little warm; barely a wobble'],
-  played: ['Played a lot', 'Warmer, a softer top, the pitch drifting a little'],
+  played: ['Played a lot', 'Warmer, softer treble, slight pitch drift'],
   loved: ['A well-loved one', 'Fuzzy, wobbly, hissy; the odd dropout'],
 }
 

@@ -169,7 +169,7 @@ export function CollectionsPage() {
       ) : found.data.length === 0 ? (
         <p className="max-w-xl text-sm text-muted">
           No collections in this library yet.{' '}
-          {!play && 'Make one above, then add albums, artists or tracks from their menu (… → Add to a collection).'}
+          {!play && 'Create one above, then add albums, artists or tracks from their menu (… → Add to a collection).'}
         </p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-5" aria-label="Collections">

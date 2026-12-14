@@ -24,14 +24,14 @@ function Dials({ now }: { now: { dials_given?: string[]; dials_said?: Record<str
   const named = (dials: string[]) => dials.map((d) => DIAL_NAMES[d] ?? d).join(' and ')
   return (
     <p>
-      <Help text="What listeners taught a dial (which of two tracks is heavier, or more energetic) travels as the dial's direction in CLAP's numbers, never the answers or the tracks. A dial here goes by it only where servers on several unrelated networks point the same way, and only until your own answers teach it better.">
+      <Help text="What listeners taught a dial (which of two tracks is heavier, or more energetic) is shared as the dial's direction in CLAP's numbers, never the answers or the tracks. A dial here only uses it when servers on several unrelated networks agree, and only until your own answers train it better.">
         The dials
       </Help>
       {': '}
       {agreed.length > 0
         ? `servers agree on what their listeners taught ${named(agreed)}.`
-        : `${said.map(([d, n]) => `${formatCount(n)} ${n === 1 ? 'server says' : 'servers say'} what they taught ${DIAL_NAMES[d] ?? d}`).join(', ')}; not enough agree yet.`}{' '}
-      {given.length > 0 && `This server gives what its listeners taught ${named(given)}.`}
+        : `${said.map(([d, n]) => `${formatCount(n)} ${n === 1 ? 'server says' : 'servers say'} what they taught ${DIAL_NAMES[d] ?? d}`).join(', ')}. Not enough agree yet.`}{' '}
+      {given.length > 0 && `This server shares what its listeners taught ${named(given)}.`}
     </p>
   )
 }
@@ -58,7 +58,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
       title="Sound analysis"
       help={
         offered
-          ? 'Analysing a library takes days, or weeks on a slow machine. Servers that have done it give what they worked out for a recording to servers that hold it too, so sounds like, radios, the dials and levelling work long before your own analyser gets there.'
+          ? 'Analysing a library takes days, or weeks on a slow machine. Servers that have done it share the results for recordings other servers also have, so sounds like, radios, the dials, and levelling work long before your own analyser gets there.'
           : `Servers that have analysed their music give what they worked out to servers on slow machines, which would take weeks to analyse theirs. This machine analyses quickly enough on its own${speed ? ` (${speed})` : ''}, so it only gives.`
       }
       className={className}
@@ -67,22 +67,22 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         {(offered || now.taken > 0) && (
           <p>
             {now.taken > 0
-              ? `${formatCount(now.taken)} ${now.taken === 1 ? 'track here goes' : 'tracks here go'} by an analysis another server gave, until your own analyser has heard ${now.taken === 1 ? 'it' : 'them'}.`
-              : 'No track here goes by another server’s analysis.'}{' '}
+              ? `${formatCount(now.taken)} ${now.taken === 1 ? 'track here is' : 'tracks here are'} using another server’s analysis, until your own analyser has processed ${now.taken === 1 ? 'it' : 'them'}.`
+              : 'No tracks here use another server’s analysis.'}{' '}
             {now.wanted > 0 && `${formatCount(now.wanted)} recordings here haven’t been analysed yet.`}
           </p>
         )}
-        {now.version > 0 && <p className="text-muted">{`This server goes by ${models(now.models)}.`}</p>}
+        {now.version > 0 && <p className="text-muted">{`This server uses ${models(now.models)}.`}</p>}
         <Dials now={now} />
         {offered && (
           <div>
             <p className="font-medium">
-              <Help text="The ways of analysing that servers with standing here have to give. A server’s word counts once it has earned standing.">
+              <Help text="The analysis models trusted servers have on offer. A server’s analysis counts once it has earned trust.">
                 On offer
               </Help>
             </p>
             {now.offers.length === 0 ? (
-              <p className="text-muted">No server with standing here says it has an analysis to give yet.</p>
+              <p className="text-muted">No trusted server has offered an analysis yet.</p>
             ) : (
               <ul className="divide-y divide-border">
                 {now.offers.map((offer) => (
@@ -103,8 +103,8 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         {offered && (
           <SwitchRow
             className="border-t border-border pt-3"
-            label="Take other servers’ analysis"
-            help={`Asked of servers with standing here, for recordings this library has and hasn’t analysed. The server asked learns which recordings those are. Your own analyser’s results take their place as it gets to them, and what was given is checked against them. Offered because analysing here is slow${speed ? `: ${speed}, even at the quick level` : ''}.`}
+            label="Request other servers' analysis"
+            help={`Requested from trusted servers, for recordings in this library that haven’t been analysed. Those servers learn which recordings they are. Your own analyser’s results replace them as it processes each track, and are checked against them. Offered because analysing here is slow${speed ? `: ${speed}, even at the quick level` : ''}.`}
             on={now.take}
             onChange={(on) => set.mutate({ take: on })}
             disabled={set.isPending}
@@ -112,8 +112,8 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         )}
         <SwitchRow
           className={offered ? undefined : 'border-t border-border pt-3'}
-          label="Give this server’s analysis"
-          help="Servers of humpback.network may ask for what your analyser worked out about a recording: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here."
+          label="Share this server’s analysis"
+          help="humpback.network servers can request what your analyser worked out about a recording: measurements, styles, and the numbers used to compare tracks. Never the music, and only what was analysed here."
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
           disabled={set.isPending}

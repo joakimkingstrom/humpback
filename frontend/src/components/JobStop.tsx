@@ -75,7 +75,7 @@ export function JobStop({
                 Cancel {what}
               </Button>
               <Button variant="ghost" onClick={() => setConfirming(false)}>
-                Keep it running
+                Keep running
               </Button>
             </div>
           </div>

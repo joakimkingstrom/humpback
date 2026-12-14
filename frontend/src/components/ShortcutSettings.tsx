@@ -30,11 +30,11 @@ export function ShortcutSettings() {
                         setRecording(null)
                         if (!next) return
                         if (next.split(' ').some((k) => TAKEN.has(k)))
-                          return setSaid(`${showKeys(next)} is used by the site already; pick another.`)
+                          return setSaid(`${showKeys(next)} is already used by the site. Choose another.`)
                         const other = set(s.id, next)
                         setSaid(
                           other
-                            ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}: that's ${showKeys(keys[s.id])} now.`
+                            ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}, so that's now ${showKeys(keys[s.id])}.`
                             : null,
                         )
                       }}
@@ -59,7 +59,7 @@ export function ShortcutSettings() {
                     <Tooltip content={`Back to ${showKeys(s.keys)}`}>
                       <button
                         type="button"
-                        aria-label={`As it came: ${s.name}`}
+                        aria-label={`Default: ${s.name}`}
                         onClick={() => reset(s.id)}
                         className="rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
                       >

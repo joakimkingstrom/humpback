@@ -27,7 +27,7 @@ function useCastOrAirPlay(soundOnly: boolean) {
       tip: air.available
         ? soundOnly
           ? 'Play the sound on an AirPlay speaker or TV'
-          : 'Play it on an AirPlay speaker or TV'
+          : 'Play on an AirPlay speaker or TV'
         : 'No AirPlay speakers or TVs found on this network',
       go: picker,
     }
@@ -36,7 +36,7 @@ function useCastOrAirPlay(soundOnly: boolean) {
       on: false,
       can: true,
       label: 'Cast',
-      tip: 'Play it on a TV (Chromecast)',
+      tip: 'Play on a TV (Chromecast)',
       go: () => void startCasting().catch(() => undefined),
     }
   return {

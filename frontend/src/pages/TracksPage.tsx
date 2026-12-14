@@ -582,7 +582,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
               })}
             </div>
             {!isPending && total === 0 && (
-              <p className="px-4 py-6 text-sm text-muted">{filtered ? 'No tracks like that.' : 'No tracks yet.'}</p>
+              <p className="px-4 py-6 text-sm text-muted">{filtered ? 'No tracks match.' : 'No tracks yet.'}</p>
             )}
           </div>
         </div>
@@ -1056,7 +1056,7 @@ function Row({
               />
               <span className={`truncate ${version ? '' : 'font-medium'} ${playing ? 'text-accent' : ''}`}>{r.title}</span>
               {onToggle && (
-                <Tooltip content={open ? 'Hide its versions' : `Show its ${r.versions} versions (live, demo, remastered…)`}>
+                <Tooltip content={open ? 'Hide other versions' : `Show ${r.versions} other versions (live, demo, remastered…)`}>
                   <button
                     type="button"
                     aria-label={open ? `Hide the versions of ${r.title}` : `Show the ${r.versions} versions of ${r.title}`}
@@ -1197,7 +1197,7 @@ function Filters({
             any('Added any time'),
             { value: '7', label: 'Added this week' },
             { value: '30', label: 'Added this month' },
-            { value: '90', label: 'Added in 3 months' },
+            { value: '90', label: 'Added in the last 3 months' },
             { value: '365', label: 'Added this year' },
           ]}
           onChange={(v) => setParam('added', v || undefined)}
@@ -1290,8 +1290,8 @@ function TrackCount({ total, every, filtered }: { total: number; every: number; 
         <span className="block max-w-72 space-y-1">
           {folded && (
             <span className="block">
-              Each song is listed once; its other versions (live, remastered, on compilations…) open under it, from the arrow by its title.
-              With every version, there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
+              Each track is listed once. Its other versions (live, remastered, on compilations…) are under it: select the arrow by its
+              title. Including every version, there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
             </span>
           )}
           <span className="block">{filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the library.</span>

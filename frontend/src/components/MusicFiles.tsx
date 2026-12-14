@@ -57,7 +57,7 @@ export function ScanProgress({
           jobId={active.id}
           requested={active.stop_requested}
           what="the scan"
-          keeps="Stop keeps the files read so far; the next scan reads the rest."
+          keeps="Stop keeps the files scanned so far; the next scan does the rest."
         />
       )}
     </div>
@@ -100,7 +100,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
   const different = tracks.filter((t) => t.differences.length > 0).length
   const withFiles = tracks.filter((t) => t.file_id && !t.error)
   const canEdit = allowed && withFiles.length > 0
-  const differ = different ? `${different} of ${tracks.length} tracks differ from the library` : 'Same as the library'
+  const differ = different ? `${different} of ${tracks.length} tracks are different from the library` : 'Same as the library'
   return (
     <div className="space-y-4">
       {renaming && (
@@ -218,12 +218,12 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
               </tbody>
             </table>
             <p className="mt-2 text-xs text-muted">
-              Highlighted: different from the library (hover for the library's value).
+              Highlighted: different from the library (hover to see the library's value).
               {!allowed && (
                 <>
                   {' '}
                   {files.data.read_only
-                    ? 'This album’s music folder is read only. To edit tags, allow it in'
+                    ? 'This album’s music folder is read-only. To edit tags, allow it in'
                     : 'To edit tags, allow it in'}{' '}
                   <Link to="/settings/common/library/folders" className="underline">
                     Settings → Library → Folders

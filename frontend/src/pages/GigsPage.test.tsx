@@ -234,7 +234,7 @@ describe('GigsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '📍 Venue not found (2)' }))
     await vi.waitFor(() => expect(lastList()).toEqual({ year: '2019', country: 'GB', unplaced: 'true' }))
-    expect(screen.getByText(/Edit a gig to pick its place by hand/)).toBeInTheDocument()
+    expect(screen.getByText(/Edit a gig to choose its place manually/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     await vi.waitFor(() => expect(lastList()).toEqual({}))
     expect(screen.getByRole('region', { name: 'Gig map' })).toHaveAttribute('data-focus', 'null') // every gig
@@ -259,7 +259,7 @@ describe('GigsPage', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Add a gig' }))
     expect(screen.getByRole('dialog', { name: 'Add a gig' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Add it by hand' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add it manually' }))
     // The date picker: the title goes to months, then years; then 2024, May, the 1st.
     fireEvent.click(screen.getByLabelText('Date'))
     const title = screen.getByRole('dialog', { name: 'Choose a date' }).querySelector('[aria-live]')!
@@ -297,11 +297,11 @@ describe('GigsPage', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit the gig on 2019-10-02' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('The venue wasn’t found, so it’s shown at London.')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Pick it yourself' }))
+    expect(within(dialog).getByText('The venue wasn’t found, so the gig is shown at London.')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Choose it yourself' }))
     expect(within(dialog).getByLabelText('Search for the place')).toHaveValue('Royal Albert Hall, London')
     fireEvent.click(await within(dialog).findByRole('button', { name: /Royal Albert Hall.*Kensington Gore/ }))
-    expect(within(dialog).getByText('Picked: Royal Albert Hall, Kensington Gore, London, United Kingdom.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Chosen: Royal Albert Hall, Kensington Gore, London, United Kingdom.')).toBeInTheDocument()
     const asked = new URL(calls('/api/gigs/places', 'GET')[0].url)
     expect([asked.searchParams.get('q'), asked.searchParams.get('country')]).toEqual(['Royal Albert Hall, London', 'GB'])
     // Two other gigs there: asked whether they go there too.
@@ -339,7 +339,7 @@ describe('GigsPage', () => {
     // Back to the form, then the other way: just this one.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Just this one' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Only this one' }))
     await vi.waitFor(async () => {
       const put = calls('/api/gigs/1', 'PUT')[0]
       expect(put).toBeTruthy()

@@ -44,7 +44,7 @@ describe('Stopping a job', () => {
     renderStop(<JobStop kind="edits" jobId={9} what="the edit" cancel={<p>What it wrote is undone.</p>} />)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the edit…' }))
     expect(screen.getByRole('dialog', { name: 'Cancel the edit?' })).toHaveTextContent('What it wrote is undone.')
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it running' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep running' }))
     expect(asked).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the edit…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the edit' }))

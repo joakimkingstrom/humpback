@@ -72,20 +72,20 @@ it('adds an offered library, shows it once fetched, and takes it out again', asy
   const { calls } = serve([offered])
   expect(await screen.findByText('Away')).toBeInTheDocument()
   expect(screen.getByText('Anna’s music')).toBeInTheDocument()
-  expect(screen.getByText(/Offered to you/)).toBeInTheDocument()
-  expect(await helpOf('Shared with you')).toMatch(/their server sees which of its tracks you play/)
+  expect(screen.getByText(/Shared with you\. Add it/)).toBeInTheDocument()
+  expect(await helpOf('Shared with you')).toMatch(/their server sees which tracks you play/)
 
   fireEvent.click(screen.getByRole('button', { name: 'Add to my library' }))
-  expect(await screen.findByText(/Being fetched/)).toBeInTheDocument()
+  expect(await screen.findByText(/Loading\. Its music appears/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-  expect(await screen.findByText(/1,500 tracks on 120 albums \(30 you have yourself: yours are played\)/)).toBeInTheDocument()
+  expect(await screen.findByText(/1,500 tracks on 120 albums \(30 you already have: yours are played\)/)).toBeInTheDocument()
 
   expect(screen.getByText(/1,400 with their sound analysed/)).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Take out' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Take Away’s music out of your library?' })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Take it out' }))
-  expect(await screen.findByText(/Offered to you/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Remove Away’s music from your library?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+  expect(await screen.findByText(/Shared with you\. Add it/)).toBeInTheDocument()
   expect(calls).toContain('DELETE /api/shared-libraries/2')
 })
 

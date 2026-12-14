@@ -23,7 +23,7 @@ export function CoverTags({ libraryId, canWrite }: { libraryId: number; canWrite
       {preview.isError && <Notice tone="error">{errorMessage(preview.error)}</Notice>}
       {data &&
         (data.changes === 0 ? (
-          <Notice>The covers’ files already name their original artists (or no covers are known yet).</Notice>
+          <Notice>The covers' files already name their original artists (or no covers have been found yet).</Notice>
         ) : (
           <div className="space-y-3">
             <PlannedChanges data={data} />
@@ -41,7 +41,7 @@ export function CoverTags({ libraryId, canWrite }: { libraryId: number; canWrite
             {write.isError && <Notice tone="error">{errorMessage(write.error)}</Notice>}
           </div>
         ))}
-      {write.isSuccess && !data && <Notice>Writing in the background: follow it under History, where it can be undone as a whole.</Notice>}
+      {write.isSuccess && !data && <Notice>Writing in the background. Follow it under History, where you can undo the whole run.</Notice>}
     </div>
   )
 }
@@ -51,7 +51,7 @@ export function CoverTagsDialog({ libraryId, canWrite, onClose }: { libraryId: n
   return (
     <Dialog
       title="Original artists of covers"
-      subtitle="For tracks found to be covers of someone else’s (Settings → Services → Music), whose track it is, written into the files: the “Original artist” tag, which Picard and many players show. Only files that say something else are changed, and the whole run can be undone."
+      subtitle="For tracks found to be covers (Settings → Services → Music), write the original artist into the files’ Original artist tag, which Picard and many players show. Only files with a different value are changed, and you can undo the whole run."
       onClose={onClose}
     >
       <CoverTags libraryId={libraryId} canWrite={canWrite} />

@@ -23,7 +23,7 @@ export function PicturesToDisk() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
-            <Help text="Writes the picture each artist is shown with now into their folder as artist.jpg, where it isn’t that picture already. Read-only folders are left alone.">
+            <Help text="Saves each artist’s current picture in their folder as artist.jpg, unless it’s already there. Read-only folders are skipped.">
               Write current pictures as artist.jpg
             </Help>
           </span>
@@ -47,7 +47,7 @@ export function PicturesToDisk() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
-            <Help text="Writes each cover you’ve picked for an album into the album’s folder as cover.jpg, so the folder and other players have it too. A cover.jpg that’s there already is replaced. Albums whose files aren’t in one folder, and read-only folders, are left alone.">
+            <Help text="Saves each cover you’ve chosen for an album in the album’s folder as cover.jpg, so the folder and other players have it too. An existing cover.jpg is replaced. Albums spread over several folders, and read-only folders, are skipped.">
               Write chosen covers as cover.jpg
             </Help>
           </span>

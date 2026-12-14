@@ -42,8 +42,8 @@ const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
 export function Playing({ part }: { part: PlayingPart }) {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
-    ['one', '1-tap', "A cover's play button plays it, and its … opens the quick menu (play next, radio, go to the artist…)."],
-    ['two', '2-tap', 'A click on a cover or a track opens the quick menu, and the choice is the second tap. No play or … buttons.'],
+    ['one', '1-tap', "A cover's play button plays it, and its … button opens the quick menu (play next, radio, go to artist…)."],
+    ['two', '2-tap', 'Clicking a cover or track opens the quick menu, and a second tap chooses. No play or … buttons.'],
   ]
   if (part === 'sound')
     return (
@@ -67,7 +67,7 @@ export function Playing({ part }: { part: PlayingPart }) {
     )
   return (
     <div className="space-y-4">
-      <Card help="A right click opens the quick menu either way." title="Tapping a cover">
+      <Card help="Right-clicking always opens the quick menu." title="Tapping a cover">
         <div role="radiogroup" aria-label="Tapping a cover" className="grid gap-3 sm:grid-cols-2">
           {taps.map(([value, name, about]) => (
             <label
@@ -88,7 +88,7 @@ export function Playing({ part }: { part: PlayingPart }) {
           <div className="flex items-start justify-between gap-4">
             <span className="min-w-0">
               <span id="hold-does" className="block font-medium">
-                <Help text="With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a note says what it did.">
+                <Help text="With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a message says what happened.">
                   Holding a track, an album or an artist
                 </Help>
               </span>
@@ -106,7 +106,7 @@ export function Playing({ part }: { part: PlayingPart }) {
           <div className="flex items-start justify-between gap-4">
             <span className="min-w-0">
               <span id="hold-ms" className="block font-medium">
-                <Help text="Until a hold does its thing (a click is anything shorter).">How long</Help>
+                <Help text="How long to hold (a shorter press is a click).">How long</Help>
               </span>
             </span>
             <span className="shrink-0">
@@ -123,7 +123,7 @@ export function Playing({ part }: { part: PlayingPart }) {
             <span className="min-w-0">
               <span id="hold-swap" className="block font-medium">
                 <Help
-                  text={`A click on a track does what holding does, and holding it plays it. With nothing playing yet, a click still plays. ${settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}`}
+                  text={`Clicking a track does what holding does, and holding plays it. When nothing is playing, a click still plays. ${settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}`}
                 >
                   Swap them
                 </Help>
@@ -152,7 +152,7 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
         <span>
           <span className="font-medium">
-            <Help text="What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). Off: nothing played is recorded, for trying things out (a staging build) or listening privately. While it’s off, the play bar says so.">
+            <Help text="What you play is added to your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). When off, nothing is recorded, for testing (a staging build) or listening privately. While it’s off, the play bar shows it.">
               Record what plays
             </Help>
           </span>
@@ -171,7 +171,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
           <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
           <span>
             <span className="font-medium">
-              <Help text="When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by one, nor a radio (it goes on by itself).">
+              <Help text="When what you started ends (an album, playlist, artist, or mix), something keeps playing. Not after tracks you chose one by one, or a radio (which keeps playing anyway).">
                 On
               </Help>
             </span>
@@ -180,7 +180,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
         <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
           <span>
             <span id="autoplay-albums" className="block font-medium">
-              <Help text="The artist’s next album is the one released after it (1970’s, then 1971’s). Anything else (and an album with none after it): a radio of its last track.">
+              <Help text="The artist’s next album is the one released after it (1970's, then 1971's). For anything else, or an album with nothing after it: a radio based on its last track.">
                 After an album
               </Help>
             </span>
@@ -207,7 +207,9 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
           />
           <span>
             <span className="font-medium">
-              <Help text="What autoplay starts goes into Play’s Recently played, as what you start does.">Add to Recently played</Help>
+              <Help text="What autoplay starts is added to Play’s Recently played, like what you start yourself.">
+                Add to Recently played
+              </Help>
             </span>
           </span>
         </label>
@@ -220,7 +222,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
   return (
     <Card
-      help="How tracks are sent to you. A file above the quality chosen is converted by Humpback on its way (to AAC, or hi-res to CD quality), and so is a format this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Humpback converts each track once, a second or two’s work, and keeps it for a while; otherwise the file is sent as it is."
+      help="How tracks are streamed to you. Files above the chosen quality are converted by Humpback (to AAC, or hi-res to CD quality), and so are formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, which takes a second or two, and cached for a while. Otherwise the file is sent as it is."
       title="Quality"
     >
       <div className="space-y-4 text-sm">
@@ -244,8 +246,8 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
           </div>
         ))}
         <p className="text-xs text-muted">
-          Only some browsers say when they&rsquo;re on mobile data (Chrome on Android does; Safari doesn&rsquo;t). Where one can&rsquo;t
-          tell, the first is used.
+          Only some browsers report when they&rsquo;re on mobile data (Chrome on Android does, Safari doesn&rsquo;t). Where it can&rsquo;t
+          be detected, the first is used.
         </p>
       </div>
     </Card>
@@ -274,7 +276,7 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-on',
           'Loudness levelling',
-          'Every track at the same loudness, from Humpback’s analysis of it. An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.',
+          'Every track at the same loudness, based on Humpback’s analysis. Tracks from an album played together keep the album’s levels, so quiet tracks stay quiet.',
           <Switch on={on} onChange={(loudness) => put({ loudness })} labelledBy="lv-on" />,
         )}
         {row(
@@ -293,14 +295,14 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-lim',
           'Limiter',
-          'Catches the peaks of a track that’s turned up, so nothing clips.',
+          'Catches the peaks of boosted tracks, so nothing clips.',
           <Switch on={settings.limiter} onChange={(limiter) => put({ limiter })} labelledBy="lv-lim" disabled={!on} />,
           !on,
         )}
         {row(
           'lv-head',
           'Headroom',
-          'Without the limiter: turns everything down a little, so the loudest tracks have room before they clip.',
+          'Without the limiter: lowers everything slightly, so the loudest tracks have room before they clip.',
           <Select<number>
             labelledBy="lv-head"
             size="sm"
@@ -313,7 +315,7 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-dsd',
           'DSD gain',
-          'Added to DSD files, which are quiet once they’re turned into PCM to play.',
+          'Added to DSD files, which are quiet once converted to PCM for playback.',
           <Select<number>
             labelledBy="lv-dsd"
             size="sm"
@@ -325,12 +327,12 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-down',
           'Downmix to stereo',
-          'Multichannel files (5.1 and the like) played as stereo, the centre and the surrounds folded into left and right.',
+          'Multichannel files (5.1 and similar) played as stereo, with the centre and surround channels mixed into left and right.',
           <Switch on={settings.downmix} onChange={(downmix) => put({ downmix })} labelledBy="lv-down" />,
         )}
         <p className="text-xs text-muted">
-          In Safari, levelling only turns tracks down (so AirPlay keeps working), and on an iPhone or iPad the volume can’t be changed by a
-          page at all. Casting plays at the TV’s own level.
+          In Safari, levelling can only lower the volume (so AirPlay keeps working), and on iPhone or iPad web pages can’t change the volume
+          at all. Casting plays at the TV’s own level.
         </p>
       </div>
     </Card>
@@ -350,7 +352,7 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
   return (
     <div className={`mt-4 text-sm ${byArtist ? '' : 'opacity-50'}`}>
       <span className="block font-medium">
-        <Help text="How popular a track is (Last.fm) and how you’ve rated it, together.">More by the artist: which tracks</Help>
+        <Help text="Track popularity (Last.fm) and your ratings, combined.">More by the artist: which tracks</Help>
       </span>
       <span className="mt-2 flex items-center gap-3 text-xs text-muted">
         <span>Deep cuts</span>
@@ -388,7 +390,7 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis), so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each other on an album stay gapless.">
+                    <Help text="Each track fades into the next, overlapping its quiet ending with the next track's quiet intro (based on the loudness analysis), so the music hardly dips and nothing loud is cut off. Without the analysis it's a plain crossfade. Consecutive tracks from an album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>
@@ -411,8 +413,8 @@ export function Fades() {
             <div className="space-y-4 text-sm">
               {(
                 [
-                  ['A click on Next', 'Previous, and picking a track in the queue, do the same.', 'skip_fade'],
-                  ['Holding Next down', 'A long press on Next, in the bar or in now playing.', 'hold_fade'],
+                  ['A click on Next', 'Previous, and choosing a track in the queue, work the same way.', 'skip_fade'],
+                  ['Holding Next down', 'Long-press Next, in the bar or in Now playing.', 'hold_fade'],
                 ] as const
               ).map(([name, about, key]) => (
                 <div key={key} className="flex flex-wrap items-center justify-between gap-3">
@@ -431,15 +433,13 @@ export function Fades() {
               ))}
               <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
                 <span className="font-medium">
-                  <Help text="The track playing fades out over this long, and the next one comes in as a smooth fade brings it in.">
-                    Its fade takes
-                  </Help>
+                  <Help text="The current track fades out over this time, and the next one fades in.">Fade length</Help>
                 </span>
                 <FadeLength
                   value={settings.skip_fade_seconds}
                   min={1}
                   max={10}
-                  label="How long a fade when you skip takes"
+                  label="Fade length when skipping"
                   disabled={!settings.skip_fade && !settings.hold_fade}
                   onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
                 />
@@ -464,8 +464,8 @@ export function Radios() {
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
                 <span className="block font-medium">
-                  <Help text="The fewest for two a little apart, the most for two far apart, on what's playing and on stations. Two that already sound alike get none: the queue says they’re already close enough.">
-                    Number of tracks the DJ inserts
+                  <Help text="Fewest for tracks that are a little apart, most for tracks far apart, on what’s playing and on stations. Tracks that already sound alike get none: the queue shows they’re already close enough.">
+                    Number of tracks the DJ adds
                   </Help>
                 </span>
               </span>
@@ -496,7 +496,7 @@ export function Radios() {
       />
       <div className={cardGrid}>
         <Card
-          help="One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station or DJ carries on as it was: the DJ doesn't play off it."
+          help="Adds one more track next, similar to what's playing (also available from its own menu in the bar). It's an extra, so the station or DJ carries on as before and doesn't continue from it."
           title="MOAR!"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -538,7 +538,7 @@ export function PlayLayout() {
               <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
               <span>
                 <span className="font-medium">
-                  <Help text="Beside the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists and radios), your radios and your playlists.">
+                  <Help text="Next to the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists, and radios), your radios, and your playlists.">
                     Sidebar
                   </Help>
                 </span>
@@ -549,7 +549,7 @@ export function PlayLayout() {
             <div className="space-y-4">
               {row(
                 'Artist pictures',
-                'How much of the picture an artist’s page shows at first: the usual height, half as tall again, or the whole picture. The button on the picture changes it, and it’s remembered.',
+                'How much of the picture an artist’s page shows at first: standard height, one and a half times as tall, or the whole picture. The button on the picture changes it, and your choice is remembered.',
                 <Segmented
                   label="Artist pictures"
                   value={settings.artist_hero}
@@ -563,7 +563,7 @@ export function PlayLayout() {
               )}
               {row(
                 'The logo',
-                'How big the artist’s logo is on the picture.',
+                'The size of the artist’s logo on the picture.',
                 <Segmented
                   label="The logo’s size"
                   value={settings.artist_logo ?? 'standard'}
@@ -577,7 +577,7 @@ export function PlayLayout() {
               )}
               {row(
                 'Only the header, when it has a logo',
-                'Leaves the round picture of the artist off their page when the header at the top has a picture and their logo.',
+                'Hides the round artist picture on their page when the header has both a picture and a logo.',
                 <Switch
                   on={settings.hide_artist_picture ?? false}
                   onChange={(hide_artist_picture) => put({ hide_artist_picture })}
@@ -590,7 +590,7 @@ export function PlayLayout() {
             <div className="space-y-4">
               {row(
                 'The cover',
-                'Which side of the screen it sits on.',
+                "Which side of the screen it's on.",
                 <Segmented
                   label="The cover in now playing"
                   value={settings.cover_side}
@@ -603,7 +603,7 @@ export function PlayLayout() {
               )}
               {row(
                 'The track list',
-                'A click on the big cover shows it.',
+                'Click the large cover to show it.',
                 <Segmented
                   label="The track list"
                   value={settings.track_list}
@@ -616,7 +616,7 @@ export function PlayLayout() {
               )}
               {row(
                 'Sound curve (beta)',
-                'The progress curve also shows what the track sounds like along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught. Non-analysed tracks use the standard loudness curve.',
+                'The progress curve also shows what the track sounds like: thin bars for soft, wide for heavy, and blue for calm through amber to red for energetic. Only for tracks Humpback has analysed, once the dials have been taught. Other tracks use the standard loudness curve.',
                 <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
               )}
             </div>
@@ -627,8 +627,8 @@ export function PlayLayout() {
         <>
           <Card title="The mini player">
             {row(
-              'Its size',
-              'When you make the bar small (the button at its right end).',
+              'Size',
+              'When you minimise the bar (the button at its right end).',
               <Segmented
                 label="The mini player's size"
                 value={settings.mini_size}
@@ -724,7 +724,7 @@ export function Appearance() {
               />
               <span>
                 <span className="font-medium">
-                  <Help text="Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each browser keeps its own.">
+                  <Help text="Saved to your account, so every device you sign in on uses it (System becomes the theme currently shown). When off, each browser keeps its own.">
                     Use this theme and style on all your devices
                   </Help>
                 </span>

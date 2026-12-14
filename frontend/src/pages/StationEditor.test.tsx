@@ -102,9 +102,9 @@ function show() {
   )
 }
 async function recolour(which: number, value: string) {
-  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^The picture's colour ${which}`) }))
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Picture colour ${which}`) }))
   // (One of the picker's swatches.)
-  fireEvent.click(within(screen.getByRole('dialog', { name: `The picture's colour ${which}` })).getByRole('button', { name: value }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: `Picture colour ${which}` })).getByRole('button', { name: value }))
 }
 
 it('gives the picture colours of its own (its look’s, changed), drawn and kept', async () => {
@@ -112,7 +112,7 @@ it('gives the picture colours of its own (its look’s, changed), drawn and kept
   await recolour(2, '#30a46c')
   // (The previews are drawn in them.)
   await waitFor(() => expect(drawn.some((d) => d.style.colors.join() === '#f2ad45,#30a46c,#3a1c4a')).toBe(true))
-  expect(screen.getByRole('button', { name: 'As the look has them' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: "Style's own colours" })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]?.picture_colours).toEqual(['#f2ad45', '#30a46c', '#3a1c4a']))
 })
@@ -121,9 +121,9 @@ it('goes back to a look’s own colours when another look is picked', async () =
   show()
   await recolour(1, '#3e63dd')
   fireEvent.click(screen.getByRole('radio', { name: 'Night' }))
-  expect(screen.queryByRole('button', { name: 'As the look has them' })).toBeNull()
+  expect(screen.queryByRole('button', { name: "Style's own colours" })).toBeNull()
   // (The colour itself, no code shown: the button's name says it.)
-  expect(screen.getByRole('button', { name: "The picture's colour 1: #112233" })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Picture colour 1: #112233' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]).toMatchObject({ picture_preset: 2, picture_colours: null }))
 })
@@ -147,7 +147,7 @@ it('makes it an instrument radio: the instrument, and how much of it', async () 
   show()
   fireEvent.click(await screen.findByRole('button', { name: /^Instrument/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Hammond organ (321)' }))
-  expect(screen.getByText('Only with Hammond organ (some or more)')).toBeTruthy()
+  expect(screen.getByText('Only tracks with Hammond organ (some or more)')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'A fair bit' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]?.instrument).toEqual({ name: 'Hammond organ', much: 2 }))

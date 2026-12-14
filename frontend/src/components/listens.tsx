@@ -55,13 +55,13 @@ export function ListenList({ items, deletable = false }: { items: Schemas['Liste
                 {listen.duplicate && <Badge>Duplicate</Badge>}
                 <Badge>{SOURCES[listen.source]}</Badge>
                 {deletable && (
-                  <Tooltip content="Delete this listen">
+                  <Tooltip content="Delete this scrobble">
                     <button
                       type="button"
                       onClick={() => remove.mutate(listen.id)}
                       disabled={remove.isPending}
                       className="rounded px-1.5 text-muted opacity-60 hover:bg-surface-2 hover:text-danger group-hover:opacity-100"
-                      aria-label={`Delete listen: ${listen.track_name} at ${formatTime(listen.listened_at)}`}
+                      aria-label={`Delete scrobble: ${listen.track_name} at ${formatTime(listen.listened_at)}`}
                     >
                       ×
                     </button>
@@ -100,7 +100,7 @@ export function ListensDialog({ title, filter, onClose }: { title: string; filte
       ) : listens.isError ? (
         <Notice tone="error">{errorMessage(listens.error)}</Notice>
       ) : total === 0 ? (
-        <p className="text-sm text-muted">No listens here.</p>
+        <p className="text-sm text-muted">No scrobbles here.</p>
       ) : (
         <>
           <ListenList items={listens.data.pages.flatMap((p) => p.items)} />

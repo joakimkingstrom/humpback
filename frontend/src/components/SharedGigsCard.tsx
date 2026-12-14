@@ -20,21 +20,21 @@ export function SharedGigsCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Gigs"
-      help="People here can add gigs and choose to share them (Gigs → Your gigs and sharing). A gig somebody typed in can’t be checked, so gigs are only shown from servers that have earned standing here, marked as shared by another server."
+      help="People here can add gigs and share them (Gigs → Your gigs and sharing). Gigs typed in by people can’t be checked, so only gigs from trusted servers are shown, marked as shared by another server."
       className={className}
     >
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          {`${formatCount(now.given)} ${now.given === 1 ? 'gig goes' : 'gigs go'} out from here, chosen by ${formatCount(now.people)} ${now.people === 1 ? 'person' : 'people'} and gig by gig. `}
-          {`${formatCount(now.held)} ${now.held === 1 ? 'gig' : 'gigs'} held from ${formatCount(now.servers)} ${now.servers === 1 ? 'server' : 'servers'} with standing here`}
+          {`${formatCount(now.given)} ${now.given === 1 ? 'gig is' : 'gigs are'} shared from here, chosen gig by gig by ${formatCount(now.people)} ${now.people === 1 ? 'person' : 'people'}. `}
+          {`${formatCount(now.held)} ${now.held === 1 ? 'gig' : 'gigs'} from ${formatCount(now.servers)} trusted ${now.servers === 1 ? 'server' : 'servers'}`}
           {now.waiting > 0
-            ? `, and ${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server’s' : 'servers’'} not shown until ${now.waiting === 1 ? 'it has' : 'they have'} earned it.`
+            ? `, and ${formatCount(now.waiting)} more ${now.waiting === 1 ? 'server’s' : 'servers’'} not shown until ${now.waiting === 1 ? 'it has' : 'they have'} earned trust.`
             : '.'}
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Give out the gigs people here share"
-          help="Servers that meet this one are given them, signed by this server: who plays, when and where, never who shared it. Off, nothing goes out whatever each person has chosen. What each person shares is theirs to choose, gigs a gig service found among them; they’re told where its terms don’t allow passing listings on."
+          label="Share gigs with other servers"
+          help="Servers that contact this one receive them, signed by this server: who’s playing, when, and where, never who shared them. When off, nothing is shared, whatever each person has chosen. Each person chooses what to share, including gigs found by a gig service; they’re told when its terms don’t allow passing listings on."
           on={now.on}
           onChange={(on) => set.mutate(on)}
           disabled={set.isPending}

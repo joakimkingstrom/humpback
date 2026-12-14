@@ -92,10 +92,10 @@ function ProfilePicture({ url, name }: { url?: string | null; name: string }) {
           </button>
         </Tooltip>
         {url && (
-          <Tooltip content="Take your picture away">
+          <Tooltip content="Remove your picture">
             <button
               type="button"
-              aria-label="Take your picture away"
+              aria-label="Remove your picture"
               disabled={set.isPending}
               onClick={() => set.mutate(null)}
               className={iconButton}
@@ -131,7 +131,7 @@ export function ProfilePage() {
         <ProfilePicture url={p.thumb_url} name={p.username} />
         <div className="min-w-0">
           <h3 className="truncate font-display text-2xl font-bold tracking-tight">{p.username}</h3>
-          <p className="text-sm text-muted">{[p.email, `Here since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}</p>
+          <p className="text-sm text-muted">{[p.email, `Member since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}</p>
         </div>
         {p.is_admin && <Badge tone="accent">Admin</Badge>}
       </div>
@@ -157,17 +157,17 @@ export function ProfilePage() {
         left={
           <>
             <Card
-              help="The bell in the header tells you when one of your connections stops working: a server, a scrobble service, a calendar link."
+              help="The bell in the header tells you when one of your connections stops working: a server, a scrobble service, or a calendar link."
               title="Notifications"
             >
               <div className="space-y-3">
                 {p.is_admin && (
                   <Toggle
-                    label="This Humpback's services too"
+                    label="This server's services too"
                     checked={prefs?.instance_notifications ?? true}
                     onChange={(instance_notifications) => save.mutate({ instance_notifications })}
                   >
-                    Service keys and their limits (JamBase, Ticketmaster, Data Thistle), and image search. Other admins get them either way.
+                    Service keys and their limits (JamBase, Ticketmaster, Data Thistle), and image search. Other admins always get these.
                   </Toggle>
                 )}
               </div>
@@ -180,8 +180,8 @@ export function ProfilePage() {
         right={
           <Card title="Achievements">
             <Toggle label="Achievements" checked={prefs?.achievements ?? true} onChange={(achievements) => save.mutate({ achievements })}>
-              Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one unlocks. Off: no pop-ups,
-              and the list is hidden.
+              Small, silly rewards for milestones in your library, ratings, gigs, and games, with a pop-up when one unlocks. When off, there
+              are no pop-ups and the list is hidden.
             </Toggle>
             {prefs?.achievements !== false && (
               <div className="mt-4 border-t border-border pt-4">
@@ -216,8 +216,8 @@ export function LyricsIconsCard() {
           )
         }
       >
-        A small icon on tracks (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of their tracks), from what
-        the music files have. Needs the music folder scanned (Settings → Common → Library → Scans).
+        A small icon on tracks (plain, synced, word-synced, or no lyrics) and albums (all, some, or none of their tracks), based on the
+        music files. Needs the music folder to be scanned (Settings → Common → Library → Scans).
       </Toggle>
     </Card>
   )
@@ -231,7 +231,7 @@ export function IgnoreArticlesCard() {
   return (
     <Card title="Sorting artists">
       <Toggle
-        label="Leave out articles like “The”"
+        label="Ignore articles like “The”"
         checked={prefs?.ignore_articles ?? false}
         onChange={(ignore_articles) =>
           save.mutate(
@@ -241,8 +241,8 @@ export function IgnoreArticlesCard() {
           )
         }
       >
-        The Beatles under B, Die Antwoord under A. Leaves out one article at the start of a name, in English, German, French, Spanish,
-        Italian and Dutch. A sort name in the files (“Beatles, The”) still comes first. Apps using Subsonic get the same list.
+        The Beatles under B, Die Antwoord under A. Ignores one article at the start of a name, in English, German, French, Spanish, Italian,
+        and Dutch. A sort name in the files (“Beatles, The”) still takes priority. Apps using Subsonic get the same order.
       </Toggle>
     </Card>
   )
@@ -259,8 +259,8 @@ export function TrackPreviewsCard() {
         checked={prefs?.track_previews ?? false}
         onChange={(track_previews) => save.mutate({ track_previews })}
       >
-        On album and artist pages in Explore, a round button with a note on each track: it plays 40 seconds of the track (from where the
-        music starts), as on Rate. In Play, previews are in a track's quick menu instead (right click, or its …).
+        On album and artist pages in Explore, a round button on each track plays a 40-second preview (from where the music starts), as on
+        Rate. In Play, previews are in a track's quick menu instead (right-click, or its … button).
       </Toggle>
     </Card>
   )

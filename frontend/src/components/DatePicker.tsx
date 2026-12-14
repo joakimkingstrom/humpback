@@ -40,7 +40,7 @@ export function DatePicker({
   max,
   label,
   labelledBy,
-  placeholder = 'Pick a date',
+  placeholder = 'Choose a date',
   clearable = false,
   className = '',
   size = 'md',

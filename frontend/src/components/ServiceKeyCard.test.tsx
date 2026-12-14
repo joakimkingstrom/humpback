@@ -45,7 +45,7 @@ it('says where the key comes from, and only saves one that looks like a key', ()
 
   // From the environment: said so, and nothing to remove here.
   rerender(card({ source: 'environment', configured: true }, mutate))
-  expect(screen.getByText('Using EXAMPLE_API_KEY from the environment. A key saved here takes precedence.')).toBeInTheDocument()
+  expect(screen.getByText('Using EXAMPLE_API_KEY from the environment. A key saved here takes priority.')).toBeInTheDocument()
   expect(screen.getByText('12 of 100 requests.')).toBeInTheDocument()
   expect(screen.getByLabelText('Replace key')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()

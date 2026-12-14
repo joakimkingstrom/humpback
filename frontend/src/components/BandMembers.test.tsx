@@ -77,7 +77,7 @@ describe('BandMembers', () => {
 
   it('says it is looking them up, and shows nothing for a solo artist', async () => {
     renderWith({ status: 'looking', members: [] })
-    expect(await screen.findByText(/Looking them up on MusicBrainz/)).toBeInTheDocument()
+    expect(await screen.findByText(/Looking up band members on MusicBrainz/)).toBeInTheDocument()
     cleanup()
     renderWith({ status: 'none', members: [] })
     await new Promise((r) => setTimeout(r, 20))

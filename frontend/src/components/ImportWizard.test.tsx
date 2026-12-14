@@ -153,7 +153,7 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'similar', 'about', 'pictures']])
   // The tracks nothing came over for, when asked for.
   fireEvent.click(screen.getByRole('button', { name: 'Show the tracks that aren’t here' }))
-  expect(await screen.findByText(/3 tracks of Home’s are no track here/)).toBeTruthy()
+  expect(await screen.findByText(/3 tracks of Home’s are no matching track here/)).toBeTruthy()
   const left = within(screen.getByRole('list', { name: 'Tracks that aren’t here' }))
   expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
   expect(left.getByText('Untitled')).toBeTruthy()

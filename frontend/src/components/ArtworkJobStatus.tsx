@@ -14,12 +14,12 @@ const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
   import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/common/library/tools' },
 }
 
-const PUT_BACK = "Each artist gets the picture it had before again. An artist.jpg already saved in an artist's folder stays."
+const PUT_BACK = "Each artist gets their previous picture back. An artist.jpg already in an artist's folder is kept."
 
 /** Stop and Cancel… for a running artwork job, saying what each keeps or takes back. */
 export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; compact?: boolean }) {
   const props = { kind: 'artwork' as const, jobId: job.id, requested: job.stop_requested, compact }
-  if (job.kind === 'export') return <JobStop {...props} what="the export" keeps="Stop throws the unfinished zip away." />
+  if (job.kind === 'export') return <JobStop {...props} what="the export" keeps="Stop discards the unfinished zip." />
   const things = job.kind === 'covers' ? 'covers' : 'logos'
   return (
     <JobStop
@@ -29,7 +29,7 @@ export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; comp
       cancel={
         <>
           <p>The {things} it has saved so far are put back.</p>
-          <p className="text-muted">{job.kind === 'covers' ? 'Each album gets the cover it had before again.' : PUT_BACK}</p>
+          <p className="text-muted">{job.kind === 'covers' ? 'Each album gets its previous cover back.' : PUT_BACK}</p>
         </>
       }
     />

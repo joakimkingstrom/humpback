@@ -42,10 +42,10 @@ afterEach(() => {
 it('makes a password for an app, shows it once with what else to type, and takes one away', async () => {
   const calls = serve(true)
   expect(await screen.findByText('Feishin')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Make a password' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Create password' })).toBeDisabled()
 
-  fireEvent.change(screen.getByLabelText('Which app it’s for'), { target: { value: 'Symfonium' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Make a password' }))
+  fireEvent.change(screen.getByLabelText('App name'), { target: { value: 'Symfonium' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create password' }))
   expect(await screen.findByText('abcd2345efgh6789ijkl')).toBeInTheDocument()
   expect(screen.getByText('joakim')).toBeInTheDocument()
   expect(screen.getByText(window.location.origin)).toBeInTheDocument()

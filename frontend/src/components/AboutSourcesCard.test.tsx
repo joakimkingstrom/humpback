@@ -32,7 +32,7 @@ it('moves a place earlier and switches one off', async () => {
       <AboutSourcesCard />
     </QueryClientProvider>,
   )
-  expect(await screen.findByText(/No key is set, so it isn’t asked/)).toBeInTheDocument()
+  expect(await screen.findByText(/No key is set, so this source isn’t used/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'The music folder: earlier' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Discogs: earlier' }))
   await waitFor(() => expect(saved[0]?.order).toEqual(['nfo', 'wikipedia', 'lastfm', 'discogs', 'critiquebrainz']))

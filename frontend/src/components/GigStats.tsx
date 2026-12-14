@@ -36,11 +36,11 @@ export function GigStats() {
         <Tile label="Busiest year" value={String(busiest.year)} note={gigs(busiest.gigs)} />
       </dl>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Gigs a year">
+        <Card title="Gigs per year">
           <ColumnChart
             points={s.years.map((y) => ({ label: String(y.year), axis: String(y.year), value: y.gigs }))}
             unit={gigs}
-            caption="Gigs a year"
+            caption="Gigs per year"
           />
         </Card>
         <Card title="Time of year">

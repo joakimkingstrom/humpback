@@ -50,7 +50,7 @@ it('lets an admin mark any track as a cover of one of its title, or all the same
   expect(screen.getByText(/Cover songs don’t know/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'This is the original' }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: 3200, cover: true }]))
-  fireEvent.click(screen.getByRole('button', { name: 'A cover, of none of these' }))
+  fireEvent.click(screen.getByRole('button', { name: 'A cover, but not of these' }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: null, cover: true }]))
   fireEvent.click(screen.getByRole('button', { name: 'Not a cover' }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['PUT', { item_key: null, cover: false }]))
@@ -59,8 +59,8 @@ it('lets an admin mark any track as a cover of one of its title, or all the same
 it('forgets what was marked by hand', async () => {
   answer = { ...answer, status: 'original', by_hand: true }
   show()
-  expect(await screen.findByText('Marked by hand.')).toBeTruthy()
+  expect(await screen.findByText('Marked manually.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Not a cover' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /Forget it/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Reset/ }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['DELETE', null]))
 })

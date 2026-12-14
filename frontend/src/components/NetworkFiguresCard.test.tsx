@@ -65,14 +65,14 @@ it('adds up what the servers met say of themselves, and says it’s this server�
   expect(screen.getByText('of 40 known')).toBeInTheDocument()
   expect(screen.getByText('310,000')).toBeInTheDocument()
   expect(screen.getByText('900,000 added up')).toBeInTheDocument()
-  expect(await helpOf('The network, as seen from here')).toMatch(/another server may show somewhat different figures/)
+  expect(await helpOf('The network, as seen from here')).toMatch(/another server may show slightly different figures/)
   expect(
-    screen.getByText(/5 more servers have said what they hold, and aren’t counted until they have earned standing here/),
+    screen.getByText(/5 more servers have reported their figures, and aren’t counted until they have earned trust here/),
   ).toBeInTheDocument()
   expect(screen.getByText(/Versions: 1\.4\.0 \(9\), 1\.3\.2 \(3\)/)).toBeInTheDocument()
-  expect(screen.getByText(/45 checked, 3 of them wrong\. 2 servers have standing here, 1 stopped/)).toBeInTheDocument()
+  expect(screen.getByText(/45 checked, 3 of them wrong\. 2 servers are trusted here, 1 stopped/)).toBeInTheDocument()
 
-  const counted = screen.getByRole('switch', { name: 'Be counted' })
+  const counted = screen.getByRole('switch', { name: 'Add this server’s stats to humpback.network' })
   expect(counted).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(counted)
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/census')?.body).toEqual({ on: false }))
@@ -89,8 +89,10 @@ it('adds up its own figures and its paired servers’ while it isn’t on the ne
   const calls = serve(false, true, { servers: 3, paired: 2, known: 3, waiting: 0 })
   expect(await screen.findByText('This server and its paired servers')).toBeInTheDocument()
   expect(screen.getByText('of 3 known, 2 paired')).toBeInTheDocument()
-  expect(await helpOf('This server and its paired servers')).toMatch(/the paired servers it takes figures from/)
+  expect(await helpOf('This server and its paired servers')).toMatch(/paired servers/)
   expect(screen.queryByText('This server’s part')).not.toBeInTheDocument()
-  expect(await helpOf('Be counted')).toMatch(/^The paired servers this one gives figures to are given its counts/)
+  expect(await helpOf('Add this server’s stats to humpback.network')).toMatch(
+    /^The paired servers this one gives figures to are sent its counts/,
+  )
   expect(calls.some((c) => c.call === 'GET /api/federation/census')).toBe(true)
 })

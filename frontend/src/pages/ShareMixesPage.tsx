@@ -13,7 +13,7 @@ export function ShareMixesPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold tracking-tight">
-          <Help text="A mix tape or a CD to give someone, with a note and a picture, played as one from its link. And the links you’ve made, to listen without logging in.">
+          <Help text="Create a mix tape or CD for someone, with a note and a picture. They play it from its link, without signing in. Links you’ve shared are listed here too.">
             Share
           </Help>
         </h1>

@@ -64,7 +64,7 @@ export function LidarrCard() {
   const ready = options && folder && quality !== null && metadata !== null
   return (
     <Card
-      help="Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming) and artists from Discover. Its address as Humpback's server reaches it (e.g. http://lidarr:8686 ), and its API key from Lidarr's Settings → General."
+      help="Add albums to Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming), and artists from Discover. Enter Lidarr's address as Humpback reaches it (for example http://lidarr:8686), and the API key from Lidarr's Settings → General."
       title="Lidarr"
     >
       <div className="space-y-3 text-sm">
@@ -160,8 +160,7 @@ export function LidarrCard() {
               </div>
             </div>
             <p className="text-xs text-muted">
-              Who may request music, or add it themselves (with or without limits), is set on Settings → Users &amp; access → Music
-              requests.
+              Who can request music, or add it themselves (with or without limits), is set in Settings → Users & access → Music requests.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button

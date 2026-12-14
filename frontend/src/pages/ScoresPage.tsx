@@ -94,8 +94,8 @@ export function ScoresPage() {
             ))}
           </ol>
           <p className="mt-2 text-xs text-muted">
-            Points: the seconds left when you guess right, plus 3 for the right artist (tracks and albums). A game is the rounds played
-            without a 30-minute break. Latest games count from when scores started being kept.
+            Points: the seconds left when you guess right, plus three for the right artist (tracks and albums). A game is the rounds played
+            without a 30-minute break. Latest games count from when scores started being recorded.
           </p>
         </div>
       )}

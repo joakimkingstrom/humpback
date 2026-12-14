@@ -12,12 +12,12 @@ const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
   [
     'sidecar',
     'Next to each track as .lrc or .txt',
-    'Synced lyrics as .lrc, plain ones as .txt. Humpback reads these, and so do most other players.',
+    'Synced lyrics as .lrc, plain ones as .txt. Humpback uses these, and so do most other players.',
   ],
   [
     'lyricsfile',
     'Next to each track as a Lyricsfile',
-    '.lyricsfile.yaml, timed word by word when LRCLIB has that. LRCGET and some players read these.',
+    '.lyricsfile.yaml, timed word by word when LRCLIB has that. LRCGET and some players use these.',
   ],
   ['embedded', "In each track's tags", 'The lyrics as plain text, inside the file.'],
 ]
@@ -138,7 +138,7 @@ export function LyricsPanel({
       </fieldset>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
-        Replace lyrics tracks already have
+        Replace existing lyrics
       </label>
     </div>
   )
@@ -153,7 +153,7 @@ export function LyricsPanel({
           onChange={(e) => setAsFound(e.target.checked)}
         />
         <span>
-          <Help text="One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already. Tracks looked up before are written too, without asking LRCLIB again.">
+          <Help text="Saved as one edit, written 50 tracks at a time during the lookup, so if it stops, what's found is already written. Tracks looked up before are written too, without asking LRCLIB again.">
             Write lyrics as they're found
           </Help>
         </span>
@@ -221,7 +221,7 @@ export function LyricsPanel({
                       Cancel…
                     </Button>
                     <span className="text-xs text-muted">
-                      Stop keeps what it found{p.applied_set_id ? ' and wrote' : ''}; starting again carries on.
+                      Stop keeps the lyrics found{p.applied_set_id ? ' and written' : ''} so far; starting again carries on.
                     </span>
                   </>
                 )}
@@ -229,7 +229,7 @@ export function LyricsPanel({
               {confirmCancel && (
                 <Dialog title="Cancel the lookup?" onClose={() => setConfirmCancel(false)}>
                   <div className="space-y-4 text-sm">
-                    <p>The lyrics this lookup has found are thrown away: a later lookup asks LRCLIB for them again.</p>
+                    <p>The lyrics found so far are discarded: a later lookup asks LRCLIB for them again.</p>
                     {p.applied_set_id && (
                       <label className="flex items-start gap-2">
                         <input
@@ -239,7 +239,7 @@ export function LyricsPanel({
                           onChange={(e) => setUndoWritten(e.target.checked)}
                         />
                         <span>
-                          Take out the lyrics it wrote too
+                          Also remove the lyrics already written
                           <span className="block text-xs text-muted">
                             {formatCount(progress?.written ?? 0)} files so far, undone as one edit.
                           </span>
@@ -251,7 +251,7 @@ export function LyricsPanel({
                         Cancel the lookup
                       </Button>
                       <Button variant="ghost" onClick={() => setConfirmCancel(false)}>
-                        Keep it running
+                        Keep running
                       </Button>
                     </div>
                   </div>
@@ -319,7 +319,7 @@ export function LyricsPanel({
                       <p className="truncate text-xs text-muted">
                         {[s.lrc && '.lrc', s.txt && '.txt', s.lyricsfile && 'Lyricsfile', s.lyrics && 'tags'].filter(Boolean).join(' + ')}
                         {s.word_synced && ' · word-synced'}
-                        {s.had_lyrics && ' · replaces lyrics it had'}
+                        {s.had_lyrics && ' · replaces existing lyrics'}
                         {s.preview && ` · ${s.preview.split('\n')[0]}`}
                       </p>
                     </li>

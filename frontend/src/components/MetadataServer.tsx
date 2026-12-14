@@ -113,12 +113,12 @@ function Mismatches({ server, total }: { server: Server; total: number }) {
           <Notice tone="error">{errorMessage(found.error)}</Notice>
         ) : (
           <>
-            <p className="text-xs text-muted">None of these is in use: for each, MusicBrainz’s own answer is.</p>
+            <p className="text-xs text-muted">None of these are in use: MusicBrainz’s own answer is used for each.</p>
             <ul className="divide-y divide-border rounded-lg border border-border">
               {found.data.items.map((item) => (
                 <li key={item.key} className="space-y-1 px-3 py-2">
                   <span className="flex flex-wrap items-center gap-2 font-medium">
-                    {item.title ? (item.artist ? `${item.artist} · ${item.title}` : item.title) : 'Not in your library any more'}
+                    {item.title ? (item.artist ? `${item.artist} · ${item.title}` : item.title) : 'No longer in your library'}
                     <Badge>{KINDS[item.kind]}</Badge>
                   </span>
                   <table className="w-full text-left text-xs">
@@ -172,8 +172,8 @@ export function MetadataServer({ server }: { server: Server }) {
   const stopped = Boolean(server.stopped_at)
   const remove = () =>
     ask({
-      title: `Remove everything ${server.name} gave?`,
-      body: `${formatCount(held)} answers are taken out, with what they filled in and suggested. This server asks MusicBrainz itself instead.`,
+      title: `Remove everything ${server.name} shared?`,
+      body: `${formatCount(held)} answers are removed, along with what they filled in and suggested. This server looks things up on MusicBrainz itself instead.`,
       yes: 'Remove it all',
       danger: true,
       then: () => (stopped ? decide.mutate({ peerId: server.peer_id, keep: false }) : take.mutate({ peerId: server.peer_id, take: false })),
@@ -182,10 +182,10 @@ export function MetadataServer({ server }: { server: Server }) {
     if (on) take.mutate({ peerId: server.peer_id, take: true })
     else remove()
   }
-  let status: ReactNode = 'Its metadata isn’t taken.'
-  if (stopped) status = `Stopped ${formatRelative(server.stopped_at!)}: nothing more is taken from it.`
+  let status: ReactNode = 'Not requesting metadata.'
+  if (stopped) status = `Stopped ${formatRelative(server.stopped_at!)}: nothing more is requested.`
   else if (server.take)
-    status = `${formatCount(server.taken)} answers taken${server.passed ? ` (${formatCount(server.passed)} passed on from other servers)` : ''}${server.taken_at ? `, the last ${formatRelative(server.taken_at)}` : ''}`
+    status = `${formatCount(server.taken)} answers received${server.passed ? ` (${formatCount(server.passed)} passed on from other servers)` : ''}${server.taken_at ? `, the last ${formatRelative(server.taken_at)}` : ''}`
   const busy = take.isPending || check.isPending || decide.isPending
   const failed = take.error ?? check.error ?? decide.error
   return (
@@ -203,8 +203,8 @@ export function MetadataServer({ server }: { server: Server }) {
       {server.problem && <Notice tone={stopped ? 'error' : 'warn'}>{server.problem}</Notice>}
       {stopped && !server.kept_at && (
         <p className="text-muted">
-          What it gave is still in use, apart from the answers that didn’t match: for those, MusicBrainz’s own is used.{' '}
-          {unchecked > 0 ? 'Have the rest checked, then keep what’s there or remove it.' : 'Keep what’s there, or remove it.'}
+          What was shared is still in use, except the answers that didn’t match: for those, MusicBrainz’s own is used.{' '}
+          {unchecked > 0 ? 'Check the rest, then keep what’s there or remove it.' : 'Keep what’s there, or remove it.'}
         </p>
       )}
       {held > 0 && (
@@ -218,14 +218,14 @@ export function MetadataServer({ server }: { server: Server }) {
           </div>
           {near > 0 && (
             <p className="text-xs text-muted">
-              Slightly off: a spelling, an accent, or a date that’s less exact. The source’s own answer is used for those, and they don’t
-              count against the server.
+              Slightly off: a spelling, an accent, or a less exact date. The source’s own answer is used for those, and they don’t count
+              against the server.
             </p>
           )}
           {due > 0 && (
             <div className="space-y-1">
               <p className="text-xs text-muted">
-                {formatCount(due)} waiting to be checked against MusicBrainz, {formatAbout(due * SECONDS_EACH)} once it’s their turn. You
+                {formatCount(due)} waiting to be checked against MusicBrainz, {formatAbout(due * SECONDS_EACH)} when it’s their turn. You
                 can leave this page.
               </p>
               <ProgressBar label={`Checking ${server.name}’s answers`} done={ok + mismatch} total={held} />
@@ -252,7 +252,7 @@ export function MetadataServer({ server }: { server: Server }) {
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" className="text-danger" disabled={busy} onClick={remove}>
-                  Remove everything it gave
+                  Remove everything shared
                 </Button>
               </>
             )}

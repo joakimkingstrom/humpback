@@ -16,7 +16,7 @@ export function useLibrary() {
     blocker = (
       <Card title="Get started">
         <p className="mb-4 text-sm text-muted">
-          Point Humpback at your music folder: everything here works from it. (Or in{' '}
+          Choose your music folder: everything here is built from it. (Or in{' '}
           <Link to="/settings/common/library/folders" className="underline">
             Settings
           </Link>
@@ -31,7 +31,7 @@ export function useLibrary() {
     blocker = (
       <Card title="Setting up your library">
         <p className="text-sm text-muted">
-          The music folder is being read: the library shows up here once that&rsquo;s done. (An admin can see how it&rsquo;s going in{' '}
+          The music folder is being scanned: the library appears here once that&rsquo;s done. (An admin can follow progress in{' '}
           <Link to="/settings/common/library/folders" className="underline">
             Settings
           </Link>

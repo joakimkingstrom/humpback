@@ -23,7 +23,7 @@ it('says how many of an album’s tracks have lyrics', () => {
   // Some: never drawn as complete.
   expect(container.querySelectorAll('g[opacity="1"]')).toHaveLength(2)
   rerender(<AlbumLyricsIcon lyrics={{ songs: 10, with_lyrics: 0 }} />)
-  expect(screen.getByText('No lyrics in its tracks’ files')).toBeInTheDocument()
+  expect(screen.getByText('No lyrics in the tracks’ files')).toBeInTheDocument()
   rerender(<AlbumLyricsIcon lyrics={null} />)
   expect(container).toBeEmptyDOMElement()
 })

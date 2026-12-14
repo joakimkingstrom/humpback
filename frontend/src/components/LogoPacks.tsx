@@ -73,7 +73,7 @@ export function LogoPackImport({ libraryId, plain }: { libraryId: number; plain?
 
   return (
     <Card
-      help="A pack exported from Humpback (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose which to apply."
+      help="A pack exported from Humpback (on this or another server). Artists are matched by MusicBrainz ID, then by name, and you choose which to apply."
       title="Import artist logos"
       plain={plain}
     >
@@ -86,7 +86,7 @@ export function LogoPackImport({ libraryId, plain }: { libraryId: number; plain?
           {preview && !active(latestImport) && (
             <div className="space-y-2">
               <p className="text-xs text-muted">
-                {preview.matched} of {preview.total} match your artists. Ticked ones will replace their current image.
+                {preview.matched} of {preview.total} match your artists. Ticked ones replace the current image.
               </p>
               <ul className="max-h-72 space-y-1 overflow-y-auto">
                 {preview.entries.map((entry) => (

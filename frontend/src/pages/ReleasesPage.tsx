@@ -542,7 +542,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
       {coverage && coverage.checked < coverage.with_mbid && (
         <Notice>
           Still reading releases from MusicBrainz: {formatCount(coverage.checked)} of {formatCount(coverage.with_mbid)} artists so far. A
-          few hundred are read an hour.
+          few hundred are scanned per hour.
         </Notice>
       )}
       {found.isPending ? (
@@ -552,7 +552,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
       ) : artists.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            {q.trim() ? 'No artist by that name is missing anything.' : 'Nothing missing: you have everything they released.'}
+            {q.trim() ? 'No missing releases for any artist with that name.' : 'Nothing missing. You have every release by this artist.'}
           </p>
         </Card>
       ) : (
@@ -579,8 +579,8 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
       )}
       {coverage && coverage.with_mbid < coverage.artists && (
         <p className="text-xs text-muted">
-          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID, so
-          their releases can't be looked up. It comes from the files' tags.
+          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID in
+          their files' tags, so their releases can't be looked up.
         </p>
       )}
     </>

@@ -63,14 +63,12 @@ it('lists the gaps, those next to music you have apart from the rest', async () 
   expect(screen.getByText('Next to music you have').parentElement?.textContent).toContain('0.02% here')
   expect(screen.getByText('Further afield').parentElement?.textContent).toContain('Gangsta · Conscious')
   expect(screen.getByText('Further afield').parentElement?.textContent).toContain('none here')
-  expect(screen.getByText(/Compared with 5 servers/)).toBeTruthy()
+  expect(screen.getByText(/Compared with 5 /)).toBeTruthy()
 })
 
 it('says what it’s waiting for', async () => {
   serve({ servers: 1, gaps: [] })
-  expect(
-    await screen.findByText(/Gaps show once 3 servers with standing here.*1 so far, and 2 more that haven’t earned standing yet/),
-  ).toBeTruthy()
+  expect(await screen.findByText(/Gaps show once 3 trusted servers.*1 so far, and 2 more that haven’t earned trust yet/)).toBeTruthy()
   cleanup()
   serve({ enough_here: false, tracks: 0, albums: 0, gaps: [] })
   expect(await screen.findByText(/hasn’t been through sonic analysis yet/)).toBeTruthy()
@@ -78,7 +76,7 @@ it('says what it’s waiting for', async () => {
 
 it('stops giving the library’s shape when asked', async () => {
   const calls = serve()
-  const given = await screen.findByRole('switch', { name: 'Give this library’s shape' })
+  const given = await screen.findByRole('switch', { name: 'Share your library’s shape' })
   expect(given.getAttribute('aria-checked')).toBe('true')
   fireEvent.click(given)
   await waitFor(() => expect(calls.some((c) => c.call === 'PUT /api/federation/map')).toBe(true))

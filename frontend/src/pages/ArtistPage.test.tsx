@@ -385,7 +385,7 @@ describe('Artist page', () => {
   it('explains similar artists, wherever the artist is from', async () => {
     renderArtist(99) // Portishead, from Britain
     fireEvent.click(await screen.findByRole('button', { name: 'About similar artists' }))
-    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for lesser known artists.*rather than what they sound like/)
+    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for lesser-known artists.*rather than what they sound like/)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('note')).toBeNull()
   })

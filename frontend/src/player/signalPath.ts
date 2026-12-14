@@ -123,7 +123,7 @@ export function summary(
     return `Converted to ${describeTarget(target)}${plays ? ', for your quality' : `: this browser can’t play ${(item.codec ?? 'the file').toUpperCase()}`}`
   const steps = signalPath(item, out)
   const changed = steps.some((s) => s.changed)
-  if (!isLossless(item)) return changed ? 'A lossy file, changed a little on the way' : 'A lossy file, played as it is'
+  if (!isLossless(item)) return changed ? 'A lossy file, slightly altered on the way' : 'A lossy file, played as it is'
   if (!changed && level !== null && equalised) return 'Lossless all the way, levelled to the same loudness as the rest, and equalised'
   if (!changed && level !== null) return 'Lossless all the way, and levelled to the same loudness as the rest'
   if (!changed && equalised) return 'Lossless all the way, and equalised'

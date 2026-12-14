@@ -33,7 +33,7 @@ it('tells a click from a long press (whose own click is not a click too)', () =>
 })
 
 it("says what a long press does, when it's not what a click does", () => {
-  expect(nextTip({ skip_fade: false, hold_fade: true })).toBe('Next (hold it to fade into the next track)')
-  expect(nextTip({ skip_fade: true, hold_fade: false })).toBe('Next (hold it to skip at once)')
+  expect(nextTip({ skip_fade: false, hold_fade: true })).toBe('Next (hold to fade into the next track)')
+  expect(nextTip({ skip_fade: true, hold_fade: false })).toBe('Next (hold to skip immediately)')
   expect(nextTip({ skip_fade: true, hold_fade: true })).toBe('Next')
 })

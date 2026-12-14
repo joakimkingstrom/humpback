@@ -117,7 +117,7 @@ function ArtworkBody({
                 libraryId={libraryId}
                 sha1={c.sha1}
                 caption={`${c.files} of ${art.songs} ${art.songs === 1 ? 'track' : 'tracks'}${c.width ? ` · ${c.width}×${c.height}` : ''} · ${kb(c.bytes)}`}
-                warn={c.oversized ? 'Bigger than album covers are kept at' : undefined}
+                warn={c.oversized ? 'Larger than the size album covers are kept at' : undefined}
               />
             ))}
             {art.without_cover > 0 && (
@@ -133,7 +133,7 @@ function ArtworkBody({
         <div className="space-y-3 border-t border-border pt-3">
           {sources.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span>{allSame ? 'Replace the cover in every track with' : 'Put the same cover in every track:'}</span>
+              <span>{allSame ? 'Replace the cover in every track with' : 'Embed the same cover in every track:'}</span>
               <Select
                 size="sm"
                 label="Cover to use"
@@ -166,7 +166,7 @@ function ArtworkBody({
           )}
           {!hasFolderCover && (mostUsed || art.plex_poster) && (
             <div className="flex flex-wrap items-center gap-2">
-              <span>No cover.jpg yet: save</span>
+              <span>No cover.jpg yet. Save</span>
               {mostUsed && (
                 <Button
                   variant="secondary"
@@ -190,15 +190,15 @@ function ArtworkBody({
             </div>
           )}
           <p className="text-xs text-muted">
-            Covers put in tracks are made JPEGs that players can show (not progressive, at most the size chosen). The pictures they replace
-            are kept: undo puts them back.
+            Covers embedded in tracks are saved as JPEGs that players can show (not progressive, no larger than the size chosen). The
+            pictures they replace are kept, so you can undo it.
           </p>
-          {(embed.isSuccess || save.isSuccess) && <Notice>Writing in the background: see the tag history below.</Notice>}
+          {(embed.isSuccess || save.isSuccess) && <Notice>Writing in the background. See the tag history below.</Notice>}
           {embed.isError && <Notice tone="error">{errorMessage(embed.error)}</Notice>}
           {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         </div>
       ) : (
-        <p className="text-xs text-muted">Turn on "Allow changing files" (Settings → Library → Scans) to embed or save covers.</p>
+        <p className="text-xs text-muted">Turn on Allow changing files (Settings → Library → Scans) to embed or save covers.</p>
       )}
     </div>
   )
@@ -221,8 +221,8 @@ export function ArtworkSummaryCard({ libraryId, canWrite }: { libraryId: number;
           <li>{formatCount(s.folders_without_cover)} folders with tracks have no cover.jpg or folder.jpg.</li>
           {s.oversized_px != null && (
             <li className={s.oversized ? 'text-warn' : undefined}>
-              {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} bigger than album covers are kept at (over{' '}
-              {formatCount(s.oversized_px)} px).
+              {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} larger than the size album covers are kept
+              at (over {formatCount(s.oversized_px)} px).
             </li>
           )}
         </ul>
@@ -241,9 +241,9 @@ export function ArtworkSummaryCard({ libraryId, canWrite }: { libraryId: number;
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-muted">Allow changing files (above) to shrink them.</p>
+            <p className="text-xs text-muted">Turn on Allow changing files (above) to shrink them.</p>
           ))}
-        {shrink.isSuccess && <Notice>Shrinking in the background: follow it in Edit → Tags → History.</Notice>}
+        {shrink.isSuccess && <Notice>Shrinking in the background. Follow it in Edit → Tags → History.</Notice>}
         {shrink.isError && <Notice tone="error">{errorMessage(shrink.error)}</Notice>}
         <p className="text-xs text-muted">Album pages show each album's covers, and can embed or save them.</p>
       </div>

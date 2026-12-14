@@ -347,7 +347,7 @@ export function MixPlayer({
         onError={() => {
           if (!open) return
           setPlaying(false)
-          setProblem('It can’t be played right now: the link may have played enough for now. Try again later.')
+          setProblem('Can’t be played right now: the link may have reached its limit for now. Try again later.')
         }}
       />
       <header
@@ -480,8 +480,8 @@ export function MixPlayer({
               <Tooltip
                 content={
                   soundOn
-                    ? `Sounding like a tape (${TAPE_SOUNDS[look.sound][0].toLowerCase()}): click for the clean file`
-                    : 'The clean file: click to hear it as a tape'
+                    ? `Tape sound (${TAPE_SOUNDS[look.sound][0].toLowerCase()}): click for the clean file`
+                    : 'Clean file: click for tape sound'
                 }
               >
                 <button
@@ -492,7 +492,7 @@ export function MixPlayer({
                     const v = !soundOn
                     setSoundOn(v)
                     sound.current?.set(v)
-                    setToast(v ? 'Tape sound: on' : 'Tape sound: off, the clean file')
+                    setToast(v ? 'Tape sound: on' : 'Tape sound off: the clean file')
                   }}
                 >
                   <i />
@@ -515,7 +515,7 @@ export function MixPlayer({
       <footer
         className={`text-center text-xs text-[#f1efe9]/50 ${narrow ? 'shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'absolute inset-x-0 bottom-4'}`}
       >
-        Listen only: there's nothing to download · the link works {lasts} · made with Humpback
+        Listen only, no downloads · the link works {lasts} · made with Humpback
       </footer>
     </div>
   )

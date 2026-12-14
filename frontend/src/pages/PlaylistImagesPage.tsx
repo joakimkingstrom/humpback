@@ -58,7 +58,7 @@ function Preview({
 export function PlaylistImagesPage() {
   const { active, blocker } = useLibrary()
   if (blocker) return blocker
-  if (!active!.is_owner) return <Notice>Only the owner of {active!.name} can change its playlist images.</Notice>
+  if (!active!.is_owner) return <Notice>Only the owner of {active!.name} can change their playlist images.</Notice>
   return <Presets libraryId={active!.id} />
 }
 
@@ -168,7 +168,7 @@ function Presets({ libraryId }: { libraryId: number }) {
               )}
               <span className="ml-auto flex flex-wrap gap-2">
                 <Button size="sm" disabled={chosen.is_default} onClick={() => edit.role.mutate({ id: chosen.id, role: 'default' })}>
-                  {chosen.is_default ? 'The default' : 'Make the default'}
+                  {chosen.is_default ? 'The default' : 'Make default'}
                 </Button>
                 <Button size="sm" disabled={chosen.for_gigs} onClick={() => edit.role.mutate({ id: chosen.id, role: 'gigs' })}>
                   {chosen.for_gigs ? 'Used for gigs' : 'Use for gig playlists'}
@@ -214,7 +214,7 @@ function Presets({ libraryId }: { libraryId: number }) {
             ↻ New background
           </Button>
           <div className="flex items-end gap-3 border-t border-border pt-3">
-            <p className="flex-1 text-xs text-muted">As small as a list shows it: still readable?</p>
+            <p className="flex-1 text-xs text-muted">As small as in a list: still readable?</p>
             {/* (The big one, shown small: the same picture, no more asked of the server.) */}
             <Preview libraryId={libraryId} style={current.style} title={sample} seed={seed} size={600} className="size-[72px]" />
             <Preview libraryId={libraryId} style={current.style} title={sample} seed={seed} size={600} className="size-11" />

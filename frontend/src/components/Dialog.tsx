@@ -89,7 +89,7 @@ export function Dialog({
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
           {onMinimise && (
-            <Tooltip content="Put it away: it carries on">
+            <Tooltip content="Minimise: keeps playing">
               <button
                 type="button"
                 onClick={onMinimise}

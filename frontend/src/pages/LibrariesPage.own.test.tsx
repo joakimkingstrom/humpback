@@ -87,9 +87,9 @@ it('lets an admin point the own library at the music folder and read it', async 
   const folder = await screen.findByLabelText('The music folder, as the worker sees it')
   expect((folder as HTMLInputElement).value).toBe('/music')
   fireEvent.change(folder, { target: { value: '/media/music' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Read the folder' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the folder' }))
   await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library', body: { folder: '/media/music' } }]))
-  expect(await screen.findByText(/^Reading the folder/)).toBeTruthy()
+  expect(await screen.findByText(/^Scanning the folder/)).toBeTruthy()
 })
 
 it('shows how much it holds, and reads the same folder again', async () => {
@@ -134,9 +134,9 @@ it('offers the import from Plex as a window of its own, and says when it was las
   cleanup()
   lastImport = { library_id: 7, server_name: 'Home', at: new Date().toISOString(), pictures_done: false }
   show()
-  expect(await screen.findByText('Brought over from Home')).toBeTruthy()
+  expect(await screen.findByText('Imported from Home')).toBeTruthy()
   expect(screen.getByText(/the artists’ pictures are still being fetched/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Do it again' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Import again' })).toBeTruthy()
 })
 
 it('offers an account without Plex to connect one, where its servers would be', async () => {

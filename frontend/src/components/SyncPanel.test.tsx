@@ -39,7 +39,7 @@ const show = () =>
 it("on someone else's server: your own ratings and plays, one button", async () => {
   owner = false
   show()
-  expect(await screen.findByText(/syncing reads your own ratings and plays/)).toBeTruthy()
+  expect(await screen.findByText(/syncing imports your own ratings and plays/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Sync your ratings and plays' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Full resync' })).toBeNull()
   expect(screen.getByText('Rated by you')).toBeTruthy()

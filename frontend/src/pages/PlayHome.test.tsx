@@ -87,7 +87,7 @@ it('shows each widget in its own card, at its size', async () => {
 
 it('edits in place: add at the top, size, and reset (asked first)', async () => {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: "Change what's here" }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit widgets' }))
   // "Add a widget" comes before the widgets.
   const add = screen.getByRole('button', { name: /Add a widget/ })
   const first = screen.getByRole('region', { name: 'Recently added' })
@@ -125,14 +125,14 @@ it('edits in place: add at the top, size, and reset (asked first)', async () => 
   await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'repeat', 'added']))
 
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
-  const dialog = screen.getByRole('dialog', { name: 'Reset your home?' })
+  const dialog = screen.getByRole('dialog', { name: 'Reset Home?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }))
   await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {}, play_home_boxes: {} }))
 })
 
 it('cancels the editing, with its button or Esc: back as it was', async () => {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: "Change what's here" }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit widgets' }))
   fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
   await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['added']))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -144,7 +144,7 @@ it('cancels the editing, with its button or Esc: back as it was', async () => {
 
   // Esc does the same; nothing changed, nothing saved.
   const count = saved.length
-  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit widgets' }))
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
   expect(saved.length).toBe(count)
@@ -195,7 +195,7 @@ it("shows a widget's cog only while the page is being edited", async () => {
   show()
   await screen.findByRole('region', { name: 'Number ones on this day' })
   expect(screen.queryByRole('button', { name: 'Number ones on this day: settings' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit widgets' }))
   fireEvent.click(screen.getByRole('button', { name: 'Number ones on this day: settings' }))
   expect(screen.getByRole('dialog', { name: 'Number ones on this day: settings' })).toBeTruthy()
 })

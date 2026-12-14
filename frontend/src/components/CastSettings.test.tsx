@@ -67,7 +67,7 @@ it('says how to register your own receiver, and keeps its app id', async () => {
   const address = (await screen.findByLabelText('The receiver’s address')) as HTMLInputElement
   expect(address.value).toBe(RECEIVERS[0])
   expect(saved).toEqual([]) // (not chosen until it has its ID)
-  fireEvent.change(screen.getByLabelText('The Cast application’s ID'), { target: { value: 'a1b2c3d4' } })
+  fireEvent.change(screen.getByLabelText('Cast application ID'), { target: { value: 'a1b2c3d4' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Your receiver is set up (app A1B2C3D4).')).toBeTruthy()
   expect(saved).toEqual([{ receiver: 'own', app_id: 'A1B2C3D4' }])

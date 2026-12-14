@@ -410,7 +410,7 @@ export function ArtistEditor({
               >
                 Save
               </Button>
-              <Tooltip content="Adjust the image it has now">
+              <Tooltip content="Adjust the current image">
                 <Button variant="ghost" onClick={() => choose({ kind: 'current' })}>
                   Edit current
                 </Button>
@@ -495,13 +495,13 @@ function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) 
         <p className="flex items-center gap-2">
           <LockIcon open />
           {artist.picked
-            ? 'Not locked: picked by itself, made the way most other servers made it, as the library’s setting says.'
+            ? 'Not locked: chosen automatically, created the way most other servers created it, as set in the library’s settings.'
             : 'Not locked: the library’s own picture.'}
           {artist.picked && pick !== 'popular' && (
-            <Tooltip content="Pick another at random">
+            <Tooltip content="Choose another at random">
               <button
                 type="button"
-                aria-label="Pick another"
+                aria-label="Choose another"
                 disabled={again.isPending}
                 onClick={() => again.mutate(artist.item_key)}
                 className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-accent hover:text-on-accent"
@@ -528,7 +528,7 @@ function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) 
             <LockIcon />
           </button>
         </Tooltip>
-        Made here, locked: it stays until you unlock it.
+        Created here and locked: stays until you unlock it.
       </p>
       {unlock.isError && <Notice tone="error">{errorMessage(unlock.error)}</Notice>}
     </div>
@@ -547,7 +547,7 @@ function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artis
     )
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const { versions, current } = found.data
-  if (versions.length === 0) return <p className="text-sm text-muted">Every picture made here is kept, to use again. None yet.</p>
+  if (versions.length === 0) return <p className="text-sm text-muted">Every picture created here is kept for reuse. None yet.</p>
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {use.isError && <Notice tone="error">{errorMessage(use.error)}</Notice>}
@@ -561,7 +561,7 @@ function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artis
                 <button
                   type="button"
                   disabled={!one.kept || now || use.isPending}
-                  aria-label={`Made ${formatDate(one.at)}${by}${now ? ', now' : ''}`}
+                  aria-label={`Created ${formatDate(one.at)}${by}${now ? ', now' : ''}`}
                   onClick={() => use.mutate({ key: artist.item_key, id: one.id }, { onSuccess: onUsed })}
                   className={`relative block size-40 overflow-hidden rounded-lg border-2 disabled:cursor-default ${now ? 'border-accent' : 'border-transparent hover:border-border'} ${one.kept ? '' : 'opacity-40'}`}
                 >
@@ -621,7 +621,7 @@ function CandidateGrid({
           {note}{' '}
           {isAdmin && source === 'fanart' && note.includes('API key') && (
             <Link to="/settings/common/services/artwork" className="underline">
-              Add it on Settings → Services → Artwork.
+              Add it in Settings → Services → Artwork.
             </Link>
           )}
         </Notice>
@@ -635,7 +635,7 @@ function CandidateGrid({
               onClick={() => onChoose(c)}
               aria-label={
                 (c.servers ?? 0) > 0
-                  ? `${c.label ?? 'Logo'}, made on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}`
+                  ? `${c.label ?? 'Logo'}, created on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}`
                   : undefined
               }
               aria-pressed={selected === c.token}
@@ -647,7 +647,7 @@ function CandidateGrid({
               <div className="relative flex h-36 items-center justify-center rounded bg-[#17181c]">
                 <img src={c.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                 {(c.servers ?? 0) > 0 && (
-                  <Tooltip content={`Made into a round picture on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}: choosing it uses the way most of them made it`}>
+                  <Tooltip content={`Created as a round picture on ${formatCount(c.servers ?? 0)} other ${c.servers === 1 ? 'server' : 'servers'}: choosing it uses the most common crop`}>
                     <span aria-hidden className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 text-xs text-white">
                       {formatCount(c.servers ?? 0)}
                     </span>

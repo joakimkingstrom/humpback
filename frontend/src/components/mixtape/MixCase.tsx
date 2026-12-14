@@ -71,7 +71,7 @@ export function MixCase({
     ? {
         role: 'button',
         tabIndex: 0,
-        'aria-label': tape ? 'The mix tape: open it' : 'The CD: open it',
+        'aria-label': tape ? 'Open the mix tape' : 'Open the CD',
         onClick: onOpen,
         onKeyDown: (e: KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') {

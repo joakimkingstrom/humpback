@@ -27,7 +27,7 @@ export function LidarrArtistDialog({ name, onClose }: { name: string; onClose: (
         {add.isSuccess ? (
           <Notice>
             Added {add.data.name} to Lidarr
-            {monitor === 'none' ? '.' : search ? ": it's looking for their albums now." : ', monitored.'}
+            {monitor === 'none' ? '.' : search ? ': Lidarr is looking for their albums now.' : ', monitored.'}
           </Notice>
         ) : found.isPending ? (
           <p className="flex items-center gap-2 text-muted">

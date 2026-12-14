@@ -31,7 +31,7 @@ function Summary({ summary }: { summary: Schemas['ListenSummary'] }) {
 export function HistoryLayout() {
   return (
     <>
-      <PageTitle help="What you've listened to. Only you can see this.">History</PageTitle>
+      <PageTitle help="Your listening history. Only you can see it.">History</PageTitle>
       <TabNav
         label="History"
         tabs={[
@@ -42,7 +42,7 @@ export function HistoryLayout() {
           {
             to: '/history/rediscover',
             label: 'Rediscover',
-            help: "Tracks where your ratings and your plays disagree: either the rating is wrong, or the track is worth finding again. Change a rating here and the track leaves the list, or hide it if you'd rather not see it (it's left out of the forgotten favourites playlist too). Plays include your whole history, imports too.",
+            help: "Tracks where your ratings and your plays disagree: either the rating is wrong, or the track is worth rediscovering. Change a rating here to remove the track from the list, or hide it (it's also left out of the Forgotten favourites playlist). Plays include your whole history, including imports.",
           },
           { to: '/history/ratings', label: 'Ratings' },
           { to: '/history/scores', label: 'Scores' },
@@ -68,7 +68,7 @@ export function ListensPage() {
       {items.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            No listens yet. What you play is added as it plays, and you can import your Last.fm or ListenBrainz history on{' '}
+            No scrobbles yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
             <Link to="/settings/you/data/scrobbles" className="text-accent underline">
               Settings → Import &amp; Export → History
             </Link>

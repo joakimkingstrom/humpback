@@ -50,7 +50,7 @@ it('a CD: shut until it’s opened, then it plays; a song on the card plays it',
   expect(screen.getByText('Sam burned you a CD')).toBeTruthy()
   expect(screen.getByText(/Side B is for when it rains/)).toBeTruthy() // (the note beside it)
   expect(screen.getByText('Open the case ↑')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'The CD: open it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open the CD' }))
   act(() => vi.advanceTimersByTime(1000))
   expect(played.at(-1)?.getAttribute('src')).toBe('/s/tok/tracks/0/stream')
   fireEvent.click(screen.getByRole('button', { name: 'Play Teardrop by Massive Attack' }))
@@ -62,7 +62,7 @@ it('a CD: shut until it’s opened, then it plays; a song on the card plays it',
 it('a tape: it slides out and plays; no skipping, but winding, and turning it over', () => {
   show('tape')
   expect(screen.getByText('Sam made you a mix tape')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'The mix tape: open it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open the mix tape' }))
   act(() => vi.advanceTimersByTime(2300))
   expect(played.at(-1)?.getAttribute('src')).toBe('/s/tok/tracks/0/stream')
   expect(screen.getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')).toBe('true')
@@ -86,7 +86,7 @@ it('a tape: it slides out and plays; no skipping, but winding, and turning it ov
 
 it('a tape: the deck stops itself at the end of a side, and won’t play on until it’s turned', () => {
   show('tape')
-  fireEvent.click(screen.getByRole('button', { name: 'The mix tape: open it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open the mix tape' }))
   act(() => vi.advanceTimersByTime(2300))
   fireEvent.click(screen.getByRole('button', { name: 'Fast forward' }))
   act(() => vi.advanceTimersByTime(140_000 + 2500)) // (a side in two and a quarter minutes, then the strain)

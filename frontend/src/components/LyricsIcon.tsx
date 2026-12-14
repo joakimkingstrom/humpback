@@ -68,7 +68,7 @@ export function AlbumLyricsIcon({ lyrics }: { lyrics: Schemas['AlbumSummary']['l
   const all = some >= songs
   const label =
     some === 0
-      ? 'No lyrics in its tracks’ files'
+      ? 'No lyrics in the tracks’ files'
       : all
         ? `Lyrics for all ${formatCount(songs)} tracks`
         : `Lyrics for ${formatCount(some)} of ${formatCount(songs)} tracks`

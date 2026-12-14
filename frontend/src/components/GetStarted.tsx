@@ -93,8 +93,8 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'bring',
       name: 'Import data',
       about: admin
-        ? 'Coming from Plex? Bring everyone’s ratings, play counts, playlists, pictures and more with you. Starting fresh: skip this.'
-        : 'Coming from Plex? Bring your own ratings and play counts with you. Starting fresh: skip this.',
+        ? 'Coming from Plex? Import everyone’s ratings, play counts, playlists, pictures, and more.'
+        : 'Coming from Plex? Import your own ratings and play counts.',
       body: admin ? (
         <Card title="Import data from Plex">
           <PlexImportSteps />
@@ -114,7 +114,7 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'analysis',
       name: 'The analysis',
       about:
-        'Humpback’s analyser listens to every track, for the DJs, the radios and what sounds alike. It’s a container of its own (started with the sonic profile), and takes its time: a quick pass first gets it useful soonest.',
+        'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (started with the sonic profile), and a large library takes a long time. A quick pass comes first to get the DJs and radios going, then a more thorough pass improves them.',
       body: <Analyser />,
     },
     admin && {
@@ -135,7 +135,7 @@ function steps(admin: boolean, own: Own): Step[] {
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Your music folder: Settings → Library → Folders.</li>
               <li>Your history, in and out: Settings → Import &amp; Export.</li>
-              {admin && <li>The analysis, and teaching the dials your ear: Settings → Sonic analysis.</li>}
+              {admin && <li>The analysis, and improving it with your own dials: Settings → Sonic analysis.</li>}
               <li>Other apps (Symfonium, Feishin and the like), and passkeys: Settings → Account.</li>
             </ul>
           </Card>

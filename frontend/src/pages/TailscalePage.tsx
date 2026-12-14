@@ -40,26 +40,26 @@ function Connection({ t }: { t: Tailscale }) {
       </div>
       <p className="text-xs text-muted">
         {off
-          ? 'Disconnected: Humpback isn’t on your tailnet. Connect puts it back without signing in again, as long as its key hasn’t expired (180 days after signing in, unless key expiry is off for this machine in the admin console); if it has, it asks for a new sign-in.'
-          : 'Disconnect takes Humpback off your tailnet but keeps it signed in, so Connect puts it back without signing in again (while its key is valid: 180 days after signing in, unless key expiry is off for this machine). It stays disconnected through restarts.'}
+          ? 'Disconnected: Humpback isn’t on your tailnet. Connect adds Humpback back without signing in again, as long as the key hasn’t expired (180 days after signing in, unless key expiry is turned off for this machine in the admin console). If the key has expired, sign in again.'
+          : 'Disconnect removes Humpback from your tailnet but stays signed in, so Connect adds Humpback back without signing in again (while the key is valid: 180 days after signing in, unless key expiry is turned off for this machine). Stays disconnected after restarts.'}
       </p>
       {act.isError && <Notice tone="error">{errorMessage(act.error)}</Notice>}
       {removing && (
         <Dialog title="Remove Humpback from your tailnet?" onClose={() => setRemoving(false)} panelClassName="w-full max-w-md">
           <div className="space-y-3 text-sm">
             <p>
-              This signs Humpback out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new sign-in. Serve
-              and Funnel stop with it.
+              Signs Humpback out of Tailscale and expires the key. Humpback leaves your tailnet, and joining again needs a new sign-in.
+              Serve and Funnel stop too.
             </p>
             <p>
               Tailscale keeps it on your tailnet’s{' '}
               <a href={MACHINES} target="_blank" rel="noopener noreferrer" className="text-accent underline">
                 Machines page
               </a>{' '}
-              as signed out: delete it there to remove it completely.
+              as signed out. Delete it there to remove it completely.
             </p>
             <p className="text-xs text-muted">
-              With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs it in again: take the key out, or stop Tailscale’s
+              With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs in again. Remove the key, or stop Tailscale’s
               container (<code>docker compose --profile tailscale stop tailscale</code>).
             </p>
             <div className="flex gap-2">
@@ -96,15 +96,16 @@ export function TailscalePage() {
         <div className="space-y-3 text-sm">
           <p>
             With Tailscale, Humpback is on your tailnet at <code>https://humpback.&lt;your tailnet&gt;.ts.net</code>, with a proper HTTPS
-            certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own container, next to Humpback’s:
+            certificate (Tailscale issues and renews it, so no reverse proxy is needed). Tailscale runs in its own container, next to
+            Humpback’s:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>
               In the tailnet’s admin console, turn on <strong>MagicDNS</strong> and <strong>HTTPS certificates</strong> (DNS page).
             </li>
             <li>
-              Optionally, make an auth key (Settings → Keys) and set <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, so it signs in by
-              itself. <code>TAILSCALE_HOSTNAME</code> changes its name (humpback).
+              Optionally, create an auth key (Settings → Keys) and set <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, to sign in
+              automatically. <code>TAILSCALE_HOSTNAME</code> changes its name (humpback).
             </li>
             <li>
               Start it: <code>docker compose --profile tailscale up -d</code>. Then come back here.
@@ -127,7 +128,7 @@ export function TailscalePage() {
                 <a href={t.login_url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline">
                   sign in with Tailscale
                 </a>
-                . This page updates by itself once it’s done.
+                . This page updates automatically once done.
               </p>
             )}
             {t.state === 'NeedsMachineAuth' && <p>Approve the machine in the tailnet’s admin console (Machines).</p>}
@@ -137,7 +138,7 @@ export function TailscalePage() {
                 <a href={t.url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline">
                   {t.url}
                 </a>
-                {t.serve ? '' : ' (once Serve is on)'}. Humpback lets requests from it through, and sign-in comes back to it.
+                {t.serve ? '' : ' (once Serve is on)'}. Humpback accepts requests from this address, and sign-in redirects back to it.
               </p>
             )}
             {running && !t.https && !t.disconnected && (
@@ -147,7 +148,7 @@ export function TailscalePage() {
                 <a href="https://tailscale.com/kb/1153/enabling-https" target="_blank" rel="noopener noreferrer" className="underline">
                   Tailscale’s guide
                 </a>
-                ). This page notices by itself once it’s done.
+                ). This page updates automatically once done.
               </Notice>
             )}
             <Connection t={t} />
@@ -189,18 +190,18 @@ export function TailscalePage() {
             </label>
             {!t.funnel_allowed && (
               <p className="text-xs text-muted">
-                Funnel needs the tailnet’s permission first: add the <code>funnel</code> attribute for this machine in the admin console’s
+                Funnel needs the tailnet’s permission first. Add the <code>funnel</code> attribute for this machine in the admin console’s
                 access controls (
                 <a href="https://tailscale.com/kb/1223/funnel" target="_blank" rel="noopener noreferrer" className="underline">
                   how
                 </a>
-                ). Only ports 443, 8443 and 10000 can be used; Humpback uses 443.
+                ). Only ports 443, 8443, and 10000 can be used. Humpback uses 443.
               </p>
             )}
             {t.funnel && (
               <Notice tone="warn">
-                Humpback’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the people allowed in Settings → Users
-                &amp; access can sign in.
+                Humpback’s sign-in page is now on the internet{t.url ? ` (${t.url})` : ''}. Only people allowed in Settings → Users & access
+                can sign in.
               </Notice>
             )}
             {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}

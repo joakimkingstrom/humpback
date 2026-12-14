@@ -159,7 +159,7 @@ export function StatsPage() {
     return (
       <Card>
         <p className="text-sm text-muted">
-          No listens yet. What you play is added as it plays, and you can import your Last.fm or ListenBrainz history on{' '}
+          No scrobbles yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
           <Link to="/settings/you/data/scrobbles" className="text-accent underline">
             Settings → Import &amp; Export → History
           </Link>
@@ -243,7 +243,7 @@ export function StatsPage() {
           <MostSkipped libraryId={libraryId} range={range} />
           <SkipRate libraryId={libraryId} range={range} />
           <Card
-            help="The artists you’ve listened to most, all time, that your library doesn’t have. Click one for Lidarr, Last.fm or gigs."
+            help="The artists you’ve listened to most, of all time, that aren’t in your library. Click one for Lidarr, Last.fm or gigs."
             title="Scrobbled, not in your library"
           >
             <ScrobbledMissing libraryId={libraryId} />
@@ -289,7 +289,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
   const data = rate.data
   return (
     <Card
-      help={`Of their plays here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz plays aren't counted, since they don't say how much of a track was heard.`}
+      help={`Of their plays here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz plays aren't counted, because they don't say how much of a track was played.`}
       title="Skip rate"
     >
       {rate.isPending ? (
@@ -348,7 +348,7 @@ function MostSkipped({ libraryId, range }: { libraryId: number; range: string })
       ) : skips.isError ? (
         <Notice tone="error">{errorMessage(skips.error)}</Notice>
       ) : !data!.watching ? (
-        <p className="text-sm text-muted">Skips are recorded from now on: Humpback notes how far each track got.</p>
+        <p className="text-sm text-muted">Skips are recorded from now on. Humpback notes how far into each track you got.</p>
       ) : data!.items.length === 0 ? (
         <p className="text-sm text-muted">Nothing skipped in this period.</p>
       ) : (
@@ -377,7 +377,7 @@ function MostSkipped({ libraryId, range }: { libraryId: number; range: string })
       )}
       {data && (
         <p className="mt-3 text-xs text-muted">
-          A play counts as skipped when less than {data.threshold}% of the track was heard and another track started straight after.{' '}
+          A play counts as skipped when less than {data.threshold}% of the track was played before another track started.{' '}
           <Link to="/settings/you/data/scrobbles" className="underline">
             Change
           </Link>

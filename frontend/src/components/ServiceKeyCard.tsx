@@ -70,7 +70,7 @@ export function ServiceKeyCard({
               {query.data?.source === 'settings'
                 ? 'A key is set on this page.'
                 : query.data?.source === 'environment'
-                  ? `Using ${env} from the environment. A key saved here takes precedence.`
+                  ? `Using ${env} from the environment. A key saved here takes priority.`
                   : 'No key is set.'}
             </p>
             {query.data?.configured && status}

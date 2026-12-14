@@ -133,7 +133,7 @@ describe('Profile', () => {
     fireEvent.click(screen.getByLabelText(/A preview button on every track/))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
     // And artists sorted without "The".
-    fireEvent.click(screen.getByLabelText(/Leave out articles like “The”/))
+    fireEvent.click(screen.getByLabelText(/Ignore articles like “The”/))
     await vi.waitFor(() => expect(saved).toMatchObject({ ignore_articles: true }))
   })
 

@@ -30,23 +30,23 @@ const tile = 'flex h-24 items-center justify-center overflow-hidden rounded-lg b
 /** How a picture nobody here chose is picked, as the library's setting says. */
 const PICKED: Record<string, string> = {
   popular: 'the most popular one on fanart.tv',
-  random: 'one of the five most popular on fanart.tv, picked at random and kept until it’s picked again',
-  shuffle: 'any of fanart.tv’s, picked again as often as the library’s setting says',
+  random: 'one of the five most popular on fanart.tv, chosen at random and kept until the next pick',
+  shuffle: 'any of fanart.tv’s, chosen again as often as the library setting says',
 }
 
 /** What the header has where nobody here chose, as the library's setting picks it. */
 function pickedByItself(kind: HeaderPicture, pick: string | undefined): string {
   const how = PICKED[pick ?? 'popular'] ?? PICKED.popular
   return kind === 'background'
-    ? `The library’s own picture of the artist, else ${how}, picked by itself.`
-    : `${how.charAt(0).toUpperCase()}${how.slice(1)}, picked by itself. Without one, the header shows the name.`
+    ? `The library’s own picture of the artist, otherwise ${how}, chosen automatically.`
+    : `${how.charAt(0).toUpperCase()}${how.slice(1)}, chosen automatically. Without one, the header shows the artist's name.`
 }
 
 const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string; accept: string }> = {
   background: {
     none: 'fanart.tv has no header picture for this artist. You can upload one.',
     upload: 'Upload a picture',
-    hint: 'A wide picture, or drop one here. One taller than a header’s is cut to its shape, round the part you choose.',
+    hint: 'A wide picture, or drop one here. A taller picture is cropped to fit, around the part you choose.',
     accept: 'image/jpeg,image/png,image/webp',
   },
   logo: {
@@ -92,11 +92,11 @@ function lockWords(
 ): string {
   const what = kind === 'logo' ? 'logo' : 'picture'
   const own = pickedByItself(kind, pick)
-  if (picked === null) return `Unlocked once saved: ${own.charAt(0).toLowerCase()}${own.slice(1)}`
-  if (picked !== undefined) return picked instanceof File ? `${picked.name}, locked once saved.` : 'The one you picked, locked once saved.'
-  if (!locked) return lockable ? `${own} Lock it to keep the one it has now.` : own
+  if (picked === null) return `Unlocked when saved: ${own.charAt(0).toLowerCase()}${own.slice(1)}`
+  if (picked !== undefined) return picked instanceof File ? `${picked.name}, locked when saved.` : 'Your choice, locked when saved.'
+  if (!locked) return lockable ? `${own} Lock it to keep the current one.` : own
   const who = source === 'upload' ? 'One you uploaded' : source === 'search' ? 'One you found' : source === 'text' ? 'One you wrote' : 'One you chose'
-  return `${who}, locked: it stays until you unlock it. Unlocked, the ${what} is picked by itself again, and this one stays under Previous versions.`
+  return `${who}, locked until you unlock it. When unlocked, the ${what} is chosen automatically again, and this one is kept under Previous versions.`
 }
 
 /** The lock, as a switch: on, the picture chosen here stays until it's switched off; off,
@@ -126,10 +126,10 @@ function LockSwitch({
   return (
     <>
       {!on && picked === undefined && pick && pick !== 'popular' && (
-        <Tooltip content="Pick another at random">
+        <Tooltip content="Choose another at random">
           <button
             type="button"
-            aria-label="Pick another"
+            aria-label="Choose another"
             onClick={onPickAgain}
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
           >
@@ -178,7 +178,7 @@ function Versions({
   return (
     <div>
       <p className="mb-2 font-medium">
-        <Help text="Every one chosen here is kept, so you can go back to any of them.">Previous versions</Help>
+        <Help text="Every picture chosen here is kept, so you can go back to any of them.">Previous versions</Help>
       </p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {versions.map((one) => {
@@ -244,7 +244,7 @@ function Choices({
     <div className="space-y-4 text-sm">
       {now.note && <Notice>{now.note}</Notice>}
       {[
-        { heading: 'Most popular', help: 'The ones chosen on most other servers, then the most liked on fanart.tv.', list: now.choices.slice(0, POPULAR) },
+        { heading: 'Most popular', help: 'The ones chosen most on other servers, then the most liked on fanart.tv.', list: now.choices.slice(0, POPULAR) },
         { heading: 'More from fanart.tv', help: null, list: now.choices.slice(POPULAR) },
       ].map(
         ({ heading, help, list }) =>
@@ -293,14 +293,14 @@ function Choices({
             />
           ) : (
             <p className="text-muted">
-              Searching the web for pictures needs the image search (SearXNG), which isn’t set up on this server or is switched off.
+              Searching the web for pictures needs the image search (SearXNG), which isn’t set up or is turned off.
             </p>
           )}
         </div>
       )}
       {kind === 'logo' && (
         <div className="space-y-3">
-          <Tooltip content="Write a logo: the artist’s name in one of this server’s fonts. It stays on this server: only fanart.tv’s are counted on others.">
+          <Tooltip content="Create a logo from the artist’s name in one of the server’s fonts. Created logos aren’t shared with other servers: only fanart.tv’s are.">
             <Button aria-expanded={writing} onClick={() => setWriting(!writing)}>
               Custom
             </Button>
@@ -477,12 +477,11 @@ function HeaderPreview({
       {seen && (movable || most > 1) && (
         <div className="space-y-2 text-sm">
           <p className="text-xs text-muted">
-            Drag the picture to choose the part that shows. It’s chosen for the standard size: the taller sizes grow from there, equally up
-            and down, and past an edge of the picture only the other way.
+            Drag the picture to choose which part shows. Taller header sizes grow from that part, equally up and down.
           </p>
           {(view.spot !== null || view.zoom > 1) && (
             <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
-              As it is by itself
+              Original
             </Button>
           )}
         </div>
@@ -533,7 +532,7 @@ function Found({
       ) : found.isError ? (
         <Notice tone="error">{errorMessage(found.error)}</Notice>
       ) : found.data.candidates.length === 0 ? (
-        <p className="text-muted">{found.data.note ?? 'The search found nothing.'}</p>
+        <p className="text-muted">{found.data.note ?? 'No pictures found.'}</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {found.data.candidates.map((one, at) => {
@@ -752,7 +751,7 @@ export function ArtistHeaderButton({
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   return (
     <>
-      <Tooltip content="Choose the header’s picture and logo">
+      <Tooltip content="Choose the header picture and logo">
         <button type="button" aria-label={`Choose ${title}’s header`} onClick={() => setOpen(true)} className={className}>
           <svg
             viewBox="0 0 24 24"
@@ -771,7 +770,7 @@ export function ArtistHeaderButton({
       {open && (
         <Dialog
           title={`${title}’s header`}
-          subtitle="The picture and the logo at the top of their page in Play, for everyone on this server."
+          subtitle="The picture and logo at the top of the artist's page in Play, for everyone on this server."
           onClose={() => setOpen(false)}
           panelClassName="max-h-[94dvh] w-full max-w-4xl"
           fill

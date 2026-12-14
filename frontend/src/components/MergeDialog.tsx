@@ -150,8 +150,8 @@ export function MergeDialog({
             {query.trim()
               ? 'Nothing found.'
               : kind === 'artist'
-                ? 'No other artist of this name. Search for the one it’s the same as.'
-                : 'No other album of this name or by this artist. Search for the one it’s the same as.'}
+                ? 'No other artist with this name. Use search to find the artist to merge.'
+                : 'No other album of this name or by this artist. Use search to find the album to merge.'}
           </p>
         ) : (
           <ul
@@ -186,7 +186,7 @@ export function MergedCard({ libraryId }: { libraryId: number }) {
   const rows = merges.data?.merges ?? []
   return (
     <Card
-      help="Artists and albums you said are the same (right click one in the library, then Merge with…). Taking one back makes them two again, as the files say."
+      help="Artists and albums you've merged (right-click one in the library, then Merge with…). Unmerging splits them again, as the files say."
       title="Merged artists and albums"
     >
       {merges.isPending ? (
@@ -208,10 +208,10 @@ export function MergedCard({ libraryId }: { libraryId: number }) {
                 {m.kind === 'artist' ? 'Artist' : 'Album'} · {formatRelative(m.created_at)}
               </span>
             </span>
-            <Tooltip content="Take it back">
+            <Tooltip content="Unmerge">
               <button
                 type="button"
-                aria-label={`Take back merging ${m.title} into ${m.into_title}`}
+                aria-label={`Unmerge ${m.title} from ${m.into_title}`}
                 disabled={back.isPending}
                 onClick={() => back.mutate(m.id)}
                 className={iconButton}

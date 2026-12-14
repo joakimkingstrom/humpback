@@ -80,13 +80,13 @@ function BringMine({ libraryId }: { libraryId: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
-            <Help text="Bring them over to the library here, as they were when this library was last synced. Nothing is taken away, so it can be done again.">
+            <Help text="Import them into the library here, as they were when this library was last synced. Nothing is removed, so you can import again.">
               Your ratings and plays
             </Help>
           </span>
         </span>
         <Button size="sm" variant="primary" busy={bring.isPending} onClick={() => bring.mutate(libraryId)}>
-          Bring them over
+          Import
         </Button>
       </div>
       {came && (
@@ -195,7 +195,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
   if (!admin)
     return server ? (
       <Card title={server.name}>
-        <p className="text-sm text-muted">Read from this server&rsquo;s music folder. Everyone here sees it.</p>
+        <p className="text-sm text-muted">Scanned from this server&rsquo;s music folder. Everyone here sees it.</p>
       </Card>
     ) : null
   const now = library.data
@@ -203,7 +203,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   return (
     <Card
-      help="A library read straight from the music folder, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it."
+      help="A library scanned straight from the music folder, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it."
       title={title ?? now?.name ?? 'Your music'}
     >
       <div className="space-y-4">
@@ -232,15 +232,15 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
                 />
               </label>
               <Button type="submit" variant="primary" disabled={!typed.startsWith('/') || typed.length < 2} busy={read.isPending || busy}>
-                {!now?.folder ? 'Read the folder' : typed === now.folder ? 'Re-scan' : 'Use this folder'}
+                {!now?.folder ? 'Scan the folder' : typed === now.folder ? 'Re-scan' : 'Use this folder'}
               </Button>
             </form>
             {busy ? (
-              <p className="text-sm text-muted">Reading the folder: the library fills in as it goes, and this page follows.</p>
+              <p className="text-sm text-muted">Scanning the folder: the library fills in as it goes, and this page updates.</p>
             ) : now?.scan_status === 'failed' ? (
-              <Notice tone="error">The folder couldn&rsquo;t be read: {now.scan_error ?? 'unknown error'}</Notice>
+              <Notice tone="error">The folder couldn&rsquo;t be scanned: {now.scan_error ?? 'unknown error'}</Notice>
             ) : now?.scanned_at ? (
-              <p className="text-sm text-muted">Read {formatRelative(now.scanned_at)}.</p>
+              <p className="text-sm text-muted">Scan {formatRelative(now.scanned_at)}.</p>
             ) : null}
             {now && now.tracks > 0 && (
               <CountTiles
@@ -276,7 +276,7 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span id="own-cover-size">
               <span className="block font-medium">
-                <Help text="Picking a smaller size will lead to Humpback decreasing the size of album covers larger than the chosen size.">
+                <Help text="Album covers larger than the chosen size are scaled down.">
                   Album artwork max size
                 </Help>
               </span>
@@ -305,14 +305,14 @@ export function ImportEntry() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
       <span>
-        <span className="block font-medium">{last ? `Brought over from ${last.server_name}` : 'Coming from Plex?'}</span>
+        <span className="block font-medium">{last ? `Imported from ${last.server_name}` : 'Coming from Plex?'}</span>
         <span className="block text-muted">
           {last
             ? `${formatRelative(last.at)}${last.pictures_done ? '' : ', and the artists’ pictures are still being fetched'}.`
-            : 'Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over.'}
+            : 'Everyone’s ratings, play counts, playlists, radio stations, and artist pictures can be imported.'}
         </span>
       </span>
-      <Button onClick={openImportWizard}>{last ? 'Do it again' : 'Import from Plex'}</Button>
+      <Button onClick={openImportWizard}>{last ? 'Import again' : 'Import from Plex'}</Button>
     </div>
   )
 }
@@ -343,8 +343,7 @@ function ConnectPlex() {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted">
-        Connect to Plex to import your ratings, play counts, playlists, pictures, and more. You keep signing in with your name and
-        password.
+        Connect to Plex to import your ratings, play counts, playlists, pictures, and more. You’ll still sign in with your username and password.
       </p>
       {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
       {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
@@ -365,14 +364,13 @@ export function FromPlexCard() {
   return (
     <Card title="From Plex">
       <p className="mb-3 text-sm text-muted">
-        Your ratings and play counts in Plex can be brought over to the library here. Connect your Plex account and the server they&rsquo;re
-        on, then bring them over.
+        Your ratings and play counts in Plex can be imported into the library here. Connect your Plex account and the server they&rsquo;re on, then import them.
       </p>
       {connected ? (
         <p className="text-sm">
           A Plex server is connected:{' '}
           <Link to="/settings/common/plex" className="text-accent underline">
-            bring them over on the Plex page
+            import them on the Plex page
           </Link>
           .
         </p>
@@ -412,7 +410,7 @@ export function AvailableServers() {
               {server.owned && <Badge tone="accent">Owner</Badge>}
               {!server.online && <Badge>Offline</Badge>}
             </div>
-            {!server.allowed && <p className="text-xs text-muted">Not approved by this instance&apos;s admin.</p>}
+            {!server.allowed && <p className="text-xs text-muted">Not approved by this server&apos;s admin.</p>}
           </div>
           <Button
             variant="primary"
@@ -444,7 +442,7 @@ export function LibrariesPage({ firstRun = false, bare = false }: { firstRun?: b
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle help="Humpback plays from a music folder of its own. A Plex server can be connected to bring things over from.">
+        <PageTitle help="Humpback plays from its own music folder. You can connect a Plex server to import metadata from it.">
           Get started
         </PageTitle>
       ) : (

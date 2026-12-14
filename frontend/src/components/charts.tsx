@@ -243,8 +243,8 @@ export function Heatmap({
   const readout: ReactNode = hover
     ? `${dayNames[hover[0]]} ${String(hover[1]).padStart(2, '0')}:00–${String((hover[1] + 1) % 24).padStart(2, '0')}:00 · ${unit(grid[hover[0]][hover[1]])}`
     : onSelect
-      ? 'Hover a square for details, click it to see those listens.'
-      : 'Hover a square for details.'
+      ? 'Hover over a square for details. Click it to see those plays.'
+      : 'Hover over a square for details.'
 
   return (
     <div>
@@ -527,7 +527,7 @@ export function ShareGrid({
   const labelled = (i: number) => (columns.length - 1 - i) % every === 0
   const readout = hover
     ? `${rows[hover[0]].name} · ${columns[hover[1]]}: ${percent(rows[hover[0]].shares[hover[1]])}${note ? ` ${note(hover[1])}` : ''}`
-    : 'Hover a square for details.'
+    : 'Hover over a square for details.'
   return (
     <div>
       <div

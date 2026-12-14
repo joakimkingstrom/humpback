@@ -11,10 +11,10 @@ type AboutSources = Schemas['AboutSourcesSettings']
 const KEY = ['admin', 'about-sources'] as const
 
 const PLACES: Record<string, { name: string; about: string }> = {
-  nfo: { name: 'The music folder', about: 'The biography in an artist.nfo and the review in an album.nfo, beside the music.' },
-  wikipedia: { name: 'Wikipedia', about: 'The opening section of the English article, for artists and albums.' },
-  lastfm: { name: 'Last.fm', about: 'Its biographies and album wikis. Needs the Last.fm API key (Services → Other).' },
-  critiquebrainz: { name: 'CritiqueBrainz', about: 'An album’s most popular review; many are the BBC’s.' },
+  nfo: { name: 'The music folder', about: 'The biography in an artist.nfo and the review in an album.nfo, next to the music.' },
+  wikipedia: { name: 'Wikipedia', about: 'The introduction of the English article, for artists and albums.' },
+  lastfm: { name: 'Last.fm', about: 'Last.fm biographies and album wikis. Needs the Last.fm API key (Services → Other).' },
+  critiquebrainz: { name: 'CritiqueBrainz', about: 'An album’s most popular review. Many are from the BBC.' },
   discogs: { name: 'Discogs', about: 'The artist’s profile.' },
 }
 
@@ -55,7 +55,7 @@ export function AboutSourcesCard() {
   }
   return (
     <Card
-      help="Where the text about an artist or an album comes from, when the library has none of its own. The first place in this list that has one is shown, with its name beside it. A place that’s off isn’t asked."
+      help="Where text about an artist or album comes from, when the library has none of its own. The first source in this list with a text is used, and its name is shown beside it. Sources that are off aren’t used."
       title="Biographies and reviews"
     >
       <div className="space-y-3">
@@ -99,7 +99,7 @@ export function AboutSourcesCard() {
                       <Help text={about.about}>{about.name}</Help>
                     </span>
                     {place === 'lastfm' && !current.data.lastfm_key && (
-                      <span className="block text-muted">No key is set, so it isn’t asked.</span>
+                      <span className="block text-muted">No key is set, so this source isn’t used.</span>
                     )}
                     {place !== 'nfo' && <ServiceUse service={place} />}
                   </span>

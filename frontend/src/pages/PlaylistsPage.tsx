@@ -91,7 +91,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 function scheduleText(schedule: Schedule) {
-  return { manual: 'Rebuilt by hand', daily: 'Refreshed daily', weekly: 'Refreshed weekly', monthly: 'Refreshed monthly' }[schedule]
+  return { manual: 'Rebuilt manually', daily: 'Refreshed daily', weekly: 'Refreshed weekly', monthly: 'Refreshed monthly' }[schedule]
 }
 
 // --- list ------------------------------------------------------------------------------------
@@ -341,7 +341,7 @@ function OtherPlaylists({ libraryId }: { libraryId: number }) {
     <section className="space-y-3" aria-labelledby="other-playlists">
       <div>
         <h2 id="other-playlists" className="font-display text-lg font-bold">
-          <Help text="Your other playlists: made by hand, in another app, or imported.">Other playlists</Help>
+          <Help text="Your other playlists: created manually, in another app, or imported.">Other playlists</Help>
         </h2>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
@@ -372,10 +372,10 @@ function OtherPlaylists({ libraryId }: { libraryId: number }) {
                   </button>
                 </Tooltip>
                 {!play && !p.smart && (
-                  <Tooltip content="Bring into Humpback, to edit here (the same playlist: nothing else changes)">
+                  <Tooltip content="Import into Humpback to edit it here (the same playlist: nothing else changes)">
                     <button
                       type="button"
-                      aria-label={`Bring ${p.title} into Humpback`}
+                      aria-label={`Import ${p.title} into Humpback`}
                       disabled={adopt.isPending}
                       onClick={() => {
                         setError(null)
@@ -484,7 +484,7 @@ function PlaylistInfo({ libraryId, playlist, onClose }: { libraryId: number; pla
           </div>
         </div>
         {playlist.status === 'error' && playlist.error && <Notice tone="warn">{playlist.error}</Notice>}
-        {result.image_error && <Notice tone="warn">Its image couldn’t be made: {result.image_error}</Notice>}
+        {result.image_error && <Notice tone="warn">The playlist image couldn’t be created: {result.image_error}</Notice>}
         {playlist.art?.kind === 'photo' && playlist.art.unsplash && <UnsplashCredit photo={playlist.art.unsplash} />}
         <SetlistLinks playlist={playlist} />
         <SetlistMissing playlist={playlist} />
@@ -557,8 +557,8 @@ function PlaylistList({ libraryId, view }: { libraryId: number; view: CardView }
           <div className="space-y-2 text-sm">
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
-              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's
-              best-known tracks. Playlists are saved to the library, and can refresh themselves daily, weekly, or monthly.
+              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's most
+              popular tracks. Playlists are saved to the library and can refresh daily, weekly, or monthly.
             </p>
           </div>
         </Card>
@@ -1286,15 +1286,14 @@ type Found = 'forgotten' | 'unheard' | 'fresh' | 'covers' | 'library'
 const FOUND: Record<Found, { name: string; about: string }> = {
   forgotten: {
     name: 'Your forgotten favourites',
-    about:
-      "Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks you play drop out and new ones come in.",
+    about: "Tracks you've rated 4½ stars or more but haven't played for a year or more.",
   },
-  unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more (your history, scrobbles included).' },
-  fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks, so you hear what's new." },
+  unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more.' },
+  fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks." },
   covers: {
     name: 'Every cover',
     about:
-      "Every track in the library that's a cover of someone else's (Settings → Services → Music finds them), newly found covers coming in.",
+      "Every track in the library that's a cover of another track. To find them, turn on the SecondHandSongs source in Settings → Services → Music.",
   },
   library: {
     name: 'Your whole library',
@@ -1567,7 +1566,7 @@ function SoundsLike({ libraryId, draft, set }: { libraryId: number; draft: Draft
       <div className="flex items-center justify-between gap-3">
         <div>
           <h4 id="sounds-like" className="text-sm font-medium">
-            <Help text="Tracks by anyone that sound like these artists’ tracks, found again at each refresh. Best with about ten artists.">
+            <Help text="Tracks by anyone that sound like these artists, repopulated at each refresh. Works best with ten or more artists.">
               Also what sounds like them
             </Help>
           </h4>
@@ -1771,7 +1770,7 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
       {instruments && (
         <RuleRow
           label="Instrument (beta)"
-          help="Beta: Humpback’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has it at all. Tracks not analysed yet are left out."
+          help="Beta: Humpback’s own guess, based on the sound analysis. It finds tracks where an instrument stands out most, such as a saxophone solo in a track that otherwise has no saxophone."
         >
           <InstrumentPick libraryId={libraryId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
         </RuleRow>
@@ -1821,7 +1820,7 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
         limited={draft.limit > 0}
       />
       <p className="text-xs text-muted">
-        Tracks released more than once (remasters, compilations) count once. Chosen tracks are always kept.
+        Tracks with more than one version (remasters, compilations, and so on) count once. Tracks you chose yourself are always kept.
       </p>
     </div>
   )

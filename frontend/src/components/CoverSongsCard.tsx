@@ -25,13 +25,13 @@ function timeLeft(c: {
 }): string | null {
   if (c.requests_left <= 0) return null
   const all = takes(c.requests_left, c, true)
-  const day = `at up to ${formatCount(c.per_day)} requests a day`
+  const day = `at up to ${formatCount(c.per_day)} requests per day`
   const basis =
     c.requests_per_artist != null
-      ? `, going by the ${c.requests_per_artist.toLocaleString(undefined, { maximumFractionDigits: 1 })} requests an artist has taken so far`
+      ? `, based on the ${c.requests_per_artist.toLocaleString(undefined, { maximumFractionDigits: 1 })} requests per artist so far`
       : ''
   const played = c.requests_left_played ?? 0
-  const first = played > 0 && played < c.requests_left ? ` The tracks you’ve played or rated come first: about ${takes(played, c)}.` : ''
+  const first = played > 0 && played < c.requests_left ? ` Tracks you’ve played or rated come first: about ${takes(played, c)}.` : ''
   return `About ${all} on SecondHandSongs, ${day}${basis}.${first}`
 }
 
@@ -58,7 +58,7 @@ export function CoverSongsCard() {
   const left = c.enabled && c.secondhandsongs ? timeLeft(c) : null
   return (
     <Card
-      help="Finds out which tracks in the libraries are covers, and whose track they are. Track rows then say “Cover of …”, and server owners can write it into the files (Settings → Library). The worker looks tracks up a few at a time: the tracks people play and rate first."
+      help="Finds which tracks in the libraries are covers, and of whose tracks. Track rows then say “Cover of …”, and server owners can write it into the files (Settings → Library). Tracks are looked up a few at a time, starting with those people play and rate."
       title="Cover tracks (SecondHandSongs)"
     >
       <div className="space-y-3 text-sm">
@@ -81,7 +81,7 @@ export function CoverSongsCard() {
               onChange={(e) => save.mutate({ ...settings, secondhandsongs: e.target.checked })}
             />
             <span>
-              <Tooltip content="Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms ask for permission before using its data beyond private use.">
+              <Tooltip content="Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms require permission to use its data beyond private use.">
                 <a href={SHS} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
                   SecondHandSongs
                 </a>
@@ -102,22 +102,22 @@ export function CoverSongsCard() {
                 <Tooltip
                   content={
                     <>
-                      For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails’ original, and Sevendust’s),
-                      looking them all up takes 4 requests instead of 8: Johnny Cash’s list and his cover’s page, then the track’s page
-                      settles the other two, so Nine Inch Nails and Sevendust aren’t asked about at all.
+                      For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails' original, and Sevendust’s),
+                      looking them all up takes four requests instead of eight: Johnny Cash’s list and his cover’s page, and then the
+                      track’s page covers the other two.
                     </>
                   }
                 >
                   {/* A button, so clicking it doesn't tick the box. */}
                   <button
                     type="button"
-                    aria-label="An example of the requests it saves"
+                    aria-label="An example of the requests saved"
                     className="flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-semibold leading-none text-muted hover:text-text"
                   >
                     i
                   </button>
                 </Tooltip>
-                <Help text="A cover’s track on SecondHandSongs lists every version of it, so one more request settles the library’s other versions of it too. Only asked for when two or more of them are waiting, so it saves requests in libraries with several versions of tracks.">
+                <Help text="A track’s page on SecondHandSongs lists every version, so one more request covers the library’s other versions too. Only used when two or more are waiting, so it saves requests in libraries with several versions of tracks.">
                   {' '}
                 </Help>
               </span>
@@ -132,7 +132,7 @@ export function CoverSongsCard() {
             />
             <span>
               <span className="font-medium">
-                <Help text="For tracks SecondHandSongs doesn’t know (or all of them, without it): needs the recording’s MusicBrainz ID in the files (as Picard tags them) or in the library.">
+                <Help text="For tracks SecondHandSongs doesn’t know (or all tracks, without it). Needs the recording’s MusicBrainz ID in the files (as Picard tags them) or in the library.">
                   MusicBrainz
                 </Help>
               </span>
@@ -144,10 +144,10 @@ export function CoverSongsCard() {
             <p>
               {formatCount(c.checked)} of {formatCount(c.songs)} different tracks looked up, {formatCount(c.covers)} covers found
               {(c.by_versions ?? 0) > 0 &&
-                `. ${formatCount(c.by_versions ?? 0)} of the tracks were settled through another version of the same track`}
+                `. ${formatCount(c.by_versions ?? 0)} of the tracks were found through another version of the same track`}
               .{left && ` ${left}`}
             </p>
-            <p>Each track counts once, however many albums it’s on; tracks by Various Artists or with no artist aren’t counted.</p>
+            <p>Each track counts once, however many albums it’s on. Tracks by Various Artists, or with no artist, aren’t counted.</p>
           </div>
         )}
         {c.secondhandsongs && (

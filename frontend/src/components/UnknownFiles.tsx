@@ -73,7 +73,7 @@ export function UnknownFiles({ libraryId, canWrite, isAdmin }: { libraryId: numb
   const folders = files.data?.folders ?? []
 
   return (
-    <Card help="Find out what tracks are by what they sound like (AcoustID and MusicBrainz), then write their tags." title="Unknown files">
+    <Card help="Identify tracks by their sound (AcoustID and MusicBrainz), then write their tags." title="Unknown files">
       <div className="space-y-3 text-sm">
         <Segmented
           value={kind}
@@ -129,11 +129,11 @@ export function UnknownFiles({ libraryId, canWrite, isAdmin }: { libraryId: numb
                     jobId={active.id}
                     requested={active.stop_requested}
                     what="identifying"
-                    keeps="Stop keeps the matches found so far."
+                    keeps="Stopping keeps the matches found so far."
                     cancel={
                       <p>
-                        The matches it has found so far are forgotten, and those files are listed as not identified again. Nothing has been
-                        written to the files yet.
+                        The matches found so far are discarded, and those files are listed as unidentified again. Nothing has been written
+                        to the files yet.
                       </p>
                     }
                   />
@@ -270,7 +270,7 @@ function FolderFiles({
         ))}
       </ul>
       {inFolder > list.length && (
-        <p className="text-xs text-muted">The first {list.length} are listed; write these, and the next ones show.</p>
+        <p className="text-xs text-muted">The first {list.length} are listed. Write these to see the next ones.</p>
       )}
       {reviewing && <Review libraryId={libraryId} choices={reviewing} onClose={() => setReviewing(null)} />}
     </div>
@@ -281,7 +281,7 @@ function LastRun({ stats }: { stats: Record<string, unknown> }) {
   const n = (key: string) => Number(stats[key] ?? 0)
   const parts = [
     `${formatCount(n('identified'))} identified`,
-    n('no_match') ? `${formatCount(n('no_match'))} not recognised` : null,
+    n('no_match') ? `${formatCount(n('no_match'))} not identified` : null,
     n('errors') ? `${formatCount(n('errors'))} couldn't be read` : null,
   ].filter(Boolean)
   return <p className="text-xs text-muted">Last run: {parts.join(', ')}.</p>
@@ -312,7 +312,11 @@ function FileRow({ file, value, onChange }: { file: UnknownFile; value: string; 
         />
       ) : (
         <p className={`text-xs ${file.status === 'error' ? 'text-danger' : 'text-muted'}`}>
-          {file.status === 'new' ? 'Not identified yet.' : file.status === 'no_match' ? "AcoustID doesn't recognise it." : file.error}
+          {file.status === 'new'
+            ? 'Not identified yet.'
+            : file.status === 'no_match'
+              ? "AcoustID doesn't recognise this file."
+              : file.error}
         </p>
       )}
     </li>
@@ -328,7 +332,7 @@ function Review({ libraryId, choices, onClose }: { libraryId: number; choices: I
       title="Write these tags?"
       subtitle={
         data
-          ? `${formatCount(data.changes)} ${data.changes === 1 ? 'change' : 'changes'} in ${data.files.length} ${data.files.length === 1 ? 'file' : 'files'}. Undo them from Edit → Tags → History.`
+          ? `${formatCount(data.changes)} ${data.changes === 1 ? 'change' : 'changes'} in ${data.files.length} ${data.files.length === 1 ? 'file' : 'files'}. You can undo them from Edit → Tags → History.`
           : undefined
       }
       onClose={onClose}

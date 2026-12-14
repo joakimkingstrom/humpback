@@ -16,7 +16,7 @@ export function PlaylistImport({ libraryId, extra }: { libraryId: number; extra?
   return (
     // Folded away until opened (remembered); `extra` sits at the end of its title row either way.
     <Card
-      help="From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its tracks are matched to your library; you choose which go in, and it’s made under your account. Or paste a public Spotify or Tidal playlist’s link."
+      help="From a CSV (for example from Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its tracks are matched to your library, you choose which to add, and the playlist is created under your account. You can also paste a link to a public Spotify or Tidal playlist."
       title="Import a playlist"
       collapsible="playlist-import"
       action={extra}

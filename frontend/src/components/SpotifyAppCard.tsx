@@ -23,7 +23,7 @@ export function SpotifyAppCard() {
           <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className="text-accent underline">
             developer.spotify.com/dashboard
           </a>{' '}
-          (Web API) and paste its client ID and secret. Spotify’s own editorial and algorithmic playlists can’t be read.
+          (Web API) and paste its client ID and secret. Spotify’s own editorial and algorithmic playlists can’t be imported.
         </p>
         {app.isPending ? (
           <Spinner small />
@@ -32,9 +32,9 @@ export function SpotifyAppCard() {
         ) : (
           <p className="text-sm">
             {app.data.source === 'settings'
-              ? `App ${app.data.client_id} is set on this page.`
+              ? `App ${app.data.client_id} is saved on this page.`
               : app.data.source === 'environment'
-                ? 'Using SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET from the environment. An app saved here takes precedence.'
+                ? 'Using SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET from the environment. An app saved here takes priority.'
                 : 'No app is set.'}
           </p>
         )}

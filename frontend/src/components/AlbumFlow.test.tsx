@@ -429,7 +429,7 @@ it('turns a flipped album back to its front with a click on its back (its tracks
   fireEvent.keyDown(document.body, { key: 'f' })
   await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
   // The back's track list takes clicks on its tracks only: the rest of it reaches the album.
-  const list = await screen.findByRole('list', { name: /its tracks/ })
+  const list = await screen.findByRole('list', { name: /: tracks/ })
   expect(list.className).toContain('pointer-events-none')
   for (const b of within(list).queryAllByRole('listitem')) expect(b.className).toContain('pointer-events-auto')
   click(front())

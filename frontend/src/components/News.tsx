@@ -45,14 +45,12 @@ export function NewsList({ libraryId, artists = false }: { libraryId: number; ar
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   if (!found.data.enabled)
-    return <p className="text-sm text-muted">Music news is off on this server: an admin switches it on in Settings → Services → Other.</p>
+    return <p className="text-sm text-muted">Music news is turned off. An admin can turn it on in Settings → Services → Other.</p>
   const stories = found.data.stories
   if (!stories.length)
     return (
       <p className="text-sm text-muted">
-        {artists
-          ? 'Nothing about your artists in the news lately.'
-          : 'No stories yet: they come in within the hour of news being switched on.'}
+        {artists ? 'No recent news about your artists.' : 'No stories yet. They appear within an hour of turning on music news.'}
       </p>
     )
   return (
@@ -162,7 +160,7 @@ export function NewsSources() {
     <div>
       <p className="mb-2 text-sm font-semibold">News from</p>
       {sources.length === 0 ? (
-        <p className="text-sm text-muted">No sources yet: an admin picks them in Settings → Services → Other.</p>
+        <p className="text-sm text-muted">No news sources yet. An admin can choose them in Settings → Services → Other.</p>
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="News sources">
           {sources.map((f) => (
@@ -198,7 +196,7 @@ export function NewsSources() {
         </>
       )}
       <p className="mt-3 text-xs text-muted">
-        For both news widgets. Feeds of your own:{' '}
+        Applies to both news widgets. Your own feeds:{' '}
         <Link to="/settings/you/account/news" className="underline">
           Settings
         </Link>
@@ -210,11 +208,11 @@ export function NewsSources() {
 
 function FeedLine({ feed, children }: { feed: Feed; children: React.ReactNode }) {
   const said = feed.error
-    ? `Couldn't be read: ${feed.error}`
+    ? `Couldn't be loaded: ${feed.error}`
     : feed.fetched_at
-      ? `${feed.stories} ${feed.stories === 1 ? 'story' : 'stories'} · read ${formatRelative(feed.fetched_at)}`
+      ? `${feed.stories} ${feed.stories === 1 ? 'story' : 'stories'} · checked ${formatRelative(feed.fetched_at)}`
       : feed.enabled
-        ? 'Read within the hour'
+        ? 'Checked within the hour'
         : null
   return (
     <li className="flex items-center gap-3 py-2 text-sm">
@@ -278,7 +276,7 @@ export function NewsAdminCard() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="news-on" className="block font-medium">
-              <Help text="The server reads the feeds below every hour (only what’s changed) and keeps their stories two weeks, for Play’s news widgets. Their pictures come through Humpback, so readers’ addresses stay private. People can add feeds of their own too.">
+              <Help text="The feeds below are checked every hour and their stories kept for two weeks, for Play’s news widgets. Pictures are loaded through Humpback, so readers' addresses stay private. People can add their own feeds too.">
                 Music news
               </Help>
             </span>
@@ -321,7 +319,7 @@ export function NewsAdminCard() {
               </FeedLine>
             ))}
           </ul>
-          <p className="mb-1 mt-3 text-xs text-muted">Another feed, for everyone:</p>
+          <p className="mb-1 mt-3 text-xs text-muted">Add a feed for everyone:</p>
           <AddFeed everyone />
         </div>
       </div>
@@ -339,11 +337,11 @@ export function YourNewsFeedsCard() {
     <Card title="Personal news feeds">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Feeds of your own for Play&rsquo;s news widgets, beside the server&rsquo;s (
+          Your own feeds for Play&rsquo;s news widgets, alongside the server&rsquo;s (
           <Link to="/play" className="underline">
             Play
           </Link>
-          ). They’re yours alone: nobody else here sees them or what they bring.
+          ). Only you can see them and their stories.
         </p>
         {feeds.length > 0 && (
           <ul className="divide-y divide-border" aria-label="Your news feeds">

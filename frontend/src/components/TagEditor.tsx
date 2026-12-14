@@ -30,7 +30,7 @@ export function ReviewDialog({
   return (
     <Dialog
       title="Write these changes to the files?"
-      subtitle={`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} in ${byFile.size} ${byFile.size === 1 ? 'file' : 'files'}. Each can be undone later.`}
+      subtitle={`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} in ${byFile.size} ${byFile.size === 1 ? 'file' : 'files'}. You can undo each one later.`}
       onClose={onClose}
     >
       <div className="space-y-4 text-sm">
@@ -156,7 +156,7 @@ function ChangeRow({
   return (
     <li className="grid grid-cols-[1.25rem_minmax(6rem,10rem)_1fr] items-baseline gap-x-2 py-0.5">
       {undoable(c) ? (
-        <input type="checkbox" aria-label={`Pick ${name}`} checked={picked} onChange={onToggle} className="translate-y-0.5" />
+        <input type="checkbox" aria-label={`Choose ${name}`} checked={picked} onChange={onToggle} className="translate-y-0.5" />
       ) : (
         <span />
       )}
@@ -343,8 +343,8 @@ export function TagHistory({
                       jobId={set.id}
                       requested={set.stop_requested}
                       what="the edit"
-                      keeps="Stop keeps what's written; the rest isn't."
-                      cancel={<p>The rest isn't written, and what it has written so far is undone (as an undo edit, in the history).</p>}
+                      keeps="Stop keeps what's written so far; the rest is skipped."
+                      cancel={<p>The rest isn't written, and what's written so far is undone (as an undo edit, in the history).</p>}
                     />
                   </div>
                 )}

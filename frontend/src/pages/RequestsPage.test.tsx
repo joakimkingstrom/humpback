@@ -88,7 +88,7 @@ afterEach(() => {
 
 it('finds music and requests it, with a note', async () => {
   renderAs({})
-  expect(await screen.findByText(/An admin decides/)).toBeInTheDocument()
+  expect(await screen.findByText(/an admin approves or declines it/)).toBeInTheDocument()
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search for music to request' }), { target: { value: 'ok computer' } })
   const found = await screen.findByRole('list', { name: 'Found' }, { timeout: 2000 })
   expect(within(found).getByText('Radiohead · Album · 1997')).toBeInTheDocument()
@@ -116,7 +116,7 @@ it('adds albums straight away for someone allowed to, saying what is left', asyn
 it('lists your requests, and takes back one still waiting', async () => {
   renderAs({ mine: [request({}), request({ id: 2, title: 'Kid A', status: 'declined', reply: 'Not now' })] })
   expect(await screen.findByText('Not now')).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Take back' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Cancel request' })).toHaveLength(1)
 })
 
 it('shows admins what waits, to approve or decline with a reason', async () => {
@@ -135,12 +135,12 @@ it('shows admins what waits, to approve or decline with a reason', async () => {
   fireEvent.click(within(waiting).getAllByRole('button', { name: 'Approve' })[0])
   await vi.waitFor(async () => expect(await posted('/1/approve')).toEqual([{ monitor: 'future' }]))
   fireEvent.click(within(waiting).getAllByRole('button', { name: 'Decline' })[0])
-  fireEvent.change(screen.getByLabelText(/Why/), { target: { value: 'Already in the library' } })
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Already in the library' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Decline' }))
   await vi.waitFor(async () => expect(await posted('/1/decline')).toEqual([{ reason: 'Already in the library' }]))
 })
 
 it('says so when someone may not request music', async () => {
   renderAs({ permission: 'none' })
-  expect(await screen.findByText(/You can’t request music here/)).toBeInTheDocument()
+  expect(await screen.findByText(/You don’t have permission to request music/)).toBeInTheDocument()
 })

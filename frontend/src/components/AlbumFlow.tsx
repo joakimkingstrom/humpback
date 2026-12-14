@@ -1123,7 +1123,7 @@ function BackSongs({
       className="pointer-events-none absolute z-[4000]"
       style={{ left: box.left, top: box.top, width: box.side, height: box.side }}
       role="list"
-      aria-label={`${album.title}: its tracks`}
+      aria-label={`${album.title}: tracks`}
     >
       {backRows(tracks.length).map(({ k, x, y, row, width }) => {
         const t = tracks[k]

@@ -15,7 +15,7 @@ export function AcoustIdKeyCard() {
       query={useAcoustIdKey(true)}
       save={useSetAcoustIdKey()}
     >
-      Used to identify music files by what they sound like (Settings → Library → Scans). Register a free application at{' '}
+      Used to identify music files by their sound (Settings → Library → Scans). Register a free application at{' '}
       <a href="https://acoustid.org/new-application" target="_blank" rel="noreferrer" className="text-accent underline">
         acoustid.org/new-application
       </a>

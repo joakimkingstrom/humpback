@@ -35,13 +35,13 @@ afterEach(() => {
 
 it('says how many servers said which pictures they chose', async () => {
   serve()
-  expect(await screen.findByText(/7 servers have said which pictures they chose for 120 artists here/)).toBeTruthy()
+  expect(await screen.findByText(/7 servers have shared picture choices for 120 artists here/)).toBeTruthy()
   expect(screen.getByText('40 artists so far')).toBeTruthy()
 })
 
 it('turns counting off', async () => {
   const calls = serve({ artists: 0, servers: 0 })
-  await screen.findByText(/No other server has said/)
-  fireEvent.click(screen.getByRole('switch', { name: 'Count the pictures other servers chose' }))
+  await screen.findByText(/No other server has shared picture choices/)
+  fireEvent.click(screen.getByRole('switch', { name: 'Count the pictures chosen on other servers' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/pictures')?.body).toEqual({ take: false }))
 })

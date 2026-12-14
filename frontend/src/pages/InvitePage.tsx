@@ -30,7 +30,7 @@ export function InvitePage() {
     return (
       <LoginShell>
         <div className="space-y-4">
-          <Notice tone="warn">This link has been used or has run out. Ask whoever sent it for a new one.</Notice>
+          <Notice tone="warn">This link has been used or has expired. Ask whoever sent it for a new one.</Notice>
           <Link to="/login" className="text-sm text-accent hover:underline">
             To the sign-in page
           </Link>
@@ -53,7 +53,7 @@ export function InvitePage() {
       >
         <p className="text-left text-sm text-muted">
           {resetting
-            ? `Choose a new password for ${invite.data.username ?? 'your account'}. Wherever it’s signed in now, it’s signed out.`
+            ? `Choose a new password for ${invite.data.username ?? 'your account'}. Any other sessions are signed out.`
             : 'You’ve been invited. Choose a name and a password to make your account.'}
         </p>
         {!resetting && <AccountField label="Name" value={name} onChange={setName} autoComplete="username" hint={NAME_HINT} />}

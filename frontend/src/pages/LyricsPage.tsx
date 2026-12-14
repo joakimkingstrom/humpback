@@ -27,7 +27,7 @@ function Lyrics({ libraryId }: { libraryId: number }) {
   if (!summary.data.mapped || summary.data.files === 0)
     return (
       <Notice>
-        Humpback needs to read the music files first: map the music folder and scan it on{' '}
+        Humpback needs to scan the files first: map the music folder and scan it on{' '}
         <Link to="/settings/common/library/folders" className="text-accent hover:underline">
           Settings → Library
         </Link>

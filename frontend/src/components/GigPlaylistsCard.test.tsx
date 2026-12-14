@@ -59,14 +59,14 @@ it('turns gig playlists on and off, and lists the ones made', async () => {
   expect(await screen.findByRole('link', { name: 'Radiohead pre-gig playlist' })).toHaveAttribute('href', '/library/playlists/7')
   // The ones deleted or never made: folded away until opened.
   expect(screen.queryByText(/none of its tracks are in your library/)).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Deleted or not made \(1\)/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Deleted or not created \(1\)/ }))
   expect(screen.getByText(/none of its tracks are in your library/)).toBeInTheDocument()
 
   // Turning one on saves it, and asks for the playlists now rather than within the hour.
   fireEvent.click(before)
   await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { before: true, after: true } }))
   await vi.waitFor(() => expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).pathname === '/api/gigs/playlists/check')).toBe(true))
-  expect(await screen.findByText(/playlists show up in a minute or two/)).toBeInTheDocument()
+  expect(await screen.findByText(/Playlists appear in a minute or two/)).toBeInTheDocument()
 })
 
 it('deletes them some time after the gig, if asked', async () => {

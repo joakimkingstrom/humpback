@@ -46,7 +46,7 @@ export function PlexPlaysCard() {
   const capture = usePlexCapture()
   return (
     <Card
-      help="Humpback reads a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm scrobble of the same play counts only once."
+      help="Humpback imports a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm scrobble of the same play only counts once."
       title="Import from Plex"
     >
       {capture.isPending ? (
@@ -138,7 +138,7 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
         </Notice>
         {!cancelled && (
           <p className="text-sm text-muted">
-            {formatCount(added)} listens were saved before it stopped. Resuming continues where it left off.
+            {formatCount(added)} scrobbles were saved before it stopped. Resuming continues where it left off.
           </p>
         )}
         <Button busy={resume.isPending} onClick={() => resume.mutate(job.id)}>
@@ -200,7 +200,7 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
         )}
         {!available ? (
           <Notice>
-            Last.fm import isn't set up on this instance yet.{' '}
+            Last.fm import isn't set up on this server yet.{' '}
             {isAdmin ? (
               <>
                 Add a Last.fm API key in{' '}
@@ -384,8 +384,8 @@ export function MalojaImportCard() {
           </label>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">
-              <Help text="Only needed when the server keeps its scrobbles private. Make one in Maloja’s admin pages, under API keys. It’s kept, encrypted, only till the import is done.">
-                API key (if it asks for one)
+              <Help text="Only needed when the Maloja server keeps scrobbles private. Create one in Maloja’s admin pages, under API keys. Stored encrypted, only until the import is done.">
+                API key (if required)
               </Help>
             </span>
             <input
@@ -417,7 +417,7 @@ const FILES: Record<FileImport, { title: string; how: string; help: string; acce
   applemusic: {
     title: 'Import from Apple Music',
     how: 'Ask Apple for a copy of your data at privacy.apple.com, with “Apple Media Services information” ticked. When it comes, upload the zip as it is, or “Apple Music Play Activity.csv” from it.',
-    help: 'Apple takes up to a week to send it. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once. Plays whose artist isn’t in the file can’t be told apart, so they’re left out too.',
+    help: 'Apple takes up to a week to send it. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once. Plays with no artist in the file can’t be matched, so they’re left out too.',
     accept: '.zip,.csv,application/zip,text/csv',
   },
 }
@@ -513,7 +513,7 @@ export function ListenBrainzCard() {
           <a href="https://listenbrainz.org" target="_blank" rel="noreferrer" className="text-accent underline">
             ListenBrainz
           </a>{' '}
-          a few minutes after they finish. If another app already scrobbles your plays to ListenBrainz, leave this off to avoid doubles.
+          a few minutes after they finish. If another app already scrobbles your plays to ListenBrainz, leave this off to avoid duplicates.
           Older plays and imported Last.fm scrobbles can be sent once connected.
         </p>
         {status.isPending ? (
@@ -564,7 +564,7 @@ function SendHistory() {
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="text-sm font-semibold">
-        <Help text="Sends every listen in Humpback (your plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz, including ones from its own Last.fm import, are left out, so it's safe to run again later.">
+        <Help text="Sends every play in Humpback (your plays and imported Last.fm scrobbles, each once). Plays already on ListenBrainz, including from its own Last.fm import, are skipped, so it's safe to run again later.">
           Your whole history
         </Help>
       </h3>
@@ -581,7 +581,7 @@ function SendHistory() {
           )}
           {last?.status === 'failed' && (
             <Notice tone={last.stop_requested ? 'info' : 'error'}>
-              It stopped {last.finished_at && formatRelative(last.finished_at)}: {last.error ?? 'unknown error'}
+              Stopped {last.finished_at && formatRelative(last.finished_at)}: {last.error ?? 'unknown error'}
             </Notice>
           )}
           <div className="flex flex-wrap gap-2">
@@ -626,7 +626,7 @@ function SendProgress({ job }: { job: Schemas['ListenImportOut'] }) {
         jobId={job.id}
         requested={job.stop_requested}
         what="sending"
-        keeps="What's sent stays on ListenBrainz; resuming carries on."
+        keeps="What's been sent stays on ListenBrainz. Resuming continues where it stopped."
       />
     </div>
   )
@@ -678,11 +678,11 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
 
 export function DeleteHistoryCard() {
   return (
-    <Card help="Deleting removes listens from Humpback only. Last.fm and ListenBrainz keep their own copies." title="Delete">
+    <Card help="Deleting only removes plays from Humpback. Last.fm and ListenBrainz keep their own copies." title="Delete">
       <div className="space-y-4">
         <div className="flex flex-wrap gap-4">
-          <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
-          <ConfirmDelete label="Delete imported ListenBrainz listens" source="listenbrainz" />
+          <ConfirmDelete label="Delete imported Last.fm plays" source="lastfm" />
+          <ConfirmDelete label="Delete imported ListenBrainz plays" source="listenbrainz" />
           <ConfirmDelete label="Delete all listening history" source={null} />
         </div>
       </div>
@@ -700,7 +700,7 @@ export function SkipsCard() {
   const valid = Number.isInteger(current) && current >= 10 && current <= 95
   return (
     <Card
-      help={`While something plays, Humpback notes how far each track gets. A play counts as skipped when less than this much of the track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a skip. Used for "Most skipped" on History.`}
+      help={`While something plays, Humpback records how far each track gets. A play counts as skipped when less than this much of the track was played and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a skip. Used for Most skipped on History.`}
       title="Skips"
     >
       <div className="space-y-3">

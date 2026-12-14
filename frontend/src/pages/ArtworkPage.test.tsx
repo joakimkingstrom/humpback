@@ -195,20 +195,20 @@ describe('ArtworkPage', () => {
     locked = true
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Radiohead' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'SD logo · 2 likes, made on 3 other servers' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'SD logo · 2 likes, created on 3 other servers' }))
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeChecked())
 
     fireEvent.click(screen.getByRole('tab', { name: 'Previous versions' }))
-    expect(await screen.findByRole('button', { name: /Made .*, by owner, now/ })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: /^Made .*, by owner$/ }))
+    expect(await screen.findByRole('button', { name: /Created .*, by owner, now/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /^Created .*, by owner$/ }))
     await vi.waitFor(() =>
       expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/versions/7/use'))).toBe(true),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Unlock the picture' }))
-    expect(await screen.findByText(/Not locked: picked by itself/)).toBeInTheDocument()
+    expect(await screen.findByText(/Not locked: chosen automatically/)).toBeInTheDocument()
     // Random popular: another, at random.
-    fireEvent.click(await screen.findByRole('button', { name: 'Pick another' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose another' }))
     await vi.waitFor(() =>
       expect(fetchMock.mock.calls.some(([input]) => String(typeof input === 'string' ? input : input.url).endsWith('/artists/100/pick-again'))).toBe(true),
     )
@@ -219,7 +219,7 @@ describe('ArtworkPage', () => {
     expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
     cleanup()
     renderPage(<HistoryExportCard />)
-    expect(await screen.findByRole('link', { name: 'Download all listens' })).toHaveAttribute('href', '/api/listens/export.jsonl')
+    expect(await screen.findByRole('link', { name: 'Download all plays' })).toHaveAttribute('href', '/api/listens/export.jsonl')
     cleanup()
     renderPage(
       <>

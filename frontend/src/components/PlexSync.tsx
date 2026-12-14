@@ -45,7 +45,7 @@ export function PlexSync({
   return (
     <div className="space-y-3 text-sm">
       <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5">
-        <legend className="mb-1.5 font-medium">Tags to take from Plex</legend>
+        <legend className="mb-1.5 font-medium">Tags to import from Plex</legend>
         {DEFAULT_FIELDS.map((f) => (
           <label key={f} className="flex items-center gap-1.5">
             <input type="checkbox" checked={fields.has(f)} onChange={() => toggle(f)} />
@@ -55,7 +55,7 @@ export function PlexSync({
         <label className="flex basis-full items-start gap-1.5 pt-1">
           <input type="checkbox" className="mt-0.5" checked={fields.has('rating')} onChange={() => toggle('rating')} />
           <span>
-            <Help text="The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most players read.">
+            <Help text="The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most players support.">
               Your ratings
             </Help>
           </span>
@@ -87,7 +87,7 @@ export function PlexSync({
                 Write {formatCount(data.changes)} {data.changes === 1 ? 'change' : 'changes'}
               </Button>
             ) : (
-              <Notice>Allow changing files (above) to write these.</Notice>
+              <Notice>Turn on Allow changing files (above) to write these.</Notice>
             )}
             {write.isError && <Notice tone="error">{errorMessage(write.error)}</Notice>}
           </div>

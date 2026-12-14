@@ -14,10 +14,12 @@ export function PasskeysCard() {
   const problem = add.isError ? passkeyProblem(add.error) : null
   return (
     <Card
-      help={`Sign in with your fingerprint, your face or a security key instead of typing a password. A passkey works at the address it was made at (${window.location.host}), on the device or password manager that keeps it.`}
+      help={`Sign in with your fingerprint, face, or a security key instead of typing a password. A passkey works at the address it was created at (${window.location.host}), on the device or password manager that stores it.`}
       title="Passkeys"
     >
-      {!works && <Notice tone="warn">This browser can’t make a passkey here. It needs an up-to-date browser and an https address.</Notice>}
+      {!works && (
+        <Notice tone="warn">This browser can’t create a passkey here. It needs an up-to-date browser and an https address.</Notice>
+      )}
       {works && (
         <form
           className="mb-3 flex flex-wrap items-end gap-2"
@@ -27,7 +29,7 @@ export function PasskeysCard() {
           }}
         >
           <label className="min-w-0 flex-1 text-sm">
-            <span className="mb-1 block font-medium">A name for it</span>
+            <span className="mb-1 block font-medium">Name</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -51,7 +53,7 @@ export function PasskeysCard() {
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{k.name}</span>
               <span className="block text-xs text-muted">
-                {k.host} · made {new Date(k.created_at).toLocaleDateString()}
+                {k.host} · created {new Date(k.created_at).toLocaleDateString()}
                 {k.last_used_at ? ` · last used ${new Date(k.last_used_at).toLocaleDateString()}` : ' · not used yet'}
               </span>
             </span>

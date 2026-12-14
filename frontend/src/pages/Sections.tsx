@@ -62,7 +62,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
         to: '/library/discover',
         label: 'Discover',
         owners: true,
-        help: "Artists you don't have yet that are said to be similar to the ones you do. The more of your artists they're like, the higher they come; your own listens to them (scrobbles count too) break ties.",
+        help: "Artists you don't have yet that are similar to ones you do. The more of your artists they resemble, the higher they rank. Your own plays of them (scrobbles count too) break ties.",
       },
       { to: '/library/releases/missing', label: 'Missing' },
       { to: '/library/requests', label: 'Requests' },

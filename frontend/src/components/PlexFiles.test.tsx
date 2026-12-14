@@ -53,10 +53,10 @@ it('sets up a Plex library’s folder, reads its files and allows changing them'
   )
   // Plex's own folder is filled in from its tracks' paths; nothing to read before it's saved.
   expect(await screen.findByLabelText('The music folder as Plex sees it')).toHaveValue('/data/music')
-  expect(screen.queryByRole('button', { name: 'Read the files' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Scan the files' })).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('The same folder here'), { target: { value: '/music' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Read the files' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Scan the files' }))
   await vi.waitFor(() => expect(sent.map((s) => `${s.method} ${s.path}`)).toContain('POST /api/libraries/7/files/scans'))
   expect(sent[0].body).toEqual({ enabled: false, plex_prefix: '/data/music', local_prefix: '/music' })
   const allow = screen.getByRole('switch', { name: 'Allow changing these files' })

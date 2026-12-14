@@ -25,8 +25,8 @@ export function DataThistleCard() {
           <a href="https://api.datathistle.com" target="_blank" rel="noreferrer" className="text-accent underline">
             api.datathistle.com
           </a>
-          , then copy the access token and the refresh token from its “Get Access Token” page. Humpback renews them before they run out.
-          1,000 requests a month; listings are looked up when someone opens Gigs → Upcoming.
+          , then copy the access token and refresh token from its “Get Access Token” page. Humpback renews them before they expire. 1,000
+          requests per month; listings are looked up when someone opens Gigs → Upcoming.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -43,7 +43,7 @@ export function DataThistleCard() {
               Today: {data.calls} of {data.cap} requests.
               {data.remaining != null && ` This month: ${data.remaining}${data.limit != null ? ` of ${data.limit}` : ''} left.`}
             </p>
-            {data.error && <Notice tone="warn">Renewing failed: {data.error} Paste new tokens if it keeps failing.</Notice>}
+            {data.error && <Notice tone="warn">Renewing failed: {data.error} If it keeps failing, paste new tokens.</Notice>}
           </div>
         ) : (
           <p className="text-sm">No tokens are set.</p>
@@ -100,7 +100,7 @@ export function DataThistleCard() {
             )}
           </div>
           <p className="text-xs text-muted">
-            Renewing the tokens on the Data Thistle page replaces the ones Humpback holds: paste the new ones here then.
+            Renewing the tokens on the Data Thistle website replaces the ones Humpback has, so paste the new ones here.
           </p>
         </form>
         {saved && <Notice>Saved. Data Thistle accepted the token.</Notice>}

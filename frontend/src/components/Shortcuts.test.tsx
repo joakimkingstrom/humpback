@@ -91,7 +91,7 @@ it("follows one's own keys, and they're changed in Settings (a clash swaps)", as
   fireEvent.keyDown(window, { key: 'p' }) // (Previous's key)
   await act(() => new Promise((r) => setTimeout(r, 950)))
   await waitFor(() => expect(saved.at(-1)?.shortcuts).toEqual({ next: 'P', previous: 'N' }))
-  expect(screen.getByRole('status')).toHaveTextContent('P was Previous track (or back to its start): that’s N now.'.replace('’', "'"))
+  expect(screen.getByRole('status')).toHaveTextContent('P was Previous track (or back to its start), so that’s now N.'.replace('’', "'"))
   // The new key works at once.
   fireEvent.keyDown(window, { key: 'p' })
   expect(next).toHaveBeenCalledTimes(1)

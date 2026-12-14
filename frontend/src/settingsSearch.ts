@@ -69,7 +69,7 @@ export const TABS: Tab[] = [
                 label: 'General',
                 keywords: 'humpback-sonic analyser level jobs analysis analysed tracks',
                 about:
-                  'Humpback’s own sonic analysis (the sonic service): how much of the library it has listened to and what it’s asked to do. The dials and instruments it learns from your answers are on the pages beside this one.',
+                  'Humpback’s own sonic analysis (the sonic service): how much of the library has been analysed, and what the analyser is set to do. The dials and instruments it learns from your answers are on the neighbouring pages.',
               },
               { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               {
@@ -106,7 +106,7 @@ export const TABS: Tab[] = [
                 slug: 'metadata',
                 label: 'Metadata',
                 about:
-                  'Humpback asks MusicBrainz about the releases and artists in your library, and can ask the servers you’re paired with first, so each thing is looked up once between you. You choose what that may change, field by field.',
+                  'Humpback looks up the releases and artists in your library on MusicBrainz, and can request them from paired servers in bulk first, speeding things up. You choose what may change, field by field.',
                 keywords:
                   'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks ingest sharing',
               },
@@ -114,7 +114,7 @@ export const TABS: Tab[] = [
                 slug: 'sharing',
                 label: 'Sharing',
                 about:
-                  'Servers whose admins know each other: two servers are paired by their admins, one making a link and the other using it. Pairing by itself shares no music; paired servers can give each other their sound analysis, similar artists, styles and moods, biographies, reviews and ratings, what listeners taught the dials, the gigs people share, which artists’ pictures their people chose, and their figures and library shape.',
+                  'Servers whose admins know each other. One admin creates a pairing link, and the other admin uses it. Pairing shares no music by itself. Paired servers can share sound analysis, similar artists, styles, and moods, biographies, reviews, and ratings, taught dials, gigs, artist pictures, and library figures and shape.',
                 keywords:
                   'pair pairing paired humpbacks invite link friends another Humpback server revoke end pairing limit share library shared sharing people sound analysis analyser give take sounds like similar artists styles moods popularity biographies reviews ratings texts Wikipedia dials heavy energy gigs concerts artists pictures headers logos fanart popular figures counts map gaps library shape',
               },
@@ -130,7 +130,7 @@ export const TABS: Tab[] = [
                 slug: 'music',
                 label: 'Music',
                 about:
-                  'What the library is looked up with: releases and artists, recognising files by their sound, and which tracks are covers.',
+                  'What the library is looked up with: releases and artists, identifying files by their sound, and finding which tracks are covers.',
                 keywords:
                   'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals',
               },
@@ -171,7 +171,7 @@ export const TABS: Tab[] = [
             label: 'Plex',
             who: 'plex',
             about:
-              'Plex is where Humpback started. With a music folder of its own it no longer needs Plex: this page is for the servers still connected, and for bringing things over from them.',
+              'Humpback started as a Plex companion. With its own music folder it no longer needs Plex: this page is for servers that are still connected, and for importing from them.',
             keywords:
               "Plex server connect reconnect disconnect music library sync servers Plex's metadata into the files import bring over",
           },
@@ -196,7 +196,7 @@ export const TABS: Tab[] = [
                 label: 'General',
                 keywords: 'playlist cover image artwork preset editor preview font colours gradient pattern artist photo fanart.tv gigs',
                 about:
-                  'The looks people choose from for their playlists’ images. The default is used for playlists made in one click (the word cloud, covers), and one is used for pre- and post-gig playlists.',
+                  'The styles people can choose from for their playlist images. The default is used for playlists created in one click (the word cloud, covers), and one is used for pre- and post-gig playlists.',
               },
               { slug: 'services', label: 'Services', keywords: 'Unsplash photos API key' },
             ],
@@ -257,7 +257,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'autoplay',
                 label: 'Autoplay and history',
-                about: 'What carries on when your music ends, and whether what plays is recorded.',
+                about: 'What plays when your music ends, and whether plays are recorded.',
                 keywords: 'autoplay next album recently played history scrobble private record staging',
               },
             ],
@@ -274,7 +274,7 @@ export const TABS: Tab[] = [
             label: 'Keyboard shortcuts',
             keywords: 'keyboard keys shortcuts hotkeys space',
             about:
-              'They work on every page, except while you’re typing. To change one, press Change, then the new keys (a second key straight after makes a pair, as G then H); Esc stops it. Keys another shortcut had are swapped with it.',
+              'These work on every page, except while you’re typing. To change one, select Change, then press the new keys (a second key straight after makes a pair, like G then H). Esc cancels. If another shortcut already uses those keys, the two are swapped.',
           },
         ],
       },
@@ -320,19 +320,19 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbles',
                 label: 'Scrobbles',
-                about: 'Your listening history: bring your plays in, take them all out in one file, or delete them.',
+                about: 'Your listening history: import your plays, export them all in one file, or delete them.',
                 keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete',
               },
               {
                 slug: 'gigs',
                 label: 'Gigs',
-                about: 'The gigs you’ve been to: in from setlist.fm, a spreadsheet, or a calendar, and out again.',
+                about: 'The gigs you’ve been to: import them from setlist.fm, a spreadsheet, or a calendar, and export them again.',
                 keywords: 'setlist.fm spreadsheet CSV calendar ICS',
               },
               {
                 slug: 'library',
                 label: 'Library',
-                about: 'Your library with your ratings and play counts, to keep or to use elsewhere.',
+                about: 'Export your library with your ratings and play counts, to keep or to use elsewhere.',
                 keywords: 'ratings plays CSV JSON download',
               },
             ],

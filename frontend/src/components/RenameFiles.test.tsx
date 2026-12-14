@@ -48,7 +48,7 @@ describe('Renaming files', () => {
     const field = screen.getByRole('textbox', { name: 'Template' })
     expect(field).toHaveValue('{albumartist}/{album}/[{disc}-][{track:02} - ]{title}')
     fireEvent.change(field, { target: { value: '{albumartist}/{album}/{title}' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Check where everything goes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Preview where everything goes' }))
 
     expect(await screen.findByText('1 track moves', {}, { timeout: 3000 })).toBeInTheDocument()
     const body = await fetch.mock.calls

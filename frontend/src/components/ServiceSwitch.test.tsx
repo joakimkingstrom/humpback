@@ -68,7 +68,7 @@ it('shows the sources that are set up, and offers the rest under Add new source'
   expect(screen.getByRole('heading', { name: 'Tidal' })).toBeInTheDocument()
   // Nothing left to add: the card stays, and says so.
   expect(screen.getByRole('heading', { name: 'Add new source' })).toBeInTheDocument()
-  expect(screen.getByText('Every source there is has been added.')).toBeInTheDocument()
+  expect(screen.getByText('Every available source has been added.')).toBeInTheDocument()
 })
 
 it('switches a source off without removing what’s set for it', async () => {

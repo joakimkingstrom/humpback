@@ -195,7 +195,7 @@ describe('Discover', () => {
     fireEvent.click(await within(dialog).findByRole('option', { name: 'Every album' }))
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Look for them now' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add to Lidarr' }))
-    expect(await within(dialog).findByText(/Added Muse to Lidarr: it's looking for their albums now/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/Added Muse to Lidarr: Lidarr is looking for their albums now/)).toBeInTheDocument()
     const post = requests.find((r) => new URL(r.url).pathname === '/api/lidarr/artists')!
     expect(await post.clone().json()).toEqual({ mbid: '9c9f1380-2516-4fc9-a3e6-f9f61941d090', monitor: 'all', search: true })
   })

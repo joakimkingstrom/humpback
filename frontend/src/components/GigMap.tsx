@@ -87,7 +87,7 @@ function placeList(place: GigPlace): HTMLElement {
   if (place.approximate) {
     const note = document.createElement('div')
     note.style.cssText = 'margin-bottom:4px;font-size:12px;color:#5f6168'
-    note.textContent = 'These venues weren’t found on the map, so they’re shown at the town. Edit a gig to pick its place.'
+    note.textContent = 'These venues weren’t found on the map, so they’re shown at the town. Edit a gig to choose its location.'
     box.appendChild(note)
   }
   for (const gig of [...place.gigs].sort((a, b) => b.date.localeCompare(a.date))) {

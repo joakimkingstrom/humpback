@@ -73,20 +73,20 @@ it('lists tracks whose ratings and plays disagree, with a playlist for the forgo
     </QueryClientProvider>,
   )
   const forgotten = (await screen.findByRole('heading', { name: 'Forgotten favourites' })).closest('section')!
-  expect(within(forgotten).getByText('Rated 4½ stars or more, but not played for a year.')).toBeInTheDocument()
+  expect(within(forgotten).getByText('Rated 4½ stars or more, but not played for a year or more.')).toBeInTheDocument()
   expect(within(forgotten).getByRole('link', { name: 'Glory Box' })).toHaveAttribute('href', '/library/albums/202')
   expect(within(forgotten).getByText(/Portishead · 12 plays · last/)).toBeInTheDocument()
   expect(within(forgotten).getByText('Showing 1 of 41.')).toBeInTheDocument()
-  expect(within(forgotten).getByRole('link', { name: 'Make a playlist' })).toHaveAttribute('href', '/library/playlists/new?forgotten=1')
+  expect(within(forgotten).getByRole('link', { name: 'Create a playlist' })).toHaveAttribute('href', '/library/playlists/new?forgotten=1')
   expect(within(forgotten).getByRole('slider', { name: 'Rate Glory Box' })).toBeInTheDocument()
 
   const unplayed = screen.getByRole('heading', { name: 'Loved but hardly played' }).closest('section')!
-  expect(within(unplayed).getByText('Rated 4½ stars or more, played 2 times at most.')).toBeInTheDocument()
+  expect(within(unplayed).getByText('Rated 4½ stars or more, but played 2 times at most.')).toBeInTheDocument()
   expect(within(unplayed).getByText('Radiohead · 0 plays · never played')).toBeInTheDocument()
 
   const disliked = screen.getByRole('heading', { name: 'Played a lot, rated low' }).closest('section')!
   expect(within(disliked).getByText('Rated 2 stars or less, but played 5 times or more.')).toBeInTheDocument()
-  expect(within(disliked).getByText('None: what you play a lot, you rate well.')).toBeInTheDocument()
+  expect(within(disliked).getByText('None. You rate what you play a lot highly.')).toBeInTheDocument()
 
   // Hiding a song; hidden ones can be listed, and shown again.
   fireEvent.click(within(forgotten).getByRole('button', { name: 'Hide Glory Box' }))

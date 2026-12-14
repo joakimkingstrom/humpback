@@ -16,7 +16,7 @@ export function HideToggle({
   onToggle: () => void
 }) {
   return (
-    <Tooltip content={hidden ? 'Show it again' : 'Hide it'}>
+    <Tooltip content={hidden ? 'Show again' : 'Hide'}>
       <Button variant="ghost" size="xs" busy={busy} onClick={onToggle} aria-label={`${hidden ? 'Show' : 'Hide'} ${name}`}>
         <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
           <path

@@ -471,7 +471,7 @@ function Countries({ libraryId }: { libraryId: number }) {
       <p className="mt-3 text-xs text-muted">
         {formatCount(known)} {known === 1 ? 'artist' : 'artists'} placed, from the library's country or else MusicBrainz.
         {c.unknown > 0 && ` ${formatCount(c.unknown)} without a country`}
-        {c.pending > 0 && ` (${formatCount(c.pending)} still to be looked up on MusicBrainz, a few hundred an hour)`}
+        {c.pending > 0 && ` (${formatCount(c.pending)} still to be looked up on MusicBrainz at a few hundred requests per hour)`}
         {c.unknown > 0 && '.'}
       </p>
     </Card>

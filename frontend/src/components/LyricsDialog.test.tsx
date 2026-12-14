@@ -144,7 +144,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   expect(await screen.findByText('Writing changes 2 tracks: 1 .lrc, 1 .txt.')).toBeInTheDocument()
   expect(await posted('/api/libraries/1/files/lyrics')).toEqual([{ albums: [200, 201], mode: 'missing', again: false, write: null }])
   expect(screen.getByText(/Of 3 tracks; 1 already had lyrics/)).toBeInTheDocument()
-  expect(screen.getByText('.txt · replaces lyrics it had · Karma police')).toBeInTheDocument()
+  expect(screen.getByText('.txt · replaces existing lyrics · Karma police')).toBeInTheDocument()
   expect(screen.getByText('.lrc · word-synced · Please could you stop the noise')).toBeInTheDocument()
   expect(screen.getByText('Word-synced').nextElementSibling).toHaveTextContent('1')
 
@@ -200,7 +200,7 @@ it('writes lyrics as they are found, as one edit', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cancel…' }))
   const confirm = await screen.findByRole('dialog', { name: 'Cancel the lookup?' })
   expect(within(confirm).getByText('25 files so far, undone as one edit.')).toBeInTheDocument()
-  fireEvent.click(within(confirm).getByRole('checkbox', { name: /Take out the lyrics it wrote too/ }))
+  fireEvent.click(within(confirm).getByRole('checkbox', { name: /Also remove the lyrics already written/ }))
   fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel the lookup' }))
   await vi.waitFor(async () => expect(await posted('/api/libraries/1/files/lyrics/5/stop')).toEqual([{ cancel: true, undo: false }]))
   expect(await screen.findByText('Cancelling…')).toBeInTheDocument()

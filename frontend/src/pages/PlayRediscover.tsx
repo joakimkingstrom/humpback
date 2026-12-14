@@ -36,22 +36,22 @@ function Lists({ libraryId }: { libraryId: number }) {
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">
-          <Help text="Tracks you rated highly and haven’t been playing.">Rediscover</Help>
+          <Help text="Highly rated tracks you haven’t played for a while.">Rediscover</Help>
         </h1>
       </div>
       <Tracks
         libraryId={libraryId}
         title="Forgotten favourites"
-        intro={`Rated ${loved} or more, but not played for a year.`}
+        intro={`Rated ${loved} or more, but not played for a year or more.`}
         list={r.forgotten}
-        empty="None: you keep coming back to the tracks you love."
+        empty="None. You keep coming back to the tracks you love."
       />
       <Tracks
         libraryId={libraryId}
         title="Loved but hardly played"
-        intro={`Rated ${loved} or more, played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
+        intro={`Rated ${loved} or more, but played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
         list={r.unplayed}
-        empty="None: the tracks you rate highly get played."
+        empty="None. Your highly rated tracks all get played."
       />
     </div>
   )
@@ -70,7 +70,7 @@ function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; t
           <h2 className="font-display text-lg font-semibold">{title}</h2>
           <p className="text-sm text-muted">
             {intro}
-            {list.total > list.items.length && ` The first ${formatCount(list.items.length)} of ${formatCount(list.total)}.`}
+            {list.total > list.items.length && ` Showing the first ${formatCount(list.items.length)} of ${formatCount(list.total)}.`}
           </p>
         </div>
         {keys.length > 0 && (

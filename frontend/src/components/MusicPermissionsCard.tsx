@@ -69,8 +69,8 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
         {value.permission === 'none'
           ? 'No request or add buttons.'
           : value.permission === 'add'
-            ? 'Albums go straight to Lidarr within these limits; artists, and anything beyond them, become requests.'
-            : 'Asks; an admin approves or declines.'}
+            ? 'Albums go straight to Lidarr within these limits. Artists, and anything beyond the limits, become requests.'
+            : 'Requests; an admin approves or declines.'}
       </p>
       {value.permission === 'add' && (
         <div className="space-y-3 rounded-xl border border-border p-3">
@@ -92,7 +92,7 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
             <LimitField label="Gigabytes" value={limits.gigabytes} step={0.5} onChange={(gigabytes) => setLimits({ gigabytes })} />
           </div>
           <fieldset className="space-y-1">
-            <legend className="text-xs font-medium text-muted">Kinds they may add (others are requests)</legend>
+            <legend className="text-xs font-medium text-muted">Release types they can add (others become requests)</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {KINDS.map(([kind, label]) => (
                 <label key={kind} className="inline-flex items-center gap-1.5">
@@ -112,7 +112,7 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
               ))}
             </div>
           </fieldset>
-          <p className="text-xs text-muted">Gigabytes count once Lidarr has downloaded an album, so the last one can go over.</p>
+          <p className="text-xs text-muted">Gigabytes count once Lidarr has downloaded an album, so the last one can go over the limit.</p>
         </div>
       )}
     </div>
@@ -142,7 +142,7 @@ export function MusicPermissionsCard() {
   const error = setDefault.error ?? setOwn.error
   return (
     <Card
-      help="Who may ask for music to be added (Library → Explore → Requests), and who may add it themselves. Admins always add, without limits."
+      help="Who can request music (Library → Explore → Requests), and who can add it themselves. Admins can always add music, without limits."
       title="Music requests"
     >
       <div className="space-y-5 text-sm">

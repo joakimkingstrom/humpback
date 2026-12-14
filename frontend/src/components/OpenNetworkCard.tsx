@@ -25,17 +25,17 @@ const STATUS: Record<
   Schemas['OpenServerOut']['status'],
   { name: string; tone: 'muted' | 'accent' | 'ok' | 'warn' | 'danger'; why: string }
 > = {
-  new: { name: 'New', tone: 'muted', why: 'None of its answers has been checked against the source yet.' },
+  new: { name: 'New', tone: 'muted', why: 'No answers checked against the source yet.' },
   checking: {
     name: 'Being checked',
     tone: 'accent',
-    why: 'Some of its answers have been checked. Standing takes fifty that matched, over three weeks.',
+    why: 'Some answers checked. Standing needs 50 matches over three weeks.',
   },
-  standing: { name: 'Has standing', tone: 'ok', why: 'Fifty of its answers matched the source, over three weeks or more.' },
-  long_standing: { name: 'Long-standing', tone: 'ok', why: 'It has had standing here for three months or more.' },
-  doubted: { name: 'Doubted', tone: 'warn', why: 'An answer of its didn’t match the source in the last two weeks.' },
-  stopped: { name: 'Stopped', tone: 'danger', why: 'Its answers kept being wrong. Nothing more is asked of it.' },
-  blocked: { name: 'Blocked', tone: 'danger', why: 'You blocked it. Nothing is asked of it or answered to it, and what it gave is gone.' },
+  standing: { name: 'Has standing', tone: 'ok', why: '50 answers matched the source, over three weeks or more.' },
+  long_standing: { name: 'Long-standing', tone: 'ok', why: 'Had standing here for three months or more.' },
+  doubted: { name: 'Doubted', tone: 'warn', why: 'An answer didn’t match the source in the last two weeks.' },
+  stopped: { name: 'Stopped', tone: 'danger', why: 'Answers kept being wrong. No more requests are sent.' },
+  blocked: { name: 'Blocked', tone: 'danger', why: 'Blocked. No requests are sent or answered, and everything shared is removed.' },
 }
 
 /** How another server says it sees this one, as it said when last met. */
@@ -44,8 +44,8 @@ const SEES_US: Record<NonNullable<Schemas['OpenServerOut']['sees_us']>, string> 
   checking: 'is checking this server’s answers',
   standing: 'gives this server standing',
   long_standing: 'has given this server standing for three months or more',
-  doubted: 'doubts this server: an answer of its didn’t match lately',
-  stopped: 'has stopped this server and answers it nothing',
+  doubted: 'doubts this server: an answer didn’t match recently',
+  stopped: 'has stopped this server and doesn’t answer its requests',
 }
 
 /** A circle with a line through it: block (or, crossed out again, unblock). */
@@ -93,19 +93,15 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         <div className="flex items-center gap-6">
           <div className="min-w-0 flex-1 space-y-3">
             <SwitchRow
-              label="Take part in humpback.network"
-              help={`Humpback servers that find each other without being paired, so that what one has looked up the others needn’t. Your library is never shared this way, and nothing these servers say is believed without being checked. ${
-                now.through_buoy
-                  ? 'Through the buoy, servers nobody here has paired with know this one by its network key alone: never its address or name.'
-                  : 'Taking part makes this server’s address and name known to servers nobody here has paired with.'
-              } Turning it off keeps the servers it learnt of, for when it’s turned on again.`}
+              label="Join humpback.network"
+              help={'humpback.network lets Humpback servers work together to improve your music experience, either paired directly or through buoys.\n\nNo personal data is ever shared, and you’re always in control of what you share.'}
               on={now.on}
               onChange={(on) => set.mutate({ on })}
               disabled={set.isPending || (!now.on && !now.can)}
             />
             <SwitchRow
               label="Reached through the buoy"
-              help={`Other servers reach this one through the buoy${now.buoy ? ` (${now.buoy})` : ''}, which passes on sealed messages it can’t read: they never learn this server’s address or name, and no port needs opening. Off: they reach it at its own address, which taking part then makes known, with its name.`}
+              help={`Other servers reach this one through the buoy${now.buoy ? ` (${now.buoy})` : ''}, which passes on encrypted messages it can’t read. Neither the buoys nor other servers on the network learn this server’s address or name, and no port needs opening.`}
               on={now.through_buoy}
               onChange={(through_buoy) => set.mutate({ through_buoy })}
               disabled={set.isPending}
@@ -116,7 +112,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         </div>
         {now.on && now.buoy_address && (
           <p className="text-muted">
-            <Help text="Give it to the admin of another server that takes part, so theirs can find this one.">
+            <Help text="Share it with the admin of another server on the network, so their server can find this one.">
               This server’s buoy address
             </Help>
             : <code className="break-all">{now.buoy_address}</code>
@@ -124,35 +120,34 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         )}
         {now.trial && (
           <Notice tone="warn">
-            This is a trial (OPEN_NETWORK_TRIAL is set): servers at private and http addresses may take part. Never leave it set on a real
-            server.
+            Trial mode (OPEN_NETWORK_TRIAL is set): servers at private and http addresses can join. Never set this on a real server.
           </Notice>
         )}
         {now.on && !now.container && (
           <Notice tone="warn">
-            The echo container isn’t running, so no other server is asked anything. Start it with{' '}
+            The echo container isn’t running, so no requests are sent to other servers. Start it with{' '}
             <code>docker compose up -d echo</code>.
           </Notice>
         )}
         {!now.can && !now.on && (
           <Notice>
             {now.through_buoy
-              ? 'Taking part through the buoy needs a buoy to connect to (BUOY_URL).'
-              : 'Taking part at this server’s address needs an https address for it (APP_URL).'}
+              ? 'Joining through a buoy needs a buoy to connect to (BUOY_URL).'
+              : 'Joining at this server’s own address needs an https address (APP_URL).'}
           </Notice>
         )}
         {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
         {!now.on && now.known > 0 && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="min-w-0 flex-1 text-muted">
-              {`${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} remembered from when this was on. Nothing is asked of them while it’s off.`}
+              {`${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} remembered from when this was on. No requests are sent while it’s off.`}
             </p>
             <Button
               busy={forget.isPending}
               onClick={() =>
                 ask({
                   title: now.known === 1 ? 'Forget the server?' : `Forget the ${formatCount(now.known)} servers?`,
-                  body: 'Taking part again then starts from nothing: from a paired server that takes part, or an address you give.',
+                  body: 'Joining again then starts from scratch: through a paired server on the network, the buoy\'s introductions, or an address you enter.',
                   yes: 'Forget them',
                   danger: true,
                   then: () => forget.mutate(undefined),
@@ -167,18 +162,18 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
         {now.on && (
           <>
             <p className="text-muted">
-              <Help text="What these servers have looked up is kept apart and used by nothing. A few of each one’s answers a day are checked against the source; a server has standing once fifty have matched over three weeks, and is stopped when they keep being wrong. One that’s only off by a spelling or an accent is put right and not held against it.">
+              <Help text="What these servers have looked up is kept separate and isn’t used. A few of each server’s answers a day are checked against the source. A server earns standing once 50 have matched over three weeks, and is stopped if they keep being wrong. An answer that’s only off by a spelling or an accent is corrected and not held against the server.">
                 {now.known === 0
                   ? 'No servers known yet.'
-                  : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.filter((s) => s.neighbour).length)} of them asked in turn every few minutes.`}
+                  : `${formatCount(now.known)} ${now.known === 1 ? 'server' : 'servers'} known, ${formatCount(now.servers.filter((s) => s.neighbour).length)} of them contacted in turn every few minutes.`}
               </Help>
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Help text="What this server sends to and takes from servers of humpback.network in a day, together. Past it, it asks nobody and tells the rest to try later.">
-                Give these servers at most
+              <Help text="Data sent to and received from humpback.network servers per day, combined. Past this limit, no requests are sent, and other servers are asked to try later.">
+                Use at most
               </Help>
               <Stepper
-                label="Megabytes a day given to humpback.network"
+                label="Megabytes per day for humpback.network"
                 value={now.mb_a_day}
                 min={0}
                 max={100000}
@@ -189,11 +184,11 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Help text="Requests this server makes to these servers and answers for them, together, in a day. Past it, it asks nobody and tells the rest to try later.">
+              <Help text="Requests sent to these servers and answered for them per day, combined. Past this limit, no requests are sent, and other servers are asked to try later.">
                 ...and at most
               </Help>
               <Stepper
-                label="Requests a day, asked and answered"
+                label="Requests per day, sent and answered"
                 value={now.requests_a_day}
                 min={0}
                 max={1000000}
@@ -208,10 +203,10 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             {budget.isError && <Notice tone="error">{errorMessage(budget.error)}</Notice>}
             {now.agreed > 0 && (
               <p className="text-muted">
-                {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by three servers with standing`}
+                {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by 3 servers with standing`}
                 {now.established > 0
                   ? `, ${formatCount(now.established)} of them established: five servers, each for a month.`
-                  : '. None established yet: that takes five servers, each for a month.'}{' '}
+                  : '. None established yet: that needs five servers, each for a month.'}{' '}
                 What’s done with them is under Metadata → Ingest.
               </p>
             )}
@@ -248,8 +243,8 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
                             onClick={() =>
                               ask({
                                 title: `Block ${s.name}?`,
-                                body: 'Nothing more is asked of it or answered to it, and what it gave is taken out. You can unblock it again.',
-                                yes: 'Block it',
+                                body: 'No more requests are sent or answered, and everything shared is removed. You can unblock later.',
+                                yes: 'Block',
                                 danger: true,
                                 then: () => block.mutate({ keyId: s.key_id, blocked: true }),
                               })
@@ -274,13 +269,13 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
                     {s.checked > 0 && (
                       <span className="block text-xs text-muted">
                         {s.mismatches === 0
-                          ? `${formatCount(s.checked)} of its answers checked against the source: ${s.near === 0 ? 'all matched' : 'none wrong'}`
-                          : `${formatCount(s.mismatches)} of its ${formatCount(s.checked)} answers checked against the source didn’t match`}
+                          ? `${formatCount(s.checked)} answers checked against the source: ${s.near === 0 ? 'all matched' : 'none wrong'}`
+                          : `${formatCount(s.mismatches)} of ${formatCount(s.checked)} answers checked against the source didn’t match`}
                         {s.near > 0 ? ` · ${formatCount(s.near)} slightly off (a spelling, an accent)` : ''}
                       </span>
                     )}
                     {s.stopped_at && s.problem && !s.blocked_at && (
-                      <span className="block text-xs text-muted">{s.problem} Nothing more is asked of it.</span>
+                      <span className="block text-xs text-muted">{s.problem} No more requests are sent.</span>
                     )}
                   </li>
                 ))}
@@ -295,8 +290,8 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             >
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block font-medium">
-                  <Help text="Paired servers that take part are found automatically, and the buoy introduces others while there’s room for more neighbours. To add a server yourself, enter its address, or its buoy address (buoy://…) if it takes part through a buoy.">
-                    A server that takes part
+                  <Help text="Paired servers on the network are found automatically, and the buoy introduces others while there’s room for more neighbours. To add a server yourself, enter its address, or its buoy address (buoy://…) if it joins through a buoy.">
+                    A server on the network
                   </Help>
                 </span>
                 <input
@@ -310,7 +305,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
               <Button type="submit" busy={add.isPending}>
                 Add
               </Button>
-              <Tooltip content="Block the server at this address, met or not">
+              <Tooltip content="Block the server at this address, even if not yet contacted">
                 <Button
                   variant="ghost"
                   busy={blockAddress.isPending}
@@ -323,7 +318,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             </form>
             {add.isError && <Notice tone="error">{errorMessage(add.error)}</Notice>}
             {(now.waiting?.addresses?.length ?? 0) > 0 && (
-              <p className="text-muted">{`Looked up through the buoy at the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
+              <p className="text-muted">{`Looked up through the buoy in the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
             )}
             {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}

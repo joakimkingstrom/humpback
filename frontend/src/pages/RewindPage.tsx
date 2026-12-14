@@ -45,7 +45,7 @@ export function RewindPage() {
   return (
     <div className="space-y-4">
       <Card
-        help="A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat, and more, one card at a time."
+        help="A look back at any period of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat and more, one card at a time."
         title="Rewind"
       >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
@@ -518,7 +518,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       body: (
         <>
           <Heading kicker={range.label}>Nothing to look back on yet</Heading>
-          <p className="text-lg text-white/85">There are no listens in these dates. Pick another period, or import your history.</p>
+          <p className="text-lg text-white/85">No plays between these dates. Choose another period, or import your history.</p>
         </>
       ),
     })
@@ -581,7 +581,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       music: tune('artist', r.new_artists[0]?.item_key) ?? tune('album', r.new_albums[0]?.item_key),
       body: (
         <>
-          <Heading kicker="New obsessions">First heard, then on and on</Heading>
+          <Heading kicker="New obsessions">First played, then played on repeat</Heading>
           {r.new_albums.length > 0 && <Records libraryId={libraryId} items={r.new_albums} noun="album" />}
           {r.new_artists.length > 0 && (
             <>
@@ -613,7 +613,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
           {WEEKDAYS[busiestDay]}s, around {clockTime(busiestHour)}
         </Heading>
         <Bars values={r.weekdays} labels={WEEKDAYS} ticks={WEEKDAYS_SHORT} highlight={busiestDay} />
-        <p className="mt-2 mb-6 text-sm text-white/75">Listens by day of the week, Monday first</p>
+        <p className="mt-2 mb-6 text-sm text-white/75">Plays by day of the week, Monday first</p>
         <Bars
           values={r.hours}
           labels={r.hours.map((_, h) => hourName(h))}
@@ -700,7 +700,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       body: (
         <>
           <Heading kicker="Time in Humpback">{formatListeningTime(r.app_seconds * 1000)}</Heading>
-          <p className="text-lg text-white/85">rating, playing, browsing and tinkering with your library.</p>
+          <p className="text-lg text-white/85">rating, playing, browsing, and tweaking your library.</p>
         </>
       ),
     })

@@ -101,7 +101,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
           {notifications.isPending ? (
             <Spinner small />
           ) : items.length === 0 && !job.job && !lyrics.job && !away ? (
-            <p className="px-2 py-3 text-sm text-muted">Nothing needs a look. Everything's working.</p>
+            <p className="px-2 py-3 text-sm text-muted">No alerts. Amps are turned to 11.</p>
           ) : (
             <ul className="divide-y divide-border">
               <GetStartedBellItem onNavigate={() => setOpen(false)} />

@@ -95,7 +95,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
         />
         <span>
           <span className={about ? 'font-medium' : ''}>
-            <Help text="The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing slowly from track to track. Pausing keeps them; stopping goes back to your own.">
+            <Help text="The app takes its colours from the cover of the track that's playing: the accent and a tint of the background, changing smoothly from track to track. Pausing keeps the colours, and stopping goes back to the default.">
               Colours from what's playing
             </Help>
           </span>

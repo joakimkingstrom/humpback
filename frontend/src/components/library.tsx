@@ -89,7 +89,7 @@ const PHASES: Record<string, string> = {
   album_activity: 'Checking recent plays and ratings',
   track_activity: 'Checking recent plays and ratings',
   // (Someone else's server: one step, their own.)
-  own_state: 'Reading your ratings and plays',
+  own_state: 'Importing your ratings and plays',
 }
 
 function SyncProgress({ run }: { run: Schemas['SyncRunOut'] }) {
@@ -153,8 +153,8 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
       )}
       {!active && !compact && own && (
         <p className="text-xs text-muted">
-          This server is someone else&rsquo;s: syncing reads your own ratings and plays. The artists, albums and tracks themselves come with
-          the owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
+          This server is someone else&rsquo;s: syncing imports your own ratings and plays. The artists, albums, and tracks come with the
+          owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
         </p>
       )}
       {!active && last?.status === 'failed' && <Notice tone="error">Last sync failed: {last.error ?? 'unknown error'}</Notice>}
@@ -176,7 +176,7 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
         />
       )}
       {!active && own && (
-        <Tooltip content="Read the library again now">
+        <Tooltip content="Scan the library again">
           <Button busy={start.isPending} onClick={() => start.mutate('incremental')}>
             Sync your ratings and plays
           </Button>
@@ -187,7 +187,7 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
           <Button busy={start.isPending && start.variables === 'incremental'} onClick={() => start.mutate('incremental')}>
             Sync changes
           </Button>
-          <Tooltip content="Re-read the whole library, including removals">
+          <Tooltip content="Re-scan the whole library, including removals">
             <Button variant="ghost" busy={start.isPending && start.variables === 'full'} onClick={() => start.mutate('full')}>
               Full resync
             </Button>

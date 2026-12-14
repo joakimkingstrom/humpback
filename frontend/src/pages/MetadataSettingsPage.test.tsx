@@ -287,7 +287,7 @@ it('shows each field’s rule by source, and changes one', async () => {
 
 it('takes a paired server’s metadata only once it’s turned on', async () => {
   const calls = serve()
-  expect(await screen.findByText('Its metadata isn’t taken.')).toBeInTheDocument()
+  expect(await screen.findByText('Not requesting metadata.')).toBeInTheDocument()
   const toggle = screen.getByRole('switch', { name: 'Away' })
   expect(toggle).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(toggle)
@@ -315,7 +315,7 @@ it('lets a stopped server’s answers be checked, looked at, and kept or removed
   expect(screen.getByText('Stopped')).toBeInTheDocument()
   expect(screen.getByRole('switch', { name: /Away/ })).toHaveAttribute('aria-checked', 'false')
   // Nothing was removed: it's all still there, counted by how it checked out.
-  expect(screen.getByText(/What it gave is still in use/)).toBeInTheDocument()
+  expect(screen.getByText(/What was shared is still in use/)).toBeInTheDocument()
   expect(screen.getByText('4,012')).toBeInTheDocument()
   expect(screen.getByText('4,000')).toBeInTheDocument()
   expect(screen.getByText(/about 133 minutes|about 2 hours/)).toBeInTheDocument()
@@ -341,9 +341,9 @@ it('lets a stopped server’s answers be checked, looked at, and kept or removed
   expect(calls.find((c) => c.call === 'POST /api/metadata/servers/7/decide')?.body).toEqual({ keep: true })
   expect(screen.queryByRole('button', { name: 'Keep what’s there' })).not.toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Remove everything it gave' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove everything shared' }))
   const dialog = await screen.findByRole('dialog')
-  expect(within(dialog).getByText(/4,012 answers are taken out/)).toBeInTheDocument()
+  expect(within(dialog).getByText(/4,012 answers are removed/)).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove it all' }))
   await waitFor(() => expect(calls.filter((c) => c.call === 'POST /api/metadata/servers/7/decide').at(-1)?.body).toEqual({ keep: false }))
 })
@@ -369,7 +369,7 @@ it('groups suggestions by how much they ask, and decides a group as one', async 
 
   fireEvent.click(screen.getByRole('button', { name: 'Accept all 2 that fill in a blank' }))
   const dialog = await screen.findByRole('dialog')
-  expect(within(dialog).getByText(/nothing of yours is changed/)).toBeInTheDocument()
+  expect(within(dialog).getByText(/nothing of yours changes/)).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Accept them' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Fills in a blank' })).not.toBeInTheDocument())
   expect(calls.find((c) => c.call === 'POST /api/metadata/suggestions/decide')?.body).toEqual({ accept: true, change: 'adds' })
@@ -387,8 +387,8 @@ it('groups suggestions by how much they ask, and decides a group as one', async 
 
 it('lets a group be looked through and decided one by one', async () => {
   const calls = serve()
-  fireEvent.click(await screen.findByRole('button', { name: 'Decide one by one: Labels from Away' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Refuse: Portishead · Dummy, Labels' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Review one by one: Labels from Away' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Decline: Portishead · Dummy, Labels' }))
   await waitFor(() =>
     expect(calls.find((c) => c.call === 'POST /api/metadata/suggestions/decide')?.body).toEqual({ accept: false, ids: [3] }),
   )
@@ -399,15 +399,15 @@ it('lets a group be looked through and decided one by one', async () => {
 
 it('says so when nothing is waiting', async () => {
   serve(away, [])
-  expect(await screen.findByText(/Nothing is waiting/)).toBeInTheDocument()
+  expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument()
 })
 
 it('sets how long a paired server must have had what it passes on', async () => {
   const calls = serve()
-  const days = await screen.findByRole('spinbutton', { name: 'Days a paired server must have had what it passes on' })
+  const days = await screen.findByRole('spinbutton', { name: 'Days a paired server must have had data before passing it on' })
   expect(days).toHaveValue(30)
   expect(screen.getByText(/still signed by the server that looked it up/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Increase Days a paired server must have had what it passes on' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Increase Days a paired server must have had data before passing it on' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/metadata/passed')?.body).toEqual({ days: 31 }))
   await waitFor(() => expect(days).toHaveValue(31))
 })

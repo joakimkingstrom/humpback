@@ -97,7 +97,7 @@ describe('Tag pages', () => {
     expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
     expect(screen.getByRole('link', { name: 'Genre: Rock' })).toHaveAttribute('href', '/library/tags/3')
     expect(screen.getByRole('link', { name: 'Mood: Melancholy' })).toHaveAttribute('href', '/library/tags/9')
-    expect(screen.getByRole('link', { name: 'Make a playlist' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Create a playlist' })).toHaveAttribute(
       'href',
       '/library/playlists/new?tag=7&name=Art+Rock&kind=style',
     )

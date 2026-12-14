@@ -64,7 +64,7 @@ export function Tooltip({ content, children, className = '' }: { content: ReactN
             id={id}
             role="tooltip"
             style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-            className="pointer-events-none z-50 max-w-xs rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
+            className="pointer-events-none z-50 max-w-xs whitespace-pre-line rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
           >
             {content}
           </div>,
@@ -162,7 +162,7 @@ export function TitleTips() {
           ref={bubble}
           role="tooltip"
           style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-          className="pointer-events-none z-50 max-w-xs break-words rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
+          className="pointer-events-none z-50 max-w-xs whitespace-pre-line break-words rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
         >
           {tip.text}
         </div>,

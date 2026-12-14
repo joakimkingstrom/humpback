@@ -71,7 +71,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">
-              <Help text="Quick scans: every minute, Humpback looks at which folders in here have changed (not at the files), and reads what’s in those. Re-scans: as often as is set for the library, every file is looked at, which finds what a quick scan can’t, such as tags changed by another program. Off, this folder is only read when you press Re-scan.">
+              <Help text="Quick scans: every minute, Humpback checks which folders in here have changed (not the files), and scans those. Re-scans: as often as set for the library, every file is checked, which finds what a quick scan can’t, such as tags changed by another program. When off, this folder is only scanned when you press Re-scan.">
                 Quick scans and re-scans
               </Help>
             </span>
@@ -86,7 +86,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-actions">
             <span className="block font-medium">
-              <Help text="What you’ve chosen under Actions on import (logos, covers, lyrics) is done for artists and albums new in this folder, after each scan. Off, what arrives here is only read.">
+              <Help text="What you’ve chosen under Actions on import (logos, covers, lyrics) is done for artists and albums new in this folder, after each scan. When off, new music here is only scanned.">
                 Actions on import
               </Help>
             </span>
@@ -101,7 +101,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-allow-changes">
             <span className="block font-medium">
-              <Help text="Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them, and save pictures and lyrics beside them. Changes are made by the worker after you’ve reviewed them; every change is recorded and can be undone. Off, the folder is only ever read.">
+              <Help text="Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them, and save pictures and lyrics beside them. Changes are made in the background after you’ve reviewed them, and every change is recorded and can be undone. When off, the folder is only scanned.">
                 Allow changing files (tags, names, and folders)
               </Help>
             </span>
@@ -117,7 +117,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
           <div className="flex items-start justify-between gap-4">
             <span>
               <span className="block font-medium">
-                <Help text="When two folders have the same track of the same release, the first folder’s file is the one played. The library is read again afterwards.">
+                <Help text="When two folders have the same track of the same release, the first folder’s file is the one played. The library is scanned again afterwards.">
                   Put this folder first
                 </Help>
               </span>
@@ -154,7 +154,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const settings = folders.find((f) => f.id === open)
   return (
     <Card
-      help="The library is read straight from the music folders, by the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
+      help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
       title="Folders"
       action={
         folders.length > 0 && (
@@ -184,7 +184,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
                         {f.tag_editing ? ' · files can be changed' : ' · read only'}
                         {f.scan_auto ? ' · quick scans and re-scans' : ''}
-                        {folders.length > 1 && f.scanned_at ? ` · read ${formatRelative(f.scanned_at)}` : ''}
+                        {folders.length > 1 && f.scanned_at ? ` · scanned ${formatRelative(f.scanned_at)}` : ''}
                       </span>
                     </span>
                     <Tooltip content="This folder’s settings">
@@ -195,7 +195,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                     <Tooltip content="Re-scan this folder">
                       <button
                         type="button"
-                        aria-label={`Read ${f.path} again`}
+                        aria-label={`Scan ${f.path} again`}
                         disabled={busy || change.isPending}
                         onClick={() => change.mutate({ scan: f.id })}
                         className={iconButton}
@@ -204,16 +204,16 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                       </button>
                     </Tooltip>
                     {folders.length > 1 && (
-                      <Tooltip content="Take this folder out of the library">
+                      <Tooltip content="Remove this folder from the library">
                         <button
                           type="button"
-                          aria-label={`Take ${f.path} out of the library`}
+                          aria-label={`Remove ${f.path} from the library`}
                           disabled={busy || change.isPending}
                           onClick={() =>
                             ask({
-                              title: `Take ${f.path} out of the library?`,
-                              body: 'Its files stay where they are. Its tracks leave the library; their ratings and play counts are kept, and come back if the folder does.',
-                              yes: 'Take it out',
+                              title: `Remove ${f.path} from the library?`,
+                              body: 'The files stay where they are. The tracks are removed from the library, but their ratings and play counts are kept, and return if the folder is added again.',
+                              yes: 'Remove',
                               danger: true,
                               then: () => change.mutate({ remove: f.id }),
                             })
@@ -252,7 +252,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                 </label>
                 <Tooltip content={MOUNT}>
                   <Button type="submit" variant="primary" disabled={!fits || busy} busy={read.isPending}>
-                    Read the folder
+                    Scan the folder
                   </Button>
                 </Tooltip>
               </form>
@@ -300,20 +300,20 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-muted">
                     {now?.scan_status === 'failed' ? (
-                      <span className="text-danger">The last reading stopped: {now.scan_error ?? 'unknown error'}</span>
+                      <span className="text-danger">The last scan stopped: {now.scan_error ?? 'unknown error'}</span>
                     ) : now?.scanned_at && now.tags_only ? (
-                      <Help text="The first scan is a quick one: just the tracks’ tags, which the library is made from. Their covers, lyrics and the folders’ pictures are read by a re-scan, which starts once Get started is closed.">
+                      <Help text="The first scan is quick: just the tracks’ tags, which the library is built from. Covers, lyrics, and folder pictures are scanned in a re-scan, which starts once Get started is closed.">
                         {`Quick scan ${formatRelative(now.scanned_at)}.`}
                       </Help>
                     ) : now?.scanned_at ? (
                       `Scanned ${formatRelative(now.scanned_at)}.`
                     ) : (
-                      'Not read yet.'
+                      'Not scanned yet.'
                     )}
                     {summary && summary.errors > 0 && (
                       <span className="text-danger">
                         {' '}
-                        {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be read.
+                        {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be scanned.
                       </span>
                     )}
                   </span>
@@ -327,7 +327,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
                   <span className="block font-medium">
-                    <Help text="A re-scan looks at every file, and reads the new and changed ones. Files added, taken out or renamed are picked up within a minute anyway, by the quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours, and keeps the disks busy: weekly is plenty for most. Only folders with quick scans and re-scans on.">
+                    <Help text="A re-scan checks every file, and scans new and changed ones. Files added, removed, or renamed are picked up within a minute anyway by quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours and keeps the disks busy: weekly is plenty for most. Only for folders with quick scans and re-scans on.">
                       How often folders are re-scanned
                     </Help>
                   </span>
@@ -409,9 +409,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-cover-size">
             <span className="block font-medium">
-              <Help text="Picking a smaller size will lead to Humpback decreasing the size of album covers larger than the chosen size.">
-                Album artwork max size
-              </Help>
+              <Help text="Album covers larger than the chosen size are resized to it.">Album artwork max size</Help>
             </span>
           </span>
           {/* (Changeable while the folder's read: the scan applies it once the files are read.) */}
@@ -427,7 +425,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-artist-pictures">
             <span className="block font-medium">
-              <Help text="Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.">
+              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and a picture imported from Plex.">
                 Artists’ pictures
               </Help>
             </span>
@@ -444,17 +442,17 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-picture-pick">
             <span className="block font-medium">
-              <Help text="For artists nobody here chose a header picture, logo or round picture for (a round picture only for artists with none of their own, in the files or made here). Most popular: the one chosen on most other servers, else (a header) fanart.tv’s most liked. Random popular: one of the five most popular, picked at random and kept until it’s picked again, here or in the artist’s editor. Shuffle: any of them, picked again as often as you choose (a round picture at most hourly).">
+              <Help text="For artists without a chosen header picture, logo or round picture (round pictures only for artists without their own, in the files or created here). Most popular: the one chosen on most other servers, otherwise (for headers) fanart.tv’s most liked. Random popular: one of the five most popular, chosen at random and kept until the next pick, here or in the artist’s editor. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
                 Pictures not chosen here
               </Help>
             </span>
           </span>
           <div className="flex items-center gap-2">
             {pick !== 'popular' && (
-              <Tooltip content="Pick again now, for every artist nobody here chose for">
+              <Tooltip content="Choose again now, for every artist without a chosen picture">
                 <button
                   type="button"
-                  aria-label="Pick every picture again"
+                  aria-label="Choose every picture again"
                   disabled={setPick.isPending}
                   onClick={() => setPick.mutate({ again: true })}
                   className={iconButton}
@@ -468,7 +466,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
                 value={now.shuffle_every ?? 'day'}
                 options={SHUFFLE_EVERY}
                 onChange={(every) => setPick.mutate({ every })}
-                label="How often shuffle picks again"
+                label="How often to shuffle"
                 size="sm"
                 disabled={setPick.isPending}
               />
@@ -486,7 +484,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex items-start justify-between gap-4">
           <span id="own-artist-jpg">
             <span className="block font-medium">
-              <Help text="A picture you pick for an artist is also saved as artist.jpg in the artist’s folder.">
+              <Help text="Pictures you choose for an artist are also saved as artist.jpg in the artist’s folder.">
                 Save chosen pictures as artist.jpg
               </Help>
             </span>

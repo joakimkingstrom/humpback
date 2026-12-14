@@ -153,7 +153,7 @@ export async function playSample(libraryId: number, mode: GameMode, itemKey: num
     const sample = await fetchSample(libraryId, mode, itemKey)
     if (state.key !== key) return
     if (!sample.playable || !sample.preview) {
-      set({ key: null, status: 'error', error: 'Nothing to play for this one (no audio file for it).' })
+      set({ key: null, status: 'error', error: "Nothing to play: there's no audio file for this." })
       return
     }
     await playClip(key, sample.preview)

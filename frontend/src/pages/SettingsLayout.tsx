@@ -73,13 +73,13 @@ import { useLibraries } from '../api/hooks'
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
   connected: { text: 'Last.fm is connected. Your new plays will be scrobbled there.' },
   refused: { tone: 'error', text: 'Last.fm didn’t confirm the sign-in. Try connecting again.' },
-  expired: { tone: 'error', text: 'That Last.fm sign-in had expired or wasn’t started here. Try connecting again.' },
+  expired: { tone: 'error', text: 'That Last.fm sign-in expired or wasn’t started here. Try connecting again.' },
   unavailable: {
     tone: 'error',
-    text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and its shared secret).',
+    text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and shared secret).',
   },
   failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again in a moment.' },
-  full: { tone: 'error', text: 'You already have the most scrobble services allowed. Remove one to add Last.fm.' },
+  full: { tone: 'error', text: 'You already have the maximum number of scrobble services. Remove one to add Last.fm.' },
 }
 
 /** One column of cards, top to bottom. */
@@ -125,7 +125,7 @@ function Tools() {
       <Columns
         left={<ArtworkCard libraryId={active.id} />}
         right={
-          <Card help="The artist logos you’ve picked, to move to another server or to share." title="Logo packs">
+          <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
             <div className="space-y-6">
               <LogoPackImport libraryId={active.id} plain />
               <LogoPackExport libraryId={active.id} plain />
@@ -176,7 +176,7 @@ function Plex() {
         right={
           <>
             {admin && (
-              <Card title="Bring over from Plex">
+              <Card title="Import from Plex">
                 <div className="text-sm [&>div]:border-0 [&>div]:pt-0">
                   <ImportEntry />
                 </div>
@@ -228,7 +228,7 @@ function Scrobbles() {
           {plex && <PlexPlaysCard />}
           <Card
             title="Import scrobbles"
-            help="Your listening history from another service, into your history here. Nothing is changed there, and each can be done again later for what’s new."
+            help="Import your listening history from another service. Nothing is changed there, and you can import again later to get new plays."
           >
             <ScrobbleImports />
           </Card>
@@ -305,9 +305,9 @@ const VIEWS: Record<string, () => ReactNode> = {
   ),
   'common/services/gigs': () => (
     <Sources
-      what="to find upcoming gigs, and the ones people went to"
+      what="to find upcoming gigs, and gigs people have been to"
       sources={[
-        { id: 'setlistfm', name: 'setlist.fm', about: 'The gigs people marked as attended, and setlists.', card: <SetlistFmKeyCard /> },
+        { id: 'setlistfm', name: 'setlist.fm', about: 'Gigs people have been to, and their setlists.', card: <SetlistFmKeyCard /> },
         { id: 'ticketmaster', name: 'Ticketmaster', about: 'Upcoming gigs, worldwide.', card: <TicketmasterKeyCard /> },
         { id: 'jambase', name: 'JamBase', about: 'Upcoming gigs, mostly North America and Europe.', card: <JamBaseKeyCard /> },
         {

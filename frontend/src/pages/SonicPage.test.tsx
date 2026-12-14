@@ -235,12 +235,12 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
   show()
   const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
-  expect(screen.getByText(/900 tracks are on its list/)).toBeInTheDocument()
+  expect(screen.getByText(/900 tracks are on the list/)).toBeInTheDocument()
   // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
   expect(
     screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
   ).toBeInTheDocument()
-  expect(screen.getByText('Not chosen here yet: it goes by how it was started.')).toBeInTheDocument()
+  expect(screen.getByText('Not chosen here yet: the analyser uses its start-up setting.')).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Quick' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ level: 'quick', quick_first: null, jobs: null }))
   fireEvent.click(screen.getByRole('switch', { name: 'Quick first' }))
@@ -330,7 +330,7 @@ it('says when a dial is a first guess from the words at its ends', async () => {
   const card = (await screen.findByText('Which is heavier?')).closest('section')!
   fireEvent.click(within(card).getByRole('button', { name: 'Show the dial so far' }))
   expect(
-    await within(card).findByText(/A first guess, from the words at its two ends: 1,000 tracks have their place on it\./),
+    await within(card).findByText(/A first guess, from the words at each end: 1,000 tracks have their place on it\./),
   ).toBeInTheDocument()
 })
 
@@ -359,7 +359,7 @@ it('shows the dial once it has enough answers', async () => {
   fireEvent.click(within(again).getByRole('button', { name: 'Show the dial so far' }))
   expect(await within(again).findByText('Good enough')).toBeInTheDocument()
   expect(within(again).getAllByText('84%')).toHaveLength(2)
-  expect(within(again).getByText(/In use: 9,000 tracks have their place on it/)).toBeInTheDocument()
+  expect(within(again).getByText(/In use: 9,000 tracks are placed on it/)).toBeInTheDocument()
   expect(within(again).getByText('Sleep · Dragonaut')).toBeInTheDocument()
   expect(within(again).getByText('Enya · Watermark')).toBeInTheDocument()
 })
@@ -370,7 +370,7 @@ it('lists the tracks it hears an instrument in, each playing from where it’s c
   // The Hammond first: the one this is for.
   expect(await within(card).findByText('Deep Purple · Lazy')).toBeInTheDocument()
   expect(within(card).getByText('60%')).toBeInTheDocument()
-  expect(within(card).getByRole('img', { name: 'Where it’s heard in Deep Purple · Lazy' }).children).toHaveLength(7)
+  expect(within(card).getByRole('img', { name: 'Where it’s detected in Deep Purple · Lazy' }).children).toHaveLength(7)
   fireEvent.click(within(card).getByRole('button', { name: /Deep Purple · Lazy/ }))
   expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:300', expect.objectContaining({ start_ms: 30_000 }), expect.anything())
 })
@@ -385,10 +385,10 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:301', expect.objectContaining({ start_ms: 80_000 }), 10)
   expect(within(card).getByText('Do you hear Hammond organ?')).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'No' }))
-  expect(await within(card).findByText('Last one: you said no, and the analysis had said yes.')).toBeInTheDocument()
+  expect(await within(card).findByText('Last one: you said no, and the analysis said yes.')).toBeInTheDocument()
   expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
-  expect(await within(card).findByText('Where it said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
-  expect(within(card).getByText('Where it said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
+  expect(await within(card).findByText('Where the analysis said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
+  expect(within(card).getByText('Where the analysis said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
   // Can't tell: another stretch, and no answer for this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
@@ -399,7 +399,7 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   dial = { ...dial, dial: 'd1', guess: true, answers: 0, decided: 0, heaviest: [track(300, 'Radiohead', 'Lucky')], softest: [] }
   show()
   const card = (await screen.findByText('Dials of your own')).closest('section')!
-  const makeIt = within(card).getByRole('button', { name: 'Make the dial' })
+  const makeIt = within(card).getByRole('button', { name: 'Create the dial' })
   expect(makeIt).toBeDisabled()
   fireEvent.change(within(card).getByLabelText('One end'), { target: { value: 'Dark' } })
   fireEvent.change(within(card).getByLabelText('The other end'), { target: { value: 'Bright' } })
@@ -422,11 +422,11 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   fireEvent.click((await within(mine).findAllByRole('button', { name: 'More bright' }))[0])
   await waitFor(() => expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=d1')).toHaveLength(2))
   fireEvent.click(within(mine).getByRole('button', { name: 'Show the dial so far' }))
-  expect(await within(mine).findByText(/A first guess, from the artists you gave it/)).toBeInTheDocument()
+  expect(await within(mine).findByText(/A first guess, from the artists you added/)).toBeInTheDocument()
   expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
 
   // And it can be taken away, once sure.
   fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete it' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
 })

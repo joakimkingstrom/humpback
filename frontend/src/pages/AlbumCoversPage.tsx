@@ -373,7 +373,7 @@ export function CoverEditor({
           <Button
             variant="secondary"
             busy={best.isPending}
-            title="The biggest cover of this very album on Deezer, iTunes, Tidal or the Cover Art Archive, if it’s at least 1000 × 1000"
+            title="The largest cover of this album on Deezer, iTunes, Tidal, or the Cover Art Archive, if it’s at least 1000 × 1000"
             onClick={() =>
               best.mutate(album.item_key, {
                 onSuccess: (out) => {
@@ -396,7 +396,7 @@ export function CoverEditor({
                 keep.mutate({ key: album.item_key, kept: !album.kept }, { onSuccess: () => onSaved({ ...album, kept: !album.kept }) })
               }
             >
-              {album.kept ? 'Show it in the list again' : 'It’s fine as it is'}
+              {album.kept ? 'Show in the list again' : 'It’s fine as it is'}
             </Button>
           )}
         </div>
@@ -581,7 +581,7 @@ const BEST_RULE = 'the same album by the same artist, at least 1000 × 1000'
 function bestText(out: BestOutcome): string {
   const found = out.source ? `${SOURCE_NAME[out.source] ?? out.source}, ${size(out.width, out.height)}` : ''
   if (out.outcome === 'applied') return `Saved the best match (${found}).`
-  if (out.outcome === 'already') return `The cover it has is already as big as the best match (${found}).`
+  if (out.outcome === 'already') return `The current cover is already as large as the best match (${found}).`
   return `No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive is ${BEST_RULE}.`
 }
 

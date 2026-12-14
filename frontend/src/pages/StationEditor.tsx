@@ -60,7 +60,7 @@ export function StationEditorPage() {
   const isNew = id === 'new'
   if (!isNew && stations.isPending) return <Spinner />
   const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
-  if (!isNew && !found) return <Notice tone="error">There's no such station.</Notice>
+  if (!isNew && !found) return <Notice tone="error">This station doesn't exist.</Notice>
   return <Editor key={found?.id ?? 'new'} libraryId={libraryId} id={found?.id ?? null} start={found ?? BLANK} />
 }
 
@@ -124,7 +124,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
         <Button variant="ghost" size="sm" onClick={() => navigate('/play/radios')} aria-label="Back to Radios">
           ←
         </Button>
-        <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'A new station' : 'Edit the station'}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'New station' : 'Edit station'}</h1>
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
@@ -138,7 +138,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
-          <Field title="Picture" about="Its name, in one of the playlist image looks.">
+          <Field title="Picture" about="The station's name, in one of the playlist image styles.">
             <PicturePick
               libraryId={libraryId}
               name={d.name}
@@ -148,7 +148,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               onChange={(patch) => put(patch)}
             />
           </Field>
-          <Field title="Plays from" about="Where it starts; the DJ goes on from there.">
+          <Field title="Plays from" about="The starting point. The DJ continues from there.">
             <Segmented
               label="Plays from"
               value={d.source.kind}
@@ -172,18 +172,18 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
           {instruments && (
             <Field
               title="Instrument (beta)"
-              about="Only tracks Humpback’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
+              about="Only tracks where Humpback’s analysis detects the instrument. Tracks with more of it play more often. Beta: it finds where an instrument stands out most, for example a saxophone solo in a track that otherwise has no saxophone."
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <InstrumentPick libraryId={libraryId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
               </div>
             </Field>
           )}
-          <Field title="Leave out" about="It never plays these.">
+          <Field title="Leave out" about="These are never played.">
             <LeaveOut libraryId={libraryId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
             <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
           </Field>
-          <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
+          <Field title="Dials" about="What the station leans towards. You can also adjust them while it plays.">
             <div className={dialGrid(dials.length + ownDials.length)}>
               {dials.map((x) => (
                 <Dial
@@ -206,23 +206,23 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
                 />
               ))}
             </div>
-            {d.dj === 'arc' && <p className="text-xs text-muted">With the energy arc, the arc turns the Energy dial.</p>}
+            {d.dj === 'arc' && <p className="text-xs text-muted">With the energy arc, the arc controls the Energy dial.</p>}
           </Field>
-          <Field title="Like a real radio" about="Leave these on for a radio you steer; turn them off for one that just plays.">
+          <Field title="Like a real radio" about="Leave these on for a radio you can steer. Turn them off for one that just plays.">
             <Segmented
-              label="What shows of the queue"
+              label="How much of the queue is shown"
               value={d.rules.queue}
               options={[
-                ['shown', 'The queue is shown'],
-                ['next', 'Only the next track, halfway through'],
-                ['hidden', 'Nothing ahead is shown'],
+                ['shown', 'Show the queue'],
+                ['next', 'Show only the next track, halfway through'],
+                ['hidden', 'Show nothing ahead'],
               ]}
               onChange={(queue) => put({ rules: { ...d.rules, queue } })}
               className="flex-wrap"
             />
             <Check
               label="Skipping"
-              about="Next, and jumping ahead in the queue."
+              about="Next, and skipping ahead in the queue."
               checked={d.rules.skip}
               onChange={(skip) => put({ rules: { ...d.rules, skip } })}
             />
@@ -239,7 +239,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               (deleting ? (
                 <>
                   <Button variant="danger" onClick={() => void remove()} busy={busy}>
-                    Delete it for good
+                    Delete permanently
                   </Button>
                   <Button variant="ghost" onClick={() => setDeleting(false)}>
                     Keep it
@@ -272,7 +272,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
             <li className="text-muted">{DJ_NAMES[d.dj]}</li>
             {d.instrument && (
               <li className="text-muted">
-                Only with {d.instrument.name} ({muchText(d.instrument.much ?? 1).toLowerCase()} or more)
+                Only tracks with {d.instrument.name} ({muchText(d.instrument.much ?? 1).toLowerCase()} or more)
               </li>
             )}
             {d.left_out.length > 0 && <li className="text-muted">Leaves out {d.left_out.map((x) => x.name).join(', ')}</li>}
@@ -380,7 +380,7 @@ function PicturePick({
             />
           ))}
         </div>
-        <Tooltip content="Another picture, in the same look">
+        <Tooltip content="Another picture, in the same style">
           <Button
             variant="ghost"
             size="sm"
@@ -404,23 +404,23 @@ function PicturePick({
       </div>
       {look && shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <span className="mr-1">Its colours</span>
+          <span className="mr-1">Colours</span>
           {shown.slice(0, 3).map((c, i) => (
             <ColorPicker
               key={i}
-              label={`The picture's colour ${i + 1}`}
+              label={`Picture colour ${i + 1}`}
               value={c}
               onChange={(hex) => onChange({ picture_colours: shown.map((x, j) => (j === i ? hex : x)) })}
             />
           ))}
           {colours && (
-            <Tooltip content="Back to the look's own colours">
+            <Tooltip content="Reset to the style's own colours">
               <button
                 type="button"
                 onClick={() => onChange({ picture_colours: null })}
                 className="ml-1 text-xs text-accent hover:underline"
               >
-                As the look has them
+                Style's own colours
               </button>
             </Tooltip>
           )}
@@ -496,7 +496,7 @@ function SourcePick({ libraryId, source, onChange }: { libraryId: number; source
   if (source.kind === 'playlist') {
     const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
     if (!options.length)
-      return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>
+      return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'No playlists yet.'}</p>
     return (
       <Select
         label="Which playlist"
@@ -554,8 +554,8 @@ function Without({ libraryId, value, onChange }: { libraryId: number; value: Hea
   return (
     <div className="space-y-2 border-t border-border pt-2.5">
       <p className="text-xs text-muted">
-        Or what’s heard in a track (beta, Humpback’s own guess): Talking for skits and introductions, Live audience for live recordings, or
-        any instrument.
+        Or what’s detected in a track (beta, Humpback’s own guess): Talking for skits and introductions, Live audience for live recordings,
+        or any instrument.
       </p>
       {value.length > 0 && (
         <ul className="space-y-1.5">

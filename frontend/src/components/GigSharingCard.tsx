@@ -68,15 +68,14 @@ export function GigSharingCard() {
                 </div>
               ))}
               <p className="text-xs text-muted">
-                The share button on a gig decides for that gig, whatever is chosen here. What goes out is who plays, when and where: nothing
-                about you.
+                The share button on a gig overrides this for that gig. Only who's playing, when, and where is shared: nothing about you.
               </p>
-              {!now.server_on && <Notice tone="warn">This server’s admin has turned sharing gigs off: nothing goes out for now.</Notice>}
+              {!now.server_on && <Notice tone="warn">An admin has turned off gig sharing, so nothing is shared for now.</Notice>}
               {now.server_on && !now.network_on && (
                 <p className="text-xs text-muted">
                   {now.friends_on
-                    ? 'This server isn’t taking part in humpback.network: gigs go out and come in only between it and the servers it’s paired with.'
-                    : 'This server isn’t taking part in humpback.network, so nothing goes out or comes in yet.'}
+                    ? 'This server isn’t part of humpback.network, so gigs are only shared with paired servers.'
+                    : 'This server isn’t part of humpback.network, so no gigs are shared yet.'}
                 </p>
               )}
               <div className="flex items-start gap-3 border-t border-border pt-3">
@@ -88,7 +87,7 @@ export function GigSharingCard() {
                 />
                 <span>
                   <span id={`${label}-network`} className="block font-medium">
-                    <Help text="By artists you listen to, near you. Which those are is worked out here; nobody is asked.">
+                    <Help text="Gigs near you by artists you listen to. Your artists are worked out on this server and never sent anywhere.">
                       Show gigs other servers shared
                     </Help>
                   </span>

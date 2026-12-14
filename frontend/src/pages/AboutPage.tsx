@@ -26,7 +26,7 @@ export function AboutPage() {
   }
   const a = about.data
   const channel =
-    a?.channel === 'staging' ? 'a staging build (changes on their way to a release)' : a?.channel === 'dev' ? 'a development build' : null
+    a?.channel === 'staging' ? 'a staging build (changes before a release)' : a?.channel === 'dev' ? 'a development build' : null
   return (
     <div className="space-y-4">
       <Card>
@@ -35,8 +35,8 @@ export function AboutPage() {
           <div className="min-w-0 space-y-2 text-sm">
             <h2 className="font-display text-2xl font-bold tracking-tight">Humpback</h2>
             <p className="text-muted">
-              A self-hosted music server and player for your music library: explore it (your history, stats, gigs, tags, lyrics and
-              artwork), and play it, with radios and DJs, smooth fades, karaoke, casting, and mix tapes to give away.
+              A self-hosted music server and player for your music library. Explore it (your history, stats, gigs, tags, lyrics, and
+              artwork), and play it, with radios and DJs, smooth fades, karaoke, casting, and mix tapes to share.
             </p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export function AboutPage() {
                       )
                     </>
                   )}
-                  . The check asks GitHub for its latest release; nothing about you is sent.
+                  . The check asks GitHub for the latest release. Nothing about you is sent.
                 </p>
               )}
             </div>

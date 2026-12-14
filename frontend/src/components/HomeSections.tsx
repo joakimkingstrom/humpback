@@ -44,7 +44,7 @@ export function YourListening({ libraryId }: { libraryId: number | null }) {
     return (
       <Card title="Your listening">
         <p className="text-sm text-muted">
-          No listens yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
+          No scrobbles yet. What you play shows up here, and you can import your scrobble history on{' '}
           <Link to="/settings/you/data/scrobbles" className="text-accent hover:underline">
             Settings → Import &amp; Export → History
           </Link>

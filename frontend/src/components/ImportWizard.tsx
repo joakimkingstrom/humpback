@@ -120,8 +120,8 @@ function usePlexImport(onBrought?: () => void) {
         <SectionPicker server={server} />
         {picked && <SyncPanel libraryId={server.id} compact />}
         <p className="text-sm text-muted">
-          Ratings and play counts come over as Plex was last synced, so let a sync finish first. A large library takes a while: put this
-          away meanwhile, it carries on.
+          Ratings and play counts are imported from Plex, so let a sync finish first. A large library can take a little while. You can
+          minimise this panel and it'll carry on in the background.
         </p>
       </div>
     ) : null,
@@ -160,7 +160,7 @@ function usePlexImport(onBrought?: () => void) {
             {parts.has('pictures') && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="import-artist-pictures" className="font-medium">
-                  <Help text="For an artist with both a picture in the music folder (artist.jpg and the like) and one from Plex: which is shown. Either way, an artist with only one has that one. You can change it later in Settings → Library → Folders.">
+                  <Help text="Choose whether a picture in the artist’s folder is preferred over the one from Plex.">
                     Artists’ pictures to use
                   </Help>
                 </span>
@@ -199,13 +199,13 @@ function usePlexImport(onBrought?: () => void) {
             <div className="flex items-center gap-3 text-muted">
               <Spinner small />
               <span>
-                The pictures of {count(came.pictures, 'artist')} are being fetched from Plex now, and show up as they come. Put this away or
-                close it: they carry on either way.
+                The pictures of {count(came.pictures, 'artist')} are being fetched from Plex now, and appear as soon as they're imported.
+                You can minimise this panel, and it'll continue in the background.
               </span>
             </div>
           )
         ) : (
-          <p className="text-muted">There were no pictures of artists left to fetch.</p>
+          <p className="text-muted">There were no artist pictures left to fetch.</p>
         )}
         <p className="text-muted">
           That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to bring, from Settings → Plex.
@@ -226,13 +226,13 @@ function Wizard({ minimised }: { minimised: boolean }) {
   if (minimised) return null
 
   const body = bodies[step] ?? (
-    <Notice>{step === 3 ? 'Nothing has been brought over yet: that’s the step before this.' : 'Connect a Plex server first.'}</Notice>
+    <Notice>{step === 3 ? 'Nothing has been imported yet: that’s the step before this.' : 'Connect a Plex server first.'}</Notice>
   )
   const lastStep = step === STEPS.length - 1
   return (
     <Dialog
       title="Import from Plex"
-      subtitle="What you choose of everyone’s ratings, play counts, playlists, radio stations, similar artists, styles, moods, release types and artists’ pictures, brought over to the music folder’s library."
+      subtitle="Choose which of everyone’s ratings, play counts, playlists, radio stations, similar artists, styles, moods, release types, and artist pictures to import into the Humpback library."
       onClose={minimiseImportWizard}
       panelClassName="max-h-[90dvh] w-full max-w-2xl"
     >
@@ -374,7 +374,7 @@ function FolderRead({ own, reading }: { own: Schemas['OwnLibraryOut']; reading: 
           </span>
         </div>
         <ProgressBar label="Reading the music folder" done={done} total={total} />
-        <p className="text-muted">Things can be brought over once it&rsquo;s done: only the tracks that are here by then can be matched.</p>
+        <p className="text-muted">You can import once it&rsquo;s done: only tracks that are here by then can be matched.</p>
       </div>
     )
   return (
@@ -407,7 +407,7 @@ function PlexTags({ libraryId }: { libraryId: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span>
           <span className="block font-medium">
-            <Help text="Titles, artists, albums, genres and the rest, where they were edited in Plex and the files differ. Do it first, then read the folder again.">
+            <Help text="Titles, artists, albums, genres, and other tags edited in Plex, where the files differ. Do this first, then re-scan the folder.">
               Plex&rsquo;s tags, into the files
             </Help>
           </span>
@@ -455,8 +455,8 @@ function Unpaired({ libraryId, serverName }: { libraryId: number; serverName: st
   return (
     <div className="space-y-2">
       <p className="text-muted">
-        {count(total, 'track')} of {serverName}’s {total === 1 ? 'is' : 'are'} no track here, by its file or by its names, so nothing came
-        over for {total === 1 ? 'it' : 'them'}.
+        {count(total, 'track')} of {serverName}’s {total === 1 ? 'is' : 'are'} no matching track here, by file or by name, so nothing
+        imported {total === 1 ? 'it' : 'them'}.
       </p>
       <ul aria-label="Tracks that aren’t here" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
         {items.map((t, i) => (

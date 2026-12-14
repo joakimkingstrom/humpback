@@ -62,8 +62,8 @@ function Discover({ libraryId }: { libraryId: number }) {
         <Card>
           <p className="text-sm text-muted">
             {view === 'hidden'
-              ? "You haven't hidden any."
-              : 'Nothing to suggest: either your library already has every similar artist, or the next library sync will bring them.'}
+              ? "You haven't hidden any artists."
+              : 'No suggestions yet. Either your library already has every similar artist, or the next library sync will find more.'}
           </p>
         </Card>
       ) : (
@@ -208,7 +208,7 @@ function Actions({
       )}
       {!lidarr && canRequest && (
         // Others ask for them: the Requests page, searching for them (to pick the right one).
-        <Tooltip content="Request them">
+        <Tooltip content="Request this artist">
           <Link
             to={`/library/requests?q=${encodeURIComponent(artist.name)}`}
             aria-label={`Request ${artist.name}`}

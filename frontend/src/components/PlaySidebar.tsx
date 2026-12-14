@@ -484,7 +484,7 @@ function SidebarEditor({
           </li>
         ))}
       </ul>
-      <p className="mt-2 px-1 text-xs text-muted">Swipe an item right to take it off, left to pin it.</p>
+      <p className="mt-2 px-1 text-xs text-muted">Swipe an item right to remove it, or left to pin it.</p>
       <div className="mt-2 flex items-center justify-between gap-2 px-1">
         {layout.hidden.length > 0 ? (
           <button type="button" onClick={onPutBack} className="text-xs text-accent hover:underline">

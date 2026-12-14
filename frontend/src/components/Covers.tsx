@@ -162,9 +162,9 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
       title={marking ? 'Mark as a cover' : title ? `Tracks called “${title}”` : 'Tracks with this title'}
       subtitle={
         marking
-          ? `“${title}”: choose the track it’s a cover of, by another artist. It’s for everyone, and Cover songs leave it be.`
+          ? `“${title}”: choose the track this covers, by another artist. The choice applies for everyone, and Cover songs won’t change it.`
           : admin
-            ? 'In the library, by other artists: choose the one this is a cover of.'
+            ? 'In the library, by other artists: choose the one this covers.'
             : 'In the library, by other artists.'
       }
       onClose={onClose}
@@ -238,7 +238,7 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
           )}
           {admin && (
             <div className="space-y-2 border-t border-border pt-3">
-              <p className="text-xs text-muted">{found.data.by_hand ? 'Marked by hand.' : SAID[status]}</p>
+              <p className="text-xs text-muted">{found.data.by_hand ? 'Marked manually.' : SAID[status]}</p>
               <div className="flex flex-wrap gap-2">
                 {status === 'cover' && chosen && (
                   <Button
@@ -252,7 +252,7 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
                 )}
                 {status !== 'cover' && (
                   <Button size="xs" variant="ghost" busy={busy('cover')} onClick={() => mark.mutate('cover')}>
-                    A cover, of none of these
+                    A cover, but not of these
                   </Button>
                 )}
                 {!(status === 'original' && found.data.by_hand) && (
@@ -262,7 +262,7 @@ export function CoverDialog({ libraryId, trackKey, onClose }: { libraryId: numbe
                 )}
                 {found.data.by_hand && (
                   <Button size="xs" variant="ghost" busy={busy('forget')} onClick={() => mark.mutate('forget')}>
-                    Forget it: let Cover songs say
+                    Reset: let Cover songs decide
                   </Button>
                 )}
               </div>

@@ -33,7 +33,7 @@ export function InvitesCard() {
   const [note, setNote] = useState('')
   return (
     <Card
-      help="A link lets one person make an account with a name and a password. It works once, for a week. They see this Humpback’s library."
+      help="A link lets one person create an account with a username and password. It works once, for a week. They can see this server’s library."
       title="Invite user"
       className="lg:col-span-2"
     >
@@ -53,7 +53,7 @@ export function InvitesCard() {
         </Button>
       </form>
       {(create.isError || remove.isError) && <Notice tone="error">{errorMessage(create.error ?? remove.error)}</Notice>}
-      {create.data?.token && <LinkToCopy token={create.data.token}>Shown only now: copy it and send it to them.</LinkToCopy>}
+      {create.data?.token && <LinkToCopy token={create.data.token}>Only shown now. Copy it and send it to them.</LinkToCopy>}
       {invites.isPending && <Spinner small />}
       {invites.isError && <Notice tone="error">{errorMessage(invites.error)}</Notice>}
       <ul className="divide-y divide-border">
@@ -64,10 +64,10 @@ export function InvitesCard() {
                 {i.kind === 'reset' ? `New password for ${i.username ?? 'an account'}` : i.note || 'An invite'}
                 {i.kind === 'reset' && <Badge>Reset</Badge>}
               </span>
-              <span className="block text-xs text-muted">Not used yet · works until {new Date(i.expires_at).toLocaleDateString()}</span>
+              <span className="block text-xs text-muted">Not used yet · valid until {new Date(i.expires_at).toLocaleDateString()}</span>
             </span>
             <Button variant="ghost" busy={remove.isPending && remove.variables === i.id} onClick={() => remove.mutate(i.id)}>
-              Take back
+              Revoke
             </Button>
           </li>
         ))}

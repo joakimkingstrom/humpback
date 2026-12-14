@@ -49,7 +49,7 @@ export function LastFmKeyCard() {
               {key.data.source === 'settings'
                 ? '✓ A key is set on this page.'
                 : key.data.source === 'environment'
-                  ? '✓ Using the key from the LASTFM_API_KEY environment variable. A key saved here takes precedence.'
+                  ? '✓ Using the key from the LASTFM_API_KEY environment variable. A key saved here takes priority.'
                   : 'No key is set, so Last.fm import and scrobbling are off.'}
             </li>
             {key.data.configured && (

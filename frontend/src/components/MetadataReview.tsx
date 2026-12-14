@@ -29,9 +29,9 @@ type Change = SuggestionGroup['change']
 
 /** The kinds of change, the ones that ask least first. */
 const CHANGES: { id: Change; title: string; about: string }[] = [
-  { id: 'adds', title: 'Fills in a blank', about: 'There’s nothing there now. Nothing of yours is changed.' },
-  { id: 'more', title: 'Adds detail', about: 'What you have stays, with more beside it: the day of a year, genres beside yours.' },
-  { id: 'changes', title: 'Changes what’s there', about: 'Something of yours would be replaced. Worth a look.' },
+  { id: 'adds', title: 'Fills in a blank', about: 'Nothing there now. Nothing of yours changes.' },
+  { id: 'more', title: 'Adds detail', about: 'What you have stays, with more added: a full date for a year, extra genres beside yours.' },
+  { id: 'changes', title: 'Changes what’s there', about: 'Something of yours would be replaced. Worth checking.' },
 ]
 
 function TickIcon() {
@@ -131,7 +131,7 @@ function Each({ group }: { group: SuggestionGroup }) {
               <Tooltip content="Refuse">
                 <button
                   type="button"
-                  aria-label={`Refuse: ${nameOf(item)}, ${FIELDS[item.field] ?? item.field}`}
+                  aria-label={`Decline: ${nameOf(item)}, ${FIELDS[item.field] ?? item.field}`}
                   disabled={decide.isPending}
                   onClick={() => decide.mutate({ accept: false, ids: [item.id] })}
                   className={iconButton}
@@ -166,10 +166,10 @@ function Group({ group }: { group: SuggestionGroup }) {
     const then = () => decide.mutate({ accept, field: group.field, change: group.change, peer: group.peer })
     if (group.count === 1) return then()
     ask({
-      title: `${accept ? 'Accept' : 'Refuse'} all ${formatCount(group.count)}: ${name.toLowerCase().replace('musicbrainz', 'MusicBrainz')}?`,
+      title: `${accept ? 'Accept' : 'Decline'} all ${formatCount(group.count)}: ${name.toLowerCase().replace('musicbrainz', 'MusicBrainz')}?`,
       body: accept
         ? 'They’re applied now, and after every scan from then on. Your music files aren’t changed.'
-        : 'They aren’t offered again, unless what’s suggested changes.',
+        : 'They won’t be suggested again, unless the suggestion changes.',
       yes: accept ? 'Accept all' : 'Refuse all',
       then,
     })
@@ -206,11 +206,11 @@ function Group({ group }: { group: SuggestionGroup }) {
           aria-label={`${open ? 'Close' : 'Look through'}: ${name}`}
           onClick={() => setOpen(!open)}
         >
-          {open ? 'Close' : `Look through all ${formatCount(group.count)}`}
+          {open ? 'Close' : `Review all ${formatCount(group.count)}`}
         </Button>
       )}
       {!open && group.count <= group.examples.length && group.count > 1 && (
-        <Button size="sm" variant="ghost" aria-expanded={open} aria-label={`Decide one by one: ${name}`} onClick={() => setOpen(true)}>
+        <Button size="sm" variant="ghost" aria-expanded={open} aria-label={`Review one by one: ${name}`} onClick={() => setOpen(true)}>
           Decide one by one
         </Button>
       )}
@@ -247,7 +247,7 @@ export function MetadataReview() {
   if (groups.length === 0)
     return (
       <Card title="To review">
-        <p className="text-sm text-muted">Nothing is waiting. Changes to fields set to “Suggest” are offered here.</p>
+        <p className="text-sm text-muted">Nothing waiting. Changes to fields set to Suggest appear here.</p>
       </Card>
     )
   const blanks = count('adds')
@@ -267,7 +267,7 @@ export function MetadataReview() {
               onClick={() =>
                 ask({
                   title: `Accept all ${formatCount(blanks)} that fill in a blank?`,
-                  body: 'Each adds something where there’s nothing now, so nothing of yours is changed. They’re applied now, and after every scan from then on.',
+                  body: 'Each one adds something where there’s nothing now, so nothing of yours changes. They’re applied now, and after every scan from then on.',
                   yes: 'Accept them',
                   then: () => decide.mutate({ accept: true, change: 'adds' }),
                 })

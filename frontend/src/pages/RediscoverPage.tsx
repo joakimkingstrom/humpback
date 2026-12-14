@@ -102,7 +102,7 @@ function SongList({
 export function RediscoverPage() {
   const { active } = useActiveLibrary()
   const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
-  if (libraryId === null) return <Notice tone="warn">Choose a music library first: these are tracks in it.</Notice>
+  if (libraryId === null) return <Notice tone="warn">Choose a music library first. These are tracks in it.</Notice>
   return <Lists libraryId={libraryId} />
 }
 
@@ -121,29 +121,29 @@ function Lists({ libraryId }: { libraryId: number }) {
       </label>
       <SongList
         title="Forgotten favourites"
-        intro={`Rated ${loved} or more, but not played for a year.`}
+        intro={`Rated ${loved} or more, but not played for a year or more.`}
         list={r.forgotten}
-        empty="None: you keep coming back to the tracks you love."
+        empty="None. You keep coming back to the tracks you love."
         libraryId={libraryId}
         action={
           <Link to="/library/playlists/new?forgotten=1" className="text-sm text-accent hover:underline">
-            Make a playlist
+            Create a playlist
           </Link>
         }
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <SongList
           title="Loved but hardly played"
-          intro={`Rated ${loved} or more, played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
+          intro={`Rated ${loved} or more, but played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
           list={r.unplayed}
-          empty="None: the tracks you rate highly get played."
+          empty="None. Your highly rated tracks all get played."
           libraryId={libraryId}
         />
         <SongList
           title="Played a lot, rated low"
           intro={`Rated ${stars(r.disliked_below)} or less, but played ${r.played_a_lot} times or more.`}
           list={r.disliked}
-          empty="None: what you play a lot, you rate well."
+          empty="None. You rate what you play a lot highly."
           libraryId={libraryId}
         />
       </div>

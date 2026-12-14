@@ -95,6 +95,6 @@ it('has no merge in Play, nor for someone who isn’t an admin', async () => {
 
 it('lists what was merged, to take back', async () => {
   show('/settings', <MergedCard libraryId={5} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Take back merging The Stage into The Stage' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Unmerge The Stage from The Stage' }))
   await waitFor(() => expect(sent).toEqual([{ method: 'DELETE', url: '/api/merges/3', body: null }]))
 })

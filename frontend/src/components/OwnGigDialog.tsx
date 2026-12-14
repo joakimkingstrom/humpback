@@ -97,7 +97,7 @@ export function OwnGigDialog({ show, onClose }: { show?: LiveShow; onClose: () =
           </div>
           <div className="space-y-1">
             <label htmlFor={ids.time} className="block">
-              Doors or start, if you know
+              Doors or start time, if known
             </label>
             <input
               id={ids.time}
@@ -163,7 +163,7 @@ export function OwnGigDialog({ show, onClose }: { show?: LiveShow; onClose: () =
                 ))}
             </>
           )}
-          <p className="text-xs text-muted">Where it is decides how far away it’s shown as, here and on other servers if you share it.</p>
+          <p className="text-xs text-muted">The location sets how far away the gig appears, here and on other servers if you share it.</p>
         </div>
         <div className="space-y-1">
           <label htmlFor={ids.link} className="block">
@@ -182,8 +182,8 @@ export function OwnGigDialog({ show, onClose }: { show?: LiveShow; onClose: () =
           <Switch on={share} onChange={setShared} labelledBy={ids.share} />
           <span>
             <span id={ids.share} className="block font-medium">
-              <Help text="People on other Humpback servers who listen to these artists, near enough to go, are shown it. Who’s playing, when and where goes out; nothing about you does.">
-                Share it with other servers
+              <Help text="Shown to people on other Humpback servers who listen to these artists and live close enough to go. Only who’s playing, when, and where is shared, nothing about you.">
+                Share with other servers
               </Help>
             </span>
           </span>

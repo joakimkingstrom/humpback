@@ -68,7 +68,7 @@ function Loaded({ libraryId, id, kind }: { libraryId: number; id: number; kind: 
   const playlist = usePlaylist(libraryId, id)
   const songs = usePlaylistSongs(libraryId, id, playlist.data?.last_built_at)
   if (playlist.isPending || songs.isPending) return <Spinner />
-  if (!playlist.data || !songs.data) return <Notice tone="error">There's no such playlist.</Notice>
+  if (!playlist.data || !songs.data) return <Notice tone="error">This playlist doesn't exist.</Notice>
   return <Maker libraryId={libraryId} playlistId={id} name={playlist.data.name} all={songs.data.songs} kind={kind} />
 }
 
@@ -91,8 +91,8 @@ function Saved({ libraryId, id }: { libraryId: number; id: number }) {
       )
       .then(setPicture, () => setPicture(null))
   }, [mix.data, libraryId, id])
-  if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">There's no such mix.</Notice> : <Spinner />
-  if (!mix.data) return <Notice tone="error">There's no such mix.</Notice>
+  if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">This mix doesn't exist.</Notice> : <Spinner />
+  if (!mix.data) return <Notice tone="error">This mix doesn't exist.</Notice>
   return (
     <Maker
       libraryId={libraryId}
@@ -169,7 +169,7 @@ function Maker({
       setUploaded(await squared(file))
       setPicture('own')
     } catch {
-      setNotice("That picture can't be read")
+      setNotice("That picture can't be opened")
     }
   }
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100_000))
@@ -218,7 +218,7 @@ function Maker({
     const length = secs(song)
     if (!tape) {
       if (total + length > CD_S) {
-        setNotice(`That won’t fit: ${minutes(CD_S - total)} left`)
+        setNotice(`That won’t fit. ${minutes(CD_S - total)} left`)
         return false
       }
       setTracks({ list: [...picked, song], sideA: tracks.sideA })
@@ -228,7 +228,7 @@ function Maker({
     const other = onto === 'A' ? 'B' : 'A'
     const side = room(onto) >= length ? onto : room(other) >= length ? other : null
     if (side === null) {
-      setNotice(`That won’t fit: ${minutes(room('A'))} left on side A, ${minutes(room('B'))} on side B`)
+      setNotice(`That won’t fit. ${minutes(room('A'))} left on side A, ${minutes(room('B'))} on side B`)
       return false
     }
     setTracks(
@@ -236,7 +236,7 @@ function Maker({
         ? { list: [...picked.slice(0, split), song, ...picked.slice(split)], sideA: split + 1 }
         : { list: [...picked, song], sideA: split },
     )
-    setNotice(side === onto ? null : `Side ${onto} is full: it’s on side ${side}`)
+    setNotice(side === onto ? null : `Side ${onto} is full, so it’s on side ${side}`)
     return true
   }
   /** Up or down one place; past the end of a side, onto the other (the rest stay where they are). */
@@ -255,7 +255,7 @@ function Maker({
   const [query, setQuery] = useState('')
   const found = useMixSearch(libraryId, query)
   const putFound = (s: { item_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
-    if (picked.some((p) => p.item_key === s.item_key)) return setNotice(`${s.title} is on it already`)
+    if (picked.some((p) => p.item_key === s.item_key)) return setNotice(`${s.title} is already on it`)
     putSong({ item_key: s.item_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null })
   }
   const keep = async () => {
@@ -267,7 +267,7 @@ function Maker({
         mixId,
       )
       setMixId(out.id)
-      setKept('Saved: it’s in Mixes → Share')
+      setKept('Saved to Mixes → Share')
       void qc.invalidateQueries({ queryKey: mixKeys.all(libraryId) })
       if (mixId === null) navigate(`/play/mixtape/saved/${out.id}`, { replace: true })
     } catch (e) {
@@ -284,7 +284,8 @@ function Maker({
     // (A CD holds less than a tape: what doesn't fit comes off the end.)
     let list = picked
     while (list.length && !fits(k, list.map(secs))) list = list.slice(0, -1)
-    if (list.length < picked.length) setNotice(`Took ${picked.length - list.length} off the end to fit ${k === 'cd' ? '74' : '90'} minutes`)
+    if (list.length < picked.length)
+      setNotice(`Removed ${picked.length - list.length} tracks from the end to fit ${k === 'cd' ? '74' : '90'} minutes`)
     // (Onto a tape: side A as full as it goes, the rest on side B.)
     setTracks({ list, sideA: k === 'tape' ? sideSplit(list.map(secs)) : list.length })
   }
@@ -312,7 +313,7 @@ function Maker({
       className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted first:pt-0"
     >
       Side {side}
-      {empty && <span className="font-normal normal-case tracking-normal">nothing on it yet</span>}
+      {empty && <span className="font-normal normal-case tracking-normal">empty</span>}
     </li>
   )
   // Making it first (the link, and trying it as they'll see it), then keeping it or not.
@@ -348,9 +349,12 @@ function Maker({
       </div>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_22rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
-          <Field title="A mix tape or a CD" about={`${name ? `From ${name}. ` : ''}A cassette holds 90 minutes (45 a side), a CD-R 74.`}>
+          <Field
+            title="Mix tape or CD"
+            about={`${name ? `From ${name}. ` : ''}A cassette holds 90 minutes (45 per side), a CD-R holds 74.`}
+          >
             <Segmented
-              label="A mix tape or a CD"
+              label="Mix tape or CD"
               value={kind}
               options={[
                 ['tape', 'A mix tape'],
@@ -359,7 +363,7 @@ function Maker({
               onChange={switchKind}
             />
           </Field>
-          <Field title="Written on it" about={`In handwriting, on the card${tape ? ' and the cassette' : ' and the disc'}.`}>
+          <Field title="Title" about={`Handwritten on the card${tape ? ' and the cassette' : ' and the disc'}.`}>
             <input
               type="text"
               value={look.title}
@@ -380,8 +384,8 @@ function Maker({
             />
           </Field>
           <Field
-            title="A note beside it"
-            about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}
+            title="Note"
+            about={`A handwritten note shown next to the ${tape ? 'tape' : 'CD'} when it's opened from the link. Leave it empty for no note.`}
           >
             <textarea
               value={look.message}
@@ -391,7 +395,7 @@ function Maker({
               aria-label="The note"
               className={`w-full resize-y ${fieldClass}`}
             />
-            <div role="radiogroup" aria-label="Its handwriting" className="grid grid-cols-3 gap-2">
+            <div role="radiogroup" aria-label="Handwriting" className="grid grid-cols-3 gap-2">
               {hands.map(([k, [family, label, size, weight]]) => (
                 <Tooltip key={k} content={label} className="block">
                   <button
@@ -418,7 +422,7 @@ function Maker({
           {tape && (
             <Field
               title="Tape quality"
-              about="A filter that makes the music sound as if it's played from a real cassette: warmer, a softer top, the pitch drifting a little, a hiss under it. The more worn the tape, the more of it. Whoever listens can switch it off."
+              about="Makes the music sound like it's played from a real cassette: warmer, softer treble, slight pitch drift, and some hiss. The more worn the tape, the stronger the effect. Listeners can turn it off."
             >
               <Segmented
                 label="Tape quality"
@@ -430,13 +434,13 @@ function Maker({
               <p className="text-xs text-muted">{TAPE_SOUNDS[look.sound][1]}.</p>
             </Field>
           )}
-          <Field title="The look" about="A pen, the paper, and the picture in one of the playlist image looks.">
+          <Field title="Style" about="The pen, the paper, and the picture in one of the playlist image styles.">
             <div className="grid grid-cols-[6rem_1fr] items-center gap-x-3 gap-y-2.5 text-sm text-muted">
               {tape ? (
                 <>
                   <span>Cassette</span>
                   <Swatches
-                    label="The cassette’s colour"
+                    label="Cassette colour"
                     value={look.shell}
                     set={
                       Object.fromEntries(Object.entries(SHELLS).map(([k, [c, , n]]) => [k, [c, n]])) as Record<
@@ -450,22 +454,22 @@ function Maker({
               ) : (
                 <>
                   <span>Disc</span>
-                  <Swatches label="The disc’s colour" value={look.disc} set={DISCS} onChange={(disc) => put({ disc })} />
+                  <Swatches label="Disc colour" value={look.disc} set={DISCS} onChange={(disc) => put({ disc })} />
                 </>
               )}
               <span>Paper</span>
               <div className="flex flex-wrap items-center gap-2">
-                <Swatches label="The paper" value={look.paper} set={PAPERS} onChange={(paper) => put({ paper })} />
+                <Swatches label="Paper" value={look.paper} set={PAPERS} onChange={(paper) => put({ paper })} />
                 <ColorPicker label="Your own paper" value={paperOf(look.paper)} onChange={(paper) => put({ paper })} />
               </div>
               <span>Pen</span>
               <div className="flex flex-wrap items-center gap-2">
-                <Swatches label="The pen" value={look.ink} set={INKS} onChange={(ink) => put({ ink })} />
+                <Swatches label="Pen" value={look.ink} set={INKS} onChange={(ink) => put({ ink })} />
                 <ColorPicker label="Your own pen" value={inkOf(look.ink)} onChange={(ink) => put({ ink })} />
               </div>
               <span className="self-start pt-3">Picture</span>
               <div className="flex flex-wrap items-center gap-2">
-                <div role="radiogroup" aria-label="The picture" className="flex flex-wrap gap-2">
+                <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     role="radio"
@@ -507,7 +511,7 @@ function Maker({
                   )}
                 </div>
                 {(presets.data?.length ?? 0) > 0 && (
-                  <Tooltip content="Other pictures, in the same looks">
+                  <Tooltip content="Other pictures, in the same styles">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -533,11 +537,11 @@ function Maker({
             </div>
             {preset && (
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-                <span className="w-[6rem]">Its colours</span>
+                <span className="w-[6rem]">Colours</span>
                 {(colours ?? preset.style.colors ?? []).slice(0, 3).map((c, i) => (
                   <ColorPicker
                     key={i}
-                    label={`The picture's colour ${i + 1}`}
+                    label={`Picture colour ${i + 1}`}
                     value={c}
                     onChange={(hex) => setColours((colours ?? preset.style.colors ?? []).map((x, j) => (j === i ? hex : x)))}
                   />
@@ -547,14 +551,14 @@ function Maker({
             <FilePicker
               accept="image/*"
               label="Your own picture"
-              hint="A photo or an image: it's made square"
+              hint="A photo or an image. It's cropped to a square"
               onFile={(file) => void own(file)}
             />
             {picture !== null && (
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span className="w-[6rem]">The picture</span>
                 <Segmented
-                  label="Where the picture goes"
+                  label="Picture position"
                   value={look.cover}
                   options={[
                     ['half', 'Above the writing'],
@@ -566,7 +570,7 @@ function Maker({
             )}
           </Field>
           <Field
-            title="The tracks"
+            title="Tracks"
             about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it.'}${tape ? ' Each side holds 45 minutes: put tracks on either, and drag them from one side to the other.' : ''}`}
           >
             {/* Any track in the library, found by its title or its artist. */}
@@ -577,12 +581,12 @@ function Maker({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Find a track or an artist"
-                  aria-label="Find a track to put on"
+                  aria-label="Find a track to add"
                   className={`min-w-0 flex-1 ${fieldClass}`}
                 />
                 {tape && (
                   <Segmented
-                    label="Put tracks on"
+                    label="Add tracks"
                     value={onto}
                     options={[
                       ['A', 'Side A'],
@@ -599,14 +603,14 @@ function Maker({
                   aria-label="Found"
                   className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1"
                 >
-                  {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
+                  {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Searching…</li>}
                   {found.data?.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nothing found.</li>}
                   {found.data?.map((s) => (
                     <li key={s.item_key} role="option" aria-selected={false}>
                       {/* (The whole row puts it on: a click anywhere on it.) */}
                       <button
                         type="button"
-                        aria-label={`Put ${s.title} on`}
+                        aria-label={`Add ${s.title}`}
                         onClick={() => putFound(s)}
                         className="group/found flex w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left text-sm hover:bg-surface-2"
                       >
@@ -642,7 +646,7 @@ function Maker({
                     <div
                       className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.item_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}
                     >
-                      <Tooltip content="Drag to move it (or the arrow keys)">
+                      <Tooltip content="Drag to move (or use the arrow keys)">
                         <button
                           type="button"
                           aria-label={`Move ${s.title}`}
@@ -667,10 +671,10 @@ function Maker({
                         {s.title}
                       </span>
                       <span className="text-muted tabular-nums">{minutes(secs(s))}</span>
-                      <Tooltip content="Take it off">
+                      <Tooltip content="Remove">
                         <button
                           type="button"
-                          aria-label={`Take ${s.title} off`}
+                          aria-label={`Remove ${s.title}`}
                           onClick={() => setTracks({ list: picked.filter((x) => x !== s), sideA: i < split ? split - 1 : split })}
                           className="rounded-md p-1 text-muted hover:bg-surface hover:text-text"
                         >
@@ -715,7 +719,7 @@ function Maker({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <Select
-                    label="A track to put on"
+                    label="Track to add"
                     value={adding || String(rest[0].item_key)}
                     options={rest.map((s) => ({
                       value: String(s.item_key),
@@ -724,7 +728,7 @@ function Maker({
                     onChange={setAdding}
                   />
                 </div>
-                <Button onClick={putOn}>Put it on</Button>
+                <Button onClick={putOn}>Add</Button>
               </div>
             )}
             {notice && <p className="text-sm text-warn">{notice}</p>}
@@ -736,7 +740,7 @@ function Maker({
           )}
           {!sharing.data?.enabled && (
             <Notice tone="info">
-              Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Play → Public links).
+              Public links are turned off, so you can try it but not share it. An admin can turn them on in Settings → Play → Public links.
             </Notice>
           )}
           {/* (Narrow windows: no preview beside it, so the buttons are here.) */}
@@ -764,9 +768,9 @@ function Maker({
             stream={(n) => streamUrl(libraryId, picked[n].item_key)}
             top={
               <>
-                <span>As they’ll see it (nothing’s sent yet)</span>
+                <span>Preview (nothing has been sent yet)</span>
                 <Button size="sm" onClick={() => setTrying(false)}>
-                  Back to making it
+                  Back to editing
                 </Button>
               </>
             }
@@ -893,7 +897,7 @@ function Trying({ onClose, children }: { onClose: () => void; children: ReactNod
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label="The mix, as they'll see it">
+    <div role="dialog" aria-modal="true" aria-label="Preview of the mix">
       {children}
     </div>
   )

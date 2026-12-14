@@ -10,7 +10,7 @@ const WRITES: [keyof Write, string][] = [
   ['sidecar', 'A .lrc (synced) or .txt next to each track'],
   ['lyricsfile', 'A .lyricsfile.yaml next to each track'],
   ['embedded', 'In each track’s tags (plain lyrics)'],
-  ['overwrite', 'Replace lyrics the files already have'],
+  ['overwrite', 'Replace lyrics that files already have'],
 ]
 
 /** Common → Library → Scans (server owners): what's done when new artists and albums arrive
@@ -28,9 +28,9 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
     <Card title="Actions on import">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each scan of the music folders, Humpback can do these for artists and albums new in your library (in the folders that have
-          Actions on import on, in their settings). Only what’s added from the moment you turn one on counts as new; you’re told what was
-          done, and the jobs show on{' '}
+          After each scan of the music folders, Humpback can do these for artists and albums new in your library (in folders with Actions on
+          import turned on in their settings). Only music added after you turn an action on counts as new. You’ll be told what was done, and
+          the jobs are shown on{' '}
           <Link to="/settings/about/jobs" className="underline hover:text-text">
             Jobs
           </Link>
@@ -43,7 +43,7 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
             hint="fanart.tv’s most liked logo, as the artist’s image."
             checked={choice.logos}
             onChange={(logos) => set({ logos })}
-            problem={!now.fanart_ready ? 'Needs fanart.tv: an admin can add its key on Settings → Library → Tuning.' : null}
+            problem={!now.fanart_ready ? 'Needs fanart.tv. An admin can add its key in Settings → Library → Tuning.' : null}
           />
           <Choice
             label="Best covers for new albums"
@@ -58,11 +58,11 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
             onChange={(lyrics) =>
               set({ lyrics, lyrics_write: lyrics && !choice.lyrics_write ? { ...NO_WRITE, sidecar: true } : choice.lyrics_write })
             }
-            problem={!now.folder_ready ? 'Needs the music folder: set it up on Settings → Library.' : null}
+            problem={!now.folder_ready ? 'Needs the music folder. Set it up in Settings → Library.' : null}
           />
           {choice.lyrics && (
             <fieldset className="ml-6 space-y-1.5">
-              <legend className="mb-1 text-xs text-muted">Write what’s found (none: only look them up)</legend>
+              <legend className="mb-1 text-xs text-muted">Write lyrics to files (off: only look them up)</legend>
               {WRITES.map(([k, label]) => (
                 <label key={k} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={write[k]} onChange={(e) => set({ lyrics_write: { ...write, [k]: e.target.checked } })} />
@@ -70,7 +70,7 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
                 </label>
               ))}
               {!now.tag_editing && (
-                <p className="text-xs text-warn">Tag editing is off for this server: lyrics are only looked up until it’s on.</p>
+                <p className="text-xs text-warn">Tag editing is turned off, so lyrics are only looked up until it’s turned on.</p>
               )}
             </fieldset>
           )}

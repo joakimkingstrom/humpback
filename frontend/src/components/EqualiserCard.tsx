@@ -74,8 +74,8 @@ export function EqualiserCard() {
               <Help
                 text={
                   output
-                    ? 'Shapes the sound for what it comes out of. Each output keeps its own, so the headphones and the speakers can differ.'
-                    : 'Shapes the sound for what it comes out of. It’s kept in this browser, so the laptop’s speakers and the headphones at work can each have their own.'
+                    ? 'Shapes the sound for your output device. Each output has its own settings, so headphones and speakers can differ.'
+                    : 'Shapes the sound for your output device. It’s saved in this browser, so your laptop speakers and your work headphones can each have their own.'
                 }
               >
                 Equaliser
@@ -139,12 +139,12 @@ export function EqualiserCard() {
           {works ? (
             <>
               {eq.on && boost(eq) > 0
-                ? 'Something’s turned up, so a limiter catches the peaks: turn the preamp down to keep clear of it. '
-                : 'Whatever’s turned up goes through a limiter, so nothing clips. '}
-              Casting and AirPlay play without it, and so does Safari.
+                ? 'Some bands are boosted, so a limiter catches the peaks. Lower the preamp to avoid it. '
+                : 'Boosted sound goes through a limiter, so nothing clips. '}
+              Casting, AirPlay, and Safari play without it.
             </>
           ) : (
-            <>Safari plays without the equaliser (so AirPlay keeps working): it&rsquo;s there in Chrome, Edge and Firefox.</>
+            <>Safari plays without the equaliser (so AirPlay keeps working). It works in Chrome, Edge, and Firefox.</>
           )}
         </p>
       </div>

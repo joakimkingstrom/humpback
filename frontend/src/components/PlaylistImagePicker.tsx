@@ -233,7 +233,7 @@ export function PlaylistImagePicker({
               <span className="block text-sm font-medium">Photo</span>
               {artistKey === null ? (
                 <p className="text-xs text-muted">
-                  Add an artist to choose one of their photos; otherwise one of the playlist’s artist, at random.
+                  Add an artist to choose one of their photos. Otherwise, a photo of a random artist in the playlist is used.
                 </p>
               ) : photos.data && photos.data.length > 0 ? (
                 <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Photo">

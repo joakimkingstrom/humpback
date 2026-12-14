@@ -217,7 +217,7 @@ function Today({
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
         {children(today)}
-        {today.pending && <p className="mt-2 px-1.5 text-xs text-muted">More on its way…</p>}
+        {today.pending && <p className="mt-2 px-1.5 text-xs text-muted">Loading more…</p>}
       </div>
       {from && <From sources={from} />}
     </div>

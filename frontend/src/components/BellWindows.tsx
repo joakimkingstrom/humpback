@@ -105,7 +105,7 @@ export function ImportBellItem({ onNavigate }: { onNavigate: () => void }) {
         onStop={() =>
           ask({
             title: 'Stop the import from Plex?',
-            body: 'Its window closes. What’s been brought over stays, and anything already under way on the server (a Plex sync, artists’ pictures being fetched) finishes by itself. You can start it again from the library page.',
+            body: 'Its window closes. What’s been imported already stays. You can start it again from the library page.',
             yes: 'Stop it',
             then: closeImportWizard,
           })

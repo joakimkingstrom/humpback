@@ -9,7 +9,7 @@ type Gap = components['schemas']['MapGapOut']
 
 /** Whose libraries this one is compared with. */
 const whose = (on: boolean, paired: number) =>
-  !on ? 'paired servers' : paired > 0 ? 'servers with standing here or paired with this one' : 'servers with standing here'
+  !on ? 'paired servers' : paired > 0 ? 'trusted servers, or servers paired with this one' : 'trusted servers'
 
 const share = (percent: number) => (percent < 0.01 ? 'none' : `${percent < 1 ? percent.toFixed(2) : percent.toFixed(1)}%`)
 
@@ -73,7 +73,7 @@ export function NetworkMapCard({ className = '', paired = false }: { className?:
   return (
     <Card
       title="Gaps in this library"
-      help={`Kinds of music ${on ? 'the network has' : 'the paired servers this one takes library shapes from have'} well more of than this library, by how each library’s albums are spread over a shared map of sound. Worked out on this server; what it finds goes nowhere.`}
+      help={`Kinds of music ${on ? 'the network has' : 'the paired servers this one takes library shapes from have'} much more of than this library, based on how each library’s albums are spread over a shared map of sound. Worked out on this server and never sent anywhere.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -87,24 +87,24 @@ export function NetworkMapCard({ className = '', paired = false }: { className?:
           <p className="text-muted">
             {`${formatCount(now.tracks)} tracks of ${formatCount(now.albums)} albums placed on the map. Gaps show once ${formatCount(now.needed)} ${them} have given their library’s shape: ${formatCount(now.servers)} so far`}
             {now.waiting > 0
-              ? `, and ${formatCount(now.waiting)} more that ${now.waiting === 1 ? 'hasn’t' : 'haven’t'} earned standing yet.`
+              ? `, and ${formatCount(now.waiting)} more that ${now.waiting === 1 ? 'hasn’t' : 'haven’t'} earned trust yet.`
               : '.'}
           </p>
         ) : now.gaps.length === 0 ? (
-          <p className="text-muted">{`No gaps: this library has its share of everything ${formatCount(now.servers)} ${on ? 'servers' : 'paired servers'} have much of.`}</p>
+          <p className="text-muted">{`No gaps. This library has its share of everything ${formatCount(now.servers)} ${on ? 'servers' : 'paired servers'} have a lot of.`}</p>
         ) : (
           <>
             <Gaps title="Next to music you have" gaps={near} most={most} on={on} />
             <Gaps title="Further afield" gaps={far} most={most} on={on} />
             <p className="text-muted">
-              <Help text="By the middle value among them, so no one server decides it.">{`Compared with ${formatCount(now.servers)} ${them}.`}</Help>
+              <Help text="Based on the median among them, so no single server decides.">{`Compared with ${formatCount(now.servers)} ${them}.`}</Help>
             </p>
           </>
         )}
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Give this library’s shape"
-          help={`${on ? 'Servers that meet this one, and the paired servers it gives its library shape to, are' : 'The paired servers this one gives its library shape to are'} told what share of its albums falls in each of the map’s ${formatCount(now.cells)} parts, once a day. It says what kinds of music there’s much of here, never which albums, artists or tracks.`}
+          label="Share your library’s shape"
+          help={`${on ? 'Servers that meet this one, and the paired servers it gives its library shape to, are' : 'The paired servers this one gives its library shape to are'} sent what share of its albums falls in each of the map’s ${formatCount(now.cells)} parts, once a day. It shows what kinds of music there’s a lot of here, never which albums, artists, or tracks.`}
           on={now.shared}
           onChange={(on) => set.mutate(on)}
           disabled={set.isPending}

@@ -77,8 +77,8 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
             used === 1
               ? 'A solid background uses the first colour.'
               : used === 2
-                ? 'A pattern uses the first two; "New background" may swap them with the third.'
-                : 'All three, in an order and angle each image picks.'
+                ? 'A pattern uses the first two. New background may swap them with the third.'
+                : 'All three, in an order and angle chosen per image.'
           }
         >
           <ColourPickers style={style} onChange={(colors) => set({ colors })} />
@@ -86,8 +86,8 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       ) : (
         <p className="text-xs text-muted">
           {style.background === 'covers'
-            ? 'The album covers of the playlist’s tracks, nine of them, darkened a little.'
-            : 'A photo of the playlist’s artist from fanart.tv, picked at random (or chosen for a playlist). Without one, a gradient.'}
+            ? 'Nine album covers from the playlist’s tracks, slightly darkened.'
+            : 'A photo of one of the playlist’s artists from fanart.tv, chosen at random (or chosen for the playlist). Without one, a gradient.'}
         </p>
       )}
       <Field label="Font">

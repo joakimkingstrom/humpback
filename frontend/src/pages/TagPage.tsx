@@ -60,7 +60,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
               to={`/library/playlists/new?${new URLSearchParams({ tag: String(t.id), name: t.name, kind: t.kind })}`}
               className={buttonClass('primary')}
             >
-              Make a playlist
+              Create a playlist
             </Link>
           )}
         </div>
@@ -124,7 +124,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
           </Card>
         )}
         {t.artist_count === 0 && t.album_count === 0 && (
-          <p className="text-sm text-muted">Nothing in your libraries has this {kind.toLowerCase()}.</p>
+          <p className="text-sm text-muted">Nothing in your libraries has this tag {kind.toLowerCase()}.</p>
         )}
       </div>
     </>

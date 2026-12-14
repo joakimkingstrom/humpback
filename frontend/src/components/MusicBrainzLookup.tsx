@@ -70,7 +70,7 @@ export function MusicBrainzLookup({
   return (
     <Dialog
       title="Find the release on MusicBrainz"
-      subtitle={release ? 'Check which file is which track, and what would change.' : `${album} · ${artist}`}
+      subtitle={release ? 'Check which file matches which track, and what would change.' : `${album} · ${artist}`}
       onClose={onClose}
     >
       {release ? (
@@ -248,7 +248,7 @@ function ReleaseSearch({
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted">Results from MusicBrainz, the open music encyclopedia. Covers from the Cover Art Archive.</p>
+      <p className="text-xs text-muted">Results from MusicBrainz, the open music encyclopaedia. Covers from the Cover Art Archive.</p>
     </div>
   )
 }
@@ -309,7 +309,7 @@ function ReleaseMatch({
       </div>
 
       <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5">
-        <legend className="mb-1.5 font-medium">Tags to take from this release</legend>
+        <legend className="mb-1.5 font-medium">Tags to copy from this release</legend>
         {GROUPS.map((g) => (
           <label key={g.label} className="flex items-center gap-1.5">
             <input type="checkbox" checked={groups.has(g.label)} onChange={() => toggle(g.label)} />
@@ -318,7 +318,7 @@ function ReleaseMatch({
         ))}
       </fieldset>
 
-      {!body && <Notice>Pick at least one kind of tag.</Notice>}
+      {!body && <Notice>Choose at least one kind of tag.</Notice>}
       {preview.isError && <Notice tone="error">{errorMessage(preview.error)}</Notice>}
       {body && preview.isPending && (
         <div className="flex justify-center py-6">
@@ -334,7 +334,7 @@ function ReleaseMatch({
           ) : canWrite ? (
             <div className="flex flex-wrap items-center justify-end gap-3">
               <span className="text-xs text-muted">
-                {formatCount(data.changes)} {data.changes === 1 ? 'change' : 'changes'} in {files} {files === 1 ? 'file' : 'files'}; undo
+                {formatCount(data.changes)} {data.changes === 1 ? 'change' : 'changes'} in {files} {files === 1 ? 'file' : 'files'}. Undo
                 them from the history.
               </span>
               <Button
@@ -347,7 +347,7 @@ function ReleaseMatch({
               </Button>
             </div>
           ) : (
-            <Notice>Turn on "Allow changing files" (Settings → Library → Scans) to write these.</Notice>
+            <Notice>Turn on Allow changing files (Settings → Library → Scans) to write these.</Notice>
           )}
           {apply.isError && <Notice tone="error">{errorMessage(apply.error)}</Notice>}
         </div>
@@ -395,7 +395,7 @@ function FileMatches({
                   value={f.track_id ?? ''}
                   className="w-full min-w-0 sm:w-72"
                   options={[
-                    { value: '', label: 'Leave this file alone' },
+                    { value: '', label: "Don't change this file" },
                     ...data.tracks.map((t) => ({
                       value: t.id,
                       label: `${number(t.disc, t.position)}${t.title} (${formatDuration(t.length_ms)})`,
@@ -406,7 +406,7 @@ function FileMatches({
               </div>
               {Math.abs(diff) > 10 && (
                 <p className="text-xs text-warn">
-                  The file is {Math.abs(diff)} s {diff > 0 ? 'longer' : 'shorter'} than this track: is it the right one?
+                  The file is {Math.abs(diff)} s {diff > 0 ? 'longer' : 'shorter'} than this track. Is it the right one?
                 </p>
               )}
               {f.changes.length > 0 ? (
@@ -436,7 +436,7 @@ function FileMatches({
       </ul>
       {unused > 0 && (
         <p className="mt-1.5 text-xs text-muted">
-          {unused} of the release's {data.tracks.length} tracks {unused === 1 ? 'has' : 'have'} no file here.
+          {unused} of the release's {data.tracks.length} tracks {unused === 1 ? 'has' : 'have'} no matching file.
         </p>
       )}
     </div>

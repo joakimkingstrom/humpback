@@ -21,30 +21,30 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Biographies, reviews and ratings"
-      help={`What Wikipedia, Last.fm, Discogs and CritiqueBrainz have written about an artist or album takes several requests to look up. Servers pass on the texts they looked up themselves, and one is used here only when servers on ${formatCount(now.needed)} unrelated networks, each with standing here, give the very same text of the same revision of the page. A few an hour are then looked up here too, to see that they were right, from the sources this server asks itself. How CritiqueBrainz and Discogs rate an album goes the same way, used when those servers' ratings are close.`}
+      help={`Looking up what Wikipedia, Last.fm, Discogs, and CritiqueBrainz have written about an artist or album takes several requests. Servers share the texts they looked up themselves, and one is only used here when trusted servers on ${formatCount(now.needed)} unrelated networks share exactly the same text from the same page revision. A few per hour are then checked against the sources. CritiqueBrainz and Discogs album ratings work the same way, used when the servers' ratings are close.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
         <p>
           {now.taken > 0
-            ? `${formatCount(now.taken)} ${now.taken === 1 ? 'text here is' : 'texts here are'} from other servers and not yet looked up here.`
-            : 'No text here is from other servers alone.'}{' '}
+            ? `${formatCount(now.taken)} ${now.taken === 1 ? 'text here is' : 'texts here are'} from other servers, not yet checked here.`
+            : 'No texts here come only from other servers.'}{' '}
           {now.listed > 0 &&
-            `Other servers list texts for ${formatCount(now.listed)} of the ${formatCount(now.wanted)} artists and albums here that this server hasn't looked up.`}{' '}
+            `Other servers list texts for ${formatCount(now.listed)} of the ${formatCount(now.wanted)} artists and albums here that haven't been looked up.`}{' '}
           {(now.ratings ?? 0) > 0 &&
-            `${formatCount(now.ratings ?? 0)} of the albums' ratings ${now.ratings === 1 ? 'is' : 'are'} from other servers.`}
+            `${formatCount(now.ratings ?? 0)} album ${now.ratings === 1 ? 'rating is' : 'ratings are'} from other servers.`}
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Take the texts and ratings other servers give"
-          help="Their lists are asked a bucket at a time, which says nothing of what this library holds. Asking for a text names the artist or album. A text or rating this server has of its own is never replaced."
+          label="Request texts and ratings from other servers"
+          help="Lists are requested in batches, so they reveal nothing about what this library holds. Requesting a text names the artist or album. Texts and ratings this server already has are never replaced."
           on={now.take}
           onChange={(on) => set.mutate({ take: on })}
           disabled={set.isPending}
         />
         <SwitchRow
-          label="Give the texts and ratings this server looked up"
-          help="From Wikipedia, Last.fm, Discogs and CritiqueBrainz, with the page each is from and its licence. And the ratings from CritiqueBrainz and Discogs. Never a text taken from another server, one brought over from Plex or one written here."
+          label="Share the texts and ratings looked up here"
+          help="From Wikipedia, Last.fm, Discogs, and CritiqueBrainz, with each one's source page and licence, plus CritiqueBrainz and Discogs ratings. Never texts from other servers, imported from Plex, or written here."
           note={`${formatCount(now.given)} so far`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}

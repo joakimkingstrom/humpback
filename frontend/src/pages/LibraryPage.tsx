@@ -773,7 +773,7 @@ function TrackList({
                 {nowKey === t.item_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
               </span>
               <Tooltip
-                content={twoTap ? 'What to do with it' : 'Play from here'}
+                content={twoTap ? 'Actions' : 'Play from here'}
                 className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex"
               >
                 <button
@@ -823,7 +823,7 @@ function TrackList({
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
             </Tooltip>
             {showListens && (
-              <Tooltip content="Your listens of this track" className="w-10 justify-end">
+              <Tooltip content="Your plays of this track" className="w-10 justify-end">
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
               </Tooltip>
             )}
@@ -968,14 +968,14 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
   const [year, setYear] = useState<number | null>(null)
   if (!listens.listens) {
     return (
-      <Card title="Your listens">
+      <Card title="Your plays">
         <p className="text-sm text-muted">None yet. Your listening history includes what you played and imported Last.fm scrobbles.</p>
       </Card>
     )
   }
   const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`
   return (
-    <Card title="Your listens">
+    <Card title="Your plays">
       <div className="space-y-4">
         <div>
           <p className="font-display text-3xl font-bold">{formatCount(listens.listens)}</p>
@@ -987,7 +987,7 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
         {listens.years.length > 1 && (
           <ColumnChart
             height={120}
-            caption="Your listens per year"
+            caption="Your plays per year"
             unit={unit}
             points={listens.years.map((y) => ({ label: String(y.year), axis: String(y.year), value: y.listens }))}
             onSelect={(i) => setYear(listens.years[i].year)}
@@ -1268,7 +1268,7 @@ function heroPicture(a: HeroArtist): 'fanart' | 'plex' | 'collage' | null {
 const HERO_SIZING = {
   larger: { label: 'Show more of the picture', icon: 'M7 9l5-5 5 5M7 15l5 5 5-5' },
   whole: { label: 'Show the whole picture', icon: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' },
-  collapse: { label: 'Back to the usual size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
+  collapse: { label: 'Back to standard size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
 }
 
 /** Play mode's artist header: the artist's picture (else fanart.tv's background), the
@@ -1684,7 +1684,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
           <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
-          <Tooltip content="The library’s play count or listens in your history, whichever is higher">
+          <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
             <span>{formatCount(a.plays)} plays</span>
           </Tooltip>
           {a.popularity !== null && (
@@ -1738,8 +1738,8 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
           title="Similar artists"
           action={
             <InfoNote label="About similar artists">
-              Similar artists are less reliable for lesser known artists, especially so if they’re also from a smaller country. Such artists
-              are often matched based on where they’re from, or the language they sing in, rather than what they sound like.
+              Similar artists are less reliable for lesser-known artists, especially from smaller countries. They’re often matched by where
+              they’re from or the language they sing in, rather than what they sound like.
             </InfoNote>
           }
         >
@@ -1921,7 +1921,7 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
             />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
             <SourceRatings ratings={al.ratings} />
-            <Tooltip content="The library’s play count or listens in your history, whichever is higher">
+            <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
               <span>{formatCount(al.plays)} plays</span>
             </Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
@@ -1981,8 +1981,7 @@ function SoundsLike({ libraryId, artistKey }: { libraryId: number; artistKey: nu
       title="Sounds like"
       action={
         <InfoNote label="About Sounds like">
-          Artists in your library that sound like this one, by the sonic analysis of their music (the similar artists are by who listens to
-          them).
+          Artists in your library that sound like this one, based on the sonic analysis. Similar artists are based on who listens to them.
         </InfoNote>
       }
     >

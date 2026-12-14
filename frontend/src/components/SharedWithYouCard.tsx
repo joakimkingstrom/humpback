@@ -10,10 +10,10 @@ import { Badge, Button, Card, Notice } from './ui'
 const OWN_NAME = 'Your music'
 
 function about(library: SharedLibrary): string {
-  if (!library.accepted) return 'Offered to you. Add it, and its music joins yours: in search, albums, playlists and queues.'
+  if (!library.accepted) return 'Shared with you. Add it to see its music alongside yours: in search, albums, playlists, and queues.'
   if (library.problem) return library.problem
-  if (!library.synced_at) return 'Being fetched: its music shows in a moment.'
-  const own = library.doubles > 0 ? ` (${formatCount(library.doubles)} you have yourself: yours are played)` : ''
+  if (!library.synced_at) return 'Loading. Its music appears in a moment.'
+  const own = library.doubles > 0 ? ` (${formatCount(library.doubles)} you already have: yours are played)` : ''
   return `${formatCount(library.tracks)} tracks on ${formatCount(library.albums)} albums${own} · checked ${formatRelative(library.synced_at)}`
 }
 
@@ -21,7 +21,7 @@ function about(library: SharedLibrary): string {
 function sound(library: SharedLibrary): string | null {
   if (library.analysis_note) return library.analysis_note
   if (!library.synced_at || library.analysed === 0) return null
-  return `${formatCount(library.analysed)} with their sound analysed: they’re in your radios and what sounds alike.`
+  return `${formatCount(library.analysed)} with their sound analysed, so they’re in your radios and sounds like.`
 }
 
 /** Profile: libraries that servers paired with this one share with the person. Nothing
@@ -39,7 +39,7 @@ export function SharedWithYouCard() {
   const failed = accept.error ?? leave.error ?? refresh.error
   return (
     <Card
-      help="Music from friends’ Humpback servers, as part of your own library. It plays straight from their server: nothing is copied here, and their server sees which of its tracks you play. Your plays and ratings stay on this one."
+      help="Music from friends' Humpback servers, as part of your own library. It plays straight from their server. Nothing is copied here, and their server sees which tracks you play. Your plays and ratings stay on this server."
       title="Shared with you"
       action={
         <Button size="sm" variant="ghost" busy={refresh.isPending} onClick={() => refresh.mutate(undefined)}>
@@ -61,7 +61,7 @@ export function SharedWithYouCard() {
               {library.accepted && sound(library) && <span className="block text-xs text-muted">{sound(library)}</span>}
               {library.slow && (
                 <span className="block text-xs text-warn">
-                  Slow to reach lately: its tracks may take a while to start. Browsing isn’t affected (that’s from the copy kept here).
+                  Slow to respond lately, so tracks may take a while to start. Browsing isn’t affected (it uses the copy kept here).
                 </span>
               )}
             </span>
@@ -71,14 +71,14 @@ export function SharedWithYouCard() {
                 busy={leave.isPending && leave.variables === library.id}
                 onClick={() =>
                   ask({
-                    title: `Take ${library.server}’s music out of your library?`,
-                    body: 'Its music leaves your library, with your ratings of it. It stays offered: you can add it again.',
-                    yes: 'Take it out',
+                    title: `Remove ${library.server}’s music from your library?`,
+                    body: "The music is removed from your library, along with your ratings of it. It's still shared with you, so you can add it again.",
+                    yes: 'Remove',
                     then: () => leave.mutate(library.id),
                   })
                 }
               >
-                Take out
+                Remove
               </Button>
             ) : (
               <Button

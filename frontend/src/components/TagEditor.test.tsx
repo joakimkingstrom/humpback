@@ -151,8 +151,8 @@ describe('Editing tags', () => {
     const item = await screen.findByText('Fixed the album artist')
     fireEvent.click(item)
     // Changes grouped by file; only written ones can be picked.
-    expect(screen.getAllByRole('checkbox', { name: /^Pick Album artist/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Pick Album artist of 1',
+    expect(screen.getAllByRole('checkbox', { name: /^Choose Album artist/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Choose Album artist of 1',
     ])
     expect(screen.getByRole('heading', { name: '2' })).toBeInTheDocument()
     expect(screen.getByText('left as it was')).toBeInTheDocument()

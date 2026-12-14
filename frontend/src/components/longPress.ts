@@ -36,5 +36,5 @@ export function useLongPress(onClick: (e?: MouseEvent) => void, onHold?: () => v
 /** What Next's tooltip says, when a long press does something else than a click. */
 export function nextTip(settings: { skip_fade: boolean; hold_fade: boolean }): string {
   if (settings.skip_fade === settings.hold_fade) return 'Next'
-  return settings.hold_fade ? 'Next (hold it to fade into the next track)' : 'Next (hold it to skip at once)'
+  return settings.hold_fade ? 'Next (hold to fade into the next track)' : 'Next (hold to skip immediately)'
 }

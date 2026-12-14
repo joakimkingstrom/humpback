@@ -69,22 +69,22 @@ it('turns cover track lookups on, shows progress, and saves an optional key', as
   )
   expect(
     await screen.findByText(
-      /120 of 5,000 different tracks looked up, 7 covers found\. 12 of the tracks were settled through another version of the same track/,
+      /120 of 5,000 different tracks looked up, 7 covers found\. 12 of the tracks were found through another version of the same track/,
     ),
   ).toBeInTheDocument()
   // Settling a song's other versions from its page: on to start with.
   const other = screen.getByRole('checkbox', { name: /Use tracks’ other versions/ })
   expect(other).toBeChecked()
   // With an example of the requests it saves, as a tooltip.
-  const example = screen.getByRole('button', { name: 'An example of the requests it saves' })
+  const example = screen.getByRole('button', { name: 'An example of the requests saved' })
   fireEvent.focus(example)
-  expect(await screen.findByText(/takes 4 requests\s+instead of 8/)).toBeInTheDocument()
+  expect(await screen.findByText(/takes four requests\s+instead of eight/)).toBeInTheDocument()
   const saves = puts.length
   fireEvent.click(example)
   expect(other).toBeChecked() // the icon doesn't untick the box
   expect(puts).toHaveLength(saves)
   // 4,000 requests at 900 a day.
-  expect(screen.getByText(/About 5 more days on SecondHandSongs, at up to 900 requests a day/)).toBeInTheDocument()
+  expect(screen.getByText(/About 5 more days on SecondHandSongs, at up to 900 requests per day/)).toBeInTheDocument()
 
   fireEvent.change(screen.getByLabelText(/SecondHandSongs API key/), { target: { value: 'ed0a8c61-4520-4317-9b95-7a260260b4c0' } })
   fireEvent.click(screen.getByRole('button', { name: 'Check and save' }))
@@ -119,7 +119,7 @@ it('says what the estimate goes by, and how long the tracks you play take', asyn
   )
   expect(
     await screen.findByText(
-      /About 7 more days on SecondHandSongs, at up to 900 requests a day, going by the 2\.6 requests an artist has taken so far\. The tracks you’ve played or rated come first: about 24 hours\./,
+      /About 7 more days on SecondHandSongs, at up to 900 requests per day, based on the 2\.6 requests per artist so far\. Tracks you’ve played or rated come first: about 24 hours\./,
     ),
   ).toBeInTheDocument()
 })

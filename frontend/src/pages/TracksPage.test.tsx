@@ -340,7 +340,7 @@ it('says why the count isn’t the library’s, and widens the numbers for a lon
   await within(table).findByText('Angel')
   const count = screen.getByText(/12,345 tracks/)
   fireEvent.focus(count)
-  expect(await screen.findByRole('tooltip')).toHaveTextContent('Each song is listed once')
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Each track is listed once')
   expect(screen.getByRole('tooltip')).toHaveTextContent('15,000 tracks')
   // Five digits: the play column a digit wider.
   const header = within(table).getAllByRole('row')[0]

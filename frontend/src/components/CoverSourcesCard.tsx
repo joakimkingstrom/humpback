@@ -10,14 +10,14 @@ const KEY = ['admin', 'cover-sources'] as const
 
 const SOURCES: { key: keyof CoverSources; name: string; about: string }[] = [
   { key: 'deezer', name: 'Deezer', about: 'Covers up to 1000 × 1000, found by album and artist.' },
-  { key: 'itunes', name: 'iTunes', about: 'Covers up to 3000 × 3000 (often the biggest), found by album and artist.' },
+  { key: 'itunes', name: 'iTunes', about: 'Covers up to 3000 × 3000 (often the largest), found by album and artist.' },
   {
     key: 'coverartarchive',
     name: 'Cover Art Archive',
-    about: 'MusicBrainz’s covers, scanned by its editors: by the album’s MusicBrainz release.',
+    about: 'Covers scanned by MusicBrainz editors, found by the album’s MusicBrainz release.',
   },
   { key: 'search', name: 'Search', about: 'Pictures found on the web, through the image search (SearXNG) when it’s running.' },
-  { key: 'upload', name: 'Upload', about: 'A picture of your own, for an album cover or an artist.' },
+  { key: 'upload', name: 'Upload', about: 'Your own picture, for an album cover or an artist.' },
 ]
 
 /** The sources that are outside services (with requests to count). */
@@ -38,7 +38,7 @@ export function CoverSourcesCard() {
   const shown = save.isPending ? save.variables : current.data
   return (
     <Card
-      help="These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Edit (Album covers and Artist pics), and best matches don't look there."
+      help="These need no key, so they're on unless turned off here. Sources that are off aren't offered in Library → Edit (Album covers and Artist pics), and aren't used for best matches."
       title="Default sources"
     >
       <div className="space-y-3">

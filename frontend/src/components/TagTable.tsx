@@ -328,7 +328,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
             Forget the changes
           </Button>
         )}
-        <p className="text-xs text-muted">Several values: separate them with semicolons. Empty removes the tag.</p>
+        <p className="text-xs text-muted">Separate several values with semicolons. Leave empty to remove the tag.</p>
       </div>
 
       <div>

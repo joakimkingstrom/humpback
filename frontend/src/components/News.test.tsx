@@ -92,7 +92,7 @@ it('has a cross on a story about your artists: no more news about them', async (
 it('says when news is off', async () => {
   on = false
   show(<NewsList libraryId={1} />)
-  expect(await screen.findByText(/Music news is off on this server/)).toBeTruthy()
+  expect(await screen.findByText(/Music news is turned off/)).toBeTruthy()
 })
 
 it('lets an admin switch news and a suggested feed on', async () => {

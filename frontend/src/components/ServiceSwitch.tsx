@@ -14,8 +14,8 @@ export function ServiceSwitch({ id, name }: { id: ServiceId; name: string }) {
     <Tooltip
       content={
         service.enabled
-          ? `${name} is on. Off: nothing uses it, and what’s set here is kept.`
-          : `${name} is off: nothing uses it. What’s set here is kept.`
+          ? `${name} is on. When off, it isn’t used, and the settings here are kept.`
+          : `${name} is off and isn’t used. The settings here are kept.`
       }
     >
       <span className="inline-flex">
@@ -42,8 +42,8 @@ export function Sources({ sources, fixed, what }: { sources: Source[]; fixed?: R
   const shown = sources.filter(has)
   const rest = sources.filter((s) => !has(s))
   const add = (
-    <Card help={`More places ${what}. Each needs a key or an app of your own, which its card explains.`} title="Add new source">
-      {rest.length === 0 && <p className="text-sm text-muted">Every source there is has been added.</p>}
+    <Card help={`More sources ${what}. Each needs a key or app of your own, explained on its card.`} title="Add new source">
+      {rest.length === 0 && <p className="text-sm text-muted">Every available source has been added.</p>}
       <ul className="divide-y divide-border">
         {rest.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">

@@ -115,9 +115,9 @@ it('lists the folders, adds one, reads one again and takes one out', async () =>
   show()
   expect(await screen.findByText('/music')).toBeTruthy()
   expect(screen.getByText('6 files · read only')).toBeTruthy()
-  expect(await screen.findByText(/2 files couldn’t be read/)).toBeTruthy()
+  expect(await screen.findByText(/2 files couldn’t be scanned/)).toBeTruthy()
   // The only folder can't be taken out.
-  expect(screen.queryByRole('button', { name: /Take .* out of the library/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Take .* from the library/ })).toBeNull()
 
   // Another folder: asked for once "Add new folder" is pressed.
   expect(screen.queryByLabelText('The new folder, as the worker sees it')).toBeNull()
@@ -135,11 +135,11 @@ it('lists the folders, adds one, reads one again and takes one out', async () =>
   // (Added: the field goes until it's asked for again.)
   expect(screen.queryByLabelText('The new folder, as the worker sees it')).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Read /more again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scan /more again' }))
   fireEvent.click(screen.getByRole('button', { name: 'Re-scan all' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Take /more out of the library' }))
-  const sure = await screen.findByRole('dialog', { name: 'Take /more out of the library?' })
-  fireEvent.click(within(sure).getByRole('button', { name: 'Take it out' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove /more from the library' }))
+  const sure = await screen.findByRole('dialog', { name: 'Remove /more from the library?' })
+  fireEvent.click(within(sure).getByRole('button', { name: 'Remove' }))
   await vi.waitFor(() => expect(screen.queryByText('/more')).toBeNull())
   expect(asked).toEqual([
     'POST /api/own-library/folders',
@@ -216,7 +216,7 @@ it('asks for the first folder when there is none', async () => {
   folders = []
   show()
   fireEvent.change(await screen.findByLabelText('The music folder, as the worker sees it'), { target: { value: '/music' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Read the folder' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the folder' }))
   await vi.waitFor(() => expect(asked).toEqual(['PUT /api/own-library']))
 })
 
@@ -225,7 +225,7 @@ it('waits while a folder is being read', async () => {
   show()
   expect(await screen.findByRole('progressbar', { name: 'Reading the music' })).toBeTruthy()
   expect(screen.getByText(/Reading…/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Read /music again' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Scan /music again' })).toBeDisabled()
 })
 
 it('saves chosen pictures as artist.jpg', async () => {
@@ -242,10 +242,10 @@ it('saves chosen pictures as artist.jpg', async () => {
   await vi.waitFor(() => expect(screen.getByRole('button', { name: /Pictures not chosen here.*Shuffle/ })).toBeTruthy())
   expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'PUT /api/own-library/picture-pick'])
   // Shuffle: how often, and pick again now.
-  fireEvent.click(screen.getByRole('button', { name: /How often shuffle picks again/ }))
+  fireEvent.click(screen.getByRole('button', { name: /How often to shuffle/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Weekly' }))
   await vi.waitFor(() => expect(shuffleEvery).toBe('week'))
-  fireEvent.click(screen.getByRole('button', { name: 'Pick every picture again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Choose every picture again' }))
   await vi.waitFor(() => expect(pickedAgain).toBe(1))
 })
 

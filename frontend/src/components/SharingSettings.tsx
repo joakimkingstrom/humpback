@@ -39,7 +39,7 @@ export function SharingSettings() {
   if (!sharing.data) return null
   if (me?.is_admin) return <AdminSharing value={sharing.data} />
   if (sharing.data.enabled) return <ShareLinksList all={false} />
-  return <p className="text-sm text-muted">Public links are off: an admin can turn them on.</p>
+  return <p className="text-sm text-muted">Public links are turned off. An admin can turn them on.</p>
 }
 
 function AdminSharing({ value }: { value: Sharing }) {
@@ -75,7 +75,7 @@ function AdminSharing({ value }: { value: Sharing }) {
           />
           <span>
             <span className="font-medium">
-              <Help text="Links to an album or a track that anyone can open and listen to (not download), without logging in.">
+              <Help text="Links to an album or track that anyone can open and listen to (not download), without signing in.">
                 Public links
               </Help>
             </span>
@@ -83,8 +83,8 @@ function AdminSharing({ value }: { value: Sharing }) {
         </label>
         {!value.can_enable && (
           <Notice tone="warn">
-            None of the app's addresses is https (APP_URL is {value.addresses[0]?.url}): public links need https. Give it one (APP_URL, the
-            Tailscale one, or one in EXTRA_ORIGINS) and they can be turned on.
+            None of the app's addresses are https (APP_URL is {value.addresses[0]?.url}). Public links need https. Add one (APP_URL, the
+            Tailscale one, or one in EXTRA_ORIGINS) to turn them on.
           </Notice>
         )}
         {error && <Notice tone="error">{error}</Notice>}
@@ -92,7 +92,7 @@ function AdminSharing({ value }: { value: Sharing }) {
           <>
             <div>
               <p className="mb-1 font-medium">
-                <Help text="At every https address the app has: the same link, at whichever address you send.">Where links work</Help>
+                <Help text="At every https address the app has: the same link, at whichever address you share.">Where links work</Help>
               </p>
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {value.addresses.map((a) => (
@@ -109,7 +109,7 @@ function AdminSharing({ value }: { value: Sharing }) {
             <div className="grid items-center gap-3 sm:grid-cols-[12rem_1fr]">
               <span>
                 <span className="block font-medium">
-                  <Help text="Offered first; whoever makes one can pick another.">New links use</Help>
+                  <Help text="Selected by default. Whoever creates a link can choose another.">New links use</Help>
                 </span>
               </span>
               <Select
@@ -120,12 +120,12 @@ function AdminSharing({ value }: { value: Sharing }) {
               />
               <span>
                 <span className="block font-medium">Links last</span>
-                <span className="text-xs text-muted">What a new link offers first.</span>
+                <span className="text-xs text-muted">The default for new links.</span>
               </span>
               <Select label="Links last" value={value.expiry} options={EXPIRIES} onChange={(expiry) => void put({ expiry })} />
               <span>
                 <span className="block font-medium">
-                  <Help text="Each link. An hour of CD-quality FLAC is about 600 MB.">Bandwidth</Help>
+                  <Help text="Per link. An hour of CD-quality FLAC is about 600 MB.">Bandwidth</Help>
                 </span>
               </span>
               <Select
@@ -136,7 +136,7 @@ function AdminSharing({ value }: { value: Sharing }) {
               />
               <span>
                 <span className="block font-medium">
-                  <Help text="The most a link sends: tracks above it are converted, and use less of the bandwidth.">Quality</Help>
+                  <Help text="The maximum quality per link. Tracks above it are converted and use less bandwidth.">Quality</Help>
                 </span>
               </span>
               <Select<Quality> label="Quality" value={value.quality} options={QUALITIES} onChange={(quality) => void put({ quality })} />
@@ -146,8 +146,8 @@ function AdminSharing({ value }: { value: Sharing }) {
         )}
         <p className="text-xs text-muted">
           People outside your network can only open a link at an address that reaches the app from outside (a public hostname, or Tailscale
-          with Funnel on). Humpback isn’t responsible for what you share: it’s up to each person to know which music they may share, and
-          with whom.
+          with Funnel turned on). Humpback isn’t responsible for what you share: it’s up to each person to know which music they’re allowed
+          to share, and with whom.
         </p>
       </div>
     </Card>
@@ -180,7 +180,7 @@ export function ShareLinksList({ all }: { all: boolean }) {
       {error && <Notice tone="error">{error}</Notice>}
       {list.length === 0 ? (
         <p className="text-xs text-muted">
-          {links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}
+          {links.isPending ? '' : 'No links yet. Create one from an album’s or a track’s menu (Share a link).'}
         </p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">

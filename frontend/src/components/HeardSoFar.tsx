@@ -46,7 +46,7 @@ export function HeardSoFar({ libraryId }: { libraryId: number }) {
           <span className="block text-sm text-muted">
             {formatCount(heard)} of {formatCount(songs)} tracks heard
           </span>
-          <span className="mt-1 block text-xs text-accent group-hover:underline">The ones you haven&rsquo;t played →</span>
+          <span className="mt-1 block text-xs text-accent group-hover:underline">Tracks you haven&rsquo;t played →</span>
         </span>
       </Link>
       {/* The artists and albums too: heard when any of their tracks was. */}
