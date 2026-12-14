@@ -58,6 +58,8 @@ async def test_folders_selections_and_every_tag(app: FastAPI, music: Path) -> No
     assert [f["path"] for f in shallow["files"]] == ["extra/demo.mp3"]
     album = await chosen(album_keys=[200])
     assert sorted(f["path"] for f in album["files"]) == ["300.flac", "301.flac"]
+    track = await chosen(track_keys=[album["files"][0]["item_key"]])
+    assert [f["path"] for f in track["files"]] == [album["files"][0]["path"]]
     assert (await owner.post(f"{base}/selection", json={}, headers=CSRF)).status_code == 400
 
     # Files read before every tag was kept: the scan's fields, and every tag once read.

@@ -129,7 +129,7 @@ async def selection(
     library_id: int, body: EditorSelectionIn, db: DbDep, user: UserDep
 ) -> EditorSelectionOut:
     """The files chosen, with their tags: folders' (and those in them, with `deep`), albums',
-    artists' (the files that are their tracks), or files by id. In folder and path order."""
+    artists' (the files that are their tracks), tracks' or files by id. In folder and path order."""
     server = await _server(db, user, library_id)
     shut = await music_folders.locked(db, server)
     conditions: list[Any] = []
@@ -153,6 +153,8 @@ async def selection(
                 select(Track.item_key).where(Track.library_id == server.id, or_(*tracks))
             )
         )
+    if body.track_keys:
+        conditions.append(MediaFile.item_key.in_(body.track_keys))
     if body.file_ids:
         conditions.append(MediaFile.id.in_(body.file_ids))
     if not conditions:

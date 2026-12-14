@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EditTagsDialog } from '../components/EditTagsDialog'
 import { TagEditingPage } from './TagEditingPage'
 
 const album = (key: number, title: string, extra = {}) => ({
@@ -321,5 +322,21 @@ describe('Tag editing', () => {
     expect(body.changes).toHaveLength(5)
     const chosen = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/editor/selection'))!
     expect(await (chosen[0] as Request).clone().json()).toEqual({ folders: [{ folder_id: 1, path: 'Radiohead', deep: true }] })
+  })
+
+  it('edits an artist’s tags from Explore, in a dialog', async () => {
+    const onClose = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <EditTagsDialog libraryId={1} title="Radiohead" selection={{ artist_keys: [100] }} onClose={onClose} />
+      </QueryClientProvider>,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Edit tags: Radiohead' })
+    expect(await within(dialog).findByLabelText('Album')).toHaveValue('OK Computer')
+    expect(within(dialog).getByText('Editing all 2 files')).toBeInTheDocument()
+    const chosen = fetchMock.mock.calls.find(([r]) => new URL((r as Request).url).pathname.endsWith('/editor/selection'))!
+    expect(await (chosen[0] as Request).clone().json()).toEqual({ artist_keys: [100] })
+    fireEvent.click(within(dialog).getByRole('button', { name: /close/i }))
+    expect(onClose).toHaveBeenCalled()
   })
 })

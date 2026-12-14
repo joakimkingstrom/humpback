@@ -663,6 +663,7 @@ class EditorSelectionIn(BaseModel):
     folders: list[EditorFolderIn] = Field(default_factory=list, max_length=50)
     album_keys: list[int] = Field(default_factory=list, max_length=500)
     artist_keys: list[int] = Field(default_factory=list, max_length=100)
+    track_keys: list[int] = Field(default_factory=list, max_length=2000)
     file_ids: list[int] = Field(default_factory=list, max_length=5000)
 
 

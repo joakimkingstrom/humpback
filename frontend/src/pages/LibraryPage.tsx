@@ -54,6 +54,7 @@ import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibrary } from '../components/useLibrary'
 import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
+import { EditTagsButton } from '../components/EditTagsDialog'
 import { ArtistNfo } from '../components/NfoCards'
 import { TagHistory } from '../components/TagEditor'
 import { TagChips } from '../components/TagChip'
@@ -1669,6 +1670,14 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}
+            {!play && owner && (
+              <EditTagsButton
+                libraryId={libraryId}
+                title={a.title}
+                selection={{ artist_keys: [a.item_key] }}
+                className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+              />
+            )}
           </div>
           {!play && flag}
         </div>
@@ -1824,6 +1833,8 @@ function PlayAlbum({
   artistKey: number | null
   thumb: string | null
 }) {
+  const owner = useActiveLibrary().active?.is_owner === true
+  const play = usePlayMode()
   return (
     <div
       className="hidden items-center gap-2 md:flex"
@@ -1861,6 +1872,14 @@ function PlayAlbum({
         </button>
       </Tooltip>
       <MoreButton target={{ kind: 'album', libraryId, key: albumKey, title, artist, artistKey, thumb }} />
+      {owner && !play && (
+        <EditTagsButton
+          libraryId={libraryId}
+          title={title}
+          selection={{ album_keys: [albumKey] }}
+          className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+        />
+      )}
     </div>
   )
 }

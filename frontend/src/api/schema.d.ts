@@ -4248,7 +4248,7 @@ export interface paths {
         /**
          * Selection
          * @description The files chosen, with their tags: folders' (and those in them, with `deep`), albums',
-         *     artists' (the files that are their tracks), or files by id. In folder and path order.
+         *     artists' (the files that are their tracks), tracks' or files by id. In folder and path order.
          */
         post: operations["selection_api_libraries__library_id__files_editor_selection_post"];
         delete?: never;
@@ -12718,6 +12718,8 @@ export interface components {
             album_keys?: number[];
             /** Artist Keys */
             artist_keys?: number[];
+            /** Track Keys */
+            track_keys?: number[];
             /** File Ids */
             file_ids?: number[];
         };

@@ -13,11 +13,11 @@ import {
   type MbBest,
   type RenamePlan,
 } from '../api/files'
-import { folderKey, useEditorSelection, type EditorFolder, type EditorSelection } from '../api/editor'
+import { folderKey, type EditorFolder } from '../api/editor'
+import { ChosenTags } from '../components/EditTagsDialog'
 import { Dialog } from '../components/Dialog'
 import { FolderTree } from '../components/FolderTree'
 import { Segmented } from '../components/Segmented'
-import { TagTable } from '../components/TagTable'
 import { DuplicatesDialog } from '../components/DuplicatesDialog'
 import { SoundQualityDialog } from '../components/SoundQualityDialog'
 import { LyricsDialog } from '../components/LyricsDialog'
@@ -344,30 +344,6 @@ function TagEditing({ libraryId }: { libraryId: number }) {
       )}
       {action === 'quality' && <SoundQualityDialog libraryId={libraryId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog libraryId={libraryId} canWrite={canWrite} onClose={() => setAction(null)} />}
-    </div>
-  )
-}
-
-/** The tags of what's chosen on the left: every tag of its files, to edit. */
-function ChosenTags({ libraryId, canWrite, selection }: { libraryId: number; canWrite: boolean; selection: EditorSelection | null }) {
-  const found = useEditorSelection(libraryId, selection)
-  if (selection === null) return <p className="text-sm text-muted">Choose albums or folders on the left to see every tag in their files.</p>
-  if (found.isPending) return <Spinner />
-  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
-  const { files, unread, more } = found.data
-  return (
-    <div className="space-y-3">
-      {unread > 0 && (
-        <p className="flex items-center gap-2 text-sm text-muted" role="status">
-          <Spinner small /> Reading every tag of {formatCount(unread)} {unread === 1 ? 'file' : 'files'}…
-        </p>
-      )}
-      {more && <Notice>Only the first {formatCount(files.length)} files are here: choose fewer to see the rest.</Notice>}
-      {files.length === 0 ? (
-        <p className="text-sm text-muted">No music files here.</p>
-      ) : (
-        <TagTable key={JSON.stringify(selection)} libraryId={libraryId} files={files} canWrite={canWrite} />
-      )}
     </div>
   )
 }
