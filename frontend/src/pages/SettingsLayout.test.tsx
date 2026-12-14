@@ -8,11 +8,13 @@ import { SettingsLayout } from './SettingsLayout'
 let admin = true
 let owner = true
 let kind = 'own'
+let plexToo = false
 
 beforeEach(() => {
   admin = true
   owner = true
   kind = 'own'
+  plexToo = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
@@ -32,6 +34,20 @@ beforeEach(() => {
             connection_kind: 'local',
             music_section_keys: ['3'],
           },
+          ...(plexToo
+            ? [
+                {
+                  id: 2,
+                  machine_identifier: 'p',
+                  name: 'Plexy',
+                  kind: 'plex',
+                  is_owner: true,
+                  approved: true,
+                  connection_kind: 'local',
+                  music_section_keys: ['1'],
+                },
+              ]
+            : []),
         ])
       if (url.pathname === '/api/news/mine') return json({ enabled: false, feeds: [] })
       return json({})
@@ -105,6 +121,15 @@ describe('Settings', () => {
     expect(within(nav).queryByRole('link', { name: 'Tools' })).toBeNull()
   })
 
+  it('has importing from Plex in Library → Tools, and no Plex page', async () => {
+    plexToo = true
+    renderAt('/settings/common/library/tools')
+    expect(await screen.findByRole('heading', { name: 'Import from Plex' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Common settings' })
+    expect(within(nav).queryByRole('link', { name: 'Plex' })).toBeNull()
+  })
+
   it('keeps the owner’s and the admins’ pages to them', async () => {
     admin = false
     owner = false
@@ -120,12 +145,13 @@ describe('Settings', () => {
     const nav = screen.getByRole('navigation', { name: 'Explore settings' })
     expect(within(nav).queryByRole('link', { name: 'Playlist images' })).toBeNull()
     expect(within(nav).queryByRole('link', { name: 'Text logo fonts' })).toBeNull()
-    // (An owner who isn't an admin has the library, without its tuning; Plex only with a Plex server.)
+    // (An owner who isn't an admin has the library, without its tuning; someone with only a Plex
+    // server, nothing here: theirs is on You → Export & import.)
     const mine = settingsTabs({ owner: true, admin: false, plex: false, news: false })
     const common = mine[0].groups.flatMap((g) => g.pages)
     expect(common.map((p) => p.slug)).toEqual(['library'])
     expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'tools'])
-    expect(settingsTabs({ owner: false, admin: false, plex: true, news: false })[0].groups[0].pages.map((p) => p.slug)).toEqual(['plex'])
+    expect(settingsTabs({ owner: false, admin: false, plex: true, news: false }).map((t) => t.slug)).not.toContain('common')
   })
 
   it('narrows the list to the pages that match a search, in every tab', async () => {
@@ -163,6 +189,7 @@ describe('Settings', () => {
       ['player/playing/sound', 'play/player/audio'],
       ['services/musicbrainz', 'common/services/music'],
       ['export/logos', 'common/library/tools'],
+      ['common/plex', 'common/library/tools'],
       ['other-servers', 'common/network/general'],
       ['about', 'about/about'],
       ['jobs', 'about/jobs'],

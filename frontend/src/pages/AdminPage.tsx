@@ -8,9 +8,12 @@ import { useResetLink } from '../api/accounts'
 import { useEveryoneSharedWith, useStopSharing } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
 
+/** Users & access: which servers people may use. Only while Plex servers are connected
+ * (the music folder's library alone is everyone's). */
 export function ServersCard() {
   const servers = useAdminLibraries()
   const approve = useApproveLibrary()
+  if (servers.data && servers.data.length <= 1) return null
   return (
     <Card title="Servers">
       {servers.isPending && <Spinner small />}

@@ -64,7 +64,7 @@ import { OtherServersPage, SharingPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
-import { AvailableServers, ConnectedServer, FromPlexCard, ImportEntry, OwnFolderCard } from './LibrariesPage'
+import { FromPlexCard, OwnFolderCard, PlexImportCard } from './LibrariesPage'
 import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard } from './SettingsPage'
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
@@ -111,22 +111,34 @@ function Merges() {
   return <MergedCard libraryId={active.id} />
 }
 
-/** Common → Library → Tools: the covers in the files, and logo packs. (What changes the
- * files' tags, pictures to disk and the history are in the tag editor: Library → Edit → Tags.) */
+/** Common → Library → Tools: the covers in the files, and logo packs; for admins, importing
+ * from Plex, and (with a Plex server of theirs connected) Plex's metadata into the files.
+ * (What changes the files' tags, pictures to disk and the history are in the tag editor:
+ * Library → Edit → Tags.) */
 function Tools() {
   const { active } = useActiveLibrary()
+  const admin = Boolean(useMe().data?.is_admin)
+  const source = (useLibraries().data ?? []).find((server) => server.kind !== 'own' && server.is_owner)
   if (!active) return null
   return (
     <Stack>
       <Columns
-        left={<ArtworkCard libraryId={active.id} />}
+        left={
+          <>
+            <ArtworkCard libraryId={active.id} />
+            {admin && <PlexImportCard />}
+          </>
+        }
         right={
-          <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
-            <div className="space-y-6">
-              <LogoPackImport libraryId={active.id} plain />
-              <LogoPackExport libraryId={active.id} plain />
-            </div>
-          </Card>
+          <>
+            <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
+              <div className="space-y-6">
+                <LogoPackImport libraryId={active.id} plain />
+                <LogoPackExport libraryId={active.id} plain />
+              </div>
+            </Card>
+            {admin && source && <PlexSyncCard libraryId={source.id} />}
+          </>
         }
       />
     </Stack>
@@ -151,44 +163,7 @@ function Users() {
             <AchievementsCard />
             <AccessSettingsCard />
             <OidcSettingsCard />
-          </>
-        }
-      />
-    </Stack>
-  )
-}
-
-/** Common → Plex: the Plex servers connected and yours to connect, beside what's taken from
- * Plex (its metadata into the files, and everything the import brings over). */
-function Plex() {
-  const servers = useLibraries()
-  const admin = Boolean(useMe().data?.is_admin)
-  const plex = (servers.data ?? []).filter((server) => server.kind !== 'own')
-  const source = plex.find((server) => server.is_owner)
-  return (
-    <Stack>
-      <Columns
-        left={
-          <>
-            <Card title="Your Plex servers">
-              <AvailableServers />
-            </Card>
-            {plex.map((server) => (
-              <ConnectedServer key={server.id} server={server} />
-            ))}
-          </>
-        }
-        right={
-          <>
-            {admin && (
-              <Card title="Import from Plex">
-                <div className="text-sm [&>div]:border-0 [&>div]:pt-0">
-                  <ImportEntry />
-                </div>
-              </Card>
-            )}
-            {source && <PlexSyncCard libraryId={source.id} />}
-            {admin && <ServersCard />}
+            <ServersCard />
           </>
         }
       />
@@ -333,7 +308,6 @@ const VIEWS: Record<string, () => ReactNode> = {
   ),
   'common/services/other': () => <OtherServices />,
   'common/tailscale': () => <TailscalePage />,
-  'common/plex': () => <Plex />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,
   'explore/playlist-images/services': () => <Columns left={<UnsplashKeyCard />} right={null} />,
   'explore/fonts/installed': () => <OfferedFonts />,

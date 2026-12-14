@@ -74,7 +74,9 @@ it('leaves that to the whole import for an admin', async () => {
   expect(screen.queryByText('From Plex')).not.toBeInTheDocument()
 })
 
-it('points someone with a Plex server connected to the Plex page', async () => {
+it('shows someone with a Plex server connected its card, to import from', async () => {
   shown(<FromPlexCard />)
-  expect(await screen.findByRole('link', { name: 'import them on the Plex page' })).toHaveAttribute('href', '/settings/common/plex')
+  fireEvent.click(await screen.findByRole('button', { name: 'Import' }))
+  expect(await screen.findByText(/30 of 40 tracks are here too/)).toBeInTheDocument()
+  expect(screen.queryByText('From Plex')).not.toBeInTheDocument()
 })
