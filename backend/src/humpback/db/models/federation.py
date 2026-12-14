@@ -27,6 +27,7 @@ __all__ = [
     "CensusHeard",
     "CensusRecord",
     "CensusVouch",
+    "FriendCover",
     "FriendPicture",
     "FriendWord",
     "GigRecord",
@@ -459,6 +460,25 @@ class FriendPicture(Base):
     )
     mbid: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
     value: Mapped[Any] = mapped_column(JSONB)
+    got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class FriendCover(Base):
+    """An album cover a paired server chose from a source (humpback.federation.friends_artwork),
+    by the album's MusicBrainz ID: the picture's id there (the SHA-1 it's kept under), its size,
+    and where it came from. The picture itself is fetched when it's used: for an album with no
+    cover here, or when someone picks it on Album covers. Goes with the pairing."""
+
+    __tablename__ = "friend_covers"
+
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("peers.id", ondelete="CASCADE"), primary_key=True
+    )
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True, index=True)
+    picture: Mapped[str] = mapped_column(String(40))
+    width: Mapped[int]
+    height: Mapped[int]
+    source: Mapped[str] = mapped_column(String(32))
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

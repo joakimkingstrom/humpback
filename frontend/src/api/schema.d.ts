@@ -18196,10 +18196,10 @@ export interface components {
         PeerExchangeOut: {
             /**
              * Kind
-             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share; figures: the network's figures and its map.
+             * @description analysis: the sound analysis; said: similar artists, styles, moods and popularity; texts: biographies, reviews and albums' ratings; dials: what listeners taught the dials; gigs: the gigs people share; figures: the network's figures and its map; pictures: artists' header pictures and logos chosen from fanart.tv; artwork: album covers chosen from a source.
              * @enum {string}
              */
-            kind: "analysis" | "said" | "texts" | "dials" | "gigs" | "figures" | "pictures";
+            kind: "analysis" | "said" | "texts" | "dials" | "gigs" | "figures" | "pictures" | "artwork";
             /**
              * Take
              * @description This server takes it from that one (off until turned on).

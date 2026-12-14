@@ -9,8 +9,9 @@ be asked about: similar artists, styles, moods and popularity
 and how they rate albums (humpback.federation.friends_texts); what listeners taught the
 dials (humpback.federation.friends_dials); the gigs people share
 (humpback.federation.friends_gigs); the figures and the map
-(humpback.federation.friends_figures); and the artists' header pictures and logos chosen
-(humpback.federation.friends_pictures). Similar artists and texts go by keys: a
+(humpback.federation.friends_figures); the artists' header pictures and logos chosen
+(humpback.federation.friends_pictures); and album covers, the pictures themselves
+(humpback.federation.friends_artwork). Similar artists and texts go by keys: a
 summary of those a server gives, then signed packs of the ones asked for
 (`keys_summary`, `fetch_summary`, `signed_pack`, `read_pack`).
 
@@ -51,7 +52,8 @@ DIALS = "dials"  # what listeners taught the dials
 GIGS = "gigs"  # the gigs people share
 FIGURES = "figures"  # the network's figures and its map
 PICTURES = "pictures"  # the artists' header pictures and logos chosen
-KINDS = (ANALYSIS, SAID, TEXTS, DIALS, GIGS, FIGURES, PICTURES)
+ARTWORK = "artwork"  # album covers chosen from sources: the pictures themselves
+KINDS = (ANALYSIS, SAID, TEXTS, DIALS, GIGS, FIGURES, PICTURES, ARTWORK)
 GIVER = "peer:"
 STOP_AT = metadata.STOP_AT  # mismatches before a server can be stopped...
 STOP_SHARE = metadata.STOP_SHARE  # ...when they're more than this share of what was checked
@@ -147,6 +149,10 @@ async def forget(db: AsyncSession, data_dir: Path, peer_id: int, kind: str) -> i
         from humpback.federation import friends_pictures
 
         return await friends_pictures.forget(db, get_settings(), peer_id)
+    if kind == ARTWORK:
+        from humpback.federation import friends_artwork
+
+        return await friends_artwork.forget(db, peer_id)
     return 0
 
 
@@ -243,6 +249,10 @@ async def held(db: AsyncSession, peer_id: int, kind: str) -> int:
         from humpback.federation import friends_pictures
 
         return await friends_pictures.held(db, peer_id)
+    if kind == ARTWORK:
+        from humpback.federation import friends_artwork
+
+        return await friends_artwork.held(db, peer_id)
     return 0
 
 

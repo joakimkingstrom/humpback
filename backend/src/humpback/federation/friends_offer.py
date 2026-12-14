@@ -27,6 +27,7 @@ from humpback.db.models.base import utcnow
 from humpback.federation import (
     friends,
     friends_analysis,
+    friends_artwork,
     friends_figures,
     friends_pictures,
     friends_texts,
@@ -83,6 +84,8 @@ async def mine(db: AsyncSession, settings: Settings, me: OurKey, asker: Peer) ->
             int("background" in choice or "logo" in choice) + int(round_art.KIND in choice)
             for choice in items.values()
         )
+    if await friends.gives(db, asker.id, friends.ARTWORK):
+        out[friends.ARTWORK] = len(await friends_artwork._given(db, asker))
     if asker.shows_people:
         out[PEOPLE] = int(await db.scalar(select(func.count()).select_from(User)) or 0)
     return out

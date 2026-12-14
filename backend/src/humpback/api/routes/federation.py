@@ -62,6 +62,7 @@ from humpback.federation import (
     census,
     friends,
     friends_analysis,
+    friends_artwork,
     friends_dials,
     friends_figures,
     friends_gigs,
@@ -379,6 +380,44 @@ async def pictures_pack(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
     except friends_pictures.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/artwork/summary")
+async def artwork_summary(
+    who: FromDep,
+    db: DbDep,
+    known: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
+) -> dict[str, Any]:
+    """The albums this server has a cover for that it chose from a source, as a summary a
+    paired server looks in before asking (humpback.federation.friends_artwork). Empty when
+    it isn't given that one."""
+    return await friends_artwork.summary(db, who.peer, known)
+
+
+@peers.post("/artwork")
+async def artwork_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
+    """A signed pack of the covers this server gives for the albums asked about: each one's
+    SHA-1, size and source."""
+    try:
+        return await friends_artwork.pack(db, who.me, who.peer, who.body)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a list of keys") from exc
+    except friends_artwork.NotGiven as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/artwork/picture/{picture_id}")
+async def artwork_picture(
+    picture_id: str, who: FromDep, db: DbDep, settings: SettingsDep
+) -> Response:
+    """One of the covers this server gives a paired server, by its id: at most 5 MB, and a
+    number of them a day."""
+    try:
+        data = await friends_artwork.picture(db, settings.data_dir, who.peer, picture_id)
+    except friends_artwork.NotGiven as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not given") from exc
+    await db.commit()
+    return Response(data, media_type="image/jpeg", headers={"cache-control": "private"})
 
 
 @peers.get("/texts/summary")

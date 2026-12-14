@@ -569,12 +569,14 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     (humpback.federation.friends_gigs), their records for the figures and the map
     (humpback.federation.friends_figures), and the artists' pictures their people chose,
     counted for what's popular (humpback.federation.friends_pictures), and artists with no
-    picture of their own given the popular one (humpback.round_art)."""
+    picture of their own given the popular one (humpback.round_art), and the album covers
+    they give, albums with none here given one (humpback.federation.friends_artwork)."""
     from humpback import round_art
     from humpback.db.models import Peer
     from humpback.federation import (
         friends,
         friends_analysis,
+        friends_artwork,
         friends_dials,
         friends_figures,
         friends_gigs,
@@ -590,7 +592,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     from humpback.security.crypto import token_cipher
 
     settings = get_settings()
-    taken = said = written = dials = shows = figures = pictures = 0
+    taken = said = written = dials = shows = figures = pictures = covers_said = 0
     async with (
         get_sessionmaker()() as db,
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -636,6 +638,11 @@ async def take_from_friends(timestamp: int | None = None) -> None:
                 pictures += await friends_pictures.take(db, http, me, peer)
         counted = await friends_pictures.recount(db, settings)
         await db.commit()
+        for peer_id in await friends.taking(db, friends.ARTWORK):
+            peer = await db.get(Peer, peer_id)
+            if peer is not None:
+                covers_said += await friends_artwork.take(db, http, me, peer)
+        covers_filled = await friends_artwork.fill(db, http, settings, me)
         rounded = await round_art.fill(db, http, settings)
     if taken:
         log.info("Analysis from paired servers: %d tracks", taken)
@@ -647,6 +654,11 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         log.info("Figures from paired servers: %d new records", figures)
     if pictures:
         log.info("Pictures from paired servers: %d artists; %d counted", pictures, counted)
+    if covers_said or covers_filled:
+        log.info(
+            "Album covers from paired servers: %d albums offered; %d without one given one",
+            covers_said, covers_filled,
+        )  # fmt: skip
     if rounded:
         log.info("Round pictures picked by the library's setting: %d artists", rounded)
     if written or judged or stopped:
