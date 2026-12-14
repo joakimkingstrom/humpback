@@ -5,6 +5,8 @@ import { useAchievementSettings, useSetAchievementSettings } from '../api/achiev
 import { useConfirm } from '../components/Confirm'
 import { LinkToCopy } from '../components/InvitesCard'
 import { useResetLink } from '../api/accounts'
+import { useEveryoneSharedWith, useStopSharing } from '../api/federation'
+import { formatCount, formatRelative } from '../format'
 
 export function ServersCard() {
   const servers = useAdminLibraries()
@@ -42,6 +44,8 @@ export function ServersCard() {
 
 export function UsersCard({ selfId }: { selfId: number }) {
   const users = useAdminUsers()
+  const outside = useEveryoneSharedWith()
+  const stop = useStopSharing()
   const update = useUpdateUser()
   const remove = useRemoveUser()
   const reset = useResetLink()
@@ -57,7 +61,9 @@ export function UsersCard({ selfId }: { selfId: number }) {
       )}
       {users.isPending && <Spinner small />}
       {users.isError && <Notice tone="error">{errorMessage(users.error)}</Notice>}
-      {(update.isError || remove.isError) && <Notice tone="error">{errorMessage(update.error ?? remove.error)}</Notice>}
+      {(update.isError || remove.isError || stop.isError) && (
+        <Notice tone="error">{errorMessage(update.error ?? remove.error ?? stop.error)}</Notice>
+      )}
       <ul className="divide-y divide-border">
         {users.data?.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
@@ -99,6 +105,44 @@ export function UsersCard({ selfId }: { selfId: number }) {
             )}
           </li>
         ))}
+        {/* People at paired servers this library is shared with: not accounts here, but
+            they use the library, so they're listed with everyone who does. */}
+        {outside.data?.map((g) => {
+          const name = `${g.person}@${g.server}`
+          return (
+            <li key={`peer-${g.id}`} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+              <Avatar name={g.person} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 font-medium">
+                  <span className="truncate">{name}</span>
+                  <Help
+                    text={`Signs in at ${g.server}, a paired server. Your library is shared with them there (Settings → Common → humpback.network → Sharing).`}
+                  >
+                    <Badge>Shared library</Badge>
+                  </Help>
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  {`${formatCount(g.tracks_sent)} ${g.tracks_sent === 1 ? 'track' : 'tracks'} played`}
+                  {g.last_used_at && ` · last listened ${formatRelative(g.last_used_at)}`}
+                </span>
+              </span>
+              <Button
+                variant="danger"
+                onClick={() =>
+                  ask({
+                    title: `Stop sharing with ${name}?`,
+                    body: 'Your library leaves theirs at once, and links they already have stop working.',
+                    yes: 'Stop sharing',
+                    danger: true,
+                    then: () => stop.mutate({ id: g.peer_id, grant: g.id }),
+                  })
+                }
+              >
+                Stop sharing
+              </Button>
+            </li>
+          )
+        })}
       </ul>
     </Card>
   )

@@ -53,6 +53,7 @@ from humpback.api.schemas import (
     PeerPeopleOut,
     ServerNameIn,
     SharedGigsOut,
+    SharedWithOut,
 )
 from humpback.db.models import AgreedClaim, OpenServer, Peer, PeerGrant, PeerInvite
 from humpback.federation import album_ratings as network_ratings
@@ -1372,6 +1373,21 @@ async def _tell(db: DbDep, http: HttpDep, cipher: CipherDep, peer: Peer) -> None
         )
     except httpx.HTTPError:
         log.info("%s wasn't reached to be told who the library is shared with", peer.name)
+
+
+@router.get("/grants", response_model=list[SharedWithOut])
+async def everyone_shared_with(db: DbDep, _: AdminDep) -> list[SharedWithOut]:
+    """Everyone at every paired server this server's library is shared with, by server name
+    and then by their name there."""
+    rows = await db.execute(
+        select(PeerGrant, Peer.name)
+        .join(Peer, Peer.id == PeerGrant.peer_id)
+        .order_by(func.lower(Peer.name), func.lower(PeerGrant.person), PeerGrant.what)
+    )
+    return [
+        SharedWithOut(**_grant_out(grant).model_dump(), peer_id=grant.peer_id, server=name)
+        for grant, name in rows.tuples()
+    ]
 
 
 @router.get("/pairings/{peer_id}/grants", response_model=list[PeerGrantOut])

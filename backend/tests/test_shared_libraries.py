@@ -126,6 +126,9 @@ async def test_a_library_is_shared_with_a_named_person(
     assert again.json()["id"] == made.json()["id"]  # (the same person, however it's typed)
     mine = (await owner.get(URL)).json()
     assert (mine["shared_with"], mine["most_people"], mine["has_library"]) == (1, 10, True)
+    # Everyone it's shared with, at every paired server (for Users & access).
+    (everyone,) = (await owner.get(f"{URL}/grants")).json()
+    assert (everyone["person"], everyone["server"], everyone["peer_id"]) == ("Anna", "Away", peer)
     said = (await _get(away, "/federation/shares")).json()
     assert said["people"] == ["Anna"]
     version = said["library"]["version"]

@@ -175,6 +175,14 @@ class PeerGrantOut(PeerGrantIn):
     last_used_at: dt.datetime | None
 
 
+class SharedWithOut(PeerGrantOut):
+    """Someone at a paired server the library is shared with, with that server: for the list
+    of people on Users & access ("joakim@Their server")."""
+
+    peer_id: int
+    server: str
+
+
 class SharedLibraryOut(BaseModel):
     """A paired server's library, shared with the person asking."""
 

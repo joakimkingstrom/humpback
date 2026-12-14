@@ -90,6 +90,12 @@ export function useSharedWith(peerId: number) {
   })
 }
 
+/** Everyone at every paired server the library is shared with, with their server's name
+ * (Users & access). */
+export function useEveryoneSharedWith() {
+  return useQuery({ queryKey: ['federation', 'shared-with-all'], queryFn: () => unwrap(api.GET('/api/federation/grants')) })
+}
+
 /** Share the library with one of that server's people, by their name there. */
 export const useShareWith = () =>
   useChange(({ id, person }: { id: number; person: string }) =>

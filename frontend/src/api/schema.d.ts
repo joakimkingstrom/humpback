@@ -9510,6 +9510,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everyone Shared With
+         * @description Everyone at every paired server this server's library is shared with, by server name
+         *     and then by their name there.
+         */
+        get: operations["everyone_shared_with_api_federation_grants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/pairings/{peer_id}/grants": {
         parameters: {
             query?: never;
@@ -20988,6 +21009,39 @@ export interface components {
              * @default false
              */
             slow: boolean;
+        };
+        /**
+         * SharedWithOut
+         * @description Someone at a paired server the library is shared with, with that server: for the list
+         *     of people on Users & access ("joakim@Their server").
+         */
+        SharedWithOut: {
+            /**
+             * Person
+             * @description Their name at their own server (what they sign in with there).
+             */
+            person: string;
+            /** Id */
+            id: number;
+            /** What */
+            what: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Bytes Today */
+            bytes_today: number;
+            /** Bytes Sent */
+            bytes_sent: number;
+            /** Tracks Sent */
+            tracks_sent: number;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Peer Id */
+            peer_id: number;
+            /** Server */
+            server: string;
         };
         /** SharingAddress */
         SharingAddress: {
@@ -40757,6 +40811,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyChangeOut"];
+                };
+            };
+        };
+    };
+    everyone_shared_with_api_federation_grants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedWithOut"][];
                 };
             };
         };
