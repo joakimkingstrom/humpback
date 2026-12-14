@@ -42,6 +42,7 @@ from humpback import music_folders, own_merges
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
+    AlbumCover,
     Artist,
     FileScan,
     FolderImage,
@@ -1073,19 +1074,27 @@ async def set_cover_px(db: AsyncSession, px: int) -> None:
 
 def _keep(
     root: Path, data_dir: Path, todo: list[tuple[str, str, bool]], px: int, again: bool
-) -> int:
-    made = 0
+) -> tuple[int, set[str]]:
+    """Covers made, and the pictures kept before their size was written down beside them,
+    whose size is now (their albums are measured again: kept, they read as the kept size)."""
+    made, noted = 0, set()
     for sha1, path, embedded in todo:
-        if not again and kept.cover_file(data_dir, sha1).exists():
+        there = not again and kept.cover_file(data_dir, sha1).exists()
+        if there and kept.original_size(data_dir, sha1) is not None:
             continue
         try:
             found = kept.embedded(root / path) if embedded else None
             data = found[0] if found else None if embedded else (root / path).read_bytes()
         except OSError, kept.PictureError:
             continue
-        if data is not None and kept.keep_cover(data_dir, data, sha1, px):
+        if data is None:
+            continue
+        if there:
+            if kept.note_size(data_dir, data, sha1):
+                noted.add(sha1)
+        elif kept.keep_cover(data_dir, data, sha1, px):
             made += 1
-    return made
+    return made, noted
 
 
 async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
@@ -1119,7 +1128,19 @@ async def keep_covers(db: AsyncSession, server: Library, data_dir: Path) -> int:
             todo.setdefault(sha1, (sha1, at, False))
     await db.commit()  # (the connection goes back while the pictures are read)
     # (Whole paths, so under no folder in particular.)
-    made = await asyncio.to_thread(_keep, Path("/"), data_dir, list(todo.values()), px, again)
+    made, noted = await asyncio.to_thread(
+        _keep, Path("/"), data_dir, list(todo.values()), px, again
+    )
+    measured_again = [thumb(sha1) for sha1 in sorted(noted)]
+    for start in range(0, len(measured_again), 1000):
+        await db.execute(
+            update(AlbumCover)
+            .where(
+                AlbumCover.library_id == server.id,
+                AlbumCover.thumb.in_(measured_again[start : start + 1000]),
+            )
+            .values(thumb=None)
+        )
     # (Only what was made: the size may have been changed meanwhile, and then they're made
     # again: `applied`.)
     latest = await get_instance_value(db, SETTINGS) or {}

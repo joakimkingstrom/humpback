@@ -312,10 +312,16 @@ def cover_file(data_dir: Path, digest: str) -> Path:
     return data_dir / "covers" / digest[:2] / f"{digest}.jpg"
 
 
+def size_file(data_dir: Path, digest: str) -> Path:
+    """Beside a kept copy: how big the picture it was made from is ("<width>x<height>")."""
+    return data_dir / "covers" / digest[:2] / f"{digest}.size"
+
+
 def keep_cover(data_dir: Path, data: bytes, digest: str, px: int = COVER_PX) -> bool:
     """Keep a bigger JPEG of a picture, for where a cover is shown large: at most `px` on its
-    longest side (0: as large as the picture is; never enlarged), at the best quality.
-    Replaces the one kept before. Whether it could be made."""
+    longest side (0: as large as the picture is; never enlarged), at the best quality, and
+    the picture's own size beside it (a cover is measured as it is, not as kept). Replaces
+    the one kept before. Whether it could be made."""
     try:
         made = prepare(data, px or 100_000, 100_000_000)
     except PictureError:
@@ -323,7 +329,33 @@ def keep_cover(data_dir: Path, data: bytes, digest: str, px: int = COVER_PX) -> 
     path = cover_file(data_dir, digest)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_whole(path, made)
+    note_size(data_dir, data, digest)
     return True
+
+
+def note_size(data_dir: Path, data: bytes, digest: str) -> bool:
+    """Write down beside the kept copy how big the picture is (its header only is read).
+    Whether it could be."""
+    try:
+        with Image.open(io.BytesIO(data)) as source:
+            width, height = source.size
+    except UnidentifiedImageError, OSError, ValueError:
+        return False
+    sized = size_file(data_dir, digest)
+    sized.parent.mkdir(parents=True, exist_ok=True)
+    write_whole(sized, f"{width}x{height}".encode(), sized.with_suffix(".size-part"))
+    return True
+
+
+def original_size(data_dir: Path, digest: str) -> tuple[int, int] | None:
+    """How big the picture a kept copy was made from is, when that was written down."""
+    if len(digest) != 40 or not all(c in "0123456789abcdef" for c in digest):
+        return None
+    try:
+        width, _, height = size_file(data_dir, digest).read_text().strip().partition("x")
+        return int(width), int(height)
+    except OSError, ValueError:
+        return None
 
 
 def thumbnail_path(data_dir: Path, digest: str) -> Path | None:

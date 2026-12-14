@@ -39,6 +39,7 @@ from humpback.tags.pictures import (
     PictureError,
     cover_path,
     keep_cover,
+    original_size,
     prepare,
     thumbnail,
 )
@@ -136,6 +137,11 @@ class LibraryClient:
         return await asyncio.to_thread(self._picture(await self._ours(path), FULL).read_bytes)
 
     async def image_size(self, path: str, max_bytes: int = 4 * 1024 * 1024) -> tuple[int, int]:
+        """The picture's own size: as it is in the files, not as kept (a 3000 px cover is
+        kept at 1000 unless the admin chose otherwise)."""
+        found = PICTURE.match(await self._ours(path))
+        if found and (size := original_size(self._settings.data_dir, found[1])) is not None:
+            return size
         data = await self.image(path)
         try:
             with Image.open(io.BytesIO(data)) as picture:

@@ -432,3 +432,21 @@ async def test_best_match(
         f"{base}/best", json={"show": "needs", "sources": ["deezer", "itunes"]}, headers=CSRF
     )
     assert only_off.status_code == 422 and "turned off" in only_off.text
+
+
+async def test_a_cover_is_measured_as_it_is_not_as_kept(
+    app: FastAPI, plex: FakePlex, web: dict[str, list[httpx.Request]]
+) -> None:
+    """A cover bigger than covers are kept at reads as its own size, not the kept copy's."""
+    from sqlalchemy import select
+
+    from humpback.db.models import AlbumCover
+    from humpback.library_client import _keep
+    from tests.own import _sha1
+
+    await library(app)
+    _keep(get_settings().data_dir, jpeg(3000, 2000), _sha1(200))
+    await measure()
+    async with get_sessionmaker()() as db:
+        row = await db.scalar(select(AlbumCover).where(AlbumCover.item_key == 200))
+    assert row is not None and (row.width, row.height) == (3000, 2000)
