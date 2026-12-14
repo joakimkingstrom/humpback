@@ -9,6 +9,8 @@ or, for a new edit, where the picture comes from:
 - `{"from": "plex", "thumb": "/library/metadata/1/thumb/2"}`: Plex's poster
 - `{"from": "embedded", "path": "...", "sha1": "..."}`: a song's embedded cover
 - `{"from": "self"}`: the file's own cover (shrinking it)
+- `{"from": "chosen", "sha1": "..."}`: the cover chosen here for the album, as kept
+  (humpback.own_pictures)
 
 plus `"max_px"` for embedded covers. Every picture replaced is kept in the store first, and
 the change then records the SHA-1s of what was there and what was written, so undo works.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -42,6 +45,7 @@ from humpback.music_folders import Roots
 from humpback.tags.pictures import (
     MAX_PX,
     PictureError,
+    cover_file,
     cover_of,
     embed,
     embedded,
@@ -60,6 +64,7 @@ from humpback.tags.rename import MoveError, _within
 log = logging.getLogger(__name__)
 
 FIELDS = ("picture", "image")
+KEPT_SHA1 = re.compile(r"^[0-9a-f]{40}$")
 PLEX_SIZE = 1500
 
 
@@ -106,6 +111,13 @@ def _source(
         if own is None:
             raise Skip("conflict", "The file has no cover any more.")
         return own
+    if origin == "chosen":
+        digest = str(new.get("sha1", ""))
+        path = cover_file(data_dir, digest) if KEPT_SHA1.match(digest) else None
+        try:
+            return path.read_bytes() if path is not None else b""
+        except OSError as exc:
+            raise Skip("failed", "The cover chosen isn't kept any more.") from exc
     if origin in ("folder", "embedded"):
         try:
             path = _within(root, new["path"])

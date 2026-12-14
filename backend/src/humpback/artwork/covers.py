@@ -660,6 +660,11 @@ async def apply(
         kept=False,
     )
     await db.commit()
+    # (Into the files too, when the library's files are written after lookups and the
+    # chosen covers are one of the fields: humpback.tags.writing.)
+    from humpback.worker import enqueue_write_known_tags
+
+    await enqueue_write_known_tags("after")
     row = await db.get(AlbumCover, (album.library_id, album.item_key), populate_existing=True)
     assert row is not None
     return row

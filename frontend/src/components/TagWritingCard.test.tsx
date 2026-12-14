@@ -15,7 +15,7 @@ beforeEach(() => {
     hour: 3,
     tz: 'UTC',
     fields: { genre: 'fill', label: 'fill' },
-    can: ['date', 'genre', 'label', 'rating'],
+    can: ['date', 'genre', 'label', 'rating', 'picture'],
     tag_editing: true,
     last: { at: new Date().toISOString(), set_id: 4, changes: 1240 },
   }
@@ -68,6 +68,9 @@ it('chooses when and what is written into the files by itself, and writes now', 
   await vi.waitFor(async () =>
     expect((await sent('/api/libraries/1/files/writing', 'PUT'))?.fields).toEqual({ genre: 'fill', label: 'fill', rating: 'overwrite' }),
   )
+  // The album covers chosen here: a picture, embedded in the album's files.
+  const covers = screen.getByText('Album covers you chose').closest('li')!
+  expect(within(covers).getByRole('button', { name: 'Fill empty' })).toBeInTheDocument()
   const genre = screen.getByText('Genre').closest('li')!
   fireEvent.click(within(genre).getByRole('button', { name: 'Off' }))
   await vi.waitFor(async () =>

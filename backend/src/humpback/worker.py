@@ -1423,7 +1423,9 @@ async def write_known_tags(reason: str = "asked", user_id: int | None = None) ->
         chosen = await writing.settings(db)
         if reason != "asked" and chosen["when"] != reason:
             return
-        change_set = await writing.write(db, own, user_id if reason == "asked" else None)
+        change_set = await writing.write(
+            db, own, user_id if reason == "asked" else None, get_settings().data_dir
+        )
     if change_set is not None:
         log.info("Writing what the library knows (%s): change set %d", reason, change_set.id)
         await enqueue_tag_changes(change_set)

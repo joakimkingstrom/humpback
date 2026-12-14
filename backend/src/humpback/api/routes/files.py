@@ -304,6 +304,8 @@ def _shown(value: Any, field: str | None = None) -> Any:
         return "Plex's poster"
     if origin == "self":
         return f"its own cover, shrunk to {value.get('max_px')} px"
+    if origin == "chosen":
+        return "the cover chosen here"
     return f"from {PurePosixPath(str(value.get('path', ''))).name}"
 
 

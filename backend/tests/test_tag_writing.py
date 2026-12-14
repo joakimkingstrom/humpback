@@ -11,8 +11,9 @@ from mutagen.flac import FLAC
 from sqlalchemy import select, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Album, ItemTag, Tag, User, UserItemState
+from humpback.db.models import Album, ItemTag, MediaFile, Tag, User, UserItemState
 from humpback.tags import writing
+from humpback.tags.read import READER
 from tests.fakes import CSRF
 from tests.own import owner_with_files
 from tests.test_files import OK_COMPUTER, make_audio, music, tag_flac  # noqa: F401
@@ -109,3 +110,55 @@ async def test_writing_what_the_library_knows(app: FastAPI, music: Path) -> None
     await write_known_tags.func(reason="after")
     assert len((await owner.get(f"{base}/changes", params={"everything": True})).json()) == 1
     assert (await owner.get(f"{base}/writing")).json()["last"]["changes"] == 0
+
+
+async def test_the_chosen_cover_written_into_the_files(app: FastAPI, music: Path) -> None:  # noqa: F811
+    """A cover chosen here goes into the album's files when the chosen covers are switched
+    on: into files without one (or over another, overwriting), and only once."""
+    import io
+
+    from PIL import Image
+
+    from humpback import own_pictures
+    from humpback.config import get_settings
+    from humpback.tags.pictures import embedded
+    from humpback.worker import apply_tag_changes, write_known_tags
+
+    owner, sid = await owner_with_files(app, music)
+    base = f"/api/libraries/{sid}/files"
+    await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
+    got = (await owner.get(f"{base}/writing")).json()
+    assert "picture" in got["can"] and "picture" not in got["fields"]  # (off until chosen)
+    put = await owner.put(f"{base}/writing", json={"fields": {"picture": "fill"}}, headers=CSRF)
+    assert put.status_code == 200, put.text
+
+    picture = io.BytesIO()
+    Image.new("RGB", (1600, 1600), "teal").save(picture, "JPEG")
+    async with get_sessionmaker()() as db:
+        album = await db.scalar(select(Album).where(Album.library_id == sid, Album.item_key == 200))
+        assert album is not None
+        await own_pictures.choose(db, get_settings().data_dir, album, picture.getvalue())
+        user_id = await db.scalar(select(User.id).order_by(User.id).limit(1))
+        await db.commit()
+
+    # Files read quickly (tags alone) say nothing of their covers yet: left alone until the
+    # full read, which says they have none.
+    await write_known_tags.func(reason="asked", user_id=user_id)
+    assert (await owner.get(f"{base}/changes", params={"everything": True})).json() == []
+    async with get_sessionmaker()() as db:
+        await db.execute(update(MediaFile).values(reader=READER))
+        await db.commit()
+
+    await write_known_tags.func(reason="asked", user_id=user_id)
+    [written] = (await owner.get(f"{base}/changes", params={"everything": True})).json()
+    assert written["description"].startswith("Written from the library: chosen covers (")
+    assert written["changes"][0]["new_value"] == "the cover chosen here"
+    await apply_tag_changes.func(set_id=written["id"])
+    found = embedded(music / "300.flac")
+    assert found is not None
+    with Image.open(io.BytesIO(found[0])) as cover:
+        assert cover.size == (1000, 1000)  # (as embedded covers are, for most players)
+
+    # In the files already: nothing more to write.
+    await write_known_tags.func(reason="asked", user_id=user_id)
+    assert len((await owner.get(f"{base}/changes", params={"everything": True})).json()) == 1
