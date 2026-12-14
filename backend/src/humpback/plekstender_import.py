@@ -21,6 +21,8 @@ Nothing is taken away, so it can be run again.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+import json
 from collections import Counter
 from types import SimpleNamespace
 from typing import Any
@@ -45,6 +47,28 @@ TAIL = 3
 
 class NotAnExport(ValueError):
     """The file isn't one this can read (or names nobody there)."""
+
+
+def read_export(raw: bytes) -> dict[str, Any]:
+    """The export as it came (gzipped or not), read; NotAnExport, saying why, when it can't be
+    (an empty file, most often: psql's output went somewhere else)."""
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    if not raw.strip():
+        raise NotAnExport(
+            "The export is empty. Check the file psql wrote: when psql runs inside "
+            "Plekstender's database container, the file it writes is in that container."
+        )
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        start = raw[:60].decode("utf-8", "replace")
+        raise NotAnExport(f"This isn't a Plekstender export: it isn't JSON ({start!r}…)") from exc
+    if not isinstance(data, dict):
+        raise NotAnExport(
+            "This isn't a Plekstender export (backend/scripts/plekstender-export.sql)"
+        )
+    return data
 
 
 def _when(value: Any) -> dt.datetime | None:
