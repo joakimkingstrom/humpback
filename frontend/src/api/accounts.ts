@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap } from './client'
+import { api, unwrap, type Schemas } from './client'
 import { keys } from './hooks'
 
 /**
@@ -250,5 +250,40 @@ export function useSetAccessSettings() {
   return useMutation({
     mutationFn: (body: { team: string | null; aud: string | null }) => unwrap(api.PUT('/api/auth/access/settings', { body })),
     onSuccess: (data) => qc.setQueryData(accessSettings, data),
+  })
+}
+
+// --- signing in with an OpenID Connect provider (plan-2026-12-14-oidc, stage 2) ---------------
+
+/** For the sign-in page: whether a provider is set up, and the name on its button. */
+export function useOidcState() {
+  return useQuery({ queryKey: ['auth', 'oidc'], queryFn: () => unwrap(api.GET('/api/auth/oidc')), retry: false })
+}
+
+/** Where the browser goes to sign in with the provider (or, `link`, to link it to this account). */
+export function oidcStart(options: { link?: boolean; after?: string } = {}): string {
+  const query = new URLSearchParams()
+  if (options.link) query.set('link', 'true')
+  if (options.after && options.after !== '/') query.set('after', options.after)
+  const tail = query.toString()
+  return `/api/auth/oidc/start${tail ? `?${tail}` : ''}`
+}
+
+const oidcSettings = ['auth', 'oidc', 'settings'] as const
+
+/** The OpenID provider as set up here (admins). */
+export function useOidcSettings() {
+  return useQuery({ queryKey: oidcSettings, queryFn: () => unwrap(api.GET('/api/auth/oidc/settings')) })
+}
+
+export function useSetOidcSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['OidcSettingsIn']) => unwrap(api.PUT('/api/auth/oidc/settings', { body })),
+    onSuccess: (data) => {
+      qc.setQueryData(oidcSettings, data)
+      void qc.invalidateQueries({ queryKey: ['auth', 'oidc'], exact: true })
+      void qc.invalidateQueries({ queryKey: identities })
+    },
   })
 }

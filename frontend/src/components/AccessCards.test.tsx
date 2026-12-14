@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { AccessSettingsCard, LinkedSignInsCard } from './AccessCards'
+import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard } from './AccessCards'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -75,4 +75,51 @@ it('sets up Cloudflare Access, and says whether this page came through it', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
   await waitFor(() => expect(screen.getByLabelText('Team domain')).toHaveValue(''))
   expect(bodies[1]).toEqual({ team: null, aud: null })
+})
+
+it('links the sign-in provider set up here, from the Account page', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ linked: [], access: null, oidc: 'Authentik' })),
+  )
+  render(wrap(<LinkedSignInsCard />))
+  expect(await screen.findByRole('link', { name: 'Link Authentik' })).toHaveAttribute('href', '/api/auth/oidc/start?link=true')
+})
+
+it('sets up the sign-in provider, keeping the secret unless a new one is entered', async () => {
+  let state = {
+    issuer: null as string | null,
+    client_id: null as string | null,
+    has_secret: false,
+    name: null as string | null,
+    from_env: false,
+    redirect_uri: 'https://music.example.com/api/auth/oidc/callback',
+  }
+  const bodies: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      if (input.method === 'PUT') {
+        const body = await input.json()
+        bodies.push(body)
+        state = { ...state, issuer: body.issuer, client_id: body.client_id, name: body.name, has_secret: true }
+      }
+      return json(state)
+    }),
+  )
+  render(wrap(<OidcSettingsCard />))
+  expect(await screen.findByText('https://music.example.com/api/auth/oidc/callback')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Name on the button'), { target: { value: 'Authentik' } })
+  fireEvent.change(screen.getByLabelText('Issuer'), { target: { value: 'https://auth.example.com/application/o/humpback/' } })
+  fireEvent.change(screen.getByLabelText('Client ID'), { target: { value: 'humpback' } })
+  fireEvent.change(screen.getByLabelText('Client secret'), { target: { value: 's3cret' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(bodies).toEqual([
+      { issuer: 'https://auth.example.com/application/o/humpback/', client_id: 'humpback', client_secret: 's3cret', name: 'Authentik' },
+    ]),
+  )
+  expect(await screen.findByPlaceholderText('Kept: leave empty to keep it')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+  await waitFor(() => expect(bodies.at(-1)).toEqual({ issuer: null }))
 })

@@ -165,6 +165,14 @@ class Settings(BaseSettings):
     # setting in Users & access wins.
     access_team_domain: str | None = None
     access_aud: str | None = None
+    # Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the
+    # like): its issuer, a client made for Humpback there, and the name on the button. The
+    # provider sends people back to <APP_URL>/api/auth/oidc/callback. The setting in Users
+    # & access wins.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+    oidc_name: str | None = None
 
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"

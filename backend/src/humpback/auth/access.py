@@ -97,26 +97,27 @@ async def set_config(db: AsyncSession, team: str | None, aud: str | None) -> Non
     await put_instance_value(db, KEY, {"team": team_domain(team), "aud": aud.strip()})
 
 
-class _Keys:
-    """The team's public keys, by team, kept for an hour."""
+class Keys:
+    """Public keys for checking tokens, by the address they're published at (a JWKS: Access's
+    team certs, an OpenID provider's `jwks_uri`), kept for an hour."""
 
     def __init__(self) -> None:
         self._sets: dict[str, tuple[float, jwt.PyJWKSet]] = {}
         self._lock = asyncio.Lock()
 
-    async def key(self, http: httpx.AsyncClient, team: str, kid: str) -> Any:
+    async def key(self, http: httpx.AsyncClient, url: str, kid: str) -> Any:
         now = time.monotonic()
-        kept = self._sets.get(team)
+        kept = self._sets.get(url)
         fresh = kept is not None and now - kept[0] < KEYS_FOR
         if kept is not None and fresh:
             found = self._find(kept[1], kid)
             if found is not None or now - kept[0] < TOO_SOON:
                 return found
         async with self._lock:
-            got = await http.get(f"{team}/cdn-cgi/access/certs", timeout=10.0)
+            got = await http.get(url, timeout=10.0, follow_redirects=False)
             got.raise_for_status()
             keys = jwt.PyJWKSet.from_dict(got.json())
-            self._sets[team] = (time.monotonic(), keys)
+            self._sets[url] = (time.monotonic(), keys)
         return self._find(keys, kid)
 
     @staticmethod
@@ -130,7 +131,7 @@ class _Keys:
         self._sets.clear()
 
 
-keys = _Keys()
+keys = Keys()
 
 
 def token_of(request: Request) -> str | None:
@@ -151,7 +152,7 @@ async def claimed(
         kid = jwt.get_unverified_header(token).get("kid")
         if not isinstance(kid, str):
             return None
-        key = await keys.key(http, found.team, kid)
+        key = await keys.key(http, f"{found.team}/cdn-cgi/access/certs", kid)
         if key is None:
             return None
         said = jwt.decode(

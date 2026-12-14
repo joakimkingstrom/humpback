@@ -6930,6 +6930,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oidc State */
+        get: operations["oidc_state_api_auth_oidc_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oidc Start
+         * @description Off to the provider: to sign in, or (`link`, signed in) to link its sign-in to your
+         *     account. Comes back to the sign-in page, or the Account page, with what went wrong.
+         */
+        get: operations["oidc_start_api_auth_oidc_start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oidc Callback
+         * @description Back from the provider (the address it's given): signed in, or linked.
+         */
+        get: operations["oidc_callback_api_auth_oidc_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oidc Settings
+         * @description The provider as set up here.
+         */
+        get: operations["oidc_settings_api_auth_oidc_settings_get"];
+        /**
+         * Set Oidc Settings
+         * @description Set the provider (no issuer: back to .env's, if any). Its configuration is fetched
+         *     first, so a provider that can't be reached isn't saved.
+         */
+        put: operations["set_oidc_settings_api_auth_oidc_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -14291,6 +14374,11 @@ export interface components {
              * @description This browser came through Cloudflare Access as this person (their email), not linked here yet: it can be.
              */
             access?: string | null;
+            /**
+             * Oidc
+             * @description The OpenID provider set up here, by name: a sign-in with it can be linked (GET /api/auth/oidc/start?link=true).
+             */
+            oidc?: string | null;
         };
         /** IdentityChoice */
         IdentityChoice: {
@@ -14313,6 +14401,11 @@ export interface components {
              * @description access (Cloudflare Access), or oidc.
              */
             kind: string;
+            /**
+             * Name
+             * @description The provider's name, when it's the one set up here.
+             */
+            name?: string | null;
             /** Issuer */
             issuer: string;
             /** Email */
@@ -17290,6 +17383,60 @@ export interface components {
              * @description Left out: all of them.
              */
             ids?: number[] | null;
+        };
+        /** OidcSettingsIn */
+        OidcSettingsIn: {
+            /** Issuer */
+            issuer?: string | null;
+            /** Client Id */
+            client_id?: string | null;
+            /**
+             * Client Secret
+             * @description Left out: the one kept stays.
+             */
+            client_secret?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** OidcSettingsOut */
+        OidcSettingsOut: {
+            /**
+             * Issuer
+             * @description The provider's issuer in use (the app's, else .env's).
+             */
+            issuer: string | null;
+            /** Client Id */
+            client_id: string | null;
+            /**
+             * Has Secret
+             * @description A client secret is kept (never shown).
+             */
+            has_secret: boolean;
+            /**
+             * Name
+             * @description The name on the button.
+             */
+            name: string | null;
+            /**
+             * From Env
+             * @description Set in .env, not in the app.
+             */
+            from_env: boolean;
+            /**
+             * Redirect Uri
+             * @description The address to give the provider for Humpback.
+             */
+            redirect_uri: string;
+        };
+        /**
+         * OidcStateOut
+         * @description For the sign-in page: whether a provider is set up, and the name on its button.
+         */
+        OidcStateOut: {
+            /** Set Up */
+            set_up: boolean;
+            /** Name */
+            name?: string | null;
         };
         /** OnThisDayOut */
         OnThisDayOut: {
@@ -36280,6 +36427,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentitiesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_state_api_auth_oidc_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcStateOut"];
+                };
+            };
+        };
+    };
+    oidc_start_api_auth_oidc_start_get: {
+        parameters: {
+            query?: {
+                link?: boolean;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_callback_api_auth_oidc_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_settings_api_auth_oidc_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettingsOut"];
+                };
+            };
+        };
+    };
+    set_oidc_settings_api_auth_oidc_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettingsOut"];
                 };
             };
             /** @description Validation Error */

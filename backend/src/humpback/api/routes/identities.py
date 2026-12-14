@@ -9,9 +9,17 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 
-from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep, through_access
+from humpback.api.deps import (
+    AdminDep,
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    UserDep,
+    through_access,
+)
 from humpback.api.ratelimit import rate_limit
-from humpback.auth import access, identities
+from humpback.auth import access, identities, oidc
 from humpback.db.models import UserIdentity
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -46,6 +54,9 @@ class AccessSettingsIn(BaseModel):
 class IdentityOut(BaseModel):
     id: int
     kind: str = Field(description="access (Cloudflare Access), or oidc.")
+    name: str | None = Field(
+        default=None, description="The provider's name, when it's the one set up here."
+    )
     issuer: str
     email: str | None
     created_at: dt.datetime
@@ -58,6 +69,11 @@ class IdentitiesOut(BaseModel):
         default=None,
         description="This browser came through Cloudflare Access as this person (their "
         "email), not linked here yet: it can be.",
+    )
+    oidc: str | None = Field(
+        default=None,
+        description="The OpenID provider set up here, by name: a sign-in with it can be linked "
+        "(GET /api/auth/oidc/start?link=true).",
     )
 
 
@@ -134,7 +150,12 @@ async def set_access_settings(
 
 
 async def _mine(
-    request: Request, db: DbDep, settings: SettingsDep, http: HttpDep, user: UserDep
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    user: UserDep,
+    cipher: CipherDep,
 ) -> IdentitiesOut:
     linked = await identities.of(db, user)
     claimed = await access.claimed(request, db, settings, http)
@@ -144,11 +165,18 @@ async def _mine(
     ):
         offer = claimed.email or claimed.subject
     team = (await access.config(db, settings) or access.Config("", "")).team
+    provider = await oidc.config(db, settings, cipher)
+
+    def named(issuer: str) -> str | None:
+        same = provider is not None and issuer.rstrip("/") == provider.issuer.rstrip("/")
+        return provider.name if same and provider else None
+
     return IdentitiesOut(
         linked=[
             IdentityOut(
                 id=i.id,
                 kind="access" if i.issuer == team else "oidc",
+                name="Cloudflare Access" if i.issuer == team else named(i.issuer),
                 issuer=i.issuer,
                 email=i.email,
                 created_at=i.created_at,
@@ -157,20 +185,31 @@ async def _mine(
             for i in linked
         ],
         access=offer,
+        oidc=provider.name if provider else None,
     )
 
 
 @router.get("/me/identities", response_model=IdentitiesOut)
 async def my_identities(
-    request: Request, db: DbDep, settings: SettingsDep, http: HttpDep, user: UserDep
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    user: UserDep,
+    cipher: CipherDep,
 ) -> IdentitiesOut:
     """The sign-ins from outside linked to your account, and one this browser could link."""
-    return await _mine(request, db, settings, http, user)
+    return await _mine(request, db, settings, http, user, cipher)
 
 
 @router.post("/me/identities/access", response_model=IdentitiesOut)
 async def link_access(
-    request: Request, db: DbDep, settings: SettingsDep, http: HttpDep, user: UserDep
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    user: UserDep,
+    cipher: CipherDep,
 ) -> IdentitiesOut:
     """Link the Cloudflare Access sign-in this browser came through to your account."""
     claimed = await access.claimed(request, db, settings, http)
@@ -185,7 +224,7 @@ async def link_access(
             status.HTTP_409_CONFLICT, "That sign-in is linked to another account here."
         ) from exc
     await db.commit()
-    return await _mine(request, db, settings, http, user)
+    return await _mine(request, db, settings, http, user, cipher)
 
 
 @router.delete("/me/identities/{identity_id}", response_model=IdentitiesOut)
@@ -196,6 +235,7 @@ async def unlink(
     settings: SettingsDep,
     http: HttpDep,
     user: UserDep,
+    cipher: CipherDep,
 ) -> IdentitiesOut:
     """Unlink a sign-in from outside: it no longer signs you in."""
     gone = await db.execute(
@@ -204,4 +244,4 @@ async def unlink(
     if not getattr(gone, "rowcount", 0):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such sign-in")
     await db.commit()
-    return await _mine(request, db, settings, http, user)
+    return await _mine(request, db, settings, http, user, cipher)

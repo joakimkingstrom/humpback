@@ -2,13 +2,23 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
-import { passkeyProblem, passkeysWork, useAccessSignIn, useAccessState, useFirstAccount, useLogin, usePasskeySignIn } from '../api/accounts'
+import {
+  oidcStart,
+  passkeyProblem,
+  passkeysWork,
+  useAccessSignIn,
+  useAccessState,
+  useFirstAccount,
+  useLogin,
+  useOidcState,
+  usePasskeySignIn,
+} from '../api/accounts'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin } from '../auth/plexSignIn'
 import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
 import { Wordmark } from '../components/Mark'
 import { Button, Notice, Spinner } from '../components/ui'
-import { fieldFrame } from '../components/looks'
+import { buttonClass, fieldFrame } from '../components/looks'
 import { useTheme } from '../theme'
 
 function safeRedirect(state: unknown): string {
@@ -108,6 +118,31 @@ function AccessSignIn({ onSignedIn }: { onSignedIn: () => void }) {
   )
 }
 
+/** With an OpenID provider set up here: off to sign in with it, for someone who linked it. */
+function OidcSignIn({ target }: { target: string }) {
+  const state = useOidcState()
+  const [said] = useState(() => new URLSearchParams(window.location.search).get('oidc'))
+  const name = state.data?.name ?? 'your provider'
+  const note =
+    said === 'unlinked'
+      ? `That ${name} sign-in isn’t linked to an account here. Sign in another way, then link it on your Account page.`
+      : said === 'failed'
+        ? `Signing in with ${name} didn’t work. Try again.`
+        : said === 'off'
+          ? 'Signing in with a provider has been turned off.'
+          : null
+  return (
+    <div className="space-y-3">
+      {note && <Notice tone={said === 'unlinked' ? 'warn' : 'error'}>{note}</Notice>}
+      {state.data?.set_up && (
+        <a href={oidcStart({ after: target })} className={`w-full ${buttonClass('secondary', 'lg')}`}>
+          Sign in with {state.data.name}
+        </a>
+      )}
+    </div>
+  )
+}
+
 export function LoginPage() {
   const { data: me } = useMe()
   const navigate = useNavigate()
@@ -148,6 +183,7 @@ export function LoginPage() {
           </div>
         )}
         {!unclaimed && <AccessSignIn onSignedIn={onSignedIn} />}
+        {!unclaimed && <OidcSignIn target={target} />}
         <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
         {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
       </div>

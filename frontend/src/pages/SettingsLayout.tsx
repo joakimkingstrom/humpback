@@ -25,7 +25,7 @@ import { MusicBrainzContactCard } from '../components/MusicBrainzContactCard'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
-import { AccessSettingsCard, LinkedSignInsCard } from '../components/AccessCards'
+import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
@@ -156,6 +156,7 @@ function Users() {
           <>
             <AchievementsCard />
             <AccessSettingsCard />
+            <OidcSettingsCard />
           </>
         }
       />
