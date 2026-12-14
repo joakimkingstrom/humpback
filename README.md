@@ -69,9 +69,9 @@ COMPOSE_PROFILES=tailscale,traefik
 
 Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
 
-### The image
+### The images
 
-Compose builds Humpback from this folder the first time it starts (the web app, the worker and the rest share one image, `humpback`; the sonic analyser has its own, `humpback-sonic`). To update, fetch the newer code and build again:
+Compose builds Humpback from this folder the first time it starts: an image for each kind of service, with only what that service uses. They are `humpback-web` for the web app, `humpback-worker` for the worker, echo and the database's migrations, `humpback-media` for the media service, and `humpback-sonic` for the sonic analyser. They're "distroless": Python, the libraries it needs and Humpback, with no shell or package manager. So `docker compose exec frontend humpback …` works, but a shell doesn't. To update, fetch the newer code and build again:
 
 ```bash
 git pull

@@ -109,23 +109,76 @@ jobs:
           npm run gen:api
           git diff --exit-code src/api/schema.d.ts
 
-  # Beside the tests, not after them: it only checks that the image builds (nothing is
-  # pushed from here), and waiting for the tests added its time to every run.
+  # Beside the tests, not after them: it checks that the images build, for each CPU on a
+  # runner of its own kind (nothing is pushed from here), and that the images' own ffmpeg
+  # (built with only what the app asks of it) does all the tests ask of the app.
   docker:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: humpback
+          POSTGRES_PASSWORD: humpback
+          POSTGRES_DB: humpback_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U humpback" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The same caches as publish.yml's builds (main's are shared with them).
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          target: media
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      # The analyser's own image (analyser/Dockerfile).
+          cache-from: type=gha,scope=media-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=media-${{ matrix.arch }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: analyser
+          context: .
+          target: worker
+          load: true
+          tags: humpback-worker:ci
+          cache-from: type=gha,scope=worker-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=worker-${{ matrix.arch }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
           push: false
-          cache-from: type=gha,scope=sonic
-          cache-to: type=gha,mode=max,scope=sonic
+          cache-from: type=gha,scope=web-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=web-${{ matrix.arch }}
+      # The analyser's own image (analyser/Dockerfile, built from here for docker/rootfs.sh).
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: analyser/Dockerfile
+          push: false
+          cache-from: type=gha,scope=sonic-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=sonic-${{ matrix.arch }}
+      # The tests make their files with a complete ffmpeg (tests/sound_files.py); the app
+      # uses the image's.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - name: The backend's tests with the image's ffmpeg
+        working-directory: backend
+        run: |
+          docker create --name ffmpeg humpback-worker:ci > /dev/null
+          docker cp ffmpeg:/usr/local/bin/ffmpeg "$RUNNER_TEMP/ffmpeg"
+          docker rm ffmpeg > /dev/null
+          uv sync --locked
+          FFMPEG_PATH="$RUNNER_TEMP/ffmpeg" uv run pytest -n auto
+        env:
+          TEST_DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test

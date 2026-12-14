@@ -1,31 +1,16 @@
 [project]
 name = "humpback"
 version = "0.2.0"
-description = "Humpback: a self-hosted music server and player, for your own music or alongside Plex & Plexamp"
+description = "Humpback: a self-hosted music server and player for your own music"
 requires-python = ">=3.14"
+# What every service needs, the media service nothing more (its image has only these). The
+# rest of the server is the `server` group: the web app's, the worker's and echo's images,
+# and `uv sync` here (default-groups below).
 dependencies = [
-    "alembic>=1.20.1",
-    "cryptography>=50.0.2",
-    "defusedxml>=0.7.1",
-    "fastapi>=0.163.2",
-    "httpx>=0.28.1",
-    "imageio-ffmpeg==0.8.2",
-    "maxminddb>=3.3.0",
-    "mutagen==1.48.1",
-    "numpy>=2.4",
-    "pillow>=13.0.0",
-    "procrastinate>=3.11.0,<4",
-    "psycopg[binary,pool]>=3.3.9",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
-    "pyjwt[crypto]>=2.10",
-    "pyyaml>=6.0.3",
-    "sqlalchemy[asyncio]>=2.1.9",
     "starlette>=1.10.0",
-    "tzdata>=2026.6",
-    "uvicorn[standard]>=0.54.0",
-    "webauthn>=2.2",
-    "websockets>=17.4",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]
@@ -36,7 +21,29 @@ requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+server = [
+    "alembic>=1.20.1",
+    "cryptography>=50.0.2",
+    "defusedxml>=0.7.1",
+    "fastapi>=0.163.2",
+    "httpx>=0.28.1",
+    "maxminddb>=3.3.0",
+    "mutagen==1.48.1",
+    "numpy>=2.4",
+    "pillow>=13.0.0",
+    "procrastinate>=3.11.0,<4",
+    "psycopg[binary,pool]>=3.3.9",
+    "pyjwt[crypto]>=2.10",
+    "pyyaml>=6.0.3",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.54.0",
+    "webauthn>=2.2",
+    "websockets>=17.4",
+]
 dev = [
+    # ffmpeg where none is installed (the images have their own, FFMPEG_PATH).
+    "imageio-ffmpeg==0.8.2",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -46,6 +53,9 @@ dev = [
     "types-defusedxml>=0.7.0.20260504",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+[tool.uv]
+default-groups = ["server", "dev"]
 
 [tool.ruff]
 line-length = 100

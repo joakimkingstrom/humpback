@@ -75,10 +75,11 @@ so a new album never waits for the second round to finish.
 
 `humpback-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
 minutes) for what's new, saying something only when it found something. Files it couldn't
-read are tried again about once a day. That's what its container image runs:
+read are tried again about once a day. That's what its container image runs (built from the
+repository's root, for a script it shares with Humpback's images):
 
 ```sh
-docker build -t humpback-sonic analyser
+docker build -t humpback-sonic -f analyser/Dockerfile .
 docker run -d --read-only --tmpfs /tmp \
   -v /mnt/music:/music:ro -v sonic:/sonic -v sonic-models:/models \
   humpback-sonic

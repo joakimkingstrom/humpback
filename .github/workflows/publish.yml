@@ -1,12 +1,21 @@
-name: Publish image
+name: Publish images
 
-# After CI passes on main, build the image for amd64 and arm64 and push it to GitHub
-# Container Registry: ghcr.io/<owner>/humpback, tagged latest, with its version (0.1.212)
-# and with its commit (sha-1a2b3c4). Releases (release.yml) name one of these builds.
+# After CI passes on main, build the images for amd64 and arm64 and push them to GitHub
+# Container Registry, one for each kind of service (each with only what it uses):
+#   ghcr.io/<owner>/humpback-web     the web app (compose's frontend)
+#   ghcr.io/<owner>/humpback-worker  the worker, echo and db-init
+#   ghcr.io/<owner>/humpback-media   the media service
+#   ghcr.io/<owner>/humpback-sonic   the sonic analyser
+# each tagged latest, with its version (0.1.212) and with its commit (sha-1a2b3c4). Releases
+# (release.yml) name one of these builds.
 #
 # After CI passes on a push to staging: the same, tagged staging and staging-1a2b3c4 (never
 # latest, a version or sha-…, which releases look for), its version marked as a staging
 # build (0.1.212-staging), for trying changes before they go into main.
+#
+# Each CPU builds on a runner of its own kind (ffmpeg and PyAV are compiled: under emulation
+# that would take hours), pushing its images by digest alone; the last job puts each image's
+# two together under its tags.
 #
 # GitHub runs this file as it is on main, whichever branch's CI finished.
 on:
@@ -28,12 +37,18 @@ concurrency:
   cancel-in-progress: ${{ github.event.workflow_run.head_branch != 'staging' }}
 
 jobs:
-  image:
+  # What is built: the version, the commit, and whether to build at all.
+  prepare:
     # Pushes only: CI also runs for pull requests, whose branch may be called staging too.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.newest.outputs.skip }}
+      sha: ${{ steps.commit.outputs.sha }}
+      short: ${{ steps.commit.outputs.short }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +56,8 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           # All of history: the version's last number counts the commits.
           fetch-depth: 0
-      # staging: skip the rest when staging has moved on (that commit builds its own image).
+          persist-credentials: false
+      # staging: skip the rest when staging has moved on (that commit builds its own images).
       - id: newest
         if: github.event.workflow_run.head_branch == 'staging'
         env:
@@ -52,22 +68,11 @@ jobs:
           tip=$(gh api "repos/$REPO/branches/staging" --jq .commit.sha)
           if [ -n "$tip" ] && [ "$tip" != "$SHA" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Skipped: staging has moved on to ${tip::7}, which builds its own image." >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped: staging has moved on to ${tip::7}, which builds its own images." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: steps.newest.outputs.skip != 'true'
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.newest.outputs.skip != 'true'
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.newest.outputs.skip != 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       # The commit being built: the one CI tested. Worked out here because metadata-action's
       # own sha is the latest commit on main, and its git context can't read a detached checkout.
       - id: commit
-        if: steps.newest.outputs.skip != 'true'
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -76,7 +81,6 @@ jobs:
       # The version (see .github/scripts/version.sh): 0.1.<number of commits>, plus
       # "-staging" for staging builds (staging's count runs ahead of main's).
       - id: version
-        if: steps.newest.outputs.skip != 'true'
         env:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
@@ -84,63 +88,167 @@ jobs:
           if [ "$BRANCH" = staging ]; then version="$version-staging"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building Humpback $version from $BRANCH" >> "$GITHUB_STEP_SUMMARY"
-      - id: meta
-        if: steps.newest.outputs.skip != 'true'
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+
+  # Each CPU's images, pushed by digest (no tags yet).
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      OWNER: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          images: ghcr.io/${{ github.repository_owner }}/humpback
-          # main: latest, the version and sha-<commit>; staging: staging and staging-<commit>.
-          tags: |
-            type=raw,value=latest,enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=sha-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=staging,enable=${{ github.event.workflow_run.head_branch == 'staging' }}
-            type=raw,value=staging-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'staging' }}
-          labels: |
-            org.opencontainers.image.title=Humpback
-            org.opencontainers.image.description=A self-hosted music server and player
-            org.opencontainers.image.licenses=AGPL-3.0-or-later
-            org.opencontainers.image.version=${{ steps.version.outputs.version }}
-            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        if: steps.newest.outputs.skip != 'true'
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The labels every image has (each adds its own title and description).
+      - id: labels
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          {
+            echo "labels<<EOF"
+            echo "org.opencontainers.image.licenses=AGPL-3.0-or-later"
+            echo "org.opencontainers.image.source=$SOURCE"
+            echo "org.opencontainers.image.version=$VERSION"
+            echo "org.opencontainers.image.revision=$SHA"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      # One after the other on the same builder: web and worker share most of their stages
+      # (ffmpeg among them), which are built once.
+      - id: media
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            HUMPBACK_VERSION=${{ steps.version.outputs.version }}
-            HUMPBACK_COMMIT=${{ steps.commit.outputs.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      # The analyser's own image (analyser/Dockerfile): ghcr.io/<owner>/humpback-sonic, with the
-      # same tags as Humpback's.
-      - id: sonic
-        if: steps.newest.outputs.skip != 'true'
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/humpback-sonic
-          tags: |
-            type=raw,value=latest,enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=sha-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
-            type=raw,value=staging,enable=${{ github.event.workflow_run.head_branch == 'staging' }}
-            type=raw,value=staging-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'staging' }}
+          target: media
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.OWNER }}/humpback-media,push-by-digest=true,name-canonical=true,push=true
           labels: |
+            ${{ steps.labels.outputs.labels }}
+            org.opencontainers.image.title=humpback-media
+            org.opencontainers.image.description=Humpback's media service: reads the music files for the web app
+          build-args: |
+            HUMPBACK_VERSION=${{ needs.prepare.outputs.version }}
+            HUMPBACK_COMMIT=${{ needs.prepare.outputs.sha }}
+          cache-from: type=gha,scope=media-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=media-${{ matrix.arch }}
+      - id: worker
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: worker
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.OWNER }}/humpback-worker,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            ${{ steps.labels.outputs.labels }}
+            org.opencontainers.image.title=humpback-worker
+            org.opencontainers.image.description=Humpback's background jobs, echo container and migrations
+          build-args: |
+            HUMPBACK_VERSION=${{ needs.prepare.outputs.version }}
+            HUMPBACK_COMMIT=${{ needs.prepare.outputs.sha }}
+          cache-from: type=gha,scope=worker-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=worker-${{ matrix.arch }}
+      - id: web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.OWNER }}/humpback-web,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            ${{ steps.labels.outputs.labels }}
+            org.opencontainers.image.title=humpback-web
+            org.opencontainers.image.description=Humpback: a self-hosted music server and player (the web app)
+          build-args: |
+            HUMPBACK_VERSION=${{ needs.prepare.outputs.version }}
+            HUMPBACK_COMMIT=${{ needs.prepare.outputs.sha }}
+          cache-from: type=gha,scope=web-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=web-${{ matrix.arch }}
+      - id: sonic
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: analyser/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.OWNER }}/humpback-sonic,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            ${{ steps.labels.outputs.labels }}
             org.opencontainers.image.title=humpback-sonic
             org.opencontainers.image.description=Sonic analysis for a music library, kept in an open SQLite file
-            org.opencontainers.image.licenses=AGPL-3.0-or-later
-            org.opencontainers.image.version=${{ steps.version.outputs.version }}
-            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        if: steps.newest.outputs.skip != 'true'
+          cache-from: type=gha,scope=sonic-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=sonic-${{ matrix.arch }}
+      # The digests, for the last job to put together.
+      - env:
+          MEDIA: ${{ steps.media.outputs.digest }}
+          WORKER: ${{ steps.worker.outputs.digest }}
+          WEB: ${{ steps.web.outputs.digest }}
+          SONIC: ${{ steps.sonic.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          for image in media worker web sonic; do
+            var=${image^^}
+            digest=${!var}
+            echo "${digest#sha256:}" > "$RUNNER_TEMP/digests/$image"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          context: analyser
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.sonic.outputs.tags }}
-          labels: ${{ steps.sonic.outputs.labels }}
-          cache-from: type=gha,scope=sonic
-          cache-to: type=gha,mode=max,scope=sonic
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each image's two CPUs together, under its tags.
+  merge:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [web, worker, media, sonic]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digests-*
+          path: ${{ runner.temp }}/digests
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # main: latest, the version and sha-<commit>; staging: staging and staging-<commit>.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/humpback-${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.event.workflow_run.head_branch == 'main' }}
+            type=raw,value=${{ needs.prepare.outputs.version }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
+            type=raw,value=sha-${{ needs.prepare.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'main' }}
+            type=raw,value=staging,enable=${{ github.event.workflow_run.head_branch == 'staging' }}
+            type=raw,value=staging-${{ needs.prepare.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'staging' }}
+      - env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback-${{ matrix.image }}
+          NAME: ${{ matrix.image }}
+          DIGESTS: ${{ runner.temp }}/digests
+        run: |
+          tags=()
+          while read -r tag; do tags+=(--tag "$tag"); done < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          docker buildx imagetools create "${tags[@]}" \
+            "$IMAGE@sha256:$(cat "$DIGESTS/digests-amd64/$NAME")" \
+            "$IMAGE@sha256:$(cat "$DIGESTS/digests-arm64/$NAME")"
+          docker buildx imagetools inspect "${tags[1]}"

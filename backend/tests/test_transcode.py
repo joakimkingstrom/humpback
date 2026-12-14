@@ -16,9 +16,9 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Track
 from humpback.player import transcode
-from humpback.previews import ffmpeg_exe
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.own import owner_with_own_library
+from tests.sound_files import full_ffmpeg
 
 PLAYER = "test-player-0001"
 
@@ -29,7 +29,7 @@ def flac(tmp: Path, name: str, rate: int, bits: int, seconds: float = 3.0) -> by
     fmt = "s16" if bits == 16 else "s32"
     subprocess.run(  # noqa: S603 - test fixture, fixed arguments
         [
-            ffmpeg_exe(get_settings()),
+            full_ffmpeg(),
             "-hide_banner",
             "-loglevel",
             "error",
@@ -56,7 +56,7 @@ def probe(tmp: Path, data: bytes, suffix: str) -> str:
     path = tmp / f"probe{suffix}"
     path.write_bytes(data)
     done = subprocess.run(  # noqa: S603 - test helper, fixed arguments
-        [ffmpeg_exe(get_settings()), "-hide_banner", "-i", str(path)],
+        [full_ffmpeg(), "-hide_banner", "-i", str(path)],
         capture_output=True,
         text=True,
         check=False,
