@@ -85,8 +85,21 @@ export const TABS: Tab[] = [
             slug: 'users',
             label: 'Users & access',
             who: 'admin',
-            keywords:
-              'admins users invites invite user link achievements music requests add limits quota Lidarr Cloudflare Access team domain audience tag AUD sign in single sign-on servers approved Plex',
+            parts: [
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'admins users invites invite user link achievements music requests add limits quota Lidarr servers approved Plex',
+              },
+              {
+                slug: 'oidc',
+                label: 'OIDC',
+                about:
+                  'Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the like), and Cloudflare Access in front of Humpback.',
+                keywords:
+                  'OIDC OpenID Connect sign-in provider single sign-on SSO Authentik Keycloak Pocket ID issuer client ID secret redirect Cloudflare Access team domain audience tag AUD',
+              },
+            ],
           },
           {
             slug: 'network',
@@ -445,7 +458,7 @@ const MOVED: Record<string, string> = {
   'services/covers': 'common/services/music',
   'services/files': 'common/services/music',
   'services/musicbrainz': 'common/services/music',
-  users: 'common/users',
+  users: 'common/users/general',
   export: 'you/data/scrobbles',
   'export/history': 'you/data/scrobbles',
   'export/library': 'you/data/library',

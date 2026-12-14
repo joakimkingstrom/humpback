@@ -11,7 +11,7 @@ import {
 } from '../api/accounts'
 import { errorMessage, type Schemas } from '../api/client'
 import { buttonClass, fieldClass } from './looks'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Button, Card, Columns, Notice, Spinner } from './ui'
 
 /** What came back from linking with the provider (`?oidc=` on the Account page). */
 function linkedNote(said: string | null, name: string | null | undefined): { tone: 'info' | 'error'; text: string } | null {
@@ -147,20 +147,79 @@ function AccessForm({ now }: { now: Schemas['AccessSettingsOut'] }) {
   )
 }
 
+/** The kinds of OpenID Connect provider offered, each with the name for its button and what
+ * its issuer looks like. */
+export type OidcKind = { name: string; issuer: string }
+const OIDC_KINDS: OidcKind[] = [
+  { name: 'Authentik', issuer: 'https://auth.example.com/application/o/humpback/' },
+  { name: 'Keycloak', issuer: 'https://auth.example.com/realms/myrealm' },
+  { name: 'Pocket ID', issuer: 'https://id.example.com' },
+  { name: '', issuer: 'https://auth.example.com' },
+]
+
 /**
- * Users & access (admins): an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the
- * like), so people can link it on their Account page and sign in with it.
+ * Users & access → OIDC (admins): Cloudflare Access, and below it the OpenID Connect
+ * provider once it's set up or added; "Add new OIDC provider" on the right, to add one.
+ * (Humpback takes one provider: once there's one, the add card says so.)
  */
-export function OidcSettingsCard() {
+export function SignInProviders() {
+  const found = useOidcSettings()
+  const [added, setAdded] = useState<OidcKind | null>(null)
+  // (Shown once, kept: the card doesn't vanish when it's turned off.)
+  const [seen, setSeen] = useState(false)
+  if (found.data?.issuer && !seen) setSeen(true)
+  if (found.isPending) return <Spinner />
+  const shown = Boolean(added) || seen || Boolean(found.data?.issuer)
+  return (
+    <Columns
+      left={
+        <>
+          <AccessSettingsCard />
+          {shown && <OidcSettingsCard kind={added} />}
+        </>
+      }
+      right={
+        <Card
+          title="Add new OIDC provider"
+          help="Let people sign in with an OpenID Connect provider, such as Authentik, Keycloak, or Pocket ID. Nobody gets an account this way: each person links the provider on their Account page while signed in."
+        >
+          {shown ? (
+            <p className="text-sm text-muted">
+              Humpback takes one sign-in provider at a time: to use another, change this one&rsquo;s settings.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {OIDC_KINDS.map((kind) => (
+                <li key={kind.name} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="font-medium">{kind.name || 'Another OpenID Connect provider'}</span>
+                  <Button size="sm" onClick={() => setAdded(kind)} aria-label={`Add ${kind.name || 'another provider'}`}>
+                    Add
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      }
+    />
+  )
+}
+
+/**
+ * Users & access → OIDC (admins): an OpenID Connect provider (Authentik, Keycloak, Pocket ID
+ * and the like), so people can link it on their Account page and sign in with it. `kind`: the
+ * kind just added, for its name and what its issuer looks like.
+ */
+export function OidcSettingsCard({ kind }: { kind?: OidcKind | null }) {
   const found = useOidcSettings()
   if (found.isError) return null
   return (
     <Card
-      title="Sign-in provider"
-      help="Let people sign in with an OpenID Connect provider, such as Authentik, Keycloak, or Pocket ID. Create an application for Humpback there, give it the redirect address below, and enter its issuer, client ID, and client secret here. Nobody gets an account this way: each person links the provider on their Account page while signed in."
+      title={found.data?.name || kind?.name || 'Sign-in provider'}
+      help="Create an application for Humpback at the provider, give it the redirect address below, and enter its issuer, client ID, and client secret here."
     >
       {found.data ? (
-        <OidcForm key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}`} now={found.data} />
+        <OidcForm key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}`} now={found.data} kind={kind} />
       ) : (
         <Spinner small />
       )}
@@ -168,9 +227,9 @@ export function OidcSettingsCard() {
   )
 }
 
-function OidcForm({ now }: { now: Schemas['OidcSettingsOut'] }) {
+function OidcForm({ now, kind }: { now: Schemas['OidcSettingsOut']; kind?: OidcKind | null }) {
   const set = useSetOidcSettings()
-  const [name, setName] = useState(now.name ?? '')
+  const [name, setName] = useState(now.name ?? kind?.name ?? '')
   const [issuer, setIssuer] = useState(now.issuer ?? '')
   const [clientId, setClientId] = useState(now.client_id ?? '')
   const [secret, setSecret] = useState('')
@@ -194,7 +253,7 @@ function OidcForm({ now }: { now: Schemas['OidcSettingsOut'] }) {
         <input
           value={issuer}
           onChange={(e) => setIssuer(e.target.value)}
-          placeholder="https://auth.example.com/application/o/humpback/"
+          placeholder={kind?.issuer ?? 'https://auth.example.com/application/o/humpback/'}
           className={`w-full ${fieldClass}`}
         />
       </label>

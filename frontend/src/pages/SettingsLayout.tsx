@@ -26,7 +26,7 @@ import { useMusicBrainzContact } from '../api/musicbrainz'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
-import { AccessSettingsCard, LinkedSignInsCard, OidcSettingsCard } from '../components/AccessCards'
+import { LinkedSignInsCard, SignInProviders } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
@@ -147,8 +147,9 @@ function Tools() {
   )
 }
 
-/** Common → Users & access: the people here, then what they may ask for and whether
- * achievements are on. */
+/** Common → Users & access → General: the people here, then what they may ask for, whether
+ * achievements are on, and (with Plex servers connected) which servers they may use. (Signing
+ * in from outside is on Users & access → OIDC.) */
 function Users() {
   const me = useMe().data
   if (!me) return null
@@ -163,8 +164,6 @@ function Users() {
         right={
           <>
             <AchievementsCard />
-            <AccessSettingsCard />
-            <OidcSettingsCard />
             <ServersCard />
           </>
         }
@@ -294,7 +293,8 @@ const VIEWS: Record<string, () => ReactNode> = {
   'common/sonic/training': () => <SonicPart part="training" />,
   'common/sonic/dials': () => <SonicPart part="dials" />,
   'common/sonic/instruments': () => <SonicPart part="instruments" />,
-  'common/users': () => <Users />,
+  'common/users/general': () => <Users />,
+  'common/users/oidc': () => <SignInProviders />,
   'common/network/general': () => network(<OtherServersPage />),
   'common/network/metadata': () => network(<MetadataSettingsPage />),
   'common/network/sharing': () => network(<SharingPage />),
