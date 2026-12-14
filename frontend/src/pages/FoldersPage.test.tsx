@@ -5,7 +5,7 @@ import { PicturesToDisk } from '../components/PicturesToDisk'
 import { FoldersCard, PicturesCard } from './FoldersPage'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
-let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean }[]
+let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean; waiting?: boolean }[]
 let status: string
 let asked: string[]
 let artistJpg: Record<string, unknown>
@@ -54,7 +54,18 @@ beforeEach(() => {
         if (url.pathname === '/api/own-library') return json(library())
         if (url.pathname.endsWith('/artwork/folder')) return json(folder())
         if (url.pathname.endsWith('/files/summary'))
-          return json({ mapped: true, tag_editing: false, files: 6, matched: 6, errors: 2, active: null, last: null })
+          return json({
+            mapped: true,
+            tag_editing: false,
+            files: 6,
+            matched: 6,
+            errors: 2,
+            active:
+              status === 'running'
+                ? { id: 9, status, progress: { step: 'Music files', done: 800, total: 101284, folder: 1 }, stats: {}, error: null, created_at: '2026-12-14T21:00:00Z', finished_at: null }
+                : null,
+            last: null,
+          })
         return json([])
       }
       asked.push(`${input.method} ${url.pathname}`)
@@ -73,7 +84,7 @@ beforeEach(() => {
       if (input.method === 'POST' && url.pathname === '/api/own-library/folders') {
         const { path } = (await input.json()) as { path: string }
         if (path === '/music/inside') return json({ detail: 'That folder and /music are inside one another.' }, 422)
-        folders = [...folders, { id: 2, name: 'more', path, files: 0, tag_editing: false }]
+        folders = [...folders, { id: 2, name: 'more', path, files: 0, tag_editing: false, waiting: status === 'running' }]
         return json(library(), 201)
       }
       if (input.method === 'PUT' && url.pathname.includes('/folders/')) {
@@ -154,6 +165,7 @@ it('lists the folders, adds one, reads one again and takes one out', async () =>
 it('adds another folder while the first is being read', async () => {
   status = 'running'
   show()
+  // (With one folder, there's no need to say which is read.)
   expect(await screen.findByText(/^Reading…/)).toBeTruthy()
   // (Re-scanning waits, adding another doesn't: its scan follows.)
   expect(screen.getByRole('button', { name: 'Scan /music again' })).toBeDisabled()
@@ -162,6 +174,10 @@ it('adds another folder while the first is being read', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(await screen.findByText('/more')).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/folders'])
+  // Which is being read, and which waits.
+  expect(screen.getByText(/^Reading/)).toHaveTextContent('Reading /music… Music files 800 / 101,284')
+  expect(screen.getByText('6 files · the first · read only · being scanned')).toBeTruthy()
+  expect(screen.getByText('0 files · read only · waiting to be scanned')).toBeTruthy()
 })
 
 it('allows changing a folder’s files from its settings', async () => {

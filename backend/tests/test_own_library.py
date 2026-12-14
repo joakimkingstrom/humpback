@@ -1075,8 +1075,10 @@ async def test_a_folder_added_during_a_scan_is_read_after_it(
     assert added.status_code == 201, added.text
     two = added.json()["folders"][-1]["id"]
     assert await scans() == [(None, "running"), (two, "queued")]
+    # (What's shown is the scan being read; the new folder waits.)
     library = (await owner.get(URL)).json()
-    assert library["scan_status"] == "queued"
+    assert library["scan_status"] == "running"
+    assert [f["waiting"] for f in library["folders"]] == [False, False, True]
     sid = next(s["id"] for s in (await owner.get("/api/libraries")).json() if s["kind"] == "own")
     summary = (await owner.get(f"/api/libraries/{sid}/files/summary")).json()
     assert summary["active"]["status"] == "running"
@@ -1084,6 +1086,10 @@ async def test_a_folder_added_during_a_scan_is_read_after_it(
     await mark("UPDATE file_scans SET status = 'queued' WHERE folder_id IS NULL")
     found = await _scanned(owner)
     assert found["scan_status"] == "succeeded"
+    assert [f["waiting"] for f in found["folders"]] == [False, False, False]
+    # A scan's progress says which folder it's reading.
+    progress = await _rows("SELECT progress->>'folder' FROM file_scans WHERE folder_id = :f", f=two)
+    assert progress == [(str(two),)]
     titles = await _rows(
         "SELECT t.title FROM tracks t JOIN libraries s ON s.id = t.library_id"
         " WHERE s.kind = 'own' AND t.title IN ('Silence', 'Humming')"

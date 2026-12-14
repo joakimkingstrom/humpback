@@ -15,22 +15,39 @@ import { Button, Card } from './ui'
 
 /** A scan of the music folder under way: how far it's got, and stopping it. Without the
  * scan job itself (`active`: before the library's first reading has one to show), how far it
- * has got from the library's own `status` and `progress`, and no stopping. */
+ * has got from the library's own `status` and `progress`, and no stopping. With `folders`
+ * (several music folders), it says which one it's reading. */
 export function ScanProgress({
   active,
   status,
   progress,
+  folders,
 }: {
   active?: NonNullable<Schemas['FilesSummaryOut']['active']> | null
   status?: string | null
   progress?: Record<string, unknown> | null
+  folders?: { id: number; path: string }[]
 }) {
-  const { done = 0, total = 0, step } = (active?.progress ?? progress ?? {}) as { done?: number; total?: number; step?: string }
+  const {
+    done = 0,
+    total = 0,
+    step,
+    folder,
+  } = (active?.progress ?? progress ?? {}) as { done?: number; total?: number; step?: string; folder?: number }
   const now = active?.status ?? status
+  const reading = now === 'running' ? folders?.find((f) => f.id === folder) : undefined
   return (
     <div className="space-y-2" aria-live="polite">
       <p>
-        {now === 'queued' ? 'Waiting for the worker…' : 'Reading…'}{' '}
+        {now === 'queued' ? (
+          'Waiting for the worker…'
+        ) : reading ? (
+          <>
+            Reading <span className="font-mono">{reading.path}</span>…
+          </>
+        ) : (
+          'Reading…'
+        )}{' '}
         {now === 'running' && step && <span className="text-muted">{step} </span>}
         {total > 0 && (
           <span className="text-muted tabular-nums">

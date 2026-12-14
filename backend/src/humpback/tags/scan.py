@@ -591,10 +591,17 @@ def _count(tally: dict[str, int] | None, more: int) -> None:
         tally["changed"] = tally.get("changed", 0) + more
 
 
-def _reporter(db: AsyncSession, scan: FileScan, step: str) -> Callable[[int, int], Awaitable[None]]:
+def _reporter(
+    db: AsyncSession, scan: FileScan, folder_id: int | None, step: str
+) -> Callable[[int, int], Awaitable[None]]:
+    """`folder`, in the progress: the music folder being read (none for a Plex server's)."""
+
     async def report(done: int, total: int) -> None:
         await check_stop(db, FileScan, scan.id)
-        scan.progress = {"step": step, "done": done, "total": total}
+        progress: dict[str, int | str] = {"step": step, "done": done, "total": total}
+        if folder_id is not None:
+            progress["folder"] = folder_id
+        scan.progress = progress
         scan.updated_at = dt.datetime.now(dt.UTC)
         await db.commit()
 
@@ -789,7 +796,7 @@ async def _scan(
         ).all()
     }
     stats = {"files": len(files), "read": 0, "unchanged": 0, "removed": 0, "errors": 0}
-    report = _reporter(db, scan, STEPS["files"])
+    report = _reporter(db, scan, folder_id, STEPS["files"])
     await report(0, len(files))
 
     # (Read quickly before: read again, unless this read is quick too.)
@@ -861,16 +868,30 @@ async def _scan(
         took.step("matching")
         return stats | took.steps
     # The steps after the tags (on a first scan, the pictures can take a while).
-    await _reporter(db, scan, STEPS["lyrics"])(0, 0)
+    await _reporter(db, scan, folder_id, STEPS["lyrics"])(0, 0)
     stats["lyrics"] = await _scan_lyrics(
         db, server, root, [f.path for f in files], lyrics, folder_id, scope, tally
     )
     took.step("lyrics")
     stats["nfo"] = await _scan_nfos(
-        db, server, root, nfos, _reporter(db, scan, STEPS["nfo"]), folder_id, scope, tally
+        db,
+        server,
+        root,
+        nfos,
+        _reporter(db, scan, folder_id, STEPS["nfo"]),
+        folder_id,
+        scope,
+        tally,
     )
     stats["images"] = await _scan_images(
-        db, server, root, images, _reporter(db, scan, STEPS["images"]), folder_id, scope, tally
+        db,
+        server,
+        root,
+        images,
+        _reporter(db, scan, folder_id, STEPS["images"]),
+        folder_id,
+        scope,
+        tally,
     )
     took.step("pictures")
     stats["videos"] = await scan_videos(db, server, root, walked.videos, folder_id, scope, tally)
@@ -896,7 +917,7 @@ async def _match(
 ) -> None:
     """Matches for the files not matched to Plex's tracks yet (Plex may have new ones)."""
     folder_id = place.folder_id
-    await _reporter(db, scan, STEPS["matching"])(0, 0)
+    await _reporter(db, scan, folder_id, STEPS["matching"])(0, 0)
     unmatched = (
         await db.execute(
             select(MediaFile.id, MediaFile.path).where(

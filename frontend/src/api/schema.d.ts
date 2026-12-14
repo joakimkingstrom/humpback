@@ -16965,6 +16965,12 @@ export interface components {
              * @description When it was last scanned through.
              */
             scanned_at?: string | null;
+            /**
+             * Waiting
+             * @description A scan that will read it hasn't started yet.
+             * @default false
+             */
+            waiting: boolean;
         };
         /**
          * MusicFolderSettingsIn

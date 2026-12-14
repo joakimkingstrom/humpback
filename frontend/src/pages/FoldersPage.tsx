@@ -171,6 +171,9 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const typed = path.trim()
   const fits = typed.startsWith('/') && typed.length > 1
   const settings = folders.find((f) => f.id === open)
+  // The folder the scan under way is reading now.
+  const active = summary?.active ?? (busy ? { status: now?.scan_status, progress: now?.scan_progress } : null)
+  const reading = active?.status === 'running' ? (active.progress as { folder?: number } | undefined)?.folder : undefined
   return (
     <Card
       help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
@@ -203,6 +206,11 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                         {i === 0 && folders.length > 1 ? ' · the first' : ''}
                         {f.tag_editing ? ' · files can be changed' : ' · read only'}
                         {scansOf(f)}
+                        {folders.length > 1 && f.id === reading
+                          ? ' · being scanned'
+                          : folders.length > 1 && f.waiting
+                            ? ' · waiting to be scanned'
+                            : ''}
                         {folders.length > 1 && f.scanned_at ? ` · scanned ${formatRelative(f.scanned_at)}` : ''}
                       </span>
                     </span>
@@ -313,7 +321,12 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               )
             )}
             {busy ? (
-              <ScanProgress active={summary?.active} status={now?.scan_status} progress={now?.scan_progress} />
+              <ScanProgress
+                active={summary?.active}
+                status={now?.scan_status}
+                progress={now?.scan_progress}
+                folders={folders.length > 1 ? folders : undefined}
+              />
             ) : (
               folders.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3">

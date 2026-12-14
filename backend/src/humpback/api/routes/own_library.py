@@ -40,12 +40,18 @@ ACTIVE = ("queued", "running")
 async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
     if server is None:
         return OwnLibraryOut(cover_px=await own_library.cover_px(db))
-    scan = await db.scalar(
-        select(FileScan)
-        .where(FileScan.library_id == server.id, FileScan.kind == "scan")
-        .order_by(FileScan.id.desc())
-        .limit(1)
+    scans = list(
+        await db.scalars(
+            select(FileScan)
+            .where(FileScan.library_id == server.id, FileScan.kind == "scan")
+            .order_by(FileScan.id.desc())
+            .limit(5)
+        )
     )
+    # (The one being read, rather than one waiting behind it.)
+    scan = next((s for s in scans if s.status == "running"), None) or next(iter(scans), None)
+    # Folders a scan that hasn't started yet will read (None: all of them).
+    waiting = {s.folder_id for s in scans if s.status == "queued"}
     files = dict(
         (
             await db.execute(
@@ -69,6 +75,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
                 quick_auto=f.quick_auto,
                 new_music=f.new_music,
                 scanned_at=scanned.get(f.id),
+                waiting=f.id in waiting or None in waiting,
             )
             for f in await music_folders.of(db, server.id)
         ],

@@ -646,6 +646,7 @@ class MusicFolderOut(BaseModel):
     scanned_at: dt.datetime | None = Field(
         default=None, description="When it was last scanned through."
     )
+    waiting: bool = Field(default=False, description="A scan that will read it hasn't started yet.")
 
 
 class MusicFolderSettingsIn(BaseModel):

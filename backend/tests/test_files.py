@@ -1642,8 +1642,8 @@ async def test_a_scan_says_what_it_is_doing_and_stops_at_any_step(
     stop_at: str | None = None
     reporter = scan_module._reporter
 
-    def recording(db: Any, scan: FileScan, step: str) -> Any:
-        report = reporter(db, scan, step)
+    def recording(db: Any, scan: FileScan, folder_id: int | None, step: str) -> Any:
+        report = reporter(db, scan, folder_id, step)
 
         async def recorded(done: int, total: int) -> None:
             steps.append((step, done, total))
