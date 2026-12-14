@@ -206,7 +206,9 @@ services:
   # library; after that it looks for new music every hour. It never talks to Humpback or
   # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
-    build: ./analyser
+    build:
+      context: .
+      dockerfile: analyser/Dockerfile
     image: humpback-sonic
     profiles: ["sonic"]
     restart: unless-stopped
