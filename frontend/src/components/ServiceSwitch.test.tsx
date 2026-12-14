@@ -94,7 +94,7 @@ it('has only Add new source when nothing is set up and nothing is always there',
   expect(screen.queryByRole('switch')).toBeNull()
 })
 
-it('goes by a source’s own settings where it has them, and keeps the add card on the right with what’s below it', async () => {
+it('goes by a source’s own settings where it has them, the add card on the left till one is added', async () => {
   const { container } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Sources
@@ -113,17 +113,17 @@ it('goes by a source’s own settings where it has them, and keeps the add card 
       />
     </QueryClientProvider>,
   )
+  const headings = (column: Element) =>
+    within(column as HTMLElement)
+      .queryAllByRole('heading')
+      .map((h) => h.textContent)
+  const columns = () => Array.from(container.firstElementChild!.children)
+  // Nothing set up: no cards, the add card on the left, what's below on the right.
   const add = (await screen.findByRole('heading', { name: 'Add new source' })).closest('section')!
-  // Nothing set up: no cards, the left column left empty, the add card and what's below on the right.
   expect(screen.queryByRole('heading', { name: 'MusicBrainz contact' })).toBeNull()
-  const [left, right] = Array.from(container.firstElementChild!.children)
-  expect(left.textContent).toBe('')
-  expect(
-    within(right as HTMLElement)
-      .getAllByRole('heading')
-      .map((h) => h.textContent),
-  ).toEqual(['Add new source', 'Biographies'])
+  expect(columns().map(headings)).toEqual([['Add new source'], ['Biographies']])
   fireEvent.click(within(add).getByRole('button', { name: 'Add MusicBrainz' }))
-  expect(within(left as HTMLElement).getByRole('heading', { name: 'MusicBrainz contact' })).toBeInTheDocument()
-  expect(within(add).getByRole('button', { name: 'Add SecondHandSongs' })).toBeInTheDocument()
+  // One added: its card on the left, the add card moved right, above what's below.
+  expect(columns().map(headings)).toEqual([['MusicBrainz contact'], ['Add new source', 'Biographies']])
+  expect(screen.getByRole('button', { name: 'Add SecondHandSongs' })).toBeInTheDocument()
 })

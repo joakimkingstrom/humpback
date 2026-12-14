@@ -35,8 +35,7 @@ export type Source = { id: string; name: string; about: string; card: ReactNode;
  * beside them what's always there (`fixed`: the sources that need no key), "Add new source",
  * which lists the rest, and `below` it what goes under that. A source is added by picking it
  * there: its card appears, to be filled in, and stays while the page is open. With none set
- * up, what's on the right moves left, unless there's something `below`: then the left is
- * left empty.
+ * up, what's on the right moves left, and what's `below` stays on the right.
  */
 export function Sources({ sources, fixed, below, what }: { sources: Source[]; fixed?: ReactNode; below?: ReactNode; what: string }) {
   const services = useServices()
@@ -69,10 +68,21 @@ export function Sources({ sources, fixed, below, what }: { sources: Source[]; fi
   )
   const cards = shown.map((s) => <div key={s.id}>{s.card}</div>)
   if (shown.length === 0 && !below) return fixed ? <Columns left={fixed} right={add} /> : <Columns left={add} right={null} />
+  if (shown.length === 0)
+    return (
+      <Columns
+        left={
+          <>
+            {fixed}
+            {add}
+          </>
+        }
+        right={below}
+      />
+    )
   return (
     <Columns
-      // (Something there, for the right to stay right: only on a wide screen, where there are two.)
-      left={shown.length > 0 ? cards : <div aria-hidden className="hidden lg:block" />}
+      left={cards}
       right={
         <>
           {fixed}
