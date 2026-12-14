@@ -73,6 +73,10 @@ class Peer(Base):
     # them by picking (off until an admin turns it on). Asking whether a name is here it
     # always may.
     shows_people: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # What it has on offer for this server, kind by kind (humpback.federation.friends_offer):
+    # a number, or None for a kind it doesn't give; asked every hour.
+    offer: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    offer_at: Mapped[dt.datetime | None]
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     key_changed_at: Mapped[dt.datetime | None]
     last_heard_at: Mapped[dt.datetime | None]  # a signed request of theirs

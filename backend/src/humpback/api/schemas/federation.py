@@ -59,6 +59,13 @@ class PeerOut(BaseModel):
         description="It may see the names this server's people sign in with (to share its "
         "library with them by picking).",
     )
+    offer: dict[str, int | None] | None = Field(
+        default=None,
+        description="What it has on offer for this server, by kind (as `exchange` names "
+        "them): recordings analysed, artists with similar artists, texts and ratings, dials, "
+        "upcoming gigs, figures and shape (0 to 2), artists' pictures. None for a kind it "
+        "doesn't give; null as a whole: not known yet.",
+    )
     created_at: dt.datetime
     key_changed_at: dt.datetime | None
     last_heard_at: dt.datetime | None = Field(description="Its last signed request here.")

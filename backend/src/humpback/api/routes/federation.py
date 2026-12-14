@@ -66,6 +66,7 @@ from humpback.federation import (
     friends_dials,
     friends_figures,
     friends_gigs,
+    friends_offer,
     friends_pictures,
     friends_texts,
     friends_words,
@@ -412,6 +413,15 @@ async def dials_pack(who: FromDep, db: DbDep) -> dict[str, Any]:
         return await friends_dials.pack(db, who.me, who.peer)
     except friends_dials.NotGiven as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not given") from exc
+
+
+@peers.get("/offer")
+async def offer(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any]:
+    """How much of each kind this server gives the asking one, for its admin to decide what
+    to take (humpback.federation.friends_offer)."""
+    out = await friends_offer.mine(db, settings, who.me, who.peer)
+    await db.commit()
+    return out
 
 
 @peers.get("/gigs")
@@ -1268,6 +1278,22 @@ async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep)
     return await _peer_out(db, peer)
 
 
+@router.put("/pairings/{peer_id}/exchange", response_model=PeerOut)
+async def change_exchanges(
+    peer_id: int, body: PeerExchangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> PeerOut:
+    """Take every kind from a paired server or none, and give it every kind or none, at
+    once (as each kind's own switches do)."""
+    peer = await _peer(db, peer_id)
+    for kind in friends.KINDS:
+        await friends.set_switches(
+            db, settings.data_dir, peer_id, kind, take=body.take, give=body.give
+        )
+    await db.commit()
+    await db.refresh(peer)
+    return await _peer_out(db, peer)
+
+
 @router.put("/pairings/{peer_id}/exchange/{kind}", response_model=PeerOut)
 async def change_exchange(
     peer_id: int, kind: str, body: PeerExchangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
@@ -1328,6 +1354,7 @@ async def say_hello(
     except PairingError as exc:
         await db.commit()
         return HelloOut(ok=False, detail=str(exc))
+    await friends_offer.ask(db, http, me, peer)  # (what it has on offer, while at it)
     await db.commit()
     theirs, ours = said.get("name") or peer.name, said.get("you")
     return HelloOut(ok=True, detail=f"{theirs} knows this server as {ours}.")

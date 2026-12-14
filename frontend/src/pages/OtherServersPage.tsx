@@ -11,6 +11,7 @@ import {
   useRemovePeerInvite,
   useRenameServer,
   useSayHello,
+  useSetAllExchanges,
   useSetExchange,
   useSharedWith,
   useShareWith,
@@ -28,7 +29,8 @@ import { OpenTextsCard } from '../components/OpenTextsCard'
 import { SharedGigsCard } from '../components/SharedGigsCard'
 import { OpenNetworkCard } from '../components/OpenNetworkCard'
 import { Select } from '../components/Select'
-import { SwitchRow } from '../components/Switch'
+import { Segmented } from '../components/Segmented'
+import { Switch, SwitchRow } from '../components/Switch'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Columns, FoldChevron, Help, Notice, Spinner } from '../components/ui'
 import { useCardOpen } from '../components/cardOpen'
@@ -329,17 +331,22 @@ const tracks = (n: number) => `${formatCount(n)} ${n === 1 ? 'track' : 'tracks'}
 const EXCHANGED: Record<
   Exchanged['kind'],
   {
+    /** Its row in the table. */
+    row: string
+    /** How much it has on offer, in words. */
+    amount: (n: number) => string
     take: (name: string) => string
     takeHelp: string
     give: string
     giveHelp: string
     held: (n: number) => string
-    offered?: (n: number) => string
     checked: string
     out: (name: string, n: number) => { title: string; body: string }
   }
 > = {
   analysis: {
+    row: 'Analysed tracks',
+    amount: (n) => `${formatCount(n)} ${n === 1 ? 'recording' : 'recordings'}`,
     take: (name) => `Take ${name}’s analysis`,
     takeHelp:
       'For recordings your library has that nothing has analysed yet: sounds like, radios, the dials and levelling work before your own analyser gets there, or with none at all. The other server learns which recordings those are. Your own analyser’s results take its place as it gets to the tracks, and what it gave is checked against them: when too much isn’t right, it’s all taken out.',
@@ -347,7 +354,6 @@ const EXCHANGED: Record<
     giveHelp:
       'It may ask what your analyser worked out about recordings it has too: measurements, styles and the numbers tracks are compared by. Never the music, and only what was analysed here.',
     held: (n) => `${tracks(n)} ${n === 1 ? 'goes' : 'go'} by its analysis`,
-    offered: (n) => `it has analysed ${formatCount(n)} recordings`,
     checked: 'checked against yours',
     out: (name, n) => ({
       title: `Stop taking ${name}’s analysis?`,
@@ -355,13 +361,14 @@ const EXCHANGED: Record<
     }),
   },
   said: {
+    row: 'Similar artists, styles and moods',
+    amount: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'}`,
     take: (name) => `Take ${name}’s similar artists, styles and moods`,
     takeHelp:
       'What no source can be asked about: the similar artists, styles and moods of artists and albums, and how popular tracks are. Used only where your library has none of its own, and never given on as yours. The other server learns which artists, albums and tracks those are. Turned off, what it filled in is taken out.',
     give: 'Give it your similar artists, styles and moods',
     giveHelp: 'It may ask for your library’s own similar artists, styles, moods and popularity: never what was filled in from elsewhere.',
     held: (n) => `${formatCount(n)} filled in from what it says`,
-    offered: (n) => `it has ${formatCount(n)} to give`,
     checked: 'checked',
     out: (name, n) => ({
       title: `Stop taking what ${name} says?`,
@@ -369,13 +376,14 @@ const EXCHANGED: Record<
     }),
   },
   texts: {
+    row: 'Biographies, reviews and ratings',
+    amount: (n) => `${formatCount(n)} ${n === 1 ? 'item' : 'items'}`,
     take: (name) => `Take ${name}’s biographies, reviews and ratings`,
     takeHelp:
       'What sources like Wikipedia have written about artists and albums, and how sources rate albums, where your library has none yet. Used before what humpback.network agrees on, and never given on as yours. The other server learns which artists and albums those are. A few texts an hour are held up against the source: when too many aren’t the same, all it gave is taken out.',
     give: 'Give it your biographies, reviews and ratings',
     giveHelp: 'It may ask for the texts and ratings your server looked up itself: never what came from elsewhere.',
     held: (n) => `${formatCount(n)} ${n === 1 ? 'text or rating' : 'texts and ratings'} from it`,
-    offered: (n) => `it has ${formatCount(n)} to give`,
     checked: 'held up against the source',
     out: (name, n) => ({
       title: `Stop taking ${name}’s biographies, reviews and ratings?`,
@@ -383,6 +391,8 @@ const EXCHANGED: Record<
     }),
   },
   dials: {
+    row: 'Taught dials',
+    amount: (n) => (n === 1 ? '1 dial' : `${n} dials`),
     take: (name) => `Take what ${name}’s listeners taught the dials`,
     takeHelp:
       'Which way soft to heavy and calm to energetic go, as its listeners taught them: a start for your dials while they have few answers of their own, and one more way to try once they have more, used only while nothing taught here does better. Used before what humpback.network agrees on. Asking tells it nothing about your library.',
@@ -390,7 +400,6 @@ const EXCHANGED: Record<
     giveHelp:
       'It may ask which way each dial goes as your listeners taught it, once the dial agrees well enough with answers it wasn’t taught with. Never the answers themselves.',
     held: (n) => `${n === 1 ? '1 dial' : `${n} dials`} from it`,
-    offered: (n) => `it has ${n === 1 ? '1 dial' : `${n} dials`} to give`,
     checked: 'checked',
     out: (name) => ({
       title: `Stop taking what ${name}’s listeners taught the dials?`,
@@ -398,6 +407,8 @@ const EXCHANGED: Record<
     }),
   },
   gigs: {
+    row: 'Gigs',
+    amount: (n) => `${formatCount(n)} upcoming ${n === 1 ? 'gig' : 'gigs'}`,
     take: (name) => `Take the gigs ${name}’s people share`,
     takeHelp:
       'Gigs the people of that server chose to share with other servers: who plays, when and where, nothing about them. Shown to the people here who choose to see gigs other servers shared, by artists they listen to and near them, which is worked out here. Asking tells it nothing about your library or your people.',
@@ -405,7 +416,6 @@ const EXCHANGED: Record<
     giveHelp:
       'The gigs your people chose to share with other servers, as one list this server signs: who plays, when and where, nothing about who shared them.',
     held: (n) => `${n === 1 ? '1 upcoming gig' : `${formatCount(n)} upcoming gigs`} from it`,
-    offered: (n) => `it shares ${n === 1 ? '1 gig' : `${formatCount(n)} gigs`}`,
     checked: 'checked',
     out: (name) => ({
       title: `Stop taking the gigs ${name}’s people share?`,
@@ -413,6 +423,8 @@ const EXCHANGED: Record<
     }),
   },
   figures: {
+    row: 'Library figures and shape',
+    amount: (n) => (n >= 2 ? 'Both' : n === 1 ? 'One of the two' : 'Neither yet'),
     take: (name) => `Take ${name}’s figures and library shape`,
     takeHelp:
       'Its counts and the shape of its library, as it would give them on humpback.network: added up with your own in the figures, and compared with yours on the map of gaps in your library, both under General, even while this server isn’t on humpback.network. Never what its library holds, and asking tells it nothing about yours.',
@@ -427,6 +439,8 @@ const EXCHANGED: Record<
     }),
   },
   pictures: {
+    row: 'Artists’ pictures',
+    amount: (n) => `${formatCount(n)} ${n === 1 ? 'picture' : 'pictures'}`,
     take: (name) => `Count the artists’ pictures ${name}’s people chose`,
     takeHelp:
       'Which of fanart.tv’s header pictures and logos its people chose for artists your library has, and the part of a picture they showed. Each counts towards what’s popular: offered first when you choose, and what an artist gets where nobody here chose (Settings → Library → Folders → Pictures). Never replaces one chosen here. The other server learns which artists those are.',
@@ -434,7 +448,6 @@ const EXCHANGED: Record<
     giveHelp:
       'It may ask which of fanart.tv’s header pictures and logos your people chose, and the part of a picture they showed: by fanart.tv’s numbers, never the pictures. Uploads and pictures found on the web stay here.',
     held: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'} counted from it`,
-    offered: (n) => `it has chosen for ${formatCount(n)} ${n === 1 ? 'artist' : 'artists'}`,
     checked: 'checked',
     out: (name, n) => ({
       title: `Stop counting the pictures ${name}’s people chose?`,
@@ -473,53 +486,142 @@ function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn'
 
 const STATUS_TONE = { ok: 'text-accent', busy: 'text-text', warn: 'text-warn', error: 'text-danger', quiet: 'text-muted' }
 
-/** One kind between this server and a paired one: whether each gives the other its own, and
- * how what the other gave is used and has checked out here. */
-function Exchange({ peer, now }: { peer: Peer; now: Exchanged }) {
-  const set = useSetExchange()
-  const [ask, asking] = useConfirm()
-  const words = EXCHANGED[now.kind]
-  const stopped = Boolean(now.stopped_at)
-  const change = (body: { take?: boolean; give?: boolean }) => set.mutate({ id: peer.id, kind: now.kind, ...body })
-  const take = (on: boolean) => {
-    if (on || now.held === 0) change({ take: on })
-    else ask({ ...words.out(peer.name, now.held), yes: 'Stop taking it', danger: true, then: () => change({ take: false }) })
-  }
-  let note: string | null = null
-  if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it.`
-  else if (now.take) {
-    const parts = [words.held(now.held)]
-    if (now.offered > 0 && words.offered) parts.push(words.offered(now.offered))
-    if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} not right`)
-    note = parts.join(' · ')
-  }
-  return (
-    <div className="space-y-2 py-3">
-      <SwitchRow
-        label={words.take(peer.name)}
-        help={words.takeHelp}
-        note={note}
-        on={now.take && !stopped}
-        onChange={take}
-        disabled={set.isPending}
-      />
-      <SwitchRow label={words.give} help={words.giveHelp} on={now.give} onChange={(on) => change({ give: on })} disabled={set.isPending} />
-      {now.problem && <Notice tone={stopped ? 'error' : 'warn'}>{now.problem}</Notice>}
-      {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
-      {asking}
-    </div>
-  )
+/** How a pairing's kinds are switched, all together or each by itself. */
+type Mode = 'nothing' | 'both' | 'share' | 'request' | 'custom'
+
+const MODES: [Mode, string][] = [
+  ['nothing', 'Nothing'],
+  ['both', 'Share & request all'],
+  ['share', 'Share all'],
+  ['request', 'Request all'],
+  ['custom', 'Custom'],
+]
+
+const MODE_TIPS: Partial<Record<Mode, string>> = {
+  nothing: 'Neither gives the other anything besides your libraries.',
+  both: 'Give it everything below, and take everything it gives.',
+  share: 'Give it everything below; take nothing from it.',
+  request: 'Take everything it gives; give it nothing.',
+  custom: 'Each kind by itself, with the switches in the table.',
 }
 
-/** What this server and a paired one give each other besides their libraries, kind by kind. */
+/** Which preset the switches are at (custom: none of them). */
+function modeOf(kinds: Exchanged[]): Mode {
+  const takes = kinds.every((kind) => kind.take)
+  const gives = kinds.every((kind) => kind.give)
+  const takesNone = kinds.every((kind) => !kind.take)
+  const givesNone = kinds.every((kind) => !kind.give)
+  if (takes && gives) return 'both'
+  if (gives && takesNone) return 'share'
+  if (takes && givesNone) return 'request'
+  if (takesNone && givesNone) return 'nothing'
+  return 'custom'
+}
+
+/** What a paired server has on offer, kind by kind, and what goes each way: all together with
+ * the presets, or each by itself (Custom), with the switches in the table. */
 function Exchanges({ peer }: { peer: Peer }) {
+  const set = useSetExchange()
+  const setAll = useSetAllExchanges()
+  const [ask, asking] = useConfirm()
+  const [custom, setCustom] = useState(false)
   const kinds = (peer.exchange ?? []).filter((kind) => kind.kind in EXCHANGED)
   if (kinds.length === 0) return null
+  const mode = custom ? 'custom' : modeOf(kinds)
+  const busy = set.isPending || setAll.isPending
+  const held = kinds.reduce((sum, kind) => sum + (kind.take ? kind.held : 0), 0)
+  const choose = (next: Mode) => {
+    if (next === 'custom') return setCustom(true)
+    setCustom(false)
+    const take = next === 'both' || next === 'request'
+    const give = next === 'both' || next === 'share'
+    const change = () => setAll.mutate({ id: peer.id, take, give })
+    if (take || held === 0) change()
+    else
+      ask({
+        title: `Stop taking from ${peer.name}?`,
+        body: 'What it gave is taken out, kind by kind: your own server, or other servers, fill it in again.',
+        yes: 'Stop taking it',
+        danger: true,
+        then: change,
+      })
+  }
+  const take = (now: Exchanged, on: boolean) => {
+    const change = () => set.mutate({ id: peer.id, kind: now.kind, take: on })
+    if (on || now.held === 0) change()
+    else ask({ ...EXCHANGED[now.kind].out(peer.name, now.held), yes: 'Stop taking it', danger: true, then: change })
+  }
   return (
-    <div className="divide-y divide-border rounded-lg border border-border bg-surface-2/40 px-3">
-      {kinds.map((now) => (
-        <Exchange key={now.kind} peer={peer} now={now} />
-      ))}
+    <div className="space-y-3 rounded-lg border border-border bg-surface-2/40 p-3">
+      <Segmented value={mode} options={MODES} tips={MODE_TIPS} onChange={choose} label={`What goes between this server and ${peer.name}`} />
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-muted">
+          <tr className="border-b border-border">
+            <th className="py-1.5 pr-3 font-medium">{peer.name}</th>
+            <th className="py-1.5 pr-3 font-medium">On offer</th>
+            <th className="w-20 py-1.5 text-center font-medium">Share</th>
+            <th className="w-20 py-1.5 text-center font-medium">Request</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {kinds.map((now) => {
+            const words = EXCHANGED[now.kind]
+            const stopped = Boolean(now.stopped_at)
+            const offer = peer.offer ? peer.offer[now.kind] : undefined
+            const amount =
+              offer === null
+                ? 'Not shared with you'
+                : offer !== undefined
+                  ? words.amount(offer)
+                  : now.offered > 0
+                    ? words.amount(now.offered)
+                    : '—'
+            let note: string | null = null
+            if (stopped) note = `Stopped ${formatRelative(now.stopped_at!)}: nothing more is taken from it`
+            else if (now.take) {
+              const parts = [words.held(now.held)]
+              if (now.checked > 0) parts.push(`${formatCount(now.checked)} ${words.checked}, ${formatCount(now.mismatches)} not right`)
+              note = parts.join(' · ')
+            }
+            return (
+              <tr key={now.kind}>
+                <td className="py-2 pr-3 align-top">
+                  <Help text={`${words.takeHelp} Sharing yours: ${words.giveHelp}`}>{words.row}</Help>
+                </td>
+                <td className="py-2 pr-3 align-top">
+                  <span className="block">{amount}</span>
+                  {note && <span className={`block text-xs ${stopped ? 'text-danger' : 'text-muted'}`}>{note}</span>}
+                </td>
+                <td className="py-2 text-center align-top">
+                  <Switch
+                    on={now.give}
+                    onChange={(on) => set.mutate({ id: peer.id, kind: now.kind, give: on })}
+                    label={words.give}
+                    disabled={mode !== 'custom' || busy}
+                  />
+                </td>
+                <td className="py-2 text-center align-top">
+                  <Switch
+                    on={now.take && !stopped}
+                    onChange={(on) => take(now, on)}
+                    label={words.take(peer.name)}
+                    disabled={mode !== 'custom' || busy}
+                  />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {kinds
+        .filter((now) => now.problem)
+        .map((now) => (
+          <Notice key={now.kind} tone={now.stopped_at ? 'error' : 'warn'}>
+            {EXCHANGED[now.kind].row}: {now.problem}
+          </Notice>
+        ))}
+      {(set.isError || setAll.isError) && <Notice tone="error">{errorMessage(set.error ?? setAll.error)}</Notice>}
+      {asking}
     </div>
   )
 }

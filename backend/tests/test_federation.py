@@ -54,6 +54,9 @@ class Away:
         self.shows = False
         router.get(f"{self.address}/federation/people").mock(side_effect=self._signed)
         router.get(f"{self.address}/federation/people/known").mock(side_effect=self._signed)
+        # What it has on offer, asked every hour.
+        self.offer: dict[str, Any] = {"analysis": 97462, "said": 1200, "gigs": None}
+        router.get(f"{self.address}/federation/offer").mock(side_effect=self._signed)
 
     @property
     def id(self) -> str:
@@ -148,6 +151,8 @@ class Away:
             if not self.shows:
                 return httpx.Response(403, json={"detail": "This server doesn't show who's here"})
             return httpx.Response(200, json={"people": self.people})
+        if request.url.path.endswith("/offer"):
+            return httpx.Response(200, json=self.offer)
         if request.url.path.endswith("/people/known"):
             name = request.url.params["name"].strip().lower()
             return httpx.Response(200, json={"known": name in {p.lower() for p in self.people}})

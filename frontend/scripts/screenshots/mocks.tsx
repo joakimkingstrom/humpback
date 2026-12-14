@@ -1112,6 +1112,7 @@ routes.push(
           last_heard_at: new Date(Date.now() - 36 * 60_000).toISOString(),
           last_reached_at: null,
           reply_ms: 304,
+          offer: { analysis: 97_462, said: 21_380, texts: 8_204, dials: 2, gigs: 100, figures: 2, pictures: 1_000 },
           exchange: ['analysis', 'said', 'texts', 'pictures'].map((kind, n) => ({
             kind,
             take: true,

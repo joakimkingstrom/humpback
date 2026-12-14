@@ -577,6 +577,7 @@ async def take_from_friends(timestamp: int | None = None) -> None:
         friends_dials,
         friends_figures,
         friends_gigs,
+        friends_offer,
         friends_pictures,
         friends_texts,
         friends_words,
@@ -595,6 +596,10 @@ async def take_from_friends(timestamp: int | None = None) -> None:
     ):
         me = await keys.ours(db, token_cipher(settings))
         await db.commit()
+        # What each paired server has on offer, whatever is taken from it.
+        for paired in list(await db.scalars(select(Peer))):
+            await friends_offer.ask(db, http, me, paired)
+            await db.commit()
         for peer_id in await friends.taking(db, friends.ANALYSIS):
             peer = await db.get(Peer, peer_id)
             if peer is not None:

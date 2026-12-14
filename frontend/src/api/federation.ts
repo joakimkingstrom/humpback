@@ -52,6 +52,17 @@ export function usePeerPeople(peerId: number) {
   })
 }
 
+/** Take every kind from a paired server or none, and give it every kind or none, at once. */
+export const useSetAllExchanges = () =>
+  useChange(({ id, take, give }: { id: number; take?: boolean; give?: boolean }) =>
+    unwrap(
+      api.PUT('/api/federation/pairings/{peer_id}/exchange', {
+        params: { path: { peer_id: id } },
+        body: { take: take ?? null, give: give ?? null },
+      }),
+    ),
+  )
+
 /** What a paired server and this one give each other besides their libraries (the sound analysis;
  * similar artists, styles, moods and popularity): take it from that server or not (what it gave
  * is taken out), give it or not. */

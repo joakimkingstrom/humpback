@@ -9445,6 +9445,27 @@ export interface paths {
         patch: operations["change_pairing_api_federation_pairings__peer_id__patch"];
         trace?: never;
     };
+    "/api/federation/pairings/{peer_id}/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Exchanges
+         * @description Take every kind from a paired server or none, and give it every kind or none, at
+         *     once (as each kind's own switches do).
+         */
+        put: operations["change_exchanges_api_federation_pairings__peer_id__exchange_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/federation/pairings/{peer_id}/exchange/{kind}": {
         parameters: {
             query?: never;
@@ -18054,6 +18075,13 @@ export interface components {
              * @default false
              */
             shows_people: boolean;
+            /**
+             * Offer
+             * @description What it has on offer for this server, by kind (as `exchange` names them): recordings analysed, artists with similar artists, texts and ratings, dials, upcoming gigs, figures and shape (0 to 2), artists' pictures. None for a kind it doesn't give; null as a whole: not known yet.
+             */
+            offer?: {
+                [key: string]: number | null;
+            } | null;
             /**
              * Created At
              * Format: date-time
@@ -40670,6 +40698,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PeerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_exchanges_api_federation_pairings__peer_id__exchange_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerExchangeIn"];
             };
         };
         responses: {

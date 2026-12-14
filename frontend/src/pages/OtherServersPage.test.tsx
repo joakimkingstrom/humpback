@@ -74,6 +74,15 @@ function serve(reachable = true, hasLibrary = false, peer: object = away, open =
             ? { listed: true, people: ['anna', 'Bob', 'carl'] }
             : { listed: false, people: [] },
         )
+      if (call === 'PUT /api/federation/pairings/7/exchange') {
+        const kinds = (state.peers[0] as { exchange: { kind: string; held: number }[] }).exchange.map((was) => ({
+          ...was,
+          ...(body.take == null ? {} : { take: body.take, held: body.take ? was.held : 0 }),
+          ...(body.give == null ? {} : { give: body.give }),
+        }))
+        state.peers = [{ ...(state.peers[0] as object), exchange: kinds }]
+        return json(state.peers[0])
+      }
       const changed = call.match(/^PUT \/api\/federation\/pairings\/7\/exchange\/(\w+)$/)
       if (changed) {
         const kinds = (state.peers[0] as { exchange: { kind: string }[] }).exchange.map((was) => {
@@ -146,6 +155,11 @@ function serve(reachable = true, hasLibrary = false, peer: object = away, open =
     </QueryClientProvider>,
   )
   return calls
+}
+
+/** Each kind by itself: the table's switches are dimmed until Custom is chosen. */
+async function custom() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Custom' }))
 }
 
 afterEach(() => {
@@ -252,13 +266,15 @@ it('shares the library with a named person at a paired server, and stops', async
 
 it('takes a paired server’s analysis, gives it ours, and asks before taking it out', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take Away’s analysis' })
   const give = screen.getByRole('switch', { name: 'Give it your analysis' })
   expect(take).toHaveAttribute('aria-checked', 'false')
   expect(give).toHaveAttribute('aria-checked', 'true')
 
   fireEvent.click(take)
-  expect(await screen.findByText(/1,200 tracks go by its analysis · it has analysed 5,000 recordings · 40 checked/)).toBeInTheDocument()
+  expect(await screen.findByText(/1,200 tracks go by its analysis · 40 checked/)).toBeInTheDocument()
+  expect(screen.getByText('5,000 recordings')).toBeInTheDocument() // (on offer: what its summary said)
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/analysis')?.body).toEqual({ take: true, give: null })
 
   // Taking it out asks first.
@@ -280,6 +296,7 @@ it('takes a paired server’s analysis, gives it ours, and asks before taking it
 
 it('takes what a paired server says about artists and albums, each kind on its own', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'said' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take Away’s similar artists, styles and moods' })
   expect(screen.getByRole('switch', { name: 'Give it your similar artists, styles and moods' })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(take)
@@ -290,12 +307,11 @@ it('takes what a paired server says about artists and albums, each kind on its o
 
 it('takes a paired server’s biographies, reviews and ratings, held up against the source', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'said' }, { ...analysis, kind: 'texts' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take Away’s biographies, reviews and ratings' })
   expect(screen.getByRole('switch', { name: 'Give it your biographies, reviews and ratings' })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(take)
-  expect(
-    await screen.findByText('1,200 texts and ratings from it · it has 5,000 to give · 40 held up against the source, 1 not right'),
-  ).toBeInTheDocument()
+  expect(await screen.findByText('1,200 texts and ratings from it · 40 held up against the source, 1 not right')).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/texts')?.body).toEqual({ take: true, give: null })
 
   // Turned off: asked first, since what it gave is taken out.
@@ -311,6 +327,7 @@ it('takes a paired server’s biographies, reviews and ratings, held up against 
 
 it('takes what a paired server’s listeners taught the dials', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'dials' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take what Away’s listeners taught the dials' })
   expect(screen.getByRole('switch', { name: 'Give it what your listeners taught the dials' })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(take)
@@ -320,24 +337,27 @@ it('takes what a paired server’s listeners taught the dials', async () => {
 
 it('takes the gigs a paired server’s people share', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'gigs' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take the gigs Away’s people share' })
   expect(screen.getByRole('switch', { name: 'Give it the gigs your people share' })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(take)
-  expect(await screen.findByText('1,200 upcoming gigs from it · it shares 5,000 gigs · 40 checked, 1 not right')).toBeInTheDocument()
+  expect(await screen.findByText('1,200 upcoming gigs from it · 40 checked, 1 not right')).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/gigs')?.body).toEqual({ take: true, give: null })
 })
 
 it('counts the artists’ pictures a paired server’s people chose', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'pictures' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Count the artists’ pictures Away’s people chose' })
   expect(screen.getByRole('switch', { name: 'Give it the artists’ pictures your people chose' })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(take)
-  expect(await screen.findByText(/1,200 artists counted from it · it has chosen for 5,000 artists/)).toBeInTheDocument()
+  expect(await screen.findByText(/1,200 artists counted from it/)).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/pictures')?.body).toEqual({ take: true, give: null })
 })
 
 it('takes a paired server’s figures and library shape, shown while figures go between them', async () => {
   const calls = serve(true, true, { ...away, exchange: [analysis, { ...analysis, kind: 'figures' }] })
+  await custom()
   const take = await screen.findByRole('switch', { name: 'Take Away’s figures and library shape' })
   const give = screen.getByRole('switch', { name: 'Give it your figures and library shape' })
   expect(give).toHaveAttribute('aria-checked', 'true')
@@ -428,4 +448,37 @@ it('picks someone at a paired server that shows who’s there, and shows who’s
   await waitFor(() =>
     expect(calls.find((c) => c.body && (c.body as { shows_people?: boolean }).shows_people)?.body).toMatchObject({ shows_people: true }),
   )
+})
+
+it('says what a paired server has on offer, and switches every kind at once', async () => {
+  const calls = serve(true, true, {
+    ...away,
+    offer: { analysis: 97462, said: 21380, gigs: null },
+    exchange: [analysis, { ...analysis, kind: 'said', take: true, held: 300 }, { ...analysis, kind: 'gigs' }],
+  })
+  expect(await screen.findByText('97,462 recordings')).toBeInTheDocument()
+  expect(screen.getByText('21,380 artists')).toBeInTheDocument()
+  expect(screen.getByText('Not shared with you')).toBeInTheDocument()
+  // Neither preset: Custom, with the switches to use.
+  expect(screen.getByRole('button', { name: 'Custom' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('switch', { name: 'Take Away’s analysis' })).toBeEnabled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Request all' }))
+  await waitFor(() =>
+    expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange')?.body).toEqual({ take: true, give: false }),
+  )
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Request all' })).toHaveAttribute('aria-pressed', 'true'))
+  // A preset: the switches show what it set, and aren't to be changed one by one.
+  expect(screen.getByRole('switch', { name: 'Take Away’s analysis' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('switch', { name: 'Take Away’s analysis' })).toBeDisabled()
+
+  // Nothing: taking out what it gave asks first.
+  fireEvent.click(screen.getByRole('button', { name: 'Nothing' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Stop taking from Away?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stop taking it' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Nothing' })).toHaveAttribute('aria-pressed', 'true'))
+  expect(calls.filter((c) => c.call === 'PUT /api/federation/pairings/7/exchange').map((c) => c.body)).toEqual([
+    { take: true, give: false },
+    { take: false, give: false },
+  ])
 })
