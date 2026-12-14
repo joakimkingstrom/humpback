@@ -166,7 +166,7 @@ it('adds another folder while the first is being read', async () => {
   status = 'running'
   show()
   // (With one folder, there's no need to say which is read.)
-  expect(await screen.findByText(/^Reading…/)).toBeTruthy()
+  expect(await screen.findByText(/^Scanning…/)).toBeTruthy()
   // (Re-scanning waits, adding another doesn't: its scan follows.)
   expect(screen.getByRole('button', { name: 'Scan /music again' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Add new folder' }))
@@ -175,7 +175,7 @@ it('adds another folder while the first is being read', async () => {
   expect(await screen.findByText('/more')).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/folders'])
   // Which is being read, and which waits.
-  expect(screen.getByText(/^Reading/)).toHaveTextContent('Reading /music… Music files 800 / 101,284')
+  expect(screen.getByText(/^Scanning/)).toHaveTextContent(/^Scanning \/music… 800 \/ 101,284$/)
   expect(screen.getByText('6 files · the first · read only · being scanned')).toBeTruthy()
   expect(screen.getByText('0 files · read only · waiting to be scanned')).toBeTruthy()
 })
@@ -262,8 +262,8 @@ it('asks for the first folder when there is none', async () => {
 it('waits while a folder is being read', async () => {
   status = 'running'
   show()
-  expect(await screen.findByRole('progressbar', { name: 'Reading the music' })).toBeTruthy()
-  expect(screen.getByText(/Reading…/)).toBeTruthy()
+  expect(await screen.findByRole('progressbar', { name: 'Scanning the music' })).toBeTruthy()
+  expect(screen.getByText(/Scanning…/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Scan /music again' })).toBeDisabled()
 })
 

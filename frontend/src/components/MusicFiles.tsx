@@ -43,12 +43,12 @@ export function ScanProgress({
           'Waiting for the worker…'
         ) : reading ? (
           <>
-            Reading <span className="font-mono">{reading.path}</span>…
+            Scanning <span className="font-mono">{reading.path}</span>…
           </>
         ) : (
-          'Reading…'
+          'Scanning…'
         )}{' '}
-        {now === 'running' && step && <span className="text-muted">{step} </span>}
+        {now === 'running' && step && !reading && <span className="text-muted">{step} </span>}
         {total > 0 && (
           <span className="text-muted tabular-nums">
             {formatCount(done)} / {formatCount(total)}
@@ -58,7 +58,7 @@ export function ScanProgress({
       <div
         className="h-1.5 overflow-hidden rounded-full bg-surface-2"
         role="progressbar"
-        aria-label="Reading the music"
+        aria-label="Scanning the music"
         aria-valuemin={0}
         aria-valuemax={total || undefined}
         aria-valuenow={total ? done : undefined}
