@@ -1698,6 +1698,70 @@ async def test_a_first_read_cut_short_is_followed_by_a_quick_one(
 
 
 @pytest.mark.db
+async def test_a_track_album_and_artist_keep_their_keys_through_new_tags(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """A new title, a MusicBrainz ID added, an album or an artist renamed: the same files
+    are the same track, album and artist, so ratings, plays and playlists stay with them."""
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+
+    async def keys(table: str) -> dict[str, int]:
+        return dict(
+            await _rows(
+                f"SELECT i.title, i.item_key FROM {table} i JOIN libraries s"  # noqa: S608
+                " ON s.id = i.library_id WHERE s.kind = 'own'"
+            )
+        )
+
+    tracks, albums, artists = await keys("tracks"), await keys("albums"), await keys("artists")
+    async with get_sessionmaker()() as db:
+        sid = await db.scalar(select(Library.id).where(Library.kind == "own"))
+        await db.execute(
+            update(UserItemState)
+            .where(UserItemState.item_key == tracks["Mysterons"])
+            .values(user_rating=8.0, view_count=3)
+        )
+        await db.commit()
+
+    # A track retitled and given its MusicBrainz ID; its album renamed (every file of it).
+    dummy = folder / "Portishead" / "Dummy"
+    tag_flac(
+        dummy / "01 Mysterons.flac",
+        title="Mysterons (Live)",
+        musicbrainz_releasetrackid="44444444-4444-4444-8444-444444444444",
+    )
+    for name in ("01 Mysterons.flac", "11 Glory Box.flac", "11 Glory Box (copy).flac"):
+        tag_flac(dummy / name, album="Dummy (Deluxe)")
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    found = await _scanned(owner)
+    assert (found["artists"], found["albums"], found["tracks"]) == (3, 3, 5)
+    now = await keys("tracks")
+    assert now["Mysterons (Live)"] == tracks["Mysterons"]
+    assert now["Glory Box"] == tracks["Glory Box"]
+    assert (await keys("albums"))["Dummy (Deluxe)"] == albums["Dummy"]
+    rated = await _rows(
+        "SELECT user_rating, view_count FROM user_item_state WHERE library_id = :sid"
+        " AND item_key = :key AND user_rating IS NOT NULL",
+        sid=sid,
+        key=tracks["Mysterons"],
+    )
+    assert rated == [(8.0, 3)]
+
+    # The artist renamed: the artist, and the album named by it, are the ones they were.
+    tag_flac(dummy / "01 Mysterons.flac", albumartist="Portishead (UK)")
+    for name in ("11 Glory Box.flac", "11 Glory Box (copy).flac"):
+        tag_flac(dummy / name, artist="Portishead (UK)")
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    await _scanned(owner)
+    assert (await keys("artists"))["Portishead (UK)"] == artists["Portishead"]
+    assert (await keys("albums"))["Dummy (Deluxe)"] == albums["Dummy"]
+    assert (await keys("tracks"))["Glory Box"] == tracks["Glory Box"]
+    assert (await keys("tracks"))["Mysterons (Live)"] == tracks["Mysterons"]
+
+
+@pytest.mark.db
 async def test_the_first_read_is_quick_and_the_rest_follows(
     app: FastAPI, plex: FakePlex, folder: Path
 ) -> None:

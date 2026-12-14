@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +53,7 @@ from humpback.db.models import (
     MusicFolder,
     OwnArtistPicture,
     OwnItem,
+    OwnMerge,
     Tag,
     Track,
     User,
@@ -509,6 +510,80 @@ async def _keys(
     return {identity: known[identity] for identity in identities}
 
 
+async def _follow(db: AsyncSession, library_id: int, found: Read) -> int:
+    """Keys that follow the files: an identity new to the library whose files were another
+    item's, one no file stands for any more, becomes that item (its key takes the new
+    identity). So a track retitled or given its MusicBrainz ID, or an album or an artist
+    renamed, keeps its ratings, plays and playlists. Several new ones from one old one (an
+    album split in two): the one with the most of its files. Returns how many followed."""
+    stood: dict[int, int | None] = {
+        file_id: key
+        for file_id, key in await db.execute(
+            select(MediaFile.id, MediaFile.item_key).where(
+                MediaFile.library_id == library_id, MediaFile.item_key.is_not(None)
+            )
+        )
+    }
+    if not stood:
+        return 0
+    was: dict[int, dict[str, int | None]] = {
+        key: {"track": key, "album": album, "artist": artist}
+        for key, album, artist in await db.execute(
+            select(Track.item_key, Track.album_item_key, Track.artist_item_key).where(
+                Track.library_id == library_id, Track.section_key == SECTION
+            )
+        )
+    }
+    identity_of: dict[int, str] = {}
+    known: dict[str, set[str]] = {"artist": set(), "album": set(), "track": set()}
+    for key, kind, identity in await db.execute(
+        select(OwnItem.id, OwnItem.kind, OwnItem.identity).where(OwnItem.library_id == library_id)
+    ):
+        identity_of[key] = identity
+        known.setdefault(kind, set()).add(identity)
+    # (What's still there: read now, or joined into another and so still looked up by.)
+    there = {
+        "artist": set(found.artists) | {p for ps in found.artist_parts.values() for p in ps},
+        "album": set(found.albums),
+        "track": set(found.tracks),
+    }
+    followed = 0
+    for kind in ("artist", "album", "track"):
+        votes: dict[str, dict[int, int]] = {}
+        for track in found.tracks.values():
+            identity = {"artist": track.artist, "album": track.album, "track": track.identity}[kind]
+            if identity in known[kind]:
+                continue
+            old = was.get(stood.get(track.file_id) or -1, {}).get(kind)
+            if old is None or identity_of.get(old) in there[kind] or old not in identity_of:
+                continue
+            counts = votes.setdefault(identity, {})
+            counts[old] = counts.get(old, 0) + 1
+        taken: set[int] = set()
+        for identity, counts in sorted(votes.items(), key=lambda v: -max(v[1].values())):
+            chosen = next(
+                (k for k, _ in sorted(counts.items(), key=lambda c: -c[1]) if k not in taken),
+                None,
+            )
+            if chosen is None:
+                continue
+            taken.add(chosen)
+            before = identity_of[chosen]
+            await db.execute(update(OwnItem).where(OwnItem.id == chosen).values(identity=identity))
+            if kind != "track":  # (what was merged into it is merged into it still)
+                await db.execute(
+                    update(OwnMerge)
+                    .where(
+                        OwnMerge.library_id == library_id,
+                        OwnMerge.kind == kind,
+                        OwnMerge.into == before,
+                    )
+                    .values(into=identity)
+                )
+            followed += 1
+    return followed
+
+
 def _genres_of(tags: dict[str, Any]) -> set[str]:
     """The genres a file's tags name. Several written as one value with semicolons between
     them ("Indie Pop;Pop Rock", as some taggers write them) are each their own."""
@@ -656,6 +731,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         in_order=True,
         merged=await own_merges.of(db, sid),
     )
+    await _follow(db, sid, found)
     artist_keys = await _keys(db, sid, "artist", list(found.artists))
     album_keys = await _keys(db, sid, "album", list(found.albums))
     track_keys = await _keys(db, sid, "track", list(found.tracks))
