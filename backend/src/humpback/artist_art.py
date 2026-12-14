@@ -131,6 +131,34 @@ def _focus(settings: Settings, mbid: str) -> Path:
     return folder(settings) / f"{mbid}-background.focus"
 
 
+def _taken(settings: Settings, mbid: str) -> Path:
+    """The part shown of a header picture nobody here chose, as other servers' people showed
+    it: the picture's id, how far down the picture as it's kept its middle is (0 to 1), and
+    whether it was cut round it (1: zoomed into) or kept whole (0)."""
+    return folder(settings) / f"{mbid}-background.taken"
+
+
+def _taken_spot(settings: Settings, mbid: str) -> tuple[str, float, bool] | None:
+    try:
+        words = _taken(settings, mbid).read_text().split()
+        cut = len(words) > 2 and words[2] == "1"
+        return words[0], min(max(float(words[1]), 0.0), 1.0), cut
+    except OSError, ValueError, IndexError:
+        return None
+
+
+def _shown_id(settings: Settings, mbid: str, kind: Kind) -> str | None:
+    """Which of fanart.tv's pictures the header shows where nobody here chose (nothing is
+    fetched; None: not known)."""
+    try:
+        listed = json.loads(_list(settings, mbid, kind).read_text())
+    except OSError, ValueError:
+        return None
+    if not isinstance(listed, list):
+        return None
+    return shown(settings, mbid, kind, [i for i in listed if isinstance(i, dict) and "id" in i])
+
+
 def _preview(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
     return folder(settings) / f"{mbid}-{kind}-{picture_id}.img"
 
@@ -167,22 +195,36 @@ def ranked(listed: list[dict[str, Any]], counts: Counted) -> list[dict[str, Any]
 
 async def _shown(
     http: httpx.AsyncClient, url: str, kind: Kind, view: dict[str, Any] | None
-) -> bytes:
-    """One of fanart.tv's pictures as a header shows it: cut round the part chosen, if any.
-    FetchError, ImageError."""
+) -> tuple[bytes, float | None, bool]:
+    """One of fanart.tv's pictures as a header shows it, and where the middle of the part
+    chosen is on it (None: no part), and whether it was cut: zoomed into, it's cut round that
+    part; only moved, it's kept whole, as here. FetchError, ImageError."""
     raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
-    return await _shown_from(raw, kind, view)
+    return await _shown_at(raw, kind, view)
 
 
 async def _shown_from(raw: bytes, kind: Kind, view: dict[str, Any] | None) -> bytes:
+    return (await _shown_at(raw, kind, view))[0]
+
+
+async def _shown_at(
+    raw: bytes, kind: Kind, view: dict[str, Any] | None
+) -> tuple[bytes, float | None, bool]:
     box = FANART[kind][1]
     if kind != "background" or not view:
-        return (await asyncio.to_thread(images.thumbnail, raw, box))[0]
+        return (await asyncio.to_thread(images.thumbnail, raw, box))[0], None, False
     whole, _ = await asyncio.to_thread(images.thumbnail, raw, WHOLE_BOX)
     zoom = min(float(view.get("zoom") or 1.0), most_zoom(await asyncio.to_thread(_width, whole)))
-    spot = view.get("spot")
+    spot = None if view.get("spot") is None else min(max(float(view["spot"]), 0.0), 1.0)
     across = float(view.get("across", 0.5) or 0.0)
-    return await asyncio.to_thread(_cut, whole, None if spot is None else float(spot), zoom, across)
+    if zoom <= 1:
+        return (await asyncio.to_thread(images.thumbnail, whole, box))[0], spot, False
+    body = await asyncio.to_thread(_cut, whole, spot, zoom, across)
+    if spot is None:
+        return body, None, True
+    img = await asyncio.to_thread(images.open_image, whole)
+    _, top, _, kept = window(img.width, img.height, spot, zoom, across)
+    return body, min(max((spot * img.height - top) / kept, 0.0), 1.0), True
 
 
 def chosen(settings: Settings, mbid: str | None, kind: Kind) -> bool:
@@ -305,11 +347,23 @@ async def _look_up(
             target.unlink(missing_ok=True)
             continue
         view = kinds_counts.get(str(top["id"]), (0, None))[1] if top else None
+        if kind == "background" and _focus(settings, mbid).is_file():
+            # (The part someone here showed goes before the others', on the picture it was
+            # shown on: one cut round theirs stays cut the same way.)
+            taken = _taken_spot(settings, mbid)
+            if not (taken and top and taken[0] == str(top["id"]) and taken[2] and view):
+                view = None
         try:
-            body = await _shown(http, url, kind, view)
+            body, spot, cut = await _shown(http, url, kind, view)
         except FetchError, ImageError:
             continue
         await asyncio.to_thread(discover_art.save, target, body)
+        if kind == "background":
+            if top is not None and spot is not None:
+                note = f"{top['id']} {spot:.4f} {int(cut)}".encode()
+                await asyncio.to_thread(discover_art.save, _taken(settings, mbid), note)
+            else:
+                await asyncio.to_thread(_taken(settings, mbid).unlink, missing_ok=True)
     await asyncio.to_thread(discover_art.save, _checked(settings, mbid), b"")
 
 
@@ -582,10 +636,18 @@ def view_of(settings: Settings, mbid: str | None) -> tuple[float | None, float, 
 def spot_of(settings: Settings, mbid: str | None) -> tuple[float | None, float | None]:
     """Which part of the artist's header picture shows: on the picture as it's shown, and
     on the whole picture it was cut from (the same, when it wasn't cut). (None, None): not
-    chosen. Nothing is fetched."""
+    chosen. Where nobody here chose, the part other servers' people showed, on the picture
+    as it was cut round it (and None for the whole one). Nothing is fetched."""
     spot, zoom, across = view_of(settings, mbid)
-    if spot is None or mbid is None:
+    if mbid is None:
         return None, None
+    if spot is None:
+        if _focus(settings, mbid).is_file() or chosen(settings, mbid, "background"):
+            return None, None
+        taken = _taken_spot(settings, mbid)
+        if taken is None or taken[0] != _shown_id(settings, mbid, "background"):
+            return None, None
+        return taken[1], None
     try:
         whole = images.open_image(_original(settings, mbid).read_bytes())
     except OSError, ImageError:
@@ -1172,6 +1234,27 @@ def own_choices(settings: Settings) -> dict[str, dict[str, Any]]:
                 if spot is not None or zoom > 1:
                     one["view"] = {"spot": spot, "zoom": zoom, "across": across}
             out.setdefault(mbid, {})[kind] = one
+    # A part moved on the picture the header had by itself is a choice too: of that picture,
+    # as shown (not one cut round the part other servers showed: that's theirs).
+    for marker in folder(settings).glob("*-background.focus"):
+        mbid = marker.name.removesuffix("-background.focus")
+        if not musicbrainz.MBID.fullmatch(mbid) or "background" in out.get(mbid, {}):
+            continue
+        if _chosen(settings, mbid, "background").is_file():
+            continue  # (an upload, a found picture or one kept to zoom into: not fanart.tv's by id)
+        which = _shown_id(settings, mbid, "background")
+        taken = _taken_spot(settings, mbid)
+        if (
+            not which
+            or not PICTURE_ID.fullmatch(which)
+            or (taken and taken[0] == which and taken[2])
+        ):
+            continue  # (moved on a picture cut round others' part: not on the whole picture)
+        spot, zoom, across = view_of(settings, mbid)
+        if spot is None:
+            continue
+        view = {"spot": spot, "zoom": zoom, "across": across}
+        out.setdefault(mbid, {})["background"] = {"id": which, "view": view}
     return out
 
 

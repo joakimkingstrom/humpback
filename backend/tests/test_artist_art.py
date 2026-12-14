@@ -589,6 +589,80 @@ async def test_picked_by_itself_as_the_library_says(
     }
 
 
+async def test_a_moved_part_goes_between_servers(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A part moved on the header picture nobody here chose is a choice of that picture, given
+    to paired servers; one taken from them shows there where they had it: only moved, on the
+    whole picture; zoomed into, cut round it (and a part moved on that isn't given on)."""
+    from humpback.artwork import fetch as fetch_mod
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(fetch_mod, "resolver", resolve)
+    plex.router.get(f"https://webservice.fanart.tv/v3/music/{RADIOHEAD}").mock(
+        return_value=httpx.Response(200, json={
+            "artistbackground": [{"id": "1", "url": f"{FANART}/bg-1.jpg", "likes": "5"},
+                                 {"id": "2", "url": f"{FANART}/bg-2.jpg", "likes": "1"}],
+        })
+    )  # fmt: skip
+    plex.router.get(url__startswith=FANART).mock(
+        return_value=httpx.Response(200, content=picture("JPEG", (1600, 1600)))
+    )
+    owner, sid = await owner_with_own_library(app)
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
+        await db.execute(update(Artist).where(Artist.title == "Radiohead").values(mbid=RADIOHEAD))
+        await set_fanart_api_key(db, settings, "f" * 32)
+        await db.commit()
+    for left in artist_art.folder(settings).glob(f"{RADIOHEAD}*"):
+        left.unlink()
+    url = f"/api/libraries/{sid}/library/artists/{key}/fanart"
+    page = f"/api/libraries/{sid}/library/artists/{key}"
+
+    async def header() -> tuple[tuple[int, int], float | None]:
+        body = (await owner.get(f"{url}/background")).content
+        return Image.open(io.BytesIO(body)).size, (await owner.get(page)).json()["fanart"]["spot"]
+
+    # By itself: the most liked, whole, and nothing to give.
+    assert await header() == ((1600, 1600), None)
+    assert RADIOHEAD not in artist_art.own_choices(settings)
+    # Moved here: given, as a choice of the picture shown.
+    moved = await owner.put(f"{url}/background/spot", json={"spot": 0.7}, headers=CSRF)
+    assert moved.status_code == 204, moved.text
+    assert artist_art.own_choices(settings)[RADIOHEAD] == {
+        "background": {"id": "1", "view": {"spot": 0.7, "zoom": 1.0, "across": 0.5}}
+    }
+    assert await header() == ((1600, 1600), 0.7)
+
+    async def taken(view: dict[str, object]) -> None:
+        for left in artist_art.folder(settings).glob(f"{RADIOHEAD}*"):
+            left.unlink()
+        async with get_sessionmaker()() as db:
+            await db.execute(ArtistPictureCount.__table__.delete())
+            db.add(ArtistPictureCount(
+                mbid=RADIOHEAD, kind="background", picture_id="2", servers=2, view=view
+            ))  # fmt: skip
+            await db.commit()
+
+    # Taken from paired servers, only moved: the whole picture, shown where they had it, and
+    # not given on (nobody here chose).
+    await taken({"spot": 0.2, "zoom": 1.0, "across": 0.5})
+    assert await header() == ((1600, 1600), 0.2)
+    assert RADIOHEAD not in artist_art.own_choices(settings)
+    # Zoomed into: cut round their part, which shows where it is on the picture cut.
+    await taken({"spot": 0.2, "zoom": 2.0, "across": 0.5})
+    # (As far in as the picture allows; their part in the middle of it.)
+    assert await header() == ((1000, 562), 0.5)
+    # A part moved here on that is on the picture cut, not the whole one: not given.
+    moved = await owner.put(f"{url}/background/spot", json={"spot": 0.6}, headers=CSRF)
+    assert moved.status_code == 204, moved.text
+    assert RADIOHEAD not in artist_art.own_choices(settings)
+    assert (await header())[1] == 0.6
+
+
 def test_a_written_logo_is_as_big_as_fanarts() -> None:
     from PIL import Image
 
