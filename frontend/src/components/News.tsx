@@ -257,23 +257,27 @@ export function NewsAdminCard() {
   const turn = useSwitchNews()
   const suggest = useSwitchSuggested()
   const remove = useRemoveNewsFeed()
+  // (The same fold throughout: a card that starts open while loading stays open.)
   if (found.isPending)
     return (
-      <Card title="Music news">
-        <Spinner small />
+      <Card title="Music news" collapsible="news-admin" shown={<Spinner small />}>
+        {null}
       </Card>
     )
   if (found.isError)
     return (
-      <Card title="Music news">
-        <Notice tone="error">{errorMessage(found.error)}</Notice>
+      <Card title="Music news" collapsible="news-admin" shown={<Notice tone="error">{errorMessage(found.error)}</Notice>}>
+        {null}
       </Card>
     )
   const { enabled, feeds } = found.data
   return (
-    <Card title="Music news">
-      <div className="space-y-4 text-sm">
-        <div className="flex items-start justify-between gap-4">
+    // (Folded at first: the switch shows, the feeds once opened.)
+    <Card
+      title="Music news"
+      collapsible="news-admin"
+      shown={
+        <div className="flex items-start justify-between gap-4 text-sm">
           <span>
             <span id="news-on" className="block font-medium">
               <Help text="The feeds below are checked every hour and their stories kept for two weeks, for Play’s news widgets. Pictures are loaded through Humpback, so readers' addresses stay private. People can add their own feeds too.">
@@ -283,45 +287,46 @@ export function NewsAdminCard() {
           </span>
           <Switch on={enabled} onChange={(on) => turn.mutate(on)} labelledBy="news-on" disabled={turn.isPending} />
         </div>
-        <div className={enabled ? '' : 'pointer-events-none opacity-50'}>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Everyone&rsquo;s feeds</p>
-          <ul className="divide-y divide-border" aria-label="Everyone's feeds">
-            {feeds.map((f) => (
-              <FeedLine key={f.suggested ?? f.id} feed={f}>
-                {f.suggested ? (
-                  <Switch
-                    on={f.enabled}
-                    onChange={(on) => suggest.mutate({ key: f.suggested!, enabled: on })}
-                    label={`${f.title}: on or off`}
-                  />
-                ) : (
-                  <Tooltip content="Remove this feed">
-                    <button
-                      type="button"
-                      aria-label={`Remove ${f.title ?? f.url}`}
-                      onClick={() => remove.mutate(f.id!)}
-                      className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+      }
+    >
+      <div className={`text-sm ${enabled ? '' : 'pointer-events-none opacity-50'}`}>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Everyone&rsquo;s feeds</p>
+        <ul className="divide-y divide-border" aria-label="Everyone's feeds">
+          {feeds.map((f) => (
+            <FeedLine key={f.suggested ?? f.id} feed={f}>
+              {f.suggested ? (
+                <Switch
+                  on={f.enabled}
+                  onChange={(on) => suggest.mutate({ key: f.suggested!, enabled: on })}
+                  label={`${f.title}: on or off`}
+                />
+              ) : (
+                <Tooltip content="Remove this feed">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${f.title ?? f.url}`}
+                    onClick={() => remove.mutate(f.id!)}
+                    className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      aria-hidden
                     >
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="size-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        aria-hidden
-                      >
-                        <path d="M6 6l12 12M18 6 6 18" />
-                      </svg>
-                    </button>
-                  </Tooltip>
-                )}
-              </FeedLine>
-            ))}
-          </ul>
-          <p className="mb-1 mt-3 text-xs text-muted">Add a feed for everyone:</p>
-          <AddFeed everyone />
-        </div>
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </Tooltip>
+              )}
+            </FeedLine>
+          ))}
+        </ul>
+        <p className="mb-1 mt-3 text-xs text-muted">Add a feed for everyone:</p>
+        <AddFeed everyone />
       </div>
     </Card>
   )

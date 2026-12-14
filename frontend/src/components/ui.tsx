@@ -100,6 +100,7 @@ export function Card({
   className = '',
   collapsible,
   summary,
+  shown,
   plain = false,
 }: {
   /** A part of another card: its title and contents with no frame of their own. */
@@ -115,6 +116,8 @@ export function Card({
   collapsible?: string
   /** Shown in the header instead of `action` while the card is closed. */
   summary?: ReactNode
+  /** A collapsible card's part that's there open or closed, under its header (a switch, say). */
+  shown?: ReactNode
 }) {
   const [open, toggle] = useCardOpen(collapsible)
   // A closed card opens on a click anywhere on it, and an open one closes on a click anywhere
@@ -134,7 +137,7 @@ export function Card({
       {(title || action || summary) && (
         <header
           onClick={collapsible && open ? clicked : undefined}
-          className={`flex items-center justify-between gap-3 ${open ? (plain ? 'mb-2' : 'mb-4') : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
+          className={`flex items-center justify-between gap-3 ${open || shown ? (plain ? 'mb-2' : 'mb-4') : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
         >
           {title && (
             <h2 className={plain ? 'text-sm font-semibold' : 'text-base font-semibold'}>
@@ -159,7 +162,8 @@ export function Card({
           {open ? action : summary}
         </header>
       )}
-      {open && children}
+      {shown}
+      {open && (shown ? <div className="mt-4">{children}</div> : children)}
     </section>
   )
 }
