@@ -318,7 +318,10 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             </form>
             {add.isError && <Notice tone="error">{errorMessage(add.error)}</Notice>}
             {(now.waiting?.addresses?.length ?? 0) > 0 && (
-              <p className="text-muted">{`Looked up through the buoy in the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
+              <p className="text-muted">{`Added in the next round: ${now.waiting?.addresses?.join(', ')}`}</p>
+            )}
+            {(now.waiting?.blocks?.length ?? 0) > 0 && (
+              <p className="text-muted">{`Blocked in the next round: ${now.waiting?.blocks?.join(', ')}`}</p>
             )}
             {now.waiting?.problem && <Notice tone="warn">{now.waiting.problem}</Notice>}
             {blockAddress.isError && <Notice tone="error">{errorMessage(blockAddress.error)}</Notice>}

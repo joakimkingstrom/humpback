@@ -1152,11 +1152,15 @@ async def open_unblock(
 async def open_block_address(
     body: OpenServerIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
 ) -> OpenNetworkOut:
-    """Block the server at an address, met or not: its key is what's blocked."""
+    """Block the server at an address, met or not: its key is what's blocked. A buoy
+    address names the key, so it's blocked at once; at an https address the key is looked
+    up at the echo container's next round (the web app reaches no server of the network)."""
     me = await keys.network(db, cipher)
     try:
-        async with open_network.client() as guarded:
-            await open_network.block_address(db, guarded, me, body.address)
+        if buoy.is_buoy(body.address.strip()):
+            await open_network.block_address(db, None, me, body.address)
+        else:
+            await open_network.wait_for(db, body.address, block=True)
     except PairingError as exc:
         await db.rollback()
         raise _failed(exc) from exc
@@ -1177,19 +1181,14 @@ async def open_forget(db: DbDep, settings: SettingsDep, _: AdminDep) -> OpenNetw
 
 @router.post("/open/servers", response_model=OpenNetworkOut)
 async def open_add(
-    body: OpenServerIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+    body: OpenServerIn, db: DbDep, settings: SettingsDep, _: AdminDep
 ) -> OpenNetworkOut:
     """A way in: the address of a server that takes part."""
     if not await open_network.is_on(db):
         raise HTTPException(status.HTTP_409_CONFLICT, "Turn humpback.network on first.")
-    me = await keys.network(db, cipher)
     try:
-        if buoy.is_buoy(body.address.strip()):
-            # (Only the echo container reaches the buoy: looked up at its next round.)
-            await open_network.wait_for(db, body.address)
-        else:
-            async with open_network.client() as guarded:
-                await open_network.add(db, guarded, me, body.address)
+        # (Only the echo container reaches the network: looked up at its next round.)
+        await open_network.wait_for(db, body.address)
     except PairingError as exc:
         await db.rollback()
         raise _failed(exc) from exc

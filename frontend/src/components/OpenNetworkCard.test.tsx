@@ -45,7 +45,7 @@ function serve(start: { on: boolean; can: boolean; through_buoy?: boolean }, log
     through_buoy: false,
     buoy: 'buoy.humpback.network',
     buoy_address: null as string | null,
-    waiting: { addresses: [] as string[], problem: null as string | null },
+    waiting: { addresses: [] as string[], blocks: [] as string[], problem: null as string | null },
     ...start,
     known: 0,
     servers: [] as (typeof other)[],
@@ -76,14 +76,17 @@ function serve(start: { on: boolean; can: boolean; through_buoy?: boolean }, log
         )
       if (call === `DELETE /api/federation/open/servers/${'a'.repeat(32)}/block`)
         state.servers = state.servers.map((s) => (s.name === 'Other' ? other : s))
+      if (call === 'POST /api/federation/open/blocked') state.waiting = { ...state.waiting, blocks: [body.address] }
       if (call === 'DELETE /api/federation/open/servers') {
         state.servers = []
         state.known = 0
       }
       if (call === 'POST /api/federation/open/servers' && body.address.startsWith('buoy://')) {
-        state.waiting = { addresses: [body.address], problem: null }
+        state.waiting = { ...state.waiting, addresses: [body.address] }
       } else if (call === 'POST /api/federation/open/servers') {
         if (!body.address.startsWith('https://')) return json({ detail: 'A server of humpback.network has an https:// address.' }, 400)
+        // (Waiting for the echo container's round; here the round comes at once.)
+        state.waiting = { ...state.waiting, addresses: [body.address] }
         state.servers = [other, liar]
         state.known = 3
         state.agreed = 40
@@ -123,6 +126,7 @@ it('is off until it’s turned on, and says what taking part makes known', async
   fireEvent.change(screen.getByLabelText('A server on the network'), { target: { value: 'https://other.example' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(await screen.findByText('Other')).toBeInTheDocument()
+  expect(screen.getByText('Added in the next round: https://other.example')).toBeInTheDocument()
   expect(screen.getByText(/3 servers known, 1 of them contacted in turn/)).toBeInTheDocument()
   expect(screen.getAllByText(/not reached yet · hasn’t answered 2 times/)).toHaveLength(2)
   expect(screen.getByText(/40 answers agreed on by 3 servers with standing, 12 of them established/)).toBeInTheDocument()
@@ -146,6 +150,10 @@ it('is off until it’s turned on, and says what taking part makes known', async
   expect(await screen.findByText('Blocked')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Unblock Other' }))
   await waitFor(() => expect(screen.queryByText('Blocked')).not.toBeInTheDocument())
+  // One not met yet, blocked by its address at the next round.
+  fireEvent.change(screen.getByLabelText('A server on the network'), { target: { value: 'https://bad.example' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Block' }))
+  expect(await screen.findByText('Blocked in the next round: https://bad.example')).toBeInTheDocument()
 
   // Turning it off keeps them, for turning it on again; forgetting is asked for, and asked about.
   fireEvent.click(part)
@@ -185,7 +193,7 @@ it('is reached through the buoy by its network key alone, if the admin likes', a
     target: { value: `buoy://buoy.humpback.network/${'d'.repeat(32)}` },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  expect(await screen.findByText(/Looked up through the buoy in the next round: buoy:\/\//)).toBeInTheDocument()
+  expect(await screen.findByText(/Added in the next round: buoy:\/\//)).toBeInTheDocument()
   // Reached at its address instead.
   fireEvent.click(screen.getByRole('switch', { name: 'Reached through the buoy' }))
   await waitFor(() => expect(screen.queryByText(/This server’s buoy address/)).not.toBeInTheDocument())

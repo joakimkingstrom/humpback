@@ -385,15 +385,17 @@ async def block(db: AsyncSession, server: OpenServer, now: dt.datetime | None = 
 
 
 async def block_address(
-    db: AsyncSession, http: httpx.AsyncClient, me: OurKey, address: str
+    db: AsyncSession, http: httpx.AsyncClient | None, me: OurKey, address: str
 ) -> OpenServer:
     """Block the server at an address, met or not (its key is what's blocked: an address
     can change hands; a buoy address names it). The caller commits. PairingError says why
-    not."""
+    not. `http` is needed only for an https address (a buoy address names the key)."""
     if buoy.is_buoy(address.strip()):
         where = good_address(address)
         found, name, public = where.rsplit("/", 1)[1], shown_as(where.rsplit("/", 1)[1]), b""
     else:
+        if http is None:
+            raise PairingError("Looking up an address needs the network.")
         name, where, public = await find(http, address, taking_part=False)
         found = signing.key_id(public)
     if found == me.id:
@@ -738,38 +740,55 @@ MOST_WAITING = 20
 
 
 async def waiting(db: AsyncSession) -> dict[str, Any]:
-    """Buoy addresses an admin gave, for the echo container to look up at its next round
-    (the web app can't reach the buoy), and what went wrong with the last that failed."""
+    """Addresses an admin gave, to add or to block, for the echo container to look up at its
+    next round (everything for humpback.network leaves from there, never from the web app),
+    and what went wrong with the last that failed."""
     kept = await get_instance_value(db, WAITING_KEY)
     kept = kept if isinstance(kept, dict) else {}
-    addresses = kept.get("addresses")
+
+    def listed(name: str) -> list[str]:
+        found = kept.get(name)
+        return [str(a) for a in found] if isinstance(found, list) else []
+
     return {
-        "addresses": [str(a) for a in addresses] if isinstance(addresses, list) else [],
+        "addresses": listed("addresses"),
+        "blocks": listed("blocks"),
         "problem": kept.get("problem") if isinstance(kept.get("problem"), str) else None,
     }
 
 
-async def wait_for(db: AsyncSession, address: str) -> None:
-    """A buoy address an admin gave: looked up at the echo container's next round. The
-    caller commits. PairingError when it isn't one."""
+async def wait_for(db: AsyncSession, address: str, *, block: bool = False) -> None:
+    """An address an admin gave: looked up at the echo container's next round, and the
+    server there added (or blocked). The caller commits. PairingError when it isn't one."""
     where = good_address(address)
     kept = await waiting(db)
-    others = [a for a in kept["addresses"] if a != where]
-    addresses = [*others[-(MOST_WAITING - 1) :], where]
-    await put_instance_value(db, WAITING_KEY, {"addresses": addresses, "problem": None})
+    name = "blocks" if block else "addresses"
+    others = [a for a in kept[name] if a != where]
+    kept[name] = [*others[-(MOST_WAITING - 1) :], where]
+    if block:  # (one to block is never added as well)
+        kept["addresses"] = [a for a in kept["addresses"] if a != where]
+    await put_instance_value(db, WAITING_KEY, {**kept, "problem": None})
 
 
 async def _add_waiting(db: AsyncSession, http: httpx.AsyncClient, me: OurKey) -> None:
     kept = await waiting(db)
     problem = kept["problem"]
+    for address in kept["blocks"]:
+        try:
+            await block_address(db, http, me, address)
+        except PairingError as exc:
+            problem = f"{address}: {exc}"
+            log.info("open network: %s", problem)
     for address in kept["addresses"]:
         try:
             await add(db, http, me, address)
         except PairingError as exc:
             problem = f"{address}: {exc}"
             log.info("open network: %s", problem)
-    if kept["addresses"]:
-        await put_instance_value(db, WAITING_KEY, {"addresses": [], "problem": problem})
+    if kept["addresses"] or kept["blocks"]:
+        await put_instance_value(
+            db, WAITING_KEY, {"addresses": [], "blocks": [], "problem": problem}
+        )
 
 
 async def _fill(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, rng: random.Random) -> None:
@@ -840,7 +859,7 @@ async def round_(
     # The day's budget spent: nobody is asked until tomorrow.
     if not (await left_today(db))[0]:
         return out
-    await _add_waiting(db, http, me)  # (buoy addresses an admin gave)
+    await _add_waiting(db, http, me)  # (addresses an admin gave)
     mine = await _neighbours(db)
     if len(mine) < rounds.NEIGHBOURS:
         await _fill(db, http, me, rng)

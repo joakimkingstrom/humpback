@@ -244,9 +244,12 @@ class OpenServerOut(BaseModel):
 
 
 class OpenWaitingOut(BaseModel):
-    """Buoy addresses given here, waiting for the echo container's next round."""
+    """Addresses given here, waiting for the echo container's next round."""
 
-    addresses: list[str] = Field(default_factory=list)
+    addresses: list[str] = Field(default_factory=list, description="To be added.")
+    blocks: list[str] = Field(
+        default_factory=list, description="To be blocked (https addresses: their key looked up)."
+    )
     problem: str | None = Field(default=None, description="Why the last that failed did.")
 
 

@@ -9285,7 +9285,9 @@ export interface paths {
         put?: never;
         /**
          * Open Block Address
-         * @description Block the server at an address, met or not: its key is what's blocked.
+         * @description Block the server at an address, met or not: its key is what's blocked. A buoy
+         *     address names the key, so it's blocked at once; at an https address the key is looked
+         *     up at the echo container's next round (the web app reaches no server of the network).
          */
         post: operations["open_block_address_api_federation_open_blocked_post"];
         delete?: never;
@@ -17384,11 +17386,19 @@ export interface components {
         };
         /**
          * OpenWaitingOut
-         * @description Buoy addresses given here, waiting for the echo container's next round.
+         * @description Addresses given here, waiting for the echo container's next round.
          */
         OpenWaitingOut: {
-            /** Addresses */
+            /**
+             * Addresses
+             * @description To be added.
+             */
             addresses?: string[];
+            /**
+             * Blocks
+             * @description To be blocked (https addresses: their key looked up).
+             */
+            blocks?: string[];
             /**
              * Problem
              * @description Why the last that failed did.

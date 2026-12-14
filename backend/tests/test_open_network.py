@@ -320,7 +320,7 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
         # (Through the buoy unless the admin chooses otherwise.)
         "through_buoy": True, "buoy": "buoy.humpback.network",
         "buoy_address": f"buoy://buoy.humpback.network/{(await _me()).id}",
-        "waiting": {"addresses": [], "problem": None},
+        "waiting": {"addresses": [], "blocks": [], "problem": None},
     }  # fmt: skip
     # Taking part at its address needs an https address of this server's own (the tests'
     # is http).
@@ -337,6 +337,11 @@ async def test_its_off_until_an_admin_turns_it_on(app: FastAPI, plex: FakePlex) 
     assert said["network"] == {"key": signing.b64(network.public), "key_id": network.id}
     assert said["key_id"] != network.id
     assert (await owner.get(f"{URL}/open")).json()["on"] is True
+    # A server's address given here is looked up by the echo container at its next round,
+    # never from the web app.
+    add = await owner.post(f"{URL}/open/servers", json={"address": other.address}, headers=CSRF)
+    assert add.status_code == 200, add.text
+    assert add.json()["waiting"]["addresses"] == [other.address] and other.met == 0
 
 
 async def test_turning_it_off_keeps_the_servers_until_theyre_forgotten(
@@ -585,20 +590,19 @@ async def test_an_admin_blocks_a_server_and_can_unblock_it(app: FastAPI, plex: F
     said = (await owner.get("/.well-known/humpback")).json()
     body, headers = _ask(bad, said["network"]["key_id"])
     assert (await owner.post(MEET, content=body, headers=headers)).status_code == 403
-    # A server not met yet can be blocked by its address.
-    async with _net(stranger) as http:
-        from humpback.federation import open_network as on
-
-        real = on.client
-        on.client = lambda: _net(stranger)  # type: ignore[assignment]
-        try:
-            by_address = await owner.post(
-                f"{URL}/open/blocked", json={"address": stranger.address}, headers=CSRF
-            )
-        finally:
-            on.client = real  # type: ignore[assignment]
-        del http
+    # A server not met yet can be blocked by its address: looked up at the echo container's
+    # next round, since the web app reaches no server of the network.
+    by_address = await owner.post(
+        f"{URL}/open/blocked", json={"address": stranger.address}, headers=CSRF
+    )
     assert by_address.status_code == 200, by_address.text
+    assert by_address.json()["waiting"]["blocks"] == [stranger.address]
+    assert stranger.met == 0 and "Stranger" not in await _known()
+    async with get_sessionmaker()() as db, _net(bad, good, stranger) as http:
+        await open_network.round_(db, http, settings, me, random.Random(2))  # noqa: S311
+        await db.commit()
+    by_address = await owner.get(f"{URL}/open")
+    assert by_address.json()["waiting"] == {"addresses": [], "blocks": [], "problem": None}
     assert {s["name"]: s["status"] for s in by_address.json()["servers"]}["Stranger"] == "blocked"
     # Forgotten while off: the blocked ones stay.
     await _off()

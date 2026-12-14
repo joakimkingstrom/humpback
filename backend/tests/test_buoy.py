@@ -425,7 +425,7 @@ async def test_a_server_takes_part_through_the_buoy_by_its_network_key_alone(
         for task in tasks:
             task.cancel()
     seen = (await owner.get(f"{URL}/open")).json()
-    assert seen["waiting"] == {"addresses": [], "problem": None}
+    assert seen["waiting"] == {"addresses": [], "blocks": [], "problem": None}
     assert seen["buoy_address"] == buoy.address(settings.buoy_url, me.id)  # (for giving out)
     (row,) = seen["servers"]
     assert (row["key_id"], row["address"], row["name"]) == (other.id, at, other.id[:12])
