@@ -132,6 +132,10 @@ class BackgroundCover(BaseModel):
     artist_item_key: int | None = None
 
 
+WhoseChoice = Annotated[str, StringConstraints(pattern=r"^(all|friend-[0-9]{1,9})$")]
+HexColour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
 class PlayerSettings(BaseModel):
     """The player's settings (Settings → Play), per account."""
 
@@ -238,6 +242,18 @@ class PlayerSettings(BaseModel):
         description="Beta. The progress curve also shows what the track sounds like along it, from "
         "our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: "
         "the loudness curve alone. Only for tracks that have been analysed.",
+    )
+    whose_names: bool = Field(
+        default=True,
+        description="Play's header: the library switch shows the choice's name beside its "
+        "icon. Off: the icon alone, the name in its tooltip.",
+    )
+    whose_colours: dict[WhoseChoice, HexColour] = Field(
+        default_factory=dict,
+        max_length=12,
+        description="Play's header: the library switch's icon colour for Everything ('all') "
+        "or a library shared with you ('friend-<id>'). Not set: the text colour for "
+        "Everything, the accent colour for a friend's. Only mine is always the text colour.",
     )
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",

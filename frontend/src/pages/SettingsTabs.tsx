@@ -13,6 +13,7 @@ import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
 import { IgnoreArticlesCard, LyricsIconsCard, TrackPreviewsCard } from './ProfilePage'
 import { AccentCard } from './SettingsPage'
+import { WhoseSwitchCard } from '../components/WhoseMusic'
 
 /** Play → Player's parts that share the taps' page: tapping and holding, the sound, and autoplay. */
 export type PlayingPart = 'taps' | 'autoplay' | 'sound'
@@ -670,6 +671,7 @@ export function PlayLayout() {
               />,
             )}
           </Card>
+          <WhoseSwitchCard />
           <LyricsIconsCard />
           <TrackPreviewsCard />
           <IgnoreArticlesCard />

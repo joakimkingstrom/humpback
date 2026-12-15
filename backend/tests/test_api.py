@@ -190,6 +190,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "autoplay_albums": "next",
             "autoplay_recent": False,
             "sound_curve": False,
+            "whose_names": True,
+            "whose_colours": {},
             "moar_mode": "artist",
             "quality": "original",
             "quality_mobile": "original",
@@ -281,6 +283,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "autoplay_albums": "next",
             "autoplay_recent": False,
             "sound_curve": False,
+            "whose_names": True,
+            "whose_colours": {},
             "moar_mode": "artist",
             "quality": "original",
             "quality_mobile": "original",
@@ -356,5 +360,17 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
     for ms in (600, 3500):
         refused = await owner.put(
             "/api/auth/me/preferences", json={"player": {"hold_ms": ms}}, headers=CSRF
+        )
+        assert refused.status_code == 422
+    # The library switch's icon colours: Everything's and friends' libraries' (Only mine has
+    # none), as hex.
+    colours = {"all": "#7cc4f0", "friend-3": "#f08bb8"}
+    coloured = await owner.put(
+        "/api/auth/me/preferences", json={"player": {"whose_colours": colours}}, headers=CSRF
+    )
+    assert coloured.json()["preferences"]["player"]["whose_colours"] == colours
+    for wrong in ({"mine": "#ffffff"}, {"all": "blue"}, {"friend-x": "#ffffff"}):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"player": {"whose_colours": wrong}}, headers=CSRF
         )
         assert refused.status_code == 422

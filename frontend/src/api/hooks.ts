@@ -443,6 +443,8 @@ const DEFAULT_PLAYER: PlayerSettings = {
   autoplay_albums: 'next',
   autoplay_recent: false,
   sound_curve: false,
+  whose_names: true,
+  whose_colours: {},
   moar_mode: 'artist',
   moar_pick: 0.5,
   bridge_min: 0,

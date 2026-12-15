@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function serve(start: 'none' | 'all') {
+function serve(start: 'none' | 'all', player: Record<string, unknown> = {}) {
   let shared: string = start
   let friend: number | null = null
   const asked: unknown[] = []
@@ -25,6 +25,7 @@ function serve(start: 'none' | 'all') {
         friend = body.friend ?? null
         return json({ ...library, shared, shared_friend: friend })
       }
+      if (path === '/api/auth/me') return json({ id: 1, username: 'joakim', is_admin: true, preferences: { player } })
       if (path === '/api/shared-libraries')
         return json({ most: 10, libraries: [{ id: 1, peer_id: 7, server: 'Joakim’s server', name: 'Music', accepted: true }] })
       return json([library])
@@ -56,4 +57,21 @@ it('picks the library to browse and play from, in the header', async () => {
   expect(screen.queryByRole('menu', { name: 'Whose music' })).toBeNull()
   await waitFor(() => expect(asked).toEqual([{ shown: true, friend: 7 }]))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).toHaveTextContent('Joakim’s server'))
+})
+
+it('says whose by its icon, in the colours chosen, and can show the icon alone', async () => {
+  serve('all', { whose_names: false, whose_colours: { all: '#7cc4f0', 'friend-7': '#f08bb8' } })
+  await screen.findByRole('button', { name: 'Whose music' })
+  // Icons only: no name beside it (it's in the tooltip). Everything: two people, in its colour.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).not.toHaveTextContent('Everything'))
+  const icon = () => screen.getByRole('button', { name: 'Whose music' }).querySelector('svg')!
+  expect(icon().querySelectorAll('circle')).toHaveLength(1)
+  expect(icon().querySelectorAll('path')).toHaveLength(2)
+  expect(icon()).toHaveStyle({ color: '#7cc4f0' })
+  fireEvent.click(screen.getByRole('button', { name: 'Whose music' }))
+  // Only mine: one person, never coloured; a friend's: one person, in its own colour.
+  const mine = screen.getByRole('menuitemradio', { name: 'Only mine' }).querySelector('svg')!
+  expect(mine.querySelectorAll('path')).toHaveLength(1)
+  expect(mine.getAttribute('style')).toBeNull()
+  expect(screen.getByRole('menuitemradio', { name: 'Joakim’s server' }).querySelector('svg')).toHaveStyle({ color: '#f08bb8' })
 })

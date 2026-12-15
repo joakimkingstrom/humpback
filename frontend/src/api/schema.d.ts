@@ -18883,6 +18883,19 @@ export interface components {
              */
             sound_curve: boolean;
             /**
+             * Whose Names
+             * @description Play's header: the library switch shows the choice's name beside its icon. Off: the icon alone, the name in its tooltip.
+             * @default true
+             */
+            whose_names: boolean;
+            /**
+             * Whose Colours
+             * @description Play's header: the library switch's icon colour for Everything ('all') or a library shared with you ('friend-<id>'). Not set: the text colour for Everything, the accent colour for a friend's. Only mine is always the text colour.
+             */
+            whose_colours?: {
+                [key: string]: string;
+            };
+            /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.
              * @default artist
