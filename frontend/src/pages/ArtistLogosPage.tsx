@@ -533,7 +533,8 @@ function Found({
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
 }) {
-  const [typed, setTyped] = useState('')
+  // (The search the server makes by itself, already in the field: Search is enough.)
+  const [typed, setTyped] = useState(`${title} band`)
   const [asked, setAsked] = useState<string | null>(null)
   const found = useHeaderSearch(libraryId, artist, asked ?? '', asked !== null)
   return (
@@ -549,7 +550,6 @@ function Found({
           type="search"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          placeholder={`${title} band`}
           aria-label="Search the web for pictures"
           className={`${fieldClass} min-w-0 flex-1`}
         />
