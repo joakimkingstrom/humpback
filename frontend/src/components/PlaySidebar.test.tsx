@@ -97,7 +97,8 @@ it('shows the saved sessions, what’s pinned and the radios', async () => {
   expect(within(sessions).getAllByRole('button', { name: /^Resume the session from/ })).toHaveLength(2)
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('OK Computer')).toBeTruthy()
   expect(await within(screen.getByRole('region', { name: 'Your radios' })).findByText('Library Radio')).toBeTruthy()
-  expect(within(screen.getByRole('region', { name: 'Playlists' })).getByText('No playlists yet.')).toBeTruthy()
+  // (No playlists: the section's left out.)
+  expect(screen.queryByRole('region', { name: 'Playlists' })).toBeNull()
 })
 
 it('folds a section, and narrows (kept in the browser)', async () => {

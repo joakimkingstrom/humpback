@@ -322,17 +322,15 @@ function Sidebar({
       .map((e) => e.id),
   )
 
-  const body: Record<SectionId, { items: ReactNode[]; empty: string; add?: { label: string; to: string } }> = {
+  const body: Record<SectionId, { items: ReactNode[]; add?: { label: string; to: string } }> = {
     sessions: {
       items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} libraryId={libraryId} saved={x} rail={ui.rail} />),
-      empty: '',
     },
     pinned: {
       items: pins.flatMap((p) => {
         const e = pinned(p)
         return e ? [row({ ...e, id: itemId(p) }, true)] : []
       }),
-      empty: 'Pin artists, albums, playlists and radios from their menus, or swipe one left.',
     },
     recent: {
       items: side.recent
@@ -343,23 +341,21 @@ function Sidebar({
         .filter(keep)
         .filter((e) => !shownIds.has(e.id))
         .map((e) => row(e, false, true)),
-      empty: 'The albums, playlists and radios you play.',
     },
     radios: {
       items: radioEntries.map((e) => row(e)),
-      empty: 'No stations yet.',
       add: { label: 'A new station', to: '/play/radios/new' },
     },
     playlists: {
       items: playlistEntries.map((e) => row(e)),
-      empty: playlists.isPending ? '' : 'No playlists yet.',
       add: { label: 'A new playlist', to: '/library/playlists/new' },
     },
   }
 
   const section = (s: Section) => {
-    const { items, empty, add } = body[s.id]
-    if (s.id === 'sessions' && !items.length) return null
+    const { items, add } = body[s.id]
+    // (A section with nothing in it is left out.)
+    if (!items.length) return null
     const title = SECTION_NAMES[s.id]
     const shut = Boolean(ui.shut[s.id])
     const shown = s.count ? items.slice(0, s.count) : items
@@ -394,23 +390,7 @@ function Sidebar({
             </Tooltip>
           )}
         </div>
-        {!shut && (
-          <div className="grid gap-px">
-            {shown.length
-              ? shown
-              : !ui.rail &&
-                empty && (
-                  // (Narrowing, it folds away; widening, it unfolds.)
-                  <div
-                    className={`grid grid-rows-[1fr] starting:grid-rows-[0fr] group-data-[narrow]/sb:grid-rows-[0fr] ${GLIDE} transition-[grid-template-rows]`}
-                  >
-                    <p className={`overflow-hidden px-2 text-xs text-muted ${FADE}`}>
-                      <span className="block pb-2 pt-1">{empty}</span>
-                    </p>
-                  </div>
-                )}
-          </div>
-        )}
+        {!shut && <div className="grid gap-px">{shown}</div>}
       </section>
     )
   }
