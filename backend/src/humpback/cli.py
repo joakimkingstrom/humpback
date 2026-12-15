@@ -159,8 +159,8 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
                 "left out. Run it again once the library has been read."
             )
         print(
-            f"{came['items']} tracks, albums and artists got a rating or plays; "
-            f"{came['listens']} listens, {came['gigs']} gigs and {came['upcoming']} upcoming "
+            f"{came['items']} tracks, albums and artists got a rating or scrobbles; "
+            f"{came['listens']} scrobbles, {came['gigs']} gigs and {came['upcoming']} upcoming "
             "gigs came over."
         )
         return 0

@@ -148,7 +148,7 @@ function Row({
     thumb: s.thumb,
     songs,
   }
-  const plays = `${formatCount(s.plays)} ${s.plays === 1 ? 'play' : 'plays'}`
+  const plays = `${formatCount(s.plays)} ${s.plays === 1 ? 'scrobble' : 'scrobbles'}`
   return (
     <li className="group flex items-center gap-3 py-2" {...menuProps(target)}>
       <button

@@ -110,7 +110,7 @@ const COLUMNS: Record<ColumnId, Column> = {
   },
   year: { label: 'Year', width: 72, sort: 'year', right: true, cell: (r) => r.year ?? dash },
   length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
-  plays: { label: 'Plays', width: 72, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
+  plays: { label: 'Scrobbles', width: 88, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
   recent: {
     label: 'Last 30 days',
     width: 108,

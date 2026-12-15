@@ -14,7 +14,7 @@ type Song = Schemas['RediscoverSongOut']
 type List = Schemas['RediscoverListOut']
 
 function plays(n: number) {
-  return `${formatCount(n)} ${n === 1 ? 'play' : 'plays'}`
+  return `${formatCount(n)} ${n === 1 ? 'scrobble' : 'scrobbles'}`
 }
 
 /** 9 → "4½ stars" (ratings are 0-10, half stars). */

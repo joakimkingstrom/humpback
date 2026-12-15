@@ -243,7 +243,7 @@ export function Heatmap({
   const readout: ReactNode = hover
     ? `${dayNames[hover[0]]} ${String(hover[1]).padStart(2, '0')}:00–${String((hover[1] + 1) % 24).padStart(2, '0')}:00 · ${unit(grid[hover[0]][hover[1]])}`
     : onSelect
-      ? 'Hover over a square for details. Click it to see those plays.'
+      ? 'Hover over a square for details. Click it to see those scrobbles.'
       : 'Hover over a square for details.'
 
   return (

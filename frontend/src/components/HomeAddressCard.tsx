@@ -18,7 +18,7 @@ export function HomeAddressCard() {
   return (
     <Card
       title="Where this server is"
-      help="Plays at home are placed on the map where this server is. Its public address is looked up once a day at ipify.org. If that gives the wrong place, for example behind a VPN, enter the address yourself."
+      help="Scrobbles at home are placed on the map where this server is. Its public address is looked up once a day at ipify.org. If that gives the wrong place, for example behind a VPN, enter the address yourself."
     >
       <div className="space-y-3 text-sm">
         {found.isPending ? (

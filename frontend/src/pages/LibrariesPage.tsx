@@ -80,7 +80,7 @@ function BringMine({ libraryId }: { libraryId: number }) {
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
             <Help text="Import them into the library here, as they were when this library was last synced. Nothing is removed, so you can import again.">
-              Your ratings and plays
+              Your ratings and scrobbles
             </Help>
           </span>
         </span>
@@ -195,7 +195,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   return (
     <Card
-      help="A library scanned straight from the music folder, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it."
+      help="A library scanned straight from the music folder, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and scrobbles on it."
       title={title ?? now?.name ?? 'Your music'}
     >
       <div className="space-y-4">

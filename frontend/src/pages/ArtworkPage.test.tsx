@@ -232,7 +232,7 @@ describe('ArtworkPage', () => {
     expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
     cleanup()
     renderPage(<HistoryExportCard />)
-    expect(await screen.findByRole('link', { name: 'Download all plays' })).toHaveAttribute('href', '/api/listens/export.jsonl')
+    expect(await screen.findByRole('link', { name: 'Download all scrobbles' })).toHaveAttribute('href', '/api/listens/export.jsonl')
     cleanup()
     renderPage(
       <>

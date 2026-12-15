@@ -152,7 +152,7 @@ it('says on the bar when what plays isn’t recorded, and turns recording back o
     </QueryClientProvider>,
   )
   await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
-  const off = await screen.findByRole('button', { name: 'Plays aren’t recorded' })
+  const off = await screen.findByRole('button', { name: 'Not scrobbling' })
   fireEvent.click(off)
   await vi.waitFor(() => expect(saved.at(-1)).toMatchObject({ player: { history: true } }))
 })

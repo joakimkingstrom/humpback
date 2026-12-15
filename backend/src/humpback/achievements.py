@@ -161,9 +161,9 @@ CATALOGUE: tuple[Achievement, ...] = (
       "5,000 tracks played from libraries paired servers share with people here"),
     # Listening.
     A("heavy-rotation", "Heavy Rotation", "listening", "scrobbles", 10_000,
-      "Ten thousand plays. The needle's worn a groove.", "10,000 scrobbles"),
+      "Ten thousand scrobbles. The needle's worn a groove.", "10,000 scrobbles"),
     A("gold-record", "Gold Record", "listening", "scrobbles", 100_000,
-      "A hundred thousand plays. Your neighbours have opinions.", "100,000 scrobbles"),
+      "A hundred thousand scrobbles. Your neighbours have opinions.", "100,000 scrobbles"),
     A("on-tour", "On Tour", "listening", "streak", 30,
       "Thirty days in a row. No days off on this tour.", "Listening 30 days in a row"),
     A("deep-diver", "Deep Diver", "listening", "artists_heard", 1000,

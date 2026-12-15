@@ -61,7 +61,7 @@ export function ListensMap({
   countries,
   area,
   onArea,
-  unit = ['listen', 'listens'],
+  unit = ['scrobble', 'scrobbles'],
 }: {
   countries: CountryListens[]
   area: MapArea

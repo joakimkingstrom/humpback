@@ -75,7 +75,7 @@ import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
-  connected: { text: 'Last.fm is connected. Your new plays will be scrobbled there.' },
+  connected: { text: 'Last.fm is connected. Your new scrobbles will be sent there.' },
   refused: { tone: 'error', text: 'Last.fm didn’t confirm the sign-in. Try connecting again.' },
   expired: { tone: 'error', text: 'That Last.fm sign-in expired or wasn’t started here. Try connecting again.' },
   unavailable: {

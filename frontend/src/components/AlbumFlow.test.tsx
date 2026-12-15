@@ -71,7 +71,7 @@ it('moves through the albums with the keys anywhere on the page, saying which on
   expect(screen.getByRole('link', { name: 'Album 3' })).toBeInTheDocument()
   fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
   expect(screen.getByRole('link', { name: 'Album 2' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Portishead' }).parentElement).toHaveTextContent(/Portishead.*1991 · EP · 1 play$/)
+  expect(screen.getByRole('link', { name: 'Portishead' }).parentElement).toHaveTextContent(/Portishead.*1991 · EP · 1 scrobble$/)
   fireEvent.keyDown(document.body, { key: 'End' })
   expect(screen.getByText('120 of 120')).toBeInTheDocument() // the library's last, not the last fetched
   fireEvent.click(screen.getByRole('button', { name: 'Previous album' }))
@@ -125,8 +125,8 @@ it('asks for the track lists of the albums in the crate, for the backs of the sl
   const lists = asked.find((u) => u.pathname === '/api/libraries/1/library/tracklists')!
   expect(lists.searchParams.getAll('albums').slice(0, 3)).toEqual(['500', '501', '502'])
   // Wear: shown under the album in the crate.
-  expect(screen.getByText('1990 · 12 plays')).toBeInTheDocument()
-  expect(screen.getByText('1990 · 12 plays').parentElement?.querySelector('.bg-accent')).not.toBeNull()
+  expect(screen.getByText('1990 · 12 scrobbles')).toBeInTheDocument()
+  expect(screen.getByText('1990 · 12 scrobbles').parentElement?.querySelector('.bg-accent')).not.toBeNull()
 })
 
 /** A trackpad swipe's wheel events: rising, then a long tail falling off. */

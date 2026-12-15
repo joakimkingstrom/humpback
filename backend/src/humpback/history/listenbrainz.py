@@ -73,7 +73,7 @@ class ListenBrainzClient:
                 detail = str(resp.json().get("error") or "")
             except ValueError:
                 detail = ""
-            raise ScrobbleServiceError(f"ListenBrainz refused a listen: {detail}", status=400)
+            raise ScrobbleServiceError(f"ListenBrainz refused a scrobble: {detail}", status=400)
         if resp.status_code == 429:
             wait = resp.headers.get("X-RateLimit-Reset-In", "?")
             raise ScrobbleServiceError(

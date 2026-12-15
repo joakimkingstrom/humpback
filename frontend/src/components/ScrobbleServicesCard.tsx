@@ -94,7 +94,7 @@ export function AddScrobbleServiceCard({
   }
   return (
     <Card
-      help="Send your new plays to other services too, like ListenBrainz, Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm."
+      help="Send your new scrobbles to other services too, like ListenBrainz, Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm."
       title="Add scrobble service"
     >
       <div className="space-y-3 text-sm">
@@ -174,7 +174,7 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
       ) : lastfm.data?.available ? (
         <p className="text-muted">
           You’ll be taken to last.fm to let Humpback scrobble for you, then brought back here. Your Last.fm password isn’t shared with
-          Humpback. Plays from then on are sent (like ListenBrainz above).
+          Humpback. Scrobbles from then on are sent (like ListenBrainz above).
         </p>
       ) : (
         <p className="text-muted">
@@ -281,7 +281,7 @@ function AddForm({ service, url: knownUrl, onDone }: { service: ScrobbleService;
           </div>
         </>
       )}
-      <p className="text-xs text-muted">Plays from now on are sent (like ListenBrainz above).</p>
+      <p className="text-xs text-muted">Scrobbles from now on are sent (like ListenBrainz above).</p>
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={!valid} busy={add.isPending}>
           {libre ? 'Sign in and add' : 'Check and add'}

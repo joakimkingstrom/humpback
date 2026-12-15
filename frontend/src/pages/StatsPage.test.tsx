@@ -110,8 +110,8 @@ describe('StatsPage', () => {
 
   it('has table views of the charts for screen readers', async () => {
     renderPage()
-    expect(await screen.findByRole('table', { name: 'Listens by weekday and hour' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: 'Listens per day' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Scrobbles by weekday and hour' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Scrobbles per day' })).toBeInTheDocument()
     expect(screen.getByText('34')).toBeInTheDocument()
   })
 })
@@ -146,8 +146,8 @@ describe('Most skipped', () => {
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['Tracks', 'Artists'])
-    expect(await screen.findByText('3 skips')).toHaveAttribute('title', '3 of 10 plays skipped')
-    expect(screen.getByText('1 skip')).toHaveAttribute('title', '1 of 1 play skipped')
+    expect(await screen.findByText('3 skips')).toHaveAttribute('title', '3 of 10 scrobbles skipped')
+    expect(screen.getByText('1 skip')).toHaveAttribute('title', '1 of 1 scrobble skipped')
   })
 })
 
@@ -181,13 +181,13 @@ describe('Skip rate', () => {
     })
     const card = (await screen.findByRole('heading', { name: 'Skip rate' })).closest('section')!
     expect(await within(card).findByText('15%')).toBeInTheDocument()
-    expect(within(card).getByText('45 of 300 plays skipped')).toBeInTheDocument()
+    expect(within(card).getByText('45 of 300 scrobbles skipped')).toBeInTheDocument()
     const rows = within(card).getAllByRole('listitem')
     expect(rows.map((li) => [li.querySelector('p')!.textContent, li.lastElementChild!.textContent])).toEqual([
       ['Portishead', '80%'],
       ['Radiohead', '25%'],
     ])
-    expect(within(card).getByText('80%')).toHaveAttribute('title', '4 of 5 plays skipped')
+    expect(within(card).getByText('80%')).toHaveAttribute('title', '4 of 5 scrobbles skipped')
   })
 
   it('says when there were no Plex plays', async () => {
@@ -215,7 +215,7 @@ describe('chart details', () => {
   it('shows the listens behind a heatmap square', async () => {
     const fetch = renderPage()
     const day = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(Date.UTC(2026, 10, 17, 12)))
-    fireEvent.click(await screen.findByRole('button', { name: `${day} 21:00: 34 listens` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${day} 21:00: 34 scrobbles` }))
     const dialog = await screen.findByRole('dialog', { name: `${day} 21:00–22:00` })
     expect(await within(dialog).findByText('Airbag')).toBeInTheDocument()
     const request = fetch.mock.calls.map(([r]) => new URL(r.url)).find((u) => u.pathname === '/api/listens')!

@@ -92,7 +92,7 @@ export function ListensDialog({ title, filter, onClose }: { title: string; filte
   return (
     <Dialog
       title={title}
-      subtitle={total !== undefined ? `${formatCount(total)} ${total === 1 ? 'listen' : 'listens'}` : undefined}
+      subtitle={total !== undefined ? `${formatCount(total)} ${total === 1 ? 'scrobble' : 'scrobbles'}` : undefined}
       onClose={onClose}
     >
       {listens.isPending ? (

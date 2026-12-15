@@ -421,7 +421,7 @@ function Records({ libraryId, items, noun }: { libraryId: number | null; items: 
         <p className="mt-1 text-center text-sm text-white/85 sm:text-base" aria-live="polite">
           <span className="font-display font-bold text-white">#{top + 1}</span> {item.artist && <>{item.artist} · </>}
           <span className="font-semibold text-white">{item.name}</span> · {formatCount(item.listens)}{' '}
-          {item.listens === 1 ? 'listen' : 'listens'}
+          {item.listens === 1 ? 'scrobble' : 'scrobbles'}
         </p>
       )}
     </div>
@@ -432,7 +432,7 @@ function Ranked({
   items,
   libraryId,
   round = false,
-  unit = 'listens',
+  unit = 'scrobbles',
   start = 1,
 }: {
   items: Item[]
@@ -531,7 +531,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       <>
         <Heading kicker="Rewind">{range.label}</Heading>
         <div className="grid gap-6">
-          <Big value={formatCount(r.listens)} label="listens" />
+          <Big value={formatCount(r.listens)} label="scrobbles" />
           <Big value={formatListeningTime(r.listening_ms)} label="of music" />
           <Big value={`${formatCount(r.days)} of ${formatCount(r.period_days)}`} label="days with music" />
         </div>
@@ -613,7 +613,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
           {WEEKDAYS[busiestDay]}s, around {clockTime(busiestHour)}
         </Heading>
         <Bars values={r.weekdays} labels={WEEKDAYS} ticks={WEEKDAYS_SHORT} highlight={busiestDay} />
-        <p className="mt-2 mb-6 text-sm text-white/75">Plays by day of the week, Monday first</p>
+        <p className="mt-2 mb-6 text-sm text-white/75">Scrobbles by day of the week, Monday first</p>
         <Bars
           values={r.hours}
           labels={r.hours.map((_, h) => hourName(h))}

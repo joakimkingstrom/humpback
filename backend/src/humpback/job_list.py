@@ -51,7 +51,7 @@ TASKS: dict[str, tuple[str, str]] = {
 TASK_NAMES = {
     "humpback.worker.save_artist_folder": "Saving an artist image to its folder",
     "humpback.worker.check_artist_folders": "Checking the artist folders' images",
-    "humpback.worker.capture_plex_plays": "Reading new plays from Plex",
+    "humpback.worker.capture_plex_plays": "Reading new scrobbles from Plex",
     "humpback.worker.build_playlist": "Building a playlist",
     "humpback.worker.delete_scrobbles": "Deleting scrobbles",
 }
@@ -71,12 +71,12 @@ ARTWORK_JOBS = {
     "covers": "Best matches for album covers",
 }
 IMPORTS = {
-    "lastfm": "Importing plays from Last.fm",
-    "listenbrainz": "Importing plays from ListenBrainz",
-    "librefm": "Importing plays from Libre.fm",
-    "maloja": "Importing plays from Maloja",
-    "spotify": "Importing plays from Spotify",
-    "applemusic": "Importing plays from Apple Music",
+    "lastfm": "Importing scrobbles from Last.fm",
+    "listenbrainz": "Importing scrobbles from ListenBrainz",
+    "librefm": "Importing scrobbles from Libre.fm",
+    "maloja": "Importing scrobbles from Maloja",
+    "spotify": "Importing scrobbles from Spotify",
+    "applemusic": "Importing scrobbles from Apple Music",
 }
 
 

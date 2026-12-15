@@ -41,7 +41,7 @@ export function FontsCard() {
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <div className="space-y-1 border-t border-border pt-4" aria-label="Preview">
           <h2 className="text-xl">A heading like this one</h2>
-          <p className="font-display text-2xl font-bold tabular-nums">Paramore · 1,234 plays</p>
+          <p className="font-display text-2xl font-bold tabular-nums">Paramore · 1,234 scrobbles</p>
           <p className="text-muted">And the font for all other text, like this line.</p>
         </div>
         {me.data?.is_admin && (
