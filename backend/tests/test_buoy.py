@@ -311,12 +311,11 @@ async def test_the_echo_container_shows_only_the_network_key_and_hands_on_only_i
 
 
 def test_the_rounds_are_the_echo_containers_alone() -> None:
-    from humpback import worker
+    from humpback import echo_jobs, worker
 
-    assert worker.open_network_round.queue == worker.ECHO
-    assert worker.queues(echo=True) == [worker.ECHO]
-    others = worker.queues(echo=False)
-    assert worker.ECHO not in others and "maintenance" in others
+    assert echo_jobs.open_network_round.queue == echo_jobs.ECHO
+    others = worker.queues()
+    assert echo_jobs.ECHO not in others and "maintenance" in others
 
 
 async def test_the_buoy_is_connected_to_only_while_the_server_takes_part() -> None:
@@ -455,3 +454,15 @@ async def test_servers_through_an_buoy_are_told_apart_by_the_buoys_groups() -> N
     assert found["a" * 32] == found["b" * 32] != found["c" * 32]
     assert found["d" * 32] is None
     assert standing.site_of(f"buoy://buoy.example/{'a' * 32}") is None
+
+
+async def test_the_echo_serves_the_networks_routes_alone() -> None:
+    from humpback import echo_app
+    from humpback.config import get_settings
+
+    app = echo_app.create(get_settings())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
+        # (The network's route is there, for another method; nothing else is.)
+        assert (await c.get("/federation/open/meet")).status_code == 405
+        for elsewhere in ("/api/me", "/federation/hello", "/api/federation", "/"):
+            assert (await c.get(elsewhere)).status_code == 404

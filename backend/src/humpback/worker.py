@@ -75,15 +75,11 @@ def _connector() -> PsycopgConnector:
 
 app = App(connector=_connector(), import_paths=["humpback.worker"])
 
-# humpback.network's jobs: run by the echo container alone (`humpback echo`), so that
-# everything this server says to servers of the network leaves from there.
-ECHO = "echo"
 
-
-def queues(*, echo: bool) -> list[str]:
-    """The queues a worker runs: the echo container's, or every other."""
-    every = {task.queue for task in app.tasks.values()}
-    return [ECHO] if echo else sorted(every - {ECHO})
+def queues() -> list[str]:
+    """The queues the worker runs: its own tasks' (not the echo's, humpback.echo_jobs, whose
+    queue it leaves alone)."""
+    return sorted({task.queue for task in app.tasks.values()})
 
 
 # --- sync -------------------------------------------------------------------------------
@@ -233,7 +229,6 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     """Every hour: what humpback-sonic has analysed since, matched to each server's tracks
     (humpback.sonic_file), and the tracks' places on the dials where there are new answers
     or tracks (humpback.sonic_dials). Nothing without its results file."""
-    import asyncio
 
     from sqlalchemy import select
 
@@ -435,32 +430,6 @@ async def look_up_release_claims(timestamp: int | None = None) -> None:
     if done:
         log.info("Asked MusicBrainz about %d releases", done)
         await enqueue_retake_metadata()
-
-
-@app.periodic(cron="* * * * *", periodic_id="open-network-round")
-@app.task(queue=ECHO, queueing_lock="open-network-round")
-async def open_network_round(timestamp: int) -> None:
-    """The open network's round, when this server takes part: every fifth minute, at a
-    second of its own, two neighbours are asked to compare notes
-    (humpback.federation.open_network). Run by the echo container."""
-    from humpback.federation import keys, open_network
-    from humpback.security.crypto import token_cipher
-
-    settings = get_settings()
-    open_network.trial_pace(settings)
-    async with get_sessionmaker()() as db:
-        if not await open_network.is_on(db):
-            return
-        me = await keys.network(db, token_cipher(settings))
-        await db.commit()
-        mine, wait = open_network.turn(me.id, timestamp // 60)
-        if not mine:
-            return
-        await asyncio.sleep(wait)
-        async with open_network.client() as http:
-            did = await open_network.round_(db, http, settings, me)
-    if did["asked"]:
-        log.info("open network: %s", did)
 
 
 @app.periodic(cron="32 * * * *", periodic_id="take-metadata")

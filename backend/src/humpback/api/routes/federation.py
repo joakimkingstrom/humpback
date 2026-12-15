@@ -24,6 +24,7 @@ from humpback import notifications, own_library
 from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.network import body_of, headers_of
 from humpback.api.schemas import (
     CensusIn,
     CensusOut,
@@ -78,9 +79,6 @@ from humpback.federation import (
     open_network,
     open_pictures,
     pairing,
-    popularity,
-    proofs,
-    records,
     said,
     serving,
     shared,
@@ -97,8 +95,6 @@ log = logging.getLogger(__name__)
 well_known = APIRouter(tags=["other servers"])
 peers = APIRouter(prefix="/federation", tags=["other servers"], include_in_schema=False)
 router = APIRouter(prefix="/api/federation", tags=["other servers"])
-
-MAX_BODY = 64 * 1024
 
 
 @well_known.get(pairing.WELL_KNOWN)
@@ -119,17 +115,6 @@ async def describe(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> dict[
 
 
 # --- what paired servers ask ------------------------------------------------------------
-
-
-async def _body(request: Request) -> bytes:
-    body = await request.body()
-    if len(body) > MAX_BODY:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Too much")
-    return body
-
-
-def _headers(request: Request) -> dict[str, str]:
-    return {name.lower(): value for name, value in request.headers.items()}
 
 
 def _refused(why: BadSignature) -> HTTPException:
@@ -154,7 +139,7 @@ LIGHT = 20
 
 
 async def _signed(request: Request, db: DbDep, cipher: CipherDep, *, light: bool) -> From:
-    body = await _body(request)
+    body = await body_of(request)
     me = await keys.ours(db, cipher)
     try:
         peer, person = await pairing.heard(
@@ -164,7 +149,7 @@ async def _signed(request: Request, db: DbDep, cipher: CipherDep, *, light: bool
             path=request.url.path,
             query=request.url.query,
             body=body,
-            headers=_headers(request),
+            headers=headers_of(request),
         )
     except BadSignature as exc:
         await db.rollback()
@@ -203,7 +188,7 @@ async def pair(
     request: Request, db: DbDep, settings: SettingsDep, cipher: CipherDep
 ) -> dict[str, Any]:
     """Another server pairing with this one, with a link made here."""
-    body = await _body(request)
+    body = await body_of(request)
     me = await keys.ours(db, cipher)
     try:
         signed = signing.read(
@@ -211,7 +196,7 @@ async def pair(
             path=request.url.path,
             query=request.url.query,
             body=body,
-            headers=_headers(request),
+            headers=headers_of(request),
             me=me.id,
         )
         said = json.loads(body)
@@ -226,41 +211,6 @@ async def pair(
     await db.commit()
     log.info("Paired with %s (%s), with a link made here", peer.name, peer.address)
     return {"name": await keys.name(db), "key_id": me.id}
-
-
-@peers.post("/open/meet")
-async def open_meet(
-    request: Request, db: DbDep, settings: SettingsDep, cipher: CipherDep
-) -> dict[str, Any]:
-    """A server of the open network comparing notes with this one: signed with its own key,
-    which it sends. Answered only while this server takes part."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        return await open_network.meet(
-            db,
-            settings,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-    finally:
-        await db.commit()  # (the answer counts against the day's budget)
 
 
 @peers.get("/hello")
@@ -543,373 +493,6 @@ async def overview(
     )
     await db.commit()
     return out
-
-
-@peers.post("/open/records")
-async def open_records(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking what signed records this one holds (its own, and
-    those it passes on), or for some of them: signed with its own key, which it sends.
-    Answered only while this server takes part (humpback.federation.records)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await records.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a request for records") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/packs")
-async def open_packs(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for packs a proof or a doubt this one told of
-    names: signed with its own key, which it sends. Only packs kept as evidence or as part
-    of a proof are given (humpback.federation.proofs)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await proofs.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a request for packs") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/claims")
-async def open_claims(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of what this one fetched from the
-    source itself: signed with its own key, which it sends. Answered with a signed pack,
-    only while this server takes part (humpback.federation.standing)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await standing.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/analysis")
-async def open_analysis_give(
-    request: Request, db: DbDep, cipher: CipherDep, settings: SettingsDep
-) -> dict[str, Any]:
-    """A server of the open network asking which recordings of a bucket this one has
-    analysed, or for the analysis of some: signed with its own key, which it sends. Answered
-    only while this server takes part and gives its analysis
-    (humpback.federation.open_analysis)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await open_analysis.give(
-            db,
-            me,
-            settings.data_dir,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except open_analysis.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No analysis is given here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a request for analysis") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/pictures")
-async def open_pictures_give(
-    request: Request, db: DbDep, cipher: CipherDep, settings: SettingsDep
-) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of which of fanart.tv's pictures
-    this server's people chose for artists: signed with its own key, which it sends
-    (humpback.federation.open_pictures)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await open_pictures.give(
-            db,
-            settings,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except open_pictures.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is given here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/said")
-async def open_said_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of what this one says about its
-    artists and albums (similar artists, styles, moods): signed with its own key, which it
-    sends (humpback.federation.said)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await said.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except said.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is said here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/popularity")
-async def open_popularity_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of how popular this one's tracks
-    are, by recording: signed with its own key, which it sends
-    (humpback.federation.popularity)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await popularity.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except said.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is said here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/ratings")
-async def open_ratings_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of how sources rate albums, as
-    this one looked them up: signed with its own key, which it sends
-    (humpback.federation.album_ratings)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await network_ratings.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except texts.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is given here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/dials")
-async def open_dials_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking what this one's listeners taught the dials:
-    signed with its own key, which it sends (humpback.federation.open_dials)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await open_dials.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except open_analysis.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing is given here") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
-
-
-@peers.post("/open/texts")
-async def open_texts_give(request: Request, db: DbDep, cipher: CipherDep) -> dict[str, Any]:
-    """A server of the open network asking for a bucket of the texts this one lists, or
-    for texts by key: signed with its own key, which it sends (humpback.federation.texts)."""
-    if not await open_network.is_on(db):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This server isn't in humpback.network")
-    body = await _body(request)
-    me = await keys.network(db, cipher)
-    try:
-        out = await texts.give(
-            db,
-            me,
-            method="POST",
-            path=request.url.path,
-            query=request.url.query,
-            body=body,
-            headers=_headers(request),
-        )
-        await db.commit()  # (what was given, against the day's budget)
-        return out
-    except BadSignature as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed as it should be") from exc
-    except standing.Stopped as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not answered") from exc
-    except texts.NotGiven as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No texts are given here") from exc
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a bucket or texts") from exc
-    except open_network.Busy as exc:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Busy this round",
-            headers={"Retry-After": str(max(1, math.ceil(exc.again_in)))},
-        ) from exc
 
 
 async def _open_out(db: DbDep, settings: SettingsDep) -> OpenNetworkOut:

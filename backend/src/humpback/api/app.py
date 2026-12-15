@@ -79,6 +79,7 @@ from humpback.api.routes import (
     tracks,
 )
 from humpback.api.routes import jobs as job_stops
+from humpback.api.routes import network as network_routes
 from humpback.auth import setup
 from humpback.config import Settings, get_settings
 from humpback.db import get_engine, get_sessionmaker, limit_statements, share_pool
@@ -270,6 +271,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cast.public_router)
     app.include_router(federation.router)
     app.include_router(federation.peers)
+    app.include_router(network_routes.router)
     app.include_router(federation.well_known)
     app.include_router(shared_libraries.serve)
     app.include_router(shared_libraries.router)

@@ -50,7 +50,7 @@ def cmd_worker(args: argparse.Namespace) -> int:
     async def run() -> None:
         async with app.open_async(), service_use.counting():
             await app.run_worker_async(
-                queues=queues(echo=False),  # (humpback.network's: the echo container)
+                queues=queues(),  # (not humpback.network's: the echo container's)
                 concurrency=args.concurrency,
                 install_signal_handlers=True,
                 shutdown_graceful_timeout=SHUTDOWN_GRACE_SECONDS,
