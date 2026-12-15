@@ -526,7 +526,7 @@ function Item({
   })
   useEffect(() => {
     const el = rowEl.current
-    if (!el || !swipes) return
+    if (!el || !swipes || rail) return
     let x = 0
     let timer = 0
     const wheel = (ev: WheelEvent) => {
@@ -640,25 +640,12 @@ function Item({
     </span>
   )
   // Narrowed, there's only the picture: a station or a playlist plays from it (its page is a
-  // click away in its menu), and an album or an artist opens.
+  // click away in its menu), and an album or an artist opens. (The same row, wide or narrow, so
+  // its picture isn't drawn again as the sidebar settles.)
   const railPlays = e.menu.kind === 'radio' || e.menu.kind === 'playlist'
-  if (rail)
-    return (
-      <Tooltip content={e.title} className="h-[var(--sb-row,56px)] items-center justify-center">
-        <button
-          type="button"
-          aria-label={e.title}
-          {...menu.props}
-          onClick={(ev) => menu.tapped(ev) || (railPlays ? e.play() : e.open())}
-          data-click={railPlays ? 'play' : clicks}
-          className="rounded-md"
-        >
-          {pic}
-        </button>
-      </Tooltip>
-    )
+  const swiping = swipes && !rail
   return (
-    <div className="pop-swipe relative overflow-hidden rounded-lg">
+    <div className={`relative overflow-hidden ${rail ? '' : 'pop-swipe rounded-lg'}`}>
       {dx !== 0 && (
         <span
           aria-hidden
@@ -669,47 +656,70 @@ function Item({
       )}
       <div
         ref={rowEl}
-        data-testid={swipes ? 'swipe-row' : undefined}
+        data-testid={swiping ? 'swipe-row' : undefined}
         // (Not the browser's own drag of its picture.)
         onDragStart={(ev) => ev.preventDefault()}
         data-playing={playing || undefined}
-        className={`pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
+        className={
+          rail
+            ? 'flex h-[var(--sb-row,56px)] items-center justify-center'
+            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`
+        }
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         // (Its own pointer handlers swipe it: only the right click here.)
-        onContextMenu={menu.props.onContextMenu}
-        onPointerDown={swipes ? down : undefined}
-        onPointerMove={swipes ? move : undefined}
-        onPointerUp={up}
-        onPointerCancel={up}
+        onContextMenu={rail ? undefined : menu.props.onContextMenu}
+        onPointerDown={swiping ? down : undefined}
+        onPointerMove={swiping ? move : undefined}
+        onPointerUp={rail ? undefined : up}
+        onPointerCancel={rail ? undefined : up}
       >
-        <span className="relative">
-          {pic}
-          {!menu.twoTap && (
-            <button
-              type="button"
-              aria-label={`Play ${e.title}`}
-              onClick={(ev) => click(ev, e.play)}
-              data-click="play"
-              className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${e.round ? 'rounded-full' : 'rounded-[5px]'}`}
-            >
-              <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
-                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-              </svg>
-            </button>
-          )}
-        </span>
-        <button type="button" onClick={(ev) => click(ev, e.open)} data-click={clicks} className={`min-w-0 flex-1 text-left ${FADE}`}>
-          <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
-          {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
-        </button>
-        {playing && (
-          <span className={FADE}>
-            <Bars moving={player.status === 'playing'} />
+        <Tooltip content={rail ? e.title : null} className="shrink-0">
+          <span className="relative">
+            {pic}
+            {rail ? (
+              <button
+                type="button"
+                aria-label={e.title}
+                {...menu.props}
+                onClick={(ev) => menu.tapped(ev) || (railPlays ? e.play() : e.open())}
+                data-click={railPlays ? 'play' : clicks}
+                className={`absolute inset-0 ${shape}`}
+              />
+            ) : (
+              !menu.twoTap && (
+                <button
+                  type="button"
+                  aria-label={`Play ${e.title}`}
+                  onClick={(ev) => click(ev, e.play)}
+                  data-click="play"
+                  className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${shape}`}
+                >
+                  <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
+                    <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+                  </svg>
+                </button>
+              )
+            )}
           </span>
+        </Tooltip>
+        {!rail && (
+          <>
+            <button type="button" onClick={(ev) => click(ev, e.open)} data-click={clicks} className={`min-w-0 flex-1 text-left ${FADE}`}>
+              <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>
+                {e.title}
+              </span>
+              {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
+            </button>
+            {playing && (
+              <span className={FADE}>
+                <Bars moving={player.status === 'playing'} />
+              </span>
+            )}
+            <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
+              <MoreButton target={e.menu} className="size-7" />
+            </span>
+          </>
         )}
-        <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
-          <MoreButton target={e.menu} className="size-7" />
-        </span>
       </div>
     </div>
   )

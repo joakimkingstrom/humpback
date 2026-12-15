@@ -117,6 +117,9 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   await within(radios).findByText('Library Radio')
   const aside = document.querySelector<HTMLElement>('aside[aria-label="Sidebar"]')!
   expect(aside.style.width).toBe('240px')
+  // (Its pictures stay as they are, wide or narrow: nothing's drawn again as it settles.)
+  const picture = radios.querySelector('.pop-thumb')
+  expect(picture).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
   expect(aside.style.width).toBe('78px')
   // (Still as it is wide while it narrows: only less of it shows.)
@@ -125,6 +128,7 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   await waitFor(() => expect(within(radios).queryByText('Library Radio')).toBeNull())
   // (Narrowed, a click on your station plays it, rather than opening its page.)
   expect(within(radios).getByRole('button', { name: 'Library Radio' }).dataset.click).toBe('play')
+  expect(radios.querySelector('.pop-thumb')).toBe(picture)
 
   fireEvent.click(screen.getByRole('button', { name: 'Widen the sidebar' }))
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
