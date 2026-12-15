@@ -216,6 +216,12 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
   const typed = perDay ?? String(peer.stream_mb_per_day)
   const wanted = wholeNumber(typed, 1_000_000)
   const name = person.trim()
+  // (Who's there that it isn't shared with yet, when the server shows who's there.)
+  const left = (theirs.data?.listed ? theirs.data.people : []).filter(
+    (name) => !people.data?.some((p) => p.person.toLowerCase() === name.toLowerCase()),
+  )
+  // Everyone there has it (or no one's there): nobody to choose, and no empty list to open.
+  const nobody = Boolean(theirs.data?.listed && people.data && left.length === 0)
   return (
     <div className="space-y-2 rounded-lg border border-border bg-surface-2/40 p-3">
       <p className="font-medium">Share your library with people at {peer.name}</p>
@@ -250,47 +256,48 @@ function Sharing({ peer, full }: { peer: Peer; full: boolean }) {
           ))}
         </ul>
       )}
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name) share.mutate({ id: peer.id, person: name }, { onSuccess: () => setPerson('') })
-        }}
-      >
-        {theirs.data?.listed ? (
-          // (It shows who's there: picked, not typed.)
-          <div className="min-w-0 flex-1">
-            <span className="mb-1 block text-muted">Someone at {peer.name}</span>
-            <Select
-              value={person}
-              options={[
-                { value: '', label: 'Choose someone' },
-                ...theirs.data.people
-                  .filter((name) => !people.data?.some((p) => p.person.toLowerCase() === name.toLowerCase()))
-                  .map((name) => ({ value: name, label: name })),
-              ]}
-              onChange={setPerson}
-              label={`Someone at ${peer.name} to share with`}
-              className="w-full"
-            />
-          </div>
-        ) : (
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-muted">Their name at {peer.name} (their username on that server)</span>
-            <input
-              value={person}
-              onChange={(e) => setPerson(e.target.value)}
-              maxLength={255}
-              placeholder="anna"
-              aria-label={`Someone at ${peer.name} to share with`}
-              className={`w-full ${fieldClass}`}
-            />
-          </label>
-        )}
-        <Button type="submit" busy={share.isPending} disabled={!name || /[\s@"\\]/.test(name) || full}>
-          Share
-        </Button>
-      </form>
+      {nobody ? (
+        <p className="text-muted">
+          {people.data?.length ? `Shared with everyone at ${peer.name}.` : `No one at ${peer.name} to share with yet.`}
+        </p>
+      ) : (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (name) share.mutate({ id: peer.id, person: name }, { onSuccess: () => setPerson('') })
+          }}
+        >
+          {theirs.data?.listed ? (
+            // (It shows who's there: picked, not typed.)
+            <div className="min-w-0 flex-1">
+              <span className="mb-1 block text-muted">Someone at {peer.name}</span>
+              <Select
+                value={person}
+                options={[{ value: '', label: 'Choose someone' }, ...left.map((name) => ({ value: name, label: name }))]}
+                onChange={setPerson}
+                label={`Someone at ${peer.name} to share with`}
+                className="w-full"
+              />
+            </div>
+          ) : (
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-muted">Their name at {peer.name} (their username on that server)</span>
+              <input
+                value={person}
+                onChange={(e) => setPerson(e.target.value)}
+                maxLength={255}
+                placeholder="anna"
+                aria-label={`Someone at ${peer.name} to share with`}
+                className={`w-full ${fieldClass}`}
+              />
+            </label>
+          )}
+          <Button type="submit" busy={share.isPending} disabled={!name || /[\s@"\\]/.test(name) || full}>
+            Share
+          </Button>
+        </form>
+      )}
       <form
         className="flex flex-wrap items-center gap-2 text-muted"
         onSubmit={(e) => {
