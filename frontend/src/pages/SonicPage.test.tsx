@@ -45,6 +45,8 @@ let own: Record<string, unknown>[]
 let admin = false
 let analyser: Record<string, unknown>
 let put: unknown[]
+let player: Record<string, unknown>
+let gets: string[]
 
 beforeEach(() => {
   // (The cards that start closed, open.)
@@ -58,6 +60,8 @@ beforeEach(() => {
   own = []
   admin = false
   put = []
+  player = {}
+  gets = []
   analyser = {
     level: null,
     quick_first: null,
@@ -74,6 +78,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url, 'http://localhost')
+      if (input.method === 'GET') gets.push(url.pathname)
       const json = (body: unknown, code = 200) =>
         new Response(code === 204 ? null : JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json' } })
       if (input.method === 'POST')
@@ -105,7 +110,7 @@ beforeEach(() => {
         case '/api/libraries/1/sonic':
           return json(status)
         case '/api/auth/me':
-          return json({ id: 1, is_admin: admin, preferences: {} })
+          return json({ id: 1, is_admin: admin, preferences: { player } })
         case '/api/sonic/analyser':
           if (input.method === 'PUT') {
             analyser = { ...analyser, ...((await input.clone().json()) as object) }
@@ -284,6 +289,16 @@ it('asks which is heavier, one pair after another', async () => {
   await waitFor(() => expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=heavy')).toHaveLength(3))
   expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/9')).toHaveLength(1)
   expect(within(card).getByText('1 answered now')).toBeInTheDocument()
+})
+
+it('draws the rounds’ tracks by their loudness, even with the sound curve on (it would give the answer away)', async () => {
+  player = { sound_curve: true }
+  show()
+  const card = (await screen.findByText('Which is heavier?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  await waitFor(() => expect(gets.some((p) => p.endsWith('/levels'))).toBe(true))
+  expect(gets.filter((p) => p.startsWith('/api/libraries/1/sonic/tracks/'))).toEqual([])
 })
 
 it('asks which is more energetic, for the other dial', async () => {

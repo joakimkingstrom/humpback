@@ -22,7 +22,6 @@ import {
   useChooseSonicModel,
   useSonicModels,
   useSonicStatus,
-  useSoundCurves,
   useStartOver,
   type HearRound,
   type HeavierRound,
@@ -331,11 +330,12 @@ function Listen({ libraryId, track, label }: { libraryId: number; track: SonicTr
   )
 }
 
-/** A bar to move about in a round's track: it plays on from wherever it's let go of. */
+/** A bar to move about in a round's track: it plays on from wherever it's let go of. Always the
+ * loudness curve, never the sound curve: that's drawn from the analysis the rounds test, and
+ * it would give the answer away. */
 function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrack; label: string }) {
   const at = useAudioPosition(`track:${libraryId}:${track.item_key}`)
   const levels = useLevels(libraryId, track.item_key)
-  const sound = useSoundCurves(libraryId, track.item_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
@@ -343,7 +343,6 @@ function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrac
       seconds={at ?? middle(track) / 1000}
       length={track.duration_ms / 1000}
       levels={levels.data}
-      sound={sound}
       onSeek={(seconds) => (at === null ? playFrom(libraryId, track, seconds * 1000) : seekAudio(seconds))}
     />
   )
