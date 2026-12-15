@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
 from fastapi.responses import Response as RawResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -148,8 +148,13 @@ async def _station(db: AsyncSession, conn: LibraryConnection, station_id: int) -
 
 
 @router.get("/stations", response_model=list[RadioStationOut])
-async def list_stations(library_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
+async def list_stations(
+    library_id: int, db: DbDep, user: UserDep, background: BackgroundTasks
+) -> list[RadioStationOut]:
+    """The person's stations (Play's sidebar asks as it opens: the library's songs are made
+    ready for one then, so the station starts at once)."""
     conn = await get_connection(db, user, library_id)
+    _warm(background, user, conn)
     await _seed(db, conn)
     rows = list(
         await db.scalars(
@@ -287,10 +292,12 @@ async def next_songs(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
+    background: BackgroundTasks,
 ) -> RadioNextOut:
     """The next songs for a station (sent as it is, so a draft or changed dials play too),
     going on from what it has played."""
     conn = await get_connection(db, user, library_id)
+    _warm(background, user, conn)
     client = connection_client(conn, cipher, settings, http)
     songs = await radio.next_songs(
         db,
@@ -334,6 +341,13 @@ async def dj_songs(
         own=_own(user, db, settings.data_dir, conn),
     )
     return RadioNextOut(songs=answer.songs, close=answer.close)
+
+
+def _warm(background: BackgroundTasks, user: User, conn: LibraryConnection) -> None:
+    """The library's songs made ready (or fresh again) for stations, after the response."""
+    background.add_task(
+        radio.warm, user.id, conn.id, conn.library_id, list(conn.music_section_keys)
+    )
 
 
 def _bridge(user: User) -> tuple[int, int]:

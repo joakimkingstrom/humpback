@@ -79,8 +79,11 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 def nothing_kept() -> None:
     """What a process keeps for a while between requests starts empty in every test."""
     from humpback import kept
+    from humpback.player import radio
 
     kept.forget_all()
+    radio._pools.clear()
+    radio._instruments.clear()
 
 
 @pytest.fixture(scope="session")

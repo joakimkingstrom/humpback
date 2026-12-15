@@ -2992,7 +2992,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Stations */
+        /**
+         * List Stations
+         * @description The person's stations (Play's sidebar asks as it opens: the library's songs are made
+         *     ready for one then, so the station starts at once).
+         */
         get: operations["list_stations_api_libraries__library_id__radio_stations_get"];
         put?: never;
         /** Create Station */

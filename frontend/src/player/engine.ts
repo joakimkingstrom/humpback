@@ -801,9 +801,12 @@ async function playIndex(
   load(deck, item, at)
   mediaSession(item)
   remember()
-  await windowAround(item.item_id)
-  void topUp()
-  void djAfter(item)
+  // (The music starts first: what's around it in the queue, a station's next songs and the
+  // DJ's come while it does.)
+  const around = windowAround(item.item_id).then(() => {
+    void topUp()
+    void djAfter(item)
+  })
   if (autoplay) {
     stopAudio() // (a preview playing stops)
     if (crossing) ramp(deck, fade!.in, fadeIn)
@@ -813,6 +816,7 @@ async function playIndex(
       set({ status: 'paused' })
     }
   }
+  await around
 }
 
 function preloadNext() {
@@ -1098,8 +1102,8 @@ export async function goBack(): Promise<void> {
 
 // --- stations (Humpback's own radio) ---------------------------------------------------
 
-/** Start one of Humpback's stations (or a draft of one): its first few songs, and it keeps
- * a few ahead as it plays. */
+/** Start one of Humpback's stations (or a draft of one): its first song, and it keeps a few
+ * ahead as it plays. */
 export async function startStation(
   libraryId: number,
   station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
@@ -1124,7 +1128,8 @@ export async function startStation(
     autoplayed,
   })
   try {
-    const songs = await fetchRadioNext(libraryId, playing.spec, [], AHEAD, 0)
+    // (Only the first song, so it plays sooner: the rest come once it does, as it goes on.)
+    const songs = await fetchRadioNext(libraryId, playing.spec, [], 1, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
     const keys = songs.map((x) => x.item_key)
     const q = await createQueue(libraryId, { kind: 'songs', item_keys: keys })
