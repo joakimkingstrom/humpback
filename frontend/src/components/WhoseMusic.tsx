@@ -22,8 +22,8 @@ function whoseColour(value: string, colours: Record<string, string> | undefined)
   return colours?.[value] ?? (value === 'all' ? undefined : 'var(--color-accent)')
 }
 
-/** Two people for everything and one for a friend's, both filled in; one outlined for your
- * own music. */
+/** Filled in: two people for everything, one for your own music or a friend's (told apart by
+ * colour: your own never has one). */
 export function WhoseIcon({ value, colour }: { value: string; colour?: string }) {
   const kind = kindOf(value)
   // (The person behind is cut back around the one in front, so the two stay apart.)
@@ -39,13 +39,7 @@ export function WhoseIcon({ value, colour }: { value: string; colour?: string })
           </g>
         </mask>
       )}
-      <g
-        fill={kind === 'mine' ? 'none' : 'currentColor'}
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
+      <g fill="currentColor" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
         {kind === 'all' ? (
           <>
             <circle cx="6" cy="5.5" r="2.2" />
@@ -58,7 +52,7 @@ export function WhoseIcon({ value, colour }: { value: string; colour?: string })
         ) : (
           <>
             <circle cx="8" cy="5.5" r="2.4" />
-            <path d={`M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7${kind === 'mine' ? '' : 'Z'}`} />
+            <path d="M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7Z" />
           </>
         )}
       </g>
