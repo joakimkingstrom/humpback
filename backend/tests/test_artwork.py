@@ -265,6 +265,8 @@ async def test_image_search_ranking() -> None:
         {"img_src": logo, "url": "https://logos.example.org", "title": "Radiohead logo PNG"},
         {"img_src": logo, "url": "https://dup.example.org", "title": "dup"},
         {"img_src": photo, "url": "https://photos.example.org", "resolution": "1200 x 800"},
+        # (Bing's way of writing it.)
+        {"img_src": "https://wide.example.org/b.jpg", "resolution": "1920\u00d71080"},
     ]
     with respx.mock() as router:
         router.get("http://searxng:8080/search").mock(
@@ -275,9 +277,37 @@ async def test_image_search_ranking() -> None:
     assert [c.url for c in found] == [
         "https://logos.example.org/radiohead.png",
         "https://photos.example.org/band.jpg",
+        "https://wide.example.org/b.jpg",
         "https://shop.redbubble.com/t.jpg",
     ]
     assert (found[1].width, found[1].height) == (1200, 800)
+    assert (found[2].width, found[2].height) == (1920, 1080)
+
+
+@pytest.mark.db
+async def test_a_header_search_kept_without_sizes_is_asked_again(app: FastAPI) -> None:
+    from humpback.artwork import service
+    from humpback.db.models import ImageSearchCache
+
+    async with get_sessionmaker()() as db:
+        db.add(ImageSearchCache(query="header:abba band", results=[
+            {"url": "https://wide.example.org/b.jpg", "thumb_url": None, "label": None,
+             "width": None, "height": None, "extra": {}},
+        ]))  # fmt: skip
+        await db.commit()
+    wide = {"img_src": "https://wide.example.org/b.jpg", "resolution": "1920\u00d71080"}
+    with respx.mock() as router:
+        asked = router.get("http://searxng:8080/search").mock(
+            return_value=httpx.Response(200, json={"results": [wide]})
+        )
+        async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+            found = await service.cached_search(
+                db, http, "http://searxng:8080", "ABBA band", kind="header"
+            )
+            assert asked.call_count == 1 and found[0].width == 1920
+            # (Now kept with its size: not asked again.)
+            await service.cached_search(db, http, "http://searxng:8080", "abba band", "header")
+            assert asked.call_count == 1
 
 
 # --- API ------------------------------------------------------------------------------------

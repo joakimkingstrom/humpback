@@ -133,7 +133,10 @@ async def cached_search(
 ) -> list[Candidate]:
     key = query.strip().lower() if kind == "logo" else f"{kind}:{query.strip().lower()}"
     cached = await db.get(ImageSearchCache, key)
-    if cached is not None and cached.created_at > dt.datetime.now(dt.UTC) - SEARCH_TTL:
+    # (Headers and covers go by size: a search kept with no sizes read, as before Bing's
+    # "1920\u00d71080" was understood, is asked again.)
+    sized = kind == "logo" or any(c.get("width") for c in cached.results) if cached else False
+    if cached is not None and sized and cached.created_at > dt.datetime.now(dt.UTC) - SEARCH_TTL:
         return [Candidate(**c) for c in cached.results]
     try:
         found = await sources.search_images(http, searxng_url, query, kind=kind)

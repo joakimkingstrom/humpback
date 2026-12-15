@@ -146,7 +146,8 @@ COVER_HINTS = ("cover", "album", "front", "artwork")
 
 
 def _size(result: dict[str, Any]) -> tuple[int, int] | None:
-    if match := re.match(r"(\d+)\s*x\s*(\d+)", str(result.get("resolution") or "")):
+    # "1200 x 800", or as Bing's results have it, "1920\u00d71080" (a multiplication sign).
+    if match := re.match(r"(\d+)\s*[x\u00d7X]\s*(\d+)", str(result.get("resolution") or "")):
         return int(match.group(1)), int(match.group(2))
     return None
 
