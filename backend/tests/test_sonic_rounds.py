@@ -204,9 +204,13 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     # The other dial, calm to energetic, has rounds of its own, asked of any kind of music.
     energy = {"dial": "energy"}
     asked = set()
-    for _ in range(12):
+    # (Pairs are drawn at random: a dozen can miss Glory Box now and then, so ask until it
+    # comes up, as it will.)
+    for _ in range(100):
         pair = (await post(owner, f"{url}/next", params=energy)).json()
         asked |= {pair["a"]["item_key"], pair["b"]["item_key"]}
+        if 304 in asked:
+            break
     assert 304 in asked
     assert (await post(owner, f"{url}/{pair['id']}", json={"pick": "b"})).status_code == 204
     result = (await owner.get(url, params=energy)).json()
