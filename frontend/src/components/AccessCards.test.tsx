@@ -72,6 +72,10 @@ it('sets up Cloudflare Access, and says whether this page came through it', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText(/came through Access as sam@example.com/)).toBeInTheDocument()
   expect(bodies[0]).toEqual({ team: 'myteam', aud: 'abc123' })
+  // Set up: folded, with an Edit button.
+  expect(screen.getByText(/Set up for/)).toBeInTheDocument()
+  expect(screen.queryByLabelText('Team domain')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
   await waitFor(() => expect(screen.getByLabelText('Team domain')).toHaveValue(''))
   expect(bodies[1]).toEqual({ team: null, aud: null })
@@ -119,7 +123,10 @@ it('sets up the sign-in provider, keeping the secret unless a new one is entered
       { issuer: 'https://auth.example.com/application/o/humpback/', client_id: 'humpback', client_secret: 's3cret', name: 'Authentik' },
     ]),
   )
-  expect(await screen.findByPlaceholderText('Kept: leave empty to keep it')).toBeInTheDocument()
+  expect(await screen.findByText(/Set up with/)).toBeInTheDocument()
+  expect(screen.queryByLabelText('Issuer')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByPlaceholderText('Kept: leave empty to keep it')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
   await waitFor(() => expect(bodies.at(-1)).toEqual({ issuer: null }))
 })

@@ -47,6 +47,9 @@ it('says where the key comes from, and only saves one that looks like a key', ()
   rerender(card({ source: 'environment', configured: true }, mutate))
   expect(screen.getByText('Using EXAMPLE_API_KEY from the environment. A key saved here takes priority.')).toBeInTheDocument()
   expect(screen.getByText('12 of 100 requests.')).toBeInTheDocument()
+  // Set up: the field's folded away until Edit.
+  expect(screen.queryByLabelText('Replace key')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByLabelText('Replace key')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
 

@@ -11,7 +11,8 @@ import {
 } from '../api/accounts'
 import { errorMessage, type Schemas } from '../api/client'
 import { buttonClass, fieldClass } from './looks'
-import { Button, Card, Columns, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, Columns, EditFields, Notice, Spinner } from './ui'
 
 /** What came back from linking with the provider (`?oidc=` on the Account page). */
 function linkedNote(said: string | null, name: string | null | undefined): { tone: 'info' | 'error'; text: string } | null {
@@ -89,61 +90,74 @@ export function LinkedSignInsCard() {
  */
 export function AccessSettingsCard() {
   const found = useAccessSettings()
+  const edit = useCardEdit()
   if (found.isError) return null
   return (
     <Card
       title="Cloudflare Access"
       help="If Humpback is behind Cloudflare Access, people who link their Access sign-in (on their Account page) get in without signing in again. Enter your team domain and the audience tag (AUD) of Humpback’s Access application, from Cloudflare One. Humpback checks each sign-in against your team’s keys."
+      editable={Boolean(found.data?.team)}
+      edit={edit}
     >
-      {found.data ? <AccessForm key={`${found.data.team}|${found.data.aud}`} now={found.data} /> : <Spinner small />}
+      {found.data ? <AccessForm key={`${found.data.team}|${found.data.aud}`} now={found.data} onSaved={edit.fold} /> : <Spinner small />}
     </Card>
   )
 }
 
-function AccessForm({ now }: { now: Schemas['AccessSettingsOut'] }) {
+function AccessForm({ now, onSaved }: { now: Schemas['AccessSettingsOut']; onSaved: () => void }) {
   const set = useSetAccessSettings()
   const [team, setTeam] = useState(now.team ?? '')
   const [aud, setAud] = useState(now.aud ?? '')
   return (
-    <form
-      className="space-y-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault()
-        set.mutate({ team: team.trim() || null, aud: aud.trim() || null })
-      }}
-    >
-      <label className="block">
-        <span className="mb-1 block font-medium">Team domain</span>
-        <input
-          value={team}
-          onChange={(e) => setTeam(e.target.value)}
-          placeholder="myteam.cloudflareaccess.com"
-          className={`w-full ${fieldClass}`}
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block font-medium">Audience tag</span>
-        <input value={aud} onChange={(e) => setAud(e.target.value)} className={`w-full ${fieldClass} font-mono`} />
-      </label>
-      {now.from_env && <p className="text-xs text-muted">Set in .env. Saving here overrides it.</p>}
+    <div className="space-y-3 text-sm">
+      {now.team && (
+        <p>
+          ✓ Set up for <span className="font-medium">{now.team}</span>
+          {now.from_env ? ', from .env.' : '.'}
+        </p>
+      )}
       {now.team &&
         (now.here ? (
           <Notice tone="info">This page came through Access as {now.here}: the settings work.</Notice>
         ) : (
           <p className="text-xs text-muted">This page didn’t come through Access, so the settings can’t be checked from here.</p>
         ))}
+      <EditFields>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            set.mutate({ team: team.trim() || null, aud: aud.trim() || null }, { onSuccess: onSaved })
+          }}
+        >
+          <label className="block">
+            <span className="mb-1 block font-medium">Team domain</span>
+            <input
+              value={team}
+              onChange={(e) => setTeam(e.target.value)}
+              placeholder="myteam.cloudflareaccess.com"
+              className={`w-full ${fieldClass}`}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Audience tag</span>
+            <input value={aud} onChange={(e) => setAud(e.target.value)} className={`w-full ${fieldClass} font-mono`} />
+          </label>
+          {now.from_env && <p className="text-xs text-muted">Set in .env. Saving here overrides it.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" busy={set.isPending}>
+              Save
+            </Button>
+            {now.team && !now.from_env && (
+              <Button variant="ghost" onClick={() => set.mutate({ team: null, aud: null })}>
+                Turn off
+              </Button>
+            )}
+          </div>
+        </form>
+      </EditFields>
       {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={set.isPending}>
-          Save
-        </Button>
-        {now.team && !now.from_env && (
-          <Button variant="ghost" onClick={() => set.mutate({ team: null, aud: null })}>
-            Turn off
-          </Button>
-        )}
-      </div>
-    </form>
+    </div>
   )
 }
 
@@ -212,14 +226,22 @@ export function SignInProviders() {
  */
 export function OidcSettingsCard({ kind }: { kind?: OidcKind | null }) {
   const found = useOidcSettings()
+  const edit = useCardEdit()
   if (found.isError) return null
   return (
     <Card
       title={found.data?.name || kind?.name || 'Sign-in provider'}
       help="Create an application for Humpback at the provider, give it the redirect address below, and enter its issuer, client ID, and client secret here."
+      editable={Boolean(found.data?.issuer)}
+      edit={edit}
     >
       {found.data ? (
-        <OidcForm key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}`} now={found.data} kind={kind} />
+        <OidcForm
+          key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}`}
+          now={found.data}
+          kind={kind}
+          onSaved={edit.fold}
+        />
       ) : (
         <Spinner small />
       )}
@@ -227,67 +249,82 @@ export function OidcSettingsCard({ kind }: { kind?: OidcKind | null }) {
   )
 }
 
-function OidcForm({ now, kind }: { now: Schemas['OidcSettingsOut']; kind?: OidcKind | null }) {
+function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kind?: OidcKind | null; onSaved: () => void }) {
   const set = useSetOidcSettings()
   const [name, setName] = useState(now.name ?? kind?.name ?? '')
   const [issuer, setIssuer] = useState(now.issuer ?? '')
   const [clientId, setClientId] = useState(now.client_id ?? '')
   const [secret, setSecret] = useState('')
   return (
-    <form
-      className="space-y-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault()
-        set.mutate(
-          { issuer: issuer.trim() || null, client_id: clientId.trim() || null, client_secret: secret || null, name: name.trim() || null },
-          { onSuccess: () => setSecret('') },
-        )
-      }}
-    >
-      <label className="block">
-        <span className="mb-1 block font-medium">Name on the button</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Authentik" className={`w-full ${fieldClass}`} />
-      </label>
-      <label className="block">
-        <span className="mb-1 block font-medium">Issuer</span>
-        <input
-          value={issuer}
-          onChange={(e) => setIssuer(e.target.value)}
-          placeholder={kind?.issuer ?? 'https://auth.example.com/application/o/humpback/'}
-          className={`w-full ${fieldClass}`}
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block font-medium">Client ID</span>
-        <input value={clientId} onChange={(e) => setClientId(e.target.value)} className={`w-full ${fieldClass} font-mono`} />
-      </label>
-      <label className="block">
-        <span className="mb-1 block font-medium">Client secret</span>
-        <input
-          type="password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          placeholder={now.has_secret ? 'Kept: leave empty to keep it' : ''}
-          autoComplete="new-password"
-          className={`w-full ${fieldClass} font-mono`}
-        />
-      </label>
-      <div>
-        <span className="mb-1 block font-medium">Redirect address</span>
-        <code className="block break-all rounded bg-surface-2 px-2 py-1 text-xs">{now.redirect_uri}</code>
-      </div>
-      {now.from_env && <p className="text-xs text-muted">Set in .env. Saving here overrides it.</p>}
+    <div className="space-y-3 text-sm">
+      {now.issuer && (
+        <p>
+          ✓ Set up with <span className="font-medium">{now.issuer}</span>
+          {now.from_env ? ', from .env.' : '.'} People link it on their Account page.
+        </p>
+      )}
+      <EditFields>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            set.mutate(
+              {
+                issuer: issuer.trim() || null,
+                client_id: clientId.trim() || null,
+                client_secret: secret || null,
+                name: name.trim() || null,
+              },
+              { onSuccess: () => (setSecret(''), onSaved()) },
+            )
+          }}
+        >
+          <label className="block">
+            <span className="mb-1 block font-medium">Name on the button</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Authentik" className={`w-full ${fieldClass}`} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Issuer</span>
+            <input
+              value={issuer}
+              onChange={(e) => setIssuer(e.target.value)}
+              placeholder={kind?.issuer ?? 'https://auth.example.com/application/o/humpback/'}
+              className={`w-full ${fieldClass}`}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Client ID</span>
+            <input value={clientId} onChange={(e) => setClientId(e.target.value)} className={`w-full ${fieldClass} font-mono`} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Client secret</span>
+            <input
+              type="password"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+              placeholder={now.has_secret ? 'Kept: leave empty to keep it' : ''}
+              autoComplete="new-password"
+              className={`w-full ${fieldClass} font-mono`}
+            />
+          </label>
+          <div>
+            <span className="mb-1 block font-medium">Redirect address</span>
+            <code className="block break-all rounded bg-surface-2 px-2 py-1 text-xs">{now.redirect_uri}</code>
+          </div>
+          {now.from_env && <p className="text-xs text-muted">Set in .env. Saving here overrides it.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" busy={set.isPending}>
+              Save
+            </Button>
+            {now.issuer && !now.from_env && (
+              <Button variant="ghost" onClick={() => set.mutate({ issuer: null })}>
+                Turn off
+              </Button>
+            )}
+          </div>
+        </form>
+      </EditFields>
       {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={set.isPending}>
-          Save
-        </Button>
-        {now.issuer && !now.from_env && (
-          <Button variant="ghost" onClick={() => set.mutate({ issuer: null })}>
-            Turn off
-          </Button>
-        )}
-      </div>
-    </form>
+    </div>
   )
 }
