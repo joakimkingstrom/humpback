@@ -18813,6 +18813,18 @@ export interface components {
              */
             fade_seconds: number;
             /**
+             * Fade End Db
+             * @description How much quieter than the rest of a song (dB) its ending must be to count as its quiet ending, where the next one comes in. Lower: the next comes in later.
+             * @default -12
+             */
+            fade_end_db: number;
+            /**
+             * Fade Start Db
+             * @description How much quieter than the rest of a song (dB) its intro must be to count as its quiet intro, played under the end of the song before. Lower: less of it is.
+             * @default -12
+             */
+            fade_start_db: number;
+            /**
              * Skip Fade
              * @description A click on Next (and Previous, or a song in the queue) fades into the next song, rather than skipping at once.
              * @default false

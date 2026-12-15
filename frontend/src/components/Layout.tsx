@@ -180,6 +180,8 @@ export function Layout() {
       setFades({
         on: playerSettings.fades,
         seconds: playerSettings.fade_seconds,
+        quietEnd: playerSettings.fade_end_db,
+        quietStart: playerSettings.fade_start_db,
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
@@ -187,6 +189,8 @@ export function Layout() {
     [
       playerSettings.fades,
       playerSettings.fade_seconds,
+      playerSettings.fade_end_db,
+      playerSettings.fade_start_db,
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
