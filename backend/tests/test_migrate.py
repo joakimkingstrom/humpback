@@ -42,3 +42,21 @@ def test_new_procrastinate_migrations_are_applied_once(
             conn.execute(
                 f"DELETE FROM {migrate.TRACKING_TABLE} WHERE name LIKE '99.00.00%'"  # noqa: S608
             )
+
+
+def test_the_database_starts_from_one_schema() -> None:
+    import importlib
+
+    from alembic.script import ScriptDirectory
+
+    from humpback.migrate import alembic_config
+
+    script = ScriptDirectory.from_config(alembic_config())
+    [base] = script.get_bases()
+    assert base == "b5d9f3a7c2e4"  # (the last of the migrations before: their databases match)
+    starting = importlib.import_module(
+        "humpback.migrations.versions.20261215_b5d9f3a7c2e4_the_starting_schema"
+    )
+    said = starting.statements()
+    assert len(said) > 700 and all(s.endswith(";") for s in said)
+    assert any(s.startswith("CREATE TABLE public.tracks (") for s in said)
