@@ -18,7 +18,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, navClass, navMenuItem, navMenuPanel } from './looks'
+import { iconButton, navClass, navMenuItem, navMenuPanel, navOutlinePill } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -142,9 +142,15 @@ function ModeSwitch({ play }: { play: boolean }) {
               })
             }
             data-tour="mode"
-            className="pop-btn hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+            className={`hidden md:inline-flex ${navOutlinePill()}`}
           >
-            <span aria-hidden>←</span> Explore
+            <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+              <g fill="none" stroke="currentColor" strokeWidth={1.4}>
+                <circle cx="8" cy="8" r="6" />
+                <path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14M8 2C6.2 3.7 5.3 5.7 5.3 8S6.2 12.3 8 14" />
+              </g>
+            </svg>
+            Explore
           </button>
         </Tooltip>
       </>

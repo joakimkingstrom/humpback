@@ -43,7 +43,7 @@ export function usePlayMode(): boolean {
   return mode === 'play'
 }
 
-/** Where "← Explore" goes: the last page there. */
+/** Where Play's Explore button goes: the last page there. */
 export function explorePath(): string {
   const path = localStorage.getItem(BACK_KEY)
   return path && !isPlayPath(path) ? path : '/'
