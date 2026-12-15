@@ -308,8 +308,18 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
   expect(await screen.findByRole('button', { name: 'Logo 12, 1 like' })).toBeInTheDocument()
   expect(screen.queryByRole('searchbox')).toBeNull()
   expect(screen.queryByLabelText('Upload a logo')).toBeNull()
+  // The logo's adjustments only with fanart.tv's, the web's, and uploads.
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(screen.getByRole('searchbox', { name: 'Search the web for logos' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  for (const tab of ['Custom', 'Previous']) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    expect(screen.queryByRole('checkbox', { name: 'Invert' })).toBeNull()
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'fanart.tv' }))
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(screen.queryByRole('button', { name: 'Logo 12, 1 like' })).toBeNull()
   // The header picture: nothing to create, and its own tab kept apart from the logo's.
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))

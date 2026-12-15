@@ -561,20 +561,20 @@ function SearchForm({
 }) {
   return (
     <form
-      className="flex flex-col items-start gap-2"
+      className="flex gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         onSearch()
       }}
     >
+      <Button type="submit">Search</Button>
       <input
         type="search"
         value={typed}
         onChange={(e) => onType(e.target.value)}
         aria-label={`Search the web for ${kind === 'logo' ? 'logos' : 'pictures'}`}
-        className={`${fieldClass} w-full`}
+        className={`${fieldClass} min-w-0 flex-1`}
       />
-      <Button type="submit">Search</Button>
     </form>
   )
 }
@@ -753,7 +753,8 @@ export function ArtistHeaderChooser({
     )
   }
   const these = (kind === 'logo' ? logos : background).data
-  const adjusting = kind === 'logo' && Boolean(logoSrc)
+  // (The adjustments show only with a logo from fanart.tv, the web, or an upload.)
+  const adjusting = kind === 'logo' && (source === 'fanart' || source === 'search' || source === 'upload') && Boolean(logoSrc)
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
