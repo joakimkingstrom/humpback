@@ -561,20 +561,20 @@ function SearchForm({
 }) {
   return (
     <form
-      className="flex flex-col items-start gap-2"
+      className="flex gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         onSearch()
       }}
     >
+      <Button type="submit">Search</Button>
       <input
         type="search"
         value={typed}
         onChange={(e) => onType(e.target.value)}
         aria-label={`Search the web for ${kind === 'logo' ? 'logos' : 'pictures'}`}
-        className={`${fieldClass} w-full`}
+        className={`${fieldClass} min-w-0 flex-1`}
       />
-      <Button type="submit">Search</Button>
     </form>
   )
 }
