@@ -75,7 +75,7 @@ function steps(admin: boolean, own: Own): Step[] {
       name: 'Your music',
       about: admin
         ? 'Where your music is: one folder or several, read into one library. Everything works from that.'
-        : 'The music here is this server’s library: everyone here plays from it, with their own ratings and plays.',
+        : 'The music here is this server’s library: everyone here plays from it, with their own ratings and scrobbles.',
       body: <Music admin={admin} own={own} />,
     },
     {

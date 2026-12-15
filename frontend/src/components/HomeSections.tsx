@@ -91,8 +91,8 @@ export function YourListening({ libraryId }: { libraryId: number | null }) {
         <div className="mt-4">
           <ColumnChart
             points={points}
-            unit={(n) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`}
-            caption="Listens per day, the last 30 days"
+            unit={(n) => `${formatCount(n)} ${n === 1 ? 'scrobble' : 'scrobbles'}`}
+            caption="Scrobbles per day, the last 30 days"
             height={140}
           />
         </div>
@@ -131,7 +131,7 @@ function TopList({ libraryId, items, kind }: { libraryId: number | null; items: 
             <span className="shrink-0 text-xs text-muted tabular-nums">{formatCount(item.listens)}</span>
           </>
         )
-        const label = `${item.name}${item.artist ? ` by ${item.artist}` : ''}: ${formatCount(item.listens)} ${item.listens === 1 ? 'listen' : 'listens'}`
+        const label = `${item.name}${item.artist ? ` by ${item.artist}` : ''}: ${formatCount(item.listens)} ${item.listens === 1 ? 'scrobble' : 'scrobbles'}`
         return (
           <li key={`${item.name}-${item.artist}`}>
             {to ? (
@@ -427,7 +427,7 @@ export function OnThisDay({ libraryId }: { libraryId: number | null }) {
                   <span className="font-semibold">{yearsAgo(y.year, now)}</span>{' '}
                   <span className="text-muted">
                     · {y.year}
-                    {y.listens > 0 && ` · ${formatCount(y.listens)} ${y.listens === 1 ? 'listen' : 'listens'}`}
+                    {y.listens > 0 && ` · ${formatCount(y.listens)} ${y.listens === 1 ? 'scrobble' : 'scrobbles'}`}
                   </span>
                 </p>
                 {(y.gigs ?? []).map((g) => (

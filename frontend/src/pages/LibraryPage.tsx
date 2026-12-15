@@ -823,7 +823,7 @@ function TrackList({
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
             </Tooltip>
             {showListens && (
-              <Tooltip content="Your plays of this track" className="w-10 justify-end">
+              <Tooltip content="Your scrobbles of this track" className="w-10 justify-end">
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
               </Tooltip>
             )}
@@ -968,14 +968,14 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
   const [year, setYear] = useState<number | null>(null)
   if (!listens.listens) {
     return (
-      <Card title="Your plays">
+      <Card title="Your scrobbles">
         <p className="text-sm text-muted">None yet. Your listening history includes what you played and imported Last.fm scrobbles.</p>
       </Card>
     )
   }
-  const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`
+  const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'scrobble' : 'scrobbles'}`
   return (
-    <Card title="Your plays">
+    <Card title="Your scrobbles">
       <div className="space-y-4">
         <div>
           <p className="font-display text-3xl font-bold">{formatCount(listens.listens)}</p>
@@ -987,7 +987,7 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
         {listens.years.length > 1 && (
           <ColumnChart
             height={120}
-            caption="Your plays per year"
+            caption="Your scrobbles per year"
             unit={unit}
             points={listens.years.map((y) => ({ label: String(y.year), axis: String(y.year), value: y.listens }))}
             onSelect={(i) => setYear(listens.years[i].year)}
@@ -1684,8 +1684,8 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
           <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
-          <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
-            <span>{formatCount(a.plays)} plays</span>
+          <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
+            <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
           {a.popularity !== null && (
             <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks">
@@ -1921,8 +1921,8 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
             />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
             <SourceRatings ratings={al.ratings} />
-            <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
-              <span>{formatCount(al.plays)} plays</span>
+            <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
+              <span>{formatCount(al.plays)} scrobbles</span>
             </Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>

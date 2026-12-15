@@ -166,7 +166,7 @@ export const TABS: Tab[] = [
                 slug: 'other',
                 label: 'Other',
                 about:
-                  'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, Lidarr for adding music, and where this server is, for plays at home on the map.',
+                  'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, Lidarr for adding music, and where this server is, for scrobbles at home on the map.',
                 keywords:
                   'music news feeds RSS Last.fm API key shared secret Lidarr download monitor where this server is public IP address home network map location ipify VPN',
               },
@@ -260,7 +260,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'autoplay',
                 label: 'Autoplay and history',
-                about: 'What plays when your music ends, and whether plays are recorded.',
+                about: 'What plays when your music ends, and whether what you play is scrobbled.',
                 keywords: 'autoplay next album recently played history scrobble private record staging',
               },
             ],
@@ -314,7 +314,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbling',
                 label: 'Scrobbling',
-                keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays skips',
+                keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble scrobbles send plays skips',
               },
               { slug: 'tokens', label: 'Tokens', keywords: 'app passwords API tokens Subsonic clients' },
               { slug: 'news', label: 'News feeds', who: 'news', keywords: 'personal news feeds RSS widgets' },
@@ -328,7 +328,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbles',
                 label: 'Scrobbles',
-                about: 'Your listening history: import your plays, export them all in one file, or delete them.',
+                about: 'Your listening history: import your scrobbles, export them all in one file, or delete them.',
                 keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete',
               },
               {
@@ -341,7 +341,7 @@ export const TABS: Tab[] = [
                 slug: 'library',
                 label: 'Library',
                 about: 'Export your library with your ratings and play counts, to keep or to use elsewhere.',
-                keywords: 'ratings plays CSV JSON download',
+                keywords: 'ratings scrobbles plays CSV JSON download',
               },
             ],
           },

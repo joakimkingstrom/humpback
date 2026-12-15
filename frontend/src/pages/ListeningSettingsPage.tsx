@@ -38,15 +38,15 @@ const NOUN: Partial<Record<string, string>> = {
   lastfm: 'scrobbles',
   librefm: 'scrobbles',
   maloja: 'scrobbles',
-  spotify: 'plays',
-  applemusic: 'plays',
+  spotify: 'scrobbles',
+  applemusic: 'scrobbles',
 }
 
 export function PlexPlaysCard() {
   const capture = usePlexCapture()
   return (
     <Card
-      help="Humpback imports a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm scrobble of the same play only counts once."
+      help="Humpback imports a Plex server's play history each time the server is synced, including scrobbles from before you connected. The same play scrobbled to Last.fm too only counts once."
       title="Import from Plex"
     >
       {capture.isPending ? (
@@ -67,7 +67,7 @@ export function PlexPlaysCard() {
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium">{s.server_name}</span>
                 <span className="text-muted tabular-nums">
-                  {formatCount(s.listens)} {s.listens === 1 ? 'play' : 'plays'}
+                  {formatCount(s.listens)} {s.listens === 1 ? 'scrobble' : 'scrobbles'}
                 </span>
               </div>
               <p className="text-xs text-muted">{describeCapture(s)}</p>
@@ -82,12 +82,12 @@ export function PlexPlaysCard() {
 
 function describeCapture(s: Schemas['PlexCaptureOut']): string {
   if (!s.checked_at) return 'Waiting for the first library sync to finish.'
-  if (!s.backfilled) return 'Reading past plays…'
+  if (!s.backfilled) return 'Reading past scrobbles…'
   return `Checked ${formatRelative(s.checked_at)}.`
 }
 
 function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = NOUN[job.source] ?? 'listens'
+  const noun = NOUN[job.source] ?? 'scrobbles'
   const { done = 0, total = 0 } = job.progress as { done?: number; total?: number }
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : null
   return (
@@ -124,7 +124,7 @@ function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
 }
 
 function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = NOUN[job.source] ?? 'listens'
+  const noun = NOUN[job.source] ?? 'scrobbles'
   const resume = useResumeImport()
   const added = Number(job.stats.added ?? 0)
   const read = Number((job.progress as { done?: number }).done ?? 0)
@@ -150,7 +150,7 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
   }
   return (
     <p className="text-sm text-muted">
-      Imported {when} from {job.username}: {formatCount(added)} new {added === 1 ? 'listen' : 'listens'}
+      Imported {when} from {job.username}: {formatCount(added)} new {added === 1 ? 'scrobble' : 'scrobbles'}
       {read > added && ` (${formatCount(read - added)} were already here)`}.{' '}
       <Link to="/history" className="text-accent underline">
         View history
@@ -273,7 +273,7 @@ export function ListenBrainzImportCard() {
 
   return (
     <Card
-      help="Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to ListenBrainz with its own importer. Listens you also have from Last.fm or from playing your library count once."
+      help="Copies a ListenBrainz user's public scrobbles into your history. Useful after 1 December if you've moved your Last.fm history to ListenBrainz with its own importer. Scrobbles you also have from Last.fm or from playing your library count once."
       title="Import from ListenBrainz"
     >
       <div className="space-y-4">
@@ -296,7 +296,7 @@ export function ListenBrainzImportCard() {
                 />
               </label>
               <Button type="submit" variant="primary" disabled={!valid} busy={start.isPending}>
-                {repeat ? 'Import new listens' : 'Import'}
+                {repeat ? 'Import new scrobbles' : 'Import'}
               </Button>
             </form>
           </>
@@ -411,13 +411,13 @@ const FILES: Record<FileImport, { title: string; how: string; help: string; acce
   spotify: {
     title: 'Import from Spotify',
     how: 'Ask Spotify for your “Extended streaming history” (spotify.com → Account → Account privacy → Download your data). When it comes, upload the zip as it is.',
-    help: 'Spotify takes a few days, up to 30, to send it. The year of “Account data” works too, without albums. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once.',
+    help: 'Spotify takes a few days, up to 30, to send it. The year of “Account data” works too, without albums. Scrobbles shorter than 30 seconds are left out; scrobbles you also have from elsewhere count once.',
     accept: '.zip,.json,application/zip,application/json',
   },
   applemusic: {
     title: 'Import from Apple Music',
     how: 'Ask Apple for a copy of your data at privacy.apple.com, with “Apple Media Services information” ticked. When it comes, upload the zip as it is, or “Apple Music Play Activity.csv” from it.',
-    help: 'Apple takes up to a week to send it. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once. Plays with no artist in the file can’t be matched, so they’re left out too.',
+    help: 'Apple takes up to a week to send it. Scrobbles shorter than 30 seconds are left out; scrobbles you also have from elsewhere count once. Scrobbles with no artist in the file can’t be matched, so they’re left out too.',
     accept: '.zip,.csv,application/zip,text/csv',
   },
 }
@@ -442,7 +442,7 @@ export function FileImportCard({ source }: { source: FileImport }) {
         {last && !send.isPending && <LastImport job={last} />}
         {noArtist > 0 && (
           <Notice tone="warn">
-            {formatCount(noArtist)} {noArtist === 1 ? 'play has' : 'plays have'} no artist in the file, so{' '}
+            {formatCount(noArtist)} {noArtist === 1 ? 'scrobble has' : 'scrobbles have'} no artist in the file, so{' '}
             {noArtist === 1 ? 'it was' : 'they were'} left out.
           </Notice>
         )}
@@ -509,12 +509,12 @@ export function ListenBrainzCard() {
     <Card title="ListenBrainz">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Sends your new plays to{' '}
+          Sends your new scrobbles to{' '}
           <a href="https://listenbrainz.org" target="_blank" rel="noreferrer" className="text-accent underline">
             ListenBrainz
           </a>{' '}
-          a few minutes after they finish. If another app already scrobbles your plays to ListenBrainz, leave this off to avoid duplicates.
-          Older plays and imported Last.fm scrobbles can be sent once connected.
+          a few minutes after they finish. If another app already sends your scrobbles to ListenBrainz, leave this off to avoid duplicates.
+          Older scrobbles, imported ones from Last.fm too, can be sent once connected.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -534,7 +534,8 @@ export function ListenBrainzCard() {
         ) : (
           <>
             <p className="text-sm">
-              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)} {s.sent === 1 ? 'play' : 'plays'} sent
+              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)}{' '}
+              {s.sent === 1 ? 'scrobble' : 'scrobbles'} sent
               {s.last_submitted_at && `, the last ${formatRelative(s.last_submitted_at)}`}
               {s.pending > 0 && `; ${formatCount(s.pending)} waiting`}.
             </p>
@@ -564,7 +565,7 @@ function SendHistory() {
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="text-sm font-semibold">
-        <Help text="Sends every play in Humpback (your plays and imported Last.fm scrobbles, each once). Plays already on ListenBrainz, including from its own Last.fm import, are skipped, so it's safe to run again later.">
+        <Help text="Sends every scrobble in Humpback (yours here and those imported from Last.fm, each once). Scrobbles already on ListenBrainz, including from its own Last.fm import, are skipped, so it's safe to run again later.">
           Your whole history
         </Help>
       </h3>

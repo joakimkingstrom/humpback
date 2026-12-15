@@ -176,7 +176,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const reading = active?.status === 'running' ? (active.progress as { folder?: number } | undefined)?.folder : undefined
   return (
     <Card
-      help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
+      help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and scrobbles on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
       title="Folders"
       action={
         folders.length > 0 && (

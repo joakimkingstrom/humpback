@@ -36,11 +36,11 @@ const show = () =>
     </QueryClientProvider>,
   )
 
-it("on someone else's server: your own ratings and plays, one button", async () => {
+it("on someone else's server: your own ratings and scrobbles, one button", async () => {
   owner = false
   show()
-  expect(await screen.findByText(/syncing imports your own ratings and plays/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Sync your ratings and plays' })).toBeTruthy()
+  expect(await screen.findByText(/syncing imports your own ratings and scrobbles/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Sync your ratings and scrobbles' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Full resync' })).toBeNull()
   expect(screen.getByText('Rated by you')).toBeTruthy()
   expect(screen.queryByText('Artists')).toBeNull()
@@ -52,5 +52,5 @@ it("on your own server: the library's numbers and both syncs", async () => {
   expect(await screen.findByRole('button', { name: 'Full resync' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Sync changes' })).toBeTruthy()
   expect(screen.getByText('Artists')).toBeTruthy()
-  expect(screen.queryByText(/your own ratings and plays/)).toBeNull()
+  expect(screen.queryByText(/your own ratings and scrobbles/)).toBeNull()
 })

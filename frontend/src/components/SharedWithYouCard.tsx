@@ -39,7 +39,7 @@ export function SharedWithYouCard() {
   const failed = accept.error ?? leave.error ?? refresh.error
   return (
     <Card
-      help="Music from friends' Humpback servers, as part of your own library. It plays straight from their server. Nothing is copied here, and their server sees which tracks you play. Your plays and ratings stay on this server."
+      help="Music from friends' Humpback servers, as part of your own library. It plays straight from their server. Nothing is copied here, and their server sees which tracks you play. Your scrobbles and ratings stay on this server."
       title="Shared with you"
       action={
         <Button size="sm" variant="ghost" busy={refresh.isPending} onClick={() => refresh.mutate(undefined)}>

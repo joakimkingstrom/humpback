@@ -515,7 +515,7 @@ describe('Artist page', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('plays')
+    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('scrobbles')
     // Sounds like (by sound), beside Similar artists (by listeners).
     const sounds = await screen.findByRole('heading', { name: 'Sounds like' })
     expect(

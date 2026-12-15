@@ -22,7 +22,11 @@ from humpback.notifications import Problem, raise_problem
 
 Kind = Literal["artist", "album", "track"]
 KINDS: tuple[Kind, ...] = ("artist", "album", "track")
-WORDS = {"artist": ("artist", "artists"), "album": ("album", "albums"), "track": ("song", "songs")}
+WORDS = {
+    "artist": ("artist", "artists"),
+    "album": ("album", "albums"),
+    "track": ("track", "tracks"),
+}
 TOP = 10
 PREFIX = "top:"  # + user id: kind: …
 KEEP = dt.timedelta(days=14)
@@ -31,7 +35,7 @@ ONE_BY_ONE = 3  # more entering at once than this: one notification for them all
 
 
 def _listens(n: int) -> str:
-    return f"{n:,} {'listen' if n == 1 else 'listens'}"
+    return f"{n:,} {'scrobble' if n == 1 else 'scrobbles'}"
 
 
 def _names(names: list[str]) -> str:

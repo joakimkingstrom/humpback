@@ -623,11 +623,11 @@ function HistoryButton() {
   if (on && !isStaging(BUILD_VERSION)) return null
   return (
     <IconButton
-      label={on ? 'Plays are recorded' : 'Plays aren’t recorded'}
+      label={on ? 'Scrobbling' : 'Not scrobbling'}
       tip={
         on
-          ? 'Plays are added to your history and sent to your scrobble services. Click to listen in incognito mode.'
-          : 'Not recorded: nothing played here goes into your history or scrobbles. Click to record again'
+          ? 'What you play is scrobbled: added to your history and sent to your scrobble services. Click to listen in incognito mode.'
+          : 'Not scrobbling: nothing played here goes into your history or your scrobble services. Click to scrobble again'
       }
       pressed={!on}
       onClick={() => save.mutate({ player: { ...settings, history: !on } })}

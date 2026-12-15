@@ -73,9 +73,13 @@ async def test_top_10_news(app: FastAPI, plex: FakePlex) -> None:
     await plays(user_id, "Zola Jesus", 18)
     assert await check() == 3
     assert sorted(await news()) == [
-        ("Debut by Zola Jesus is in your top 10 albums", "#5 of all time, with 23 listens.", False),
-        ("Hit by Zola Jesus is in your top 10 songs", "#5 of all time, with 23 listens.", False),
-        ("Zola Jesus is in your top 10 artists", "#5 of all time, with 23 listens.", False),
+        (
+            "Debut by Zola Jesus is in your top 10 albums",
+            "#5 of all time, with 23 scrobbles.",
+            False,
+        ),
+        ("Hit by Zola Jesus is in your top 10 tracks", "#5 of all time, with 23 scrobbles.", False),
+        ("Zola Jesus is in your top 10 artists", "#5 of all time, with 23 scrobbles.", False),
     ]
     assert await check() == 0  # no newer listens: nothing to do
 
@@ -84,17 +88,17 @@ async def test_top_10_news(app: FastAPI, plex: FakePlex) -> None:
     assert await check() == 3
     assert (
         "Artist 02 is your new #1 artist",
-        "Taking over from Artist 01, with 33 listens of all time.",
+        "Taking over from Artist 01, with 33 scrobbles of all time.",
         False,
     ) in await news()
     assert (
-        "Hit by Artist 02 is your new #1 song",
-        "Taking over from Hit by Artist 01, with 33 listens of all time.",
+        "Hit by Artist 02 is your new #1 track",
+        "Taking over from Hit by Artist 01, with 33 scrobbles of all time.",
         False,
     ) in await news()
     assert (
         "Debut by Artist 02 is your new #1 album",
-        "Taking over from Debut by Artist 01, with 33 listens of all time.",
+        "Taking over from Debut by Artist 01, with 33 scrobbles of all time.",
         False,
     ) in await news()
 
@@ -108,7 +112,7 @@ async def test_top_10_news(app: FastAPI, plex: FakePlex) -> None:
         False,
     ) in await news()
     assert (
-        "5 songs are new in your top 10",
+        "5 tracks are new in your top 10",
         "Hit by Beak, Hit by Boris, Hit by Brigid, Hit by Buzzcocks and Hit by Bwani",
         False,
     ) in await news()

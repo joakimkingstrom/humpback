@@ -122,7 +122,7 @@ describe('ListeningSettingsPage', () => {
       },
       <HistoryPart />,
     )
-    expect(await screen.findByText(/118 new listens/)).toBeInTheDocument()
+    expect(await screen.findByText(/118 new scrobbles/)).toBeInTheDocument()
     expect(screen.getByText(/2 were already here/)).toBeInTheDocument()
     const input = screen.getByLabelText('Last.fm username')
     expect(input).toHaveValue('Joakim')
@@ -180,8 +180,8 @@ describe('Plays from Plex', () => {
         },
       ],
     })
-    expect(await screen.findByText('41,746 plays')).toBeInTheDocument()
-    expect(screen.getByText('Reading past plays…')).toBeInTheDocument()
+    expect(await screen.findByText('41,746 scrobbles')).toBeInTheDocument()
+    expect(screen.getByText('Reading past scrobbles…')).toBeInTheDocument()
     expect(screen.getByText(/didn't allow reading play history/)).toBeInTheDocument()
   })
 })
@@ -210,7 +210,7 @@ describe('Scrobble to ListenBrainz', () => {
     fireEvent.change(input, { target: { value: 'abcd-1234-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
     expect(await screen.findByText('joakim_lb')).toBeInTheDocument()
-    expect(screen.getByText(/12 plays sent/)).toBeInTheDocument()
+    expect(screen.getByText(/12 scrobbles sent/)).toBeInTheDocument()
     expect(screen.getByText(/2 waiting/)).toBeInTheDocument()
     const put = fetch.mock.calls.find(([r]) => r.method === 'PUT')
     expect(await put![0].json()).toEqual({ token: 'abcd-1234-efgh' })

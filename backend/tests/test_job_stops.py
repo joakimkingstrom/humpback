@@ -82,7 +82,7 @@ async def test_stopping_and_cancelling_an_import(
     await owner.post("/api/listens/lastfm", json={"username": "joakim"}, headers=CSRF)
     _asking(lastfm_import, ListenImport, monkeypatch, 3, "cancel")
     [cancelled] = await run_queued_imports()
-    assert cancelled.error == "Cancelled: the 50 plays it imported were removed."
+    assert cancelled.error == "Cancelled: the 50 scrobbles it imported were removed."
     assert cancelled.stats["added"] == 0
     assert await _plays(owner) == 50
 

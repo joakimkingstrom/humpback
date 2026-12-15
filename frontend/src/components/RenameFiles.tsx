@@ -192,7 +192,7 @@ function PlanView({ plan, canWrite, busy, onApply }: { plan: RenamePlan; canWrit
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-xs text-muted">
               Nothing is overwritten, and emptied folders are removed. The library is scanned again, which usually recognises moved files
-              and keeps their ratings and plays: try one album first. Undo moves everything back.
+              and keeps their ratings and scrobbles: try one album first. Undo moves everything back.
             </p>
             <div className="flex justify-end">
               <Button variant="primary" busy={busy} onClick={onApply}>

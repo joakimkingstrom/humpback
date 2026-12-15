@@ -64,7 +64,7 @@ export function ScrobbledMissing({ libraryId, rows = 10, folded = true }: { libr
                 </button>
               </Tooltip>
               <span className="shrink-0 text-xs text-muted tabular-nums">
-                {formatCount(a.listens)} {a.listens === 1 ? 'listen' : 'listens'}
+                {formatCount(a.listens)} {a.listens === 1 ? 'scrobble' : 'scrobbles'}
               </span>
               <Tooltip content="Hide them from this list">
                 <button

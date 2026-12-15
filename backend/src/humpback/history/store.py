@@ -55,6 +55,5 @@ async def stopped_import(db: AsyncSession, job: ListenImport, cancel: bool) -> s
     removed = int(getattr(result, "rowcount", 0) or 0)
     job.stats = {**job.stats, "added": 0}
     job.progress = {}
-    return (
-        f"Cancelled: the {removed} {'play' if removed == 1 else 'plays'} it imported were removed."
-    )
+    noun = "scrobble" if removed == 1 else "scrobbles"
+    return f"Cancelled: the {removed} {noun} it imported were removed."
