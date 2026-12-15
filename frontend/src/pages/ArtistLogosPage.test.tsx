@@ -144,6 +144,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   expect(lock('picture')).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
@@ -195,6 +196,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { id: '12' } }])
 
   // An upload that won't do: said when it's saved.
+  fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
   expect(lock()).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -210,6 +212,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 
   // Nothing chosen is lost: the one chosen before, used again (locked once saved).
+  fireEvent.click(screen.getByRole('tab', { name: 'Previous' }))
   const before = await screen.findByRole('button', { name: /^Chosen .*, by joakim$/ })
   fireEvent.click(before)
   expect(before).toHaveAttribute('aria-pressed', 'true')
@@ -222,6 +225,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
 it('searches the web for a header picture, zooms in and chooses the part that shows, then saves', async () => {
   const calls = serve()
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   // Searching is asked for, not done by itself: with the words typed, or for the artist.
   const box = await screen.findByLabelText('Search the web for pictures')
   expect(calls.some((c) => c.call.endsWith('/background/search'))).toBe(false)
@@ -290,16 +294,37 @@ it('picks another at random, under random popular', async () => {
 it('says when the web can’t be searched', async () => {
   serve(true, false)
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(await screen.findByText(/needs the image search \(SearXNG\)/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()
+})
+
+it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the ones chosen before', async () => {
+  serve()
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
+  // fanart.tv's first, and only theirs.
+  expect(await screen.findByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Custom', 'Upload', 'Previous'])
+  expect(await screen.findByRole('button', { name: 'Logo 12, 1 like' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  expect(screen.queryByLabelText('Upload a logo')).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  expect(screen.getByRole('searchbox', { name: 'Search the web for logos' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Logo 12, 1 like' })).toBeNull()
+  // The header picture: nothing to create, and its own tab kept apart from the logo's.
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Upload', 'Previous'])
+  expect(screen.getByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
 })
 
 it('writes a text logo', async () => {
   const calls = serve()
   await screen.findByRole('switch', { name: 'Lock the logo' })
-  // (The editor opens with Custom, and shows the artist's name at once.)
+  // (Custom is a tab of its own, and shows the artist's name at once.)
   expect(screen.queryByLabelText('Text')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Custom' }))
   // Each font is shown with the artist's name in it.
   const raleway = (await screen.findByRole('button', { name: 'Raleway' })).querySelector('img')!
   expect(raleway.getAttribute('src')).toBe('/api/artwork/fonts/preview.png?family=Raleway&text=Portishead')
@@ -336,6 +361,7 @@ it('writes a text logo', async () => {
 
 it('searches the web for a logo, adjusts it, and saves both', async () => {
   const calls = serve()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Search' }))
   const search = await screen.findByRole('searchbox', { name: 'Search the web for logos' })
   expect(search).toHaveValue('Portishead logo')
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))

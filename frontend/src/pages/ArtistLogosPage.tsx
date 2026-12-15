@@ -20,6 +20,7 @@ import { Dialog } from '../components/Dialog'
 import { LogoAdjustments } from '../components/LogoAdjustments'
 import { PLAIN_LOGO, useAdjustedLogo } from '../components/logoAdjust'
 import { Segmented } from '../components/Segmented'
+import { Tabs } from '../components/TabNav'
 import { Switch } from '../components/Switch'
 import { TextLogoForm } from '../components/TextLogoForm'
 import { Tooltip } from '../components/Tooltip'
@@ -59,6 +60,33 @@ const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string;
     accept: 'image/png,image/webp,image/gif',
   },
 }
+
+/** Where a logo or header picture comes from, one tab each under the choice of which. */
+type Source = 'fanart' | 'search' | 'custom' | 'upload' | 'previous'
+const SOURCES: Record<HeaderPicture, { value: Source; label: string; help?: string }[]> = {
+  logo: [
+    { value: 'fanart', label: 'fanart.tv' },
+    {
+      value: 'search',
+      label: 'Search',
+      help: 'Only logos with a see-through background are shown. Each one is checked, so the first search takes a little while.',
+    },
+    {
+      value: 'custom',
+      label: 'Custom',
+      help: 'Create a logo from the artist’s name in one of the server’s fonts. Created logos aren’t shared with other servers: only fanart.tv’s are.',
+    },
+    { value: 'upload', label: 'Upload' },
+    { value: 'previous', label: 'Previous', help: 'Every logo chosen here is kept, so you can go back to any of them.' },
+  ],
+  background: [
+    { value: 'fanart', label: 'fanart.tv' },
+    { value: 'search', label: 'Search' },
+    { value: 'upload', label: 'Upload' },
+    { value: 'previous', label: 'Previous', help: 'Every picture chosen here is kept, so you can go back to any of them.' },
+  ],
+}
+const WHAT: Record<HeaderPicture, string> = { logo: 'logo', background: 'header picture' }
 
 /** A choice picked in the editor that's one of the versions kept (its id), else null. */
 const versionOf = (picked: HeaderChoice | undefined): number | null =>
@@ -185,16 +213,20 @@ function Versions({
   kind,
   picked,
   onPick,
+  none,
 }: {
   libraryId: number
   artist: number
   kind: HeaderPicture
   picked: number | null
   onPick: (choice: HeaderChoice) => void
+  /** Said when there are none (once known). */
+  none?: string
 }) {
   const found = useHeaderVersions(libraryId, artist, kind)
   const versions = found.data?.versions ?? []
-  if (versions.length === 0) return null
+  if (found.isPending && none) return <Spinner />
+  if (versions.length === 0) return none ? <p className="text-sm text-muted">{none}</p> : null
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}/versions`
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
   return (
@@ -245,20 +277,44 @@ function Choices({
   libraryId,
   artist,
   kind,
-  title,
+  source,
+  asked,
   picked,
   onPick,
 }: {
   libraryId: number
   artist: number
   kind: HeaderPicture
-  title: string
+  source: Source
+  /** What was searched for (null: nothing yet). */
+  asked: string | null
   picked: HeaderChoice | undefined
   onPick: (choice: HeaderChoice) => void
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
-  // Whether the text logo's editor is open (closed till Custom is pressed).
-  const [writing, setWriting] = useState(false)
+  if (source === 'previous')
+    return (
+      <Versions
+        libraryId={libraryId}
+        artist={artist}
+        kind={kind}
+        picked={versionOf(picked)}
+        onPick={onPick}
+        none={`Nothing has been chosen here for this artist’s ${WHAT[kind]} yet.`}
+      />
+    )
+  if (source === 'search')
+    return asked === null ? null : (
+      <Found
+        libraryId={libraryId}
+        artist={artist}
+        kind={kind}
+        asked={asked}
+        picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
+        onChoose={onPick}
+      />
+    )
+  if (source !== 'fanart') return null
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
@@ -311,44 +367,6 @@ function Choices({
           ),
       )}
       {!now.note && now.choices.length === 0 && <p className="text-muted">{words.none}</p>}
-      <div className="space-y-2">
-        <p className="font-medium">
-          {kind === 'logo' ? (
-            <Help text="Only logos with a see-through background are shown. Each one is checked, so the first search takes a little while.">
-              From the web
-            </Help>
-          ) : (
-            'From the web'
-          )}
-        </p>
-        {now.search ? (
-          <Found
-            libraryId={libraryId}
-            artist={artist}
-            kind={kind}
-            title={title}
-            picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
-            onChoose={onPick}
-          />
-        ) : (
-          <p className="text-muted">
-            Searching the web for {kind === 'logo' ? 'logos' : 'pictures'} needs the image search (SearXNG), which isn’t set up or is turned
-            off.
-          </p>
-        )}
-      </div>
-      {kind === 'logo' && (
-        <div className="space-y-3">
-          <Tooltip content="Create a logo from the artist’s name in one of the server’s fonts. Created logos aren’t shared with other servers: only fanart.tv’s are.">
-            <Button aria-expanded={writing} onClick={() => setWriting(!writing)}>
-              Custom
-            </Button>
-          </Tooltip>
-          {writing && <TextLogoForm title={title} onChange={(text) => onPick({ text })} />}
-        </div>
-      )}
-      <FilePicker accept={words.accept} label={words.upload} hint={words.hint} onFile={onPick} />
-      <Versions libraryId={libraryId} artist={artist} kind={kind} picked={versionOf(picked)} onPick={onPick} />
     </div>
   )
 }
@@ -529,47 +547,60 @@ function HeaderPreview({
   )
 }
 
-/** Pictures the image search found, wide and big ones first, and only ones wide enough for
- * a header: of the artist, or what's typed. A click picks one (kept once saved). */
+/** What to search the web for, with the server's own search already in it. */
+function SearchForm({
+  kind,
+  typed,
+  onType,
+  onSearch,
+}: {
+  kind: HeaderPicture
+  typed: string
+  onType: (typed: string) => void
+  onSearch: () => void
+}) {
+  return (
+    <form
+      className="flex flex-col items-start gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSearch()
+      }}
+    >
+      <input
+        type="search"
+        value={typed}
+        onChange={(e) => onType(e.target.value)}
+        aria-label={`Search the web for ${kind === 'logo' ? 'logos' : 'pictures'}`}
+        className={`${fieldClass} w-full`}
+      />
+      <Button type="submit">Search</Button>
+    </form>
+  )
+}
+
+/** Pictures the image search found for `asked`, wide and big ones first, and only ones wide
+ * enough for a header. A click picks one (kept once saved). */
 function Found({
   libraryId,
   artist,
   kind,
-  title,
+  asked,
   picked,
   onChoose,
 }: {
   libraryId: number
   artist: number
   kind: HeaderPicture
-  title: string
+  asked: string
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
 }) {
-  // (The search the server makes by itself, already in the field: Search is enough.)
-  const [typed, setTyped] = useState(kind === 'logo' ? `${title} logo` : `${title} band`)
-  const [asked, setAsked] = useState<string | null>(null)
-  const found = useHeaderSearch(libraryId, artist, kind, asked ?? '', asked !== null)
+  const found = useHeaderSearch(libraryId, artist, kind, asked, true)
   const what = kind === 'logo' ? 'logos' : 'pictures'
   return (
-    <div className="space-y-3">
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setAsked(typed.trim())
-        }}
-      >
-        <input
-          type="search"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          aria-label={`Search the web for ${what}`}
-          className={`${fieldClass} min-w-0 flex-1`}
-        />
-        <Button type="submit">Search</Button>
-      </form>
-      {asked === null ? null : found.isPending ? (
+    <div className="text-sm">
+      {found.isPending ? (
         kind === 'logo' ? (
           <p className="flex items-center gap-2 text-muted">
             <Spinner /> Checking which have a see-through background…
@@ -648,6 +679,13 @@ export function ArtistHeaderChooser({
   const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
   const [view, setView] = useState<HeaderView | undefined>(undefined)
   const [adjust, setAdjust] = useState<LogoAdjust | undefined>(undefined)
+  // Where each one comes from, and what's searched for (the server's own search, to start).
+  const [sources, setSources] = useState<Record<HeaderPicture, Source>>({ logo: 'fanart', background: 'fanart' })
+  const [search, setSearch] = useState<Record<HeaderPicture, { typed: string; asked: string | null }>>({
+    logo: { typed: `${title} logo`, asked: null },
+    background: { typed: `${title} band`, asked: null },
+  })
+  const source = sources[kind]
   const background = useHeaderChoices(libraryId, artist, 'background')
   const logos = useHeaderChoices(libraryId, artist, 'logo')
   // How the logo is adjusted: as changed here, else as it was saved.
@@ -715,6 +753,7 @@ export function ArtistHeaderChooser({
     )
   }
   const these = (kind === 'logo' ? logos : background).data
+  const adjusting = kind === 'logo' && Boolean(logoSrc)
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
@@ -734,30 +773,61 @@ export function ArtistHeaderChooser({
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
       <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
         <HeaderPreview title={title} src={src} logo={logoShown} view={view ?? kept} onView={setView} />
-        <div className="flex items-center justify-between gap-3">
-          <Segmented
-            label="Which picture"
-            value={kind}
-            options={[
-              ['logo', 'Logo'],
-              ['background', 'Header picture'],
-            ]}
-            onChange={setKind}
-          />
-          {lockSlot === undefined && lock && <div className="flex items-center gap-2">{lock}</div>}
-        </div>
         {lockSlot && lock && createPortal(lock, lockSlot)}
-        {kind === 'logo' && logoSrc && (
-          <div className="rounded-xl border border-border p-3">
-            <LogoAdjustments value={adjustNow} onChange={(p) => setAdjust({ ...adjustNow, ...p })} onReset={() => setAdjust(PLAIN_LOGO)} />
+        {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
+        <div className={`grid items-start gap-4 ${adjusting ? 'sm:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
+          <div className="min-w-0 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <Segmented
+                label="Which picture"
+                value={kind}
+                options={[
+                  ['logo', 'Logo'],
+                  ['background', 'Header picture'],
+                ]}
+                onChange={setKind}
+              />
+              {lockSlot === undefined && lock && <div className="flex items-center gap-2">{lock}</div>}
+            </div>
+            <Tabs label="Where from" tabs={SOURCES[kind]} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
+            {source === 'search' &&
+              (these?.search ? (
+                <SearchForm
+                  kind={kind}
+                  typed={search[kind].typed}
+                  onType={(typed) => setSearch({ ...search, [kind]: { ...search[kind], typed } })}
+                  onSearch={() => setSearch({ ...search, [kind]: { ...search[kind], asked: search[kind].typed.trim() } })}
+                />
+              ) : (
+                these && (
+                  <p className="text-sm text-muted">
+                    Searching the web for {kind === 'logo' ? 'logos' : 'pictures'} needs the image search (SearXNG), which isn’t set up or
+                    is turned off.
+                  </p>
+                )
+              ))}
+            {source === 'upload' && (
+              <FilePicker accept={WORDS[kind].accept} label={WORDS[kind].upload} hint={WORDS[kind].hint} onFile={pick} />
+            )}
           </div>
-        )}
+          {adjusting && (
+            <div className="rounded-xl border border-border p-3">
+              <LogoAdjustments
+                value={adjustNow}
+                onChange={(p) => setAdjust({ ...adjustNow, ...p })}
+                onReset={() => setAdjust(PLAIN_LOGO)}
+              />
+            </div>
+          )}
+        </div>
+        {kind === 'logo' && source === 'custom' && <TextLogoForm title={title} onChange={(text) => pick({ text })} />}
         <Choices
           key={kind}
           libraryId={libraryId}
           artist={artist}
           kind={kind}
-          title={title}
+          source={source}
+          asked={search[kind].asked}
           picked={kind === 'logo' ? logo : picture}
           onPick={pick}
         />
