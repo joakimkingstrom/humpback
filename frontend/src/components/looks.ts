@@ -36,6 +36,16 @@ export const roundButton =
  * it's hovered, faded when there's nothing to do. */
 export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:pointer-events-none disabled:opacity-35'
 
+/** The header's own buttons (Home, Library, Mixes, Settings, and the library switch beside
+ * them): quiet until hovered, filled when it's where you are. */
+export const navClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+
+/** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
+export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
+export const navMenuItem = (on: boolean) =>
+  `block rounded-lg px-3 py-2 text-left text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
+
 const PILL_TONES = {
   filled: 'border border-transparent bg-surface-2 hover:bg-border',
   muted: 'border border-transparent bg-surface-2 text-muted hover:text-text',
