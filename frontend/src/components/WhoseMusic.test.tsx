@@ -70,9 +70,13 @@ it('says whose by its icon, in the colours chosen, and can show the icon alone',
   expect(icon().querySelectorAll('path')).toHaveLength(2)
   expect(icon()).toHaveStyle({ color: '#7cc4f0' })
   fireEvent.click(screen.getByRole('button', { name: 'Whose music' }))
-  // Only mine: one person, never coloured; a friend's: one person, in its own colour.
+  // Only mine: one person, outlined, never coloured; a friend's: one person, filled in, in its
+  // own colour.
   const mine = screen.getByRole('menuitemradio', { name: 'Only mine' }).querySelector('svg')!
   expect(mine.querySelectorAll('path')).toHaveLength(1)
   expect(mine.getAttribute('style')).toBeNull()
-  expect(screen.getByRole('menuitemradio', { name: 'Joakim’s server' }).querySelector('svg')).toHaveStyle({ color: '#f08bb8' })
+  expect(mine.querySelector('g')).toHaveAttribute('fill', 'none')
+  const friend = screen.getByRole('menuitemradio', { name: 'Joakim’s server' }).querySelector('svg')!
+  expect(friend).toHaveStyle({ color: '#f08bb8' })
+  expect(friend.querySelector('g')).toHaveAttribute('fill', 'currentColor')
 })

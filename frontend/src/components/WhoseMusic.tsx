@@ -22,11 +22,12 @@ function whoseColour(value: string, colours: Record<string, string> | undefined)
   return colours?.[value] ?? (value === 'all' ? undefined : 'var(--color-accent)')
 }
 
-/** Two people for everything, one for your own music or a friend's. */
+/** Two people for everything, one for your own music, and one filled in for a friend's. */
 export function WhoseIcon({ value, colour }: { value: string; colour?: string }) {
+  const filled = kindOf(value) === 'friend'
   return (
     <svg viewBox="0 0 16 16" className="size-4 shrink-0" style={colour ? { color: colour } : undefined} aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+      <g fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
         {kindOf(value) === 'all' ? (
           <>
             <circle cx="6" cy="5.5" r="2.2" />
@@ -36,7 +37,7 @@ export function WhoseIcon({ value, colour }: { value: string; colour?: string })
         ) : (
           <>
             <circle cx="8" cy="5.5" r="2.4" />
-            <path d="M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7" />
+            <path d={`M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7${filled ? 'Z' : ''}`} />
           </>
         )}
       </g>
