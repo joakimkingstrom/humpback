@@ -59,6 +59,9 @@ MOST_AT_ONCE = 4
 PAGE = 1000
 LINK_SECONDS = 3600
 KINDS = ("artist", "album", "track")
+# The most genres an artist or album is given with (as many as the other server takes: an
+# artist such as Various Artists can have hundreds).
+MOST_GENRES = 50
 
 
 class TooMany(Exception):
@@ -179,7 +182,7 @@ async def page(
             "added_at": _iso(item.added_at),
         }
         if kind != "track":
-            said["genres"] = genres.get(item.item_key, [])
+            said["genres"] = genres.get(item.item_key, [])[:MOST_GENRES]
         if kind == "album":
             said |= {
                 "artist": item.artist_item_key,
