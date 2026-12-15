@@ -41,10 +41,10 @@ export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:
 export const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
-/** The header's library switch: as tall as the pages beside it, but tinted, so it stands
- * out from them. */
-export const navSwitchClass = (open: boolean) =>
-  `inline-flex items-center gap-1.5 rounded-lg border px-3 py-[7px] text-sm font-medium transition-colors ${open ? 'border-accent/60 bg-accent/20 text-accent' : 'border-accent/35 bg-accent/10 text-accent hover:bg-accent/20'}`
+/** An outlined pill in the header: the way back to Explore, and Play's library switch (`on`:
+ * its menu open). Without `inline-flex`, for the one that's hidden on a phone. */
+export const navOutlinePill = (on = false) =>
+  `pop-btn items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'

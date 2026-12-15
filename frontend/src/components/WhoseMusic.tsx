@@ -1,12 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
-import { useShowShared } from '../api/hooks'
+import { usePlayerSettings, useSetPreferences, useShowShared } from '../api/hooks'
 import { useActiveLibrary } from '../api/library'
 import { useSharedLibraries } from '../api/federation'
-import { navMenuItem, navMenuPanel, navSwitchClass } from './looks'
+import { navMenuItem, navMenuPanel, navOutlinePill } from './looks'
 import { Select } from './Select'
+import { Tooltip } from './Tooltip'
+import { Card, Help } from './ui'
+import { Switch } from './Switch'
+import { ColorPicker } from './controls'
 import type { Schemas } from '../api/client'
 
 type Choice = { value: string; label: string; group?: string }
+
+/** Which of the three a choice is: everything, your own music, or a friend's library. */
+const kindOf = (value: string) => (value === 'all' ? 'all' : value === 'mine' ? 'mine' : 'friend')
+
+/** A choice's icon colour (Settings → Play → Layout): Everything's and a friend's as set,
+ * else the text colour (Everything) or the accent (a friend's); Only mine never has one. */
+function whoseColour(value: string, colours: Record<string, string> | undefined): string | undefined {
+  if (value === 'mine') return undefined
+  return colours?.[value] ?? (value === 'all' ? undefined : 'var(--color-accent)')
+}
+
+/** Two people for everything, one for your own music or a friend's. */
+export function WhoseIcon({ value, colour }: { value: string; colour?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4 shrink-0" style={colour ? { color: colour } : undefined} aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+        {kindOf(value) === 'all' ? (
+          <>
+            <circle cx="6" cy="5.5" r="2.2" />
+            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" />
+            <path d="M10.6 3.6a2.1 2.1 0 1 1 .4 4M11.6 9.8c1.3.3 2.2 1.5 2.4 3.2" />
+          </>
+        ) : (
+          <>
+            <circle cx="8" cy="5.5" r="2.4" />
+            <path d="M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7" />
+          </>
+        )}
+      </g>
+    </svg>
+  )
+}
 
 /** Whose music the library shows, with libraries shared with you: the choices, the one
  * chosen, and choosing. Nothing (null) while none is shared. */
@@ -66,32 +102,30 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
       document.removeEventListener('keydown', key)
     }
   }, [open])
+  const settings = usePlayerSettings()
   if (!whose) return null
   const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options[0]
+  const names = settings.whose_names ?? true
+  const button = (
+    <button
+      type="button"
+      aria-label="Whose music"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={() => setOpen(!open)}
+      className={`inline-flex ${navOutlinePill(open)}`}
+    >
+      <WhoseIcon value={chosen.value} colour={whoseColour(chosen.value, settings.whose_colours)} />
+      {names && <span>{chosen.label}</span>}
+      <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>
+        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+      </svg>
+    </button>
+  )
   return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        aria-label="Whose music"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={navSwitchClass(open)}
-      >
-        <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-          <g fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
-            <circle cx="6" cy="5.5" r="2.2" />
-            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" />
-            <path d="M10.6 3.6a2.1 2.1 0 1 1 .4 4M11.6 9.8c1.3.3 2.2 1.5 2.4 3.2" />
-          </g>
-        </svg>
-        <span className="inline-flex items-center gap-1">
-          {chosen.label}
-          <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>
-            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
-          </svg>
-        </span>
-      </button>
+    // (Set apart from the pages before it: it isn't one of them.)
+    <div ref={box} className="relative ml-4">
+      {names ? button : <Tooltip content={chosen.label}>{button}</Tooltip>}
       {open && (
         // (pt-1.5, as the other menus have it.)
         <div className="absolute left-0 top-full z-40 pt-1.5">
@@ -111,7 +145,10 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
                   }}
                   className={`flex w-full items-center justify-between gap-3 ${navMenuItem(o.value === whose.value)}`}
                 >
-                  {o.label}
+                  <span className="flex items-center gap-2">
+                    <WhoseIcon value={o.value} colour={whoseColour(o.value, settings.whose_colours)} />
+                    {o.label}
+                  </span>
                   {o.value === whose.value && (
                     <svg viewBox="0 0 16 16" className="size-3.5 text-accent" aria-hidden>
                       <path
@@ -131,5 +168,82 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** A colour of the theme's (`--color-text`, `--color-accent`), as hex, for a picker to start from. */
+function themeHex(name: string, fallback: string): string {
+  const found = getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase()
+  return /^#[0-9a-f]{6}$/.test(found) ? found : fallback
+}
+
+/** Settings → Play → Layout: the library switch in Play's header, names beside its icons or
+ * not, and the icons' colours. Only with a library shared with you (no switch without one). */
+export function WhoseSwitchCard() {
+  const settings = usePlayerSettings()
+  const save = useSetPreferences()
+  const shared = useSharedLibraries()
+  const friends = (shared.data?.libraries ?? []).filter((l) => l.accepted)
+  if (!friends.length) return null
+  const colours = settings.whose_colours ?? {}
+  const put = (patch: Partial<typeof settings>) => save.mutate({ player: { ...settings, ...patch } })
+  const paint = (value: string, hex: string | null) => {
+    const next = { ...colours }
+    if (hex) next[value] = hex
+    else delete next[value]
+    put({ whose_colours: next })
+  }
+  const colourRow = (value: string, name: string, fallback: string) => (
+    <div key={value} className="flex items-center justify-between gap-3 text-sm">
+      <span className="flex min-w-0 items-center gap-2">
+        <WhoseIcon value={value} colour={whoseColour(value, colours)} />
+        <span className="truncate font-medium">{name}</span>
+      </span>
+      <span className="flex items-center gap-1">
+        {colours[value] && (
+          <Tooltip content="Back to the usual colour">
+            <button
+              type="button"
+              aria-label={`${name}: back to the usual colour`}
+              onClick={() => paint(value, null)}
+              className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+            >
+              <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+                <path
+                  d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </Tooltip>
+        )}
+        <ColorPicker label={`${name}: icon colour`} value={colours[value] ?? fallback} onChange={(hex) => paint(value, hex)} />
+      </span>
+    </div>
+  )
+  return (
+    <Card title="Library switch">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="font-medium">
+            <Help text="In Play's header: each choice's name beside its icon. Off: the icon alone, with the name in its tooltip.">
+              Names beside the icons
+            </Help>
+          </span>
+          <Switch on={settings.whose_names ?? true} onChange={(whose_names) => put({ whose_names })} label="Names beside the icons" />
+        </div>
+        <div className="space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <Help text="Only mine always uses the text colour.">Icon colours</Help>
+          </p>
+          {colourRow('all', 'Everything', themeHex('--color-text', '#eaf4f4'))}
+          {friends.map((f) => colourRow(`friend-${f.peer_id}`, f.server, themeHex('--color-accent', '#4fd1c5')))}
+        </div>
+      </div>
+    </Card>
   )
 }
