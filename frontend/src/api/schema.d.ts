@@ -3706,46 +3706,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/files/plex-sync/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plex Sync Preview
-         * @description What writing Plex's metadata to the files would change (nothing is written).
-         */
-        post: operations["plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/files/plex-sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plex Sync
-         * @description Write Plex's metadata to the files: recorded as one edit (undo it as a whole).
-         */
-        post: operations["plex_sync_api_libraries__library_id__files_plex_sync_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/libraries/{library_id}/files/writing": {
         parameters: {
             query?: never;
@@ -19299,62 +19259,6 @@ export interface components {
             /** Listens */
             listens: number;
         };
-        /** PlexSyncIn */
-        PlexSyncIn: {
-            /**
-             * Scope
-             * @enum {string}
-             */
-            scope: "library" | "artist" | "album";
-            /**
-             * Key
-             * @description The artist or album.
-             */
-            key?: number | null;
-            /**
-             * Fields
-             * @description Your ratings are only written when asked for ("rating").
-             */
-            fields?: ("title" | "artist" | "album" | "albumartist" | "tracknumber" | "discnumber" | "date" | "genre" | "rating")[];
-            /** Description */
-            description?: string | null;
-        };
-        /** PlexSyncPreviewOut */
-        PlexSyncPreviewOut: {
-            /**
-             * Files
-             * @description Files that would change.
-             */
-            files: number;
-            /** Changes */
-            changes: number;
-            /** By Field */
-            by_field: {
-                [key: string]: number;
-            };
-            /**
-             * Samples
-             * @description The first 100 changes.
-             */
-            samples: components["schemas"]["PlexSyncSample"][];
-        };
-        /** PlexSyncSample */
-        PlexSyncSample: {
-            /** Path */
-            path: string;
-            /** Field */
-            field: string;
-            /**
-             * Old Unknown
-             * @description The file was scanned before this field was read.
-             * @default false
-             */
-            old_unknown: boolean;
-            /** Old Value */
-            old_value: string | string[] | null;
-            /** New Value */
-            new_value: string | string[] | null;
-        };
         /** PopularityPreviewItem */
         PopularityPreviewItem: {
             /** Item Key */
@@ -22934,6 +22838,42 @@ export interface components {
              */
             tag_editing: boolean;
             last: components["schemas"]["TagWritingLastOut"] | null;
+        };
+        /** TagsPreviewOut */
+        TagsPreviewOut: {
+            /**
+             * Files
+             * @description Files that would change.
+             */
+            files: number;
+            /** Changes */
+            changes: number;
+            /** By Field */
+            by_field: {
+                [key: string]: number;
+            };
+            /**
+             * Samples
+             * @description The first 100 changes.
+             */
+            samples: components["schemas"]["TagsPreviewSample"][];
+        };
+        /** TagsPreviewSample */
+        TagsPreviewSample: {
+            /** Path */
+            path: string;
+            /** Field */
+            field: string;
+            /**
+             * Old Unknown
+             * @description The file was scanned before this field was read.
+             * @default false
+             */
+            old_unknown: boolean;
+            /** Old Value */
+            old_value: string | string[] | null;
+            /** New Value */
+            new_value: string | string[] | null;
         };
         /** TailscaleIn */
         TailscaleIn: {
@@ -30872,76 +30812,6 @@ export interface operations {
             };
         };
     };
-    plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlexSyncIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexSyncPreviewOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    plex_sync_api_libraries__library_id__files_plex_sync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlexSyncIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagChangeSetOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_writing_api_libraries__library_id__files_writing_get: {
         parameters: {
             query?: never;
@@ -31056,7 +30926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlexSyncPreviewOut"];
+                    "application/json": components["schemas"]["TagsPreviewOut"];
                 };
             };
             /** @description Validation Error */

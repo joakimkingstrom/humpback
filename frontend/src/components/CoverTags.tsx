@@ -2,8 +2,8 @@ import { errorMessage } from '../api/client'
 import { useCoverTagsPreview } from '../api/coverSongs'
 import { useWriteCoverTags } from '../api/files'
 import { formatCount } from '../format'
-import { PlannedChanges } from './PlexSync'
 import { Dialog } from './Dialog'
+import { PlannedChanges } from './PlannedChanges'
 import { Button, Notice } from './ui'
 
 /**

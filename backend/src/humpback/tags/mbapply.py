@@ -19,7 +19,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from humpback.musicbrainz import Release, ReleaseTrack
-from humpback.tags.plexsync import _number
+from humpback.tags.planned import split_number
 from humpback.tags.write import clean
 
 MB_FIELDS = (
@@ -120,7 +120,7 @@ def plan_file(tags: dict[str, Any], values: dict[str, Any], fields: set[str]) ->
         old = clean(field, tags.get(field))
         if field in ("tracknumber", "discnumber"):
             number, total = values[field]
-            mine, my_total = _number(old)
+            mine, my_total = split_number(old)
             if field == "discnumber" and old is None and total <= 1:
                 continue  # a one-disc album needs no disc number
             if mine == number and my_total in (None, str(total)):

@@ -51,7 +51,7 @@ export const TABS: Tab[] = [
                 slug: 'tools',
                 label: 'Tools',
                 keywords:
-                  "album artwork in the files embed covers shrink logo packs artist logos share Plex import ratings play counts playlists similar artists styles moods pictures connect disconnect Plex's metadata into the files folder",
+                  'album artwork in the files embed covers shrink logo packs artist logos share Plex import ratings play counts playlists similar artists styles moods pictures connect disconnect',
               },
             ],
           },

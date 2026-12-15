@@ -67,11 +67,10 @@ import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
 import { FoldersCard, PicturesCard } from './FoldersPage'
 import { FromPlexCard, OwnFolderCard, PlexImportCard } from './LibrariesPage'
-import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts, PlexSyncCard } from './SettingsPage'
+import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts } from './SettingsPage'
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
-import { useLibraries } from '../api/hooks'
 import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
@@ -115,13 +114,11 @@ function Merges() {
 }
 
 /** Common → Library → Tools: the covers in the files, and logo packs; for admins, importing
- * from Plex, and (with a Plex server of theirs connected) Plex's metadata into the files.
- * (What changes the files' tags, pictures to disk and the history are in the tag editor:
+ * from Plex. (What changes the files' tags, pictures to disk and the history are in the tag editor:
  * Library → Edit → Tags.) */
 function Tools() {
   const { active } = useActiveLibrary()
   const admin = Boolean(useMe().data?.is_admin)
-  const source = (useLibraries().data ?? []).find((server) => server.kind !== 'own' && server.is_owner)
   if (!active) return null
   return (
     <Stack>
@@ -133,15 +130,12 @@ function Tools() {
           </>
         }
         right={
-          <>
-            <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
-              <div className="space-y-6">
-                <LogoPackImport libraryId={active.id} plain />
-                <LogoPackExport libraryId={active.id} plain />
-              </div>
-            </Card>
-            {admin && source && <PlexSyncCard libraryId={source.id} />}
-          </>
+          <Card help="The artist logos you’ve chosen, to move to another server or to share." title="Logo packs">
+            <div className="space-y-6">
+              <LogoPackImport libraryId={active.id} plain />
+              <LogoPackExport libraryId={active.id} plain />
+            </div>
+          </Card>
         }
       />
     </Stack>

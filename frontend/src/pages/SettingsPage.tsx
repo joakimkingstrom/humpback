@@ -10,8 +10,6 @@ import { useActiveLibrary } from '../api/library'
 import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts, useSetFanartKey, type FontGroupName } from '../api/artwork'
 import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
-import { PlexSync } from '../components/PlexSync'
-import { PlexFiles } from '../components/PlexFiles'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
 import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
@@ -609,34 +607,6 @@ export function PhoneCard() {
           its icon.
         </p>
       </div>
-    </Card>
-  )
-}
-
-export function PlexSyncCard({ libraryId }: { libraryId: number }) {
-  const summary = useFilesSummary(libraryId)
-  const ready = Boolean(summary.data?.mapped && summary.data.files)
-  // (Set up already: the set-up is tucked away.)
-  const [setUp, setSetUp] = useState(false)
-  if (!summary.data) return null
-  return (
-    <Card
-      help="Make your files' tags match Plex across the whole library, before the folder is scanned into Humpback. Only tags that differ are changed, and you can undo the whole run."
-      title="Plex's metadata"
-      action={
-        ready && (
-          <Button size="sm" variant="ghost" aria-expanded={setUp} onClick={() => setSetUp(!setUp)}>
-            {setUp ? 'Hide the set-up' : 'Set-up'}
-          </Button>
-        )
-      }
-    >
-      {(!ready || setUp) && <PlexFiles libraryId={libraryId} />}
-      {ready && (
-        <div className={setUp ? 'mt-4 border-t border-border pt-4' : undefined}>
-          <PlexSync libraryId={libraryId} scope="library" canWrite={summary.data.tag_editing} />
-        </div>
-      )}
     </Card>
   )
 }
