@@ -18,6 +18,7 @@ from humpback.history.lastfm import Scrobble
 from humpback.history.listenbrainz_import import run_listenbrainz_import
 from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakeListenBrainz, FakePlex, sign_in
+from tests.test_listens import run_queued_deletes
 
 pytestmark = pytest.mark.db
 
@@ -183,5 +184,6 @@ async def test_listenbrainz_copies_of_lastfm_scrobbles_count_once_and_export(
 
     # Deleting ListenBrainz listens forgets that import too.
     deleted = await owner.delete("/api/listens", params={"source": "listenbrainz"}, headers=CSRF)
-    assert deleted.json() == {"deleted": 15}
+    assert deleted.json() == {"deleting": 15}
+    await run_queued_deletes()
     assert (await owner.get("/api/listens/imports/listenbrainz")).json()["last"] is None

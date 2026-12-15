@@ -90,8 +90,12 @@ class MalojaImportIn(BaseModel):
     )
 
 
-class DeletedOut(BaseModel):
-    deleted: int
+class DeletingOut(BaseModel):
+    deleting: int = Field(description="How many scrobbles are being deleted, in the background.")
+
+
+class DeletionOut(BaseModel):
+    deleting: bool = Field(description="Whether a deletion of your scrobbles is under way.")
 
 
 class LastFmKeyOut(BaseModel):

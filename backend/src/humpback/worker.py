@@ -9,7 +9,7 @@ import logging
 import httpx
 from procrastinate import App, PsycopgConnector
 from procrastinate.exceptions import AlreadyEnqueued
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__, release_covers, sharing
@@ -38,7 +38,7 @@ from humpback.db.models import (
     TagChangeSet,
     UserSectionSync,
 )
-from humpback.history import home_address
+from humpback.history import home_address, store
 from humpback.history.geo import update_database as update_geoip_database
 from humpback.history.lastfm_import import run_lastfm_import
 from humpback.history.listen_counts import refresh_listen_counts
@@ -949,6 +949,41 @@ async def update_listen_counts(user_id: int) -> None:
     async with get_sessionmaker()() as db:
         await refresh_listen_counts(db, user_id)
         await db.commit()
+
+
+@app.task(queue="history")
+async def delete_scrobbles(user_id: int, source: str | None) -> None:
+    """Delete a user's scrobbles from one source, or all of them (see history.store)."""
+    async with get_sessionmaker()() as db:
+        deleted = await store.delete_scrobbles(db, user_id, source)
+    log.info("deleted %d scrobbles (%s) of user %s", deleted, source or "all", user_id)
+
+
+def _deleting(user_id: int) -> str:
+    return f"delete-scrobbles-{user_id}"
+
+
+async def enqueue_delete_scrobbles(user_id: int, source: str | None) -> bool:
+    """Queue deleting a user's scrobbles. False if a deletion of theirs is already waiting."""
+    try:
+        await delete_scrobbles.configure(
+            lock=_deleting(user_id), queueing_lock=_deleting(user_id)
+        ).defer_async(user_id=user_id, source=source)
+    except AlreadyEnqueued:
+        return False
+    return True
+
+
+async def deleting_scrobbles(db: AsyncSession, user_id: int) -> bool:
+    """Whether a deletion of the user's scrobbles is waiting or under way."""
+    found = await db.scalar(
+        text(
+            "SELECT 1 FROM procrastinate_jobs WHERE lock = :lock"
+            " AND status IN ('todo', 'doing') LIMIT 1"
+        ),
+        {"lock": _deleting(user_id)},
+    )
+    return found is not None
 
 
 async def enqueue_listen_counts(user_ids: list[int]) -> None:
