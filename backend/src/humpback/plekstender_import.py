@@ -23,7 +23,6 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import json
-from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
@@ -40,9 +39,6 @@ from humpback.live.refresh import Matcher
 
 FORMAT = "plekstender-export"
 CHUNK = 5000
-# How much of a file's path has to be the same for it to be the same file: the last
-# folders and the file's name (artist/album/track, as music folders are laid out).
-TAIL = 3
 
 
 class NotAnExport(ValueError):
@@ -79,36 +75,6 @@ def _day(value: Any) -> dt.date | None:
     return dt.date.fromisoformat(value[:10]) if value else None
 
 
-def _tail(path: str) -> str:
-    return "/".join(path.replace("\\", "/").split("/")[-TAIL:])
-
-
-def prefixes(theirs: list[Any], ours: list[Any]) -> tuple[str | None, str | None]:
-    """Where the music folder was there, and where it is here: worked out from files whose
-    last folders and names are the same on both sides (the pair most of them agree on)."""
-    here: dict[str, str | None] = {}
-    for row in ours:
-        if row[1]:
-            tail = _tail(row[1])
-            here[tail] = None if tail in here else row[1]  # (said twice: can't be told)
-    seen: Counter[tuple[str, str]] = Counter()
-    for row in theirs:
-        mine = here.get(_tail(row[1])) if row[1] else None
-        if not mine:
-            continue
-        a, b = row[1].replace("\\", "/").split("/"), mine.split("/")
-        same = 0
-        while same < min(len(a), len(b)) and a[-1 - same] == b[-1 - same]:
-            same += 1
-        seen["/".join(a[: len(a) - same]), "/".join(b[: len(b) - same])] += 1
-        if sum(seen.values()) >= 2000:
-            break
-    if not seen:
-        return None, None
-    (there, mine_), _ = seen.most_common(1)[0]
-    return there or "/", mine_ or "/"
-
-
 async def _states(db: AsyncSession, user: User, own: Library, data: dict[str, Any]) -> int:
     """Ratings and play counts onto the library's own items. How many items got something."""
     ours = await own_import._tracks(db, own.id)
@@ -118,7 +84,7 @@ async def _states(db: AsyncSession, user: User, own: Library, data: dict[str, An
     # (ours key → rating, rated at, plays, skips, last played): the most of what maps to it.
     got: dict[int, list[Any]] = {}
     for library, theirs in by_library.items():
-        there, here = prefixes(theirs, ours)
+        there, here = own_import.prefixes(theirs, ours)
         places: Any = SimpleNamespace(library_path_prefix=there, local_path_prefix=here)
         pairs = own_import.pair(places, theirs, ours)
         keys = {
