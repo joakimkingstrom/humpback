@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { About } from './AboutLyrics'
@@ -37,6 +37,12 @@ beforeEach(() => {
       const url = new URL(input.url)
       if (url.pathname === '/api/libraries/1/library/artists/100') return json(artist(100, 'Various Artists', ''))
       if (url.pathname === '/api/libraries/1/library/artists/200') return json(artist(200, 'Chet Baker', 'An American trumpeter.'))
+      if (url.pathname === '/api/libraries/1/library/artists/400')
+        return json({
+          ...artist(400, 'Portishead', 'A trio from Bristol.'),
+          art: '/library/metadata/400/art',
+          fanart: { background: true, logo: true, version: 2 },
+        })
       if (url.pathname === '/api/libraries/1/library/search')
         return json({
           artists:
@@ -122,4 +128,19 @@ it('says nothing of the sound of a track that hasn’t been', async () => {
   show(item({ item_key: 501 }))
   expect(await screen.findByText('An American trumpeter.')).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'The sound' })).toBeNull()
+})
+
+it('puts the artist’s logo on their picture, in place of their name under the heading', async () => {
+  show(item({ artist: 'Portishead', artist_item_key: 400 }))
+  expect(await screen.findByText('A trio from Bristol.')).toBeTruthy()
+  const logo = screen.getByRole('button', { name: 'Portishead' })
+  const img = logo.querySelector('img')!
+  expect(img.getAttribute('src')).toBe('/api/libraries/1/library/artists/400/fanart/logo?v=2')
+  expect(logo.dataset.click).toBe('open')
+  // (The heading's still there for a screen reader, but not shown.)
+  expect(screen.getByRole('heading', { name: 'Portishead' }).className).toContain('sr-only')
+  // A logo that won't load: the name's back.
+  fireEvent.error(img)
+  expect(screen.getByRole('heading', { name: 'Portishead' }).className).not.toContain('sr-only')
+  expect(screen.getByRole('button', { name: 'Portishead' }).querySelector('img')).toBeNull()
 })
