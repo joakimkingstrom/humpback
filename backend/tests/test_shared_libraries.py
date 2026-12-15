@@ -22,7 +22,7 @@ from sqlalchemy import func, select, update
 from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Peer, PeerGrant, Track, TrackAnalysis
+from humpback.db.models import ItemTag, Peer, PeerGrant, Tag, Track, TrackAnalysis
 from humpback.federation import analysis, serving, shared, signing, totals
 from humpback.federation.signing import key_id
 from humpback.player.own_ears import OwnEars
@@ -140,6 +140,21 @@ async def test_a_library_is_shared_with_a_named_person(
     artists = (await _get(away, "/federation/catalogue", "kind=artist", "anna")).json()["items"]
     assert {a["title"]: a["identity"] for a in artists}["Radiohead"] == RADIOHEAD
     assert [a["genres"] for a in artists if a["title"] == "Portishead"] == [["Trip Hop"]]
+    # An artist with more genres than the other server takes (Various Artists can have
+    # hundreds): given with the most it takes.
+    async with get_sessionmaker()() as db:
+        portishead = next(a["key"] for a in artists if a["title"] == "Portishead")
+        library_id = await db.scalar(select(Track.library_id).limit(1))
+        assert library_id is not None
+        for n in range(60):
+            tag = Tag(library_id=library_id, kind="genre", name=f"Genre {n:02}")
+            db.add(tag)
+            await db.flush()
+            db.add(ItemTag(library_id=library_id, item_key=portishead, tag_id=tag.id))
+        await db.commit()
+    artists = (await _get(away, "/federation/catalogue", "kind=artist", "anna")).json()["items"]
+    (many,) = [a["genres"] for a in artists if a["title"] == "Portishead"]
+    assert len(many) == serving.MOST_GENRES
     albums = (await _get(away, "/federation/catalogue", "kind=album", "anna")).json()["items"]
     ok = next(a for a in albums if a["title"] == "OK Computer")
     assert ok["identity"] == OK_COMPUTER
@@ -869,3 +884,18 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     async with get_sessionmaker()() as db:
         await analysis.tidy(db, get_settings().data_dir)
     assert sonic_file.peer_files(get_settings().data_dir) == []
+
+
+def test_a_catalogue_with_too_many_genres_is_read_all_the_same() -> None:
+    """A server from before it gave at most 50 genres (Various Artists can have hundreds):
+    the first 50 are kept, rather than the whole page refused."""
+    found = shared._ArtistIn.model_validate(
+        {"key": 1, "identity": "name:va", "title": "Various Artists",
+         "genres": [f"Genre {n}" for n in range(432)]}
+    )  # fmt: skip
+    assert found.genres == [f"Genre {n}" for n in range(50)]
+    album = shared._AlbumIn.model_validate(
+        {"key": 2, "identity": "name:va|x", "title": "X", "artist": 1,
+         "genres": [f"Genre {n}" for n in range(60)]}
+    )  # fmt: skip
+    assert len(album.genres) == 50

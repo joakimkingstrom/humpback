@@ -32,7 +32,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -103,6 +103,13 @@ class _Item(BaseModel):
 
 class _ArtistIn(_Item):
     genres: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("genres", mode="before")
+    @classmethod
+    def _first_genres(cls, value: object) -> object:
+        """The first 50, from a server that gives more (one from before it gave at most 50:
+        Various Artists can have hundreds), rather than the whole page refused."""
+        return value[:50] if isinstance(value, list) else value
 
 
 class _AlbumIn(_ArtistIn):
