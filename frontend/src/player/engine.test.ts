@@ -564,6 +564,9 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
   expect(create.body).toEqual({ kind: 'songs', item_keys: [300, 301, 302, 303], shuffle: false })
   expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Real radio', dj: [501] })
+  // Only the first song is asked for before it plays (it's quicker); the next few once it does.
+  const radio = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { count: number })
+  expect(radio[0].count).toBe(1)
   // No skipping, no going back.
   e.next()
   e.previous()
