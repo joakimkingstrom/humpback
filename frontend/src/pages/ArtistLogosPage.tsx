@@ -10,12 +10,15 @@ import {
   type HeaderChoice,
   type HeaderPicture,
   type HeaderView,
+  type LogoAdjust,
 } from '../api/artistLogos'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
+import { LogoAdjustments } from '../components/LogoAdjustments'
+import { PLAIN_LOGO, useAdjustedLogo } from '../components/logoAdjust'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 import { TextLogoForm } from '../components/TextLogoForm'
@@ -308,24 +311,32 @@ function Choices({
           ),
       )}
       {!now.note && now.choices.length === 0 && <p className="text-muted">{words.none}</p>}
-      {kind === 'background' && (
-        <div className="space-y-2">
-          <p className="font-medium">From the web</p>
-          {now.search ? (
-            <Found
-              libraryId={libraryId}
-              artist={artist}
-              title={title}
-              picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
-              onChoose={onPick}
-            />
+      <div className="space-y-2">
+        <p className="font-medium">
+          {kind === 'logo' ? (
+            <Help text="Only logos with a see-through background are shown. Each one is checked, so the first search takes a little while.">
+              From the web
+            </Help>
           ) : (
-            <p className="text-muted">
-              Searching the web for pictures needs the image search (SearXNG), which isn’t set up or is turned off.
-            </p>
+            'From the web'
           )}
-        </div>
-      )}
+        </p>
+        {now.search ? (
+          <Found
+            libraryId={libraryId}
+            artist={artist}
+            kind={kind}
+            title={title}
+            picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
+            onChoose={onPick}
+          />
+        ) : (
+          <p className="text-muted">
+            Searching the web for {kind === 'logo' ? 'logos' : 'pictures'} needs the image search (SearXNG), which isn’t set up or is turned
+            off.
+          </p>
+        )}
+      </div>
       {kind === 'logo' && (
         <div className="space-y-3">
           <Tooltip content="Create a logo from the artist’s name in one of the server’s fonts. Created logos aren’t shared with other servers: only fanart.tv’s are.">
@@ -523,20 +534,23 @@ function HeaderPreview({
 function Found({
   libraryId,
   artist,
+  kind,
   title,
   picked,
   onChoose,
 }: {
   libraryId: number
   artist: number
+  kind: HeaderPicture
   title: string
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
 }) {
   // (The search the server makes by itself, already in the field: Search is enough.)
-  const [typed, setTyped] = useState(`${title} band`)
+  const [typed, setTyped] = useState(kind === 'logo' ? `${title} logo` : `${title} band`)
   const [asked, setAsked] = useState<string | null>(null)
-  const found = useHeaderSearch(libraryId, artist, asked ?? '', asked !== null)
+  const found = useHeaderSearch(libraryId, artist, kind, asked ?? '', asked !== null)
+  const what = kind === 'logo' ? 'logos' : 'pictures'
   return (
     <div className="space-y-3">
       <form
@@ -550,17 +564,23 @@ function Found({
           type="search"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          aria-label="Search the web for pictures"
+          aria-label={`Search the web for ${what}`}
           className={`${fieldClass} min-w-0 flex-1`}
         />
         <Button type="submit">Search</Button>
       </form>
       {asked === null ? null : found.isPending ? (
-        <Spinner />
+        kind === 'logo' ? (
+          <p className="flex items-center gap-2 text-muted">
+            <Spinner /> Checking which have a see-through background…
+          </p>
+        ) : (
+          <Spinner />
+        )
       ) : found.isError ? (
         <Notice tone="error">{errorMessage(found.error)}</Notice>
       ) : found.data.candidates.length === 0 ? (
-        <p className="text-muted">{found.data.note ?? 'No pictures found.'}</p>
+        <p className="text-muted">{found.data.note ?? `No ${what} found.`}</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {found.data.candidates.map((one, at) => {
@@ -570,11 +590,16 @@ function Found({
                 <button
                   type="button"
                   aria-pressed={picked === one.token}
-                  aria-label={`Found picture ${at + 1}${one.label ? `, from ${one.label}` : ''}${size ? `, ${size}` : ''}`}
+                  aria-label={`Found ${kind === 'logo' ? 'logo' : 'picture'} ${at + 1}${one.label ? `, from ${one.label}` : ''}${size ? `, ${size}` : ''}`}
                   onClick={() => onChoose({ token: one.token, thumb: one.thumb })}
                   className={`${tile} w-full border-2 transition-colors ${picked === one.token ? 'border-accent' : 'border-transparent hover:border-border'}`}
                 >
-                  <img src={one.thumb} alt="" loading="lazy" className="size-full object-cover" />
+                  <img
+                    src={one.thumb}
+                    alt=""
+                    loading="lazy"
+                    className={kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'}
+                  />
                 </button>
                 <span className="mt-1 block truncate text-xs text-muted">{[one.label, size].filter(Boolean).join(' · ')}</span>
               </li>
@@ -622,8 +647,12 @@ export function ArtistHeaderChooser({
   const [logo, setLogo] = useState<HeaderChoice | undefined>(undefined)
   const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
   const [view, setView] = useState<HeaderView | undefined>(undefined)
+  const [adjust, setAdjust] = useState<LogoAdjust | undefined>(undefined)
   const background = useHeaderChoices(libraryId, artist, 'background')
   const logos = useHeaderChoices(libraryId, artist, 'logo')
+  // How the logo is adjusted: as changed here, else as it was saved.
+  const adjusted = logos.data?.adjust ?? null
+  const adjustNow = adjust ?? adjusted ?? PLAIN_LOGO
   const save = useSaveHeader(libraryId, artist)
   const fanart = `/api/libraries/${libraryId}/library/artists/${artist}/fanart`
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
@@ -660,17 +689,23 @@ export function ArtistHeaderChooser({
           ? `${fanart}/logo/versions/${logoVersion}`
           : logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo
             ? logoText
-            : logo === null
-              ? null
-              : logos.dataUpdatedAt > 0
-                ? `${fanart}/logo?v=${logos.dataUpdatedAt}`
-                : null
+            : logo && typeof logo === 'object' && 'token' in logo
+              ? `${fanart}/logo/draft?token=${encodeURIComponent(logo.token)}`
+              : logo === null
+                ? null
+                : logos.dataUpdatedAt > 0
+                  ? // (Adjusted: the logo as it was chosen, with the adjustments drawn over it.)
+                    `${fanart}/logo${adjusted ? '/plain' : ''}?v=${logos.dataUpdatedAt}`
+                  : null
+  const logoShown = useAdjustedLogo(logoSrc, adjustNow)
   // (Another picture: the part chosen of the last one says nothing about it.)
   const kept: HeaderView =
     picture !== undefined || !background.data
       ? AS_IT_IS
       : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
-  const changed = logo !== undefined || picture !== undefined || view !== undefined
+  const changed = logo !== undefined || picture !== undefined || view !== undefined || adjust !== undefined
+  // (Adjusting a logo picked by itself keeps it: it's chosen first.)
+  const lockFirst = adjust !== undefined && logo === undefined && !logos.data?.chosen ? (logos.data?.shown ?? undefined) : undefined
   const pick = (choice: HeaderChoice | undefined) => {
     if (kind === 'logo') return setLogo(choice)
     setPicture(choice)
@@ -698,7 +733,7 @@ export function ArtistHeaderChooser({
   return (
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
       <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
-        <HeaderPreview title={title} src={src} logo={logoSrc} view={view ?? kept} onView={setView} />
+        <HeaderPreview title={title} src={src} logo={logoShown} view={view ?? kept} onView={setView} />
         <div className="flex items-center justify-between gap-3">
           <Segmented
             label="Which picture"
@@ -712,6 +747,11 @@ export function ArtistHeaderChooser({
           {lockSlot === undefined && lock && <div className="flex items-center gap-2">{lock}</div>}
         </div>
         {lockSlot && lock && createPortal(lock, lockSlot)}
+        {kind === 'logo' && logoSrc && (
+          <div className="rounded-xl border border-border p-3">
+            <LogoAdjustments value={adjustNow} onChange={(p) => setAdjust({ ...adjustNow, ...p })} onReset={() => setAdjust(PLAIN_LOGO)} />
+          </div>
+        )}
         <Choices
           key={kind}
           libraryId={libraryId}
@@ -735,6 +775,7 @@ export function ArtistHeaderChooser({
               setLogo(undefined)
               setPicture(undefined)
               setView(undefined)
+              setAdjust(undefined)
               onDone?.()
             }}
           >
@@ -747,12 +788,13 @@ export function ArtistHeaderChooser({
           onClick={() =>
             save.mutate(
               // (A picture's part is kept after the picture: a new picture starts with none.)
-              { logo, background: picture, view },
+              { logo: logo !== undefined ? logo : lockFirst, background: picture, view, adjust: logo === null ? undefined : adjust },
               {
                 onSuccess: () => {
                   setLogo(undefined)
                   setPicture(undefined)
                   setView(undefined)
+                  setAdjust(undefined)
                   onDone?.()
                 },
               },

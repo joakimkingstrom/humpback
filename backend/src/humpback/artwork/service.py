@@ -6,6 +6,7 @@ import datetime as dt
 import hashlib
 import re
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -142,6 +143,33 @@ async def cached_search(
         found = await sources.search_images(http, searxng_url, query, kind=kind)
     except SourceError as exc:
         raise ArtworkError(str(exc)) from exc
+    await _store(db, key, found)
+    return found
+
+
+async def cached_checked(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    searxng_url: str,
+    query: str,
+    kind: str,
+    label: str,
+    keep: Callable[[list[Candidate]], Awaitable[list[Candidate]]],
+) -> list[Candidate]:
+    """A search's results that `keep` lets through (slow: it may download each one), kept
+    like the search itself, under `label`. Kept only when some got through (a check that
+    failed for a moment isn't remembered)."""
+    key = f"{label}:{query.strip().lower()}"
+    cached = await db.get(ImageSearchCache, key)
+    if cached is not None and cached.created_at > dt.datetime.now(dt.UTC) - SEARCH_TTL:
+        return [Candidate(**c) for c in cached.results]
+    kept = await keep(await cached_search(db, http, searxng_url, query, kind=kind))
+    if kept:
+        await _store(db, key, kept)
+    return kept
+
+
+async def _store(db: AsyncSession, key: str, found: list[Candidate]) -> None:
     stmt = insert(ImageSearchCache).values(query=key, results=[c.__dict__ for c in found])
     stmt = stmt.on_conflict_do_update(
         index_elements=[ImageSearchCache.query],
@@ -149,7 +177,6 @@ async def cached_search(
     )
     await db.execute(stmt)
     await db.commit()
-    return found
 
 
 # --- loading a source ---------------------------------------------------------------------

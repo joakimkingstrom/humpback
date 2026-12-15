@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import re
 
+import numpy as np
 from PIL import Image, ImageChops, ImageEnhance, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 
@@ -53,6 +54,62 @@ class Transform(BaseModel):
         if value is not None:
             hex_rgb(value)
         return value
+
+
+class LogoAdjust(BaseModel):
+    """How an artist's header logo is adjusted (its see-through background kept). The app
+    shows the same in its preview (frontend/src/components/logoAdjust.ts): keep the two
+    alike."""
+
+    contrast: float = Field(default=1.0, ge=0.0, le=3.0)
+    invert: bool = False
+    greyscale: bool = False
+    white: bool = Field(default=False, description="Paint every visible pixel white.")
+    tint: str | None = Field(default=None, description="#RRGGBB blended over the logo.")
+
+    @field_validator("tint")
+    @classmethod
+    def _colour(cls, value: str | None) -> str | None:
+        if value is not None:
+            hex_rgb(value)
+        return value
+
+    def plain(self) -> bool:
+        """Nothing changed."""
+        return (
+            self.contrast == 1.0
+            and not (self.invert or self.greyscale or self.white)
+            and self.tint is None
+        )
+
+
+TINT_SHARE = 0.6  # how much of a tint shows (as the posters have it)
+
+
+def adjust_logo(data: bytes, adjust: LogoAdjust) -> bytes:
+    """A logo adjusted, as a PNG: all white, greyscale, inverted, its contrast, then
+    tinted, in that order. Its see-through parts stay as they are. ImageError when it isn't
+    a picture."""
+    img = open_image(data).convert("RGBA")
+    pixels = np.asarray(img, dtype=np.float64)
+    rgb, alpha = pixels[..., :3], pixels[..., 3]
+    luma = np.array([0.299, 0.587, 0.114])
+    if adjust.white:
+        rgb = np.full_like(rgb, 255.0)
+    if adjust.greyscale:
+        rgb = np.repeat((rgb @ luma)[..., None], 3, axis=2)
+    if adjust.invert:
+        rgb = 255.0 - rgb
+    if adjust.contrast != 1.0:
+        # (Round the visible part's mean grey: the see-through part's colour says nothing.)
+        seen = alpha > 0
+        mean = float((rgb @ luma)[seen].mean()) if seen.any() else 128.0
+        rgb = mean + adjust.contrast * (rgb - mean)
+    if adjust.tint:
+        tint = np.array(hex_rgb(adjust.tint), dtype=np.float64)
+        rgb = rgb * (1 - TINT_SHARE) + rgb * tint / 255.0 * TINT_SHARE
+    out = np.dstack([np.floor(np.clip(rgb, 0, 255) + 0.5), alpha]).astype(np.uint8)
+    return to_png(Image.fromarray(out, "RGBA"))
 
 
 def open_image(data: bytes) -> Image.Image:
