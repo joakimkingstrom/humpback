@@ -39,6 +39,7 @@ import { SpotifyAppCard } from '../components/SpotifyAppCard'
 import { TicketmasterKeyCard } from '../components/TicketmasterKeyCard'
 import { TidalCard } from '../components/TidalCard'
 import { Card, Columns, Notice, PageTitle, Spinner } from '../components/ui'
+import { useLidarrAdmin } from '../api/lidarr'
 import { UnsplashKeyCard } from '../components/UnsplashKeyCard'
 import {
   findSettings,
@@ -225,19 +226,37 @@ function Scrobbles() {
   )
 }
 
+/** Common → Services → Other: music news (folded), then Last.fm and Lidarr, each added when
+ * wanted, and beside them where this server is. */
 function OtherServices() {
   const { active } = useActiveLibrary()
+  const lidarr = useLidarrAdmin()
+  if (lidarr.isPending) return <Spinner />
   return (
     <Stack>
       <NewsAdminCard />
-      <Columns
-        left={<LastFmKeyCard />}
-        right={
-          <>
-            {active?.is_owner && <LidarrCard />}
-            <HomeAddressCard />
-          </>
-        }
+      <Sources
+        what="for scrobbling, popularity, and adding music"
+        below={<HomeAddressCard />}
+        sources={[
+          {
+            id: 'lastfm',
+            name: 'Last.fm API',
+            about: 'Everyone’s Last.fm imports and scrobbling, and how popular tracks are.',
+            card: <LastFmKeyCard />,
+          },
+          ...(active?.is_owner
+            ? [
+                {
+                  id: 'lidarr',
+                  name: 'Lidarr',
+                  about: 'Adding new artists and their albums, through Lidarr.',
+                  card: <LidarrCard />,
+                  configured: Boolean(lidarr.data?.configured),
+                },
+              ]
+            : []),
+        ]}
       />
     </Stack>
   )
