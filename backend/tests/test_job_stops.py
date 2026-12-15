@@ -85,8 +85,8 @@ async def test_stopping_and_cancelling_an_import(
         await insert_listens(db, [scrobble_row(user_id, None, "plex", newest)])
         await db.commit()
 
-    # Stopped after its first page: those plays are kept, and the one Plex has too is
-    # still counted once.
+    # Stopped after its first page: those plays are kept. Each page is compared with the
+    # other sources as it's stored, so the one Plex has too was never counted twice.
     await owner.post("/api/listens/lastfm", json={"username": "joakim"}, headers=CSRF)
     _asking(lastfm_import, ListenImport, monkeypatch, 2, "stop")
     [stopped] = await run_queued_imports()
