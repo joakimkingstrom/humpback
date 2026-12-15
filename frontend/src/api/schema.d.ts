@@ -5063,6 +5063,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Search
+         * @description Logos from the image search to choose from (`token` goes back to choose one): of the
+         *     artist, or what `q` asks for. Only ones with a see-through background: each is looked at,
+         *     so it takes a while the first time. The server's owner only.
+         */
+        get: operations["artist_logo_search_api_libraries__library_id__library_artists__item_key__fanart_logo_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Draft
+         * @description A logo the image search found, to look at in the header before saving it. Nothing is
+         *     kept. The server's owner only.
+         */
+        get: operations["artist_logo_draft_api_libraries__library_id__library_artists__item_key__fanart_logo_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/plain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Plain
+         * @description The logo the artist has now, before it was adjusted: what the adjustments are drawn
+         *     over in the editor. The server's owner only.
+         */
+        get: operations["artist_logo_plain_api_libraries__library_id__library_artists__item_key__fanart_logo_plain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Artist Logo Adjust
+         * @description Adjust the logo chosen for the artist: contrast, invert, greyscale, all white, or a
+         *     tint. Always from the logo as it was chosen; nothing changed undoes any adjusting. The
+         *     server's owner only.
+         */
+        put: operations["artist_logo_adjust_api_libraries__library_id__library_artists__item_key__fanart_logo_adjust_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/draft": {
         parameters: {
             query?: never;
@@ -5165,7 +5251,7 @@ export interface paths {
         /**
          * Choose Artist Fanart
          * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
-         *     most liked; or, for a header picture, one the image search found. The server's owner
+         *     most liked; or one the image search found; or (a logo) a text logo. The server's owner
          *     only.
          */
         put: operations["choose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__put"];
@@ -12043,8 +12129,8 @@ export interface components {
         };
         /**
          * ChoiceIn
-         * @description One of fanart.tv's (`id`), one the image search found (`token`, a header picture), or
-         *     a text logo made here (`text`, a logo).
+         * @description One of fanart.tv's (`id`), one the image search found (`token`), or a text logo made
+         *     here (`text`, a logo).
          */
         ChoiceIn: {
             /** Id */
@@ -12094,10 +12180,12 @@ export interface components {
             spot?: number | null;
             /**
              * Search
-             * @description A header picture can be looked for with the image search.
+             * @description It can be looked for with the image search.
              * @default false
              */
             search: boolean;
+            /** @description A logo: how the one the artist has now was adjusted (null: it wasn't). */
+            adjust?: components["schemas"]["LogoAdjust"] | null;
             /**
              * Pick
              * @description How it's picked where nobody chose: popular, random (of the most popular, kept until picked again) or shuffle (any of fanart.tv's, as often as set).
@@ -15770,6 +15858,40 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * LogoAdjust
+         * @description How an artist's header logo is adjusted (its see-through background kept). The app
+         *     shows the same in its preview (frontend/src/components/logoAdjust.ts): keep the two
+         *     alike.
+         */
+        LogoAdjust: {
+            /**
+             * Contrast
+             * @default 1
+             */
+            contrast: number;
+            /**
+             * Invert
+             * @default false
+             */
+            invert: boolean;
+            /**
+             * Greyscale
+             * @default false
+             */
+            greyscale: boolean;
+            /**
+             * White
+             * @description Paint every visible pixel white.
+             * @default false
+             */
+            white: boolean;
+            /**
+             * Tint
+             * @description #RRGGBB blended over the logo.
+             */
+            tint?: string | null;
         };
         /** LyricLineOut */
         LyricLineOut: {
@@ -33289,6 +33411,145 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CandidatesOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_search_api_libraries__library_id__library_artists__item_key__fanart_logo_search_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_draft_api_libraries__library_id__library_artists__item_key__fanart_logo_draft_get: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    artist_logo_plain_api_libraries__library_id__library_artists__item_key__fanart_logo_plain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_adjust_api_libraries__library_id__library_artists__item_key__fanart_logo_adjust_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoAdjust"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

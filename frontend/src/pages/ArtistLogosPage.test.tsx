@@ -57,7 +57,16 @@ function serve(owner = true, search = true, pick = 'popular') {
           note: null,
           pick,
           shown: '11',
+          search,
         })
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/search')
+        return json({
+          candidates: [
+            { token: 'tok-l', thumb: '/thumb/l', label: 'logos.example.org', likes: null, width: null, height: null, up_to: null },
+          ],
+          note: null,
+        })
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust') return json(null, 204)
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/pick-again') return json(null, 204)
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/text-logo') return new Response(new Blob(['png']), { status: 200 })
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
@@ -320,4 +329,40 @@ it('writes a text logo', async () => {
       },
     ]),
   )
+})
+
+it('searches the web for a logo, adjusts it, and saves both', async () => {
+  const calls = serve()
+  const search = await screen.findByRole('searchbox', { name: 'Search the web for logos' })
+  expect(search).toHaveValue('Portishead logo')
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  // (Only see-through ones come back: the server checks each.)
+  fireEvent.click(await screen.findByRole('button', { name: 'Found logo 1, from logos.example.org' }))
+  const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
+  expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/draft?token=tok-l')
+  // Adjusted like the artist logo tool does it (only what a see-through logo needs).
+  expect(screen.queryByText('Background')).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Invert' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls)).toEqual([
+    { call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { token: 'tok-l' } },
+    {
+      call: 'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust',
+      body: { contrast: 1, invert: true, greyscale: false, white: false, tint: null },
+    },
+  ])
+})
+
+it('locks the logo it has by itself when only adjusting it', async () => {
+  const calls = serve()
+  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'All white' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls).map((c) => c.call)).toEqual([
+    'PUT /api/libraries/1/library/artists/99/fanart/logo',
+    'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust',
+  ])
+  expect(changes(calls)[0].body).toEqual({ id: '11' })
 })

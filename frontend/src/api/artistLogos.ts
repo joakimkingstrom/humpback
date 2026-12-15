@@ -21,21 +21,27 @@ export function useHeaderChoices(libraryId: number, artist: number, kind: Header
   })
 }
 
-/** Pictures from the image search for a header: of the artist, or what `q` asks for. Only
- * ones wide enough, wide and big ones first. */
-export function useHeaderSearch(libraryId: number, artist: number, q: string, enabled: boolean) {
+/** Pictures from the image search for a header: of the artist, or what `q` asks for.
+ * Header pictures: only ones wide enough, wide and big ones first. Logos: only ones with a
+ * see-through background (each one looked at: slow the first time). */
+export function useHeaderSearch(libraryId: number, artist: number, kind: HeaderPicture, q: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...key(libraryId, artist, 'background'), 'search', q],
+    queryKey: [...key(libraryId, artist, kind), 'search', q],
     enabled,
     staleTime: 10 * 60_000,
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/search', {
-          params: { path: { library_id: libraryId, item_key: artist }, query: { q: q || undefined } },
-        }),
-      ),
+    queryFn: () => {
+      const params = { params: { path: { library_id: libraryId, item_key: artist }, query: { q: q || undefined } } }
+      return unwrap(
+        kind === 'logo'
+          ? api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/search', params)
+          : api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/search', params),
+      )
+    },
   })
 }
+
+/** How a header logo is adjusted (nothing changed: the logo as it was chosen). */
+export type LogoAdjust = Schemas['LogoAdjust']
 
 /** The pictures or logos chosen for an artist here, kept, newest first, and which it has now
  * (null: none chosen, it's picked by itself). The server's owner only. */
@@ -59,8 +65,8 @@ export type HeaderView = { spot: number | null; zoom: number; across: number }
 export type HeaderChoice =
   string | File | { token: string; thumb: string } | { version: number; view: HeaderView | null } | { text: Schemas['TextLogo'] } | null
 
-/** Everything chosen in the editor, kept in one go: the logo, the picture, then which part
- * of the picture shows. What's undefined stays as it is. */
+/** Everything chosen in the editor, kept in one go: the logo and how it's adjusted, the
+ * picture, then which part of the picture shows. What's undefined stays as it is. */
 export function useSaveHeader(libraryId: number, artist: number) {
   const qc = useQueryClient()
   const put = async (kind: HeaderPicture, picture: HeaderChoice) => {
@@ -94,8 +100,16 @@ export function useSaveHeader(libraryId: number, artist: number) {
       )
   }
   return useMutation({
-    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView }) => {
+    mutationFn: async (to: { logo?: HeaderChoice; background?: HeaderChoice; view?: HeaderView; adjust?: LogoAdjust }) => {
       if (to.logo !== undefined) await put('logo', to.logo)
+      // (After the logo: it's adjusted from how it was chosen.)
+      if (to.adjust !== undefined)
+        await unwrap(
+          api.PUT('/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/adjust', {
+            params: { path: { library_id: libraryId, item_key: artist } },
+            body: to.adjust,
+          }),
+        )
       if (to.background !== undefined) await put('background', to.background)
       if (to.view !== undefined)
         await unwrap(
