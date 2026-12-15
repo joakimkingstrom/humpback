@@ -17405,6 +17405,11 @@ export interface components {
             resolved_at: string | null;
             /** Read */
             read: boolean;
+            /**
+             * Offer
+             * @description A library a paired server offers you: its id in Shared with you, to add it from here (or ignore this: dismiss).
+             */
+            offer?: number | null;
         };
         /** NotificationsOut */
         NotificationsOut: {

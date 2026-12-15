@@ -18,7 +18,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton } from './looks'
+import { iconButton, navClass, navMenuItem, navMenuPanel } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -323,8 +323,6 @@ export function Layout() {
   }
 
   const nav = play ? PLAY_NAV : NAV
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
@@ -366,15 +364,16 @@ export function Layout() {
                 </NavLink>
               ),
             )}
+            {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
+            {play && <HeaderWhoseMusic />}
           </nav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
-            {play && <HeaderWhoseMusic />}
             <HeaderSearch />
             <ModeSwitch play={play} />
             <ThemeMenu />
-            {!play && <NotificationBell isAdmin={me.is_admin} />}
+            <NotificationBell isAdmin={me.is_admin} />
             {/* (The demo has no one to be, nor to sign out.) */}
             {import.meta.env.MODE !== 'demo' && (
               <>
@@ -572,22 +571,9 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       <div
         className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 ${shut ? 'invisible opacity-0' : `group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}`}
       >
-        <div
-          role="menu"
-          aria-label={group.label}
-          className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl"
-        >
+        <div role="menu" aria-label={group.label} className={navMenuPanel}>
           {group.items.map((x) => (
-            <NavLink
-              key={x.to}
-              to={x.to}
-              end={x.end}
-              role="menuitem"
-              onClick={close}
-              className={({ isActive }) =>
-                `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
-              }
-            >
+            <NavLink key={x.to} to={x.to} end={x.end} role="menuitem" onClick={close} className={({ isActive }) => navMenuItem(isActive)}>
               {x.label}
             </NavLink>
           ))}
