@@ -66,8 +66,10 @@ it('says whose by its icon, in the colours chosen, and can show the icon alone',
   // Icons only: no name beside it (it's in the tooltip). Everything: two people, in its colour.
   await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).not.toHaveTextContent('Everything'))
   const icon = () => screen.getByRole('button', { name: 'Whose music' }).querySelector('svg')!
-  expect(icon().querySelectorAll('circle')).toHaveLength(1)
-  expect(icon().querySelectorAll('path')).toHaveLength(2)
+  // Everything: two people, filled in, the one behind cut back around the one in front.
+  expect(icon().querySelector(':scope > g')).toHaveAttribute('fill', 'currentColor')
+  expect(icon().querySelectorAll(':scope > g circle')).toHaveLength(2)
+  expect(icon().querySelector('[mask]')).toHaveAttribute('mask', `url(#${icon().querySelector('mask')!.id})`)
   expect(icon()).toHaveStyle({ color: '#7cc4f0' })
   fireEvent.click(screen.getByRole('button', { name: 'Whose music' }))
   // Only mine: one person, outlined, never coloured; a friend's: one person, filled in, in its
