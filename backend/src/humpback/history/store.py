@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import Listen, ListenImport
+from humpback.history.duplicates import mark_duplicates
 from humpback.history.lastfm import Scrobble
 from humpback.sync.parse import normalise_artist, normalise_title
 
@@ -46,8 +47,11 @@ async def insert_listens(db: AsyncSession, rows: list[dict[str, Any]]) -> int:
 
 async def stopped_import(db: AsyncSession, job: ListenImport, cancel: bool) -> str:
     """Wind up an import asked to stop: cancelled, the plays it added are removed again (the
-    ones it found already there stay). What to tell the user. Caller commits."""
+    ones it found already there stay). Stopped, the plays it kept are checked against the other
+    sources, as a finished import's are, so each play still counts once. What to tell the user.
+    Caller commits."""
     if not cancel:
+        await mark_duplicates(db, job.user_id)
         return "Stopped. What it imported is kept; resuming carries on from there."
     result = await db.execute(
         delete(Listen).where(Listen.user_id == job.user_id, Listen.import_id == job.id)
