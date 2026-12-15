@@ -125,6 +125,8 @@ function useMine<A>(run: (arg: A) => Promise<Schemas['SharedLibrariesOut']>) {
     onSuccess: (now) => {
       qc.setQueryData(mineKey, now)
       void qc.invalidateQueries({ queryKey: ['servers'] })
+      // (An offer taken: its notification goes.)
+      void qc.invalidateQueries({ queryKey: ['notifications'] })
     },
   })
 }

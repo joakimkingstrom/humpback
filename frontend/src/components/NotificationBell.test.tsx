@@ -18,6 +18,7 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries') return json([])
       if (input.method === 'POST') {
         posted.push(`${url.pathname} ${await input.text()}`)
+        if (url.pathname.startsWith('/api/shared-libraries/')) return json({ libraries: [], most: 10 })
         return json(null, 204)
       }
       return json({
@@ -70,6 +71,19 @@ beforeEach(() => {
             resolved_at: null,
             read: true,
           },
+          {
+            id: 5,
+            level: 'info',
+            title: 'Away shares a library with you',
+            detail: 'Add it to have its music alongside yours.',
+            link: '/settings/you/profile',
+            instance: false,
+            first_at: now,
+            updated_at: now,
+            resolved_at: null,
+            read: true,
+            offer: 7,
+          },
         ],
         unread: 1,
       })
@@ -108,5 +122,23 @@ describe('The bell', () => {
     await vi.waitFor(() => expect(posted).toEqual(expect.arrayContaining(['/api/notifications/2/hide ', '/api/notifications/1/dismiss '])))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText('Koito rejected the token.')).not.toBeInTheDocument()
+  })
+
+  it('offers a library shared with you: Add takes it, Ignore puts the notification away', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <NotificationBell isAdmin={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications: 1 new' }))
+    expect(screen.getByText('Away shares a library with you')).toBeInTheDocument()
+    // (Ignore in place of the cross.)
+    expect(screen.queryByRole('button', { name: 'Dismiss: Away shares a library with you' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await vi.waitFor(() => expect(posted).toContain('/api/shared-libraries/7/accept '))
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore' }))
+    await vi.waitFor(() => expect(posted).toContain('/api/notifications/5/dismiss '))
   })
 })

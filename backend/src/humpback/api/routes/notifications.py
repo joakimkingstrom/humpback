@@ -12,6 +12,7 @@ from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
 from humpback.api.schemas import NotificationOut, NotificationsOut, NotificationsReadIn
 from humpback.db.models import Notification, NotificationState, User
+from humpback.notifications import SHARED_OFFER
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -64,6 +65,7 @@ async def list_notifications(db: DbDep, user: UserDep) -> NotificationsOut:
             updated_at=n.updated_at,
             resolved_at=n.resolved_at,
             read=bool(s and s.read_at),
+            offer=int(n.key.removeprefix(SHARED_OFFER)) if n.key.startswith(SHARED_OFFER) else None,
         )
         for n, s in found
     ]
