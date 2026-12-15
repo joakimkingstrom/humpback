@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { fadeIn, fadeOut, fadePlan, gapless, quietSpan, skipFade } from './fades'
+import { fadeIn, fadeOut, fadePlan, gapless, handoverAfter, quietSpan, rampAt, skipFade } from './fades'
 
 const song = (over: Partial<QueueItem>): QueueItem =>
   ({ item_id: 1, item_key: 1, title: 'x', album_item_key: 200, start_ramp: [], end_ramp: [], ...over }) as QueueItem
@@ -60,7 +60,9 @@ it('overlaps a quiet ending with a quiet intro, within the length set', () => {
 it('crossfades plainly without ramps, and not at all when off or on an album', () => {
   const a = song({ album_item_key: 1 })
   const b = song({ album_item_key: 2 })
-  expect(fadePlan(a, b, on)).toEqual({ start: 15, out: 15, in: 15 })
+  // (Short: a long one plays the two over each other, loud parts and all.)
+  expect(fadePlan(a, b, on)).toEqual({ start: 3, out: 3, in: 3 })
+  expect(fadePlan(a, b, { ...on, seconds: 2 })).toEqual({ start: 2, out: 2, in: 2 })
   expect(fadePlan(a, b, { ...on, on: false })).toBeNull()
   expect(gapless(a, song({ album_item_key: 1 }))).toBe(true)
   expect(fadePlan(a, song({ album_item_key: 1 }), on)).toBeNull()
@@ -107,4 +109,39 @@ it('fades a skip: the next song comes in as a sweet fade brings it in; the curve
   expect(fadeOut(0)).toBe(1)
   expect(fadeIn(1)).toBe(1)
   expect(fadeOut(0.5) ** 2 + fadeIn(0.5) ** 2).toBeCloseTo(1)
+})
+
+it('reads a ramp between its points, and the song’s own level past them', () => {
+  const ramp = [
+    [-40, 0.25],
+    [-20, 0.75],
+    [-2, 1.25],
+  ]
+  expect(rampAt(ramp, 0.5)).toBeCloseTo(-30)
+  expect(rampAt(ramp, 0)).toBe(-40)
+  expect(rampAt(ramp, 5)).toBe(0)
+  expect(rampAt([], 1)).toBe(0)
+})
+
+it('shows the incoming song once it’s the louder of the two', () => {
+  // Even fades, nothing known of the songs: where the two curves cross (out × in / (out + in)).
+  expect(handoverAfter({ start: 4, out: 4, in: 4 }, song({}), song({}))).toBeCloseTo(2, 1)
+  expect(handoverAfter({ start: 6, out: 6, in: 3 }, song({}), song({}))).toBeCloseTo(2, 1)
+  // An intro that starts very quietly (-30 dB for its first two seconds): later.
+  const quietIntro = song({
+    start_ramp: [
+      [-30, 0],
+      [-30, 2],
+      [0, 2.5],
+    ],
+  })
+  expect(handoverAfter({ start: 4, out: 4, in: 4 }, song({}), quietIntro)).toBeGreaterThan(2)
+  // Never after the outgoing one has faded out.
+  const silent = song({
+    start_ramp: [
+      [-90, 0],
+      [-90, 30],
+    ],
+  })
+  expect(handoverAfter({ start: 4, out: 4, in: 4 }, song({}), silent)).toBe(4)
 })

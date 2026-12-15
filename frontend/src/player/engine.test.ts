@@ -330,20 +330,80 @@ it('fades a song into the next near its end, and lets the old one go once faded'
     first.currentTime = 199
     first.dispatchEvent(new Event('timeupdate')) // (loads the next song, and it's time to fade)
     await flush()
-    expect(playingSrc(e)).toBe(301)
+    // (Each song's ramps are asked for, the next's as it's loaded ahead: for its fade.)
+    expect(requests.filter((r) => r.path.endsWith('/levels')).map((r) => r.path.split('/').at(-2))).toEqual(['300', '301'])
+    // The next comes in, but the song fading out is shown until the next is the louder: with
+    // two even fades of 2 seconds (no ramps known), a second in.
+    const second = elements().find((x) => x !== first)!
+    expect(second.paused).toBe(false)
+    expect(playingSrc(e)).toBe(300)
     expect(first.paused).toBe(false) // still playing, fading out
-    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(700)
+    first.dispatchEvent(new Event('timeupdate'))
+    expect(playingSrc(e)).toBe(300)
+    vi.advanceTimersByTime(400)
+    first.dispatchEvent(new Event('timeupdate'))
+    expect(playingSrc(e)).toBe(301)
     expect(first.volume).toBeLessThan(0.8)
     expect(first.volume).toBeGreaterThan(0)
-    vi.advanceTimersByTime(1200)
+    vi.advanceTimersByTime(1100)
     expect(first.paused).toBe(true) // faded out, let go
     expect(first.getAttribute('src')).toBeNull()
-    const second = elements().find((x) => x !== first)!
     expect(second.volume).toBeCloseTo(0.8)
   } finally {
     vi.useRealTimers()
     delete (HTMLMediaElement.prototype as { duration?: number }).duration
   }
+})
+
+it('shows the song fading in at once when Next is pressed during the fade, without starting it again', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue(songs([300, 301, 302]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 2, onSkip: false })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301, 302] })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    first.currentTime = 199
+    first.dispatchEvent(new Event('timeupdate'))
+    await flush()
+    const second = elements().find((x) => x !== first)!
+    second.currentTime = 0.4
+    expect(playingSrc(e)).toBe(300)
+    e.next()
+    await flush()
+    expect(playingSrc(e)).toBe(301)
+    expect(second.paused).toBe(false)
+    expect(second.currentTime).toBe(0.4) // (not from the start again)
+  } finally {
+    vi.useRealTimers()
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
+it('lets a song moved to near its end play out, rather than fading into the next at once', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 2, onSkip: true })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
+  await flush()
+  const first = elements()[0]
+  first.dispatchEvent(new Event('durationchange'))
+  expect(e.getPlayerState().duration).toBe(200)
+  e.seek(199)
+  first.currentTime = 199
+  first.dispatchEvent(new Event('timeupdate'))
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  expect(elements().filter((x) => !x.paused)).toEqual([first]) // (nothing fading in)
+  // It ends: the next plays.
+  first.dispatchEvent(new Event('ended'))
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  delete (HTMLMediaElement.prototype as { duration?: number }).duration
 })
 
 it('crossfades briefly when you skip', async () => {

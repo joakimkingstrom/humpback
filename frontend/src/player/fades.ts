@@ -1,12 +1,13 @@
 import type { QueueItem } from '../api/player'
 
 /**
- * Fades between songs (phase 4). Sweet fades use the loudness ramps Plex has for each song (as
- * Plexamp asks for them): how its intro rises and its ending falls, in dB against the song's
- * own loudness, at seconds from its start (or back from its end). The fade overlaps the
- * outgoing song's quiet ending with the incoming song's quiet intro, so the music hardly dips
- * and nothing loud is cut off; at most the length set. Without ramps it's a plain crossfade of
- * that length. Songs that follow each other on an album are left gapless (no fade).
+ * Fades between songs (phase 4). Sweet fades use each song's loudness ramps: how its intro
+ * rises and its ending falls, in dB against the song's own loudness, at seconds from its start
+ * (or back from its end). Humpback measures them from the file (with the levels: see
+ * humpback.levels); Plex gave its own. The fade overlaps the outgoing song's quiet ending with
+ * the incoming song's quiet intro, so the music hardly dips and nothing loud is cut off; at most
+ * the length set. Without ramps it's a short plain crossfade (PLAIN_S). Songs that follow each
+ * other on an album are left gapless (no fade).
  * Skipping fades too: the old song out over the skip fade's length, and the next one in as a
  * sweet fade brings it in.
  */
@@ -26,6 +27,7 @@ export type FadeOptions = {
 /** How Next was pressed. */
 export type Press = 'click' | 'hold'
 export type FadePlan = { start: number; out: number; in: number }
+type Ramped = Pick<QueueItem, 'start_ramp' | 'end_ramp'>
 
 type Ramp = number[][]
 
@@ -35,6 +37,9 @@ type Ramp = number[][]
 export const QUIET_DB = -12
 /** A skip's fade: the old song out over this long, unless set. */
 const SKIP_OUT_S = 3
+/** A fade between songs whose ramps aren't known: a short plain crossfade (a long one plays the
+ * two over each other, loud parts and all). */
+export const PLAIN_S = 3
 
 /** How long (seconds, from its edge) a ramp stays quiet: the intro before it rises past
  * `quiet` (dB), or the ending after it last falls below it (counted back from the end). Points
@@ -67,7 +72,10 @@ export function fadePlan(from: QueueItem, to: QueueItem, opts: FadeOptions): Fad
   if (!opts.on || gapless(from, to)) return null
   const most = Math.max(1, opts.seconds)
   const tail = quietSpan(from.end_ramp, opts.quietEnd)
-  if (tail === null) return { start: most, out: most, in: most } // a plain crossfade
+  if (tail === null) {
+    const plain = Math.min(most, PLAIN_S) // (a plain crossfade)
+    return { start: plain, out: plain, in: plain }
+  }
   const intro = quietSpan(to.start_ramp, opts.quietStart) ?? 0
   const overlap = Math.min(most, Math.max(1, tail + intro))
   return { start: overlap, out: overlap, in: Math.min(overlap, Math.max(0.5, overlap - intro)) }
@@ -82,6 +90,33 @@ export function skipFade(opts: FadeOptions, press: Press = 'click', to?: QueueIt
   const out = Math.max(1, Math.min(10, opts.skipSeconds ?? SKIP_OUT_S))
   const intro = quietSpan(to?.start_ramp, opts.quietStart) ?? 0
   return { out, in: Math.min(out, Math.max(0.5, out - intro)) }
+}
+
+/** A ramp's level (dB) at `s` seconds from its edge: straight lines between its points, the
+ * song's own level (0) past them or without one. */
+export function rampAt(ramp: Ramp | null | undefined, s: number): number {
+  const points = (ramp ?? []).filter((p) => p.length >= 2).sort((a, b) => a[1] - b[1])
+  if (!points.length || s > points[points.length - 1][1]) return 0
+  if (s <= points[0][1]) return points[0][0]
+  for (let k = 1; k < points.length; k++) {
+    const [a, b] = [points[k - 1], points[k]]
+    if (s <= b[1]) return a[0] + ((s - a[1]) / (b[1] - a[1] || 1)) * (b[0] - a[0])
+  }
+  return 0
+}
+
+const db = (gain: number) => (gain > 0 ? 20 * Math.log10(gain) : -Infinity)
+
+/** How long into a fade the incoming song is the louder of the two (seconds), so what's shown
+ * changes then: by the two fades' levels, and the songs' own at that point (their ramps,
+ * when known). At the latest when the outgoing one has faded out. */
+export function handoverAfter(plan: FadePlan, from: Ramped, to: Ramped): number {
+  for (let t = 0; t < plan.out; t += 0.05) {
+    const outgoing = db(fadeOut(t / plan.out)) + rampAt(from.end_ramp, plan.start - t)
+    const incoming = db(fadeIn(plan.in > 0 ? t / plan.in : 1)) + rampAt(to.start_ramp, t)
+    if (incoming >= outgoing) return Math.round(t * 100) / 100
+  }
+  return plan.out
 }
 
 /** Equal-power curves (the sum sounds even): a fade's level at progress p (0 to 1). */
