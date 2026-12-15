@@ -54,7 +54,7 @@ import {
   type Section,
 } from '../settingsSearch'
 import { AboutPage } from './AboutPage'
-import { AchievementsCard, ServersCard, UsersCard } from './AdminPage'
+import { AchievementsCard, UsersCard } from './AdminPage'
 import { HistoryExportCard, LibraryExportCard } from './ExportPage'
 import { GameSettingsPage } from './GameSettingsPage'
 import { JobsPage } from './JobsPage'
@@ -154,15 +154,7 @@ function Users() {
         <UsersCard selfId={me.id} />
         <InvitesCard />
       </div>
-      <Columns
-        left={<MusicPermissionsCard />}
-        right={
-          <>
-            <AchievementsCard />
-            <ServersCard />
-          </>
-        }
-      />
+      <Columns left={<MusicPermissionsCard />} right={<AchievementsCard />} />
     </Stack>
   )
 }
