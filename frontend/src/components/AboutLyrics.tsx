@@ -256,9 +256,9 @@ function ArtistHead({
             onError={() => setSrc(src === background ? null : background)}
             className="size-full object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
           />
-          {/* (Where the picture's whole, above where it fades away.) */}
+          {/* (At the picture's foot, where it fades: the shadow keeps it clear there.) */}
           {logo && (
-            <button type="button" aria-label={a.title} {...open} className="absolute bottom-[42%] left-5 h-[34%] w-[70%]">
+            <button type="button" aria-label={a.title} {...open} className="absolute bottom-2 left-5 h-[24%] w-[55%]">
               <img
                 src={`${fanart}/logo${stamp}`}
                 alt=""
