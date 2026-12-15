@@ -300,6 +300,9 @@ it('writes a text logo', async () => {
   // (The editor opens with Custom, and shows the artist's name at once.)
   expect(screen.queryByLabelText('Text')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  // Each font is shown with the artist's name in it.
+  const raleway = (await screen.findByRole('button', { name: 'Raleway' })).querySelector('img')!
+  expect(raleway.getAttribute('src')).toBe('/api/artwork/fonts/preview.png?family=Raleway&text=Portishead')
   // The artist's name, previewed in a font this server offers, then saved.
   fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
   await waitFor(() => expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }))

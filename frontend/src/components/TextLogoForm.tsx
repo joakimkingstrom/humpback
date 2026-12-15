@@ -191,7 +191,7 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
         <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
           Font
         </span>
-        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" />
+        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" sample={title} />
       </div>
     </div>
   )
