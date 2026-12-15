@@ -320,6 +320,22 @@ async def test_the_dials_are_drawn_along_each_track(
         assert await sonic_dials.draw(db, data_dir, path, library_id) == {"energy": 0}
     assert (await owner.get(f"{url}/tracks/300")).json()["curves"] == {}
 
+    # No answers to teach it with, but going by the network's direction (CLAP's numbers too,
+    # as `place` has just said): drawn by that.
+    good.clap = None
+    good.answers = good.decided = 0
+    good.guess, good.guess_from, good.best = True, "network", "network"
+    good.weights = np.array([1.0, 0, 0, 0])
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text("UPDATE sonic_imports SET dials = jsonb_set(dials, '{energy,set}', '\"network\"')")
+        )
+        await db.commit()
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {"energy": 5}
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {}  # (nothing new)
+    curves = (await owner.get(f"{url}/tracks/300")).json()["curves"]
+    assert curves["energy"][0] == "0" and curves["energy"][2] == "9"
+
 
 def test_places_by_rank() -> None:
     assert list(sonic_dials._places(np.array([5.0, -3.0, 5.0, 0.0, 9.0]))) == [
