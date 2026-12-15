@@ -123,7 +123,8 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
   expect(screen.queryByRole('separator', { name: "The sidebar's width" })).toBeNull()
   await waitFor(() => expect(within(radios).queryByText('Library Radio')).toBeNull())
-  expect(within(radios).getByRole('button', { name: 'Library Radio' })).toBeTruthy()
+  // (Narrowed, a click on your station plays it, rather than opening its page.)
+  expect(within(radios).getByRole('button', { name: 'Library Radio' }).dataset.click).toBe('play')
 
   fireEvent.click(screen.getByRole('button', { name: 'Widen the sidebar' }))
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
