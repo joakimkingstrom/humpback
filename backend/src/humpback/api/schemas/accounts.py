@@ -297,6 +297,11 @@ class NotificationOut(BaseModel):
     updated_at: dt.datetime
     resolved_at: dt.datetime | None = Field(description="Fixed (it went away by itself).")
     read: bool
+    offer: int | None = Field(
+        default=None,
+        description="A library a paired server offers you: its id in Shared with you, to add "
+        "it from here (or ignore this: dismiss).",
+    )
 
 
 class NotificationsOut(BaseModel):

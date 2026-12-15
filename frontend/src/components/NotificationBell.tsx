@@ -10,7 +10,9 @@ import { GetStartedBellItem, ImportBellItem } from './BellWindows'
 import { useGetStartedWaiting } from '../getStarted'
 import { useImportWizard } from '../importWizard'
 import { POPOVER_PANEL, POPOVER_ROOT } from './headerPopover'
-import { Spinner } from './ui'
+import { Button, Spinner } from './ui'
+import { useAcceptShared } from '../api/federation'
+import { errorMessage } from '../api/client'
 
 /** The bell in the header: a count of unread problems, and the list under it (with the
  * artwork job and lyrics lookup running on the server, and how far they've got, and the
@@ -18,6 +20,8 @@ import { Spinner } from './ui'
 export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const notifications = useNotifications()
   const { read, dismiss, hide } = useNotificationActions()
+  // A library offered: added from here, or ignored (it's still in Profile → Shared with you).
+  const accept = useAcceptShared()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const panel = useId()
@@ -122,10 +126,31 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                         {fixed && <span className="ml-1 font-normal text-ok">· fixed</span>}
                       </p>
                       {n.detail && <p className="text-xs text-muted">{n.detail}</p>}
+                      {n.offer != null && (
+                        <div className="mt-2 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="xs"
+                              variant="primary"
+                              round
+                              busy={accept.isPending && accept.variables === n.offer}
+                              onClick={() => accept.mutate(n.offer!)}
+                            >
+                              Add
+                            </Button>
+                            <Button size="xs" variant="ghost" round onClick={() => dismiss.mutate(n.id)}>
+                              Ignore
+                            </Button>
+                          </div>
+                          {accept.error && accept.variables === n.offer && (
+                            <p className="text-xs text-danger">{errorMessage(accept.error)}</p>
+                          )}
+                        </div>
+                      )}
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
                         <span>{formatRelative(fixed ? n.resolved_at! : n.updated_at)}</span>
                         {n.instance && <span>For admins</span>}
-                        {!fixed && n.link && (
+                        {!fixed && n.link && n.offer == null && (
                           <Link to={n.link} onClick={() => setOpen(false)} className="text-accent hover:underline">
                             {n.level === 'info' ? 'Show' : 'Fix'}
                           </Link>
@@ -137,14 +162,17 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                         )}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => dismiss.mutate(n.id)}
-                      aria-label={`Dismiss: ${n.title}`}
-                      className="self-start rounded px-1 text-muted hover:bg-surface-2 hover:text-text"
-                    >
-                      ×
-                    </button>
+                    {/* (An offer has Ignore instead.) */}
+                    {n.offer == null && (
+                      <button
+                        type="button"
+                        onClick={() => dismiss.mutate(n.id)}
+                        aria-label={`Dismiss: ${n.title}`}
+                        className="self-start rounded px-1 text-muted hover:bg-surface-2 hover:text-text"
+                      >
+                        ×
+                      </button>
+                    )}
                   </li>
                 )
               })}

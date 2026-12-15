@@ -37,7 +37,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_library
+from humpback import notifications, own_library
 from humpback.db.models import (
     Album,
     Artist,
@@ -255,6 +255,8 @@ async def offers(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Pe
     await db.flush()
     if ended:
         await settle(db)
+    else:
+        await notifications.tell_of_offers(db, utcnow())
     return len(users)
 
 
@@ -453,6 +455,9 @@ async def settle(db: AsyncSession) -> None:
     those who've accepted them, taken from those who no longer have them, the section in
     each person's libraries or out of them, and items no paired server has any more removed.
     The caller commits."""
+    # (The offers' notifications too: one for each new offer, put away once it's taken, and
+    # gone with the offer.)
+    await notifications.tell_of_offers(db, utcnow())
     own = await own_library.find(db)
     if own is None:
         return
