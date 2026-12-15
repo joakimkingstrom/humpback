@@ -753,7 +753,8 @@ export function ArtistHeaderChooser({
     )
   }
   const these = (kind === 'logo' ? logos : background).data
-  const adjusting = kind === 'logo' && Boolean(logoSrc)
+  // (The adjustments show only with a logo from the web or an upload.)
+  const adjusting = kind === 'logo' && (source === 'search' || source === 'upload') && Boolean(logoSrc)
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}

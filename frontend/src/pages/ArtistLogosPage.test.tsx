@@ -308,8 +308,16 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
   expect(await screen.findByRole('button', { name: 'Logo 12, 1 like' })).toBeInTheDocument()
   expect(screen.queryByRole('searchbox')).toBeNull()
   expect(screen.queryByLabelText('Upload a logo')).toBeNull()
+  // The logo's adjustments only with the web's and uploads.
+  expect(screen.queryByRole('checkbox', { name: 'Invert' })).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(screen.getByRole('searchbox', { name: 'Search the web for logos' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  for (const tab of ['Custom', 'Previous', 'fanart.tv']) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    expect(screen.queryByRole('checkbox', { name: 'Invert' })).toBeNull()
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(screen.queryByRole('button', { name: 'Logo 12, 1 like' })).toBeNull()
   // The header picture: nothing to create, and its own tab kept apart from the logo's.
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
@@ -386,6 +394,7 @@ it('searches the web for a logo, adjusts it, and saves both', async () => {
 it('locks the logo it has by itself when only adjusting it', async () => {
   const calls = serve()
   expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'All white' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await saved()
