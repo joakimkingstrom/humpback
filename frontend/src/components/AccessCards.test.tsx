@@ -96,6 +96,7 @@ it('sets up the sign-in provider, keeping the secret unless a new one is entered
     client_id: null as string | null,
     has_secret: false,
     name: null as string | null,
+    auto: false,
     from_env: false,
     redirect_uri: 'https://music.example.com/api/auth/oidc/callback',
   }
@@ -106,7 +107,7 @@ it('sets up the sign-in provider, keeping the secret unless a new one is entered
       if (input.method === 'PUT') {
         const body = await input.json()
         bodies.push(body)
-        state = { ...state, issuer: body.issuer, client_id: body.client_id, name: body.name, has_secret: true }
+        state = { ...state, issuer: body.issuer, client_id: body.client_id, name: body.name, auto: body.auto, has_secret: true }
       }
       return json(state)
     }),
@@ -117,18 +118,27 @@ it('sets up the sign-in provider, keeping the secret unless a new one is entered
   fireEvent.change(screen.getByLabelText('Issuer'), { target: { value: 'https://auth.example.com/application/o/humpback/' } })
   fireEvent.change(screen.getByLabelText('Client ID'), { target: { value: 'humpback' } })
   fireEvent.change(screen.getByLabelText('Client secret'), { target: { value: 's3cret' } })
+  // Straight to the provider from the sign-in page.
+  fireEvent.click(screen.getByRole('switch', { name: 'Send people straight to Authentik' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() =>
     expect(bodies).toEqual([
-      { issuer: 'https://auth.example.com/application/o/humpback/', client_id: 'humpback', client_secret: 's3cret', name: 'Authentik' },
+      {
+        issuer: 'https://auth.example.com/application/o/humpback/',
+        client_id: 'humpback',
+        client_secret: 's3cret',
+        name: 'Authentik',
+        auto: true,
+      },
     ]),
   )
   expect(await screen.findByText(/Set up with/)).toBeInTheDocument()
+  expect(screen.getByText(/The sign-in page sends people straight to it/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Issuer')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByPlaceholderText('Kept: leave empty to keep it')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
-  await waitFor(() => expect(bodies.at(-1)).toEqual({ issuer: null }))
+  await waitFor(() => expect(bodies.at(-1)).toEqual({ issuer: null, auto: false }))
 })
 
 it('has Cloudflare Access, and a provider only once one is added', async () => {

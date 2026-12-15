@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
 import {
+  goToOidc,
   oidcStart,
   passkeyProblem,
   passkeysWork,
@@ -144,7 +145,7 @@ function OidcSignIn({ target }: { target: string }) {
 }
 
 export function LoginPage() {
-  const { data: me } = useMe()
+  const { data: me, isPending: meLoading } = useMe()
   const navigate = useNavigate()
   const location = useLocation()
   const target = safeRedirect(location.state)
@@ -154,8 +155,34 @@ export function LoginPage() {
   const unclaimed = setup.data?.claimed === false
   const [code, setCode] = useState('')
   const codeId = useId()
+  // Set up to send people straight to the provider: off there at once. Not with ?local (the
+  // other ways in, for when it's down; signing out comes here), nor back from it with
+  // something to say (?oidc=), so it can't go round in circles.
+  const oidc = useOidcState()
+  const [params] = useSearchParams()
+  const local = params.has('local') || params.has('oidc')
+  const straight = !local && !meLoading && !me && !unclaimed && Boolean(oidc.data?.set_up && oidc.data.auto)
+  useEffect(() => {
+    if (straight) goToOidc(target)
+  }, [straight, target])
 
   if (me) return <Navigate to={target} replace />
+  // (Until the first answer only: the button below asks again as it appears.)
+  if (straight || (!local && !oidc.isFetched))
+    return (
+      <LoginShell>
+        <div className="space-y-4">
+          <p className="flex items-center justify-center gap-3 text-sm text-muted">
+            <Spinner small /> {straight ? `Signing in with ${oidc.data?.name}…` : 'Loading…'}
+          </p>
+          {straight && (
+            <Link to="/login?local" replace state={location.state} className="block text-sm text-accent hover:underline">
+              Sign in another way
+            </Link>
+          )}
+        </div>
+      </LoginShell>
+    )
 
   return (
     <LoginShell>

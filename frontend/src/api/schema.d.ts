@@ -17403,6 +17403,11 @@ export interface components {
             client_secret?: string | null;
             /** Name */
             name?: string | null;
+            /**
+             * Auto
+             * @default false
+             */
+            auto: boolean;
         };
         /** OidcSettingsOut */
         OidcSettingsOut: {
@@ -17424,6 +17429,11 @@ export interface components {
              */
             name: string | null;
             /**
+             * Auto
+             * @description The sign-in page sends people straight to the provider.
+             */
+            auto: boolean;
+            /**
              * From Env
              * @description Set in .env, not in the app.
              */
@@ -17443,6 +17453,12 @@ export interface components {
             set_up: boolean;
             /** Name */
             name?: string | null;
+            /**
+             * Auto
+             * @description Send people straight to the provider (unless ?local).
+             * @default false
+             */
+            auto: boolean;
         };
         /** OnThisDayOut */
         OnThisDayOut: {

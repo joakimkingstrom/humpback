@@ -30,6 +30,9 @@ class OidcStateOut(BaseModel):
 
     set_up: bool
     name: str | None = None
+    auto: bool = Field(
+        default=False, description="Send people straight to the provider (unless ?local)."
+    )
 
 
 class OidcSettingsOut(BaseModel):
@@ -37,6 +40,7 @@ class OidcSettingsOut(BaseModel):
     client_id: str | None
     has_secret: bool = Field(description="A client secret is kept (never shown).")
     name: str | None = Field(description="The name on the button.")
+    auto: bool = Field(description="The sign-in page sends people straight to the provider.")
     from_env: bool = Field(description="Set in .env, not in the app.")
     redirect_uri: str = Field(description="The address to give the provider for Humpback.")
 
@@ -48,12 +52,15 @@ class OidcSettingsIn(BaseModel):
         default=None, max_length=1000, description="Left out: the one kept stays."
     )
     name: str | None = Field(default=None, max_length=60)
+    auto: bool = False
 
 
 @router.get("", response_model=OidcStateOut)
 async def oidc_state(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> OidcStateOut:
     found = await oidc.config(db, settings, cipher)
-    return OidcStateOut(set_up=found is not None, name=found.name if found else None)
+    if found is None:
+        return OidcStateOut(set_up=False)
+    return OidcStateOut(set_up=True, name=found.name, auto=found.auto)
 
 
 def _back(settings: Settings, where: str, **query: str) -> RedirectResponse:
@@ -188,6 +195,7 @@ async def _settings_out(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> 
         client_id=found.client_id if found else kept.get("client_id"),
         has_secret=bool(found) or bool(kept.get("client_secret_enc")),
         name=found.name if found else kept.get("name"),
+        auto=found.auto if found else bool(kept.get("auto")),
         from_env=found is not None and not kept.get("issuer"),
         redirect_uri=oidc.redirect_uri(settings),
     )
@@ -222,7 +230,7 @@ async def set_oidc_settings(
     try:
         await oidc.set_config(
             db, cipher, issuer=body.issuer, client_id=body.client_id,
-            client_secret=body.client_secret, name=body.name,
+            client_secret=body.client_secret, name=body.name, auto=body.auto,
         )  # fmt: skip
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc

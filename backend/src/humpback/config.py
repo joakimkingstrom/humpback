@@ -174,6 +174,8 @@ class Settings(BaseSettings):
     oidc_client_id: str | None = None
     oidc_client_secret: SecretStr | None = None
     oidc_name: str | None = None
+    # Send people straight to the provider from the sign-in page (/login?local stays).
+    oidc_auto: bool = False
 
     tailscale_config_dir: Path = Path("/tailscale-config")
     tailscale_proxy: str = "http://frontend:8080"

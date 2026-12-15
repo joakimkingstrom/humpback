@@ -382,7 +382,7 @@ export function Layout() {
                   aria-label="Sign out"
                   title="Sign out"
                   className={iconButton}
-                  onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
+                  onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })}
                 >
                   <svg
                     viewBox="0 0 24 24"
