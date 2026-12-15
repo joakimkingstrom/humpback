@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { usePlayerSettings, useSetPreferences, useShowShared } from '../api/hooks'
 import { useActiveLibrary } from '../api/library'
 import { useSharedLibraries } from '../api/federation'
@@ -22,21 +22,43 @@ function whoseColour(value: string, colours: Record<string, string> | undefined)
   return colours?.[value] ?? (value === 'all' ? undefined : 'var(--color-accent)')
 }
 
-/** Two people for everything, one for your own music or a friend's. */
+/** Two people for everything and one for a friend's, both filled in; one outlined for your
+ * own music. */
 export function WhoseIcon({ value, colour }: { value: string; colour?: string }) {
+  const kind = kindOf(value)
+  // (The person behind is cut back around the one in front, so the two stay apart.)
+  const gap = `whose-gap-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   return (
     <svg viewBox="0 0 16 16" className="size-4 shrink-0" style={colour ? { color: colour } : undefined} aria-hidden>
-      <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
-        {kindOf(value) === 'all' ? (
+      {kind === 'all' && (
+        <mask id={gap}>
+          <rect width="16" height="16" fill="white" />
+          <g fill="black" stroke="black" strokeWidth={3.5} strokeLinejoin="round">
+            <circle cx="6" cy="5.5" r="2.2" />
+            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4Z" />
+          </g>
+        </mask>
+      )}
+      <g
+        fill={kind === 'mine' ? 'none' : 'currentColor'}
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {kind === 'all' ? (
           <>
             <circle cx="6" cy="5.5" r="2.2" />
-            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" />
-            <path d="M10.6 3.6a2.1 2.1 0 1 1 .4 4M11.6 9.8c1.3.3 2.2 1.5 2.4 3.2" />
+            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4Z" />
+            <g mask={`url(#${gap})`}>
+              <circle cx="10.8" cy="5" r="2" />
+              <path d="M8 12.6c.4-2 1.9-3.1 3.6-3.1s2.9 1.1 3.2 3.1Z" />
+            </g>
           </>
         ) : (
           <>
             <circle cx="8" cy="5.5" r="2.4" />
-            <path d="M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7" />
+            <path d={`M3.5 13.2c.5-2.4 2.3-3.7 4.5-3.7s4 1.3 4.5 3.7${kind === 'mine' ? '' : 'Z'}`} />
           </>
         )}
       </g>
@@ -56,8 +78,8 @@ function useWhose(server: Schemas['LibraryOut']) {
   const asked = show.variables
   const value = show.isPending && asked ? (!asked.shown ? 'mine' : asked.friend != null ? `friend-${asked.friend}` : 'all') : current
   const options: Choice[] = [
-    { value: 'all', label: 'Everything' },
     { value: 'mine', label: 'Only mine' },
+    { value: 'all', label: 'Everything' },
     ...friends.map((f) => ({ value: `friend-${f.peer_id}`, label: f.server, group: 'Friends' })),
   ]
   const choose = (v: string) => {
@@ -104,7 +126,7 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
   }, [open])
   const settings = usePlayerSettings()
   if (!whose) return null
-  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options[0]
+  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options.find((o) => o.value === 'all')!
   const names = settings.whose_names ?? true
   const button = (
     <button

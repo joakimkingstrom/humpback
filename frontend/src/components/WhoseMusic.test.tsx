@@ -50,7 +50,8 @@ it('picks the library to browse and play from, in the header', async () => {
   const choice = await screen.findByRole('button', { name: 'Whose music' })
   expect(choice).toHaveTextContent('Everything')
   fireEvent.click(choice)
-  // (A menu, as the header's others are: Everything, Only mine, and each friend's.)
+  // (A menu, as the header's others are: Only mine first, Everything, and each friend's.)
+  expect(screen.getAllByRole('menuitemradio').map((x) => x.textContent)).toEqual(['Only mine', 'Everything', 'Joakim’s server'])
   expect(screen.getByRole('menuitemradio', { name: 'Everything' })).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByRole('menuitemradio', { name: 'Only mine' })).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'Joakim’s server' }))
@@ -65,13 +66,19 @@ it('says whose by its icon, in the colours chosen, and can show the icon alone',
   // Icons only: no name beside it (it's in the tooltip). Everything: two people, in its colour.
   await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).not.toHaveTextContent('Everything'))
   const icon = () => screen.getByRole('button', { name: 'Whose music' }).querySelector('svg')!
-  expect(icon().querySelectorAll('circle')).toHaveLength(1)
-  expect(icon().querySelectorAll('path')).toHaveLength(2)
+  // Everything: two people, filled in, the one behind cut back around the one in front.
+  expect(icon().querySelector(':scope > g')).toHaveAttribute('fill', 'currentColor')
+  expect(icon().querySelectorAll(':scope > g circle')).toHaveLength(2)
+  expect(icon().querySelector('[mask]')).toHaveAttribute('mask', `url(#${icon().querySelector('mask')!.id})`)
   expect(icon()).toHaveStyle({ color: '#7cc4f0' })
   fireEvent.click(screen.getByRole('button', { name: 'Whose music' }))
-  // Only mine: one person, never coloured; a friend's: one person, in its own colour.
+  // Only mine: one person, outlined, never coloured; a friend's: one person, filled in, in its
+  // own colour.
   const mine = screen.getByRole('menuitemradio', { name: 'Only mine' }).querySelector('svg')!
   expect(mine.querySelectorAll('path')).toHaveLength(1)
   expect(mine.getAttribute('style')).toBeNull()
-  expect(screen.getByRole('menuitemradio', { name: 'Joakim’s server' }).querySelector('svg')).toHaveStyle({ color: '#f08bb8' })
+  expect(mine.querySelector('g')).toHaveAttribute('fill', 'none')
+  const friend = screen.getByRole('menuitemradio', { name: 'Joakim’s server' }).querySelector('svg')!
+  expect(friend).toHaveStyle({ color: '#f08bb8' })
+  expect(friend.querySelector('g')).toHaveAttribute('fill', 'currentColor')
 })
