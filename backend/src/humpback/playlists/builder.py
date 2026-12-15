@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import null, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_instruments, sonic_region
+from humpback import music_folders, sonic_instruments, sonic_region
 from humpback.config import get_settings
 from humpback.db.models.library import TrackAnalysis
 from humpback.history.insights import forgotten_keys, long_unheard_keys
@@ -249,6 +249,7 @@ async def matching_songs(
     has = (
         await sonic_instruments.having(db, library_id, wanted.name, wanted.much) if wanted else None
     )
+    away = await music_folders.tracks_only_in(db, library_id, d.rules.not_folders)
     rows = await db.execute(
         text(_SONGS),
         {
@@ -279,7 +280,9 @@ async def matching_songs(
             pct=float(r.pct),
         )
         for r in rows.all()
-        if _passes(r, d) and (has is None or r.chosen or r.item_key in has)
+        if _passes(r, d)
+        and (has is None or r.chosen or r.item_key in has)
+        and (r.chosen or r.item_key not in away)
     ]
     turned = {slug: turn for slug, turn in d.own_dials.items() if turn}
     if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":

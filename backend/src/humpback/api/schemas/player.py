@@ -264,9 +264,10 @@ class StationSource(BaseModel):
 
 
 class LeftOut(BaseModel):
-    """Something a station never plays: an artist (by key) or a genre, style or mood (a tag)."""
+    """Something a station never plays: an artist (by key), a genre, style or mood (a tag),
+    or a music folder (by id: the tracks whose files are all in it)."""
 
-    kind: Literal["artist", "genre", "style", "mood"]
+    kind: Literal["artist", "genre", "style", "mood", "folder"]
     key: int
     name: str = Field(max_length=300)
 

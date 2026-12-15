@@ -58,6 +58,12 @@ beforeEach(() => {
       })
     if (path === '/api/libraries/1/library/tags') return json([])
     if (path === '/api/libraries/1/sonic/instruments') return json(instruments)
+    if (path === '/api/libraries/1/playlists/folders')
+      return json([
+        { id: 1, name: 'Music' },
+        { id: 2, name: 'Christmas' },
+        { id: 3, name: 'Audiobooks' },
+      ])
     if (path === '/api/libraries/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials })
     if (path === '/api/libraries/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/libraries/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
@@ -308,6 +314,7 @@ describe('Playlists', () => {
               tags: [],
               covers: 'any',
               lyrics: 'any',
+              not_folders: [],
               instrument: null,
             },
             limit: 100,
@@ -387,6 +394,26 @@ describe('Playlists', () => {
     await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/libraries/1/playlists')
     expect(saved.definition.rules).toMatchObject({ covers: 'only', lyrics: 'synced' })
+  })
+
+  it('leaves out a music folder, picked from the library’s', async () => {
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: 'The best of new albums' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Leave out a folder/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Christmas' }))
+    expect(screen.getByRole('button', { name: 'Stop leaving out Christmas' })).toBeInTheDocument()
+    // Leaving out every folder would leave nothing: the last can't be picked.
+    fireEvent.click(screen.getByRole('button', { name: /^Leave out a folder/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Audiobooks' }))
+    expect(screen.queryByRole('button', { name: /^Leave out a folder/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop leaving out Audiobooks' }))
+    await vi.waitFor(async () =>
+      expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({ rules: { not_folders: [2] } }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await vi.waitFor(async () => expect(await posted('/api/libraries/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/libraries/1/playlists')
+    expect(saved.definition.rules.not_folders).toEqual([2])
   })
 
   it('keeps only tracks with an instrument, once the analysis has listened for them', async () => {

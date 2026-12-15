@@ -37,7 +37,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_instruments
+from humpback import music_folders, sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
@@ -121,10 +121,13 @@ async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, flo
 
 async def _left_out(
     db: AsyncSession, conn: LibraryConnection, spec: StationSpec
-) -> tuple[set[int], set[int]]:
-    """Artists left out, and the albums and artists carrying a left-out genre, style or mood."""
+) -> tuple[set[int], set[int], set[int]]:
+    """Artists left out, the albums and artists carrying a left-out genre, style or mood, and
+    the tracks only in a left-out music folder."""
     artists = {x.key for x in spec.left_out if x.kind == "artist"}
-    tags = [x.key for x in spec.left_out if x.kind != "artist"]
+    tags = [x.key for x in spec.left_out if x.kind not in ("artist", "folder")]
+    folders = [x.key for x in spec.left_out if x.kind == "folder"]
+    away = await music_folders.tracks_only_in(db, conn.library_id, folders)
     tagged: set[int] = set()
     if tags:
         rows = await db.execute(
@@ -134,7 +137,7 @@ async def _left_out(
             {"server": conn.library_id, "tags": tags},
         )
         tagged = {int(r[0]) for r in rows.all()}
-    return artists, tagged
+    return artists, tagged, away
 
 
 def _choose(
@@ -187,13 +190,14 @@ async def next_songs(
         has = await _having(db, conn.library_id, out_of.name)
         most = sonic_instruments.MUCH[out_of.much]
         songs = [s for s in songs if has.get(s.item_key, 0.0) < most]
-    artists_out, tagged = await _left_out(db, conn, spec)
+    artists_out, tagged, away = await _left_out(db, conn, spec)
     # (A friend's track only a slow server has could stall the station: left out.)
     slow = await shared.slow_tracks(db, conn.library_id)
     allowed = [
         s
         for s in songs
         if s.item_key not in slow
+        and s.item_key not in away
         and s.artist_key not in artists_out
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)

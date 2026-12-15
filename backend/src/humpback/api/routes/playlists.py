@@ -12,11 +12,12 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select
 
-from humpback import tidal
+from humpback import music_folders, tidal
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import get_connection, writing_client
 from humpback.api.schemas import (
+    MusicFolderPick,
     OtherPlaylistOut,
     PlaylistAddIn,
     PlaylistDetail,
@@ -165,6 +166,15 @@ async def tag_artists(library_id: int, tag_id: int, db: DbDep, user: UserDep) ->
     conn = await get_connection(db, user, library_id)
     rows = await builder.top_artists_for_tag(db, tag_id=tag_id, **_scope(conn))
     return [_artist(r) for r in rows]
+
+
+@router.get("/folders", response_model=list[MusicFolderPick])
+async def folders(library_id: int, db: DbDep, user: UserDep) -> list[MusicFolderPick]:
+    """The library's music folders, to leave one out (a Plex server's one folder: none)."""
+    conn = await get_connection(db, user, library_id)
+    return [
+        MusicFolderPick(id=f.id, name=f.name) for f in await music_folders.of(db, conn.library_id)
+    ]
 
 
 @router.get("/suggestions", response_model=PlaylistSuggestionsOut)

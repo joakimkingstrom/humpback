@@ -78,6 +78,11 @@ beforeEach(() => {
         drawn.push(await input.json())
         return json({ image: 'data:image/png;base64,AA==' })
       }
+      if (url.pathname === '/api/libraries/1/playlists/folders')
+        return json([
+          { id: 1, name: 'Music' },
+          { id: 2, name: 'Christmas' },
+        ])
       if (url.pathname === '/api/libraries/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
       if (url.pathname === '/api/libraries/1/library/tags' && url.searchParams.get('kind') === 'style')
         return json([{ id: 31, kind: 'style', name: 'Christmas', count: 12 }])
@@ -141,6 +146,18 @@ it('leaves out what you pick from the search (Safari too: the field keeps its fo
   fireEvent.click(option)
   expect(await screen.findByRole('button', { name: 'Stop leaving out Christmas' })).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Christmas' })).toBeNull()
+})
+
+it('leaves out a music folder, picked from the library’s', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Folders' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Leave out a folder/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Christmas' }))
+  expect(await screen.findByRole('button', { name: 'Stop leaving out Christmas' })).toBeTruthy()
+  // (Only Music is left: leaving that out too would leave nothing.)
+  expect(screen.queryByRole('button', { name: /^Leave out a folder/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.left_out).toEqual([{ kind: 'folder', key: 2, name: 'Christmas' }]))
 })
 
 it('makes it an instrument radio: the instrument, and how much of it', async () => {

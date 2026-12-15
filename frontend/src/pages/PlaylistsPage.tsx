@@ -14,6 +14,8 @@ import {
   useDeletePlaylist,
   usePlaylist,
   useAdoptPlaylist,
+  useHasFolders,
+  useMusicFolders,
   usePlaylists,
   usePlaylistSearch,
   useOtherPlaylists,
@@ -37,6 +39,7 @@ import { NO_DIALS, turnedOwnDials } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { useSonicStatus } from '../api/sonic'
+import { FolderPick } from '../components/FolderPick'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Switch } from '../components/Switch'
@@ -999,6 +1002,8 @@ type Draft = {
   tags: RuleTag[]
   covers: CoversRule
   lyrics: LyricsRule
+  /** Leaves out the tracks whose files are all in these music folders (by id). */
+  notFolders: number[]
   /** Only tracks the analysis hears this instrument in. */
   instrument: Instrument | null
   /** Its image. */
@@ -1045,6 +1050,7 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     tags: ruleTags.map((id) => display.tags?.find((t) => t.id === id) ?? { id, name: `#${id}`, kind: 'genre' }),
     covers: d?.rules?.covers ?? 'any',
     lyrics: d?.rules?.lyrics ?? 'any',
+    notFolders: d?.rules?.not_folders ?? [],
     instrument: instrumentOf(d?.rules?.instrument),
     // A new playlist: the server's default preset.
     art: p?.art ?? { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
@@ -1089,6 +1095,7 @@ function definitionOf(draft: Draft): Definition | null {
       tags: draft.tags.map((t) => t.id),
       covers: draft.covers,
       lyrics: draft.lyrics,
+      not_folders: draft.notFolders,
       instrument: draft.instrument,
     },
     limit: draft.limit || null,
@@ -1733,9 +1740,32 @@ function RuleRow({ label, help, children }: { label: string; help?: string; chil
   )
 }
 
+/** The music folders a playlist leaves out, and a list to pick another from. */
+function FolderRule({ libraryId, value, onChange }: { libraryId: number; value: number[]; onChange: (v: number[]) => void }) {
+  const folders = useMusicFolders(libraryId).data ?? []
+  return (
+    <>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.map((id) => {
+            const name = folders.find((f) => f.id === id)?.name ?? 'A folder that’s gone'
+            return (
+              <Removable key={id} label={`Stop leaving out ${name}`} onRemove={() => onChange(value.filter((x) => x !== id))}>
+                {name}
+              </Removable>
+            )
+          })}
+        </ul>
+      )}
+      <FolderPick libraryId={libraryId} chosen={value} onPick={(f) => onChange([...value, f.id])} />
+    </>
+  )
+}
+
 function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<Draft>) => void; libraryId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
   const instruments = useHasInstruments(libraryId, draft.instrument)
+  const folders = useHasFolders(libraryId) || draft.notFolders.length > 0
   return (
     <div className="space-y-4 text-sm">
       <TagRule libraryId={libraryId} tags={draft.tags} onChange={(tags) => set({ tags })} />
@@ -1767,6 +1797,14 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
       <RuleRow label="Lyrics" help="In the tracks’ files (or next to them).">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
       </RuleRow>
+      {folders && (
+        <RuleRow
+          label="Leave out folders"
+          help="Leaves out the tracks whose files are all in these music folders. A track that’s in another folder too stays in."
+        >
+          <FolderRule libraryId={libraryId} value={draft.notFolders} onChange={(notFolders) => set({ notFolders })} />
+        </RuleRow>
+      )}
       {instruments && (
         <RuleRow
           label="Instrument (beta)"

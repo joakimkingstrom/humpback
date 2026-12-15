@@ -15,6 +15,7 @@ export const playlistKeys = {
   one: (libraryId: number, id: number) => ['servers', libraryId, 'playlists', id] as const,
   other: (libraryId: number) => ['servers', libraryId, 'other-playlists'] as const,
   search: (libraryId: number, q: string) => ['servers', libraryId, 'playlist-search', q] as const,
+  folders: (libraryId: number) => ['servers', libraryId, 'music-folders'] as const,
   suggestions: (libraryId: number, artists: number[], tracks: number[]) =>
     ['servers', libraryId, 'playlist-suggestions', { artists, tracks }] as const,
   preview: (libraryId: number, definition: Definition | null) => ['servers', libraryId, 'playlist-preview', definition] as const,
@@ -94,6 +95,20 @@ export function usePlaylistSearch(libraryId: number, q: string) {
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   })
+}
+
+/** The library's music folders, to leave one out of a playlist or a station. */
+export function useMusicFolders(libraryId: number) {
+  return useQuery({
+    queryKey: playlistKeys.folders(libraryId),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/playlists/folders', { params: { path: { library_id: libraryId } } })),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** Whether the library has more than one music folder (so one can be left out). */
+export function useHasFolders(libraryId: number) {
+  return (useMusicFolders(libraryId).data?.length ?? 0) > 1
 }
 
 export async function fetchTagArtists(libraryId: number, tagId: number) {
