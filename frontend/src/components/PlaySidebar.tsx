@@ -639,6 +639,9 @@ function Item({
       )}
     </span>
   )
+  // Narrowed, there's only the picture: a station or a playlist plays from it (its page is a
+  // click away in its menu), and an album or an artist opens.
+  const railPlays = e.menu.kind === 'radio' || e.menu.kind === 'playlist'
   if (rail)
     return (
       <Tooltip content={e.title} className="h-[var(--sb-row,56px)] items-center justify-center">
@@ -646,8 +649,8 @@ function Item({
           type="button"
           aria-label={e.title}
           {...menu.props}
-          onClick={(ev) => menu.tapped(ev) || e.open()}
-          data-click={clicks}
+          onClick={(ev) => menu.tapped(ev) || (railPlays ? e.play() : e.open())}
+          data-click={railPlays ? 'play' : clicks}
           className="rounded-md"
         >
           {pic}
