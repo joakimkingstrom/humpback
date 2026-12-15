@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select, update
+from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import FileScan, Library, MediaFile, MusicFolder, TagChange
@@ -43,6 +43,27 @@ async def of(db: AsyncSession, library_id: int) -> list[MusicFolder]:
             .order_by(MusicFolder.position, MusicFolder.id)
         )
     )
+
+
+# The tracks with a file in one of the folders and none anywhere else.
+_ONLY_IN = """
+    SELECT DISTINCT m.item_key FROM media_files m
+    WHERE m.library_id = :library_id AND m.folder_id = ANY(:folders) AND m.item_key IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM media_files o
+          WHERE o.library_id = m.library_id AND o.item_key = m.item_key
+            AND (o.folder_id IS NULL OR o.folder_id <> ALL(:folders))
+      )
+"""
+
+
+async def tracks_only_in(db: AsyncSession, library_id: int, folders: list[int]) -> set[int]:
+    """The tracks whose files are all in these folders, to leave out (a track with a file in
+    another folder too stays: it's in that one as well)."""
+    if not folders:
+        return set()
+    rows = await db.scalars(text(_ONLY_IN), {"library_id": library_id, "folders": folders})
+    return {int(key) for key in rows}
 
 
 def within(model: Any, library_id: int, folder_id: int | None) -> ColumnElement[bool]:

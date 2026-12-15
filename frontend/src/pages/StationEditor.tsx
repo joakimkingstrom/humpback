@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
-import { usePlaylists, usePlaylistSearch } from '../api/playlists'
+import { useHasFolders, usePlaylists, usePlaylistSearch } from '../api/playlists'
 import { useInstruments } from '../api/sonic'
 import {
   createStation,
@@ -17,6 +17,7 @@ import {
 } from '../api/radio'
 import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
+import { FolderPick } from '../components/FolderPick'
 import { HowMuch, InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
 import { Segmented } from '../components/Segmented'
 import { SearchPick, type Found } from '../components/SearchPick'
@@ -540,6 +541,7 @@ const OUT_KINDS: [LeftOut['kind'], string][] = [
   ['genre', 'Genres'],
   ['style', 'Styles'],
   ['mood', 'Moods'],
+  ['folder', 'Folders'],
 ]
 
 type Heard = { name: string; much: number }
@@ -594,7 +596,9 @@ function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: Le
   const [q, setQ] = useState('')
   const term = q.trim().toLowerCase()
   const search = usePlaylistSearch(libraryId, kind === 'artist' ? q.trim() : '')
-  const tags = useTags(libraryId, kind === 'artist' ? 'genre' : kind)
+  const tags = useTags(libraryId, kind === 'artist' || kind === 'folder' ? 'genre' : kind)
+  // (Folders only when there's more than one to choose from.)
+  const kinds = useHasFolders(libraryId) ? OUT_KINDS : OUT_KINDS.filter(([k]) => k !== 'folder')
   const already = new Set(value.map((x) => `${x.kind}:${x.key}`))
   const found: Found[] = (
     kind === 'artist'
@@ -625,19 +629,27 @@ function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: Le
         </ul>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} />
+        <Segmented label="What to leave out" value={kind} options={kinds} onChange={(k) => (setKind(k), setQ(''))} />
         <div className="min-w-48 flex-1">
-          <SearchPick
-            placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
-            query={q}
-            onQuery={setQ}
-            found={kind === 'artist' ? found : term.length >= 2 ? found.slice(0, 20) : []}
-            loading={search.isFetching || tags.isPending}
-            onPick={(f) => {
-              onChange([...value, { kind, key: f.key, name: f.label }])
-              setQ('')
-            }}
-          />
+          {kind === 'folder' ? (
+            <FolderPick
+              libraryId={libraryId}
+              chosen={value.filter((x) => x.kind === 'folder').map((x) => x.key)}
+              onPick={(f) => onChange([...value, { kind, key: f.id, name: f.name }])}
+            />
+          ) : (
+            <SearchPick
+              placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
+              query={q}
+              onQuery={setQ}
+              found={kind === 'artist' ? found : term.length >= 2 ? found.slice(0, 20) : []}
+              loading={search.isFetching || tags.isPending}
+              onPick={(f) => {
+                onChange([...value, { kind, key: f.key, name: f.label }])
+                setQ('')
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

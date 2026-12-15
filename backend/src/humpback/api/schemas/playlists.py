@@ -19,6 +19,13 @@ class SeedArtist(BaseModel):
     thumb: str | None
 
 
+class MusicFolderPick(BaseModel):
+    """A music folder of the library, to leave out of a playlist or a station."""
+
+    id: int
+    name: str
+
+
 class SeedTrack(BaseModel):
     item_key: int
     title: str

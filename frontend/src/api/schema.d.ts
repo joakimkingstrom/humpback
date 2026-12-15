@@ -2167,6 +2167,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/playlists/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Folders
+         * @description The library's music folders, to leave one out (a Plex server's one folder: none).
+         */
+        get: operations["folders_api_libraries__library_id__playlists_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/playlists/suggestions": {
         parameters: {
             query?: never;
@@ -14865,14 +14885,15 @@ export interface components {
         };
         /**
          * LeftOut
-         * @description Something a station never plays: an artist (by key) or a genre, style or mood (a tag).
+         * @description Something a station never plays: an artist (by key), a genre, style or mood (a tag),
+         *     or a music folder (by id: the tracks whose files are all in it).
          */
         LeftOut: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "artist" | "genre" | "style" | "mood";
+            kind: "artist" | "genre" | "style" | "mood" | "folder";
             /** Key */
             key: number;
             /** Name */
@@ -16963,6 +16984,16 @@ export interface components {
              * @default false
              */
             waiting: boolean;
+        };
+        /**
+         * MusicFolderPick
+         * @description A music folder of the library, to leave out of a playlist or a station.
+         */
+        MusicFolderPick: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /**
          * MusicFolderSettingsIn
@@ -20676,6 +20707,11 @@ export interface components {
             lyrics: "any" | "with" | "synced" | "word";
             /** @description Only songs the analysis hears this instrument in (always applies; a song not analysed yet is left out). */
             instrument?: components["schemas"]["Instrument"] | null;
+            /**
+             * Not Folders
+             * @description Leaves out the songs whose files are all in these music folders (by id; always applies).
+             */
+            not_folders?: number[];
         };
         /**
          * SameTitleSong
@@ -27933,6 +27969,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeedArtist"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    folders_api_libraries__library_id__playlists_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFolderPick"][];
                 };
             };
             /** @description Validation Error */

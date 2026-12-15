@@ -18,6 +18,7 @@ from humpback.db.models import (
     ItemTag,
     LibraryConnection,
     MediaFile,
+    MusicFolder,
     Playlist,
     SongCover,
     Tag,
@@ -213,6 +214,65 @@ async def test_cover_and_lyrics_rules(app: FastAPI, plex: FakePlex) -> None:
     assert keys(await preview(owner, sid, all_covers=True)) == [303]
     assert keys(await preview(owner, sid, all_covers=True, rules={"lyrics": "synced"})) == [303]
     assert keys(await preview(owner, sid, all_covers=True, rules={"covers": "none"})) == []
+
+
+async def test_leaving_out_a_music_folder(app: FastAPI, plex: FakePlex) -> None:
+    """A playlist or a station leaves out a music folder: the tracks whose files are all in
+    it (one that's in another folder too stays, and chosen tracks are always kept)."""
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        christmas = MusicFolder(
+            library_id=conn.library_id, path="/christmas", name="Christmas", position=1
+        )
+        db.add(christmas)
+        await db.flush()
+        # Lucky is only there; Karma Police is there and in the first folder.
+        await db.execute(
+            update(MediaFile)
+            .where(MediaFile.library_id == conn.library_id, MediaFile.item_key == 303)
+            .values(folder_id=christmas.id)
+        )
+        db.add(
+            MediaFile(
+                library_id=conn.library_id, folder_id=christmas.id, path="301.flac", size=1,
+                mtime=1.0, tags={}, item_key=301,
+            )
+        )  # fmt: skip
+        away = christmas.id
+        await db.commit()
+
+    got = await owner.get(f"/api/libraries/{sid}/playlists/folders")
+    assert got.status_code == 200, got.text
+    assert [f["name"] for f in got.json()][1:] == ["Christmas"]
+
+    def without(**more: Any) -> dict[str, Any]:
+        return {"artists": [100], "order": "popular", "rules": {"not_folders": [away]}, **more}
+
+    assert keys(await preview(owner, sid, artists=[100], order="popular")) == [301, 300, 303]
+    assert keys(await preview(owner, sid, **without())) == [301, 300]
+    assert keys(await preview(owner, sid, **without(tracks=[303]))) == [301, 300, 303]
+
+    station = {
+        "source": {"kind": "library"},
+        "dj": "none",
+        "left_out": [{"kind": "folder", "key": away, "name": "Christmas"}],
+    }
+
+    async def heard(left_out: list[dict[str, Any]]) -> set[int]:
+        # (Fifteen: more than the library has, so it plays everything it may.)
+        body = {"station": {**station, "left_out": left_out}, "count": 15}
+        got = await owner.post(f"/api/libraries/{sid}/radio/next", json=body, headers=CSRF)
+        assert got.status_code == 200, got.text
+        return {s["item_key"] for s in got.json()["songs"]}
+
+    assert {300, 303} <= await heard([])
+    played = await heard(station["left_out"])
+    assert 300 in played and 303 not in played
 
 
 async def test_builder_helpers(app: FastAPI, plex: FakePlex) -> None:
