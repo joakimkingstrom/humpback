@@ -93,7 +93,7 @@ describe('Layout', () => {
     }
   })
 
-  it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
+  it('Play: its own nav (Library and Mixes menus), search before the way back, and the bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal(
       'fetch',
@@ -127,7 +127,8 @@ describe('Layout', () => {
     const search = screen.getByRole('combobox', { name: 'Search the library' })
     const back = screen.getByRole('button', { name: /Explore/ })
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
+    // (The bell as in Explore: always there, so the header doesn't change.)
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
   })
 
   it("Play: a finger's tap on a menu's name opens the menu; a second goes to its first page", async () => {
