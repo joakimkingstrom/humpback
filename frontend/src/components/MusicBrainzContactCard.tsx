@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useMusicBrainzContact, useSetMusicBrainzContact } from '../api/musicbrainz'
-import { Button, Card, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, EditFields, Notice, Spinner } from './ui'
 import { fieldClass } from './looks'
 import { ServiceUse } from './ServiceUse'
 
@@ -14,10 +15,11 @@ export function MusicBrainzContactCard() {
   const save = useSetMusicBrainzContact()
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState(false)
+  const edit = useCardEdit()
   const trimmed = value.trim()
   const valid = trimmed.length <= 200 && VALID.test(trimmed)
   return (
-    <Card title="MusicBrainz contact">
+    <Card title="MusicBrainz contact" editable={Boolean(current.data?.source)} edit={edit}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Required. MusicBrainz asks every app for a way to contact whoever runs it, so Humpback makes no requests until one is set. Covers,
@@ -45,44 +47,47 @@ export function MusicBrainzContactCard() {
         {current.data && !current.data.source && (
           <Notice tone="warn">No contact is set, so no requests are made to MusicBrainz until there is one.</Notice>
         )}
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valid)
-              save.mutate(trimmed, {
-                onSuccess: () => {
-                  setValue('')
-                  setSaved(true)
-                },
-              })
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium">{current.data?.contact ? 'Change' : 'Email address or web page'}</span>
-            <input
-              type="text"
-              value={value}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setSaved(false)
-                setValue(e.target.value)
-              }}
-              placeholder="you@example.com or https://…"
-              className={`w-full ${fieldClass}`}
-            />
-          </label>
-          <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
-            Save
-          </Button>
-          {current.data?.source === 'settings' && (
-            <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
-              Remove
+        <EditFields>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (valid)
+                save.mutate(trimmed, {
+                  onSuccess: () => {
+                    setValue('')
+                    setSaved(true)
+                    edit.fold()
+                  },
+                })
+            }}
+          >
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-sm font-medium">{current.data?.contact ? 'Change' : 'Email address or web page'}</span>
+              <input
+                type="text"
+                value={value}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setSaved(false)
+                  setValue(e.target.value)
+                }}
+                placeholder="you@example.com or https://…"
+                className={`w-full ${fieldClass}`}
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
+              Save
             </Button>
-          )}
-        </form>
-        {trimmed && !valid && <p className="text-xs text-muted">An email address, or a web page starting with https://.</p>}
+            {current.data?.source === 'settings' && (
+              <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
+                Remove
+              </Button>
+            )}
+          </form>
+          {trimmed && !valid && <p className="text-xs text-muted">An email address, or a web page starting with https://.</p>}
+        </EditFields>
         {saved && <Notice>Saved. The worker uses it within a minute.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service="musicbrainz" />

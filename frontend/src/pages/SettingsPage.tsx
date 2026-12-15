@@ -12,7 +12,8 @@ import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
-import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
+import { useCardEdit } from '../components/cardEditing'
+import { Button, Card, Chip, Columns, EditFields, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
@@ -335,9 +336,10 @@ export function FanartKeyCard() {
   const save = useSetFanartKey()
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState(false)
+  const edit = useCardEdit()
   const valid = /^[0-9A-Fa-f]{32}$/.test(value.trim())
   return (
-    <Card title="fanart.tv" action={<ServiceSwitch id="fanart" name="fanart.tv" />}>
+    <Card title="fanart.tv" action={<ServiceSwitch id="fanart" name="fanart.tv" />} editable={Boolean(key.data?.source)} edit={edit}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Used by the Artwork page to find artist logos. Get a free key at{' '}
@@ -359,43 +361,46 @@ export function FanartKeyCard() {
                 : 'No key is set.'}
           </p>
         )}
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valid)
-              save.mutate(value.trim(), {
-                onSuccess: () => {
-                  setValue('')
-                  setSaved(true)
-                },
-              })
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium">{key.data?.configured ? 'Replace key' : 'API key'}</span>
-            <input
-              type="password"
-              value={value}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setSaved(false)
-                setValue(e.target.value)
-              }}
-              placeholder="32 characters"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
-            />
-          </label>
-          <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
-            Check and save
-          </Button>
-          {key.data?.source === 'settings' && (
-            <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
-              Remove
+        <EditFields>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (valid)
+                save.mutate(value.trim(), {
+                  onSuccess: () => {
+                    setValue('')
+                    setSaved(true)
+                    edit.fold()
+                  },
+                })
+            }}
+          >
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-sm font-medium">{key.data?.configured ? 'Replace key' : 'API key'}</span>
+              <input
+                type="password"
+                value={value}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setSaved(false)
+                  setValue(e.target.value)
+                }}
+                placeholder="32 characters"
+                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
+              Check and save
             </Button>
-          )}
-        </form>
+            {key.data?.source === 'settings' && (
+              <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
+                Remove
+              </Button>
+            )}
+          </form>
+        </EditFields>
         {saved && <Notice>Saved. fanart.tv accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service="fanart" />

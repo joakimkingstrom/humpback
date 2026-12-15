@@ -29,6 +29,8 @@ it('saves the contact MusicBrainz is told, over the one from the environment', a
     </QueryClientProvider>,
   )
   expect(await screen.findByText(/Using MUSICBRAINZ_CONTACT from the environment/)).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Change' })).toBeNull() // (set: folded until Edit)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   const input = screen.getByRole('textbox', { name: 'Change' })
   const save = screen.getByRole('button', { name: 'Save' })
   fireEvent.change(input, { target: { value: 'not a contact' } })
@@ -40,6 +42,7 @@ it('saves the contact MusicBrainz is told, over the one from the environment', a
   expect(screen.getByText('me@example.com')).toBeInTheDocument()
   const put = fetchMock.mock.calls.find(([r]) => r.method === 'PUT')!
   expect(await put[0].clone().json()).toEqual({ contact: 'me@example.com' })
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   expect(await screen.findByText(/Using MUSICBRAINZ_CONTACT from the environment/)).toBeInTheDocument()
 })

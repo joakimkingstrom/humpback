@@ -2,7 +2,8 @@ import { ServiceSwitch } from './ServiceSwitch'
 import { useState } from 'react'
 import { useSetTidal, useTidal } from '../api/albumCovers'
 import { errorMessage } from '../api/client'
-import { Button, Card, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, EditFields, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
 import { ServiceUse } from './ServiceUse'
 
@@ -15,9 +16,10 @@ export function TidalCard() {
   const [id, setId] = useState('')
   const [secret, setSecret] = useState('')
   const [saved, setSaved] = useState(false)
+  const edit = useCardEdit()
   const valid = /^[A-Za-z0-9]{8,64}$/.test(id.trim()) && secret.trim().length >= 8
   return (
-    <Card title="Tidal" action={<ServiceSwitch id="tidal" name="Tidal" />}>
+    <Card title="Tidal" action={<ServiceSwitch id="tidal" name="Tidal" />} editable={Boolean(tidal.data?.configured)} edit={edit}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           Album covers from Tidal’s catalogue (Library → Edit → Album covers), and importing public Tidal playlists from their links
@@ -34,61 +36,64 @@ export function TidalCard() {
         ) : (
           <p>{tidal.data.configured ? `✓ Set up (client ${tidal.data.client_id}).` : 'Not set up.'}</p>
         )}
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valid)
-              save.mutate(
-                { client_id: id.trim(), client_secret: secret.trim() },
-                {
-                  onSuccess: () => {
-                    setId('')
-                    setSecret('')
-                    setSaved(true)
+        <EditFields>
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (valid)
+                save.mutate(
+                  { client_id: id.trim(), client_secret: secret.trim() },
+                  {
+                    onSuccess: () => {
+                      setId('')
+                      setSecret('')
+                      setSaved(true)
+                      edit.fold()
+                    },
                   },
-                },
-              )
-          }}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block font-medium">Client ID</span>
-              <input
-                value={id}
-                onChange={(e) => (setSaved(false), setId(e.target.value))}
-                autoComplete="off"
-                spellCheck={false}
-                className={field}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-medium">Client secret</span>
-              <input
-                type="password"
-                value={secret}
-                onChange={(e) => (setSaved(false), setSecret(e.target.value))}
-                autoComplete="off"
-                spellCheck={false}
-                className={field}
-              />
-            </label>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables?.client_id != null}>
-              Check and save
-            </Button>
-            {tidal.data?.configured && (
-              <Button
-                variant="ghost"
-                busy={save.isPending && save.variables?.client_id == null}
-                onClick={() => (setSaved(false), save.mutate({}))}
-              >
-                Remove
+                )
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block font-medium">Client ID</span>
+                <input
+                  value={id}
+                  onChange={(e) => (setSaved(false), setId(e.target.value))}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={field}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-medium">Client secret</span>
+                <input
+                  type="password"
+                  value={secret}
+                  onChange={(e) => (setSaved(false), setSecret(e.target.value))}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={field}
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables?.client_id != null}>
+                Check and save
               </Button>
-            )}
-          </div>
-        </form>
+              {tidal.data?.configured && (
+                <Button
+                  variant="ghost"
+                  busy={save.isPending && save.variables?.client_id == null}
+                  onClick={() => (setSaved(false), save.mutate({}))}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+          </form>
+        </EditFields>
         {saved && <Notice>Saved. Tidal accepted them.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service="tidal" />

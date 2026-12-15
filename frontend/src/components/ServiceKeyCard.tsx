@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import type { ServiceId } from '../api/services'
 import { ServiceSwitch } from './ServiceSwitch'
-import { Button, Card, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, EditFields, Notice, Spinner } from './ui'
 import { ServiceUse } from './ServiceUse'
 
 /** A service's key as the server has it: where it comes from, and whether there is one. */
@@ -56,8 +57,9 @@ export function ServiceKeyCard({
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState(false)
   const ok = valid.test(value.trim())
+  const edit = useCardEdit()
   return (
-    <Card title={title} action={<ServiceSwitch id={id} name={service} />}>
+    <Card title={title} action={<ServiceSwitch id={id} name={service} />} editable={Boolean(query.data?.configured)} edit={edit}>
       <div className="space-y-3">
         <p className="text-sm text-muted">{children}</p>
         {query.isPending ? (
@@ -76,43 +78,46 @@ export function ServiceKeyCard({
             {query.data?.configured && status}
           </div>
         )}
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (ok)
-              save.mutate(value.trim(), {
-                onSuccess: () => {
-                  setValue('')
-                  setSaved(true)
-                },
-              })
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium">{query.data?.configured ? 'Replace key' : field}</span>
-            <input
-              type="password"
-              value={value}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setSaved(false)
-                setValue(e.target.value)
-              }}
-              placeholder={placeholder}
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
-            />
-          </label>
-          <Button type="submit" variant="primary" disabled={!ok} busy={save.isPending && save.variables !== null}>
-            Check and save
-          </Button>
-          {query.data?.source === 'settings' && (
-            <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
-              Remove
+        <EditFields>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (ok)
+                save.mutate(value.trim(), {
+                  onSuccess: () => {
+                    setValue('')
+                    setSaved(true)
+                    edit.fold()
+                  },
+                })
+            }}
+          >
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-sm font-medium">{query.data?.configured ? 'Replace key' : field}</span>
+              <input
+                type="password"
+                value={value}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setSaved(false)
+                  setValue(e.target.value)
+                }}
+                placeholder={placeholder}
+                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={!ok} busy={save.isPending && save.variables !== null}>
+              Check and save
             </Button>
-          )}
-        </form>
+            {query.data?.source === 'settings' && (
+              <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
+                Remove
+              </Button>
+            )}
+          </form>
+        </EditFields>
         {saved && <Notice>Saved. {service} accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service={id} />

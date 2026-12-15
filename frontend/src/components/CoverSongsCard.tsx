@@ -3,7 +3,8 @@ import { errorMessage } from '../api/client'
 import { useCoverSongsSettings, useSetCoverSongs } from '../api/coverSongs'
 import { formatCount } from '../format'
 import { Tooltip } from './Tooltip'
-import { Button, Card, Help, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, EditFields, Help, Notice, Spinner } from './ui'
 import { ServiceUse } from './ServiceUse'
 
 /** About how long a number of SecondHandSongs requests take: at the hour's pace, within the
@@ -44,6 +45,10 @@ export function CoverSongsCard() {
   const save = useSetCoverSongs()
   const [key, setKey] = useState('')
   const [saved, setSaved] = useState(false)
+  const edit = useCardEdit()
+  // (Folded when it was on as the page opened: not as soon as it's turned on.)
+  const [onAtFirst, setOnAtFirst] = useState<boolean | null>(null)
+  if (current.data && onAtFirst === null) setOnAtFirst(current.data.enabled)
   const validKey = /^[A-Za-z0-9-]{20,64}$/.test(key.trim())
   if (current.isPending) return <Spinner />
   if (current.isError) return <Notice tone="error">{errorMessage(current.error)}</Notice>
@@ -60,6 +65,8 @@ export function CoverSongsCard() {
     <Card
       help="Finds which tracks in the libraries are covers, and of whose tracks. Track rows then say “Cover of …”, and server owners can write it into the files (Settings → Library). Tracks are looked up a few at a time, starting with those people play and rate."
       title="Cover tracks (SecondHandSongs)"
+      editable={Boolean(onAtFirst) && c.enabled}
+      edit={edit}
     >
       <div className="space-y-3 text-sm">
         <label className="flex items-start gap-2">
@@ -71,74 +78,76 @@ export function CoverSongsCard() {
           />
           <span className="font-medium">Look up covers</span>
         </label>
-        <fieldset className="space-y-2 pl-6" disabled={!c.enabled}>
-          <legend className="sr-only">Where</legend>
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={c.secondhandsongs}
-              onChange={(e) => save.mutate({ ...settings, secondhandsongs: e.target.checked })}
-            />
-            <span>
-              <Tooltip content="Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms require permission to use its data beyond private use.">
-                <a href={SHS} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
-                  SecondHandSongs
-                </a>
-              </Tooltip>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 pl-6">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={c.song_versions}
-              disabled={!c.secondhandsongs}
-              onChange={(e) => save.mutate({ ...settings, song_versions: e.target.checked })}
-            />
-            <span>
-              <span className="flex items-center gap-1">
-                <span className="font-medium">Use tracks’ other versions</span>
-                <Tooltip
-                  content={
-                    <>
-                      For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails' original, and Sevendust’s),
-                      looking them all up takes four requests instead of eight: Johnny Cash’s list and his cover’s page, and then the
-                      track’s page covers the other two.
-                    </>
-                  }
-                >
-                  {/* A button, so clicking it doesn't tick the box. */}
-                  <button
-                    type="button"
-                    aria-label="An example of the requests saved"
-                    className="flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-semibold leading-none text-muted hover:text-text"
-                  >
-                    i
-                  </button>
+        <EditFields>
+          <fieldset className="space-y-2 pl-6" disabled={!c.enabled}>
+            <legend className="sr-only">Where</legend>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={c.secondhandsongs}
+                onChange={(e) => save.mutate({ ...settings, secondhandsongs: e.target.checked })}
+              />
+              <span>
+                <Tooltip content="Knows the most covers. Track titles and artist names are sent to it, within its rate limits. Its terms require permission to use its data beyond private use.">
+                  <a href={SHS} target="_blank" rel="noreferrer" className="font-medium text-accent underline">
+                    SecondHandSongs
+                  </a>
                 </Tooltip>
-                <Help text="A track’s page on SecondHandSongs lists every version, so one more request covers the library’s other versions too. Only used when two or more are waiting, so it saves requests in libraries with several versions of tracks.">
-                  {' '}
-                </Help>
               </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={c.musicbrainz}
-              onChange={(e) => save.mutate({ ...settings, musicbrainz: e.target.checked })}
-            />
-            <span>
-              <span className="font-medium">
-                <Help text="For tracks SecondHandSongs doesn’t know (or all tracks, without it). Needs the recording’s MusicBrainz ID in the files (as Picard tags them) or in the library.">
-                  MusicBrainz
-                </Help>
+            </label>
+            <label className="flex items-start gap-2 pl-6">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={c.song_versions}
+                disabled={!c.secondhandsongs}
+                onChange={(e) => save.mutate({ ...settings, song_versions: e.target.checked })}
+              />
+              <span>
+                <span className="flex items-center gap-1">
+                  <span className="font-medium">Use tracks’ other versions</span>
+                  <Tooltip
+                    content={
+                      <>
+                        For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails' original, and
+                        Sevendust’s), looking them all up takes four requests instead of eight: Johnny Cash’s list and his cover’s page, and
+                        then the track’s page covers the other two.
+                      </>
+                    }
+                  >
+                    {/* A button, so clicking it doesn't tick the box. */}
+                    <button
+                      type="button"
+                      aria-label="An example of the requests saved"
+                      className="flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-semibold leading-none text-muted hover:text-text"
+                    >
+                      i
+                    </button>
+                  </Tooltip>
+                  <Help text="A track’s page on SecondHandSongs lists every version, so one more request covers the library’s other versions too. Only used when two or more are waiting, so it saves requests in libraries with several versions of tracks.">
+                    {' '}
+                  </Help>
+                </span>
               </span>
-            </span>
-          </label>
-        </fieldset>
+            </label>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={c.musicbrainz}
+                onChange={(e) => save.mutate({ ...settings, musicbrainz: e.target.checked })}
+              />
+              <span>
+                <span className="font-medium">
+                  <Help text="For tracks SecondHandSongs doesn’t know (or all tracks, without it). Needs the recording’s MusicBrainz ID in the files (as Picard tags them) or in the library.">
+                    MusicBrainz
+                  </Help>
+                </span>
+              </span>
+            </label>
+          </fieldset>
+        </EditFields>
         {c.songs > 0 && (
           <div className="space-y-1 text-xs text-muted">
             <p>
@@ -151,7 +160,7 @@ export function CoverSongsCard() {
           </div>
         )}
         {c.secondhandsongs && (
-          <>
+          <EditFields className="space-y-3">
             <form
               className="flex flex-wrap items-end gap-2 border-t border-border pt-3"
               onSubmit={(e) => {
@@ -163,6 +172,7 @@ export function CoverSongsCard() {
                       onSuccess: () => {
                         setKey('')
                         setSaved(true)
+                        edit.fold()
                       },
                     },
                   )
@@ -205,7 +215,7 @@ export function CoverSongsCard() {
               </a>
               ).
             </p>
-          </>
+          </EditFields>
         )}
         {saved && <Notice>Saved. SecondHandSongs accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
