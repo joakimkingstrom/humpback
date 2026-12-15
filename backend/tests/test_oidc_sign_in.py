@@ -106,7 +106,9 @@ async def test_signing_in_with_an_openid_provider(app: FastAPI, plex: FakePlex) 
     oidc.forget()
     provider = Provider(plex)
     owner = await signed_in(app)
-    assert (await owner.get("/api/auth/oidc")).json() == {"set_up": False, "name": None}
+    assert (await owner.get("/api/auth/oidc")).json() == {
+        "set_up": False, "name": None, "auto": False,
+    }  # fmt: skip
     assert (await owner.get("/api/auth/me/identities")).json()["oidc"] is None
 
     # Set up by an admin: the provider is asked first, and the secret kept encrypted.
@@ -139,6 +141,7 @@ async def test_signing_in_with_an_openid_provider(app: FastAPI, plex: FakePlex) 
         "client_id": "humpback",
         "has_secret": True,
         "name": "Authentik",
+        "auto": False,
         "from_env": False,
         "redirect_uri": "http://testserver/api/auth/oidc/callback",
     }
@@ -152,8 +155,16 @@ async def test_signing_in_with_an_openid_provider(app: FastAPI, plex: FakePlex) 
     )
     assert again.json()["has_secret"] is True
     assert (await client_for(app).get("/api/auth/oidc")).json() == {
-        "set_up": True, "name": "Authentik",
+        "set_up": True, "name": "Authentik", "auto": False,
     }  # fmt: skip
+    # Straight to the provider from the sign-in page: said to the page, kept with the rest.
+    straight = await owner.put(
+        "/api/auth/oidc/settings",
+        json={"issuer": ISSUER, "client_id": "humpback", "name": "Authentik", "auto": True},
+        headers=CSRF,
+    )
+    assert straight.json()["auto"] is True and straight.json()["has_secret"] is True
+    assert (await client_for(app).get("/api/auth/oidc")).json()["auto"] is True
 
     # Not linked to anyone: the provider's sign-in gets nobody in.
     stranger = client_for(app)

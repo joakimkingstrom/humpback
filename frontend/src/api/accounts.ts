@@ -269,6 +269,12 @@ export function oidcStart(options: { link?: boolean; after?: string } = {}): str
   return `/api/auth/oidc/start${tail ? `?${tail}` : ''}`
 }
 
+/** Off to the provider at once, in place of the sign-in page (set to send people straight
+ * there). */
+export function goToOidc(after: string): void {
+  window.location.replace(oidcStart({ after }))
+}
+
 const oidcSettings = ['auth', 'oidc', 'settings'] as const
 
 /** The OpenID provider as set up here (admins). */

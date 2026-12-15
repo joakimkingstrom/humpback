@@ -11,6 +11,7 @@ import {
 } from '../api/accounts'
 import { errorMessage, type Schemas } from '../api/client'
 import { buttonClass, fieldClass } from './looks'
+import { SwitchRow } from './Switch'
 import { Tooltip } from './Tooltip'
 import { useCardEdit } from './cardEditing'
 import { Button, Card, Columns, EditFields, Notice, Spinner } from './ui'
@@ -238,7 +239,7 @@ export function OidcSettingsCard({ kind }: { kind?: OidcKind | null }) {
     >
       {found.data ? (
         <OidcForm
-          key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}`}
+          key={`${found.data.issuer}|${found.data.client_id}|${found.data.name}|${found.data.auto}`}
           now={found.data}
           kind={kind}
           onSaved={edit.fold}
@@ -256,6 +257,7 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
   const [issuer, setIssuer] = useState(now.issuer ?? '')
   const [clientId, setClientId] = useState(now.client_id ?? '')
   const [secret, setSecret] = useState('')
+  const [auto, setAuto] = useState(now.auto)
   return (
     <div className="space-y-3 text-sm">
       {now.issuer && (
@@ -270,7 +272,7 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
             </Tooltip>
             {now.from_env && <span className="shrink-0 text-muted">(.env)</span>}
           </p>
-          <p className="text-muted">People link it on their Account page.</p>
+          <p className="text-muted">People link it on their Account page.{now.auto && ' The sign-in page sends people straight to it.'}</p>
         </div>
       )}
       <EditFields>
@@ -284,6 +286,7 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
                 client_id: clientId.trim() || null,
                 client_secret: secret || null,
                 name: name.trim() || null,
+                auto,
               },
               { onSuccess: () => (setSecret(''), onSaved()) },
             )
@@ -317,6 +320,17 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
               className={`w-full ${fieldClass} font-mono`}
             />
           </label>
+          <SwitchRow
+            label={`Send people straight to ${name.trim() || 'the provider'}`}
+            help={
+              <>
+                The sign-in page goes straight to the provider, so people already signed in there are let in without a click. To sign in
+                another way (if the provider is down, say), open <code>/login?local</code>. Signing out shows the sign-in page as usual.
+              </>
+            }
+            on={auto}
+            onChange={setAuto}
+          />
           <div>
             <span className="mb-1 block font-medium">Redirect address</span>
             <code className="block break-all rounded bg-surface-2 px-2 py-1 text-xs">{now.redirect_uri}</code>
@@ -327,7 +341,7 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
               Save
             </Button>
             {now.issuer && !now.from_env && (
-              <Button variant="ghost" onClick={() => set.mutate({ issuer: null })}>
+              <Button variant="ghost" onClick={() => set.mutate({ issuer: null, auto: false })}>
                 Turn off
               </Button>
             )}
