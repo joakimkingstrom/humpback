@@ -70,8 +70,13 @@ function serve(reachable = true, hasLibrary = false, peer: object = away, open =
       }
       if (call === 'GET /api/federation/pairings/7/people')
         return json(
-          (peer as { listsPeople?: boolean }).listsPeople
-            ? { listed: true, people: ['anna', 'Bob', 'carl'] }
+          (peer as { listsPeople?: boolean | string[] }).listsPeople
+            ? {
+                listed: true,
+                people: Array.isArray((peer as { listsPeople?: unknown }).listsPeople)
+                  ? (peer as { listsPeople: string[] }).listsPeople
+                  : ['anna', 'Bob', 'carl'],
+              }
             : { listed: false, people: [] },
         )
       if (call === 'PUT /api/federation/pairings/7/exchange') {
@@ -453,6 +458,14 @@ it('picks someone at a paired server that shows who’s there, and shows who’s
   await waitFor(() =>
     expect(calls.find((c) => c.body && (c.body as { shows_people?: boolean }).shows_people)?.body).toMatchObject({ shows_people: true }),
   )
+})
+
+it('says so when everyone at a paired server has the library, rather than an empty list', async () => {
+  // (Only anna is there, and it's shared with her already.)
+  serve(true, true, { ...away, exchange: [], listsPeople: ['anna'] })
+  expect(await screen.findByText('Shared with everyone at Away.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Someone at Away to share with' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
 })
 
 it('says what a paired server has on offer, and switches every kind at once', async () => {
