@@ -14,10 +14,10 @@ from sqlalchemy import func, select, text
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Listen, ListenImport
-from humpback.history import lastfm_import, store
+from humpback.history import deleting, lastfm_import
+from humpback.history.deleting import delete_scrobbles
 from humpback.history.lastfm import parse_scrobble
 from humpback.history.lastfm_import import run_lastfm_import
-from humpback.history.store import delete_scrobbles
 from humpback.sync.parse import normalise_artist, normalise_title
 from tests.fakes import CSRF, LASTFM_KEY, FakeLastFm, FakePlex, sign_in
 from tests.test_sync import connect
@@ -289,7 +289,7 @@ async def test_rejected_key_during_import(app: FastAPI, plex: FakePlex, lastfm: 
 async def test_listens_are_private_and_deletable(
     app: FastAPI, plex: FakePlex, lastfm: FakeLastFm, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(store, "DELETE_BATCH", 4)  # nine scrobbles: three batches
+    monkeypatch.setattr(deleting, "DELETE_BATCH", 4)  # nine scrobbles: three batches
     lastfm.add_scrobbles("Joakim", 10, start=START)
     owner = await admin_with_key(app, plex)
     await connect(owner)

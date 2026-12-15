@@ -38,7 +38,7 @@ from humpback.db.models import (
     TagChangeSet,
     UserSectionSync,
 )
-from humpback.history import home_address, store
+from humpback.history import deleting, home_address
 from humpback.history.geo import update_database as update_geoip_database
 from humpback.history.lastfm_import import run_lastfm_import
 from humpback.history.listen_counts import refresh_listen_counts
@@ -955,7 +955,7 @@ async def update_listen_counts(user_id: int) -> None:
 async def delete_scrobbles(user_id: int, source: str | None) -> None:
     """Delete a user's scrobbles from one source, or all of them (see history.store)."""
     async with get_sessionmaker()() as db:
-        deleted = await store.delete_scrobbles(db, user_id, source)
+        deleted = await deleting.delete_scrobbles(db, user_id, source)
     log.info("deleted %d scrobbles (%s) of user %s", deleted, source or "all", user_id)
 
 
