@@ -134,8 +134,12 @@ async def test_a_track_plays_from_the_media_service(
 
     # How loud it is along the way, read from the file itself and kept.
     levels = f"/api/libraries/{mine}/player/tracks/{keys['Karma Police']}/levels"
-    loud = (await owner.get(levels)).json()["levels"]
+    measured = (await owner.get(levels)).json()
+    loud = measured["levels"]
     assert len(loud) == 128 and all(-90 <= v <= 0 for v in loud)
+    # And, from the same reading, how its intro and its ending go (for smooth fades).
+    assert measured["start_ramp"] and measured["end_ramp"]
+    assert measured["start_ramp"][0][1] == 0.25 and measured["end_ramp"][0][1] == 0.25
     kept = list((get_settings().data_dir / "levels").glob("*/*.json"))
     assert len(kept) == 1 and not list(kept[0].parent.glob("*.pcm"))
     other = f"/api/libraries/{mine}/player/tracks/{keys['Paranoid Android']}/levels"
@@ -145,7 +149,10 @@ async def test_a_track_plays_from_the_media_service(
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 502
     (folder / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac").unlink()
     gone = await owner.get(other)
-    assert (gone.status_code, gone.json()) == (200, {"levels": []})
+    assert (gone.status_code, gone.json()) == (
+        200,
+        {"levels": [], "start_ramp": [], "end_ramp": []},
+    )
     assert (await owner.get(levels)).json()["levels"] == loud  # (kept)
 
 

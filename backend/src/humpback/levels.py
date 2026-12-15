@@ -1,5 +1,6 @@
 """A track's loudness along it, worked out from its own file: what the player draws its
-progress curve from (and the sound curve's bars over).
+progress curve from (and the sound curve's bars over). And, from the same reading, how its
+intro rises and its ending falls, finely, for smooth fades (the ramps Plex used to give).
 
 The file is read: it's
 decoded once (ffmpeg, to one low-rate channel, which is all loudness needs), cut into
@@ -11,6 +12,7 @@ data, under the file's address and when it last changed: a changed file is read 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -30,11 +32,24 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 POINTS = 128
+EDGE_S = 30.0  # seconds of each end measured for fades
+STEP_S = 0.5  # a ramp's point every half second
 RATE = 4000  # samples a second read: plenty for how loud it is
 MOST_SECONDS = 3 * 3600  # a longer file isn't read
 LIMIT_S = 90.0
 QUIETEST = -90.0
 _at_once = asyncio.Semaphore(2)  # files decoded at a time, in each web process
+
+
+@dataclasses.dataclass(frozen=True)
+class Measured:
+    """`levels`: dB along the track, `POINTS` of them. `start` and `end`: its intro's and its
+    ending's ramps, (dB against the whole track's level, seconds from the start or back from
+    the end) pairs."""
+
+    levels: list[float]
+    start: list[list[float]]
+    end: list[list[float]]
 
 
 def kept_at(settings: Settings, part_key: str) -> Path:
@@ -56,6 +71,32 @@ def measure(samples: bytes, points: int = POINTS) -> list[float]:
     return out
 
 
+def edges(samples: bytes) -> tuple[list[list[float]], list[list[float]]]:
+    """How the intro rises and the ending falls: each half second of the first and last 30
+    (half the track each, when it's shorter), in dB against the whole track's level, at the
+    half second's middle. Nothing for silence or too little sound."""
+    sound = np.frombuffer(samples[: len(samples) // 2 * 2], dtype="<i2").astype(np.float64)
+    step = int(RATE * STEP_S)
+    if len(sound) < 2 * step:
+        return [], []
+    sound /= 32768.0
+    whole = float(np.mean(sound**2))
+    if whole <= 0:
+        return [], []
+    level = 10.0 * np.log10(whole)
+    span = min(len(sound) // 2, int(RATE * EDGE_S)) // step * step
+
+    def ramp(part: np.ndarray) -> list[list[float]]:
+        power = np.mean(part[:span].reshape(-1, step) ** 2, axis=1)
+        out = []
+        for k, p in enumerate(power):
+            db = 10.0 * np.log10(p) - level if p > 0 else QUIETEST
+            out.append([round(max(QUIETEST, float(db)), 1), round((k + 0.5) * STEP_S, 2)])
+        return out
+
+    return ramp(sound), ramp(sound[::-1])
+
+
 def _command(exe: str, source: str, out: Path) -> list[str]:
     return [
         exe, "-v", "error", "-nostdin", "-y", "-i", source, "-vn", "-map", "0:a:0",
@@ -63,14 +104,18 @@ def _command(exe: str, source: str, out: Path) -> list[str]:
     ]  # fmt: skip
 
 
-async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> list[float] | None:
-    """The levels of the file `client` gives for `part_key`, kept under it. None when the
-    file can't be read."""
+async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> Measured | None:
+    """The levels and ramps of the file `client` gives for `part_key`, kept under it. None
+    when the file can't be read. (Kept levels from before the ramps: read again.)"""
     kept = kept_at(settings, part_key)
     try:
         found = json.loads(await asyncio.to_thread(kept.read_text))
-        if isinstance(found, list) and len(found) == POINTS:
-            return [float(v) for v in found]
+        if isinstance(found, dict) and len(found.get("levels") or []) == POINTS:
+            return Measured(
+                levels=[float(v) for v in found["levels"]],
+                start=found.get("start") or [],
+                end=found.get("end") or [],
+            )
     except OSError, ValueError:
         pass
     await asyncio.to_thread(kept.parent.mkdir, parents=True, exist_ok=True)
@@ -85,11 +130,14 @@ async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> l
         if code != 0 or not sound.exists():
             log.info("levels: the file couldn't be read: %s", text[-300:])
             return None
-        levels = await asyncio.to_thread(lambda: measure(sound.read_bytes()))
+        samples = await asyncio.to_thread(sound.read_bytes)
+        levels = await asyncio.to_thread(measure, samples)
         if not levels:
             return None
-        await asyncio.to_thread(kept.write_text, json.dumps(levels))
-        return levels
+        start, end = await asyncio.to_thread(edges, samples)
+        measured = Measured(levels=levels, start=start, end=end)
+        await asyncio.to_thread(kept.write_text, json.dumps(dataclasses.asdict(measured)))
+        return measured
     except (PreviewError, OSError) as exc:
         log.info("levels: the file couldn't be read: %s", exc)
         return None

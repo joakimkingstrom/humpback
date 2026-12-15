@@ -2734,8 +2734,8 @@ export interface paths {
         };
         /**
          * Levels
-         * @description A track's loudness along it, read from the file itself (the first time it's asked
-         *     for, then kept).
+         * @description A track's loudness along it, and how its intro and ending go, read from the file
+         *     itself (the first time it's asked for, then kept).
          */
         get: operations["levels_api_libraries__library_id__player_tracks__item_key__levels_get"];
         put?: never;
@@ -14906,11 +14906,22 @@ export interface components {
         /**
          * LevelsOut
          * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when it hasn't been measured.
+         *     its end; empty when it hasn't been measured. And how its intro rises and its ending falls,
+         *     for smooth fades.
          */
         LevelsOut: {
             /** Levels */
             levels: number[];
+            /**
+             * Start Ramp
+             * @description The intro: (dB against the track's level, seconds from the start) pairs, every half second of its first 30.
+             */
+            start_ramp?: number[][];
+            /**
+             * End Ramp
+             * @description The ending: (dB against the track's level, seconds back from the end) pairs, every half second of its last 30.
+             */
+            end_ramp?: number[][];
         };
         /** LibraryCounts */
         LibraryCounts: {

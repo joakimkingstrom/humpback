@@ -96,9 +96,20 @@ class LyricLineOut(BaseModel):
 
 class LevelsOut(BaseModel):
     """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-    its end; empty when it hasn't been measured."""
+    its end; empty when it hasn't been measured. And how its intro rises and its ending falls,
+    for smooth fades."""
 
     levels: list[float]
+    start_ramp: list[list[float]] = Field(
+        default_factory=list,
+        description="The intro: (dB against the track's level, seconds from the start) pairs, "
+        "every half second of its first 30.",
+    )
+    end_ramp: list[list[float]] = Field(
+        default_factory=list,
+        description="The ending: (dB against the track's level, seconds back from the end) "
+        "pairs, every half second of its last 30.",
+    )
 
 
 class LyricsOut(BaseModel):

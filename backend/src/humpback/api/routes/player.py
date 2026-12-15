@@ -69,6 +69,7 @@ from humpback.db.models import (
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
+from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
 from humpback.player import transcode
@@ -458,8 +459,8 @@ async def recently_played(
     ]
 
 
-# A song's levels, by (server, song): they don't change, and every now playing asks.
-_levels: dict[tuple[int, int], list[float]] = {}
+# A song's levels and ramps, by (server, song): they don't change, and every now playing asks.
+_levels: dict[tuple[int, int], Measured] = {}
 
 
 @router.get("/tracks/{item_key}/levels", response_model=LevelsOut)
@@ -472,8 +473,8 @@ async def levels(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LevelsOut:
-    """A track's loudness along it, read from the file itself (the first time it's asked
-    for, then kept)."""
+    """A track's loudness along it, and how its intro and ending go, read from the file
+    itself (the first time it's asked for, then kept)."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
     key = (conn.library_id, item_key)
@@ -488,7 +489,8 @@ async def levels(
         if not found:
             return LevelsOut(levels=[])  # (not remembered: the file may be readable next time)
         _levels[key] = found
-    return LevelsOut(levels=_levels[key])
+    found = _levels[key]
+    return LevelsOut(levels=found.levels, start_ramp=found.start, end_ramp=found.end)
 
 
 @router.get("/tracks/{item_key}/lyrics", response_model=LyricsOut)
