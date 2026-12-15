@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
+import { checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 
 describe('serverAddress', () => {
   it('makes what you type into an origin: https for a name, http for a local address', () => {
@@ -41,16 +41,56 @@ describe('checkServer', () => {
 })
 
 describe('where links go', () => {
-  it('keeps your server’s pages and Plex’s sign-in in the app; other web links go to the browser', () => {
+  it('keeps your server’s pages in the app; other web links go to the browser', () => {
     expect(onServer('https://m.example/play/tracks', 'https://m.example')).toBe(true)
     expect(onServer('https://m.example.evil.com/', 'https://m.example')).toBe(false)
     expect(onServer('http://m.example/', 'https://m.example')).toBe(false)
-    expect(isPlexSignIn('https://app.plex.tv/auth#?code=1')).toBe(true)
-    expect(isPlexSignIn('http://app.plex.tv/auth')).toBe(false)
-    expect(isPlexSignIn('https://plex.tv.evil.com/')).toBe(false)
     expect(opensOutside('https://en.wikipedia.org/')).toBe(true)
     expect(opensOutside('mailto:a@example.com')).toBe(true)
     expect(opensOutside('file:///etc/passwd')).toBe(false)
     expect(opensOutside('javascript:alert(1)')).toBe(false)
+  })
+})
+
+describe('signing in on another site', () => {
+  const server = 'https://m.example'
+  const trip = () => new SignInTrip(() => server)
+
+  it('lets the sign-in provider your server sends the window to stay in it, till it’s back', () => {
+    const t = trip()
+    t.starts(`${server}/api/auth/oidc/start?after=%2Fplay`)
+    t.redirected('https://auth.example.com/authorize?client_id=x')
+    // (The provider's own pages: its form, a second step.)
+    expect(t.mayGo('https://auth.example.com/login')).toBe(true)
+    t.starts('https://auth.example.com/login')
+    t.redirected(`${server}/api/auth/oidc/callback?code=1`)
+    t.arrived(`${server}/play`)
+    expect(t.mayGo('https://auth.example.com/login')).toBe(false)
+  })
+
+  it('does the same for Cloudflare Access in front of your server', () => {
+    const t = trip()
+    t.starts(`${server}/play`)
+    t.redirected('https://team.cloudflareaccess.com/cdn-cgi/access/login/m.example')
+    expect(t.mayGo('https://team.cloudflareaccess.com/cdn-cgi/access/callback')).toBe(true)
+  })
+
+  it('starts only from a redirect by your server: never a link, nor a redirect elsewhere', () => {
+    const t = trip()
+    expect(t.mayGo('https://auth.example.com/login')).toBe(false)
+    t.starts('https://elsewhere.example/')
+    t.redirected('https://auth.example.com/login')
+    expect(t.mayGo('https://auth.example.com/login')).toBe(false)
+    t.starts(`${server}/api/auth/oidc/start`)
+    t.redirected('javascript:alert(1)')
+    expect(t.mayGo('javascript:alert(1)')).toBe(false)
+  })
+
+  it('is over when the window’s back at the connect screen', () => {
+    const t = trip()
+    t.starts(`${server}/play`)
+    t.redirected('https://team.cloudflareaccess.com/login')
+    t.arrived('file:///app/connect/index.html')
+    expect(t.mayGo('https://team.cloudflareaccess.com/login')).toBe(false)
   })
 })

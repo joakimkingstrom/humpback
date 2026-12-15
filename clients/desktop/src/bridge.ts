@@ -18,7 +18,7 @@ export type Command =
   | { kind: 'next' }
   | { kind: 'previous' }
   | { kind: 'moar' }
-  /** Rate the track playing: 1 to 5 stars (Plex's 2 to 10). */
+  /** Rate the track playing: 1 to 5 stars (kept as 2 to 10). */
   | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
   /** (2) Reload (the menu's, ⌘R), sent only once Play has said it `handles` it: Play reloads
    * keeping the music going. `fully`: the whole page (⇧⌘R), carrying on where it was. */
@@ -37,7 +37,7 @@ export type NowPlaying = {
   /** The cover's address on the server (absolute), for the notification. */
   cover: string | null
   playing: boolean
-  /** Plex's 0 to 10 (half stars), or null. */
+  /** 0 to 10 (half stars), or null. */
   rating: number | null
 }
 
