@@ -50,14 +50,47 @@ export function onServer(url: string, origin: string): boolean {
   }
 }
 
-/** Plex's sign-in (app.plex.tv). It opens in the browser now; a server from before that takes
- * the app's window there, and that's let through. */
-export function isPlexSignIn(url: string): boolean {
+const isWeb = (url: string) => {
   try {
-    const u = new URL(url)
-    return u.protocol === 'https:' && (u.hostname === 'plex.tv' || u.hostname.endsWith('.plex.tv'))
+    return ['https:', 'http:'].includes(new URL(url).protocol)
   } catch {
     return false
+  }
+}
+
+/**
+ * Signing in on another site: your server sends the window there (to the sign-in provider
+ * it's set up with, or Cloudflare Access in front of it), and that site's pages stay in the
+ * window until it's back on your server, signed in. Only a redirect from your server starts
+ * it: a link on a page can't. (Opened in the browser instead, the sign-in would end up there,
+ * not in the app.)
+ */
+export class SignInTrip {
+  private away = false
+  private at: string | null = null
+  constructor(private readonly server: () => string | null) {}
+
+  /** The window starts going to `url` (a new page, not a move within one). */
+  starts(url: string) {
+    this.at = url
+  }
+
+  /** What the window asked for was redirected to `url`. */
+  redirected(url: string) {
+    const origin = this.server()
+    if (origin && this.at && onServer(this.at, origin) && !onServer(url, origin) && isWeb(url)) this.away = true
+    this.at = url
+  }
+
+  /** The window has arrived at `url`: back on your server (or the connect screen), the trip's over. */
+  arrived(url: string) {
+    const origin = this.server()
+    if ((origin && onServer(url, origin)) || url.startsWith('file:')) this.away = false
+  }
+
+  /** Whether the window may go to `url`, away from your server, while signing in. */
+  mayGo(url: string): boolean {
+    return this.away && isWeb(url)
   }
 }
 

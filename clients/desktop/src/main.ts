@@ -27,7 +27,7 @@ import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
-import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
+import { checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { recordKey } from './keys'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
@@ -242,9 +242,17 @@ function reload(fully: boolean) {
 // --- where the window may go -------------------------------------------------------------
 
 // Every window the app opens (Play's TV window too): your server's pages stay in the app; any
-// other link opens in your browser. So does Plex's sign-in, where Google, Apple and passkeys
-// work (Google won't sign in inside an app's window); the app waits until Plex says yes.
+// other link opens in your browser. A sign-in your server sends the window to (its sign-in
+// provider, or Cloudflare Access) stays in the window until it's back (SignInTrip).
 app.on('web-contents-created', (_e, contents) => {
+  const trip = new SignInTrip(() => settings.server)
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) trip.starts(details.url)
+  })
+  contents.on('will-redirect', (details) => {
+    if (details.isMainFrame) trip.redirected(details.url)
+  })
+  contents.on('did-navigate', (_e, url) => trip.arrived(url))
   contents.setWindowOpenHandler(({ url }) => {
     if (settings.server && onServer(url, settings.server))
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
@@ -254,8 +262,7 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-navigate', (e, url) => {
     if (url.startsWith('file:') && contents === win?.webContents) return
     if (settings.server && onServer(url, settings.server)) return
-    // (A server from before the app signed in in the browser takes the window to Plex.)
-    if (isPlexSignIn(url)) return
+    if (trip.mayGo(url)) return
     e.preventDefault()
     if (opensOutside(url)) void shell.openExternal(url)
   })
