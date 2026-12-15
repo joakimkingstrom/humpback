@@ -237,7 +237,7 @@ async def call(
         return answer(None, fmt, callback, Failed(70 if exc.status_code == 404 else 0, exc.detail))
     except LibraryError as exc:
         code = 70 if exc.status == 404 else 0
-        return answer(None, fmt, callback, Failed(code, str(exc)))
+        return answer(None, fmt, callback, Failed(code, exc.message))
     return out if isinstance(out, Response) else answer(out, fmt, callback)
 
 
