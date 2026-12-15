@@ -216,6 +216,8 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   // Searching is asked for, not done by itself: with the words typed, or for the artist.
   const box = await screen.findByLabelText('Search the web for pictures')
   expect(calls.some((c) => c.call.endsWith('/background/search'))).toBe(false)
+  // (What it searches for unless changed is in the field already.)
+  expect(box).toHaveValue('Portishead band')
   fireEvent.change(box, { target: { value: 'portishead live' } })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
   const found = await screen.findByRole('button', { name: 'Found picture 1, from pics.example.org, 1,920 × 1,080' })
