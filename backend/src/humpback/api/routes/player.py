@@ -63,9 +63,12 @@ from humpback.db.models import (
     LibraryConnection,
     Listen,
     MediaFile,
+    Peer,
+    SharedItem,
     Track,
 )
 from humpback.errors import LibraryError
+from humpback.federation import shared
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
 from humpback.player import transcode
@@ -156,6 +159,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             key: _cover_of(by, c, originals.get((by, c.original_title)) if by and c else None)
             for key, by, c in found
         }
+    friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -171,11 +175,37 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "colour": colours.get(i.album_item_key or 0),
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
+                    "friend": friends.get(i.item_key),
                 }
             )
             for i in queue.items
         ],
     )
+
+
+async def _friends_of(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, str]:
+    """The paired server each of these tracks plays from, for those from a friend's library
+    (none of our own): the player says so."""
+    if not keys:
+        return {}
+    rows = await db.execute(
+        select(Track.item_key, Peer.name)
+        .join(
+            SharedItem,
+            (SharedItem.library_id == Track.library_id) & (SharedItem.item_key == Track.item_key),
+        )
+        .join(Peer, Peer.id == SharedItem.peer_id)
+        .where(
+            Track.library_id == library_id,
+            Track.item_key.in_(keys),
+            Track.section_key.in_(shared.FRIENDS),
+        )
+        .order_by(Track.item_key, Peer.name)
+    )
+    found: dict[int, str] = {}
+    for key, name in rows.all():
+        found.setdefault(key, name)
+    return found
 
 
 # --- the stream -------------------------------------------------------------------------

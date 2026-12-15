@@ -156,3 +156,15 @@ it('says on the bar when what plays isn’t recorded, and turns recording back o
   fireEvent.click(off)
   await vi.waitFor(() => expect(saved.at(-1)).toMatchObject({ player: { history: true } }))
 })
+
+it('says when a track plays from a friend’s library, and whose in its tooltip', async () => {
+  const { FriendBadge } = await import('./NowPlayingBar')
+  const { container } = render(<FriendBadge item={{ ...item, friend: null } as never} />)
+  expect(container).toBeEmptyDOMElement()
+  cleanup()
+  render(<FriendBadge item={{ ...item, friend: 'Away' } as never} big />)
+  const pill = screen.getByText('Playing from friends’ library')
+  expect(pill).toHaveClass('text-accent', 'text-[11px]')
+  fireEvent.mouseEnter(pill)
+  expect(await screen.findByText('From Away, a paired server')).toBeInTheDocument()
+})
