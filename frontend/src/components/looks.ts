@@ -44,7 +44,7 @@ export const navClass = ({ isActive }: { isActive: boolean }) =>
 /** An outlined pill in the header: the way back to Explore, and Play's library switch (`on`:
  * its menu open). Without `inline-flex`, for the one that's hidden on a phone. */
 export const navOutlinePill = (on = false) =>
-  `pop-btn items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+  `pop-btn items-center gap-1.5 h-8.5 rounded-full border border-border px-3 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
