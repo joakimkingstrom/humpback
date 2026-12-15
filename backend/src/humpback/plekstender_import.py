@@ -285,9 +285,11 @@ async def take_in(db: AsyncSession, user: User, data: dict[str, Any]) -> dict[st
     match = await library_matcher(db, user.id)
     came["gigs"] = await _gigs(db, user, data.get("gigs") or [], match)
     came["upcoming"] = await _shows(db, user, data.get("live_shows") or [], match)
+    if came["listens"]:
+        # Before the plays are committed, so they're never seen uncompared.
+        await mark_duplicates(db, user.id)
     await db.commit()
     if came["listens"]:
-        await mark_duplicates(db, user.id)
         await refresh_listen_counts(db, user.id)
         await db.commit()
     return came

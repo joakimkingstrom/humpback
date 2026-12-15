@@ -41,6 +41,7 @@ def _pairing(primary: str, others: tuple[str, ...], window: str) -> TextClause:
                   WHERE d.duplicate_of = p.id AND d.source IN ({other_sources})
               )
               AND (CAST(:since AS timestamptz) IS NULL OR p.listened_at >= :since)
+              AND (CAST(:until AS timestamptz) IS NULL OR p.listened_at <= :until)
         ),
         nearest AS (
             SELECT DISTINCT ON (other_id) other_id, primary_id, gap
@@ -70,15 +71,23 @@ _PASSES = (
 )
 
 
-async def mark_duplicates(db: AsyncSession, user_id: int, since: dt.datetime | None = None) -> int:
+async def mark_duplicates(
+    db: AsyncSession,
+    user_id: int,
+    since: dt.datetime | None = None,
+    until: dt.datetime | None = None,
+) -> int:
     """Mark a user's listens that duplicate another source's listen. Returns how many.
 
-    `since` limits the check to primary listens from that time on (e.g. just captured).
+    `since` and `until` limit the check to primary listens from and up to those times (e.g.
+    just captured, or around a page of imported plays).
     """
     marked = 0
     for statement in _PASSES:
         while True:  # each pass pairs one listen per primary listen; repeat for the rest
-            result = await db.execute(statement, {"user_id": user_id, "since": since})
+            result = await db.execute(
+                statement, {"user_id": user_id, "since": since, "until": until}
+            )
             count = int(getattr(result, "rowcount", 0) or 0)
             marked += count
             if count == 0:

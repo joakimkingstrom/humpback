@@ -21,7 +21,7 @@ from humpback.db.models import ListenImport
 from humpback.history.duplicates import mark_duplicates
 from humpback.history.lastfm import Scrobble
 from humpback.history.lastfm_import import Sleep, utcnow
-from humpback.history.store import insert_listens, scrobble_row, stopped_import
+from humpback.history.store import add_listens, scrobble_row, stopped_import
 from humpback.jobs import JobStopped, check_stop
 from humpback.security.crypto import TokenCipher
 
@@ -180,7 +180,7 @@ async def run_maloja_import(
                 row = scrobble_row(job.user_id, job.id, "maloja", scrobble)
                 row["duration_ms"] = duration
                 rows.append(row)
-            added = await insert_listens(db, rows)
+            added = await add_listens(db, job.user_id, rows)
             stats["added"] += added
             stats["existing"] += len(rows) - added
             times = [i["time"] for i in items if isinstance(i.get("time"), int)]
@@ -205,6 +205,8 @@ async def run_maloja_import(
                 break
             page += 1
             await sleep(REQUEST_INTERVAL)
+        # Each page was compared as it was stored; once more over the whole history, for
+        # plays stored before that.
         await mark_duplicates(db, job.user_id)
         job.status = "succeeded"
         job.secret_enc = None  # (done with: a new import asks again)
