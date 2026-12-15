@@ -4,6 +4,7 @@ import { cycleRepeat, getPlayerState, next, previous, seek, setVolume, toggle, t
 import { openKaraoke, useKaraoke } from '../player/karaoke'
 import { usePlayMode } from '../player/mode'
 import { closeNowPlaying, openNowPlaying, useNowPlayingView } from '../player/nowPlaying'
+import { pageStep } from '../player/pageSteps'
 import { comboOf, shortcutFor, startsOne, useShortcuts, type ShortcutId } from '../player/shortcuts'
 import { getPanels, infoTab, pinQueue, showInfo, showQueue } from '../player/sidePanels'
 
@@ -89,6 +90,12 @@ export function Shortcuts() {
           return go('/play/radios')
         case 'settings':
           return go(inPlay ? '/settings/play' : '/settings')
+        case 'stepPrevious':
+        case 'stepNext': {
+          // (On an artist's or an album's page: as its arrows go.)
+          const to = pageStep(id === 'stepNext' ? 'next' : 'previous')
+          return to && go(to)
+        }
       }
     }
     const onKey = (e: KeyboardEvent) => {

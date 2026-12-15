@@ -4,6 +4,7 @@ import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
+import { setPageSteps } from '../player/pageSteps'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
 import { GigMarker } from '../components/GigMarker'
 import { GigRow } from '../components/GigRow'
@@ -1515,6 +1516,13 @@ function PageSteps({
       delete main.dataset.steps
     }
   }, [play])
+  // (For the keyboard too: , and . step, whether or not the arrows fit.)
+  const before = previous ? `${path}/${previous.item_key}` : null
+  const after = next ? `${path}/${next.item_key}` : null
+  useEffect(() => {
+    setPageSteps({ previous: before, next: after })
+    return () => setPageSteps(null)
+  }, [before, after])
   const margins = usePageMargins()
   const fits = margins !== null && margins.left >= ARROW_ROOM && margins.right >= ARROW_ROOM
   const step = (to: Step | null | undefined, side: 'previous' | 'next') =>
