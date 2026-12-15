@@ -154,4 +154,24 @@ describe('Profile', () => {
     fireEvent.click(within(click).getByRole('button', { name: 'Fades' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { skip_fade: true, hold_fade: true } }))
   })
+
+  it('sets how quiet a track’s ending and intro are, for smooth fades', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Fades />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const ending = await screen.findByRole('slider', { name: 'Quiet ending below' })
+    expect(ending).toHaveValue('-12')
+    expect(screen.getAllByText('\u221212 dB')).toHaveLength(2)
+    fireEvent.change(ending, { target: { value: '-20' } })
+    fireEvent.pointerUp(ending)
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { fade_end_db: -20 } }))
+    const intro = screen.getByRole('slider', { name: 'Quiet intro below' })
+    fireEvent.change(intro, { target: { value: '-25' } })
+    fireEvent.keyUp(intro)
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { fade_start_db: -25 } }))
+  })
 })

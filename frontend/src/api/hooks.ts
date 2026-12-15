@@ -479,6 +479,8 @@ const DEFAULT_PLAYER: PlayerSettings = {
   downmix: false,
   fades: true,
   fade_seconds: 15,
+  fade_end_db: -12,
+  fade_start_db: -12,
   skip_fade: false,
   hold_fade: true,
   skip_fade_seconds: 3,

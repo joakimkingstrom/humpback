@@ -13,7 +13,9 @@ it('finds how long an intro or an ending stays quiet', () => {
     [-9.76, 0.4],
     [3.05, 8.5],
   ]
-  expect(quietSpan(ramp)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
+  expect(quietSpan(ramp, -9)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
+  // Quieter still (the default): less of it counts.
+  expect(quietSpan(ramp)).toBeCloseTo((39 / 41.24) * 0.4, 3)
   expect(quietSpan([[0, 0]])).toBe(0) // loud from the start
   expect(quietSpan([])).toBeNull()
   expect(
@@ -41,12 +43,18 @@ it('overlaps a quiet ending with a quiet intro, within the length set', () => {
       [0, 4],
     ],
   }) // quiet for 2 s
-  const plan = fadePlan(out, into, on)!
+  const plan = fadePlan(out, into, { ...on, quietEnd: -9, quietStart: -9 })!
   expect(plan.start).toBeCloseTo(6.65)
   expect(plan.out).toBeCloseTo(6.65)
   expect(plan.in).toBeCloseTo(4.65) // (its first 2 s are quiet anyway)
   // Never longer than set.
-  expect(fadePlan(out, into, { ...on, seconds: 5 })!.start).toBe(5)
+  expect(fadePlan(out, into, { ...on, seconds: 5, quietEnd: -9, quietStart: -9 })!.start).toBe(5)
+  // Lower levels: less counts as quiet, so the next song comes in later (quiet for its last
+  // 4.2 s, and its first 1.81 s).
+  const later = fadePlan(out, into, { ...on, quietEnd: -12, quietStart: -12 })!
+  expect(later.start).toBeCloseTo(4.2 + (28 / 31) * 2, 3)
+  expect(later.in).toBeCloseTo(4.2, 3)
+  expect(fadePlan(out, into, on)).toEqual(later) // (the default)
 })
 
 it('crossfades plainly without ramps, and not at all when off or on an album', () => {
@@ -66,7 +74,7 @@ it('fades a skip: the next song comes in as a sweet fade brings it in; the curve
   // quicker than half a second.
   expect(
     skipFade(
-      { ...on, skipSeconds: 5 },
+      { ...on, skipSeconds: 5, quietStart: -9 },
       'click',
       song({
         start_ramp: [

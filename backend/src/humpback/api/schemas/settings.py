@@ -186,6 +186,20 @@ class PlayerSettings(BaseModel):
         "gapless.",
     )
     fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    fade_end_db: int = Field(
+        default=-12,
+        ge=-30,
+        le=-3,
+        description="How much quieter than the rest of a song (dB) its ending must be to count "
+        "as its quiet ending, where the next one comes in. Lower: the next comes in later.",
+    )
+    fade_start_db: int = Field(
+        default=-12,
+        ge=-30,
+        le=-3,
+        description="How much quieter than the rest of a song (dB) its intro must be to count "
+        "as its quiet intro, played under the end of the song before. Lower: less of it is.",
+    )
     skip_fade: bool = Field(
         default=False,
         description="A click on Next (and Previous, or a song in the queue) fades into the "

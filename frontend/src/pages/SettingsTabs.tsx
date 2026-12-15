@@ -407,6 +407,35 @@ export function Fades() {
                   onSave={(fade_seconds) => put({ fade_seconds })}
                 />
               </div>
+              {(
+                [
+                  [
+                    'fade_end_db',
+                    'Quiet ending below',
+                    'How much quieter than the rest of a track its ending must be before the next track comes in. Lower: the next track comes in later.',
+                  ],
+                  [
+                    'fade_start_db',
+                    'Quiet intro below',
+                    'How much quieter than the rest of a track its intro must be to play under the end of the track before. Lower: less of it overlaps, so voices are less likely to clash.',
+                  ],
+                ] as const
+              ).map(([key, name, about]) => (
+                <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                  <span className="font-medium">
+                    <Help text={about}>{name}</Help>
+                  </span>
+                  <FadeLength
+                    value={settings[key]}
+                    min={-30}
+                    max={-3}
+                    label={name}
+                    disabled={!settings.fades}
+                    unit={(db) => `${db.toString().replace('-', '\u2212')} dB`}
+                    onSave={(db) => put({ [key]: db })}
+                  />
+                </div>
+              ))}
             </div>
           </Card>
           <Card title="When you skip">
@@ -658,13 +687,16 @@ function FadeLength({
   label,
   disabled,
   onSave,
+  unit = (n) => `${n} second${n === 1 ? '' : 's'}`,
 }: {
   value: number
   min: number
   max: number
   label: string
   disabled: boolean
-  onSave: (seconds: number) => void
+  onSave: (value: number) => void
+  /** How the value reads beside it (seconds unless said). */
+  unit?: (value: number) => string
 }) {
   const [moving, setMoving] = useState<number | null>(null)
   const shown = moving ?? value
@@ -689,9 +721,7 @@ function FadeLength({
         className="w-48"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
-      <span className="tabular-nums text-muted">
-        {shown} second{shown === 1 ? '' : 's'}
-      </span>
+      <span className="tabular-nums text-muted">{unit(shown)}</span>
     </>
   )
 }
