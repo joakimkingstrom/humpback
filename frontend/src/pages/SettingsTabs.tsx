@@ -391,7 +391,7 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="Each track fades into the next, overlapping its quiet ending with the next track's quiet intro (based on the loudness analysis), so the music hardly dips and nothing loud is cut off. Without the analysis it's a plain crossfade. Consecutive tracks from an album stay gapless.">
+                    <Help text="The next track starts during the quiet ending of the one before, timed by its own quiet intro, so the gap between them is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Consecutive tracks from an album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>
@@ -403,7 +403,7 @@ export function Fades() {
                   value={settings.fade_seconds}
                   min={5}
                   max={30}
-                  label="The longest a fade is"
+                  label="The longest two tracks overlap"
                   disabled={!settings.fades}
                   onSave={(fade_seconds) => put({ fade_seconds })}
                 />
@@ -413,7 +413,7 @@ export function Fades() {
                   [
                     'fade_end_db',
                     'Quiet ending below',
-                    'How much quieter than the rest of a track its ending must be before the next track comes in. Lower: the next track comes in later.',
+                    'How much quieter than the rest of a track its ending must be before the next track starts. Lower: the next track starts later.',
                   ],
                   [
                     'fade_start_db',

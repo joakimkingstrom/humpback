@@ -2734,8 +2734,8 @@ export interface paths {
         };
         /**
          * Levels
-         * @description A track's loudness along it, read from the file itself (the first time it's asked
-         *     for, then kept).
+         * @description A track's loudness along it, and how its intro and ending go, read from the file
+         *     itself (the first time it's asked for, then kept).
          */
         get: operations["levels_api_libraries__library_id__player_tracks__item_key__levels_get"];
         put?: never;
@@ -14906,11 +14906,22 @@ export interface components {
         /**
          * LevelsOut
          * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when it hasn't been measured.
+         *     its end; empty when it hasn't been measured. And how its intro rises and its ending falls,
+         *     for smooth fades.
          */
         LevelsOut: {
             /** Levels */
             levels: number[];
+            /**
+             * Start Ramp
+             * @description The intro: (dB against the track's level, seconds from the start) pairs, every half second of its first 30.
+             */
+            start_ramp?: number[][];
+            /**
+             * End Ramp
+             * @description The ending: (dB against the track's level, seconds back from the end) pairs, every half second of its last 30.
+             */
+            end_ramp?: number[][];
         };
         /** LibraryCounts */
         LibraryCounts: {
@@ -18811,13 +18822,13 @@ export interface components {
             hide_artist_picture: boolean;
             /**
              * Fades
-             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay gapless.
+             * @description Smooth fades: the next track starts in the quiet ending of the one before, by its own quiet intro (from the tracks' loudness ramps), so the gap between them is as small as it can be. Neither one's volume changes. An album's tracks stay gapless.
              * @default true
              */
             fades: boolean;
             /**
              * Fade Seconds
-             * @description The longest a fade is.
+             * @description The longest two tracks overlap.
              * @default 15
              */
             fade_seconds: number;
