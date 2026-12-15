@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import MediaFile, Track
-from humpback.tags.plexsync import Planned
+from humpback.tags.planned import Planned
 from humpback.tags.read import unread_fields
 from humpback.tags.write import clean
 

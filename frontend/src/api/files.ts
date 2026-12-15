@@ -124,22 +124,8 @@ export function useUndoTags(libraryId: number) {
   )
 }
 
-export type PlexSyncRequest = Schemas['PlexSyncIn']
-export type PlexSyncPreview = Schemas['PlexSyncPreviewOut']
-
-/** What writing Plex's metadata to the files would change (nothing is written). */
-export function usePlexSyncPreview(libraryId: number) {
-  return useMutation({
-    mutationFn: (body: PlexSyncRequest) =>
-      unwrap(api.POST('/api/libraries/{library_id}/files/plex-sync/preview', { params: { path: { library_id: libraryId } }, body })),
-  })
-}
-
-export function usePlexSync(libraryId: number) {
-  return useQueueTags(libraryId, (body: PlexSyncRequest) =>
-    unwrap(api.POST('/api/libraries/{library_id}/files/plex-sync', { params: { path: { library_id: libraryId } }, body })),
-  )
-}
+/** What a bulk tag edit would change (nothing is written). */
+export type TagsPreview = Schemas['TagsPreviewOut']
 
 /** Write the original artist into the files of covers, as one edit. */
 export function useWriteCoverTags(libraryId: number) {
@@ -507,20 +493,6 @@ export const bulk = {
       api.POST('/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz', {
         params: { path: { library_id: libraryId, album_key: albumKey } },
         body: { release_id: releaseId },
-      }),
-    ),
-  plexPreview: (libraryId: number, albumKey: number) =>
-    unwrap(
-      api.POST('/api/libraries/{library_id}/files/plex-sync/preview', {
-        params: { path: { library_id: libraryId } },
-        body: { scope: 'album', key: albumKey },
-      }),
-    ),
-  plexWrite: (libraryId: number, albumKey: number) =>
-    unwrap(
-      api.POST('/api/libraries/{library_id}/files/plex-sync', {
-        params: { path: { library_id: libraryId } },
-        body: { scope: 'album', key: albumKey },
       }),
     ),
   planRenames: (libraryId: number, albumKey: number, template: string) =>

@@ -270,24 +270,7 @@ class TagUndoIn(BaseModel):
     set_id: int | None = Field(default=None, description="Undo all of an edit (any size).")
 
 
-SyncField = Literal[
-    "title", "artist", "album", "albumartist", "tracknumber", "discnumber", "date", "genre",
-    "rating",
-]  # fmt: skip
-
-
-class PlexSyncIn(BaseModel):
-    scope: Literal["library", "artist", "album"]
-    key: int | None = Field(default=None, description="The artist or album.")
-    fields: list[SyncField] = Field(
-        default_factory=lambda: [f for f in get_args(SyncField) if f != "rating"],
-        min_length=1,
-        description='Your ratings are only written when asked for ("rating").',
-    )
-    description: str | None = Field(default=None, max_length=200)
-
-
-class PlexSyncSample(BaseModel):
+class TagsPreviewSample(BaseModel):
     path: str
     field: str
     old_unknown: bool = Field(
@@ -297,11 +280,11 @@ class PlexSyncSample(BaseModel):
     new_value: TagValue
 
 
-class PlexSyncPreviewOut(BaseModel):
+class TagsPreviewOut(BaseModel):
     files: int = Field(description="Files that would change.")
     changes: int
     by_field: dict[str, int]
-    samples: list[PlexSyncSample] = Field(description="The first 100 changes.")
+    samples: list[TagsPreviewSample] = Field(description="The first 100 changes.")
 
 
 MbField = Literal[

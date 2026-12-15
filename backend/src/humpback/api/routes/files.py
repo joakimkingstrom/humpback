@@ -25,13 +25,12 @@ from humpback.api.schemas import (
     MbReleaseSummary,
     MbTrackOut,
     NfoOut,
-    PlexSyncIn,
-    PlexSyncPreviewOut,
-    PlexSyncSample,
     TagChangeOut,
     TagChangeSetOut,
     TagEditIn,
     TagSettingsIn,
+    TagsPreviewOut,
+    TagsPreviewSample,
     TagUndoIn,
     TagWritingIn,
     TagWritingLastOut,
@@ -58,8 +57,7 @@ from humpback.tags import writing
 from humpback.tags.cover_tags import plan as plan_cover_tags
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
 from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
-from humpback.tags.plexsync import Planned
-from humpback.tags.plexsync import plan as plan_sync
+from humpback.tags.planned import Planned
 from humpback.tags.read import unread_fields
 from humpback.tags.write import clean, stored
 from humpback.worker import enqueue_file_scan, enqueue_tag_changes, enqueue_write_known_tags
@@ -591,19 +589,19 @@ async def tag_history(
     return await _sets_out(db, sets)
 
 
-# --- Plex's metadata into the files (in bulk) ------------------------------------------------
+# --- a bulk change, previewed --------------------------------------------------------------
 
 
-def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
+def _preview(planned: list[Planned]) -> TagsPreviewOut:
     by_field: dict[str, int] = {}
     for p in planned:
         by_field[p.field] = by_field.get(p.field, 0) + 1
-    return PlexSyncPreviewOut(
+    return TagsPreviewOut(
         files=len({p.media_file_id for p in planned}),
         changes=len(planned),
         by_field=by_field,
         samples=[
-            PlexSyncSample(
+            TagsPreviewSample(
                 path=p.path,
                 field=p.field,
                 old_unknown=p.old_unknown,
@@ -613,62 +611,6 @@ def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
             for p in planned[:100]
         ],
     )
-
-
-async def _plan(db: DbDep, conn: LibraryConnection, body: PlexSyncIn) -> list[Planned]:
-    if body.scope != "library" and body.key is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist or album?")
-    return await plan_sync(
-        db, conn.library_id, body.scope, body.key, set(body.fields), conn.user_id
-    )
-
-
-@router.post("/plex-sync/preview", response_model=PlexSyncPreviewOut)
-async def plex_sync_preview(
-    library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep
-) -> PlexSyncPreviewOut:
-    """What writing Plex's metadata to the files would change (nothing is written)."""
-    conn = await owner_connection(db, user, library_id)
-    return _preview(await _plan(db, conn, body))
-
-
-@router.post("/plex-sync", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
-async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep) -> TagChangeSetOut:
-    """Write Plex's metadata to the files: recorded as one edit (undo it as a whole)."""
-    conn, server = await _editable(db, user, library_id)
-    planned = await _plan(db, conn, body)
-    if not planned:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already match Plex.")
-    files = len({p.media_file_id for p in planned})
-    where = {"library": "the library", "artist": "an artist", "album": "an album"}[body.scope]
-    change_set = TagChangeSet(
-        library_id=server.id,
-        user_id=user.id,
-        kind="edit",
-        description=(body.description or "").strip()
-        or f"Plex's metadata to {files} {'file' if files == 1 else 'files'} ({where})",
-    )
-    db.add(change_set)
-    await db.flush()
-    rows = [
-        {
-            "change_set_id": change_set.id,
-            "media_file_id": p.media_file_id,
-            "path": p.path,
-            "item_key": p.item_key,
-            "field": p.field,
-            "old_value": p.old_value,
-            "new_value": p.new_value,
-            "status": "pending",
-        }
-        for p in planned
-    ]
-    for start in range(0, len(rows), 2000):
-        await db.execute(insert(TagChange).values(rows[start : start + 2000]))
-    await db.commit()
-    await enqueue_tag_changes(change_set)
-    [out] = await _sets_out(db, [change_set])
-    return out
 
 
 # --- what the library knows, written by itself (humpback.tags.writing) ------------------------
@@ -727,8 +669,8 @@ async def write_now(library_id: int, db: DbDep, user: UserDep) -> TagWritingNowO
 # --- cover songs into the files ---------------------------------------------------------------
 
 
-@router.post("/cover-tags/preview", response_model=PlexSyncPreviewOut)
-async def cover_tags_preview(library_id: int, db: DbDep, user: UserDep) -> PlexSyncPreviewOut:
+@router.post("/cover-tags/preview", response_model=TagsPreviewOut)
+async def cover_tags_preview(library_id: int, db: DbDep, user: UserDep) -> TagsPreviewOut:
     """Which files would get the original artist of the cover they are (nothing is written)."""
     conn = await owner_connection(db, user, library_id)
     return _preview(await plan_cover_tags(db, conn.library_id))
