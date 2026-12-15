@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useAlbum, useArtist, useArtistMembers, useLibrarySearch } from '../api/library'
 import { formatCount } from '../format'
@@ -79,19 +79,17 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
     <div className="relative space-y-6 text-sm leading-relaxed">
       {a && (
         <section className="relative">
-          <ArtistPicture key={a.item_key} libraryId={libraryId} artistKey={a.item_key} plex={picture} />
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
-          <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
-            <button
-              type="button"
-              data-click="open"
-              onClick={() => go(`/library/artists/${a.item_key}`)}
-              className="text-left hover:underline"
-              {...menuProps({ kind: 'artist', libraryId, key: a.item_key, title: a.title, thumb: a.thumb })}
-            >
-              {a.title}
-            </button>
-          </h3>
+          <ArtistHead
+            key={a.item_key}
+            libraryId={libraryId}
+            artist={a}
+            plex={picture}
+            open={{
+              'data-click': 'open',
+              onClick: () => go(`/library/artists/${a.item_key}`),
+              ...menuProps({ kind: 'artist', libraryId, key: a.item_key, title: a.title, thumb: a.thumb }),
+            }}
+          />
           {aboutText(a) ? (
             <>
               <p className="whitespace-pre-line text-muted">{aboutText(a)}</p>
@@ -227,17 +225,61 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
 
 /** The artist's picture: the library's when it has one, else fanart.tv's background; nothing when
  * neither has one. */
-function ArtistPicture({ libraryId, artistKey, plex }: { libraryId: number; artistKey: number; plex: string | null }) {
-  const fanart = `/api/libraries/${libraryId}/library/artists/${artistKey}/fanart/background`
-  const [src, setSrc] = useState<string | null>(plex ?? fanart)
-  if (!src) return null
+/** The artist's picture, with their logo on it when there's one (and then not their name
+ * under the heading: the logo says it, and opens their page as the name does), and the
+ * heading. */
+function ArtistHead({
+  libraryId,
+  artist: a,
+  plex,
+  open,
+}: {
+  libraryId: number
+  artist: { item_key: number; title: string; fanart?: { logo: boolean; version?: number } | null }
+  plex: string | null
+  open: ComponentProps<'button'> & { 'data-click': string }
+}) {
+  const fanart = `/api/libraries/${libraryId}/library/artists/${a.item_key}/fanart`
+  const background = `${fanart}/background`
+  const [src, setSrc] = useState<string | null>(plex ?? background)
+  const [noLogo, setNoLogo] = useState(false)
+  // (In its address: it changes when the owner chooses another logo, so that one shows.)
+  const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
+  const logo = Boolean(src && a.fanart?.logo && !noLogo)
   return (
-    <img
-      src={src}
-      alt=""
-      onError={() => setSrc(src === fanart ? null : fanart)}
-      className="-mx-5 -mt-1 mb-4 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
-    />
+    <>
+      {src && (
+        <div className="relative -mx-5 -mt-1 mb-4 aspect-[16/9]">
+          <img
+            src={src}
+            alt=""
+            onError={() => setSrc(src === background ? null : background)}
+            className="size-full object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
+          />
+          {/* (Where the picture's whole, above where it fades away.) */}
+          {logo && (
+            <button type="button" aria-label={a.title} {...open} className="absolute bottom-[42%] left-5 h-[34%] w-[70%]">
+              <img
+                src={`${fanart}/logo${stamp}`}
+                alt=""
+                onError={() => setNoLogo(true)}
+                className="size-full object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+              />
+            </button>
+          )}
+        </div>
+      )}
+      <p className={`text-[11px] font-semibold uppercase tracking-wider text-accent ${logo ? 'mb-2' : ''}`}>About the artist</p>
+      {logo ? (
+        <h3 className="sr-only">{a.title}</h3>
+      ) : (
+        <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
+          <button type="button" {...open} className="text-left hover:underline">
+            {a.title}
+          </button>
+        </h3>
+      )}
+    </>
   )
 }
 
