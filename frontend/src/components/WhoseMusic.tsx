@@ -56,8 +56,8 @@ function useWhose(server: Schemas['LibraryOut']) {
   const asked = show.variables
   const value = show.isPending && asked ? (!asked.shown ? 'mine' : asked.friend != null ? `friend-${asked.friend}` : 'all') : current
   const options: Choice[] = [
-    { value: 'all', label: 'Everything' },
     { value: 'mine', label: 'Only mine' },
+    { value: 'all', label: 'Everything' },
     ...friends.map((f) => ({ value: `friend-${f.peer_id}`, label: f.server, group: 'Friends' })),
   ]
   const choose = (v: string) => {
@@ -104,7 +104,7 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
   }, [open])
   const settings = usePlayerSettings()
   if (!whose) return null
-  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options[0]
+  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options.find((o) => o.value === 'all')!
   const names = settings.whose_names ?? true
   const button = (
     <button
