@@ -18822,13 +18822,13 @@ export interface components {
             hide_artist_picture: boolean;
             /**
              * Fades
-             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay gapless.
+             * @description Smooth fades: the next track starts in the quiet ending of the one before, by its own quiet intro (from the tracks' loudness ramps), so the gap between them is as small as it can be. Neither one's volume changes. An album's tracks stay gapless.
              * @default true
              */
             fades: boolean;
             /**
              * Fade Seconds
-             * @description The longest a fade is.
+             * @description The longest two tracks overlap.
              * @default 15
              */
             fade_seconds: number;

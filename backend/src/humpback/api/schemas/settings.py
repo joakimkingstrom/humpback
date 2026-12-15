@@ -181,11 +181,14 @@ class PlayerSettings(BaseModel):
     )
     fades: bool = Field(
         default=True,
-        description="Sweet fades: each song fades into the next, overlapping its quiet ending "
-        "with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay "
+        description="Smooth fades: the next track starts in the quiet ending of the one "
+        "before, by its own quiet intro (from the tracks' loudness ramps), so the gap between "
+        "them is as small as it can be. Neither one's volume changes. An album's tracks stay "
         "gapless.",
     )
-    fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    fade_seconds: int = Field(
+        default=15, ge=5, le=30, description="The longest two tracks overlap."
+    )
     fade_end_db: int = Field(
         default=-12,
         ge=-30,

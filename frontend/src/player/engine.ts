@@ -299,9 +299,10 @@ function wire(deck: Deck, n: number) {
     remember()
   })
   el.addEventListener('ended', () => {
-    // (A song ending while the next fades in, before that's shown: the next is shown now.)
-    if (handover?.from === deck) return settleHandover()
+    // (A track ending while the next one plays, before that's shown: the next is shown now.)
+    if (handover?.from === deck) settleHandover()
     if (mine()) void songEnded()
+    else if (deck.itemId !== null) release(deck) // (the outgoing track, played out)
   })
   el.addEventListener('error', () => {
     if (deck.itemId === null) return
@@ -640,15 +641,16 @@ function release(deck: Deck) {
   deck.gain = 1
 }
 
-/** The song before, still fading out under the playing one: gone (paused or stopped). */
+/** The track before, still playing out (or fading out) under the playing one: gone (paused or
+ * stopped). */
 function dropFading() {
   if (!decks) return
   settleHandover()
-  for (const d of decks) if (d !== playing() && ramps.has(d)) release(d)
+  for (const d of decks) if (d !== playing() && (ramps.has(d) || !d.el.paused)) release(d)
 }
 
-/** Near its end, the playing song fades into the next (if it's loaded and they aren't gapless
- * on an album). */
+/** In the playing track's quiet ending, the next one starts (if it's loaded and they aren't
+ * gapless on an album). Neither one's volume changes. */
 function maybeFade(el: HTMLAudioElement) {
   if (!fades.on || handover || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
   const now = current()
@@ -657,12 +659,12 @@ function maybeFade(el: HTMLAudioElement) {
   const [from, to] = [withRamps(now), withRamps(next)]
   const plan = fadePlan(from, to, fades)
   if (!plan || el.duration - el.currentTime > plan.start) return
-  void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in, shownAfter: handoverAfter(plan, from, to) } })
+  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to) } })
 }
 
-// --- what's shown while a song fades in ---------------------------------------------------
+// --- what's shown while the next track starts ----------------------------------------------
 
-/** A sweet fade under way: the incoming song (`item`, on `to`) plays, but the outgoing one (on
+/** Two tracks overlapping: the incoming one (`item`, on `to`) plays, but the outgoing one (on
  * `from`, still the playing deck) is shown until `at`, when the incoming one is the louder. */
 let handover: { from: Deck; to: Deck; item: QueueItem; at: number } | null = null
 
@@ -685,6 +687,7 @@ function settleHandover() {
   })
   mediaSession(h.item)
   remember()
+  measureAhead()
   if (!h.to.el.paused) timeline('playing')
   void windowAround(h.item.item_id).then(() => {
     void topUp()
@@ -718,19 +721,24 @@ function withRamps(item: QueueItem): QueueItem {
   return found ? { ...item, start_ramp: found.start, end_ramp: found.end } : item
 }
 
-/** Ask for a song's ramps, ahead of its fades (once a song; read from the file the first time). */
+/** Ask for a track's ramps, ahead of its fades (once a track; read from the file the first
+ * time). */
 function measure(item: QueueItem | undefined) {
   if (!item || state.libraryId === null || item.start_ramp?.length || item.end_ramp?.length || measured.has(item.item_key)) return
   const key = item.item_key
-  measured.set(key, { start: [], end: [] }) // (asked)
+  measured.set(key, { start: [], end: [] }) // (asked: none till they come, or when it has none)
+  if (measured.size > 1000) measured.delete(measured.keys().next().value!)
   fetchRamps(state.libraryId, key)
-    .then((found) => {
-      if (measured.size > 1000) measured.delete(measured.keys().next().value!)
-      if (found.start.length || found.end.length) measured.set(key, found)
-      else measured.delete(key) // (asked again another time)
-    })
-    .catch(() => measured.delete(key))
+    .then((found) => measured.has(key) && measured.set(key, found))
+    .catch(() => measured.delete(key)) // (asked again another time)
 }
+
+/** The playing track's ramps and the next two's, asked for as soon as they're queued: ready
+ * long before their fades. */
+function measureAhead() {
+  for (let k = 0; k < MEASURE_AHEAD; k++) measure(state.items[state.index + k])
+}
+const MEASURE_AHEAD = 3
 
 /** A skip's fade into the song at `to` (in the queue's window), when something's playing. */
 const skipping = (to: number, press: Press = 'click') =>
@@ -831,25 +839,25 @@ function load(deck: Deck, item: QueueItem, at = 0) {
  * one does. */
 async function playIndex(
   index: number,
-  { at = 0, autoplay = true, fade }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number; shownAfter?: number } } = {},
+  {
+    at = 0,
+    autoplay = true,
+    fade,
+    overlap,
+  }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number }; overlap?: { shownAfter: number } } = {},
 ): Promise<void> {
   const item = state.items[index]
   if (!item) return
   if (handover) {
-    // (The song fading in, chosen while it does, as Next does: it's simply shown now.)
+    // (The track starting, chosen while it does, as Next does: it's simply shown now.)
     const incoming = handover.item
     settleHandover()
     if (item.item_id === incoming.item_id && at === 0 && current()?.item_id === item.item_id) return
   }
   const outgoing = remote || oneDeck ? null : playing()
-  // A sweet fade: the outgoing song stays shown until the incoming one is the louder.
+  // An overlap: the outgoing track stays shown until the incoming one is the louder.
   const deferring = Boolean(
-    fade?.shownAfter !== undefined &&
-    autoplay &&
-    outgoing &&
-    !outgoing.el.paused &&
-    outgoing.itemId !== null &&
-    outgoing.itemId !== item.item_id,
+    overlap && autoplay && outgoing && !outgoing.el.paused && outgoing.itemId !== null && outgoing.itemId !== item.item_id,
   )
   const before = current()
   if (before && before.item_id !== item.item_id && state.status !== 'idle' && !deferring) timeline('stopped')
@@ -869,19 +877,14 @@ async function playIndex(
     return
   }
   if (deferring) {
+    // (Both at full volume: the outgoing one plays out, and is let go as it ends.)
     const [old, incoming] = [playing(), spare()]
-    ramp(old, fade!.out, fadeOut, () => {
-      if (handover?.from === old) settleHandover()
-      if (old !== playing()) release(old)
-    })
     stopRamp(incoming)
-    incoming.gain = 0
+    incoming.gain = 1
     load(incoming, item, at)
     applyVolume()
-    measure(item)
-    handover = { from: old, to: incoming, item, at: Date.now() + fade!.shownAfter! * 1000 }
+    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000 }
     stopAudio() // (a preview playing stops)
-    ramp(incoming, fade!.in, fadeIn)
     try {
       await incoming.el.play()
     } catch {
@@ -914,7 +917,7 @@ async function playIndex(
   applyVolume()
   set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
   load(deck, item, at)
-  measure(item)
+  measureAhead()
   mediaSession(item)
   remember()
   // (The music starts first: what's around it in the queue, a station's next songs and the
@@ -936,7 +939,7 @@ async function playIndex(
 }
 
 function preloadNext() {
-  measure(state.items[state.index + 1])
+  measureAhead()
   if (oneDeck) return
   const next = state.items[state.index + 1]
   if (!next || spare().itemId === next.item_id) return
@@ -1054,6 +1057,7 @@ function take(q: Queue, itemId: number | null) {
     total: q.total,
     shuffled: q.shuffled,
   })
+  measureAhead()
 }
 
 // --- what the app calls -------------------------------------------------------------------
@@ -1561,6 +1565,7 @@ export async function removeQueueItem(itemId: number): Promise<{ itemKey: number
     index: i < state.index ? state.index - 1 : state.index,
     total: Math.max(0, state.total - 1),
   })
+  measureAhead()
   try {
     await removeFromQueue(libraryId, queueId, itemId)
   } catch (error) {
