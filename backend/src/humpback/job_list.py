@@ -53,6 +53,7 @@ TASK_NAMES = {
     "humpback.worker.check_artist_folders": "Checking the artist folders' images",
     "humpback.worker.capture_plex_plays": "Reading new plays from Plex",
     "humpback.worker.build_playlist": "Building a playlist",
+    "humpback.worker.delete_scrobbles": "Deleting scrobbles",
 }
 
 FILE_JOBS = {

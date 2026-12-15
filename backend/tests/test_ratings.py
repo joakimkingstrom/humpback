@@ -15,6 +15,7 @@ from humpback.history.listen_counts import refresh_listen_counts
 from humpback.ratings.queue import ARTIST_GAP, QueueItem, interleave
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
+from tests.test_listens import run_queued_deletes
 from tests.test_stats import add_listens
 from tests.test_sync import owner_with_library
 
@@ -181,6 +182,7 @@ async def test_listen_counts_per_item(app: FastAPI, plex: FakePlex) -> None:
 
     # Re-running reflects deletions too.
     await owner.delete("/api/listens", headers=CSRF)
+    await run_queued_deletes()
     await refresh(owner)
     async with get_sessionmaker()() as db:
         total = await db.scalar(

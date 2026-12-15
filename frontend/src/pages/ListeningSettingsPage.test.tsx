@@ -101,6 +101,23 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
 }
 
 describe('ListeningSettingsPage', () => {
+  it('deletes scrobbles in the background, and says when it is done', async () => {
+    const fetch = renderPage({
+      'GET /api/auth/me': user,
+      'GET /api/listens/deleting': { deleting: false },
+      'DELETE /api/listens': { deleting: 259741 },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete imported ListenBrainz scrobbles' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(await screen.findByText('Deleting 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete all scrobbles' })).toBeDisabled()
+    const sent = fetch.mock.calls.map(([r]) => r as Request).find((r) => r.method === 'DELETE')
+    expect(new URL(sent!.url).searchParams.get('source')).toBe('listenbrainz')
+    // The worker finished: the next look says so.
+    expect(await screen.findByText('Deleted 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete all scrobbles' })).toBeEnabled()
+  })
+
   it('tells non-admins to ask for an API key when Last.fm import is not set up', async () => {
     renderPage(
       {

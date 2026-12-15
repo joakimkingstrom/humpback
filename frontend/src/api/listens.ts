@@ -23,6 +23,7 @@ const PAGE = 50
 const listenKeys = {
   all: ['listens'] as const,
   summary: ['listens', 'summary'] as const,
+  deleting: ['listens', 'deleting'] as const,
   list: ['listens', 'list'] as const,
   lastfm: ['listens', 'lastfm'] as const,
   plex: ['listens', 'plex'] as const,
@@ -69,11 +70,29 @@ export function useDeleteListen() {
   })
 }
 
+/** Delete your scrobbles from one source, or all of them. The worker does it: the answer says
+ * how many are being deleted, and useDeletingScrobbles follows it until it's done. */
 export function useDeleteListens() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (source: ListenSource | null) => unwrap(api.DELETE('/api/listens', { params: { query: source ? { source } : {} } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: listenKeys.all }),
+    onSuccess: () => qc.setQueryData(listenKeys.deleting, true),
+  })
+}
+
+/** Whether a deletion of your scrobbles is under way; polls while it is, and refreshes the
+ * history once it's done. */
+export function useDeletingScrobbles() {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: listenKeys.deleting,
+    queryFn: async () => {
+      const { deleting } = await unwrap(api.GET('/api/listens/deleting'))
+      if (qc.getQueryData<boolean>(listenKeys.deleting) && !deleting)
+        void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'listens' && q.queryKey[1] !== 'deleting' })
+      return deleting
+    },
+    refetchInterval: (query) => (query.state.data ? 2000 : false),
   })
 }
 

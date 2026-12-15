@@ -5,6 +5,7 @@ import { useMe, useSetPreferences } from '../api/hooks'
 import {
   useConnectListenBrainz,
   useDeleteListens,
+  useDeletingScrobbles,
   useDisconnectListenBrainz,
   useListenBrainz,
   useListenBrainzImport,
@@ -632,10 +633,19 @@ function SendProgress({ job }: { job: Schemas['ListenImportOut'] }) {
   )
 }
 
-function ConfirmDelete({ label, source }: { label: string; source: ListenSource | null }) {
+function ConfirmDelete({
+  label,
+  source,
+  waiting,
+  onStarted,
+}: {
+  label: string
+  source: ListenSource | null
+  waiting: boolean
+  onStarted: (count: number) => void
+}) {
   const remove = useDeleteListens()
   const [confirming, setConfirming] = useState(false)
-  const [result, setResult] = useState<number | null>(null)
   return (
     <div className="space-y-2">
       {confirming ? (
@@ -647,7 +657,7 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
             onClick={() =>
               remove.mutate(source, {
                 onSuccess: (data) => {
-                  setResult(data.deleted)
+                  onStarted(data.deleting)
                   setConfirming(false)
                 },
               })
@@ -660,31 +670,38 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
           </Button>
         </div>
       ) : (
-        <Button
-          variant="danger"
-          onClick={() => {
-            setResult(null)
-            setConfirming(true)
-          }}
-        >
+        <Button variant="danger" disabled={waiting} onClick={() => setConfirming(true)}>
           {label}
         </Button>
       )}
-      {result !== null && <p className="text-sm text-muted">Deleted {formatCount(result)} listens.</p>}
       {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
     </div>
   )
 }
 
+/** Deleting scrobbles: the worker does it, so a few hundred thousand don't time out. While it
+ * runs, the buttons wait and a line says so; it carries on if you leave the page. */
 export function DeleteHistoryCard() {
+  const deleting = useDeletingScrobbles()
+  const [count, setCount] = useState<number | null>(null)
+  const waiting = deleting.data === true
+  const how = count === null ? 'scrobbles' : `${formatCount(count)} ${count === 1 ? 'scrobble' : 'scrobbles'}`
+  const buttons = (
+    [
+      ['Delete imported Last.fm scrobbles', 'lastfm'],
+      ['Delete imported ListenBrainz scrobbles', 'listenbrainz'],
+      ['Delete all scrobbles', null],
+    ] as const
+  ).map(([label, source]) => <ConfirmDelete key={label} label={label} source={source} waiting={waiting} onStarted={setCount} />)
   return (
-    <Card help="Deleting only removes plays from Humpback. Last.fm and ListenBrainz keep their own copies." title="Delete">
+    <Card help="Deleting only removes scrobbles from Humpback. Last.fm and ListenBrainz keep their own copies." title="Delete">
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-4">
-          <ConfirmDelete label="Delete imported Last.fm plays" source="lastfm" />
-          <ConfirmDelete label="Delete imported ListenBrainz plays" source="listenbrainz" />
-          <ConfirmDelete label="Delete all listening history" source={null} />
-        </div>
+        <div className="flex flex-wrap gap-4">{buttons}</div>
+        {waiting ? (
+          <p className="text-sm text-muted">Deleting {how}. It carries on if you leave this page.</p>
+        ) : (
+          count !== null && <p className="text-sm text-muted">Deleted {how}.</p>
+        )}
       </div>
     </Card>
   )

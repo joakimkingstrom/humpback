@@ -1367,7 +1367,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Listens
-         * @description Delete the user's listens from one source, or all of them.
+         * @description Delete the user's scrobbles from one source, or all of them. A few hundred thousand
+         *     take a while, so the worker does it: `GET /api/listens/deleting` says when it's done.
          */
         delete: operations["delete_listens_api_listens_delete"];
         options?: never;
@@ -1404,6 +1405,26 @@ export interface paths {
          * @description All your listens (duplicates left out), oldest first, as ListenBrainz JSON lines.
          */
         get: operations["export_listens_api_listens_export_jsonl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listens/deleting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleting
+         * @description Whether a deletion of your scrobbles is under way.
+         */
+        get: operations["deleting_api_listens_deleting_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12849,10 +12870,21 @@ export interface components {
              */
             order: "random" | "popular" | "listed";
         };
-        /** DeletedOut */
-        DeletedOut: {
-            /** Deleted */
-            deleted: number;
+        /** DeletingOut */
+        DeletingOut: {
+            /**
+             * Deleting
+             * @description How many scrobbles are being deleted, in the background.
+             */
+            deleting: number;
+        };
+        /** DeletionOut */
+        DeletionOut: {
+            /**
+             * Deleting
+             * @description Whether a deletion of your scrobbles is under way.
+             */
+            deleting: boolean;
         };
         /**
          * Dials
@@ -26440,12 +26472,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeletedOut"];
+                    "application/json": components["schemas"]["DeletingOut"];
                 };
             };
             /** @description Validation Error */
@@ -26495,6 +26527,26 @@ export interface operations {
                 };
                 content: {
                     "application/x-ndjson": unknown;
+                };
+            };
+        };
+    };
+    deleting_api_listens_deleting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"];
                 };
             };
         };
