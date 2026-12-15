@@ -1,5 +1,5 @@
 import { errorMessage } from '../api/client'
-import { useAdminLibraries, useAdminUsers, useApproveLibrary, useRemoveUser, useUpdateUser } from '../api/hooks'
+import { useAdminUsers, useRemoveUser, useUpdateUser } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { useConfirm } from '../components/Confirm'
@@ -7,43 +7,6 @@ import { LinkToCopy } from '../components/InvitesCard'
 import { useResetLink } from '../api/accounts'
 import { useEveryoneSharedWith, useStopSharing } from '../api/federation'
 import { formatCount, formatRelative } from '../format'
-
-/** Users & access: which servers people may use. Only while Plex servers are connected
- * (the music folder's library alone is everyone's). */
-export function ServersCard() {
-  const servers = useAdminLibraries()
-  const approve = useApproveLibrary()
-  if (servers.data && servers.data.length <= 1) return null
-  return (
-    <Card title="Servers">
-      {servers.isPending && <Spinner small />}
-      {servers.isError && <Notice tone="error">{errorMessage(servers.error)}</Notice>}
-      {servers.data?.length === 0 && <p className="text-sm text-muted">No servers connected yet.</p>}
-      <ul className="divide-y divide-border">
-        {servers.data?.map((s) => (
-          <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-            <span>
-              <span className="font-medium">{s.name}</span>
-              <span className="ml-2 text-xs text-muted">
-                {s.user_count} {s.user_count === 1 ? 'user' : 'users'}
-              </span>
-            </span>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-accent"
-                checked={s.approved}
-                disabled={approve.isPending}
-                onChange={(e) => approve.mutate({ id: s.id, approved: e.target.checked })}
-              />
-              Approved
-            </label>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
 
 export function UsersCard({ selfId }: { selfId: number }) {
   const users = useAdminUsers()
@@ -77,10 +40,11 @@ export function UsersCard({ selfId }: { selfId: number }) {
                 {u.is_admin && <Badge tone="accent">Admin</Badge>}
                 {!u.plex && <Badge>No Plex account</Badge>}
               </span>
-              <span className="block truncate text-xs text-muted">
-                {u.server_count} {u.server_count === 1 ? 'server' : 'servers'}
-                {u.last_login_at && ` · last signed in ${new Date(u.last_login_at).toLocaleDateString()}`}
-              </span>
+              {u.last_login_at && (
+                <span className="block truncate text-xs text-muted">
+                  {`Last signed in ${new Date(u.last_login_at).toLocaleDateString()}`}
+                </span>
+              )}
             </span>
             {u.id !== selfId && (
               <span className="flex gap-1">

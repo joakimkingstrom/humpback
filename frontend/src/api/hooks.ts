@@ -7,7 +7,6 @@ export const keys = {
   servers: ['servers'] as const,
   available: ['servers', 'available'] as const,
   sections: (id: number) => ['servers', id, 'sections'] as const,
-  adminLibraries: ['admin', 'servers'] as const,
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
   ownLibrary: ['own-library'] as const,
@@ -331,27 +330,6 @@ export function useSelectSections(libraryId: number) {
 }
 
 // --- admin -------------------------------------------------------------------------
-
-export function useAdminLibraries() {
-  return useQuery({
-    queryKey: keys.adminLibraries,
-    queryFn: () => unwrap(api.GET('/api/admin/libraries')),
-  })
-}
-
-export function useApproveLibrary() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
-      unwrap(
-        api.PUT('/api/admin/libraries/{library_id}', {
-          params: { path: { library_id: id } },
-          body: { approved },
-        }),
-      ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminLibraries }),
-  })
-}
 
 export function useAdminUsers() {
   return useQuery({
