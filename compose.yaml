@@ -348,6 +348,30 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Optional: Humpback on the internet through a Cloudflare Tunnel, with no port opened on
+  # this machine: `docker compose --profile cloudflared up -d`, or COMPOSE_PROFILES=cloudflared
+  # in .env. Make the tunnel in Cloudflare's dashboard (Zero Trust -> Networks -> Tunnels), put
+  # its token in .env as CLOUDFLARE_TUNNEL_TOKEN, and give it a public hostname whose service
+  # is http://frontend:8080. Put Cloudflare Access in front of it if you like (ACCESS_TEAM_DOMAIN
+  # and ACCESS_AUD, further down .env.example).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["cloudflared"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # Not required here, as with SearXNG's secret: without it, cloudflared says so and stops.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    read_only: true
+    networks:
+      - default
+    depends_on:
+      - frontend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   # Optional reverse proxy with Let's Encrypt, for setups without one:
   # `docker compose --profile traefik up -d`, or COMPOSE_PROFILES=traefik in .env (and set
   # HUMPBACK_HOST, TRAEFIK_ACME_EMAIL).

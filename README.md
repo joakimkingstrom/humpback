@@ -58,10 +58,11 @@ Services:
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
 | `tailscale` | Optional (`--profile tailscale`): Humpback on your tailnet over HTTPS, and on the internet with Funnel |
+| `cloudflared` | Optional (`--profile cloudflared`): Humpback on the internet through a Cloudflare Tunnel, with no port opened |
 | `echo` | Takes part in humpback.network, when that's switched on in Settings |
 | `sonic` | Optional (`--profile sonic`): sonic analysis of your music (`humpback-sonic`, see `analyser/`), which it only reads |
 
-The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
+The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `cloudflared`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
 
 ```bash
 COMPOSE_PROFILES=tailscale,traefik
