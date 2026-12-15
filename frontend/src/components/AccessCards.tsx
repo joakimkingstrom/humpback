@@ -11,6 +11,7 @@ import {
 } from '../api/accounts'
 import { errorMessage, type Schemas } from '../api/client'
 import { buttonClass, fieldClass } from './looks'
+import { Tooltip } from './Tooltip'
 import { useCardEdit } from './cardEditing'
 import { Button, Card, Columns, EditFields, Notice, Spinner } from './ui'
 
@@ -258,10 +259,19 @@ function OidcForm({ now, kind, onSaved }: { now: Schemas['OidcSettingsOut']; kin
   return (
     <div className="space-y-3 text-sm">
       {now.issuer && (
-        <p>
-          ✓ Set up with <span className="font-medium">{now.issuer}</span>
-          {now.from_env ? ', from .env.' : '.'} People link it on their Account page.
-        </p>
+        <div className="space-y-1">
+          {/* (The issuer on one line, cut short: the whole of it in the tooltip.) */}
+          <p className="flex min-w-0 gap-1">
+            <span className="shrink-0">✓ Set up with</span>
+            <Tooltip content={<span className="break-all">{now.issuer}</span>} className="min-w-0">
+              <span tabIndex={0} className="block min-w-0 truncate font-medium">
+                {now.issuer}
+              </span>
+            </Tooltip>
+            {now.from_env && <span className="shrink-0 text-muted">(.env)</span>}
+          </p>
+          <p className="text-muted">People link it on their Account page.</p>
+        </div>
       )}
       <EditFields>
         <form
