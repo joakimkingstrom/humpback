@@ -488,6 +488,17 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert there.status_code == 307, there.text
     assert there.headers["location"] == f"{away.address}/federation/play/abc1.{'f' * 64}"
     assert library.links == [("owner", {"track": 31, "target": None})]
+    # The player says which tracks play from a friend's library, and whose.
+    queue = await owner.post(
+        f"/api/libraries/{mine}/player/queues",
+        json={"kind": "songs", "item_keys": [keys["Karma Police"], keys["Airbag"]]},
+        headers={**CSRF, "X-Humpback-Player": PLAYER},
+    )
+    assert queue.status_code == 200, queue.text
+    assert {i["title"]: i["friend"] for i in queue.json()["items"]} == {
+        "Karma Police": None,
+        "Airbag": "Away",
+    }
     # (Asked again straight away, as a player does when it seeks: the same link.)
     await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
     assert len(library.links) == 1

@@ -56,6 +56,10 @@ class QueueItemOut(BaseModel):
     end_ramp: list[list[float]] = Field(
         description="The ending's level falling: (dB, seconds back from the end) pairs."
     )
+    friend: str | None = Field(
+        default=None,
+        description="The paired server it plays from, when it's from a friend's library.",
+    )
 
 
 class QueueOut(BaseModel):

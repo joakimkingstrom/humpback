@@ -40,7 +40,7 @@ import { nextTip, useLongPress } from './longPress'
 import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
-import { FormatBadge } from './NowPlayingBar'
+import { FormatBadge, FriendBadge } from './NowPlayingBar'
 import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
@@ -910,6 +910,7 @@ function Info({
               </button>
             </Tooltip>
           )}
+          <FriendBadge item={item} big />
           {label && <FormatBadge item={item} big />}
         </div>
         {item.cover_of?.artist && (

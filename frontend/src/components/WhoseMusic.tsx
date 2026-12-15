@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useShowShared } from '../api/hooks'
 import { useActiveLibrary } from '../api/library'
 import { useSharedLibraries } from '../api/federation'
-import { navClass, navMenuItem, navMenuPanel } from './looks'
+import { navMenuItem, navMenuPanel, navSwitchClass } from './looks'
 import { Select } from './Select'
 import type { Schemas } from '../api/client'
 
@@ -76,8 +76,15 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={navClass({ isActive: open })}
+        className={navSwitchClass(open)}
       >
+        <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+          <g fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+            <circle cx="6" cy="5.5" r="2.2" />
+            <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" />
+            <path d="M10.6 3.6a2.1 2.1 0 1 1 .4 4M11.6 9.8c1.3.3 2.2 1.5 2.4 3.2" />
+          </g>
+        </svg>
         <span className="inline-flex items-center gap-1">
           {chosen.label}
           <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>

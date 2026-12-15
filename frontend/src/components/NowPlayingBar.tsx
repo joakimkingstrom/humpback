@@ -446,13 +446,28 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
         <div ref={extras} className="flex shrink-0 items-center gap-3">
           {stars && <span className="inline-flex">{stars}</span>}
           <FormatBadge item={item} />
+          <FriendBadge item={item} />
         </div>
       )}
     </div>
   )
 }
 
-/** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
+/** A track from a friend's library says so, beside its format (in the bar and in now
+ * playing); the tooltip says whose. */
+export function FriendBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
+  if (!item.friend) return null
+  return (
+    <Tooltip content={`From ${item.friend}, a paired server`} className="shrink-0">
+      <span
+        className={`rounded border-[1.5px] border-accent/50 bg-accent/10 px-1.5 py-px font-semibold tracking-wide text-accent ${big ? 'text-[11px] leading-[17px]' : 'text-[10px]'}`}
+      >
+        Playing from friends’ library
+      </span>
+    </Tooltip>
+  )
+}
+
 /** The file's format; a click shows the signal path (in the bar and in now playing). */
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const player = usePlayer()

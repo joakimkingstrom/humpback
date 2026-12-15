@@ -19804,6 +19804,11 @@ export interface components {
              * @description The ending's level falling: (dB, seconds back from the end) pairs.
              */
             end_ramp: number[][];
+            /**
+             * Friend
+             * @description The paired server it plays from, when it's from a friend's library.
+             */
+            friend?: string | null;
         };
         /** QueueMove */
         QueueMove: {
