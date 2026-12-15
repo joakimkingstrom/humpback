@@ -83,6 +83,12 @@ class Listen(Base):
             unique=True,
             postgresql_where=text("source_ref IS NOT NULL"),
         ),
+        # Deleting a play looks for the plays that are duplicates of it.
+        Index(
+            "ix_listens_duplicate_of",
+            "duplicate_of",
+            postgresql_where=text("duplicate_of IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
