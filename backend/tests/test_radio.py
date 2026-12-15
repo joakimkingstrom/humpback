@@ -146,6 +146,35 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
 
 
 @pytest.mark.db
+async def test_the_librarys_songs_are_ready_before_a_station_starts(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    from humpback.player import radio
+
+    owner, sid = await owner_with_own_library(app)
+    # Play's sidebar asks for the stations as it opens: the songs are made ready then.
+    assert radio._pools == {}
+    assert (await owner.get(f"/api/libraries/{sid}/radio/stations")).status_code == 200
+    ((key, (made, songs, _mix)),) = radio._pools.items()
+    assert key[2:] == ("library", None) and songs
+
+    # Getting old, they're still used, so the station starts at once, and are made again
+    # after the response.
+    radio._pools[key] = (made - radio.POOL_TTL - 1, [], {})
+    url = f"/api/libraries/{sid}/radio/next"
+    library = {"source": {"kind": "library"}, "dj": "none"}
+    old = await owner.post(url, json={"station": library, "count": 1}, headers=CSRF)
+    assert old.status_code == 200 and old.json()["songs"] == []
+    fresh, again, _mix = radio._pools[key]
+    assert fresh > made and again
+
+    # Too old: the station waits for them.
+    radio._pools[key] = (fresh - radio.POOL_STALE - 1, [], {})
+    got = await owner.post(url, json={"station": library, "count": 1}, headers=CSRF)
+    assert len(got.json()["songs"]) == 1
+
+
+@pytest.mark.db
 async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     from humpback import sonic_file
     from humpback.config import get_settings
