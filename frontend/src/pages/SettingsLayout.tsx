@@ -12,6 +12,7 @@ import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
 import { CoverSourcesCard } from '../components/CoverSourcesCard'
+import { LyricsSourcesCard } from '../components/LyricsSourcesCard'
 import { DataThistleCard } from '../components/DataThistleCard'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
 import { InvitesCard } from '../components/InvitesCard'
@@ -249,7 +250,7 @@ function OtherServices() {
 }
 
 /** Common → Services → Music: the sources the library is looked up with, each added when
- * wanted, and beside them where biographies and reviews come from. */
+ * wanted, the ones that need no key (LRCLIB), and where biographies and reviews come from. */
 function MusicServices() {
   const musicBrainz = useMusicBrainzContact()
   const covers = useCoverSongsSettings()
@@ -257,6 +258,7 @@ function MusicServices() {
   return (
     <Sources
       what="to look the library up with"
+      fixed={<LyricsSourcesCard />}
       below={<AboutSourcesCard />}
       sources={[
         {

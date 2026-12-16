@@ -140,9 +140,9 @@ export const TABS: Tab[] = [
                 slug: 'music',
                 label: 'Music',
                 about:
-                  'What the library is looked up with: releases and artists, identifying files by their sound, and finding which tracks are covers.',
+                  'What the library is looked up with: releases and artists, identifying files by their sound, finding which tracks are covers, and lyrics.',
                 keywords:
-                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals',
+                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics',
               },
               {
                 slug: 'artwork',

@@ -231,6 +231,15 @@ async def test_looking_up_and_writing_lyrics(
     }  # fmt: skip
     assert (await owner.get(f"{base}/lyrics/latest")).json() is None
 
+    # LRCLIB is one of the services (needing no key, it's set up); turned off, it's asked
+    # nothing, and a lookup says why.
+    listed = (await owner.get("/api/admin/services")).json()
+    assert {"id": "lrclib", "configured": True, "enabled": True} in listed
+    await owner.put("/api/admin/services/lrclib", json={"enabled": False}, headers=CSRF)
+    refused = await owner.post(f"{base}/lyrics", json={}, headers=CSRF)
+    assert refused.status_code == 409 and "LRCLIB is turned off" in refused.text
+    await owner.put("/api/admin/services/lrclib", json={"enabled": True}, headers=CSRF)
+
     job = (await owner.post(f"{base}/lyrics", json={}, headers=CSRF)).json()
     assert (await owner.get(f"{base}/lyrics/latest")).json()["id"] == job["id"]
     plan = (await owner.get(f"{base}/lyrics/{job['id']}")).json()
