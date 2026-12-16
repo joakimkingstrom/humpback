@@ -17,6 +17,9 @@ import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './LibrariesPage'
 
 type Folder = Schemas['MusicFolderOut']
 
+/** Once imported, Plex's pictures are kept here: Humpback's (the import names them Plex's). */
+const KEPT_PICTURES = ARTIST_PICTURES.map((o) => (o.value === 'plex' ? { ...o, label: 'Humpback’s' } : o))
+
 const Icon = ({ d }: { d: string }) => (
   <svg
     viewBox="0 0 24 24"
@@ -455,14 +458,14 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-artist-pictures">
             <span className="block font-medium">
-              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and a picture imported from Plex.">
+              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and one kept in Humpback, such as one imported from Plex.">
                 Artists’ pictures
               </Help>
             </span>
           </span>
           <Select
             value={now.artist_pictures ?? 'folder'}
-            options={ARTIST_PICTURES}
+            options={KEPT_PICTURES}
             onChange={(artist_pictures) => set.mutate({ artist_pictures })}
             labelledBy="own-artist-pictures"
             size="sm"

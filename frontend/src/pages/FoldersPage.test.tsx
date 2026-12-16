@@ -296,6 +296,13 @@ it('saves chosen pictures as artist.jpg', async () => {
   await vi.waitFor(() => expect(pickedAgain).toBe(1))
 })
 
+it('calls the pictures imported from Plex Humpback’s: they’re kept here now', async () => {
+  show('pictures')
+  fireEvent.click(await screen.findByRole('button', { name: /Artists’ pictures.*The music folder’s/ }))
+  expect(await screen.findByRole('option', { name: 'Humpback’s' })).toBeTruthy()
+  expect(screen.queryByRole('option', { name: 'Plex’s' })).toBeNull()
+})
+
 it('writes the current pictures to disk', async () => {
   show('disk')
   fireEvent.click(await screen.findByRole('button', { name: 'Write now' }))
