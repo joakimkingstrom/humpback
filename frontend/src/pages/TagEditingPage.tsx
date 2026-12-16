@@ -258,7 +258,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
                   <div className="flex items-center justify-between gap-3 text-xs text-muted">
                     <label className="flex items-center gap-2">
                       <input type="checkbox" checked={allOnPage} onChange={togglePage} />
-                      Select all on this page
+                      Choose all on this page
                     </label>
                     <span>
                       {hiddenHere > 0 && `${formatCount(hiddenHere)} just fixed, hidden · `}
@@ -455,7 +455,7 @@ function AlbumRow({
   if (a.no_mbid) badges.push(a.no_mbid === a.files ? 'No MusicBrainz ID' : `${formatCount(a.no_mbid)} without MusicBrainz ID`)
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${a.title}`} className="shrink-0" />
+      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Choose ${a.title}`} className="shrink-0" />
       <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} className="size-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <Link to={`/library/albums/${a.item_key}`} className="block truncate text-sm font-medium hover:underline">

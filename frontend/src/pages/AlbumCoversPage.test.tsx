@@ -205,8 +205,8 @@ describe('Album covers', () => {
       </QueryClientProvider>,
     )
     // Shift-click: a range.
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Dummy' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select OK Computer OKNOTOK' }), { shiftKey: true })
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Choose Dummy' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Choose OK Computer OKNOTOK' }), { shiftKey: true })
     fireEvent.click(screen.getByRole('button', { name: 'Apply best match to 2 ticked' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
     await vi.waitFor(() => expect(requests('/api/libraries/1/artwork/albums/best')).toHaveLength(1))

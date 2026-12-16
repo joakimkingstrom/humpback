@@ -928,7 +928,7 @@ function Info({
           on={player.shuffled}
           onClick={() => void toggleShuffle()}
           d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
-          off={player.radio ? 'No shuffling on a radio: it picks as it goes' : undefined}
+          off={player.radio ? 'No shuffling on a radio: it chooses as it goes' : undefined}
         />
         <Control
           label="Previous"

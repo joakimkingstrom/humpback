@@ -313,7 +313,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
           Review {changes.length || ''} {changes.length === 1 ? 'change' : 'changes'}
         </Button>
         {!readOnly && (
-          <Tooltip content="What Humpback knows that the tags don’t say: genres, dates, labels, whose song a cover is, MusicBrainz IDs, your ratings">
+          <Tooltip content="What Humpback knows that the tags don’t say: genres, dates, labels, who a cover’s original is by, MusicBrainz IDs, your ratings">
             <Button onClick={() => setFilling(true)}>Fill in from the library</Button>
           </Tooltip>
         )}

@@ -109,7 +109,7 @@ function AdminSharing({ value }: { value: Sharing }) {
             <div className="grid items-center gap-3 sm:grid-cols-[12rem_1fr]">
               <span>
                 <span className="block font-medium">
-                  <Help text="Selected by default. Whoever creates a link can choose another.">New links use</Help>
+                  <Help text="Chosen by default. Whoever creates a link can choose another.">New links use</Help>
                 </span>
               </span>
               <Select

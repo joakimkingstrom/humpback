@@ -680,7 +680,7 @@ function Controls({ player }: { player: PlayerState }) {
     <div className="flex shrink-0 items-center gap-1">
       <IconButton
         label="Shuffle"
-        tip={player.radio ? 'No shuffling on a radio: it picks as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
+        tip={player.radio ? 'No shuffling on a radio: it chooses as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
         pressed={player.shuffled}
         disabled={player.radio}
         onClick={() => void toggleShuffle()}

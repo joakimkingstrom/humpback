@@ -131,8 +131,8 @@ function Rules({ now }: { now: Metadata }) {
             <b className="font-medium text-text">Replace</b> keeps the field in sync with MusicBrainz.
           </li>
           <li>
-            The original artist of a cover comes from Cover songs (SecondHandSongs and MusicBrainz), alongside your files' Original artist
-            tag. A cover you mark manually always counts.
+            The original artist of a cover comes from Cover songs (SecondHandSongs and MusicBrainz), alongside your files’ Original artist
+            tag. A cover you mark by hand always counts.
           </li>
           <li>
             <b className="font-medium text-text">humpback.network</b> is what three trusted servers on unrelated networks agree on (when

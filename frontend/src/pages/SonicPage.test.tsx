@@ -232,7 +232,7 @@ it('says how to start the analyser when there are no results', async () => {
   status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
-  expect(screen.queryByText('Which sounds more like it?')).not.toBeInTheDocument()
+  expect(screen.queryByText('Which is heavier?')).not.toBeInTheDocument()
 })
 
 it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
@@ -336,7 +336,7 @@ it('has the ready-made dials beside the two, taught the same way and not among y
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   expect(within(card).getAllByRole('button', { name: 'Happier' })).toHaveLength(2)
   expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=happy')).toHaveLength(1)
-  expect(screen.queryByRole('button', { name: 'Delete the Sad to Happy dial' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove the Sad to Happy dial' })).not.toBeInTheDocument()
 })
 
 it('says when a dial is a first guess from the words at its ends', async () => {

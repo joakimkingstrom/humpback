@@ -359,9 +359,9 @@ function GigItem({ gig, libraryId }: { gig: Gig; libraryId: number | null }) {
           variant="ghost"
           busy={remove.isPending}
           aria-label={`Remove the gig on ${gig.date}`}
-          onClick={() => ask({ title: 'Remove this gig?', yes: 'Delete', danger: true, then: () => remove.mutate(gig.id) })}
+          onClick={() => ask({ title: 'Remove this gig?', yes: 'Remove', danger: true, then: () => remove.mutate(gig.id) })}
         >
-          Delete
+          Remove
         </Button>
         {asking}
       </div>

@@ -109,12 +109,12 @@ describe('ListeningSettingsPage', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Remove imported ListenBrainz scrobbles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
-    expect(await screen.findByText('Deleting 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
+    expect(await screen.findByText('Removing 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeDisabled()
     const sent = fetch.mock.calls.map(([r]) => r as Request).find((r) => r.method === 'DELETE')
     expect(new URL(sent!.url).searchParams.get('source')).toBe('listenbrainz')
     // The worker finished: the next look says so.
-    expect(await screen.findByText('Deleted 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('Removed 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeEnabled()
   })
 

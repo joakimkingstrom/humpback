@@ -695,13 +695,13 @@ export function DeleteHistoryCard() {
     ] as const
   ).map(([label, source]) => <ConfirmDelete key={label} label={label} source={source} waiting={waiting} onStarted={setCount} />)
   return (
-    <Card help="This only removes scrobbles from Humpback. Last.fm and ListenBrainz keep their own copies." title="Delete">
+    <Card help="This only removes scrobbles from Humpback. Last.fm and ListenBrainz keep their own copies." title="Remove">
       <div className="space-y-4">
         <div className="flex flex-wrap gap-4">{buttons}</div>
         {waiting ? (
-          <p className="text-sm text-muted">Deleting {how}. It carries on if you leave this page.</p>
+          <p className="text-sm text-muted">Removing {how}. It carries on if you leave this page.</p>
         ) : (
-          count !== null && <p className="text-sm text-muted">Deleted {how}.</p>
+          count !== null && <p className="text-sm text-muted">Removed {how}.</p>
         )}
       </div>
     </Card>

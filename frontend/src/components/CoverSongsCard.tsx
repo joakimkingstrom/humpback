@@ -110,7 +110,7 @@ export function CoverSongsCard() {
                   <Tooltip
                     content={
                       <>
-                        For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails' original, and
+                        For example, with three versions of “Hurt” in the library (Johnny Cash’s, Nine Inch Nails’ original, and
                         Sevendust’s), looking them all up takes four requests instead of eight: Johnny Cash’s list and his cover’s page, and
                         then the track’s page covers the other two.
                       </>

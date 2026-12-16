@@ -236,7 +236,7 @@ describe('Tag editing', () => {
     expect(screen.getAllByText('No MusicBrainz ID')).toHaveLength(2)
     expect(screen.getByText(/3 files aren’t in the library/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText('Select all on this page'))
+    fireEvent.click(screen.getByLabelText('Choose all on this page'))
     expect(screen.getByText('2 albums selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Look up on MusicBrainz' }))
     const dialog = await screen.findByRole('dialog', { name: 'MusicBrainz releases' })
@@ -280,7 +280,7 @@ describe('Tag editing', () => {
       fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).filter((u) => u.pathname === '/api/libraries/1/files/albums')
     expect(asked()[0].searchParams.get('skipped_within')).toBe('90')
 
-    fireEvent.click(screen.getByLabelText('Select all on this page'))
+    fireEvent.click(screen.getByLabelText('Choose all on this page'))
     fireEvent.click(screen.getByRole('button', { name: 'Look up on MusicBrainz' }))
     const dialog = await screen.findByRole('dialog', { name: 'MusicBrainz releases' })
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Accept 1 clear match' }))
