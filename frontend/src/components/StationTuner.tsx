@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
-import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials } from '../dials'
+import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS } from '../player/stations'
 import { Dial } from './DjDials'
@@ -58,17 +58,19 @@ export function DjButton({ big = false }: { big?: boolean }) {
   )
 }
 
-/** A popover's box: beside its button (above it on the bar), on screen; closed by a click away
- * or Escape. */
+/** A popover's box: beside its button (above it on the bar), on screen and no taller than the
+ * room there (it scrolls past that); closed by a click away or Escape. */
 function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => void) {
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current
     const at = anchor.current?.getBoundingClientRect()
     if (!el || !at) return
+    const above = at.top > window.innerHeight / 2
+    el.style.maxHeight = `${Math.max(120, above ? at.top - 18 : window.innerHeight - at.bottom - 18)}px`
     const { width, height } = el.getBoundingClientRect()
     el.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))}px`
-    el.style.top = `${at.top > window.innerHeight / 2 ? at.top - height - 10 : at.bottom + 10}px`
+    el.style.top = `${above ? at.top - height - 10 : at.bottom + 10}px`
     el.style.visibility = 'visible'
   }, [box, anchor])
   useEffect(() => {
@@ -139,6 +141,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   const [own, setOwn] = useState<Record<string, number>>(st.spec.own_dials ?? {})
   const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
   const [saving, setSaving] = useState(false)
+  // Dials left off the DJ button still show here when turned (as they were on opening, so one
+  // turned back doesn't go from under the pointer).
+  const [turned] = useState(
+    () =>
+      new Set(
+        [...Object.entries(st.spec.dials).filter(([, v]) => v), ...Object.entries(st.spec.own_dials ?? {}).filter(([, v]) => v)].map(
+          ([k]) => k,
+        ),
+      ),
+  )
   const box = usePopover(anchor, onClose)
 
   // Turned: the station follows once the dial stops moving.
@@ -151,15 +163,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
   const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch)
-  const shown = useDials(libraryId, dials).dials
-  const ownDials = useOwnDials(libraryId)
+  const hidden = useTunerHidden(libraryId)
+  const shown = useDials(libraryId, dials).dials.filter((x) => !hidden.includes(x.name) || turned.has(x.name))
+  const ownDials = useOwnDials(libraryId).filter((x) => !hidden.includes(x.slug) || turned.has(x.slug))
   return createPortal(
     <div
       ref={box}
       role="dialog"
       aria-label="The station’s dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[360px] space-y-4 rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
+      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>

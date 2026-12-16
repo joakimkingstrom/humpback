@@ -204,6 +204,14 @@ beforeEach(() => {
         case '/api/libraries/1/sonic/heavier/9':
           return json(null, 204)
       }
+      if (input.method === 'PUT' && url.pathname.startsWith('/api/libraries/1/sonic/tuner/')) {
+        const dial = url.pathname.split('/').pop()!
+        const { shown } = (await input.clone().json()) as { shown: boolean }
+        const others = ((status.tuner_hidden as string[] | undefined) ?? []).filter((d) => d !== dial)
+        status = { ...status, tuner_hidden: shown ? others : [...others, dial] }
+        put.push({ dial, shown })
+        return json(status.tuner_hidden)
+      }
       return json({ detail: 'Not found' }, 404)
     }),
   )
@@ -444,4 +452,26 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   fireEvent.click(within(mine).getByRole('button', { name: 'Remove the Dark to Bright dial' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
+})
+
+it('chooses which dials are on the DJ button: each dial’s card, and one for the two with nothing to teach', async () => {
+  status = { ...status, tuner_hidden: ['rating'] }
+  localStorage.removeItem('card-open:sonic-train-heavy')
+  show()
+  // Folded, the switch is there all the same.
+  const heavy = await screen.findByRole('switch', { name: 'Heaviness on the DJ button' })
+  expect(heavy).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(heavy)
+  await waitFor(() => expect(heavy).toHaveAttribute('aria-checked', 'false'))
+  expect(put).toEqual([{ dial: 'heavy', shown: false }])
+
+  const rating = screen.getByRole('switch', { name: 'Your rating on the DJ button' })
+  expect(rating).toHaveAttribute('aria-checked', 'false')
+  expect(screen.getByRole('switch', { name: 'Popularity on the DJ button' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(rating)
+  await waitFor(() => expect(rating).toHaveAttribute('aria-checked', 'true'))
+  expect(put).toEqual([
+    { dial: 'heavy', shown: false },
+    { dial: 'rating', shown: true },
+  ])
 })

@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -147,6 +148,11 @@ class Library(TimestampMixin, Base):
     # The server's public IP (from plex.tv), and where that is: home-network plays are
     # placed here on the listens map.
     public_address: Mapped[str | None] = mapped_column(String(64))
+    # The dials left out of the DJ button's (a playing station's dials), by name: "heavy",
+    # or one of the server's own by its slug (owner setting, Sonic analysis → Dial presets).
+    tuner_hidden: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
 
     users: Mapped[list[LibraryConnection]] = relationship(back_populates="server")
 
