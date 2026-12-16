@@ -17,6 +17,16 @@ it('finds how long an intro or an ending stays quiet', () => {
   // Quieter still (the default): less of it counts.
   expect(quietSpan(ramp)).toBeCloseTo((39 / 41.24) * 0.4, 3)
   expect(quietSpan([[0, 0]])).toBe(0) // loud from the start
+  // Humpback's own ramps: each half second's middle. Loud in the first: no quiet part.
+  expect(
+    quietSpan(
+      [
+        [-7, 0.25],
+        [-2, 0.75],
+      ],
+      -30,
+    ),
+  ).toBe(0)
   expect(quietSpan([])).toBeNull()
   expect(
     quietSpan([
@@ -58,6 +68,30 @@ it('starts the next track as the last ends without ramps, off, on an album, or w
   const a = song({ album_item_key: 1 })
   const b = song({ album_item_key: 2 })
   expect(fadePlan(a, b, on)).toBeNull()
+  // A hard ending into a loud start: nothing to overlap, so no clash (it was half a second).
+  const hard = song({
+    end_ramp: [
+      [-7, 0.25],
+      [-3, 0.75],
+    ],
+  })
+  const loud = song({
+    album_item_key: 201,
+    start_ramp: [
+      [-2, 0.25],
+      [-1, 0.75],
+    ],
+  })
+  expect(fadePlan(hard, loud, { ...on, quietEnd: -30, quietStart: -30 })).toBeNull()
+  // A loud start after a quiet ending: it starts where the ending falls below the setting.
+  const fading = song({
+    end_ramp: [
+      [-60, 0.25],
+      [-40, 0.75],
+      [-20, 1.25],
+    ],
+  })
+  expect(fadePlan(fading, loud, { ...on, quietEnd: -30, quietStart: -30 })!.start).toBeCloseTo(1, 3)
   expect(fadePlan(song({ album_item_key: 1, end_ramp: [[0, 0]] }), song({ album_item_key: 2, start_ramp: [[0, 0]] }), on)).toBeNull()
   expect(fadePlan(a, b, { ...on, on: false })).toBeNull()
   expect(gapless(a, song({ album_item_key: 1 }))).toBe(true)
