@@ -51,7 +51,10 @@ export function quietSpan(ramp: Ramp | null | undefined, quiet = QUIET_DB): numb
   let prev: number[] | null = null
   for (const p of points) {
     if (p[0] >= quiet) {
-      if (!prev) return p[1]
+      // Loud from its first point: no quiet part at all. (Humpback's points are each half
+      // second's middle, so the first is at 0.25 s: taken as quiet, it put the next track
+      // over a still-loud ending.)
+      if (!prev) return 0
       // Where the line between the two crosses it.
       const share = (quiet - prev[0]) / (p[0] - prev[0])
       return prev[1] + share * (p[1] - prev[1])
