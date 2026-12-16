@@ -58,17 +58,19 @@ export function DjButton({ big = false }: { big?: boolean }) {
   )
 }
 
-/** A popover's box: beside its button (above it on the bar), on screen; closed by a click away
- * or Escape. */
+/** A popover's box: beside its button (above it on the bar), on screen and no taller than the
+ * room there (it scrolls past that); closed by a click away or Escape. */
 function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => void) {
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current
     const at = anchor.current?.getBoundingClientRect()
     if (!el || !at) return
+    const above = at.top > window.innerHeight / 2
+    el.style.maxHeight = `${Math.max(120, above ? at.top - 18 : window.innerHeight - at.bottom - 18)}px`
     const { width, height } = el.getBoundingClientRect()
     el.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))}px`
-    el.style.top = `${at.top > window.innerHeight / 2 ? at.top - height - 10 : at.bottom + 10}px`
+    el.style.top = `${above ? at.top - height - 10 : at.bottom + 10}px`
     el.style.visibility = 'visible'
   }, [box, anchor])
   useEffect(() => {
@@ -159,7 +161,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       role="dialog"
       aria-label="The station’s dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[360px] space-y-4 rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
+      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
