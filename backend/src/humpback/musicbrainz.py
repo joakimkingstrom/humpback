@@ -13,10 +13,12 @@ every request raises NoContact, which the features using it take as "not now".
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
@@ -31,6 +33,22 @@ USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 BUSY_WAITS = (3.0, 10.0, 30.0)
 MAX_RETRY_AFTER = 60.0
 MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def file_in(folder: Path, mbid: str, rest: str = "") -> Path:
+    """`<folder>/<mbid><rest>`: a file kept for something MusicBrainz knows. An id that
+    isn't one, or a rest with a path in it, is named by its hash instead, so no name made
+    from what's sent can lead out of the folder."""
+    name = mbid if MBID.fullmatch(mbid) else f"not-an-mbid-{_hashed(mbid)}"
+    if "/" in rest or "\\" in rest or "\0" in rest:
+        rest = f"-{_hashed(rest)}"
+    return folder / f"{name}{rest}"
+
+
+def _hashed(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:32]
+
+
 INTERVAL = 1.0  # seconds between requests (MusicBrainz's limit)
 CACHE_FOR = 24 * 3600
 CACHE_SIZE = 500

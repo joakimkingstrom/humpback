@@ -44,7 +44,7 @@ LOOK_EVERY = 60  # seconds between looks at whether this server takes part
 
 
 def itself(me: OurKey) -> bytes:
-    """What this server says of itself through a buoy (spec page 13): the network key, and
+    """What this server says of itself through a buoy (spec page 12): the network key, and
     that it takes part (it's connected only while it does)."""
     return json.dumps(
         {

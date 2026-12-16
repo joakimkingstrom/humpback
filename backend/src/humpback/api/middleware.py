@@ -9,6 +9,7 @@ from collections import defaultdict, deque
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from humpback import origins
@@ -132,6 +133,67 @@ RECEIVER_CSP = "; ".join(
     ]
 )
 RECEIVER_PATH = "/cast/receiver.html"
+
+
+# The most a request may send, by the start of its path (the first that matches). Uploads
+# check their own, smaller limits as they come; this stops a body before anything reads it
+# whole, above all where nobody has to sign in first.
+BODY_LIMITS: tuple[tuple[str, int], ...] = (
+    ("/api/auth/", 16 * 1024 * 1024),  # (a profile picture, at most 15 MB)
+    ("/api/", 512 * 1024 * 1024),  # (an artwork pack, at most 500 MB)
+    ("", 1024 * 1024),  # (other servers, Subsonic apps and the pages)
+)
+
+
+class _TooBig(HTTPException):
+    """Raised as the body is read, so the app answers 413 wherever it reads it."""
+
+    def __init__(self) -> None:
+        super().__init__(413, "Too big")
+
+
+class BodyLimitMiddleware:
+    """Refuses a request whose body is bigger than its path allows (BODY_LIMITS), by its
+    Content-Length or, without one, once that much has come."""
+
+    def __init__(self, app: ASGIApp, *, limits: tuple[tuple[str, int], ...] = BODY_LIMITS) -> None:
+        self.app = app
+        self.limits = limits
+
+    def most(self, path: str) -> int:
+        return next(most for start, most in self.limits if path.startswith(start))
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        most = self.most(scope["path"])
+        length = Headers(scope=scope).get("content-length")
+        if length is not None and (not length.isdigit() or int(length) > most):
+            await _reject(send, 413, "Too big")
+            return
+        came = 0
+        started = False
+
+        async def counted() -> Message:
+            nonlocal came
+            message = await receive()
+            if message["type"] == "http.request":
+                came += len(message.get("body", b""))
+                if came > most:
+                    raise _TooBig
+            return message
+
+        async def sending(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counted, sending)
+        except _TooBig:
+            if not started:
+                await _reject(send, 413, "Too big")
 
 
 class SecurityHeadersMiddleware:

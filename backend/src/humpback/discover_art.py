@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import musicbrainz
 from humpback.artist_suggestions import suggestions
 from humpback.artwork import images
 from humpback.artwork.fetch import USER_AGENT, FetchError, fetch
@@ -50,7 +51,7 @@ def folder(settings: Settings) -> Path:
 
 
 def path(settings: Settings, mbid: str, kind: Kind) -> Path:
-    return folder(settings) / f"{mbid}-{kind}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.img")
 
 
 def media_type(body: bytes) -> str:

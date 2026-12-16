@@ -46,11 +46,11 @@ def folder(settings: Settings) -> Path:
 
 
 def _path(settings: Settings, mbid: str, size: int) -> Path:
-    return folder(settings) / f"{mbid}-{size}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{size}.img")
 
 
 def _none(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}.none"
+    return musicbrainz.file_in(folder(settings), mbid, ".none")
 
 
 def media_type(body: bytes) -> str:

@@ -182,6 +182,12 @@ async def test_bold_and_italic_are_the_familys_own(tmp_path: Any) -> None:
         ("::ffff:10.0.0.1", False),
         ("fd00::1", False),
         ("0.0.0.0", False),  # noqa: S104
+        # A carrier's shared range, which Tailscale's addresses are in, and its own service.
+        ("100.64.0.1", False),
+        ("100.100.100.100", False),
+        ("64:ff9b::a00:1", False),  # (10.0.0.1, through a translator)
+        ("64:ff9b::5db8:d822", True),  # (93.184.216.34, through a translator)
+        ("224.0.0.1", False),
     ],
 )
 def test_public_addresses(address: str, public: bool) -> None:
