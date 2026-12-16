@@ -1,10 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useAlbum, useArtist, useArtistMembers, useLibrarySearch } from '../api/library'
 import { formatCount } from '../format'
 import { Stars } from './library'
-import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { fetchLyrics, searchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { errorMessage } from '../api/client'
+import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 import { countryName } from '../places'
 import { FlagBackdrop } from './Flag'
 import { seek, type PlayerState } from '../player/engine'
@@ -302,6 +305,38 @@ function Initials({ name }: { name: string }) {
   )
 }
 
+/** No lyrics in the track's files: a button to look them up on LRCLIB. What's found shows
+ * straight away, and stays with the track. */
+function FindLyrics({ libraryId, itemKey }: { libraryId: number; itemKey: number }) {
+  const qc = useQueryClient()
+  const search = useMutation({
+    mutationFn: () => searchLyrics(libraryId, itemKey),
+    onSuccess: (found) => qc.setQueryData(['player', libraryId, 'lyrics', itemKey], found),
+  })
+  if (search.isSuccess) return <p className="text-muted">LRCLIB has no lyrics for it either.</p>
+  return (
+    <div className="space-y-3">
+      <p className="text-muted">No lyrics found.</p>
+      <Tooltip content="Looks for its lyrics on LRCLIB. What’s found stays with the track.">
+        <Button busy={search.isPending} onClick={() => search.mutate()}>
+          {!search.isPending && <SearchIcon />}
+          Search for lyrics
+        </Button>
+      </Tooltip>
+      {search.isError && <p className="text-sm text-danger">{errorMessage(search.error)}</p>}
+    </div>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </svg>
+  )
+}
+
 /** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
  * as they're sung when the file has them; a click on a line goes there. */
 export function LyricsView({ libraryId, item, player }: { libraryId: number; item: QueueItem; player: PlayerState }) {
@@ -320,7 +355,12 @@ export function LyricsView({ libraryId, item, player }: { libraryId: number; ite
     scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
   }, [now])
   if (lyrics.isPending) return <p className="text-muted">Searching for lyrics…</p>
-  if (!lines.length) return <p className="text-muted">No lyrics found.</p>
+  if (!lines.length)
+    return lyrics.data?.instrumental ? (
+      <p className="text-muted">No lyrics: LRCLIB lists it as instrumental.</p>
+    ) : (
+      <FindLyrics key={item.item_key} libraryId={libraryId} itemKey={item.item_key} />
+    )
   return (
     <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
       {lines.map((line, i) => (

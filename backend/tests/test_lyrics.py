@@ -712,3 +712,53 @@ def test_which_songs_a_lookup_asks_about() -> None:
     # Jobs from before modes.
     assert lookup_mode({"again": True}) == "all" and lookup_mode({}) == "new"
     assert lookup_mode({"mode": "missing"}) == "missing"
+
+
+async def test_searching_for_a_tracks_lyrics_as_it_plays(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A track with no lyrics in its files can be looked up on LRCLIB from the player: what's
+    found shows from then on, and LRCLIB saying it's instrumental is said too."""
+    from humpback.worker import scan_music_files
+
+    monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
+
+    def get(request: httpx.Request) -> httpx.Response:
+        title = request.url.params["track_name"]
+        if title == "Paranoid Android":
+            return httpx.Response(
+                200,
+                json={"id": 1, "syncedLyrics": SYNCED, "lyricsfile": WORDS, "hasWordSync": True},
+            )
+        if title == "Karma Police (Live)":
+            return httpx.Response(200, json={"id": 2, "instrumental": True})
+        return httpx.Response(404)
+
+    plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
+    plex.router.get(f"{LRCLIB}/api/search").mock(return_value=httpx.Response(200, json=[]))
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    tracks = f"/api/libraries/{sid}/player/tracks"
+
+    none = {"kind": "none", "lines": [], "instrumental": False}
+    assert (await owner.get(f"{tracks}/300/lyrics")).json() == none
+    # Turned off, LRCLIB is asked nothing.
+    await owner.put("/api/admin/services/lrclib", json={"enabled": False}, headers=CSRF)
+    refused = await owner.post(f"{tracks}/300/lyrics/search", headers=CSRF)
+    assert refused.status_code == 409 and "LRCLIB is turned off" in refused.text
+    await owner.put("/api/admin/services/lrclib", json={"enabled": True}, headers=CSRF)
+
+    found = (await owner.post(f"{tracks}/300/lyrics/search", headers=CSRF)).json()
+    assert found["kind"] == "word"
+    assert [w["text"] for w in found["lines"][0]["words"]] == ["Rain", "down"]
+    # Kept: it shows the next time too (until it's written to the files).
+    assert (await owner.get(f"{tracks}/300/lyrics")).json() == found
+
+    instrumental = none | {"instrumental": True}
+    assert (await owner.post(f"{tracks}/301/lyrics/search", headers=CSRF)).json() == instrumental
+    assert (await owner.get(f"{tracks}/301/lyrics")).json() == instrumental
+    assert (await owner.post(f"{tracks}/999/lyrics/search", headers=CSRF)).status_code == 404

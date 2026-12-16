@@ -2755,11 +2755,33 @@ export interface paths {
         };
         /**
          * Lyrics
-         * @description A track's lyrics, timed by the word or the line, or plain: from its own files.
+         * @description A track's lyrics, timed by the word or the line, or plain: from its own files, or else
+         *     what was found for it on LRCLIB and not written to them yet.
          */
         get: operations["lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/tracks/{item_key}/lyrics/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Lyrics
+         * @description Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
+         *     then on, and writing lyrics to the files (Edit → Lyrics) writes it too.
+         */
+        post: operations["search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16123,6 +16145,11 @@ export interface components {
             kind: "word" | "synced" | "plain" | "none";
             /** Lines */
             lines: components["schemas"]["LyricLineOut"][];
+            /**
+             * Instrumental
+             * @default false
+             */
+            instrumental: boolean;
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {
@@ -29459,6 +29486,38 @@ export interface operations {
         };
     };
     lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post: {
         parameters: {
             query?: never;
             header?: never;

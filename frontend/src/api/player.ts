@@ -143,6 +143,15 @@ export function fetchLyrics(libraryId: number, itemKey: number): Promise<Lyrics>
   )
 }
 
+/** Look up a song's lyrics on LRCLIB now: what's found is kept for it. */
+export function searchLyrics(libraryId: number, itemKey: number): Promise<Lyrics> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/tracks/{item_key}/lyrics/search', {
+      params: { path: { library_id: libraryId, item_key: itemKey } },
+    }),
+  )
+}
+
 /** Move an item to after another (null: to the start). */
 export function moveInQueue(libraryId: number, queueId: number, itemId: number, afterItemId: number | null): Promise<Queue> {
   return unwrap(

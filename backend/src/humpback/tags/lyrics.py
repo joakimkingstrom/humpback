@@ -273,15 +273,9 @@ async def run_lookup(
                 if media.id not in due:
                     continue
                 await _check_stop(db, job.id)
-                row, failed = await _look_up(http, settings, roots.of(media.folder_id), media)
+                row, failed = await look_up(http, settings, roots.of(media.folder_id), media)
                 errors = errors + 1 if failed else 0
-                stmt = insert(TrackLyrics).values(row)
-                await db.execute(
-                    stmt.on_conflict_do_update(
-                        index_elements=["media_file_id"],
-                        set_={k: stmt.excluded[k] for k in row if k != "media_file_id"},
-                    )
-                )
+                await keep(db, row)
                 progress["looked_up"] += 1
                 if errors >= MAX_ERRORS:
                     raise LookupStopped(
@@ -497,7 +491,18 @@ async def undo_edit(
     return undo.id
 
 
-async def _look_up(
+async def keep(db: AsyncSession, row: dict[str, Any]) -> None:
+    """Keep what a lookup found for a file (in place of what was found before)."""
+    stmt = insert(TrackLyrics).values(row)
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["media_file_id"],
+            set_={k: stmt.excluded[k] for k in row if k != "media_file_id"},
+        )
+    )
+
+
+async def look_up(
     http: httpx.AsyncClient, settings: Settings, root: Path, media: MediaFile
 ) -> tuple[dict[str, Any], bool]:
     """One file's row for `track_lyrics`, and whether LRCLIB failed."""
