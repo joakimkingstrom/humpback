@@ -1,4 +1,5 @@
-"""HSTS over https, and claiming a new instance with the setup code from the log."""
+"""HSTS over https, the most a request may send, and claiming a new instance with the setup
+code from the log."""
 
 from __future__ import annotations
 
@@ -7,11 +8,11 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from starlette.responses import PlainTextResponse
 from starlette.types import Receive, Scope, Send
 
-from humpback.api.middleware import SecurityHeadersMiddleware
+from humpback.api.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from humpback.auth import setup
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
@@ -31,6 +32,42 @@ async def test_hsts_only_over_https(hsts: bool, expected: str | None) -> None:
         resp = await c.get("/")
     assert resp.headers.get("strict-transport-security") == expected
     assert resp.headers["x-frame-options"] == "DENY"
+
+
+def _limited() -> httpx.AsyncClient:
+    """An app that reads JSON and a stream, allowed 100 bytes under /small/ and 1,000 else."""
+    inner = FastAPI()
+
+    @inner.post("/small/json")
+    async def json_body(body: dict[str, str]) -> dict[str, int]:
+        return {"keys": len(body)}
+
+    @inner.post("/stream")
+    async def streamed(request: Request) -> dict[str, int]:
+        return {"bytes": sum([len(chunk) async for chunk in request.stream()])}
+
+    app = BodyLimitMiddleware(inner, limits=(("/small/", 100), ("", 1000)))
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
+
+
+async def test_a_body_too_big_for_its_path_is_refused() -> None:
+    async with _limited() as c:
+        assert (await c.post("/small/json", json={"a": "b"})).status_code == 200
+        too_big = await c.post("/small/json", json={"a": "b" * 200})
+        assert too_big.status_code == 413
+        assert (await c.post("/stream", content=b"x" * 900)).json() == {"bytes": 900}
+        assert (await c.post("/stream", content=b"x" * 1001)).status_code == 413
+
+
+async def test_a_body_without_its_length_is_stopped_once_too_much_has_come() -> None:
+    async def chunks(n: int):  # type: ignore[no-untyped-def]
+        for _ in range(n):
+            yield b"x" * 100
+
+    async with _limited() as c:
+        assert (await c.post("/stream", content=chunks(10))).json() == {"bytes": 1000}
+        assert (await c.post("/stream", content=chunks(11))).status_code == 413
+        assert (await c.post("/small/json", content=chunks(2))).status_code == 413
 
 
 @pytest.mark.db

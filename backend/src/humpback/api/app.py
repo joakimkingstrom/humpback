@@ -14,7 +14,12 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from humpback import __version__, origins, service_use, shared, tailscale
-from humpback.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
+from humpback.api.middleware import (
+    BodyLimitMiddleware,
+    CSRFMiddleware,
+    RateLimiter,
+    SecurityHeadersMiddleware,
+)
 from humpback.api.routes import (
     about,
     achievements,
@@ -184,6 +189,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return RedirectResponse("/api-docs.html")
 
     app.add_middleware(CSRFMiddleware, settings=settings)
+    # (Added after CSRF, so it runs first: a body too big is refused before anything else.)
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
     # Text answers (JSON above all) go compressed: a proxy such as Cloudflare does that at
     # its edge, but over Tailscale or the LAN nothing else does, and the big lists are
