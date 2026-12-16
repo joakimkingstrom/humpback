@@ -304,10 +304,12 @@ async def game_search(
         .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
         .limit(60)
     )
-    seen: set[tuple[int | None, str]] = set()
+    # (A song once, however many releases: by the track's own artist, as a compilation's album
+    # artist is Various Artists.)
+    seen: set[tuple[str | int | None, str]] = set()
     out = []
     for track, artist_name, thumb in track_rows.all():
-        key = (track.artist_item_key, track.title_norm)
+        key = (track.artist_key or track.artist_item_key, track.title_norm)
         if key in seen:
             continue
         seen.add(key)

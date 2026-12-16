@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any, Literal
 
 from fastapi import APIRouter, Path, Query
-from sqlalchemy import and_, case, extract, func, literal, or_, select, text
+from sqlalchemy import Text, and_, case, cast, extract, func, literal, or_, select, text
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.libraries import get_connection
@@ -214,12 +214,16 @@ async def name_words(
     state, cond, where = visible(model, user.id, conn)
     query = select(model.title).join(state, cond).where(*where)
     if kind == "track":
-        # A song released more than once (remasters, compilations) counts once.
+        # A song released more than once (remasters, compilations) counts once: by the track's
+        # own artist, as a compilation's album artist is Various Artists.
         query = (
             select(func.min(Track.title))
             .join(state, cond)
             .where(*where)
-            .group_by(Track.artist_item_key, Track.title_norm)
+            .group_by(
+                func.coalesce(Track.artist_key, cast(Track.artist_item_key, Text)),
+                Track.title_norm,
+            )
         )
     titles = list(await db.scalars(query))
     # (Counted in a thread: half a second for 100,000 titles, and others shouldn't wait.)
