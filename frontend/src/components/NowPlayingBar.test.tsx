@@ -168,3 +168,48 @@ it('says when a track plays from a friend’s library, and whose in its tooltip'
   fireEvent.mouseEnter(pill)
   expect(await screen.findByText('From Away, a paired server')).toBeInTheDocument()
 })
+
+it('colours the line along the bar’s top as the sound curve is, with it turned on', async () => {
+  const queue = (fetch as unknown as { getMockImplementation: () => (r: Request) => Promise<Response> }).getMockImplementation()
+  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+  let curve = true
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const url = (input as Request).url
+    if (url.endsWith('/api/auth/me')) return json({ id: 1, name: 'me', preferences: { player: { sound_curve: curve } } })
+    if (url.endsWith('/levels')) return json({ levels: Array.from({ length: 100 }, (_, i) => -30 + (i % 10)) })
+    if (url.includes('/sonic/tracks/')) return json({ curves: { heavy: '0369', energy: '0099' } })
+    return queue(input as Request)
+  })
+  const { NowPlayingBar } = await import('./NowPlayingBar')
+  const engine = await import('../player/engine')
+  const { container, unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlayingBar />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  // From calm blue to energetic red, faded: the part to come faint.
+  await vi.waitFor(() => expect(container.querySelector('.np-track')).toHaveAttribute('data-colours'))
+  const gradient = container.querySelector('linearGradient')!
+  expect(gradient.querySelectorAll('stop').length).toBeGreaterThan(10)
+  expect(gradient.querySelector('stop')).toHaveAttribute('stop-color', 'rgb(74,156,240)')
+  const id = gradient.id
+  expect((container.querySelector('.np-played') as SVGElement).style.stroke).toBe(`url("#${id}")`)
+  expect((container.querySelector('.np-track') as SVGElement).style.strokeOpacity).toBe('0.38')
+  unmount()
+
+  // Without it, the accent line as ever.
+  curve = false
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlayingBar />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => new Promise((r) => setTimeout(r, 20)))
+  expect(document.querySelector('linearGradient')).toBeNull()
+  expect((document.querySelector('.np-played') as SVGElement).style.stroke).toBe('')
+})
