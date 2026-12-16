@@ -29,7 +29,7 @@ fetched over https, on the public internet, with no redirects followed: another 
 can't point this one at the home network.
 
 **Getting in.** While this server has room for neighbours, its buoy introduces up to three
-servers that take part, picked again each time it's asked (spec page 13). A paired server
+servers that take part, picked again each time it's asked (spec page 12). A paired server
 that takes part counts too, and so does an address an admin enters. Each is only a server
 to try: it's taken up by the same rules as any other.
 
@@ -153,7 +153,7 @@ async def us(db: AsyncSession, settings: Settings, me: OurKey) -> dict[str, str]
 
 def shown_as(key_id: str) -> str:
     """What a server reached through a buoy is called here, having no name to give: the
-    start of its key id (as on humpback.network's names, spec page 12)."""
+    start of its key id (spec page 7)."""
     return key_id[:12]
 
 
@@ -558,7 +558,7 @@ async def add(
 
 async def _buoy_group(address: str) -> str | None:
     """For a server reached through a buoy: the network it connects from, as the buoy
-    tells it apart (spec page 13)."""
+    tells it apart (spec page 12)."""
     link, found = buoy.connected, buoy.where(address)
     if link is None or found is None:
         return None

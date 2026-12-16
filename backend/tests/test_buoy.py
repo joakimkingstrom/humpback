@@ -65,7 +65,7 @@ class Line:
 
 
 class Hub:
-    """The buoy, as far as a server can tell: page 13's messages, passed on unread."""
+    """The buoy, as far as a server can tell: page 12's messages, passed on unread."""
 
     def __init__(self) -> None:
         self.lines: dict[str, Line] = {}
@@ -380,7 +380,7 @@ async def test_a_server_takes_part_through_the_buoy_by_its_network_key_alone(
     bodies: list[dict[str, object]] = []
 
     async def serve(asked: buoy.Asked) -> buoy.Answer:
-        if asked.path == "/.well-known/humpback":  # (as page 13 has it)
+        if asked.path == "/.well-known/humpback":  # (as page 12 has it)
             return buoy.Answer(200, {"content-type": "application/json"}, json.dumps({
                 "humpback": "1", "key": signing.b64(keys._raw(other.private)[1]),
                 "key_id": other.id, "supports": ["buoy", "open"],
