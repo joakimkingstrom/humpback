@@ -490,7 +490,7 @@ export function Radios() {
       <Columns
         left={null}
         right={
-          <Card title="The bridge DJ">
+          <Card title="The Roadie">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
                 <span className="block font-medium">

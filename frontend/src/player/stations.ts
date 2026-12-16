@@ -6,7 +6,7 @@ import type { GuestDj, RadioStation, StationRules, StationSpec } from '../api/ra
 
 export const DJ_NAMES: Record<StationSpec['dj'], string> = {
   none: 'No DJ',
-  bridge: 'The bridge',
+  bridge: 'The Roadie',
   arc: 'Energy arc',
 }
 
@@ -16,13 +16,38 @@ export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
   arc: 'The energy builds for 30 minutes, then winds down for 15, and repeats.',
 }
 
-/** The bridge on what's playing (not a station: there's no "as that" before it). */
-export const GUEST_BRIDGE_ABOUT = 'Between tracks that are far apart, the DJ adds one to five that bridge the gap.'
-
 /** A station's DJs. */
 export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']
-/** A DJ on what's playing (not a station): the energy arc needs a station, it picks by energy. */
-export const GUEST_DJS: GuestDj[] = ['bridge']
+
+/** The DJs on what's playing (not a station: the energy arc needs a station, it picks by
+ * energy), in the DJ menu's order. Named after the people around a band. */
+export const GUEST_DJS: GuestDj[] = ['bridge', 'stretch', 'freeze', 'contempo', 'twofer', 'groupie', 'friends']
+
+export const GUEST_DJ_NAMES: Record<GuestDj, string> = {
+  bridge: 'The Roadie',
+  stretch: 'The Stagehand',
+  freeze: 'The Residency',
+  contempo: 'The Revival Night',
+  twofer: 'The Encore',
+  groupie: 'The Groupie',
+  friends: 'The Plus One',
+}
+
+/** What each does, in the DJ menu (on what's playing: there's no "as that" before it). */
+export const GUEST_DJ_ABOUT: Record<GuestDj, string> = {
+  bridge: 'Between tracks that are far apart, adds one to five that bridge the gap.',
+  stretch: 'Between tracks that are far apart, adds one from halfway between them.',
+  freeze: 'After each of your tracks, adds one that sounds like it.',
+  contempo: 'After each of your tracks, adds one from the same few years.',
+  twofer: 'After each of your tracks, adds another by the same artist.',
+  groupie: 'After each of your tracks, adds one by an artist in their circle: similar artists, band members, and members’ other bands.',
+  friends: 'After each of your tracks, adds one from your friends’ libraries.',
+}
+
+/** A DJ on what's playing, or null when it isn't one (kept in the browser from before). */
+export function guestDjOf(value: string | null): GuestDj | null {
+  return GUEST_DJS.find((dj) => dj === value) ?? null
+}
 
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',

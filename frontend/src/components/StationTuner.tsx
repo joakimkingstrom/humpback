@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
-import { DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS } from '../player/stations'
+import { useActiveLibrary } from '../api/library'
+import { DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS } from '../player/stations'
+import { DjLogo } from './DjLogo'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
 import { Tooltip } from './Tooltip'
@@ -16,7 +18,7 @@ type Dials = StationSpec['dials']
  * The DJ button (the bar and now playing). While one of your stations plays: the station's
  * dials, turned while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
- * it (the bridge, or none).
+ * it (one of GUEST_DJS, or none), its logo on the button.
  */
 export function DjButton({ big = false }: { big?: boolean }) {
   const player = usePlayer()
@@ -25,7 +27,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const st = player.station
   if (player.libraryId === null) return null
   const on = Boolean(st || player.guestDj)
-  const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? DJ_NAMES[player.guestDj] : 'none'}`
+  const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
   return (
     <>
       <Tooltip content={tip}>
@@ -37,19 +39,23 @@ export function DjButton({ big = false }: { big?: boolean }) {
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className={big ? 'size-5' : 'size-[18px]'}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 3v3" />
-          </svg>
+          {player.guestDj && !st ? (
+            <DjLogo dj={player.guestDj} className={big ? 'size-7 text-text' : 'size-6 text-text'} />
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className={big ? 'size-5' : 'size-[18px]'}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 3v3" />
+            </svg>
+          )}
         </button>
       </Tooltip>
       {open && st && <Tuner key={st.startedAt} libraryId={player.libraryId} anchor={button} onClose={() => setOpen(false)} />}
@@ -90,10 +96,12 @@ function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => 
   return box
 }
 
-/** The DJ on what's playing: none, or the bridge. */
+/** The DJ on what's playing: none, or one of GUEST_DJS (the Plus One only while friends'
+ * libraries are shown). */
 function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const player = usePlayer()
   const box = usePopover(anchor, onClose)
+  const friends = useActiveLibrary().active?.shared === 'all'
   const item = (dj: GuestDj | null) => {
     const on = player.guestDj === dj
     return (
@@ -106,12 +114,18 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
           void setGuestDj(dj)
           onClose()
         }}
-        className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 ${on ? 'text-accent' : ''}`}
+        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left [--dj-bg:var(--color-surface)] hover:bg-surface-2 hover:[--dj-bg:var(--color-surface-2)] ${on ? 'bg-surface-2 [--dj-bg:var(--color-surface-2)]' : ''}`}
       >
-        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${on ? 'bg-accent' : 'bg-border'}`} aria-hidden />
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">{dj ? DJ_NAMES[dj] : 'No DJ'}</span>
-          <span className="block text-xs text-muted">{dj ? GUEST_BRIDGE_ABOUT : 'Just what you put on, as it is.'}</span>
+        {dj ? (
+          <DjLogo dj={dj} className="size-8" />
+        ) : (
+          <span className="flex size-8 shrink-0 items-center justify-center text-muted" aria-hidden>
+            –
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className={`block text-sm font-medium ${on ? 'text-accent' : ''}`}>{dj ? GUEST_DJ_NAMES[dj] : 'No DJ'}</span>
+          <span className="block text-xs text-muted">{dj ? GUEST_DJ_ABOUT[dj] : 'Just what you put on, as it is.'}</span>
         </span>
       </button>
     )
@@ -122,11 +136,11 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       role="menu"
       aria-label="DJ"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 max-h-[70vh] w-[340px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
+      className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
     >
       <p className="px-2.5 pb-1 pt-1 text-xs text-muted">Plays along with what’s playing: its tracks go in after yours as they start.</p>
       {item(null)}
-      {GUEST_DJS.map(item)}
+      {GUEST_DJS.filter((dj) => dj !== 'friends' || friends || player.guestDj === dj).map(item)}
     </div>,
     document.body,
   )

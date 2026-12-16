@@ -49,7 +49,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         ? 'The next track shows halfway through this one'
         : null
   const now = player.items[player.index]
-  // Where the bridge DJ found two already close enough (a thin line before the second).
+  // Where the Roadie or the Stagehand found two already close enough (a thin line before the second).
   const close = closeEnoughBefore(player.items, player.close, player.moar)
   // It opens (and stays, as the tracks go by) with the one playing at the top, under the heading.
   const head = useRef<HTMLDivElement>(null)
@@ -236,13 +236,13 @@ function Ahead({ player, now, after, close }: { player: PlayerState; now: QueueI
   )
 }
 
-/** Between two tracks the bridge DJ left as they were, because they already sound close enough:
+/** Between two tracks the Roadie or the Stagehand left as they were, because they already sound close enough:
  * a thin line, so it's seen to have worked rather than to have failed. */
 function CloseEnoughLine({ faded = false }: { faded?: boolean }) {
   return (
     <li className={`flex items-center gap-2 px-2 py-0.5 text-[10px] text-muted ${faded ? 'opacity-55' : ''}`}>
       <span aria-hidden className="h-px flex-1 bg-border" />
-      <Tooltip content="The bridge DJ put nothing between these two: they already sound alike">
+      <Tooltip content="The DJ put nothing between these two: they already sound alike">
         <span>Already close enough</span>
       </Tooltip>
       <span aria-hidden className="h-px flex-1 bg-border" />
