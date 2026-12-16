@@ -265,11 +265,6 @@ def _net(*servers: Other) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handle))
 
 
-@pytest.fixture(autouse=True)
-def _fresh_round() -> None:
-    open_network.places = rounds.Places()
-
-
 async def _me() -> keys.OurKey:
     async with get_sessionmaker()() as db:
         me = await keys.network(db, token_cipher(get_settings()))
