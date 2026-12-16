@@ -28,9 +28,8 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
     <Card title="Actions on import">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each scan of the music folders, Humpback can do these for artists and albums new in your library (in folders with Actions on
-          import turned on in their settings). Only music added after you turn an action on counts as new. You’ll be told what was done, and
-          the jobs are shown on{' '}
+          After each scan, Humpback can do these for new artists and albums (in folders with Actions on import turned on in their settings).
+          Only music added after you turn an action on counts as new. You’ll be told what was done, and the jobs are shown on{' '}
           <Link to="/settings/about/jobs" className="underline hover:text-text">
             Jobs
           </Link>

@@ -70,18 +70,18 @@ afterEach(() => {
 })
 
 describe('UpcomingGigs', () => {
-  it("shows the gigs you've got tickets for first", async () => {
+  it('shows the gigs you’ve got tickets for first', async () => {
     const radiohead = gig(1, 'Radiohead', { starred: true, got_ticket: true })
     const massive = gig(2, 'Massive Attack', { starred: true }) // starred, no ticket
     serve([radiohead, massive], [radiohead, massive, gig(3, 'Portishead')])
     wrap()
-    expect(await screen.findByText("Gigs you've got tickets for")).toBeInTheDocument()
+    expect(await screen.findByText('Gigs you’ve got tickets for')).toBeInTheDocument()
     expect(screen.getByText('Radiohead')).toBeInTheDocument()
     expect(screen.queryByText('Massive Attack')).not.toBeInTheDocument()
     expect(screen.queryByText('Portishead')).not.toBeInTheDocument()
   })
 
-  it("leaves out gigs you've got tickets for that have happened", async () => {
+  it('leaves out gigs you’ve got tickets for that have happened', async () => {
     const past = gig(1, 'Radiohead', { starred: true, got_ticket: true, start_date: '2020-05-01' })
     const festival = gig(2, 'Massive Attack', { starred: true, got_ticket: true, start_date: '2020-05-01', end_date: '2999-01-01' })
     serve([past, festival], [gig(3, 'Portishead')])
@@ -140,7 +140,7 @@ describe('LatestRatings', () => {
   })
 
   it('fills a taller card with as many as fit whole', async () => {
-    // The card's list area is 500 px tall (beside a longer card); a row is 44 px, 8 px apart.
+    // The card’s list area is 500 px tall (beside a longer card); a row is 44 px, 8 px apart.
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(44)
     show()

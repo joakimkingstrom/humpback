@@ -278,7 +278,7 @@ export const TABS: Tab[] = [
             label: 'Keyboard shortcuts',
             keywords: 'keyboard keys shortcuts hotkeys space',
             about:
-              'These work on every page, except while you’re typing. To change one, select Change, then press the new keys (a second key straight after makes a pair, like G then H). Esc cancels. If another shortcut already uses those keys, the two are swapped.',
+              'These work on every page, except while you’re typing. To change one, choose Change, then press the new keys (a second key straight after makes a pair, like G then H). Esc cancels. If another shortcut already uses those keys, the two are swapped.',
           },
         ],
       },
@@ -300,7 +300,7 @@ export const TABS: Tab[] = [
             slug: 'appearance',
             label: 'Appearance',
             keywords:
-              "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour fonts typeface headings text",
+              'theme light dark system style soft pop your own colours from what’s playing background album covers blur accent colour fonts typeface headings text',
           },
           {
             slug: 'account',
@@ -328,8 +328,8 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbles',
                 label: 'Scrobbles',
-                about: 'Your listening history: import your scrobbles, export them all in one file, or delete them.',
-                keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete',
+                about: 'Your listening history: import your scrobbles, export them all in one file, or remove them.',
+                keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete remove',
               },
               {
                 slug: 'gigs',

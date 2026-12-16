@@ -246,7 +246,7 @@ export function WhoseSwitchCard() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="font-medium">
-            <Help text="In Play's header: each choice's name beside its icon. Off: the icon alone, with the name in its tooltip.">
+            <Help text="In Play’s header: each choice’s name beside its icon. Off: the icon alone, with the name in its tooltip.">
               Names beside the icons
             </Help>
           </span>

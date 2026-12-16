@@ -176,7 +176,7 @@ function SetlistMissing({ playlist }: { playlist: Playlist }) {
   return (
     <details className="text-xs text-muted">
       <summary className="cursor-pointer hover:text-text">
-        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} tracks {count === 1 ? "isn't" : "aren't"} in your library
+        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} tracks {count === 1 ? 'isn’t' : 'aren’t'} in your library
       </summary>
       <ul className="mt-1 space-y-0.5 pl-4">
         {setlist.missing.map((m) => (
@@ -453,8 +453,8 @@ function PlaylistActions({
           </button>
         </Tooltip>
       )}
-      <Tooltip content="Delete">
-        <button type="button" aria-label={`Delete ${playlist.name}`} onClick={onDelete} className={buttonClass}>
+      <Tooltip content="Remove">
+        <button type="button" aria-label={`Remove ${playlist.name}`} onClick={onDelete} className={buttonClass}>
           <Icon name="delete" />
         </button>
       </Tooltip>
@@ -560,7 +560,7 @@ function PlaylistList({ libraryId, view }: { libraryId: number; view: CardView }
           <div className="space-y-2 text-sm">
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
-              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's most
+              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist’s most
               popular tracks. Playlists are saved to the library and can refresh daily, weekly, or monthly.
             </p>
           </div>
@@ -675,16 +675,16 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
   const remove = useDeletePlaylist(libraryId)
   const [builtToo, setBuiltToo] = useState(playlist.playlist_key !== null)
   return (
-    <Dialog title={`Delete “${playlist.name}”?`} onClose={onClose}>
+    <Dialog title={`Remove “${playlist.name}”?`} onClose={onClose}>
       <div className="space-y-4">
         {playlist.playlist_key !== null && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={builtToo} onChange={(e) => setBuiltToo(e.target.checked)} />
-            Delete the built playlist too
+            Remove the built playlist too
           </label>
         )}
         {!builtToo && playlist.playlist_key !== null && (
-          <p className="text-sm text-muted">It stays as an ordinary playlist and won't refresh any more.</p>
+          <p className="text-sm text-muted">It stays as an ordinary playlist and won’t refresh any more.</p>
         )}
         {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
         <div className="flex justify-end gap-2">
@@ -696,7 +696,7 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
             busy={remove.isPending}
             onClick={() => remove.mutate({ id: playlist.id, builtToo }, { onSuccess: onClose })}
           >
-            Delete
+            Remove
           </Button>
         </div>
       </div>
@@ -1239,7 +1239,7 @@ function Builder({ libraryId, initial }: { libraryId: number; initial: PlaylistD
                 value={draft.name}
                 maxLength={200}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder="e.g. Trip hop essentials"
+                placeholder="Like Trip hop essentials"
                 className={`w-full ${fieldClass}`}
               />
             </label>
@@ -1293,14 +1293,14 @@ type Found = 'forgotten' | 'unheard' | 'fresh' | 'covers' | 'library'
 const FOUND: Record<Found, { name: string; about: string }> = {
   forgotten: {
     name: 'Your forgotten favourites',
-    about: "Tracks you've rated 4½ stars or more but haven't played for a year or more.",
+    about: 'Tracks you’ve rated 4½ stars or more but haven’t played for a year or more.',
   },
   unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more.' },
-  fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks." },
+  fresh: { name: 'The best of new albums', about: 'Each recently added album’s most popular tracks.' },
   covers: {
     name: 'Every cover',
     about:
-      "Every track in the library that's a cover of another track. To find them, turn on the SecondHandSongs source in Settings → Services → Music.",
+      'Every track in the library that’s a cover of another track. To find them, turn on the SecondHandSongs source in Settings → Services → Music.',
   },
   library: {
     name: 'Your whole library',
@@ -1530,7 +1530,7 @@ function Chosen({ draft, libraryId, set }: { draft: Draft; libraryId: number; se
       {draft.tracks.length > 0 && (
         <div>
           <h3 className="mb-1.5 text-sm font-medium">
-            Songs <span className="text-muted">({draft.tracks.length}, always included)</span>
+            Tracks <span className="text-muted">({draft.tracks.length}, always included)</span>
           </h3>
           <ul className="flex flex-wrap gap-1.5">
             {draft.tracks.map((t) => (
@@ -1787,7 +1787,7 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
           onChange={(topPercent) => set({ topPercent })}
           options={TOP_PERCENT.map((p) => ({
             value: p,
-            label: p === 0 ? 'All tracks' : `Each artist's top ${p}%`,
+            label: p === 0 ? 'All tracks' : `Each artist’s top ${p}%`,
           }))}
         />
       </RuleRow>

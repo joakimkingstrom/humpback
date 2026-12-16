@@ -293,8 +293,8 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
             >
               <input
                 autoFocus
-                aria-label="The tag's name"
-                placeholder="The tag's name"
+                aria-label="The tag’s name"
+                placeholder="The tag’s name"
                 value={newName}
                 maxLength={200}
                 onChange={(e) => setNewName(e.target.value)}
@@ -334,7 +334,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
           Files{' '}
-          <span className="font-normal normal-case tracking-normal">(click to edit some of them; Ctrl or ⌘ and Shift to pick more)</span>
+          <span className="font-normal normal-case tracking-normal">(click to edit some of them; Ctrl or ⌘ and Shift to choose more)</span>
         </h3>
         <ul className="max-h-[40dvh] divide-y divide-border overflow-y-auto rounded-xl border border-border">
           {editable.map((f, i) => {
@@ -363,7 +363,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
         </ul>
         {files.length > editable.length && (
           <p className="mt-1 text-xs text-muted">
-            {formatCount(files.length - editable.length)} {files.length - editable.length === 1 ? "file couldn't" : "files couldn't"} be
+            {formatCount(files.length - editable.length)} {files.length - editable.length === 1 ? 'file couldn’t' : 'files couldn’t'} be
             read.
           </p>
         )}

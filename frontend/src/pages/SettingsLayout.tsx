@@ -196,7 +196,7 @@ function Scrobbles() {
           {plex && <PlexPlaysCard />}
           <Card
             title="Import scrobbles"
-            help="Import your listening history from another service. Nothing is changed there, and you can import again later to get new plays."
+            help="Import your listening history from another service. Nothing is changed there, and you can import again later to get new scrobbles."
           >
             <ScrobbleImports />
           </Card>

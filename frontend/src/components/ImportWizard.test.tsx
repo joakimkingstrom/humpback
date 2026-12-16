@@ -97,7 +97,7 @@ const show = () =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <ImportWizard />
-        {/* (The bell's item, where it's put away.) */}
+        {/* (The bell’s item, where it’s put away.) */}
         <ul aria-label="Bell">
           <ImportBellItem onNavigate={() => {}} />
         </ul>
@@ -148,7 +148,7 @@ it('imports, can be put away while the pictures come, and picks up where it was'
     ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')
-  expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
+  expect(screen.getByText(/The pictures of 5 artists are being imported from Plex now/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/import/7'])
   expect(sent).toEqual([['ratings', 'plays', 'playlists', 'similar', 'about', 'pictures']])
   // The tracks nothing came over for, when asked for.
@@ -158,12 +158,12 @@ it('imports, can be put away while the pictures come, and picks up where it was'
   expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
   expect(left.getByText('Untitled')).toBeTruthy()
 
-  // Closed: put away in the bell, which says what's going on, and opens it again where it was.
+  // Closed: put away in the bell, which says what’s going on, and opens it again where it was.
   const bell = () => within(screen.getByRole('list', { name: 'Bell' }))
   expect(bell().queryByText('Import from Plex')).toBeNull()
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Import from Plex' })).getAllByRole('button', { name: 'Close' })[0])
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(await bell().findByText('Fetching artists’ pictures')).toBeTruthy()
+  expect(await bell().findByText('Importing artists’ pictures')).toBeTruthy()
   fireEvent.click(bell().getByRole('button', { name: 'Open' }))
   expect(await screen.findByRole('dialog', { name: 'Import from Plex' })).toBeTruthy()
   expect(current()).toBe('4. Done')
@@ -198,7 +198,7 @@ it('imports only what’s chosen, and says only that', async () => {
   const bring = await screen.findByRole('button', { name: 'Import from Home' })
   for (const name of [/^Ratings/, /^Play counts/, /^Similar artists/, /^What Plex knew about the music/, /^Artists’ pictures/])
     fireEvent.click(screen.getByRole('checkbox', { name }))
-  // (Not offered: radio stations, and writing Plex's tags into the files.)
+  // (Not offered: radio stations, and writing Plex’s tags into the files.)
   expect(screen.queryByRole('checkbox', { name: /Radio stations/ })).toBeNull()
   expect(screen.queryByText(/Plex’s tags/)).toBeNull()
   fireEvent.click(bring)

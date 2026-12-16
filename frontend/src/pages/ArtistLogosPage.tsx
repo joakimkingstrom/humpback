@@ -43,7 +43,7 @@ function pickedByItself(kind: HeaderPicture, pick: string | undefined): string {
   const how = PICKED[pick ?? 'popular'] ?? PICKED.popular
   return kind === 'background'
     ? `The library’s own picture of the artist, otherwise ${how}, chosen automatically.`
-    : `${how.charAt(0).toUpperCase()}${how.slice(1)}, chosen automatically. Without one, the header shows the artist's name.`
+    : `${how.charAt(0).toUpperCase()}${how.slice(1)}, chosen automatically. Without one, the header shows the artist’s name.`
 }
 
 const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string; accept: string }> = {
@@ -917,7 +917,7 @@ export function ArtistHeaderButton({
       {open && (
         <Dialog
           title={`${title}’s header`}
-          subtitle="The picture and logo at the top of the artist's page in Play, for everyone on this server."
+          subtitle="The picture and logo at the top of the artist’s page in Play, for everyone on this server."
           onClose={() => setOpen(false)}
           panelClassName="max-h-[94dvh] w-full max-w-4xl"
           fill

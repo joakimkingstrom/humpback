@@ -24,7 +24,7 @@ function Dials({ now }: { now: { dials_given?: string[]; dials_said?: Record<str
   const named = (dials: string[]) => dials.map((d) => DIAL_NAMES[d] ?? d).join(' and ')
   return (
     <p>
-      <Help text="What listeners taught a dial (which of two tracks is heavier, or more energetic) is shared as the dial's direction in CLAP's numbers, never the answers or the tracks. A dial here only uses it when servers on several unrelated networks agree, and only until your own answers train it better.">
+      <Help text="What listeners taught a dial is shared as its direction, never the answers or the tracks. A dial here uses it only when servers on several unrelated networks agree, and only until your own answers train it better.">
         The dials
       </Help>
       {': '}
@@ -58,7 +58,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
       title="Sound analysis"
       help={
         offered
-          ? 'Analysing a library takes days, or weeks on a slow machine. Servers that have done it share the results for recordings other servers also have, so sounds like, radios, the dials, and levelling work long before your own analyser gets there.'
+          ? 'Analysing a library takes days, or weeks on a slow machine. Servers that have done it share results for recordings others have too. Sounds like, radios, the dials, and levelling then work long before your own analyser gets there.'
           : `Servers that have analysed their music give what they worked out to servers on slow machines, which would take weeks to analyse theirs. This machine analyses quickly enough on its own${speed ? ` (${speed})` : ''}, so it only gives.`
       }
       className={className}

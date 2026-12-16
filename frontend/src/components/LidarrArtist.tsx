@@ -36,7 +36,7 @@ export function LidarrArtistDialog({ name, onClose }: { name: string; onClose: (
         ) : found.isError ? (
           <Notice tone="error">{errorMessage(found.error)}</Notice>
         ) : candidates.length === 0 ? (
-          <Notice>Lidarr's metadata doesn't know anyone by that name.</Notice>
+          <Notice>Lidarr’s metadata doesn’t know anyone by that name.</Notice>
         ) : (
           <>
             <fieldset className="space-y-2">

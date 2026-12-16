@@ -234,7 +234,7 @@ describe('Tag editing', () => {
     expect(await screen.findByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
     expect(screen.getByText('2 differ from the library: title, year')).toBeInTheDocument()
     expect(screen.getAllByText('No MusicBrainz ID')).toHaveLength(2)
-    expect(screen.getByText(/3 files aren't in the library/)).toBeInTheDocument()
+    expect(screen.getByText(/3 files aren’t in the library/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Select all on this page'))
     expect(screen.getByText('2 albums selected')).toBeInTheDocument()
@@ -389,7 +389,7 @@ describe('Tag editing', () => {
     expect(screen.queryByRole('region', { name: 'Tags' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tools' })).toBeInTheDocument()
     const asked = fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).find((u) => u.pathname.endsWith('/files/changes'))!
-    expect(asked.search).toBe('') // (the whole library's)
+    expect(asked.search).toBe('') // (the whole library’s)
 
     // The unknown files, beside them.
     fireEvent.click(screen.getByRole('button', { name: 'Unknown files' }))

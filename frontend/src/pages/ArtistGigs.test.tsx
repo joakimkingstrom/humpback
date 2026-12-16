@@ -192,9 +192,9 @@ describe('Gigs on artist pages', () => {
     expect(screen.queryByRole('img', { name: 'Upcoming gig' })).not.toBeInTheDocument()
   })
 
-  it("lists the gigs you've been to, with the setlist, and marks tracks seen live", async () => {
+  it('lists the gigs you’ve been to, with the setlist, and marks tracks seen live', async () => {
     renderArtist()
-    const heading = await screen.findByRole('heading', { name: "Gigs you've been to" })
+    const heading = await screen.findByRole('heading', { name: 'Gigs you’ve been to' })
     const card = heading.closest('section, div')!.parentElement!
     expect(within(card).getByText('Glastonbury 2017 · Pyramid Stage')).toBeInTheDocument()
     expect(within(card).getByText('Pilton · with Young Fathers')).toBeInTheDocument()

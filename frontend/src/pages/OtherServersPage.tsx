@@ -421,7 +421,7 @@ const EXCHANGED: Record<
       `Gigs people on ${name} chose to share: who’s playing, when, and where, nothing about the people. Shown to people here who choose to see shared gigs, filtered by artists they listen to and their location, worked out on this server. Requesting reveals nothing about your library or your users.`,
     give: 'Share your gigs',
     giveHelp:
-      "The gigs people here chose to share, as one list signed by this server: who's playing, when, and where, nothing about who shared them.",
+      'The gigs people here chose to share, as one list signed by this server: who’s playing, when, and where, nothing about who shared them.',
     held: (n) => `${n === 1 ? '1 upcoming gig' : `${formatCount(n)} upcoming gigs`} received`,
     checked: 'checked',
     out: (name) => ({
@@ -434,7 +434,7 @@ const EXCHANGED: Record<
     amount: (n) => (n >= 2 ? 'Both' : n === 1 ? 'One of the two' : 'Neither yet'),
     take: (name) => `Request ${name}’s figures and library shape`,
     takeHelp: (name) =>
-      `${name}’s counts and library shape, as shared on humpback.network: added to your own figures, and compared with your library on the map of gaps, both under General, even if this server isn’t part of humpback.network. Never what the library holds, and requesting reveals nothing about yours.`,
+      `${name}’s counts and library shape, as on humpback.network. They’re added to your figures and compared with your library on the map of gaps, under General, even if this server isn’t on humpback.network. Never what the library holds, and requesting reveals nothing about yours.`,
     give: 'Share your figures and library shape',
     giveHelp:
       'Shares your server’s counts and library shape, as made for humpback.network: only what’s allowed under General (Be counted, Share this library’s shape). Never what the library holds.',
@@ -644,7 +644,7 @@ function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
           <tr>
             <td className="py-2 pr-3 align-top">
               <Help
-                text={`Share usernames with ${peer.name}. Admins there can then pick who to share a library with instead of typing names. When off, ${peer.name} can only check whether a username exists.`}
+                text={`Share usernames with ${peer.name}. Admins there can then choose who to share a library with instead of typing names. When off, ${peer.name} can only check whether a username exists.`}
               >
                 User accounts
               </Help>

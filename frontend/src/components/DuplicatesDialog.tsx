@@ -61,7 +61,7 @@ export function DuplicatesDialog({ libraryId, canWrite, onClose }: { libraryId: 
   return (
     <Dialog
       title="Duplicate files"
-      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .humpback-duplicates, in the music folder, which the library doesn't look in. Undo moves them back."
+      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don’t keep move to a hidden folder, .humpback-duplicates, in the music folder, which the library doesn’t look in. Undo moves them back."
       onClose={() => {
         void refresh()
         onClose()
@@ -90,7 +90,7 @@ export function DuplicatesDialog({ libraryId, canWrite, onClose }: { libraryId: 
                 jobId={d!.job.id}
                 requested={d!.job.stop_requested}
                 what="the check"
-                keeps="Nothing is moved until you choose: a stopped check just doesn't list the duplicates."
+                keeps="Nothing is moved until you choose: a stopped check just doesn’t list the duplicates."
               />
             </div>
           </div>
@@ -159,7 +159,7 @@ function Results({
   if (moved !== null) {
     return (
       <Notice>
-        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .humpback-duplicates. Delete that folder when you're sure, or undo
+        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .humpback-duplicates. Remove that folder when you’re sure, or undo
         from the edit history on{' '}
         <Link to="/library/edit/tags/history" className="underline">
           Edit → Tags → History
@@ -172,7 +172,7 @@ function Results({
     <>
       {found.fingerprint_error && (
         <Notice tone="warn">
-          Files couldn't be compared by sound ({found.fingerprint_error}), so these only share a name and length: check before moving any.
+          Files couldn’t be compared by sound ({found.fingerprint_error}), so these only share a name and length: check before moving any.
         </Notice>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">

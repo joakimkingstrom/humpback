@@ -149,7 +149,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
               onClick={() =>
                 ask({
                   title: now.known === 1 ? 'Forget the server?' : `Forget the ${formatCount(now.known)} servers?`,
-                  body: "Joining again then starts from scratch: through a paired server on the network, the buoy's introductions, or an address you enter.",
+                  body: 'Joining again then starts from scratch: through a paired server on the network, the buoy’s introductions, or an address you enter.',
                   yes: 'Forget them',
                   danger: true,
                   then: () => forget.mutate(undefined),
@@ -187,7 +187,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Help text="Requests sent to these servers and answered for them per day, combined. Past this limit, no requests are sent, and other servers are asked to try later.">
-                ...and at most
+                …and at most
               </Help>
               <Stepper
                 label="Requests per day, sent and answered"
@@ -205,7 +205,7 @@ export function OpenNetworkCard({ className = '', logo = false }: { className?: 
             {budget.isError && <Notice tone="error">{errorMessage(budget.error)}</Notice>}
             {now.agreed > 0 && (
               <p className="text-muted">
-                {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by 3 servers with standing`}
+                {`${formatCount(now.agreed)} ${now.agreed === 1 ? 'answer' : 'answers'} agreed on by three servers with standing`}
                 {now.established > 0
                   ? `, ${formatCount(now.established)} of them established: five servers, each for a month.`
                   : '. None established yet: that needs five servers, each for a month.'}{' '}

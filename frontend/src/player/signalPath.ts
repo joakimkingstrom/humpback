@@ -85,7 +85,7 @@ export function signalPath(
   const quieter = out.muted || out.volume < 1
   const browser = [
     resampled
-      ? `Decoded and resampled to ${khz(out.sampleRate!)} (the output's rate)`
+      ? `Decoded and resampled to ${khz(out.sampleRate!)} (the output’s rate)`
       : `Decoded${sent ? ` at ${khz(sent)}` : ''}, as it is`,
     level !== null ? `levelled to the same loudness as the rest (${db(level)})` : null,
     equalised ? 'equalised' : null,

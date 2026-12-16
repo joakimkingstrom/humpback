@@ -45,7 +45,7 @@ export function RewindPage() {
   return (
     <div className="space-y-4">
       <Card
-        help="A look back at any period of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat and more, one card at a time."
+        help="A look back at any period, one card at a time: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat, and more."
         title="Rewind"
       >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
@@ -518,7 +518,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       body: (
         <>
           <Heading kicker={range.label}>Nothing to look back on yet</Heading>
-          <p className="text-lg text-white/85">No plays between these dates. Choose another period, or import your history.</p>
+          <p className="text-lg text-white/85">No scrobbles between these dates. Choose another period, or import your history.</p>
         </>
       ),
     })

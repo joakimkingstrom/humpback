@@ -66,7 +66,7 @@ export function LidarrCard() {
   const ready = options && folder && quality !== null && metadata !== null
   return (
     <Card
-      help="Add albums to Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming), and artists from Discover. Enter Lidarr's address as Humpback reaches it (for example http://lidarr:8686), and the API key from Lidarr's Settings → General."
+      help="Add albums to Lidarr from New releases and Upcoming releases, and artists from Discover. Enter Lidarr’s address as Humpback reaches it (for example http://lidarr:8686), and the API key from Lidarr’s Settings → General."
       title="Lidarr"
       editable={configured}
       edit={edit}

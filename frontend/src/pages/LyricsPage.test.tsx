@@ -86,7 +86,7 @@ it('shows how much of the library has which kind of lyrics, and offers to get mo
     'Instrumental20 tracks2.2%',
     'No lyrics400 tracks43%',
   ])
-  expect(within(card).getByText(/80 tracks haven't been looked at/)).toBeInTheDocument()
+  expect(within(card).getByText(/80 tracks haven’t been looked at/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Look up lyrics' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Tag editing' })).toHaveAttribute('href', '/library/edit/tags')
 })

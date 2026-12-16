@@ -40,7 +40,7 @@ export function UpdateBanner() {
   return (
     <div role="status" className={BAR}>
       <span>
-        You're running the staging version{BUILD_VERSION ? ` (${BUILD_VERSION})` : ''}: changes still being tried out before they go into
+        You’re running the staging version{BUILD_VERSION ? ` (${BUILD_VERSION})` : ''}: changes still being tried out before they go into
         the main version.
       </span>
     </div>

@@ -245,7 +245,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
         <ArtistEditor key={current.item_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
       ) : (
         <Card>
-          <p className="text-sm text-muted">Pick an artist to start.</p>
+          <p className="text-sm text-muted">Choose an artist to start.</p>
         </Card>
       )}
     </div>

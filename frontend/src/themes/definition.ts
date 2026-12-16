@@ -50,7 +50,7 @@ const text =
     else if (v.length < min || v.length > max) problems.push(`${at} should be ${min ? `${min} to ` : 'at most '}${max} characters`)
     else if (!pattern.test(v))
       problems.push(
-        `${at} isn't allowed: ${pattern === HEX ? 'a colour is #rrggbb' : pattern === ID ? 'lower-case letters, digits and dashes' : 'no control characters'}`,
+        `${at} isn’t allowed: ${pattern === HEX ? 'a colour is #rrggbb' : pattern === ID ? 'lower-case letters, digits and dashes' : 'no control characters'}`,
       )
   }
 const object =
@@ -65,7 +65,7 @@ const object =
     }
     const o = v as Record<string, unknown>
     const before = problems.length
-    for (const key of Object.keys(o)) if (!(key in fields)) problems.push(`${at ? `${at}.` : ''}${key} isn't part of a theme`)
+    for (const key of Object.keys(o)) if (!(key in fields)) problems.push(`${at ? `${at}.` : ''}${key} isn’t part of a theme`)
     for (const [key, f] of Object.entries(fields)) {
       const where = at ? `${at}.${key}` : key
       if (o[key] === undefined || o[key] === null) {
@@ -124,7 +124,7 @@ export function checkTheme(input: unknown): { theme: ThemeDefinition; problems?:
 /** A theme file's text, read and checked (too big, not JSON, or not a theme: the problems). */
 export function readTheme(file: string): ReturnType<typeof checkTheme> {
   if (new TextEncoder().encode(file).length > MAX_THEME_BYTES)
-    return { problems: [`A theme is at most ${MAX_THEME_BYTES / 1024} KB: this isn't one`] }
+    return { problems: [`A theme is at most ${MAX_THEME_BYTES / 1024} KB: this isn’t one`] }
   let parsed: unknown
   try {
     parsed = JSON.parse(file)

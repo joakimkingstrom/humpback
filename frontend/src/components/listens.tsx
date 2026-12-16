@@ -55,13 +55,13 @@ export function ListenList({ items, deletable = false }: { items: Schemas['Liste
                 {listen.duplicate && <Badge>Duplicate</Badge>}
                 <Badge>{SOURCES[listen.source]}</Badge>
                 {deletable && (
-                  <Tooltip content="Delete this scrobble">
+                  <Tooltip content="Remove this scrobble">
                     <button
                       type="button"
                       onClick={() => remove.mutate(listen.id)}
                       disabled={remove.isPending}
                       className="rounded px-1.5 text-muted opacity-60 hover:bg-surface-2 hover:text-danger group-hover:opacity-100"
-                      aria-label={`Delete scrobble: ${listen.track_name} at ${formatTime(listen.listened_at)}`}
+                      aria-label={`Remove scrobble: ${listen.track_name} at ${formatTime(listen.listened_at)}`}
                     >
                       ×
                     </button>

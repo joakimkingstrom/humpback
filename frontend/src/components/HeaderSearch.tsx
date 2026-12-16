@@ -13,7 +13,7 @@ type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 const GROUPS: [keyof Schemas['LibrarySearchOut'], Hit['kind'], string][] = [
   ['artists', 'artist', 'Artists'],
   ['albums', 'album', 'Albums'],
-  ['songs', 'song', 'Songs'],
+  ['songs', 'song', 'Tracks'],
 ]
 
 function hrefOf(hit: Hit): string {

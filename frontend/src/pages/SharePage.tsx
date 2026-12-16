@@ -30,7 +30,7 @@ export function SharePage() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-bg p-6 text-center text-text">
         <Wordmark />
-        <h1 className="font-display text-xl font-bold">This link doesn't work any more</h1>
+        <h1 className="font-display text-xl font-bold">This link doesn’t work any more</h1>
         <p className="max-w-sm text-sm text-muted">It may have been revoked or expired. Ask whoever sent it for a new one.</p>
       </div>
     )
@@ -244,7 +244,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
           </div>
         </main>
         <footer className="px-6 py-4 text-center text-xs text-muted">
-          Listen only: there's nothing to download · the link works{' '}
+          Listen only: there’s nothing to download · the link works{' '}
           {share.expires_at ? `until ${formatDate(share.expires_at)}` : 'until it’s revoked'} · made with Humpback
         </footer>
       </div>

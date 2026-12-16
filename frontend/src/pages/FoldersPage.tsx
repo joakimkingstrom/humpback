@@ -90,7 +90,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">
-              <Help text="As often as set for the library, every file in here is checked, which finds what a quick scan can’t, such as tags changed by another program. On a big folder it takes hours and keeps the disks busy. When off, every file is only checked when you press Re-scan.">
+              <Help text="Every file in here is checked as often as the library’s setting says. That finds what a quick scan can’t, such as tags changed by another app. On a big folder it takes hours and keeps the disks busy. When off, files are checked only when you choose Re-scan.">
                 Re-scans
               </Help>
             </span>
@@ -176,7 +176,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const reading = active?.status === 'running' ? (active.progress as { folder?: number } | undefined)?.folder : undefined
   return (
     <Card
-      help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and scrobbles on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
+      help="The library is scanned straight from the music folders’ tags. Everyone here plays from it, with their own ratings and scrobbles. Several folders make one library: an artist in two folders is one artist. When two folders have the same track of the same release, the earlier folder’s file plays."
       title="Folders"
       action={
         folders.length > 0 && (
@@ -359,7 +359,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
                   <span className="block font-medium">
-                    <Help text="A re-scan checks every file, and scans new and changed ones. Files added, removed, or renamed are picked up within a minute anyway by quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours and keeps the disks busy: weekly is plenty for most. Only for folders with re-scans on.">
+                    <Help text="A re-scan checks every file and scans the new and changed ones. Quick scans find files added, removed, or renamed within a minute. A re-scan finds what they can’t, such as tags changed by another app. On a big library it takes hours and keeps the disks busy, so weekly is plenty for most. Only for folders with re-scans on.">
                       How often folders are re-scanned
                     </Help>
                   </span>
@@ -472,7 +472,7 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-picture-pick">
             <span className="block font-medium">
-              <Help text="For artists without a chosen header picture, logo or round picture (round pictures only for artists without their own, in the files or created here). Most popular: the one chosen on most other servers, otherwise (for headers) fanart.tv’s most liked. Random popular: one of the five most popular, chosen at random and kept until the next pick, here or in the artist’s editor. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
+              <Help text="For artists nobody chose a header picture, logo, or round picture for (round pictures only for artists without their own). Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, kept until chosen again. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
                 Pictures from other Humpbacks
               </Help>
             </span>

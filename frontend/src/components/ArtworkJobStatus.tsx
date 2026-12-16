@@ -14,7 +14,7 @@ const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
   import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/common/library/tools' },
 }
 
-const PUT_BACK = "Each artist gets their previous picture back. An artist.jpg already in an artist's folder is kept."
+const PUT_BACK = 'Each artist gets their previous picture back. An artist.jpg already in an artist’s folder is kept.'
 
 /** Stop and Cancel… for a running artwork job, saying what each keeps or takes back. */
 export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; compact?: boolean }) {

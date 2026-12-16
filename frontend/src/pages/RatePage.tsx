@@ -89,7 +89,7 @@ export function RatePage() {
         <p className="mb-4 text-sm text-muted">
           Ratings are saved under your own account.{' '}
           <Link to="/history/ratings" className="text-accent underline">
-            Everything you've rated
+            Everything you’ve rated
           </Link>
         </p>
       </div>
@@ -235,7 +235,7 @@ function Rater({ libraryId }: { libraryId: number }) {
             <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
           </div>
           {settings.layout === 'swipe' && !settings.game && (
-            <Tooltip content="Play each card's track as it comes up (for albums and artists, one of their most popular tracks).">
+            <Tooltip content="Play each card’s track as it comes up (for albums and artists, one of their most popular tracks).">
               <button
                 type="button"
                 aria-pressed={settings.autoplay}
@@ -521,7 +521,7 @@ function SwipeView({
       )}
       {game && unplayable >= MAX_UNPLAYABLE && (
         <Notice tone="warn">
-          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file to play). Try another selection,
+          The last {MAX_UNPLAYABLE} cards couldn’t be played (silent intros, very short titles, or no file to play). Try another selection,
           or{' '}
           <button type="button" className="underline" onClick={keepGoing}>
             keep going

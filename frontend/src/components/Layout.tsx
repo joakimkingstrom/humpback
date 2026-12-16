@@ -304,7 +304,7 @@ export function Layout() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <Mark className="size-12" />
-        <h1 className="font-display text-xl font-bold">{online ? "Humpback can't be reached" : "You're offline"}</h1>
+        <h1 className="font-display text-xl font-bold">{online ? 'Humpback can’t be reached' : 'You’re offline'}</h1>
         <p className="max-w-sm text-sm text-muted">
           {online
             ? 'The server is not answering right now. Check that it is running, then try again.'
@@ -429,7 +429,7 @@ export function Layout() {
         <UpdateBanner />
         {!online && (
           <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs text-warn">
-            You're offline. What's on screen may be out of date, and changes can't be saved until you're back online.
+            You’re offline. What’s on screen may be out of date, and changes can’t be saved until you’re back online.
           </div>
         )}
         <div className="flex flex-1">

@@ -58,7 +58,7 @@ export function TastePage() {
   return (
     <div className="space-y-4">
       <Card
-        help={`Your ${t.genres.length} most played ${words.many}. Each scrobble counts towards its artist's ${words.many} in the library (split when an artist has several). Based on ${formatShare(withGenre, totalListens)} of your plays: the rest are by artists not in this library, or without a ${words.one}.`}
+        help={`Your ${t.genres.length} most played ${words.many}. Each scrobble counts towards its artist’s ${words.many} in the library (split when an artist has several). Based on ${formatShare(withGenre, totalListens)} of your scrobbles: the rest are by artists not in this library, or without a ${words.one}.`}
         title={`Your ${words.many} over the years`}
         action={
           <Segmented
@@ -70,14 +70,14 @@ export function TastePage() {
         }
       >
         {t.genres.length === 0 ? (
-          <p className="text-sm text-muted">None of the artists you've played has a {words.one} in the library.</p>
+          <p className="text-sm text-muted">None of the artists you’ve played has a {words.one} in the library.</p>
         ) : (
           <>
             <ShareGrid
               rows={t.genres}
               columns={columns}
               rowHeader={KINDS.find(([k]) => k === kind)![1].slice(0, -1)}
-              caption={`Share of each year's scrobbles by ${words.one}`}
+              caption={`Share of each year’s scrobbles by ${words.one}`}
               note={(c) => `of ${formatCount(t.genre_matched[c])} scrobbles with a ${words.one}`}
             />
           </>
@@ -85,11 +85,11 @@ export function TastePage() {
       </Card>
 
       <Card
-        help={`A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from the original. Based on ${formatShare(withYear, totalListens)} of your scrobbles.`}
+        help={`A track’s release year is the earliest year of the albums it’s on in your library, so a remaster counts from the original. Based on ${formatShare(withYear, totalListens)} of your scrobbles.`}
         title="When your music is from"
       >
         {t.decades.length === 0 ? (
-          <p className="text-sm text-muted">None of the tracks you've played were found in this library with a release year.</p>
+          <p className="text-sm text-muted">None of the tracks you’ve played were found in this library with a release year.</p>
         ) : (
           <>
             {latest && (
@@ -102,7 +102,7 @@ export function TastePage() {
               rows={t.decades}
               columns={columns}
               rowHeader="Released"
-              caption="Share of each year's scrobbles by the decade the music came out"
+              caption="Share of each year’s scrobbles by the decade the music came out"
               note={(c) => `of ${formatCount(t.decade_matched[c])} scrobbles with a release year`}
             />
             {ages.length > 1 && (

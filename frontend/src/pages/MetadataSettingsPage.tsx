@@ -27,12 +27,12 @@ const RULES: Record<Rule, string> = { never: 'Never', fill: 'Fill blanks', sugge
 
 const STARTS: { value: Start | 'custom'; label: string }[] = [
   { value: 'add', label: 'Add to my tags, don’t change them' },
-  { value: 'leave', label: "Don't change my tags (suggestions only)" },
+  { value: 'leave', label: 'Don’t change my tags (suggestions only)' },
   { value: 'keep', label: 'Keep everything up to date' },
   { value: 'custom', label: 'My own choices' },
 ]
 
-/** What a paired server passes on from servers this one isn't paired with: after how long. */
+/** What a paired server passes on from servers this one isn’t paired with: after how long. */
 function PassedOn({ now }: { now: Metadata }) {
   const set = useSetMetadataPassed()
   const days = now.passed_days
@@ -52,7 +52,7 @@ function PassedOn({ now }: { now: Metadata }) {
       <p className="text-sm text-muted">
         {days === 0
           ? 'Nothing a paired server passes on from other servers is accepted: only what it looked up itself.'
-          : 'Paired servers also share what they received from servers you aren’t paired with, still signed by the server that looked it up. The days give the paired server’s own checks time to catch wrong answers. After that it counts as the paired server’s own: the same rules, the same checks, and wrong answers count against the server that passed them on. Set to 0 to accept only what a paired server looked up itself.'}
+          : 'Paired servers also pass on what they received from other servers, still signed by whoever looked it up. These days give the paired server’s checks time to catch wrong answers. After that, it counts as the paired server’s own, and wrong answers count against that server. Set to 0 to accept only what a paired server looked up itself.'}
       </p>
       {set.error && <Notice tone="error">{errorMessage(set.error)}</Notice>}
     </div>

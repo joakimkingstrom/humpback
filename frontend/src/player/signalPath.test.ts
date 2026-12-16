@@ -38,7 +38,7 @@ it('follows the music from the file to the speakers', () => {
 it('says where it changes on the way: resampled, or the volume', () => {
   const at48 = { ...out, sampleRate: 48000 }
   const browser = signalPath(flac, at48)[2]
-  expect(browser).toEqual({ name: 'Browser', text: "Decoded and resampled to 48 kHz (the output's rate)", changed: true, better: false })
+  expect(browser).toEqual({ name: 'Browser', text: 'Decoded and resampled to 48 kHz (the output’s rate)', changed: true, better: false })
   expect(summary(flac, at48)).toBe('Lossless, but not bit-perfect (resampled)')
   const quieter = { ...at48, volume: 0.8 }
   expect(signalPath(flac, quieter)[2].text).toContain('the volume at 80 % (lowered digitally)')
@@ -52,14 +52,14 @@ it('knows a lossy file', () => {
   expect(summary(mp3, out)).toBe('A lossy file, played as it is')
 })
 
-it("grades what reaches the speakers, for the pill's colour", () => {
+it('grades what reaches the speakers, for the pill’s colour', () => {
   const mp3 = { ...flac, codec: 'mp3', bitrate: 320, bit_depth: null }
-  // Green: a lossless file as it is (the volume doesn't count); FLAC made of it for a browser
-  // that can't play the file loses nothing.
+  // Green: a lossless file as it is (the volume doesn’t count); FLAC made of it for a browser
+  // that can’t play the file loses nothing.
   expect(grade(flac, out)).toBe('best')
   expect(grade(flac, { ...out, volume: 0.5 })).toBe('best')
   expect(grade({ ...flac, codec: 'alac' }, out, 'flac')).toBe('best')
-  expect(grade(flac, { ...out, sampleRate: null })).toBe('best') // (the output's rate isn't known)
+  expect(grade(flac, { ...out, sampleRate: null })).toBe('best') // (the output’s rate isn’t known)
   // Blue, and only this: that, levelled.
   expect(grade(flac, out, null, true)).toBe('improved')
   // Yellow: lossless, but resampled, or converted to a lower lossless form (levelled or not).

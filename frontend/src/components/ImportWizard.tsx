@@ -52,7 +52,7 @@ const PARTS: { id: ImportPart; label: string; about?: string }[] = [
     id: 'about',
     label: 'What Plex knew about the music',
     about:
-      'Each album’s and artist’s styles and moods, whether an album is live, a compilation, an EP…, how popular each track is, the artists’ biographies and countries, the albums’ reviews, labels and critic ratings, and when everything was added.',
+      'Styles and moods, album kinds (live, compilation, EP), track popularity, biographies and countries, reviews, labels, critic ratings, and when everything was added.',
   },
   { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
 ]
@@ -104,7 +104,7 @@ function usePlexImport(onBrought?: () => void) {
     : syncing
       ? 'Plex is syncing'
       : fetching
-        ? 'fetching artists’ pictures'
+        ? 'importing artists’ pictures'
         : came
           ? 'done'
           : `step ${reached + 1} of ${STEPS.length}`
@@ -119,7 +119,7 @@ function usePlexImport(onBrought?: () => void) {
         {picked && <SyncPanel libraryId={server.id} compact />}
         <p className="text-sm text-muted">
           Ratings and play counts are imported from Plex, so let a sync finish first. A large library can take a little while. You can
-          minimise this panel and it'll carry on in the background.
+          minimise this panel and it’ll carry on in the background.
         </p>
       </div>
     ) : null,
@@ -193,13 +193,13 @@ function usePlexImport(onBrought?: () => void) {
             <div className="flex items-center gap-3 text-muted">
               <Spinner small />
               <span>
-                The pictures of {count(came.pictures, 'artist')} are being fetched from Plex now, and appear as soon as they're imported.
-                You can minimise this panel, and it'll continue in the background.
+                The pictures of {count(came.pictures, 'artist')} are being imported from Plex now, and appear as soon as they’re imported.
+                You can minimise this panel, and it’ll carry on in the background.
               </span>
             </div>
           )
         ) : (
-          <p className="text-muted">There were no artist pictures left to fetch.</p>
+          <p className="text-muted">There were no artist pictures left to import.</p>
         )}
         <p className="text-muted">
           That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to import, from Settings → Library → Tools.

@@ -261,7 +261,7 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
         )}
       </CoverSizeContext>
       <p className="text-xs text-muted">
-        Releases come from MusicBrainz, by the artist's MusicBrainz ID in the library. Each artist is looked up in the background: the ones
+        Releases come from MusicBrainz, by the artist’s MusicBrainz ID in the library. Each artist is looked up in the background: the ones
         you follow daily, the rest every two weeks.
       </p>
     </div>
@@ -271,7 +271,7 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
 function Following({ settings, onSettings }: { settings: Settings; onSettings: (patch: Partial<Settings>) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted">Follow artists you've rated</span>
+      <span className="text-muted">Follow artists you’ve rated</span>
       <Select
         size="sm"
         label="Follow artists rated at least"
@@ -330,7 +330,7 @@ function NewReleases({
       <Card>
         {followingRow}
         <p className="mt-3 text-sm text-muted">
-          You don't follow any artists yet. Rate a few artists, listen for a while, or follow more of them above, and their new releases
+          You don’t follow any artists yet. Rate a few artists, listen for a while, or follow more of them above, and their new releases
           show up here.
         </p>
       </Card>
@@ -342,7 +342,7 @@ function NewReleases({
       {reading && (
         <Notice>
           Still reading releases from MusicBrainz: {formatCount(read)} of the {formatCount(withMbid)} artists you follow so far (a few
-          hundred an hour). Their new releases show up here as they're read.
+          hundred an hour). Their new releases show up here as they’re read.
         </Notice>
       )}
       {part === 'upcoming' && upcoming.length === 0 && (
@@ -381,7 +381,7 @@ function NewReleases({
           }
         >
           {out.length > 0 && shown.length === 0 ? (
-            <p className="text-sm text-muted">You have everything that's out lately.</p>
+            <p className="text-sm text-muted">You have everything that’s out lately.</p>
           ) : out.length === 0 ? (
             <p className="text-sm text-muted">
               {read === 0
@@ -401,9 +401,9 @@ function NewReleases({
           )}
           <p className="mt-4 text-xs text-muted">
             Everything the {formatCount(following)} artists you follow have put out (of the kinds chosen above), including what you already
-            have: that's marked "In your library".
+            have: that’s marked "In your library".
             {following > withMbid &&
-              ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID, so their releases can't be looked up.`}
+              ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID, so their releases can’t be looked up.`}
           </p>
         </Card>
       )}
@@ -525,7 +525,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
         />
         {first && (
           <p className="text-sm text-muted">
-            {formatCount(first.total_artists)} {first.total_artists === 1 ? 'artist has' : 'artists have'} releases you don't
+            {formatCount(first.total_artists)} {first.total_artists === 1 ? 'artist has' : 'artists have'} releases you don’t
           </p>
         )}
         {artists.length > 0 && (
@@ -580,7 +580,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
       {coverage && coverage.with_mbid < coverage.artists && (
         <p className="text-xs text-muted">
           {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID in
-          their files' tags, so their releases can't be looked up.
+          their files' tags, so their releases can’t be looked up.
         </p>
       )}
     </>

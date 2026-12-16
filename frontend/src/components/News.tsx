@@ -208,7 +208,7 @@ export function NewsSources() {
 
 function FeedLine({ feed, children }: { feed: Feed; children: React.ReactNode }) {
   const said = feed.error
-    ? `Couldn't be loaded: ${feed.error}`
+    ? `Couldn’t be loaded: ${feed.error}`
     : feed.fetched_at
       ? `${feed.stories} ${feed.stories === 1 ? 'story' : 'stories'} · checked ${formatRelative(feed.fetched_at)}`
       : feed.enabled
@@ -239,7 +239,7 @@ function AddFeed({ everyone = false }: { everyone?: boolean }) {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://… (an RSS or Atom feed)"
-          aria-label="A news feed's address"
+          aria-label="A news feed’s address"
           className={`min-w-0 flex-1 ${fieldFrame} px-3 py-1.5 text-sm`}
         />
         <Button type="submit" busy={add.isPending} disabled={!url.trim()}>
@@ -291,7 +291,7 @@ export function NewsAdminCard() {
     >
       <div className={`text-sm ${enabled ? '' : 'pointer-events-none opacity-50'}`}>
         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Everyone&rsquo;s feeds</p>
-        <ul className="divide-y divide-border" aria-label="Everyone's feeds">
+        <ul className="divide-y divide-border" aria-label="Everyone’s feeds">
           {feeds.map((f) => (
             <FeedLine key={f.suggested ?? f.id} feed={f}>
               {f.suggested ? (

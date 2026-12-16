@@ -248,8 +248,8 @@ export function GigRow({
           <Tooltip
             content={
               show.playlist_id
-                ? "Rebuild the playlist of what they've been playing lately"
-                : "Create a playlist of what they've been playing lately"
+                ? 'Rebuild the playlist of what they’ve been playing lately'
+                : 'Create a playlist of what they’ve been playing lately'
             }
           >
             <button
@@ -320,7 +320,7 @@ export function GigRow({
                 busy={ticket.isPending}
                 onClick={() => ticket.mutate({ ids: show.ids, gotTicket: false }, { onSuccess: () => setUndoTicket(false) })}
               >
-                I don't have a ticket
+                I don’t have a ticket
               </Button>
               <Button variant="ghost" onClick={() => setUndoTicket(false)}>
                 Keep it

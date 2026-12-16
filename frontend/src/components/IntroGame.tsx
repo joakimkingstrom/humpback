@@ -40,10 +40,10 @@ export function GameIntro({
         <li>
           <span className="font-semibold text-text">Type to guess.</span>{' '}
           {mode === 'track'
-            ? 'Pick the artist first to narrow it down to their tracks, or type the title.'
+            ? 'Choose the artist first to narrow it down to their tracks, or type the title.'
             : mode === 'album'
-              ? 'Pick the album from the suggestions.'
-              : 'Pick the artist from the suggestions.'}
+              ? 'Choose the album from the suggestions.'
+              : 'Choose the artist from the suggestions.'}
         </li>
         <li>
           <span className="font-semibold text-text">
@@ -237,7 +237,7 @@ export function GuessBox({
       <p role="status" className={`text-xs ${feedback ? (feedback.tone === 'good' ? 'text-ok' : 'text-danger') : 'text-muted'}`}>
         {feedback?.text ??
           (mode === 'track' && !artist && text.length >= 2 && text.length < songsFrom
-            ? "Pick the artist, or type more of the track's title."
+            ? 'Choose the artist, or type more of the track’s title.'
             : '\u00a0')}
       </p>
       <div className="flex items-center gap-2 text-xs">

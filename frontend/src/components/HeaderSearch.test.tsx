@@ -56,7 +56,7 @@ it('finds artists, albums and songs, moves with the arrow keys and opens with En
   const [field] = screen.getAllByRole('combobox', { name: 'Search the library' })
   fireEvent.change(field, { target: { value: 'ra' } })
   const list = await screen.findByRole('listbox', { name: 'Search results' })
-  expect(await within(list).findByRole('group', { name: 'Songs' })).toBeInTheDocument()
+  expect(await within(list).findByRole('group', { name: 'Tracks' })).toBeInTheDocument()
   const options = within(list).getAllByRole('option')
   expect(options).toHaveLength(3)
   expect(options[0]).toHaveTextContent('Radiohead')

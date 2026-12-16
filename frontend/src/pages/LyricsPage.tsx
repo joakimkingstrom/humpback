@@ -15,7 +15,7 @@ function songs(n: number) {
 export function LyricsPage() {
   const { active, blocker } = useLibrary()
   if (blocker) return blocker
-  if (!active!.is_owner) return <Notice>Only the server's owner can add lyrics to its music files.</Notice>
+  if (!active!.is_owner) return <Notice>Only the server’s owner can add lyrics to its music files.</Notice>
   return <Lyrics libraryId={active!.id} />
 }
 
@@ -40,7 +40,7 @@ function Lyrics({ libraryId }: { libraryId: number }) {
       <Card title="Get lyrics">
         <p className="mb-4 text-sm text-muted">
           From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you say so, and the
-          edit can be undone. For a few albums, pick them on{' '}
+          edit can be undone. For a few albums, choose them on{' '}
           <Link to="/library/edit/tags" className="text-accent hover:underline">
             Tag editing
           </Link>
@@ -89,9 +89,8 @@ function Coverage({ libraryId }: { libraryId: number }) {
         center={{ value: formatShare(withLyrics, checked), label: 'have lyrics' }}
       />
       <p className="mt-4 text-xs text-muted">
-        Lyrics next to each track (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan of the music folder; a track counts
-        by the best it has.
-        {c.unchecked > 0 && ` ${songs(c.unchecked)} haven't been looked at since lyrics were counted: they're read at the next scan.`}
+        Lyrics next to each track (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan. A track counts by the best it has.
+        {c.unchecked > 0 && ` ${songs(c.unchecked)} haven’t been looked at since lyrics were counted: they’re read at the next scan.`}
       </p>
     </Card>
   )

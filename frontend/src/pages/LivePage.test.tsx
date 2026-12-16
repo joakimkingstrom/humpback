@@ -156,7 +156,7 @@ beforeEach(() => {
       case '/api/live/feeds':
         if (request?.method === 'POST') {
           const { url: added } = await request.clone().json()
-          if (new URL(added).hostname !== 'www.songkick.com') return json({ detail: "That address isn't a calendar (iCal) file." }, 422)
+          if (new URL(added).hostname !== 'www.songkick.com') return json({ detail: 'That address isn’t a calendar (iCal) file.' }, 422)
           feeds.push({ id: 9, host: 'songkick.com', name: 'Songkick: tracked artists', fetched_at: null, error: null, show_count: null })
           return json(feeds.at(-1), 201)
         }
@@ -225,18 +225,18 @@ describe('LivePage', () => {
 
   it('sets up a place, a distance and the artists to follow', async () => {
     renderPage()
-    expect(await screen.findByText("Your 4 most played of the 40 artists you've played in all time.")).toBeInTheDocument()
+    expect(await screen.findByText('Your 4 most played of the 40 artists you’ve played in all time.')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search for a city' }), { target: { value: 'Stock' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Stockholm, Stockholm County, Sweden' }))
     fireEvent.change(screen.getByRole('slider'), { target: { value: '25' } })
-    expect(screen.getByText("Your 10 most played of the 40 artists you've played in all time.")).toBeInTheDocument()
+    expect(screen.getByText('Your 10 most played of the 40 artists you’ve played in all time.')).toBeInTheDocument()
     // The past 6 months instead of all time.
     fireEvent.click(screen.getByRole('button', { name: /^Most played over/ }))
     fireEvent.click(screen.getByRole('option', { name: 'The past…' }))
     fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: /^Months or years/ }))
     fireEvent.click(screen.getByRole('option', { name: 'months' }))
-    expect(await screen.findByText("Your 3 most played of the 12 artists you've played in the past 6 months.")).toBeInTheDocument()
+    expect(await screen.findByText('Your 3 most played of the 12 artists you’ve played in the past 6 months.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(async () => {
       const [put] = requestsTo('/api/live/settings').filter((r) => r.method === 'PUT')
@@ -270,7 +270,7 @@ describe('LivePage', () => {
     expect(screen.getByText('Postponed')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Powered by JamBase' })).toHaveAttribute('href', 'https://www.jambase.com')
     expect(screen.getByRole('link', { name: 'Gigs also from Ticketmaster' })).toBeInTheDocument()
-    // Found by both sources: Ticketmaster's own link too.
+    // Found by both sources: Ticketmaster’s own link too.
     expect(within(row).getByRole('link', { name: 'Also on Ticketmaster' })).toHaveAttribute('href', 'https://www.ticketmaster.se/event/A1')
     // From a calendar link: named after the site (a Songkick calendar).
     expect(within(row).getByRole('link', { name: 'Songkick' })).toHaveAttribute('href', 'https://www.songkick.com/concerts/42-radiohead')
@@ -287,13 +287,13 @@ describe('LivePage', () => {
     // The pill asks before taking it back.
     fireEvent.click(pill)
     const confirm = await screen.findByRole('dialog', { name: 'No ticket after all?' })
-    fireEvent.click(within(confirm).getByRole('button', { name: "I don't have a ticket" }))
+    fireEvent.click(within(confirm).getByRole('button', { name: 'I don’t have a ticket' }))
     await vi.waitFor(async () => {
       const put = requestsTo('/api/live/tickets').at(-1)
       expect(put && (await put.clone().json())).toEqual({ ids: [2], got_ticket: false })
     })
 
-    // A playlist of what they've been playing lately, made now.
+    // A playlist of what they’ve been playing lately, made now.
     fireEvent.click(screen.getAllByRole('button', { name: 'Create a playlist for this gig' }).at(-1)!)
     expect(await screen.findByText(/Playlist ready: 12 tracks, 2 not in your library/)).toBeInTheDocument()
 
@@ -368,7 +368,7 @@ describe('LivePage', () => {
     const input = await screen.findByRole('textbox', { name: 'Calendar link' })
     fireEvent.change(input, { target: { value: 'https://example.com/not-a-calendar' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
-    expect(await screen.findByText("That address isn't a calendar (iCal) file.")).toBeInTheDocument()
+    expect(await screen.findByText('That address isn’t a calendar (iCal) file.')).toBeInTheDocument()
     fireEvent.change(input, { target: { value: 'webcal://www.songkick.com/users/someone/calendars.ics' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     expect(await screen.findByText('Songkick: tracked artists')).toBeInTheDocument()

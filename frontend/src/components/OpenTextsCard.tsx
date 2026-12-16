@@ -21,7 +21,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Biographies, reviews and ratings"
-      help={`Looking up what Wikipedia, Last.fm, Discogs, and CritiqueBrainz have written about an artist or album takes several requests. Servers share the texts they looked up themselves, and one is only used here when trusted servers on ${formatCount(now.needed)} unrelated networks share exactly the same text from the same page revision. A few per hour are then checked against the sources. CritiqueBrainz and Discogs album ratings work the same way, used when the servers' ratings are close.`}
+      help={`Servers share the texts they looked up themselves on Wikipedia, Last.fm, Discogs, and CritiqueBrainz. A text is used here only when trusted servers on ${formatCount(now.needed)} unrelated networks share the same text from the same page revision. A few each hour are checked against the sources. Album ratings work the same way, used when the servers’ ratings are close.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -30,7 +30,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
             ? `${formatCount(now.taken)} ${now.taken === 1 ? 'text here is' : 'texts here are'} from other servers, not yet checked here.`
             : 'No texts here come only from other servers.'}{' '}
           {now.listed > 0 &&
-            `Other servers list texts for ${formatCount(now.listed)} of the ${formatCount(now.wanted)} artists and albums here that haven't been looked up.`}{' '}
+            `Other servers list texts for ${formatCount(now.listed)} of the ${formatCount(now.wanted)} artists and albums here that haven’t been looked up.`}{' '}
           {(now.ratings ?? 0) > 0 &&
             `${formatCount(now.ratings ?? 0)} album ${now.ratings === 1 ? 'rating is' : 'ratings are'} from other servers.`}
         </p>
@@ -44,7 +44,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
         />
         <SwitchRow
           label="Share the texts and ratings looked up here"
-          help="From Wikipedia, Last.fm, Discogs, and CritiqueBrainz, with each one's source page and licence, plus CritiqueBrainz and Discogs ratings. Never texts from other servers, imported from Plex, or written here."
+          help="From Wikipedia, Last.fm, Discogs, and CritiqueBrainz, with each one’s source page and licence, plus CritiqueBrainz and Discogs ratings. Never texts from other servers, imported from Plex, or written here."
           note={`${formatCount(now.given)} so far`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}

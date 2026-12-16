@@ -68,7 +68,7 @@ export function GigSharingCard() {
                 </div>
               ))}
               <p className="text-xs text-muted">
-                The share button on a gig overrides this for that gig. Only who's playing, when, and where is shared: nothing about you.
+                The share button on a gig overrides this for that gig. Only who’s playing, when, and where is shared: nothing about you.
               </p>
               {!now.server_on && <Notice tone="warn">An admin has turned off gig sharing, so nothing is shared for now.</Notice>}
               {now.server_on && !now.network_on && (

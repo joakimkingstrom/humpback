@@ -163,7 +163,7 @@ export function ProfilePage() {
               <div className="space-y-3">
                 {p.is_admin && (
                   <Toggle
-                    label="This server's services too"
+                    label="This server’s services too"
                     checked={prefs?.instance_notifications ?? true}
                     onChange={(instance_notifications) => save.mutate({ instance_notifications })}
                   >
@@ -260,7 +260,7 @@ export function TrackPreviewsCard() {
         onChange={(track_previews) => save.mutate({ track_previews })}
       >
         On album and artist pages in Explore, a round button on each track plays a 40-second preview (from where the music starts), as on
-        Rate. In Play, previews are in a track's quick menu instead (right-click, or its … button).
+        Rate. In Play, previews are in a track’s quick menu instead (right-click, or its … button).
       </Toggle>
     </Card>
   )

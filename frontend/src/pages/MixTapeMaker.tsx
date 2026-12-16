@@ -68,11 +68,11 @@ function Loaded({ libraryId, id, kind }: { libraryId: number; id: number; kind: 
   const playlist = usePlaylist(libraryId, id)
   const songs = usePlaylistSongs(libraryId, id, playlist.data?.last_built_at)
   if (playlist.isPending || songs.isPending) return <Spinner />
-  if (!playlist.data || !songs.data) return <Notice tone="error">This playlist doesn't exist.</Notice>
+  if (!playlist.data || !songs.data) return <Notice tone="error">This playlist doesn’t exist.</Notice>
   return <Maker libraryId={libraryId} playlistId={id} name={playlist.data.name} all={songs.data.songs} kind={kind} />
 }
 
-/** A mix kept to come back to: as it was left (its picture as one's own). */
+/** A mix kept to come back to: as it was left (its picture as one’s own). */
 function Saved({ libraryId, id }: { libraryId: number; id: number }) {
   const mix = useMix(libraryId, id)
   const [picture, setPicture] = useState<string | null | undefined>(undefined)
@@ -91,8 +91,8 @@ function Saved({ libraryId, id }: { libraryId: number; id: number }) {
       )
       .then(setPicture, () => setPicture(null))
   }, [mix.data, libraryId, id])
-  if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">This mix doesn't exist.</Notice> : <Spinner />
-  if (!mix.data) return <Notice tone="error">This mix doesn't exist.</Notice>
+  if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">This mix doesn’t exist.</Notice> : <Spinner />
+  if (!mix.data) return <Notice tone="error">This mix doesn’t exist.</Notice>
   return (
     <Maker
       libraryId={libraryId}
@@ -169,7 +169,7 @@ function Maker({
       setUploaded(await squared(file))
       setPicture('own')
     } catch {
-      setNotice("That picture can't be opened")
+      setNotice('That picture can’t be opened')
     }
   }
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100_000))
@@ -385,7 +385,7 @@ function Maker({
           </Field>
           <Field
             title="Note"
-            about={`A handwritten note shown next to the ${tape ? 'tape' : 'CD'} when it's opened from the link. Leave it empty for no note.`}
+            about={`A handwritten note shown next to the ${tape ? 'tape' : 'CD'} when it’s opened from the link. Leave it empty for no note.`}
           >
             <textarea
               value={look.message}
@@ -422,7 +422,7 @@ function Maker({
           {tape && (
             <Field
               title="Tape quality"
-              about="Makes the music sound like it's played from a real cassette: warmer, softer treble, slight pitch drift, and some hiss. The more worn the tape, the stronger the effect. Listeners can turn it off."
+              about="Makes the music sound like it’s played from a real cassette: warmer, softer treble, slight pitch drift, and some hiss. The more worn the tape, the stronger the effect. Listeners can turn it off."
             >
               <Segmented
                 label="Tape quality"
@@ -551,7 +551,7 @@ function Maker({
             <FilePicker
               accept="image/*"
               label="Your own picture"
-              hint="A photo or an image. It's cropped to a square"
+              hint="A photo or an image. It’s cropped to a square"
               onFile={(file) => void own(file)}
             />
             {picture !== null && (

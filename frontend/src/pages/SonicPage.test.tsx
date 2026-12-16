@@ -50,7 +50,7 @@ let gets: string[]
 
 beforeEach(() => {
   // (The cards that start closed, open.)
-  // (Dial presets' cards start closed; these tests are about what's in them.)
+  // (Dial presets' cards start closed; these tests are about what’s in them.)
   for (const card of ['like', 'heavy', 'energy']) localStorage.setItem(`card-open:sonic-train-${card}`, '1')
   localStorage.setItem('card-open:sonic-agree', '1')
   owner = true
@@ -241,7 +241,7 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
   const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
   expect(screen.getByText(/900 tracks are on the list/)).toBeInTheDocument()
-  // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
+  // Real times, from the analyser’s own timing of a few tracks: 90,000 tracks, 5 at once.
   expect(
     screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
   ).toBeInTheDocument()
@@ -404,7 +404,7 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
   expect(await within(card).findByText('Where the analysis said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
   expect(within(card).getByText('Where the analysis said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
-  // Can't tell: another stretch, and no answer for this one.
+  // Can’t tell: another stretch, and no answer for this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
   expect(posted.filter((p) => p.path.endsWith('/rounds/21'))).toHaveLength(1)
@@ -441,7 +441,7 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
 
   // And it can be taken away, once sure.
-  fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  fireEvent.click(within(mine).getByRole('button', { name: 'Remove the Dark to Bright dial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
 })

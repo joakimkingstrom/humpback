@@ -229,7 +229,7 @@ describe('ArtworkPage', () => {
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {
     renderPage(<LibraryExportCard />)
-    expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
+    expect(await screen.findByRole('link', { name: 'Tracks (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
     cleanup()
     renderPage(<HistoryExportCard />)
     expect(await screen.findByRole('link', { name: 'Download all scrobbles' })).toHaveAttribute('href', '/api/listens/export.jsonl')

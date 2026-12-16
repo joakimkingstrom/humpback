@@ -391,7 +391,7 @@ export function menuItems(
       add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
     if (ctx.mix) {
       const mix = ctx.mix
-      add('tape', 'Make a mix tape', ICONS.tape, () => mix('tape'))
+      add('tape', 'Create a mix tape', ICONS.tape, () => mix('tape'))
       add('cd', 'Burn a CD', ICONS.cd, () => mix('cd'))
     }
     return pin()

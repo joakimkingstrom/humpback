@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkTheme, contrast, MAX_THEME_BYTES, readTheme } from './definition'
 import pop from './pop.json'
 
-// (The same files the server's tests check: the two have to agree.)
+// (The same files the server’s tests check: the two have to agree.)
 const good = import.meta.glob<string>('./examples/good/*.json', { query: '?raw', import: 'default', eager: true })
 const bad = import.meta.glob<string>('./examples/bad/*.json', { query: '?raw', import: 'default', eager: true })
 
@@ -25,7 +25,7 @@ describe('a theme file', () => {
   it('says what’s wrong', () => {
     expect(checkTheme({ ...pop, corners: 99 }).problems).toEqual(['corners should be from 0 to 24'])
     expect(checkTheme({ ...pop, lines: { width: 2, colour: 'red' } }).problems?.[0]).toMatch(/^lines.colour should be one of/)
-    expect(checkTheme({ ...pop, script: 'alert(1)' }).problems).toEqual(["script isn't part of a theme"])
+    expect(checkTheme({ ...pop, script: 'alert(1)' }).problems).toEqual(['script isn’t part of a theme'])
     expect(checkTheme({ ...pop, headings: { weight: 750 } }).problems).toEqual(['headings.weight goes in steps of 100'])
     expect(checkTheme([]).problems).toEqual(['The theme should be an object ({ … })'])
   })

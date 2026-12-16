@@ -123,7 +123,7 @@ export function PlaySidebar() {
       }
     >
       <div aria-hidden className="side-blur to-right" />
-      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
+      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
       <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
         <div className="mb-0.5 flex justify-end gap-0.5">
           {!ui.rail && (
@@ -141,7 +141,7 @@ export function PlaySidebar() {
           )}
           {!ui.rail && editing && (
             // How big its rows are (kept in this browser, as its width is), while editing.
-            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
+            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
               {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
                 <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
                   <button
@@ -232,7 +232,7 @@ function Sidebar({
     const p = built.find((x) => x.id === id)
     const builtKey = p?.playlist_key ?? null
     const play = () =>
-      builtKey !== null ? void start(libraryId, { kind: 'playlist', key: builtKey }, title) : showError(`${title} isn't built yet.`)
+      builtKey !== null ? void start(libraryId, { kind: 'playlist', key: builtKey }, title) : showError(`${title} isn’t built yet.`)
     const pic = picture(libraryId, thumb ?? (p ? playlistPicture(libraryId, p) : null))
     return {
       id: `playlist:${id}`,

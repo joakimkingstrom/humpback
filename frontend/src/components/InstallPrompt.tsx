@@ -38,7 +38,7 @@ export function InstallPrompt() {
       <div className="space-y-4 text-sm">
         <div className="flex items-center gap-3">
           <Mark className="size-10 shrink-0" />
-          <p className="text-muted">It then opens full screen like an app, straight into rating, without the browser's address bar.</p>
+          <p className="text-muted">It then opens full screen like an app, straight into rating, without the browser’s address bar.</p>
         </div>
         {os === 'android' && offer ? (
           <Button
@@ -78,7 +78,7 @@ export function InstallPrompt() {
           </ol>
         ) : (
           <p>
-            In your browser's menu, look for <strong>Add to Home Screen</strong> or <strong>Install app</strong>.
+            In your browser’s menu, look for <strong>Add to Home Screen</strong> or <strong>Install app</strong>.
           </p>
         )}
         <p className="text-xs text-muted">The steps are also in Settings → You → Profile.</p>

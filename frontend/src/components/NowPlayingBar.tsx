@@ -928,7 +928,7 @@ function QueueButton({ player }: { player: PlayerState }) {
     ? 'Hide the queue (it stays pinned)'
     : queue.pinned
       ? 'The queue (pinned to the side)'
-      : "What's playing next (double-click to pin it to the side)"
+      : 'What’s playing next (double-click to pin it to the side)'
   return (
     <div ref={box} className="relative">
       <IconButton

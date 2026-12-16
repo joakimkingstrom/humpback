@@ -103,7 +103,7 @@ export function AlbumNfo({
   return (
     <Card title={<Title nfo={nfo.data} />}>
       <div className="space-y-3 text-sm">
-        {nfo.data.error && <Notice tone="error">Couldn't read the tags: {nfo.data.error}</Notice>}
+        {nfo.data.error && <Notice tone="error">Couldn’t read the tags: {nfo.data.error}</Notice>}
         {release && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span>
@@ -113,7 +113,7 @@ export function AlbumNfo({
               {same
                 ? 'Your files match this release.'
                 : files.length === 0
-                  ? "Your files don't say which release they're from."
+                  ? 'Your files don’t say which release they’re from.'
                   : `Your files say ${files.length === 1 ? 'another release' : 'several releases'} (${files.map(short).join(', ')}).`}
             </span>
             {!same && (
@@ -148,7 +148,7 @@ export function ArtistNfo({ libraryId, artistKey }: { libraryId: number; artistK
     // Closed until opened, as the artist page's other file cards.
     <Card title={<Title nfo={nfo.data} />} collapsible="artist-nfo">
       <div className="space-y-3 text-sm">
-        {nfo.data.error && <Notice tone="error">Couldn't read the tags: {nfo.data.error}</Notice>}
+        {nfo.data.error && <Notice tone="error">Couldn’t read the tags: {nfo.data.error}</Notice>}
         {mbid && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>

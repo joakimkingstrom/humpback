@@ -24,7 +24,7 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
   return (
     <Card
       title="Similar artists, styles, and moods"
-      help={`Similar artists, and the styles and moods of artists and albums, can't be looked up anywhere. Servers share what they have, and a name is only used here when trusted servers on ${formatCount(now.needed)} unrelated networks agree. Track popularity works the same way: when they report similar numbers, the median is used. Only artists, albums, and tracks without their own are filled in.`}
+      help={`Similar artists, styles, and moods can’t be looked up anywhere, so servers share what they have. A name is used here only when trusted servers on ${formatCount(now.needed)} unrelated networks agree. For track popularity, the median of similar numbers is used. Only what has none of its own is filled in.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -44,7 +44,7 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
         />
         <SwitchRow
           label="Share what this server has"
-          help="The similar artists, styles, and moods of artists and albums here, and the popularity of tracks, by MusicBrainz ID: only what came with the library, never what was filled in from other servers."
+          help="Similar artists, styles, moods, and track popularity, by MusicBrainz ID. Only what came with the library, never what other servers filled in."
           note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to share`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}

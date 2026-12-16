@@ -21,7 +21,7 @@ export function PlayRadiosPage() {
       </div>
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold">
-          <Help text="Humpback's own radio. Choose what it plays from, a DJ, what to leave out, and what it leans towards. Adjust the dials while it plays with the DJ button.">
+          <Help text="Humpback’s own radio. Choose what it plays from, a DJ, what to leave out, and what it leans towards. Adjust the dials while it plays with the DJ button.">
             Your stations
           </Help>
         </h2>

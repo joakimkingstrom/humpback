@@ -77,7 +77,7 @@ function ArtworkBody({
   const covers = art.folder_images.filter((i) => i.kind === 'cover' && i.sha1 && !i.error)
   const sources: [string, string][] = [
     ...covers.map((i): [string, string] => [`folder:${i.path}`, i.path.split('/').at(-1) ?? i.path]),
-    ...(art.plex_poster ? [['plex', "The library's cover"] as [string, string]] : []),
+    ...(art.plex_poster ? [['plex', 'The library’s cover'] as [string, string]] : []),
   ]
   const [source, setSource] = useState(sources[0]?.[0] ?? '')
   const [maxPx, setMaxPx] = useState(1000)
@@ -184,7 +184,7 @@ function ArtworkBody({
                   busy={save.isPending && save.variables?.source === 'plex'}
                   onClick={() => save.mutate({ source: 'plex', name: 'cover.jpg' })}
                 >
-                  The library's cover
+                  The library’s cover
                 </Button>
               )}
             </div>
@@ -245,7 +245,7 @@ export function ArtworkSummaryCard({ libraryId, canWrite }: { libraryId: number;
           ))}
         {shrink.isSuccess && <Notice>Shrinking in the background. Follow it in Edit → Tags → History.</Notice>}
         {shrink.isError && <Notice tone="error">{errorMessage(shrink.error)}</Notice>}
-        <p className="text-xs text-muted">Album pages show each album's covers, and can embed or save them.</p>
+        <p className="text-xs text-muted">Album pages show each album’s covers, and can embed or save them.</p>
       </div>
     </Card>
   )

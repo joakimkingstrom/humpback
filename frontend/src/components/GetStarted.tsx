@@ -96,14 +96,14 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'history',
       name: 'Import scrobbles',
       about:
-        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Pick where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
+        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Choose where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
       body: <ScrobbleImports />,
     },
     admin && {
       id: 'analysis',
       name: 'Sonic analysis',
       about:
-        'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (started with the sonic profile), and a large library takes a long time. A quick pass comes first to get the DJs and radios going, then a more thorough pass improves them.',
+        'Humpback’s analyser listens to every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (the sonic profile). A quick pass gets the DJs and radios going first, then a thorough pass improves them. A large library takes a long time.',
       body: <Analyser />,
     },
     admin && {
