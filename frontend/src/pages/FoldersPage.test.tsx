@@ -12,6 +12,7 @@ let artistJpg: Record<string, unknown>
 let coverJpg: Record<string, unknown>
 let saving: boolean
 let every: number
+let unscanned: { id: number; folder: string | null; path: string; error: string }[]
 
 const library = () => ({
   folder: folders[0]?.path ?? null,
@@ -45,6 +46,10 @@ beforeEach(() => {
   coverJpg = {}
   saving = false
   every = 168
+  unscanned = [
+    { id: 11, folder: 'music', path: 'broken.flac', error: 'Not a music file Humpback can read.' },
+    { id: 12, folder: 'music', path: 'Odd/also broken.mp3', error: 'The file is empty.' },
+  ]
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -53,13 +58,14 @@ beforeEach(() => {
       if (input.method === 'GET') {
         if (url.pathname === '/api/own-library') return json(library())
         if (url.pathname.endsWith('/artwork/folder')) return json(folder())
+        if (url.pathname.endsWith('/files/errors')) return json({ count: unscanned.length, files: unscanned })
         if (url.pathname.endsWith('/files/summary'))
           return json({
             mapped: true,
             tag_editing: false,
             files: 6,
             matched: 6,
-            errors: 2,
+            errors: unscanned.length,
             active:
               status === 'running'
                 ? {
@@ -77,6 +83,11 @@ beforeEach(() => {
         return json([])
       }
       asked.push(`${input.method} ${url.pathname}`)
+      if (url.pathname.endsWith('/files/errors/ignore')) {
+        const { ids } = (await input.json()) as { ids: number[] | null }
+        unscanned = ids === null ? [] : unscanned.filter((f) => !ids.includes(f.id))
+        return new Response(null, { status: 204 })
+      }
       if (url.pathname.endsWith('/artwork/folder')) {
         saving = ((await input.json()) as { enabled: boolean }).enabled
         return json(folder())
@@ -310,4 +321,34 @@ it('writes the current pictures to disk', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Write covers now' }))
   expect(await screen.findByText(/2 written, 0 already there, 5 skipped/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/artist-pictures', 'POST /api/own-library/album-covers'])
+})
+
+it('shows the files that couldn’t be scanned, and why, and ignores them', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: '2 files couldn’t be scanned.' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Files that couldn’t be scanned' })
+  expect(await within(dialog).findByText('Odd/also broken.mp3')).toBeTruthy()
+  expect(within(dialog).getByText('music · The file is empty.')).toBeTruthy()
+
+  // One: it goes from the list and the count.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ignore broken.flac' }))
+  await vi.waitFor(() => expect(within(dialog).queryByText('broken.flac')).toBeNull())
+  expect(await screen.findByRole('button', { name: '1 file couldn’t be scanned.' })).toBeTruthy()
+  expect(asked).toContain('POST /api/libraries/7/files/errors/ignore')
+  // (Ignore all is for more than one.)
+  expect(within(dialog).queryByRole('button', { name: 'Ignore all' })).toBeNull()
+
+  // The last: the dialog closes, and the warning goes.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ignore Odd/also broken.mp3' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await vi.waitFor(() => expect(screen.queryByText(/couldn’t be scanned/)).toBeNull())
+})
+
+it('ignores every file at once', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: '2 files couldn’t be scanned.' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Files that couldn’t be scanned' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Ignore all' }))
+  await vi.waitFor(() => expect(unscanned).toEqual([]))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })

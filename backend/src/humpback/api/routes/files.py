@@ -9,13 +9,16 @@ from pathlib import PurePosixPath
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import ColumnElement, func, insert, or_, select
+from sqlalchemy import ColumnElement, func, insert, or_, select, update
 
 from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_connection
 from humpback.api.schemas import (
     AlbumFilesOut,
+    FileErrorOut,
+    FileErrorsIgnoreIn,
+    FileErrorsOut,
     FileScanOut,
     FilesSummaryOut,
     MbApplyIn,
@@ -46,6 +49,7 @@ from humpback.db.models import (
     Library,
     LibraryConnection,
     MediaFile,
+    MusicFolder,
     NfoFile,
     Tag,
     TagChange,
@@ -80,7 +84,7 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
             select(
                 func.count(),
                 func.count(MediaFile.item_key),
-                func.count(MediaFile.error),
+                func.count(MediaFile.error).filter(MediaFile.error_ignored.is_(False)),
             ).where(MediaFile.library_id == conn.library_id)
         )
     ).one()
@@ -105,6 +109,52 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
         ),
         last=_scan_out(next((s for s in recent if s.status not in ACTIVE), None)),
     )
+
+
+def _unscanned(library_id: int) -> tuple[ColumnElement[bool], ...]:
+    return (
+        MediaFile.library_id == library_id,
+        MediaFile.error.is_not(None),
+        MediaFile.error_ignored.is_(False),
+    )
+
+
+@router.get("/errors", response_model=FileErrorsOut)
+async def file_errors(library_id: int, db: DbDep, user: UserDep) -> FileErrorsOut:
+    """The files that couldn't be scanned, and why (not those ignored): the first 200, by
+    folder and path."""
+    conn = await owner_connection(db, user, library_id)
+    where = _unscanned(conn.library_id)
+    count = await db.scalar(select(func.count()).select_from(MediaFile).where(*where)) or 0
+    rows = await db.execute(
+        select(MediaFile.id, MusicFolder.name, MediaFile.path, MediaFile.error)
+        .outerjoin(MusicFolder, MusicFolder.id == MediaFile.folder_id)
+        .where(*where)
+        .order_by(MusicFolder.name, MediaFile.path)
+        .limit(200)
+    )
+    return FileErrorsOut(
+        count=count,
+        files=[
+            FileErrorOut(id=id_, folder=folder, path=path, error=error or "")
+            for id_, folder, path, error in rows
+        ],
+    )
+
+
+@router.post("/errors/ignore", status_code=status.HTTP_204_NO_CONTENT)
+async def ignore_file_errors(
+    library_id: int, body: FileErrorsIgnoreIn, db: DbDep, user: UserDep
+) -> Response:
+    """Stop counting files as not scanned (these, or every one), until they change and are
+    read again."""
+    conn = await owner_connection(db, user, library_id)
+    where = _unscanned(conn.library_id)
+    if body.ids is not None:
+        where = (*where, MediaFile.id.in_(body.ids))
+    await db.execute(update(MediaFile).where(*where).values(error_ignored=True))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/scans", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)

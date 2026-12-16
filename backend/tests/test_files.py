@@ -169,6 +169,57 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     friend_sid = await connect(friend)
     await run_queued_syncs()
     assert (await friend.get(f"/api/libraries/{friend_sid}/files/summary")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{friend_sid}/files/errors")).status_code == 403
+
+
+@pytest.mark.db
+async def test_files_that_could_not_be_scanned(app: FastAPI, plex: FakePlex, music: Path) -> None:
+    from humpback.worker import scan_music_files
+
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/libraries/{sid}/files"
+    resp = await owner.put(
+        f"/api/libraries/{sid}/artwork/folder",
+        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
+        headers=CSRF,
+    )
+    assert resp.status_code == 200, resp.text
+    (music / "also-broken.flac").write_bytes(b"nor is this")
+
+    async def scan() -> None:
+        resp = await owner.post(f"{base}/scans", headers=CSRF)
+        assert resp.status_code == 201, resp.text
+        await scan_music_files.func(scan_id=resp.json()["id"])
+
+    async def errors() -> int:
+        return int((await owner.get(f"{base}/summary")).json()["errors"])
+
+    await scan()
+    found = (await owner.get(f"{base}/errors")).json()
+    assert found["count"] == 2 == await errors()
+    assert [f["path"] for f in found["files"]] == ["also-broken.flac", "broken.flac"]
+    assert all(f["error"] for f in found["files"])
+
+    # One ignored: it isn't listed or counted any more, and a scan keeps it so.
+    first = found["files"][0]["id"]
+    resp = await owner.post(f"{base}/errors/ignore", json={"ids": [first]}, headers=CSRF)
+    assert resp.status_code == 204, resp.text
+    assert [f["path"] for f in (await owner.get(f"{base}/errors")).json()["files"]] == [
+        "broken.flac"
+    ]
+    await scan()
+    assert await errors() == 1
+
+    # Every one.
+    await owner.post(f"{base}/errors/ignore", json={}, headers=CSRF)
+    assert (await owner.get(f"{base}/errors")).json() == {"count": 0, "files": []}
+    assert await errors() == 0
+
+    # Changed, it's read again: still broken, so it counts again.
+    (music / "broken.flac").write_bytes(b"still not audio")
+    os.utime(music / "broken.flac", (1, 1_800_000_000))
+    await scan()
+    assert await errors() == 1
 
 
 @pytest.mark.db
