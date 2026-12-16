@@ -40,10 +40,10 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
   retagged at once, it's analysed again.)
 - **Run it again whenever you like.** Only new and changed files are analysed. It can be
   stopped at any moment and carries on from where it was.
-- **One track per core** (`--jobs`, half the cores by default), at low priority. Each takes
-  about a gigabyte of memory while it's on a long track, so fewer run at once when there
-  isn't that much to spare, and should the machine run out anyway and stop one, the rest
-  carry on.
+- **One track per core** (`--jobs`, half the cores by default), at low priority. Each
+  takes about a gigabyte of memory while it's on a long track. So fewer run at once when
+  there isn't that much to spare, and if the machine runs out anyway and stops one, the
+  rest carry on.
 - **Tracks over 30 minutes** are analysed on their first 30.
 
 ### Three levels
@@ -89,10 +89,10 @@ The results are in `/sonic/sonic.db`, the downloaded models in `/models`;
 `HUMPBACK_SONIC_JOBS` sets how many tracks it does at once, `HUMPBACK_SONIC_LEVEL` the level, and
 `HUMPBACK_SONIC_QUICK_FIRST=1` the quick level first.
 
-A `settings.json` beside the results file is read at every look, and has the last word over
-those (the command line has it over both), so the service can be changed while it runs, by
-hand or by another program: `{"jobs": 4, "level": "thorough", "quick_first": true}`, each
-one optional.
+A `settings.json` beside the results file is read at every look, and has the last word
+over those; the command line has it over both. So the service can be changed while it
+runs, by hand or by another program:
+`{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
 
 More music folders go in the same file: `{"folders": ["/music2", "/mnt/vinyl"]}`. Each is
 analysed after the folder the command was given, into the same results, and has to be there
@@ -109,7 +109,7 @@ kept in the results file's `words` table under the kind `dial`, by those names, 
 when they're no longer asked for. Humpback asks this way for the words at the two ends of
 its dials. (Needs the words model: not with `--no-words`.)
 
-While it runs as a service, a change to any of these files is taken up at once: it
+While it runs as a service, a change to any of these files is taken up at once. It
 finishes the tracks in hand and looks again, so a new level doesn't wait for a first pass
 that can take days. (Humpback writes all three: the choices made on its Sonic page, the
 most played tracks, and the words at its dials' ends.)
@@ -146,10 +146,10 @@ the spectrograms they need are computed here, checked against the originals.
 
 ### How good it is
 
-Honestly: the measurements are solid (loudness agrees with FFmpeg's EBU R128 meter to within
-0.1 LU), the styles and moods are what the models say and are usually sensible, and the key
-and tempo are simple estimates that are sometimes wrong (the tempo by a factor of two, the key
-by a related key). Treat the 0-to-1 values as leanings, not facts.
+Honestly: the measurements are solid, and loudness agrees with FFmpeg's EBU R128 meter to
+within 0.1 LU. The styles and moods are what the models say, and are usually sensible. The
+key and tempo are simple estimates that are sometimes wrong: the tempo by a factor of two,
+the key by a related key. Treat the 0-to-1 values as leanings, not facts.
 
 ## Using it from Python
 
