@@ -480,7 +480,7 @@ export function LibrariesPage({ firstRun = false, bare = false }: { firstRun?: b
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle help="Humpback plays from its own music folder. You can connect a Plex server to import metadata from it.">
+        <PageTitle help="Humpback plays from your music folder. You can connect a Plex server to import metadata from it.">
           Get started
         </PageTitle>
       ) : (

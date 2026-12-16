@@ -27,7 +27,7 @@ export const GUEST_DJS: GuestDj[] = ['bridge']
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',
   rediscover: 'Tracks you’ve forgotten',
-  unheard: 'Tracks not heard in 10 years',
+  unheard: 'Tracks not heard in ten years',
   playlist: 'A playlist',
   artist: 'An artist',
   album: 'An album',
@@ -37,7 +37,7 @@ export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
 /** What each source is, for its tooltip. */
 export const SOURCE_ABOUT: Record<StationSpec['source']['kind'], string> = {
   library: 'Everything in your library, with the DJ going from track to track.',
-  rediscover: "Tracks you've rated 4½ stars or more but haven't played for a year or more.",
+  rediscover: 'Tracks you’ve rated 4½ stars or more but haven’t played for a year or more.',
   unheard: 'Tracks you last played ten years ago or more.',
   playlist: 'One of your playlists, with the DJ continuing from its tracks.',
   artist: 'An artist, then artists who sound like them.',

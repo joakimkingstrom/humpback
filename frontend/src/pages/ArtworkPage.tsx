@@ -189,8 +189,8 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
               >
                 <input
                   type="checkbox"
-                  aria-label={`Select ${a.title}`}
-                  title="Select (shift-click: a range)"
+                  aria-label={`Choose ${a.title}`}
+                  title="Choose (shift-click: a range)"
                   checked={ticked.selected.has(a.item_key)}
                   onChange={() => undefined}
                   onClick={(e) => ticked.toggle(a.item_key, order, e.shiftKey)}
@@ -245,7 +245,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
         <ArtistEditor key={current.item_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
       ) : (
         <Card>
-          <p className="text-sm text-muted">Pick an artist to start.</p>
+          <p className="text-sm text-muted">Choose an artist to start.</p>
         </Card>
       )}
     </div>

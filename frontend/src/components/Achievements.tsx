@@ -74,7 +74,7 @@ export function AchievementList() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        You've collected{' '}
+        You’ve collected{' '}
         <strong className="text-text">
           {formatCount(collected.length)} of {formatCount(items.length)}
         </strong>{' '}

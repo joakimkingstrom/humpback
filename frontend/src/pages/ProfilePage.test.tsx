@@ -96,7 +96,7 @@ describe('Profile', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('Accent colour')).toBeInTheDocument()
-    // The theme: this browser's, until saved to the account.
+    // The theme: this browser’s, until saved to the account.
     fireEvent.click(screen.getByRole('button', { name: 'Light' }))
     expect(localStorage.getItem('theme')).toBe('light')
     expect(saved).toBeNull()
@@ -117,9 +117,9 @@ describe('Profile', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
     cleanup()
-    // The mini player's size is under Layout, with the lyrics icons and the track previews.
+    // The mini player’s size is under Layout, with the lyrics icons and the track previews.
     show(<PlayLayout />)
-    fireEvent.click(within(await screen.findByRole('group', { name: "The mini player's size" })).getByRole('button', { name: 'Large' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'The mini player’s size' })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
     // And where artist pictures start.
     fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))

@@ -867,7 +867,7 @@ function PastGigs({ libraryId, artistKey, name }: { libraryId: number; artistKey
   if (!gigs.data?.length) return null
   return (
     <Card
-      title="Gigs you've been to"
+      title="Gigs you’ve been to"
       action={
         <Link to="/gigs" className="text-sm text-accent hover:underline">
           All gigs
@@ -1696,7 +1696,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
             <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
           {a.popularity !== null && (
-            <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks">
+            <Tooltip content="Sum of the Last.fm listeners of the artist’s top tracks">
               <span>Popularity {formatCompact(a.popularity)}</span>
             </Tooltip>
           )}

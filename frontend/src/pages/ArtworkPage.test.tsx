@@ -229,7 +229,7 @@ describe('ArtworkPage', () => {
 
   it('exports the library and history, and previews a logo pack and applies the matched artists (Export / import)', async () => {
     renderPage(<LibraryExportCard />)
-    expect(await screen.findByRole('link', { name: 'Songs (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
+    expect(await screen.findByRole('link', { name: 'Tracks (CSV)' })).toHaveAttribute('href', '/api/libraries/1/export/tracks.csv')
     cleanup()
     renderPage(<HistoryExportCard />)
     expect(await screen.findByRole('link', { name: 'Download all scrobbles' })).toHaveAttribute('href', '/api/listens/export.jsonl')
@@ -256,8 +256,8 @@ describe('ArtworkPage', () => {
   it('gives the ticked (or listed) artists text logos, a random pick of fonts and colours', async () => {
     renderPage()
     // Shift-click: a range.
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Radiohead' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Portishead' }), { shiftKey: true })
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Choose Radiohead' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Portishead' }), { shiftKey: true })
     fireEvent.click(screen.getByRole('button', { name: /Logos for the 2 ticked artists/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Text logos' }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Anton' }))

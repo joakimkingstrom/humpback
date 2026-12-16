@@ -55,7 +55,7 @@ it('shows the version, the release notes, and checks for a newer one', async () 
   )
   fireEvent.click(screen.getByRole('button', { name: 'Check for a newer version' }))
   expect(await screen.findByText('0.2.40')).toBeTruthy()
-  expect(screen.getByRole('link', { name: "what's new" })).toHaveAttribute('href', 'https://github.com/x/releases/tag/v0.2.40')
+  expect(screen.getByRole('link', { name: 'what’s new' })).toHaveAttribute('href', 'https://github.com/x/releases/tag/v0.2.40')
 })
 
 it('says so when this is the newest', async () => {

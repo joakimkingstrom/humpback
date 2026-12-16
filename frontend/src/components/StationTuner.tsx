@@ -32,7 +32,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
         <button
           ref={button}
           type="button"
-          aria-label={st ? "The station's dials" : 'DJ'}
+          aria-label={st ? 'The station’s dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
@@ -157,7 +157,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     <div
       ref={box}
       role="dialog"
-      aria-label="The station's dials"
+      aria-label="The station’s dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 w-[360px] space-y-4 rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
     >
@@ -204,7 +204,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
                 setInstrument(instrumentOf(saved.instrument))
               }}
             >
-              Back to the station's
+              Back to the station’s
             </Button>
           )}
           <Button

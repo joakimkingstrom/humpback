@@ -42,7 +42,7 @@ export function ScrobbledMissing({ libraryId, rows = 10, folded = true }: { libr
                 name={a.name}
                 className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left font-medium hover:bg-surface-2"
               />
-              <Tooltip content="They're in your library under another name: link them">
+              <Tooltip content="They’re in your library under another name: link them">
                 <button
                   type="button"
                   aria-label={`Link ${a.name} to an artist in your library`}
@@ -158,7 +158,7 @@ function LinkDialog({ libraryId, artist, onClose }: { libraryId: number; artist:
   return (
     <Dialog
       title={`Link ${artist.name}`}
-      subtitle="Which of your library's artists are they? Their scrobbles will count as that artist's."
+      subtitle="Which of your library’s artists are they? Their scrobbles will count as that artist’s."
       onClose={onClose}
       panelClassName="w-full max-w-md"
     >

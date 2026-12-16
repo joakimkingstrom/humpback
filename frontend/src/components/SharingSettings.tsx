@@ -83,7 +83,7 @@ function AdminSharing({ value }: { value: Sharing }) {
         </label>
         {!value.can_enable && (
           <Notice tone="warn">
-            None of the app's addresses are https (APP_URL is {value.addresses[0]?.url}). Public links need https. Add one (APP_URL, the
+            None of the app’s addresses are https (APP_URL is {value.addresses[0]?.url}). Public links need https. Add one (APP_URL, the
             Tailscale one, or one in EXTRA_ORIGINS) to turn them on.
           </Notice>
         )}
@@ -109,7 +109,7 @@ function AdminSharing({ value }: { value: Sharing }) {
             <div className="grid items-center gap-3 sm:grid-cols-[12rem_1fr]">
               <span>
                 <span className="block font-medium">
-                  <Help text="Selected by default. Whoever creates a link can choose another.">New links use</Help>
+                  <Help text="Chosen by default. Whoever creates a link can choose another.">New links use</Help>
                 </span>
               </span>
               <Select

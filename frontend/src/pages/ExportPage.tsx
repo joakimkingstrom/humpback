@@ -23,7 +23,7 @@ export function LibraryExportCard() {
                 {withLibrary.length > 1 && <p className="font-medium">{s.name}</p>}
                 <div className="flex flex-wrap gap-2">
                   <a className={linkButton} href={`/api/libraries/${s.id}/export/tracks.csv`} download>
-                    Songs (CSV)
+                    Tracks (CSV)
                   </a>
                   <a className={linkButton} href={`/api/libraries/${s.id}/export/library.json`} download>
                     Full library (JSON)

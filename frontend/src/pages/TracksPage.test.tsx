@@ -160,7 +160,7 @@ it('adds, moves and removes columns, and drags their widths', async () => {
   )
 
   // A column's edge: the arrow keys (or a drag) widen it; a double-click puts it back.
-  const edge = within(table).getByRole('separator', { name: "Album's width" })
+  const edge = within(table).getByRole('separator', { name: 'Album’s width' })
   fireEvent.keyDown(edge, { key: 'ArrowRight' })
   await waitFor(() => expect(savedView().columns.find((c) => c.id === 'album')?.width).toBe(236))
   fireEvent.doubleClick(edge)

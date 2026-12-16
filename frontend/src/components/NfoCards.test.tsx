@@ -14,7 +14,7 @@ const RELEASE = '0b6b4ba0-d36f-47bd-b4ea-6a5b91842d29'
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>)
 
 describe('.nfo cards', () => {
-  it("shows an album.nfo and offers its release when the files don't have it", async () => {
+  it('shows an album.nfo and offers its release when the files don’t have it', async () => {
     vi.stubGlobal('fetch', async () =>
       json({
         path: 'Radiohead/OK Computer/album.nfo',
@@ -34,7 +34,7 @@ describe('.nfo cards', () => {
     )
     const onApply = vi.fn()
     wrap(<AlbumNfo libraryId={1} albumKey={200} onApplyRelease={onApply} />)
-    expect(await screen.findByText("Your files don't say which release they're from.")).toBeInTheDocument()
+    expect(await screen.findByText('Your files don’t say which release they’re from.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0b6b4ba0…' })).toHaveAttribute('href', `https://musicbrainz.org/release/${RELEASE}`)
     expect(screen.getByText('Parlophone')).toBeInTheDocument()
     expect(screen.getByText('Bleak')).toBeInTheDocument()
@@ -54,7 +54,7 @@ describe('.nfo cards', () => {
       }),
     )
     wrap(<ArtistNfo libraryId={1} artistKey={100} />)
-    // Closed until opened, as the artist page's other file cards.
+    // Closed until opened, as the artist page’s other file cards.
     const title = await screen.findByRole('button', { expanded: false })
     expect(screen.queryByText('An English rock band.')).toBeNull()
     fireEvent.click(title)

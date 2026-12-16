@@ -181,7 +181,7 @@ function Presets({ libraryId }: { libraryId: number }) {
                   busy={edit.remove.isPending}
                   onClick={() => edit.remove.mutate(chosen.id, { onSuccess: () => setChosenId(null) })}
                 >
-                  Delete
+                  Remove
                 </Button>
               </span>
             </div>

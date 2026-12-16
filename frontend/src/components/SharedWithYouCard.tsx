@@ -72,7 +72,7 @@ export function SharedWithYouCard() {
                 onClick={() =>
                   ask({
                     title: `Remove ${library.server}’s music from your library?`,
-                    body: "The music is removed from your library, along with your ratings of it. It's still shared with you, so you can add it again.",
+                    body: 'The music is removed from your library, along with your ratings of it. It’s still shared with you, so you can add it again.',
                     yes: 'Remove',
                     then: () => leave.mutate(library.id),
                   })

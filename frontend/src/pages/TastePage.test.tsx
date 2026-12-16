@@ -67,13 +67,13 @@ it('shows genres and release decades by year, and how old the music was', async 
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const genres = await screen.findByRole('table', { name: "Share of each year's scrobbles by genre" })
+  const genres = await screen.findByRole('table', { name: 'Share of each year’s scrobbles by genre' })
   expect(
     within(genres)
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Genre202420252026', 'Rock50%25%0%', 'Trip Hop50%75%100%'])
-  expect(await helpOf('Your genres over the years')).toMatch(/Based on 80% of your plays: the rest/)
+  expect(await helpOf('Your genres over the years')).toMatch(/Based on 80% of your scrobbles: the rest/)
   expect(screen.getByText(/In 2026, half of what you played came out in/).textContent).toBe(
     'In 2026, half of what you played came out in 2016 or earlier (10 years before).',
   )
@@ -88,11 +88,11 @@ it('shows genres and release decades by year, and how old the music was', async 
   fireEvent.click(within(card).getByRole('button', { name: 'Styles' }))
   expect(await screen.findByRole('heading', { name: 'Your styles over the years' })).toBeInTheDocument()
   expect(asked.at(-1)!.searchParams.get('kind')).toBe('style')
-  const styleTable = await screen.findByRole('table', { name: "Share of each year's scrobbles by style" })
+  const styleTable = await screen.findByRole('table', { name: 'Share of each year’s scrobbles by style' })
   expect(
     within(styleTable)
       .getAllByRole('row')
       .map((r) => r.textContent),
   ).toEqual(['Style202420252026', 'Art Rock100%60%20%'])
-  expect(await helpOf('Your styles over the years')).toMatch(/Your 1 most played styles\. Each scrobble counts towards its artist's styles/)
+  expect(await helpOf('Your styles over the years')).toMatch(/Your 1 most played styles\. Each scrobble counts towards its artist’s styles/)
 })

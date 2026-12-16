@@ -83,7 +83,7 @@ it('disconnects and connects again, still signed in', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
   expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument()
   expect(screen.getByText('Disconnected')).toBeInTheDocument()
-  expect(screen.getByText(/Connect adds Humpback back without signing in again/)).toBeInTheDocument()
+  expect(screen.getByText(/Connect adds it back without signing in/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
   expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument()
   expect(posted()).toEqual(['/api/admin/tailscale/disconnect', '/api/admin/tailscale/connect'])

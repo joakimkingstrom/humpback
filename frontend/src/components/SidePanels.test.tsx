@@ -116,7 +116,7 @@ it('About and lyrics: from the bar, closing itself after a while unless pinned',
 it('drags (or keys) a panel wider, and a double-click puts it back', async () => {
   await show()
   fireEvent.doubleClick(screen.getByRole('button', { name: 'Queue' }))
-  const edge = screen.getByRole('separator', { name: "The queue's width" })
+  const edge = screen.getByRole('separator', { name: 'The queue’s width' })
   expect(edge).toHaveAttribute('aria-valuenow', '340')
   fireEvent.keyDown(edge, { key: 'ArrowLeft' })
   expect(edge).toHaveAttribute('aria-valuenow', '364')

@@ -50,7 +50,7 @@ let gets: string[]
 
 beforeEach(() => {
   // (The cards that start closed, open.)
-  // (Dial presets' cards start closed; these tests are about what's in them.)
+  // (Dial presets' cards start closed; these tests are about what’s in them.)
   for (const card of ['like', 'heavy', 'energy']) localStorage.setItem(`card-open:sonic-train-${card}`, '1')
   localStorage.setItem('card-open:sonic-agree', '1')
   owner = true
@@ -232,7 +232,7 @@ it('says how to start the analyser when there are no results', async () => {
   status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
-  expect(screen.queryByText('Which sounds more like it?')).not.toBeInTheDocument()
+  expect(screen.queryByText('Which is heavier?')).not.toBeInTheDocument()
 })
 
 it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
@@ -241,7 +241,7 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
   const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
   expect(screen.getByText(/900 tracks are on the list/)).toBeInTheDocument()
-  // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
+  // Real times, from the analyser’s own timing of a few tracks: 90,000 tracks, 5 at once.
   expect(
     screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
   ).toBeInTheDocument()
@@ -336,7 +336,7 @@ it('has the ready-made dials beside the two, taught the same way and not among y
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   expect(within(card).getAllByRole('button', { name: 'Happier' })).toHaveLength(2)
   expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=happy')).toHaveLength(1)
-  expect(screen.queryByRole('button', { name: 'Delete the Sad to Happy dial' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove the Sad to Happy dial' })).not.toBeInTheDocument()
 })
 
 it('says when a dial is a first guess from the words at its ends', async () => {
@@ -404,7 +404,7 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
   expect(await within(card).findByText('Where the analysis said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
   expect(within(card).getByText('Where the analysis said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
-  // Can't tell: another stretch, and no answer for this one.
+  // Can’t tell: another stretch, and no answer for this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
   expect(posted.filter((p) => p.path.endsWith('/rounds/21'))).toHaveLength(1)
@@ -441,7 +441,7 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
 
   // And it can be taken away, once sure.
-  fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  fireEvent.click(within(mine).getByRole('button', { name: 'Remove the Dark to Bright dial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
 })

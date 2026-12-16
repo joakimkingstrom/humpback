@@ -96,7 +96,7 @@ const GIG_H = 100
 const TEXT_H = 48
 
 const WIDGETS: Record<string, Widget> = {
-  played: { name: 'Recently played', size: 'l', about: "Albums you've played recently", body: (id) => <RecentlyPlayed libraryId={id} /> },
+  played: { name: 'Recently played', size: 'l', about: 'Albums you’ve played recently', body: (id) => <RecentlyPlayed libraryId={id} /> },
   radios: {
     name: 'Your radios',
     size: 'l',
@@ -115,7 +115,7 @@ const WIDGETS: Record<string, Widget> = {
   artists: {
     name: "Artists you're into",
     size: 'l',
-    about: "Who you've played most this month",
+    about: 'Who you’ve played most this month',
     body: (id) => <TopArtists libraryId={id} />,
   },
   albums: {
@@ -129,12 +129,12 @@ const WIDGETS: Record<string, Widget> = {
     size: 'm',
     fills: true,
     to: '/play/rediscover',
-    about: "Tracks you loved and haven't played for a while",
+    about: 'Tracks you loved and haven’t played for a while',
     body: (id) => <Rediscover libraryId={id} />,
   },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded libraryId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo libraryId={id} /> },
-  heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar libraryId={id} /> },
+  heard: { name: 'Heard so far', size: 's', about: 'How much of your library you’ve played', body: (id) => <HeardSoFar libraryId={id} /> },
   islands: {
     name: 'Islands',
     size: 'l',
@@ -151,7 +151,7 @@ const WIDGETS: Record<string, Widget> = {
     name: 'Not in your library',
     size: 'm',
     fills: true,
-    about: "The artists you've scrobbled most that your library doesn't have",
+    about: 'The artists you’ve scrobbled most that your library doesn’t have',
     body: (id) => <MissingArtists libraryId={id} />,
   },
   news: {
@@ -340,7 +340,7 @@ export function PlayHomePage() {
           </div>
         </Dialog>
       )}
-      {!editing && shown.length === 0 && <p className="text-sm text-muted">No widgets yet. Select the pencil icon to add some.</p>}
+      {!editing && shown.length === 0 && <p className="text-sm text-muted">No widgets yet. Choose the pencil to add some.</p>}
     </div>
   )
 }
@@ -1149,7 +1149,7 @@ function Rediscover({ libraryId }: { libraryId: number }) {
   const found = useRediscover(libraryId)
   if (found.isPending) return <Spinner />
   const songs = found.data?.forgotten.items ?? []
-  if (!songs.length) return <Empty text="Nothing to rediscover: you've been playing your favourites." />
+  if (!songs.length) return <Empty text="Nothing to rediscover: you’ve been playing your favourites." />
   return (
     <Songs
       libraryId={libraryId}

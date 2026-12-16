@@ -499,7 +499,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
             onChange={(e) => setName(e.target.value)}
             maxLength={200}
             placeholder="Its name"
-            aria-label="The new playlist's name"
+            aria-label="The new playlist’s name"
             className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-sm outline-none focus:border-accent"
           />
           <button
@@ -599,7 +599,7 @@ function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 
             onChange={(e) => setName(e.target.value)}
             maxLength={200}
             placeholder="Its name"
-            aria-label="The new collection's name"
+            aria-label="The new collection’s name"
             className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-sm outline-none focus:border-accent"
           />
           <button

@@ -52,7 +52,7 @@ export function LidarrMonitorButton({ mbid, title }: { mbid: string; title: stri
   const add = useAddLidarrAlbum()
   return (
     <>
-      <Tooltip content="Lidarr downloads it once it's out">
+      <Tooltip content="Lidarr downloads it once it’s out">
         <Button
           variant="ghost"
           size="xs"
@@ -124,7 +124,7 @@ export function LidarrDownloadDialog({
               Lidarr searches its indexers and downloads the best release its quality profile allows.
             </ChoiceButton>
             <ChoiceButton title="Choose a release" onClick={() => start(false)}>
-              See what the indexers have (quality, size, seeders) and pick one. Asking them can take a minute.
+              See what the indexers have (quality, size, seeders) and choose one. Asking them can take a minute.
             </ChoiceButton>
           </div>
         ) : add.isPending ? (
@@ -135,7 +135,7 @@ export function LidarrDownloadDialog({
           <Notice tone="error">{errorMessage(add.error)}</Notice>
         ) : mode === 'search' ? (
           <Notice>
-            Added to Lidarr and monitored: it's looking for it now, and downloads the best it finds (or grabs it when it turns up).
+            Added to Lidarr and monitored: it’s looking for it now, and downloads the best it finds (or gets it when it turns up).
           </Notice>
         ) : (
           <Releases albumId={albumId} />
@@ -161,15 +161,15 @@ function Releases({ albumId }: { albumId: number | null }) {
   if (albumId === null || releases.isPending)
     return (
       <p className="flex items-center gap-2 text-muted">
-        <Spinner small /> Asking Lidarr's indexers (this can take a minute)…
+        <Spinner small /> Asking Lidarr’s indexers (this can take a minute)…
       </p>
     )
   if (releases.isError) return <Notice tone="error">{errorMessage(releases.error)}</Notice>
   if (releases.data.length === 0)
-    return <Notice>The indexers have nothing for it yet. It's monitored, so Lidarr grabs it when it turns up.</Notice>
+    return <Notice>The indexers have nothing for it yet. It’s monitored, so Lidarr gets it when it turns up.</Notice>
   return (
     <div className="space-y-2">
-      {grabbed && <Notice>Sent to your download client; Lidarr imports it when it's done.</Notice>}
+      {grabbed && <Notice>Sent to your download client; Lidarr imports it when it’s done.</Notice>}
       {grab.isError && <Notice tone="error">{errorMessage(grab.error)}</Notice>}
       <ul className="max-h-[55dvh] divide-y divide-border overflow-y-auto rounded-xl border border-border" aria-label="Releases found">
         {releases.data.map((r) => (

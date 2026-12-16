@@ -226,7 +226,7 @@ export function StatsPage() {
           size="sm"
           value={by}
           options={[
-            ['listens', 'By listens'],
+            ['listens', 'By scrobbles'],
             ['time', 'By time'],
           ]}
           onChange={(key) => setParams({ range, by: key }, { replace: true })}
@@ -289,7 +289,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
   const data = rate.data
   return (
     <Card
-      help={`Of their scrobbles here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz scrobbles aren't counted, because they don't say how much of a track was played.`}
+      help={`Of their scrobbles here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz scrobbles aren’t counted, because they don’t say how much of a track was played.`}
       title="Skip rate"
     >
       {rate.isPending ? (

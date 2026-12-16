@@ -23,7 +23,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 describe('UpdateBanner', () => {
   it('says a staging build is running, without buttons once the page is up to date', () => {
     render(<UpdateBanner />, { wrapper })
-    expect(screen.getByRole('status')).toHaveTextContent("You're running the staging version (0.1.240-staging)")
+    expect(screen.getByRole('status')).toHaveTextContent('You’re running the staging version (0.1.240-staging)')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 

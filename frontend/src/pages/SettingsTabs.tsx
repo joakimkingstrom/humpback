@@ -43,7 +43,7 @@ const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
 export function Playing({ part }: { part: PlayingPart }) {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
-    ['one', '1-tap', "A cover's play button plays it, and its … button opens the quick menu (play next, radio, go to artist…)."],
+    ['one', '1-tap', 'A cover’s play button plays it, and its … button opens the quick menu (play next, radio, go to artist…).'],
     ['two', '2-tap', 'Clicking a cover or track opens the quick menu, and a second tap chooses. No play or … buttons.'],
   ]
   if (part === 'sound')
@@ -223,7 +223,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
   return (
     <Card
-      help="How tracks are streamed to you. Files above the chosen quality are converted by Humpback (to AAC, or hi-res to CD quality), and so are formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, which takes a second or two, and cached for a while. Otherwise the file is sent as it is."
+      help="How tracks are streamed to you. Humpback converts files above this quality (to AAC, or hi-res to CD quality), and formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, in a second or two, and kept for a while. Other files are sent as they are."
       title="Quality"
     >
       <div className="space-y-4 text-sm">
@@ -391,7 +391,7 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="The next track starts during the quiet ending of the one before, timed by its own quiet intro, so the gap between them is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Consecutive tracks from an album stay gapless.">
+                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>
@@ -526,7 +526,7 @@ export function Radios() {
       />
       <div className={cardGrid}>
         <Card
-          help="Adds one more track next, similar to what's playing (also available from its own menu in the bar). It's an extra, so the station or DJ carries on as before and doesn't continue from it."
+          help="Adds one more track next, similar to what’s playing (also available from its own menu in the bar). It’s an extra, so the station or DJ carries on as before and doesn’t continue from it."
           title="MOAR!"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -568,7 +568,7 @@ export function PlayLayout() {
               <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
               <span>
                 <span className="font-medium">
-                  <Help text="Next to the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists, and radios), your radios, and your playlists.">
+                  <Help text="Next to the page: your saved sessions, what you’ve pinned (from the menus of artists, albums, playlists, and radios), your radios, and your playlists.">
                     Sidebar
                   </Help>
                 </span>
@@ -620,7 +620,7 @@ export function PlayLayout() {
             <div className="space-y-4">
               {row(
                 'The cover',
-                "Which side of the screen it's on.",
+                'Which side of the screen it’s on.',
                 <Segmented
                   label="The cover in now playing"
                   value={settings.cover_side}
@@ -660,7 +660,7 @@ export function PlayLayout() {
               'Size',
               'When you minimise the bar (the button at its right end).',
               <Segmented
-                label="The mini player's size"
+                label="The mini player’s size"
                 value={settings.mini_size}
                 options={[
                   ['s', 'Small'],

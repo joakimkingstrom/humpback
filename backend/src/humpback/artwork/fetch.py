@@ -62,7 +62,7 @@ async def check_url(url: str) -> str:
     public. Returns the address to connect to."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise FetchError("Only http(s) URLs can be fetched.")
+        raise FetchError("Only http and https addresses can be downloaded.")
     if parts.port not in (None, 80, 443):
         raise FetchError("Only the standard web ports are allowed.")
     if parts.username or parts.password:

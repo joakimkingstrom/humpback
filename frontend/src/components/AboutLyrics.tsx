@@ -171,7 +171,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
           )}
           <p className="mt-2 text-xs text-muted">
             {[
-              al.summary ? "The review from the album's metadata" : null,
+              al.summary ? 'The review from the album’s metadata' : null,
               `played ${formatCount(al.plays)} ${al.plays === 1 ? 'time' : 'times'} here`,
               al.user_rating ? 'your rating' : null,
             ]

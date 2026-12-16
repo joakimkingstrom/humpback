@@ -153,13 +153,13 @@ async def check_plex_pin(
     value = signer.unsign(signed, max_age=PIN_MAX_AGE) if signed else None
     pin_id, _, marked = (value or "").partition(":")
     if not pin_id:
-        return PinCheckOut(status="expired", detail="That took too long, please try again.")
+        return PinCheckOut(status="expired", detail="That took too long. Try again.")
 
     try:
         pin = await plex.check_pin(int(pin_id))
         if pin is None:
             response.delete_cookie(PIN_COOKIE, path="/api/auth")
-            return PinCheckOut(status="expired", detail="That took too long, please try again.")
+            return PinCheckOut(status="expired", detail="That took too long. Try again.")
         if not pin.auth_token:
             return PinCheckOut(status="pending")
         token = pin.auth_token

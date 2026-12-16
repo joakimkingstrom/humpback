@@ -62,7 +62,7 @@ function Discover({ libraryId }: { libraryId: number }) {
         <Card>
           <p className="text-sm text-muted">
             {view === 'hidden'
-              ? "You haven't hidden any artists."
+              ? 'You haven’t hidden any artists.'
               : 'No suggestions yet. Either your library already has every similar artist, or the next library sync will find more.'}
           </p>
         </Card>
@@ -110,7 +110,7 @@ function Discover({ libraryId }: { libraryId: number }) {
 function PlaysBar({ plays, most, name }: { plays: number; most: number; name: string }) {
   const share = most > 0 ? Math.log1p(plays) / Math.log1p(most) : 0
   return (
-    <div className="flex items-center gap-2 pt-0.5" title={`You've played ${name} ${formatCount(plays)} ${plays === 1 ? 'time' : 'times'}`}>
+    <div className="flex items-center gap-2 pt-0.5" title={`You’ve played ${name} ${formatCount(plays)} ${plays === 1 ? 'time' : 'times'}`}>
       <div
         className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2"
         role="meter"

@@ -58,7 +58,7 @@ const LEVELS: [Level, string][] = [
 ]
 const LEVEL_TIPS: Record<Level, string> = {
   quick:
-    'Enables smooth fades by analysing the start and end of each track, and gets a first idea of what it sounds like from its loudest 30 seconds.\n\nTakes about a quarter of the time of the thorough option: two to three hours for a library of 20,000 tracks.',
+    'Analyses each track’s start and end for smooth fades, and gets a first idea of what it sounds like from its loudest 30 seconds.\n\nTakes about a quarter of the time of the thorough option: two to three hours for a library of 20,000 tracks.',
   good: 'Analyses each track in ten-second intervals, like the thorough option, but with a different model.\n\nAbout 20% quicker than thorough: eight to ten hours for a library of 20,000 tracks.',
   thorough:
     'Analyses each track in ten-second intervals. Needed for the improved sound curve, and takes a few seconds per track.\n\nAbout twelve hours for a library of 20,000 tracks, depending on the CPU.',
@@ -156,7 +156,7 @@ export function Analyser() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">
-              <Help text="Do a quick pass first to get radios, DJs, and smooth fades up and running. Once it's done, Humpback can do a deeper second pass to improve the radios and DJs, and to let you turn on the improved sound curve.">
+              <Help text="Do a quick pass first to get radios, DJs, and smooth fades up and running. Once it’s done, Humpback can do a deeper second pass to improve the radios and DJs, and to let you turn on the improved sound curve.">
                 Quick first
               </Help>
             </span>
@@ -374,8 +374,8 @@ function StartOver({
             title: 'Start over?',
             body:
               question === undefined
-                ? 'All your “which sounds more like it?” answers are deleted, for every set of numbers.'
-                : `All your “${question.toLowerCase()}” answers are deleted, along with the dial.`,
+                ? 'All your “which sounds more like it?” answers are removed, for every set of numbers.'
+                : `All your “${question.toLowerCase()}” answers are removed, along with the dial.`,
             yes: 'Throw them away',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
@@ -797,7 +797,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
       >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (
-          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to create another.</p>
+          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Remove one to create another.</p>
         ) : (
           <form
             className="space-y-3"
@@ -861,17 +861,17 @@ function OwnDials({ libraryId }: { libraryId: number }) {
           words={ownWords(dial)}
           title={`${dial.low} to ${dial.high}`}
           extra={
-            <Tooltip content="Delete this dial">
+            <Tooltip content="Remove this dial">
               <button
                 type="button"
-                aria-label={`Delete the ${dial.low} to ${dial.high} dial`}
+                aria-label={`Remove the ${dial.low} to ${dial.high} dial`}
                 disabled={drop.isPending}
                 className={iconButton}
                 onClick={() =>
                   ask({
-                    title: 'Delete this dial?',
-                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is deleted, with every answer given for it and every track’s place on it.`,
-                    yes: 'Delete',
+                    title: 'Remove this dial?',
+                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is removed, with every answer given for it and every track’s place on it.`,
+                    yes: 'Remove',
                     danger: true,
                     then: () => drop.mutate(dial.slug),
                   })
@@ -1091,7 +1091,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
             onClick={() =>
               ask({
                 title: 'Start over?',
-                body: `All your answers about ${instrument} are deleted.`,
+                body: `All your answers about ${instrument} are removed.`,
                 yes: 'Throw them away',
                 danger: true,
                 then: () =>

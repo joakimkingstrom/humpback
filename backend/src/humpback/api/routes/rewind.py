@@ -118,7 +118,7 @@ async def get_rewind(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if end < start or (end - start).days >= MAX_DAYS:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick up to ten years, start first."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose up to ten years, the start first."
         )
     library = (await get_connection(db, user, library_id)).library_id if library_id else None
     begin = dt.datetime.combine(start, dt.time(), zone)

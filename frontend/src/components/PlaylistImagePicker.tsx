@@ -50,7 +50,7 @@ function UnsplashPhotos({
           setTyped(e.target.value)
           setPage(1)
         }}
-        placeholder="Search Unsplash, e.g. night road"
+        placeholder="Search Unsplash, like night road"
         aria-label="Search Unsplash"
         className={`w-full ${fieldClass}`}
       />

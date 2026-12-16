@@ -212,7 +212,7 @@ function FileTypes({ libraryId, className }: { libraryId: number; className?: st
         compact
       />
       {sized && partly && (
-        <p className="mt-3 text-xs text-muted">Not every file's size is known yet: the next full library sync fills them in.</p>
+        <p className="mt-3 text-xs text-muted">Not every file’s size is known yet: the next full library sync fills them in.</p>
       )}
     </Card>
   )
@@ -335,7 +335,7 @@ function SeenLive({ libraryId }: { libraryId: number }) {
               <>
                 <p className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{formatShare(s.seen, s.tracks)}</p>
                 <p className="mt-1 text-sm text-muted">
-                  of the songs: {formatCount(s.seen)} of {formatCount(s.tracks)}, from the setlists of {plural(s.setlists, 'gig', 'gigs')}.
+                  of the tracks: {formatCount(s.seen)} of {formatCount(s.tracks)}, from the setlists of {plural(s.setlists, 'gig', 'gigs')}.
                 </p>
               </>
             ) : (
@@ -382,7 +382,7 @@ function SeenLive({ libraryId }: { libraryId: number }) {
           <p className="self-center text-sm text-muted">
             {s.seen === 0
               ? 'None of the tracks in your gigs’ setlists are in this library yet.'
-              : 'Artists show here once you’ve seen tracks live by someone with at least 5 tracks in your library.'}
+              : 'Artists show here once you’ve seen tracks live by someone with at least five tracks in your library.'}
           </p>
         )}
       </div>
@@ -469,7 +469,7 @@ function Countries({ libraryId }: { libraryId: number }) {
         </ul>
       )}
       <p className="mt-3 text-xs text-muted">
-        {formatCount(known)} {known === 1 ? 'artist' : 'artists'} placed, from the library's country or else MusicBrainz.
+        {formatCount(known)} {known === 1 ? 'artist' : 'artists'} placed, from the library’s country or else MusicBrainz.
         {c.unknown > 0 && ` ${formatCount(c.unknown)} without a country`}
         {c.pending > 0 && ` (${formatCount(c.pending)} still to be looked up on MusicBrainz at a few hundred requests per hour)`}
         {c.unknown > 0 && '.'}
@@ -682,7 +682,7 @@ function Colours({ libraryId }: { libraryId: number }) {
         </>
       )}
       <p className="mt-3 text-xs text-muted">
-        Each cover's main colour, from a small copy of it. Click a colour for its covers.
+        Each cover’s main colour, from a small copy of it. Click a colour for its covers.
         {c.waiting > 0 && ` ${plural(c.waiting, 'cover', 'covers')} still to be looked at (a few thousand every 15 minutes).`}
       </p>
     </Card>
@@ -713,7 +713,7 @@ function Words({ libraryId }: { libraryId: number }) {
         <WordCloud words={shown} label={`The most common words in ${what}' names`} onPick={kind === 'track' ? setPicked : undefined} />
       )}
       <p className="mt-2 text-xs text-muted">
-        The 100 most common words in {what}' names, sized by how many names they're in. Words like "the", "and" or "remastered" are left out
+        The 100 most common words in {what}' names, sized by how many names they’re in. Words like "the", "and" or "remastered" are left out
         (in several languages).{kind === 'track' && ' Click a word for a playlist of its tracks.'}
       </p>
       {picked && <SongsAbout libraryId={libraryId} word={picked.word} count={picked.count} onClose={() => setPicked(null)} />}
@@ -731,8 +731,8 @@ function SongsAbout({ libraryId, word, count, onClose }: { libraryId: number; wo
     <Dialog title={name} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>
-          Make a playlist of the {plural(count, 'track', 'tracks')} with “{word}” in the title? It’s refreshed weekly, so new tracks with it
-          come in.
+          Create a playlist of the {plural(count, 'track', 'tracks')} with “{word}” in the title? It’s refreshed weekly, so new tracks with
+          it come in.
         </p>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <div className="flex flex-wrap gap-2">

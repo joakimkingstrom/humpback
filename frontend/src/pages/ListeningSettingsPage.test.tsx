@@ -16,7 +16,7 @@ import {
 } from './ListeningSettingsPage'
 import { SettingsLayout } from './SettingsLayout'
 
-/** The listening history's cards, as You → Import & Export → Scrobbles and You → Account →
+/** The listening history’s cards, as You → Import & Export → Scrobbles and You → Account →
  * Scrobbling have them between them. */
 function ListeningSettingsPage() {
   return (
@@ -107,15 +107,15 @@ describe('ListeningSettingsPage', () => {
       'GET /api/listens/deleting': { deleting: false },
       'DELETE /api/listens': { deleting: 259741 },
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete imported ListenBrainz scrobbles' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
-    expect(await screen.findByText('Deleting 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete all scrobbles' })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove imported ListenBrainz scrobbles' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
+    expect(await screen.findByText('Removing 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeDisabled()
     const sent = fetch.mock.calls.map(([r]) => r as Request).find((r) => r.method === 'DELETE')
     expect(new URL(sent!.url).searchParams.get('source')).toBe('listenbrainz')
     // The worker finished: the next look says so.
-    expect(await screen.findByText('Deleted 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete all scrobbles' })).toBeEnabled()
+    expect(await screen.findByText('Removed 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeEnabled()
   })
 
   it('tells non-admins to ask for an API key when Last.fm import is not set up', async () => {
@@ -165,7 +165,7 @@ describe('ListeningSettingsPage', () => {
       },
       <HistoryPart />,
     )
-    expect(await screen.findByText("Importing Joakim's scrobbles…")).toBeInTheDocument()
+    expect(await screen.findByText('Importing Joakim’s scrobbles…')).toBeInTheDocument()
     expect(screen.getByText('400 / 1,000')).toBeInTheDocument()
     expect(screen.queryByLabelText('Last.fm username')).not.toBeInTheDocument()
   })
@@ -192,14 +192,14 @@ describe('Plays from Plex', () => {
           via_owner: false,
           checked_at: '2026-11-18T12:00:00Z',
           backfilled: true,
-          error: "Plex didn't allow reading play history with this account.",
+          error: 'Plex didn’t allow reading play history with this account.',
           listens: 0,
         },
       ],
     })
     expect(await screen.findByText('41,746 scrobbles')).toBeInTheDocument()
     expect(screen.getByText('Reading past scrobbles…')).toBeInTheDocument()
-    expect(screen.getByText(/didn't allow reading play history/)).toBeInTheDocument()
+    expect(screen.getByText(/didn’t allow reading play history/)).toBeInTheDocument()
   })
 })
 

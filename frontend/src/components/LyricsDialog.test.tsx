@@ -136,7 +136,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   )
   expect(screen.getByText(/From LRCLIB, for 2 albums/)).toBeInTheDocument()
   // Looked up first, written afterwards.
-  fireEvent.click(screen.getByRole('checkbox', { name: /Write lyrics as they're found/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Write lyrics as they’re found/ }))
   // Only the songs without lyrics, however recently LRCLIB was asked.
   fireEvent.click(screen.getByRole('button', { name: 'Which tracks' }))
   fireEvent.click(await screen.findByRole('option', { name: 'Tracks without lyrics' }))
@@ -148,14 +148,14 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   expect(screen.getByText('.lrc · word-synced · Please could you stop the noise')).toBeInTheDocument()
   expect(screen.getByText('Word-synced').nextElementSibling).toHaveTextContent('1')
 
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track’s tags/ }))
   expect(await screen.findByText('Writing changes 2 tracks: 1 .lrc, 1 .txt, 1 in tags.')).toBeInTheDocument()
   // Nowhere to write: nothing to do.
   fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as \.lrc or \.txt/ }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track’s tags/ }))
   expect(await screen.findByText('Choose where to write them.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as \.lrc or \.txt/ }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track’s tags/ }))
   fireEvent.click(await screen.findByRole('button', { name: 'Write lyrics to 2 tracks' }))
   expect(await screen.findByText(/Writing lyrics to 2 tracks\. Undo it from the edit history/)).toBeInTheDocument()
   expect(await posted('/api/libraries/1/files/lyrics/5/apply')).toEqual([
@@ -163,7 +163,7 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   ])
 })
 
-it("can't write while writing to files is off", async () => {
+it('can’t write while writing to files is off', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
@@ -186,14 +186,14 @@ it('writes lyrics as they are found, as one edit', async () => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.getByRole('checkbox', { name: /Write lyrics as they're found/ })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: /Write lyrics as they’re found/ })).toBeChecked()
   fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as a Lyricsfile/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
   expect(await screen.findByText(/Looking up and writing lyrics… 40 of 100 tracks · 25 files written/)).toBeInTheDocument()
   expect(await posted('/api/libraries/1/files/lyrics')).toEqual([
     { albums: [], mode: 'new', again: false, write: { sidecar: true, lyricsfile: true, embedded: false, overwrite: false } },
   ])
-  expect(screen.getByText(/Lyrics are written as they're found, as one edit/)).toBeInTheDocument()
+  expect(screen.getByText(/Lyrics are written as they’re found, as one edit/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Write lyrics to/ })).not.toBeInTheDocument()
 
   // Cancelling asks first, and can leave what it wrote in place.
@@ -221,7 +221,7 @@ it('stops a lookup, keeping what it found', async () => {
   fireEvent.click(stopButton)
   await vi.waitFor(async () => expect(await posted('/api/libraries/1/files/lyrics/5/stop')).toEqual([{ cancel: false, undo: true }]))
   // Stopped: the lookup and where to write are offered again; no write-afterwards section
-  // while "as they're found" is ticked.
+  // while "as they’re found" is ticked.
   expect(await screen.findByRole('button', { name: 'Look up again' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Write lyrics to/ })).not.toBeInTheDocument()
 })

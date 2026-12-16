@@ -149,7 +149,7 @@ it('shows new releases from followed artists, and hides one', async () => {
   expect(within(out).getByRole('img', { name: 'In your library' })).toBeInTheDocument()
   expect(within(out).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/library/artists/100')
   // Releases you have are listed too; artists not read yet are said to be.
-  expect(within(out).getByText(/including what you already have: that's marked "In your library"/)).toBeInTheDocument()
+  expect(within(out).getByText(/including what you already have: that’s marked "In your library"/)).toBeInTheDocument()
   expect(within(out).getByText(/2 of them have no MusicBrainz ID/)).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 4 of the 10 artists you follow so far/)).toBeInTheDocument()
   // Albums and EPs unless chosen otherwise.
@@ -175,7 +175,7 @@ it('shows new releases from followed artists, and hides one', async () => {
 it('downloads an album with Lidarr: chosen from what the indexers have', async () => {
   lidarrOn = true
   renderAt('/library/releases')
-  // Only for what's out and not in the library.
+  // Only for what’s out and not in the library.
   fireEvent.click(await screen.findByRole('button', { name: 'Download Out Now with Lidarr' }))
   expect(screen.queryByRole('button', { name: /Download A Fresh One/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Download Still to Come/ })).not.toBeInTheDocument()
@@ -197,7 +197,7 @@ it('shows only the albums out lately that are not in the library, if asked', asy
   expect(within(out).getByText('A Fresh One')).toBeInTheDocument()
   fireEvent.click(within(out).getByRole('button', { name: 'Not in your library' }))
   expect(within(out).queryByText('A Fresh One')).not.toBeInTheDocument()
-  expect(within(out).getByText("You have everything that's out lately.")).toBeInTheDocument()
+  expect(within(out).getByText('You have everything that’s out lately.')).toBeInTheDocument()
   expect(localStorage.getItem('releases-out-filter')).toBe('missing')
 })
 
@@ -255,7 +255,7 @@ it('lists what is missing by artist, with how far the MusicBrainz lookups are', 
     'href',
     'https://musicbrainz.org/release-group/00000002-0000-4000-8000-000000000000',
   )
-  expect(screen.getByText("3 artists have releases you don't")).toBeInTheDocument()
+  expect(screen.getByText('3 artists have releases you don’t')).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 5 of 8 artists so far/)).toBeInTheDocument()
   expect(screen.getByText(/2 of your 10 artists have no MusicBrainz ID/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'More artists' })).toBeInTheDocument()

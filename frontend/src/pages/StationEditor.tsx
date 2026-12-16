@@ -61,7 +61,7 @@ export function StationEditorPage() {
   const isNew = id === 'new'
   if (!isNew && stations.isPending) return <Spinner />
   const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
-  if (!isNew && !found) return <Notice tone="error">This station doesn't exist.</Notice>
+  if (!isNew && !found) return <Notice tone="error">This station doesn’t exist.</Notice>
   return <Editor key={found?.id ?? 'new'} libraryId={libraryId} id={found?.id ?? null} start={found ?? BLANK} />
 }
 
@@ -139,7 +139,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
-          <Field title="Picture" about="The station's name, in one of the playlist image styles.">
+          <Field title="Picture" about="The station’s name, in one of the playlist image styles.">
             <PicturePick
               libraryId={libraryId}
               name={d.name}
@@ -240,7 +240,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               (deleting ? (
                 <>
                   <Button variant="danger" onClick={() => void remove()} busy={busy}>
-                    Delete permanently
+                    Remove for good
                   </Button>
                   <Button variant="ghost" onClick={() => setDeleting(false)}>
                     Keep it
@@ -248,7 +248,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
                 </>
               ) : (
                 <Button variant="danger" onClick={() => setDeleting(true)}>
-                  Delete
+                  Remove
                 </Button>
               ))}
             <span className="flex-1" />
@@ -415,13 +415,13 @@ function PicturePick({
             />
           ))}
           {colours && (
-            <Tooltip content="Reset to the style's own colours">
+            <Tooltip content="Reset to the style’s own colours">
               <button
                 type="button"
                 onClick={() => onChange({ picture_colours: null })}
                 className="ml-1 text-xs text-accent hover:underline"
               >
-                Style's own colours
+                Style’s own colours
               </button>
             </Tooltip>
           )}

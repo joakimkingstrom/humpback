@@ -237,7 +237,7 @@ export function UpcomingGigs({ libraryId }: { libraryId: number | null }) {
   )
   if (ticketed.length)
     return (
-      <Card title="Gigs you've got tickets for" action={allGigs}>
+      <Card title="Gigs you’ve got tickets for" action={allGigs}>
         <ul className="-mx-3 divide-y divide-border">
           {ticketed.slice(0, 4).map((show) => (
             <GigRow key={show.id} show={show} libraryId={libraryId} ticketPill={false} />

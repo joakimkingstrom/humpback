@@ -749,7 +749,7 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
             ) : (
               <span className={`flex-1 truncate px-3 ${col.right ? 'text-right' : ''}`}>{col.label}</span>
             )}
-            <Edge label={`${col.label}'s width`} width={c.width} onWidth={(w, save) => widen(c.id, w, save)} />
+            <Edge label={`${col.label}’s width`} width={c.width} onWidth={(w, save) => widen(c.id, w, save)} />
           </div>
         )
       })}
@@ -1290,7 +1290,7 @@ function TrackCount({ total, every, filtered }: { total: number; every: number; 
         <span className="block max-w-72 space-y-1">
           {folded && (
             <span className="block">
-              Each track is listed once. Its other versions (live, remastered, on compilations…) are under it: select the arrow by its
+              Each track is listed once. Its other versions (live, remastered, on compilations…) are under it: choose the arrow by its
               title. Including every version, there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
             </span>
           )}

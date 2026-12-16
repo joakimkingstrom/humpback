@@ -55,7 +55,7 @@ The name and the artwork here are under [their own terms](../LICENSE.md), not th
 
 ## Wordmark
 
-"humpback", lowercase, in [Faculty Glyphic](https://fonts.google.com/specimen/Faculty+Glyphic) with +0.5% letter spacing, converted to outlines. On light backgrounds it's slightly emboldened, to match how it looked in the design playground; on dark backgrounds (the white and foam versions) it uses the font's plain weight, because light text on a dark background looks heavier than it is. The font is under the SIL Open Font License, so it can be used freely in the app and on the website too. In the lockup the word tucks in close to the fin, as set in the playground.
+"humpback", lowercase, in [Faculty Glyphic](https://fonts.google.com/specimen/Faculty+Glyphic) with +0.5% letter spacing, converted to outlines. On light backgrounds it's slightly emboldened, to match the design playground. On dark backgrounds (the white and foam versions) it uses the font's plain weight, because light text on a dark background looks heavier than it is. The font is under the SIL Open Font License, so it can be used freely in the app and on the website too. In the lockup the word tucks in close to the fin, as set in the playground.
 
 ## Usage
 
@@ -65,7 +65,7 @@ The name and the artwork here are under [their own terms](../LICENSE.md), not th
 
 ## Loaders
 
-The animated SVGs are CSS keyframes inside the SVG, so they play when used as an `<img>` or inlined, and stand still when the viewer has reduce motion turned on (the tail loader shows the tail up, the dive loader shows the logo). The waves are the logo's, 15% larger and centred.
+The animated SVGs are CSS keyframes inside the SVG. So they play when used as an `<img>` or inlined, and stand still when the viewer has reduce motion turned on: the tail loader shows the tail up, and the dive loader shows the logo. The waves are the logo's, 15% larger and centred.
 
 ## Regenerating
 

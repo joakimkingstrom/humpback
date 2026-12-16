@@ -282,7 +282,7 @@ function LastRun({ stats }: { stats: Record<string, unknown> }) {
   const parts = [
     `${formatCount(n('identified'))} identified`,
     n('no_match') ? `${formatCount(n('no_match'))} not identified` : null,
-    n('errors') ? `${formatCount(n('errors'))} couldn't be read` : null,
+    n('errors') ? `${formatCount(n('errors'))} couldn’t be read` : null,
   ].filter(Boolean)
   return <p className="text-xs text-muted">Last run: {parts.join(', ')}.</p>
 }
@@ -315,7 +315,7 @@ function FileRow({ file, value, onChange }: { file: UnknownFile; value: string; 
           {file.status === 'new'
             ? 'Not identified yet.'
             : file.status === 'no_match'
-              ? "AcoustID doesn't recognise this file."
+              ? 'AcoustID doesn’t recognise this file.'
               : file.error}
         </p>
       )}

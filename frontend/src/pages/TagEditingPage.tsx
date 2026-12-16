@@ -68,7 +68,7 @@ export function TagEditingPage() {
   const { active, blocker } = useLibrary()
   const path = useLocation().pathname.replace(/\/$/, '')
   if (blocker) return blocker
-  if (!active!.is_owner) return <Notice>Only the server's owner can edit its files' tags.</Notice>
+  if (!active!.is_owner) return <Notice>Only the server’s owner can edit the files’ tags.</Notice>
   if (path.endsWith('/history')) return <TagEditingHistory libraryId={active!.id} />
   if (path.endsWith('/unknown')) return <TagEditingUnknown libraryId={active!.id} />
   return <TagEditing libraryId={active!.id} />
@@ -232,7 +232,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
               </label>
               {(page.data?.not_in_plex ?? 0) > 0 && (
                 <p className="text-xs text-muted">
-                  {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in the library at
+                  {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? 'file isn’t' : 'files aren’t'} in the library at
                   all: identify them by sound under{' '}
                   <Link to="/library/edit/tags/unknown" className="text-accent hover:underline">
                     Unknown files
@@ -258,7 +258,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
                   <div className="flex items-center justify-between gap-3 text-xs text-muted">
                     <label className="flex items-center gap-2">
                       <input type="checkbox" checked={allOnPage} onChange={togglePage} />
-                      Select all on this page
+                      Choose all on this page
                     </label>
                     <span>
                       {hiddenHere > 0 && `${formatCount(hiddenHere)} just fixed, hidden · `}
@@ -455,7 +455,7 @@ function AlbumRow({
   if (a.no_mbid) badges.push(a.no_mbid === a.files ? 'No MusicBrainz ID' : `${formatCount(a.no_mbid)} without MusicBrainz ID`)
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${a.title}`} className="shrink-0" />
+      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Choose ${a.title}`} className="shrink-0" />
       <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={64} className="size-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <Link to={`/library/albums/${a.item_key}`} className="block truncate text-sm font-medium hover:underline">
@@ -475,7 +475,7 @@ function AlbumRow({
       {a.skipped_at && (
         <span className="flex shrink-0 items-center gap-1 text-xs text-muted">
           Skipped {formatRelative(a.skipped_at)}
-          <Tooltip content="Don't skip it any more">
+          <Tooltip content="Don’t skip it any more">
             <Button
               variant="ghost"
               size="xs"
@@ -671,7 +671,7 @@ function BulkMusicBrainz({
           )}
           {looking && (
             <span className="flex items-center gap-2 text-xs text-muted">
-              <Spinner small /> Looking them up, one a second (MusicBrainz's limit)…
+              <Spinner small /> Looking them up, one a second (MusicBrainz’s limit)…
             </span>
           )}
         </div>
@@ -765,7 +765,7 @@ function BulkMusicBrainz({
                       )}
                       {skipped.has(a.item_key) && <span className="text-xs text-muted">Skipped</span>}
                       <Link to={`/library/albums/${a.item_key}`} className="text-xs text-muted hover:text-text">
-                        Pick another on the album page →
+                        Choose another on the album page →
                       </Link>
                     </div>
                   </>

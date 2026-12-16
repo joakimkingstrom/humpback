@@ -102,7 +102,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
         value={value}
         maxLength={40}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Each font's name (or type an artist)"
+        placeholder="Each font’s name (or type an artist)"
         className={`w-full ${fieldClass}`}
       />
     </label>
@@ -146,7 +146,7 @@ export function OfferedFonts() {
           <NavLink to="/settings/explore/fonts/google" className="text-accent underline">
             Google Fonts
           </NavLink>
-          . Each one is downloaded the first time it's used.
+          . Each one is downloaded the first time it’s used.
         </p>
         <PreviewWith value={sample} onChange={setSample} />
         {error && <Notice tone="error">{errorMessage(error)}</Notice>}
@@ -257,7 +257,7 @@ function FontBrowser({
           setQ(e.target.value)
           setLimit(CATALOGUE_PAGE)
         }}
-        placeholder="Search fonts, e.g. roboto"
+        placeholder="Search fonts, like Roboto"
         aria-label="Search Google Fonts"
         className={`w-full ${fieldClass}`}
       />
@@ -277,7 +277,7 @@ function FontBrowser({
       </div>
       {added && (
         <p className="text-sm text-ok" role="status">
-          {added.name} added{added.group ? ` to ${added.group}` : ''}. It's now available on the Artwork page.
+          {added.name} added{added.group ? ` to ${added.group}` : ''}. It’s now available on the Artwork page.
         </p>
       )}
       {page.isPending ? (
@@ -285,7 +285,7 @@ function FontBrowser({
       ) : page.isError ? (
         <Notice tone="error">{errorMessage(page.error)}</Notice>
       ) : !page.data.available ? (
-        <Notice tone="warn">Google Fonts couldn't be reached. Try again later.</Notice>
+        <Notice tone="warn">Google Fonts couldn’t be reached. Try again later.</Notice>
       ) : page.data.items.length === 0 ? (
         <p className="text-muted">No Google Fonts match “{query}”.</p>
       ) : (
@@ -464,13 +464,13 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       left={
         <>
           <Card
-            help="Only tracks have their own popularity (their Last.fm listener counts). Albums and artists are scored by adding up their most popular tracks. Counting only the top few stops artists with huge discographies or many compilations from outranking artists with a handful of big hits. It’s used wherever things are sorted by popularity: the library, an artist’s top tracks, what Rate suggests first, rule-based playlists, MOAR!'s favourites and deep cuts, and Guess the intro."
+            help="Only tracks have their own popularity: their Last.fm listener counts. Albums and artists add up their most popular tracks. Counting only the top few stops huge discographies from outranking a handful of big hits. Used wherever things sort by popularity, such as top tracks, Rate, rule-based playlists, MOAR!, and Guess the intro."
             title="Popularity"
           >
             <div className="space-y-5">
               <NumberField
                 label="Album popularity"
-                help="Sum of the album's most popular tracks."
+                help="Sum of the album’s most popular tracks."
                 suffix="top tracks"
                 value={form.album_top_n}
                 limits={LIMITS.album_top_n}
@@ -478,7 +478,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
               />
               <NumberField
                 label="Artist popularity"
-                help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
+                help="Sum of the artist’s most popular tracks. Remasters and other releases of the same track count once."
                 suffix="top tracks"
                 value={form.artist_top_n}
                 limits={LIMITS.artist_top_n}
@@ -546,7 +546,7 @@ export function AccentCard() {
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
     <Card
-      help="Used for buttons, links, stars, and charts. It's saved to your account, so it's on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
+      help="Used for buttons, links, stars, and charts. It’s saved to your account, so it’s on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
       title="Accent colour"
     >
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">

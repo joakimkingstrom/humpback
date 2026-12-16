@@ -50,9 +50,9 @@ describe('GameSettingsPage', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: '20 s' }))
     fireEvent.click(screen.getByRole('button', { name: 'Deep cuts' }))
-    fireEvent.click(screen.getByRole('button', { name: "Don't tell me" }))
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t tell me' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Playlist name' }), { target: { value: 'road' } })
-    // One of your playlists, picked from those matching what's typed.
+    // One of your playlists, picked from those matching what’s typed.
     fireEvent.click(within(await screen.findByRole('group', { name: 'Your playlists' })).getByRole('button', { name: 'Road trip' }))
     expect(screen.getByRole('textbox', { name: 'Playlist name' })).toHaveValue('Road trip')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

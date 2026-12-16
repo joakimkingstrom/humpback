@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A self-hosted music server and player for your own folders of music. A player of its own, with radios and DJs; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with an account of their own.
+A self-hosted music server and player for your own folders of music. Its own player has radios and DJs. There are also mix tapes and CDs to share as a link, fast rating, your listening history with stats, playlists with rules, new releases, requests, gigs, and tools for artwork, tags, and lyrics. Several people can use one instance, each with their own account.
 
 **Documentation, every feature, the services it uses, and the API reference: [gethumpback.app](https://gethumpback.app).**
 
@@ -17,15 +17,15 @@ A self-hosted music server and player for your own folders of music. A player of
 ## What it does
 
 - **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs, casting, and keyboard shortcuts.
-- **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password made for each in your profile.
+- **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password created for each in your profile.
 - **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other: it becomes part of theirs, and plays straight from yours.
-- **Metadata, your way**: genres, release dates, labels, release types, countries and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest or replace. Titles are only ever suggested, and your files aren't changed.
+- **Metadata, your way**: genres, release dates, labels, release types, countries, and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest, or replace. Titles are only ever suggested, and your files aren't changed.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
-- **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings are yours, on every track, album and artist.
-- **History**: every play, plus what you bring from Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.
-- **Playlists** with rules, refreshing themselves; imports from files, Spotify and Tidal.
+- **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings are yours, on every track, album, and artist.
+- **History**: every scrobble, plus what you import from Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover, and Rewind. Scrobbles can go on to Last.fm, ListenBrainz, and others.
+- **Playlists** with rules, refreshing themselves; imports from files, Spotify, and Tidal.
 - **New music and gigs**: releases from the artists you follow, what's missing, requests (with Lidarr), and gigs near you.
-- **Artwork and music files**: artist logos, album covers, tags, lyrics, renames and duplicates, all previewed and undoable.
+- **Artwork and music files**: artist logos, album covers, tags, lyrics, renames, and duplicates, all previewed and undoable.
 
 All of it is described on the [website](https://gethumpback.app).
 
@@ -44,7 +44,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Open `APP_URL` and make your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin makes. Then Get started asks where your music is: set `MUSIC_MOUNT` in `.env` to your music folder first (see the comments in `.env.example`).
+Open `APP_URL` and create your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account. Find it with `docker compose logs frontend`; there's a new code at each start until the instance is claimed. `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin creates. Then Get started asks where your music is: set `MUSIC_MOUNT` in `.env` to your music folder first (see the comments in `.env.example`).
 
 Services:
 
@@ -87,7 +87,7 @@ Open your Humpback address in Safari and choose **Share → Add to Home Screen**
 
 Humpback needs only a folder of music. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://gethumpback.app/services/).
 
-Your music folder (`MUSIC_MOUNT`, and `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for more) is mounted read-write in the **worker** container only, so that it can edit tags and save lyrics and pictures beside your music when you allow that for a folder; everywhere else it's read-only.
+Your music folder (`MUSIC_MOUNT`, and `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for more) is mounted read-write in the **worker** container only. That's where tags are edited, and lyrics and pictures saved beside your music, when you allow that for a folder. Everywhere else it's read-only.
 
 ### Backups
 
@@ -114,7 +114,7 @@ Everyone has an account of their own: a name and a password, with passkeys and a
 
 ### Coming from Plex
 
-Get started can bring a Plex library over once: ratings, play counts, playlists, radio stations, and what Plex knows of your artists and albums (admins bring everything; anyone else their own ratings and plays). Nothing else needs Plex.
+Get started can import a Plex library once: ratings, play counts, playlists, radio stations, and what Plex knows of your artists and albums. Admins import everything; anyone else, their own ratings and play counts. Nothing else needs Plex.
 
 ## Development
 

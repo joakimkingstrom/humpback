@@ -59,7 +59,7 @@ it('turns gig playlists on and off, and lists the ones made', async () => {
   expect(await screen.findByRole('link', { name: 'Radiohead pre-gig playlist' })).toHaveAttribute('href', '/library/playlists/7')
   // The ones deleted or never made: folded away until opened.
   expect(screen.queryByText(/none of its tracks are in your library/)).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /Deleted or not created \(1\)/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Removed or not created \(1\)/ }))
   expect(screen.getByText(/none of its tracks are in your library/)).toBeInTheDocument()
 
   // Turning one on saves it, and asks for the playlists now rather than within the hour.
@@ -78,9 +78,9 @@ it('deletes them some time after the gig, if asked', async () => {
     </QueryClientProvider>,
   )
   await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /After a gig/ })).toBeChecked())
-  const remove = screen.getByRole('checkbox', { name: 'Delete them afterwards' })
+  const remove = screen.getByRole('checkbox', { name: 'Remove them afterwards' })
   expect(remove).not.toBeChecked()
-  expect(screen.getByText('Kept until you delete them.')).toBeInTheDocument()
+  expect(screen.getByText('Kept until you remove them.')).toBeInTheDocument()
 
   // On: two weeks after the gig, to start with; the other choices are kept.
   fireEvent.click(remove)
@@ -90,6 +90,6 @@ it('deletes them some time after the gig, if asked', async () => {
   await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { delete_after: 2, delete_unit: 'months' } }))
 
   // Off again: kept.
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Delete them afterwards' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Remove them afterwards' }))
   await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { delete_after: 0 } }))
 })

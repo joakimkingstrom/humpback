@@ -139,8 +139,8 @@ export function CastSettings() {
           </>
         )}
         <p className="text-xs text-muted">
-          The Chromecast fetches each track itself, from the address you opened Humpback at (with a link valid for twelve hours), so cast
-          from an address it can reach: the local one, for example, rather than the Tailscale one.
+          The Chromecast gets each track itself, from the address you opened Humpback at, with a link valid for twelve hours. Cast from an
+          address it can reach: the local one, for example, rather than the Tailscale one.
         </p>
         {error && <Notice tone="error">{error}</Notice>}
       </div>

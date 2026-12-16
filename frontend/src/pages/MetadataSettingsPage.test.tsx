@@ -272,7 +272,7 @@ it('shows each field’s rule by source, and changes one', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: /^Starting point/ })).toHaveTextContent('My own choices'))
   expect(calls.find((c) => c.call === 'PUT /api/metadata/rules')?.body).toEqual({ friends: { labels: 'fill' } })
 
-  // humpback.network: only what an album's tags hold, and never "replace".
+  // humpback.network: only what an album’s tags hold, and never "replace".
   expect(screen.queryByRole('button', { name: 'Titles: humpback.network' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Countries: humpback.network' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Labels: humpback.network' }))
@@ -314,13 +314,13 @@ it('lets a stopped server’s answers be checked, looked at, and kept or removed
   expect(await screen.findByText(/3 of the 12 answers checked/)).toBeInTheDocument()
   expect(screen.getByText('Stopped')).toBeInTheDocument()
   expect(screen.getByRole('switch', { name: /Away/ })).toHaveAttribute('aria-checked', 'false')
-  // Nothing was removed: it's all still there, counted by how it checked out.
+  // Nothing was removed: it’s all still there, counted by how it checked out.
   expect(screen.getByText(/What was shared is still in use/)).toBeInTheDocument()
   expect(screen.getByText('4,012')).toBeInTheDocument()
   expect(screen.getByText('4,000')).toBeInTheDocument()
   expect(screen.getByText(/about 133 minutes|about 2 hours/)).toBeInTheDocument()
 
-  // What didn't match, in words: what it said beside what MusicBrainz says.
+  // What didn’t match, in words: what it said beside what MusicBrainz says.
   fireEvent.click(screen.getByRole('button', { name: 'Show what didn’t match (3)' }))
   expect(await screen.findByText('Radiohead · OK Computer')).toBeInTheDocument()
   const row = screen.getByText('A Label of Its Own').closest('tr')!
@@ -358,7 +358,7 @@ it('groups suggestions by how much they ask, and decides a group as one', async 
   expect(within(blanks).getByText('Radiohead · OK Computer')).toBeInTheDocument()
   expect(within(blanks).getByText('Parlophone')).toBeInTheDocument()
   expect(within(blanks).getByText('Portishead · Dummy')).toBeInTheDocument()
-  // What adds detail shows what's there beside what's offered.
+  // What adds detail shows what’s there beside what’s offered.
   const detail = screen.getByRole('region', { name: 'Adds detail' })
   expect(within(detail).getByText('1994')).toBeInTheDocument()
   expect(within(detail).getByText('1994-08-22')).toBeInTheDocument()
@@ -406,7 +406,7 @@ it('sets how long a paired server must have had what it passes on', async () => 
   const calls = serve()
   const days = await screen.findByRole('spinbutton', { name: 'Days a paired server must have had data before passing it on' })
   expect(days).toHaveValue(30)
-  expect(screen.getByText(/still signed by the server that looked it up/)).toBeInTheDocument()
+  expect(screen.getByText(/still signed by whoever looked it up/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Increase Days a paired server must have had data before passing it on' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/metadata/passed')?.body).toEqual({ days: 31 }))
   await waitFor(() => expect(days).toHaveValue(31))

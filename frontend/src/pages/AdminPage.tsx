@@ -59,7 +59,7 @@ export function UsersCard({ selfId }: { selfId: number }) {
                   onClick={() =>
                     ask({
                       title: `Remove ${u.username}?`,
-                      body: 'All their Humpback data is deleted too. This can’t be undone.',
+                      body: 'All their Humpback data is removed too. This can’t be undone.',
                       yes: 'Remove',
                       danger: true,
                       then: () => remove.mutate(u.id),

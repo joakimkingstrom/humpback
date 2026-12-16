@@ -44,7 +44,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
               onChange={(v) => set({ round_seconds: Number(v) as GameSettings['round_seconds'] })}
             />
           </Row>
-          <Row label="Guesses per round" note="A wrong guess also costs 3 seconds.">
+          <Row label="Guesses per round" note="A wrong guess also costs three seconds.">
             <Select
               label="Guesses per round"
               value={form.max_guesses}
@@ -61,7 +61,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
               value={form.artist_feedback ? 'on' : 'off'}
               options={[
                 ['on', 'Tell me'],
-                ['off', "Don't tell me"],
+                ['off', 'Don’t tell me'],
               ]}
               onChange={(v) => set({ artist_feedback: v === 'on' })}
             />
@@ -81,7 +81,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
         </div>
       </Card>
       <Card
-        help="After a round, a button adds the artist's five most popular tracks to this playlist. It's created the first time if it doesn't exist."
+        help="After a round, a button adds the artist’s five most popular tracks to this playlist. It’s created the first time if it doesn’t exist."
         title="Playlist"
       >
         <div className="space-y-3 text-sm">

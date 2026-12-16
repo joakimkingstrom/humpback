@@ -42,7 +42,7 @@ export function HistoryLayout() {
           {
             to: '/history/rediscover',
             label: 'Rediscover',
-            help: "Tracks where your ratings and your scrobbles disagree: either the rating is wrong, or the track is worth rediscovering. Change a rating here to remove the track from the list, or hide it (it's also left out of the Forgotten favourites playlist). Plays include your whole history, including imports.",
+            help: 'Tracks where your ratings and your scrobbles disagree: either the rating is wrong, or the track is worth rediscovering. Change a rating here to take the track off the list, or hide it (it’s then left out of Forgotten favourites too). Scrobbles include your whole history, imports too.',
           },
           { to: '/history/ratings', label: 'Ratings' },
           { to: '/history/scores', label: 'Scores' },

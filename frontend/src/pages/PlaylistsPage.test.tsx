@@ -142,7 +142,7 @@ describe('Playlists', () => {
     expect(screen.getByRole('link', { name: 'New playlist' })).toHaveAttribute('href', '/library/playlists/new')
   })
 
-  it("shows a gig playlist's setlist tracks that aren't in the library", async () => {
+  it('shows a gig playlist’s setlist tracks that aren’t in the library', async () => {
     playlists = [
       {
         id: 7,
@@ -170,9 +170,9 @@ describe('Playlists', () => {
       },
     ]
     renderAt('/playlists')
-    // On the cover's details.
+    // On the cover’s details.
     fireEvent.click(await screen.findByRole('button', { name: 'Details of Radiohead pre-gig playlist' }))
-    const summary = await screen.findByText("2 of the setlists' 5 tracks aren't in your library")
+    const summary = await screen.findByText("2 of the setlists' 5 tracks aren’t in your library")
     fireEvent.click(summary)
     expect(screen.getByText('Creep')).toBeInTheDocument()
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
@@ -232,7 +232,7 @@ describe('Playlists', () => {
     ]
     renderAt('/playlists')
     const list = await screen.findByRole('list', { name: 'Playlists' })
-    // Covers: the image is the card; its name isn't laid over an image that shows it.
+    // Covers: the image is the card; its name isn’t laid over an image that shows it.
     expect(within(list).getByRole('heading', { name: 'With its own image' })).toHaveClass('sr-only')
     expect(within(list).getByRole('heading', { name: 'Plex’s own' })).not.toHaveClass('sr-only')
     expect(list.querySelector('img')).toHaveAttribute('src', '/api/libraries/1/playlists/1/image?v=abc')
@@ -251,11 +251,11 @@ describe('Playlists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     expect(await screen.findAllByText('12 artists')).toHaveLength(2)
     expect(localStorage.getItem('playlists-view')).toBe('details')
-    // Clicking a playlist's image opens it, with every song.
+    // Clicking a playlist’s image opens it, with every song.
     fireEvent.click(screen.getAllByRole('link', { name: 'Open With its own image' })[0])
     const songs = await screen.findByRole('list', { name: 'Tracks' })
     expect(screen.getByRole('heading', { name: 'With its own image' })).toBeInTheDocument()
-    // (Each cover's placeholder letter first: there's no cover.)
+    // (Each cover’s placeholder letter first: there’s no cover.)
     expect(
       within(songs)
         .getAllByRole('listitem')
@@ -286,7 +286,7 @@ describe('Playlists', () => {
 
     const save = screen.getByRole('button', { name: 'Create' })
     expect(save).toBeDisabled() // needs a name
-    fireEvent.change(screen.getByPlaceholderText('e.g. Trip hop essentials'), { target: { value: 'Bristol & Oxford' } })
+    fireEvent.change(screen.getByPlaceholderText('Like Trip hop essentials'), { target: { value: 'Bristol & Oxford' } })
     fireEvent.click(save)
     await vi.waitFor(async () =>
       expect(await posted('/api/libraries/1/playlists')).toEqual([
@@ -321,7 +321,7 @@ describe('Playlists', () => {
             order: 'random',
           },
           display: { genres: [], tags: [], not_artists: [] },
-          // The server's default preset, unless another is chosen.
+          // The server’s default preset, unless another is chosen.
           art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
         },
       ]),
@@ -334,7 +334,7 @@ describe('Playlists', () => {
     const forgotten = screen.getByRole('button', { name: /Your forgotten favourites/ })
     expect(forgotten.getAttribute('aria-pressed')).toBe('true')
     expect(await screen.findByText('Glory Box')).toBeInTheDocument() // the preview
-    // Without it, and nothing else chosen, there's nothing to save.
+    // Without it, and nothing else chosen, there’s nothing to save.
     fireEvent.click(forgotten)
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
     fireEvent.click(forgotten)
@@ -352,7 +352,7 @@ describe('Playlists', () => {
     renderAt('/playlists/new')
     const fresh = await screen.findByRole('button', { name: 'The best of new albums' })
     fireEvent.click(fresh)
-    // Named for you (and kept if you'd named it), refreshed weekly.
+    // Named for you (and kept if you’d named it), refreshed weekly.
     expect(await screen.findByDisplayValue('Fresh picks')).toBeInTheDocument()
     expect(await screen.findByText('Karma Police (Remastered)')).toBeInTheDocument() // the preview
     fireEvent.click(screen.getByRole('button', { name: /Tracks from each album/ }))
@@ -402,7 +402,7 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Leave out a folder/ }))
     fireEvent.click(await screen.findByRole('option', { name: 'Christmas' }))
     expect(screen.getByRole('button', { name: 'Stop leaving out Christmas' })).toBeInTheDocument()
-    // Leaving out every folder would leave nothing: the last can't be picked.
+    // Leaving out every folder would leave nothing: the last can’t be picked.
     fireEvent.click(screen.getByRole('button', { name: /^Leave out a folder/ }))
     fireEvent.click(await screen.findByRole('option', { name: 'Audiobooks' }))
     expect(screen.queryByRole('button', { name: /^Leave out a folder/ })).not.toBeInTheDocument()
@@ -457,7 +457,7 @@ describe('Playlists', () => {
     const box = await screen.findByRole('region', { name: 'Sounds like them' })
     fireEvent.click(within(box).getByRole('switch', { name: 'Also what sounds like them' }))
     fireEvent.click(within(box).getByRole('button', { name: 'Further' }))
-    // But not like Portishead (Radiohead itself isn't offered).
+    // But not like Portishead (Radiohead itself isn’t offered).
     fireEvent.change(within(box).getByRole('searchbox'), { target: { value: 'rad' } })
     expect(await within(box).findByText('Nothing found')).toBeInTheDocument()
     await vi.waitFor(async () =>
@@ -509,7 +509,7 @@ describe('Playlists', () => {
     fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })
     fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
     expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
-    // Nothing's been taught: no Heaviness dial, and Energy goes by Plex's words.
+    // Nothing’s been taught: no Heaviness dial, and Energy goes by Plex’s words.
     expect(within(dials).queryByRole('slider', { name: 'Heaviness' })).toBeNull()
     expect(within(dials).getByText(/Energy comes from the moods, styles and genres/)).toBeInTheDocument()
     await vi.waitFor(async () =>

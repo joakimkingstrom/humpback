@@ -108,7 +108,7 @@ function show() {
 }
 async function recolour(which: number, value: string) {
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Picture colour ${which}`) }))
-  // (One of the picker's swatches.)
+  // (One of the picker’s swatches.)
   fireEvent.click(within(screen.getByRole('dialog', { name: `Picture colour ${which}` })).getByRole('button', { name: value }))
 }
 
@@ -117,7 +117,7 @@ it('gives the picture colours of its own (its look’s, changed), drawn and kept
   await recolour(2, '#30a46c')
   // (The previews are drawn in them.)
   await waitFor(() => expect(drawn.some((d) => d.style.colors.join() === '#f2ad45,#30a46c,#3a1c4a')).toBe(true))
-  expect(screen.getByRole('button', { name: "Style's own colours" })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Style’s own colours' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]?.picture_colours).toEqual(['#f2ad45', '#30a46c', '#3a1c4a']))
 })
@@ -126,8 +126,8 @@ it('goes back to a look’s own colours when another look is picked', async () =
   show()
   await recolour(1, '#3e63dd')
   fireEvent.click(screen.getByRole('radio', { name: 'Night' }))
-  expect(screen.queryByRole('button', { name: "Style's own colours" })).toBeNull()
-  // (The colour itself, no code shown: the button's name says it.)
+  expect(screen.queryByRole('button', { name: 'Style’s own colours' })).toBeNull()
+  // (The colour itself, no code shown: the button’s name says it.)
   expect(screen.getByRole('button', { name: 'Picture colour 1: #112233' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]).toMatchObject({ picture_preset: 2, picture_colours: null }))
@@ -140,7 +140,7 @@ it('leaves out what you pick from the search (Safari too: the field keeps its fo
   fireEvent.focus(field)
   fireEvent.change(field, { target: { value: 'christ' } })
   const option = await screen.findByRole('option', { name: 'Christmas' })
-  // Pressing on it doesn't take the focus from the field (Safari would leave it on nothing,
+  // Pressing on it doesn’t take the focus from the field (Safari would leave it on nothing,
   // closing the list before the click).
   expect(fireEvent.mouseDown(option)).toBe(false)
   fireEvent.click(option)

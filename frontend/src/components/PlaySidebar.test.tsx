@@ -97,7 +97,7 @@ it('shows the saved sessions, what’s pinned and the radios', async () => {
   expect(within(sessions).getAllByRole('button', { name: /^Resume the session from/ })).toHaveLength(2)
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('OK Computer')).toBeTruthy()
   expect(await within(screen.getByRole('region', { name: 'Your radios' })).findByText('Library Radio')).toBeTruthy()
-  // (No playlists: the section's left out.)
+  // (No playlists: the section’s left out.)
   expect(screen.queryByRole('region', { name: 'Playlists' })).toBeNull()
 })
 
@@ -117,14 +117,14 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   await within(radios).findByText('Library Radio')
   const aside = document.querySelector<HTMLElement>('aside[aria-label="Sidebar"]')!
   expect(aside.style.width).toBe('240px')
-  // (Its pictures stay as they are, wide or narrow: nothing's drawn again as it settles.)
+  // (Its pictures stay as they are, wide or narrow: nothing’s drawn again as it settles.)
   const picture = radios.querySelector('.pop-thumb')
   expect(picture).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
   expect(aside.style.width).toBe('78px')
   // (Still as it is wide while it narrows: only less of it shows.)
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
-  expect(screen.queryByRole('separator', { name: "The sidebar's width" })).toBeNull()
+  expect(screen.queryByRole('separator', { name: 'The sidebar’s width' })).toBeNull()
   await waitFor(() => expect(within(radios).queryByText('Library Radio')).toBeNull())
   // (Narrowed, a click on your station plays it, rather than opening its page.)
   expect(within(radios).getByRole('button', { name: 'Library Radio' }).dataset.click).toBe('play')
@@ -132,7 +132,7 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
 
   fireEvent.click(screen.getByRole('button', { name: 'Widen the sidebar' }))
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
-  const edge = screen.getByRole('separator', { name: "The sidebar's width" })
+  const edge = screen.getByRole('separator', { name: 'The sidebar’s width' })
   fireEvent.keyDown(edge, { key: 'ArrowRight' })
   expect(aside.style.width).toBe('264px')
   expect(JSON.parse(localStorage.getItem('humpback.side-widths')!)).toEqual({ sidebar: 264 })
@@ -147,7 +147,7 @@ it('forgets a session', async () => {
   await waitFor(() => expect(calls).toContain('DELETE /api/libraries/1/player/sessions/2'))
 })
 
-it("shows a radio's and a playlist's picture in its menu", async () => {
+it('shows a radio’s and a playlist’s picture in its menu', async () => {
   const station = {
     id: 7,
     name: 'Sunday morning',
@@ -221,14 +221,14 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   await within(lists).findByText('Rainy Sunday')
   expect(within(lists).queryByText('Road trip')).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
-  // The pointer says what a click does: a playlist's name plays it, an album's opens its page.
+  // The pointer says what a click does: a playlist’s name plays it, an album’s opens its page.
   expect(within(lists).getByText('Rainy Sunday').closest('button')!.dataset.click).toBe('play')
   expect(
     within(screen.getByRole('region', { name: 'Recently played' }))
       .getByText('Mezzanine')
       .closest('button')!.dataset.click,
   ).toBe('open')
-  // Rainy Sunday was played too, but it's in Playlists already: not in Recently played twice.
+  // Rainy Sunday was played too, but it’s in Playlists already: not in Recently played twice.
   expect(within(screen.getByRole('region', { name: 'Recently played' })).queryByText('Rainy Sunday')).toBeNull()
   // A swipe right takes Rainy Sunday off the sidebar.
   const row = within(lists).getByText('Rainy Sunday').closest('[data-testid=swipe-row]')!
@@ -237,7 +237,7 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.pointerMove(row, { clientX: 110, clientY: 11, pointerId: 1 })
   fireEvent.pointerUp(row, { clientX: 110, clientY: 11, pointerId: 1 })
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] } | undefined)?.hidden).toEqual(['playlist:4']))
-  // A finger's swipe left pins Mezzanine, though its pointer is cancelled on the way (an
+  // A finger’s swipe left pins Mezzanine, though its pointer is cancelled on the way (an
   // iPad, with enough in the sidebar to scroll): it goes by the touch events.
   const recent = screen.getByRole('region', { name: 'Recently played' })
   const album = within(recent).getByText('Mezzanine').closest('[data-testid=swipe-row]')!
@@ -252,12 +252,12 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.touchMove(album, finger(60, 13))
   fireEvent.touchEnd(album, { touches: [], changedTouches: [{ identifier: 4, clientX: 60, clientY: 13 }] })
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Mezzanine')).toBeTruthy())
-  // A trackpad's sideways swipe right unpins Road trip.
+  // A trackpad’s sideways swipe right unpins Road trip.
   const pinned = screen.getByRole('region', { name: 'Pinned' })
   const pinnedRow = within(pinned).getByText('Road trip').closest('[data-testid=swipe-row]')!
   for (let i = 0; i < 4; i++) fireEvent.wheel(pinnedRow, { deltaX: -25, deltaY: 0 })
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).queryByText('Road trip')).toBeNull())
-  // The plus buttons, and the sidebar's own editor.
+  // The plus buttons, and the sidebar’s own editor.
   expect(screen.getByRole('button', { name: 'A new station' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'A new playlist' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
@@ -292,10 +292,10 @@ it('lists your other playlists too (made by hand, brought over, or imported)', a
 it('has small, medium and large rows while editing (kept in the browser), narrow too', async () => {
   await show()
   await screen.findByRole('region', { name: 'Pinned' })
-  // Only once the pencil's clicked.
-  expect(screen.queryByRole('group', { name: "The sidebar's size" })).toBeNull()
+  // Only once the pencil’s clicked.
+  expect(screen.queryByRole('group', { name: 'The sidebar’s size' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
-  const bar = screen.getByRole('group', { name: "The sidebar's size" })
+  const bar = screen.getByRole('group', { name: 'The sidebar’s size' })
   expect(within(bar).getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
   const aside = screen.getByRole('complementary', { name: 'Sidebar' })
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('46px')
@@ -303,7 +303,7 @@ it('has small, medium and large rows while editing (kept in the browser), narrow
   expect(within(bar).getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
   expect(JSON.parse(localStorage.getItem('humpback-play-sidebar') ?? '{}')).toMatchObject({ rows: 'l' })
-  // Narrowed, the pictures stay as big, and the rail's as wide as they need.
+  // Narrowed, the pictures stay as big, and the rail’s as wide as they need.
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
   expect(aside.style.width).toBe('92px')

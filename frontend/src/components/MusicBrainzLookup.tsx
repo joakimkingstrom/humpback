@@ -234,7 +234,7 @@ function ReleaseSearch({
           <Spinner />
         </div>
       )}
-      {results.data?.length === 0 && <Notice>Nothing found. Try fewer words, or paste the release's link.</Notice>}
+      {results.data?.length === 0 && <Notice>Nothing found. Try fewer words, or paste the release’s link.</Notice>}
       {results.data && results.data.length > 0 && (
         <ul className="space-y-1" aria-label="Releases">
           {results.data.map((r) => (
@@ -395,7 +395,7 @@ function FileMatches({
                   value={f.track_id ?? ''}
                   className="w-full min-w-0 sm:w-72"
                   options={[
-                    { value: '', label: "Don't change this file" },
+                    { value: '', label: 'Don’t change this file' },
                     ...data.tracks.map((t) => ({
                       value: t.id,
                       label: `${number(t.disc, t.position)}${t.title} (${formatDuration(t.length_ms)})`,
@@ -436,7 +436,7 @@ function FileMatches({
       </ul>
       {unused > 0 && (
         <p className="mt-1.5 text-xs text-muted">
-          {unused} of the release's {data.tracks.length} tracks {unused === 1 ? 'has' : 'have'} no matching file.
+          {unused} of the release’s {data.tracks.length} tracks {unused === 1 ? 'has' : 'have'} no matching file.
         </p>
       )}
     </div>

@@ -111,7 +111,7 @@ async def sync_status(library_id: int, db: DbDep, user: UserDep) -> SyncStatusOu
 async def start_sync(library_id: int, body: SyncIn, db: DbDep, user: UserDep) -> SyncRunOut:
     conn = await get_connection(db, user, library_id)
     if not conn.music_section_keys:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Pick a music library first")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Choose a music library first")
     if conn.connection_kind == OWN:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

@@ -87,7 +87,7 @@ export function MapPage() {
               {data.total === 0
                 ? 'No scrobbles in this period.'
                 : `${formatCount(data.located)} of ${formatCount(data.total)} scrobbles in this period have a location. `}
-              Only scrobbles recorded live have a location (imported ones don't). Scrobbles at home count where your server is. Click a
+              Only scrobbles recorded live have a location (imported ones don’t). Scrobbles at home count where your server is. Click a
               country to zoom in.{' '}
               <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline hover:text-text">
                 {data.attribution}

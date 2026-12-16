@@ -680,7 +680,7 @@ function Controls({ player }: { player: PlayerState }) {
     <div className="flex shrink-0 items-center gap-1">
       <IconButton
         label="Shuffle"
-        tip={player.radio ? 'No shuffling on a radio: it picks as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
+        tip={player.radio ? 'No shuffling on a radio: it chooses as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
         pressed={player.shuffled}
         disabled={player.radio}
         onClick={() => void toggleShuffle()}
@@ -928,7 +928,7 @@ function QueueButton({ player }: { player: PlayerState }) {
     ? 'Hide the queue (it stays pinned)'
     : queue.pinned
       ? 'The queue (pinned to the side)'
-      : "What's playing next (double-click to pin it to the side)"
+      : 'What’s playing next (double-click to pin it to the side)'
   return (
     <div ref={box} className="relative">
       <IconButton

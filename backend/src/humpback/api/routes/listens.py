@@ -214,7 +214,7 @@ async def delete_listens(
     mine = [Listen.user_id == user.id] + ([Listen.source == source] if source else [])
     count = await db.scalar(select(func.count()).select_from(Listen).where(*mine)) or 0
     if not await enqueue_delete_scrobbles(user.id, source):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Scrobbles are already being deleted.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Scrobbles are already being removed.")
     return DeletingOut(deleting=count)
 
 

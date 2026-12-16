@@ -19,7 +19,7 @@ const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
     'Next to each track as a Lyricsfile',
     '.lyricsfile.yaml, timed word by word when LRCLIB has that. LRCGET and some players use these.',
   ],
-  ['embedded', "In each track's tags", 'The lyrics as plain text, inside the file.'],
+  ['embedded', 'In each track’s tags', 'The lyrics as plain text, inside the file.'],
 ]
 
 type Progress = { done?: number; total?: number; looked_up?: number; written?: number }
@@ -153,8 +153,8 @@ export function LyricsPanel({
           onChange={(e) => setAsFound(e.target.checked)}
         />
         <span>
-          <Help text="Saved as one edit, written 50 tracks at a time during the lookup, so if it stops, what's found is already written. Tracks looked up before are written too, without asking LRCLIB again.">
-            Write lyrics as they're found
+          <Help text="Saved as one edit, written 50 tracks at a time during the lookup, so if it stops, what’s found is already written. Tracks looked up before are written too, without asking LRCLIB again.">
+            Write lyrics as they’re found
           </Help>
         </span>
       </label>
@@ -285,7 +285,7 @@ export function LyricsPanel({
 
           {wroteAsFound ? (
             <Notice>
-              {busy ? "Lyrics are written as they're found" : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`},
+              {busy ? 'Lyrics are written as they’re found' : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`},
               as one edit. Undo it from the edit history on {history}.
             </Notice>
           ) : written ? (
