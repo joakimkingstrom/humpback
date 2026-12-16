@@ -32,7 +32,7 @@ from humpback.api.ratelimit import _client_key
 from humpback.api.routes import shared_libraries
 from humpback.api.routes import sharing as sharing_routes
 from humpback.api.routes.auth import load_preferences
-from humpback.api.routes.player import _file_lyrics, stream_converted, stream_file
+from humpback.api.routes.player import stream_converted, stream_file, track_lyrics
 from humpback.api.routes.previews import visible_track
 from humpback.config import Settings
 from humpback.db import release
@@ -1258,7 +1258,7 @@ async def cover_art(c: Call) -> Response:
 
 
 async def _words(c: Call, track: Track) -> tuple[bool, list[dict[str, Any]]]:
-    kind, lines = await _file_lyrics(c.db, c.library_id, track.item_key)
+    kind, lines, _ = await track_lyrics(c.db, c.library_id, track.item_key)
     synced = kind in ("word", "synced")
     return synced, [
         {"start": line.time_ms, "value": line.text} if synced else {"value": line.text}

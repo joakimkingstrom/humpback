@@ -55,6 +55,7 @@ from humpback.api.schemas import (
 )
 from humpback.config import Settings
 from humpback.db import release
+from humpback.db.instance import get_services_off
 from humpback.db.models import (
     Album,
     AlbumColour,
@@ -66,6 +67,7 @@ from humpback.db.models import (
     Peer,
     SharedItem,
     Track,
+    TrackLyrics,
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
@@ -76,6 +78,8 @@ from humpback.player import transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
+from humpback.player.lyrics import from_lyricsfile as lyrics_from_lyricsfile
+from humpback.player.lyrics import parse as parse_lyrics
 from humpback.player.queues import (
     Queue,
     insert_in_order,
@@ -85,6 +89,7 @@ from humpback.player.queues import (
     songs_uri,
 )
 from humpback.security.crypto import TokenCipher
+from humpback.tags import lyrics as tag_lyrics
 
 router = APIRouter(prefix="/api/libraries/{library_id}/player", tags=["player"])
 
@@ -503,12 +508,110 @@ async def lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """A track's lyrics, timed by the word or the line, or plain: from its own files."""
+    """A track's lyrics, timed by the word or the line, or plain: from its own files, or else
+    what was found for it on LRCLIB and not written to them yet."""
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
-    kind, lines = await _file_lyrics(db, conn.library_id, item_key)
-    if kind == "none":
-        return LyricsOut(kind="none", lines=[])
+    kind, lines, instrumental = await track_lyrics(db, conn.library_id, item_key)
+    return _lyrics_out(kind, lines, instrumental=instrumental)
+
+
+async def track_lyrics(
+    db: AsyncSession, library_id: int, item_key: int
+) -> tuple[LyricsKind, list[LyricLine], bool]:
+    """The track's lyrics from its own files, or else what was found for it on LRCLIB; and,
+    with none, whether LRCLIB lists it as instrumental."""
+    found = await _media_file(db, library_id, item_key)
+    if found is None:
+        return "none", [], False
+    media, root = found
+    kind, lines = await asyncio.to_thread(lyrics_from_files, root, media.path)
+    if kind != "none":
+        return kind, lines, False
+    row = await db.get(TrackLyrics, media.id)
+    if row is None:
+        return "none", [], False
+    kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
+    return kind, lines, kind == "none" and row.status == "instrumental"
+
+
+@router.post("/tracks/{item_key}/lyrics/search", response_model=LyricsOut)
+async def search_lyrics(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> LyricsOut:
+    """Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
+    then on, and writing lyrics to the files (Edit → Lyrics) writes it too."""
+    conn, _ = await _client(db, user, library_id, settings, http, cipher)
+    await visible_track(db, user, conn, item_key)
+    if "lrclib" in await get_services_off(db):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "LRCLIB is turned off (Settings → Services → Music)."
+        )
+    found = await _media_file(db, conn.library_id, item_key)
+    if found is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Lyrics can only be looked up for tracks in the music folder (Settings → Library).",
+        )
+    media, root = found
+    row, failed = await tag_lyrics.look_up(http, settings, root, media)
+    if failed:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"LRCLIB: {row['error']}")
+    if row["status"] == "untagged":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "It has no artist or title in its tags to look up its lyrics by.",
+        )
+    await tag_lyrics.keep(db, row)
+    await db.commit()
+    return _lyrics_out(
+        *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
+        instrumental=row["status"] == "instrumental",
+    )
+
+
+async def _media_file(
+    db: AsyncSession, library_id: int, item_key: int
+) -> tuple[MediaFile, Path] | None:
+    """The track's file and its music folder, when the music folder is mapped and the file is
+    known."""
+    server = await db.get(Library, library_id)
+    if server is None or not server.local_path_prefix:
+        return None
+    media = await db.scalar(
+        select(MediaFile)
+        .where(MediaFile.library_id == library_id, MediaFile.item_key == item_key)
+        .order_by(MediaFile.id)
+        .limit(1)
+    )
+    root = (await music_folders.roots(db, server)).get(media.folder_id) if media else None
+    if media is None or root is None:
+        return None
+    return media, Path(root)
+
+
+def _found_lyrics(
+    lyricsfile: str | None, word_synced: bool, synced: str | None, plain: str | None
+) -> tuple[LyricsKind, list[LyricLine]]:
+    """Lyrics found on LRCLIB, made into lines: timed by the word when it has that, else by
+    the line, else plain."""
+    if word_synced and lyricsfile and (got := lyrics_from_lyricsfile(lyricsfile))[0] != "none":
+        return got
+    for text in (synced, plain):
+        if text and (got := parse_lyrics(text))[0] != "none":
+            return got
+    return "none", []
+
+
+def _lyrics_out(
+    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False
+) -> LyricsOut:
     return LyricsOut(
         kind=kind,
         lines=[
@@ -522,29 +625,8 @@ async def lyrics(
             )
             for line in lines
         ],
+        instrumental=instrumental and kind == "none",
     )
-
-
-async def _file_lyrics(
-    db: AsyncSession, library_id: int, item_key: int
-) -> tuple[LyricsKind, list[LyricLine]]:
-    """The song's lyrics from its own files, when the music folder is mapped and the song's
-    file is known."""
-    server = await db.get(Library, library_id)
-    if server is None or not server.local_path_prefix:
-        return "none", []
-    found = (
-        await db.execute(
-            select(MediaFile.folder_id, MediaFile.path)
-            .where(MediaFile.library_id == library_id, MediaFile.item_key == item_key)
-            .order_by(MediaFile.id)
-            .limit(1)
-        )
-    ).first()
-    root = (await music_folders.roots(db, server)).get(found[0]) if found else None
-    if found is None or root is None:
-        return "none", []
-    return await asyncio.to_thread(lyrics_from_files, Path(root), found[1])
 
 
 # --- play queues ------------------------------------------------------------------------

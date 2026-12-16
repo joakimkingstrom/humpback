@@ -117,6 +117,8 @@ class LyricsOut(BaseModel):
 
     kind: Literal["word", "synced", "plain", "none"]
     lines: list[LyricLineOut]
+    # No lyrics: LRCLIB lists it as instrumental.
+    instrumental: bool = False
 
 
 class HubItemOut(BaseModel):
