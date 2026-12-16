@@ -143,6 +143,21 @@ BAD_DOMAINS = (
 
 
 COVER_HINTS = ("cover", "album", "front", "artwork")
+# Left out altogether: every picture they have is watermarked.
+BLOCKED_DOMAINS = ("alamy.com",)
+
+
+def _blocked(*urls: object) -> bool:
+    for url in urls:
+        host = (urlsplit(str(url or "")).hostname or "").lower()
+        if any(host == d or host.endswith(f".{d}") for d in BLOCKED_DOMAINS):
+            return True
+    return False
+
+
+def unblocked(found: list[Candidate]) -> list[Candidate]:
+    """The candidates not from a blocked site (by the picture's address or its page's)."""
+    return [c for c in found if not _blocked(c.url, c.label and f"https://{c.label}")]
 
 
 def _size(result: dict[str, Any]) -> tuple[int, int] | None:
@@ -197,6 +212,8 @@ async def search_images(
     for result in resp.json().get("results") or []:
         url = result.get("img_src")
         if not isinstance(url, str) or not url.startswith(("http://", "https://")) or url in seen:
+            continue
+        if _blocked(url, result.get("url")):
             continue
         seen.add(url)
         results.append(result)

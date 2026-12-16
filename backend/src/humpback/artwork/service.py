@@ -138,7 +138,8 @@ async def cached_search(
     # "1920\u00d71080" was understood, is asked again.)
     sized = kind == "logo" or any(c.get("width") for c in cached.results) if cached else False
     if cached is not None and sized and cached.created_at > dt.datetime.now(dt.UTC) - SEARCH_TTL:
-        return [Candidate(**c) for c in cached.results]
+        # (Kept before a site was blocked: it's left out now.)
+        return sources.unblocked([Candidate(**c) for c in cached.results])
     try:
         found = await sources.search_images(http, searxng_url, query, kind=kind)
     except SourceError as exc:
@@ -162,7 +163,7 @@ async def cached_checked(
     key = f"{label}:{query.strip().lower()}"
     cached = await db.get(ImageSearchCache, key)
     if cached is not None and cached.created_at > dt.datetime.now(dt.UTC) - SEARCH_TTL:
-        return [Candidate(**c) for c in cached.results]
+        return sources.unblocked([Candidate(**c) for c in cached.results])
     kept = await keep(await cached_search(db, http, searxng_url, query, kind=kind))
     if kept:
         await _store(db, key, kept)
