@@ -296,9 +296,10 @@ class StationRules(BaseModel):
 
 
 StationDj = Literal["none", "bridge", "arc"]
-# A DJ for anything that plays (an album, a playlist, tracks): the bridge. The energy arc
-# needs a station: it picks by energy.
-GuestDj = Literal["bridge"]
+# A DJ for anything that plays (an album, a playlist, tracks): humpback.player.guest_dj.
+# The energy arc needs a station: it picks by energy. (The names are Plexamp's DJs', whose
+# ideas they follow; the app has names of its own for them.)
+GuestDj = Literal["bridge", "stretch", "freeze", "contempo", "twofer", "groupie", "friends"]
 # The DJs there were while a Plex library could play (as Plexamp has them): a station saved
 # with one has the bridge, the nearest of ours.
 GONE_DJS = ("stretch", "gemini", "freeze", "contempo", "groupie")

@@ -71,3 +71,90 @@ def test_a_station_saved_with_a_dj_thats_gone_has_the_bridge() -> None:
     for gone in ("stretch", "gemini", "freeze", "contempo", "groupie"):
         assert StationSpec.model_validate({"dj": gone}).dj == "bridge"
     assert StationSpec.model_validate({"dj": "arc"}).dj == "arc"
+
+
+async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The Stagehand, the Residency, the Revival Night, the Encore, the Groupie and the Plus
+    One: one track after each of yours."""
+    import datetime as dt
+
+    from sqlalchemy import text
+
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db.models import BandMembers, SonicNeighbour
+    from tests.own import RADIOHEAD
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+    url = f"/api/libraries/{sid}/radio/dj"
+
+    async def dj(name: str, after: int, **more: Any) -> list[int]:
+        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
+        assert got.status_code == 200, got.text
+        assert got.json()["close"] is False
+        return [s["item_key"] for s in got.json()["songs"]]
+
+    # The Stagehand: one from the middle of the way (Glory Box, as the bridge has it).
+    assert await dj("stretch", 300, next=303) == [304]
+    assert await dj("stretch", 300) == []  # (nothing after it)
+    # The Residency: what sounds like the one playing; nothing when that's in the queue.
+    assert await dj("freeze", 300) == [301]
+    assert await dj("freeze", 300, avoid=[301]) == []
+    # The Revival Night: from the same few years (OK Computer, 1997: not Dummy, 1994).
+    assert await dj("contempo", 300) == [301]
+    assert await dj("contempo", 303) == [302]  # (OKNOTOK, 2017)
+    assert await dj("contempo", 304) == []
+    # The Encore: another of the same artist's, never the same track again.
+    assert await dj("twofer", 300) in ([301], [302], [303])
+    assert await dj("twofer", 300, avoid=[301, 302]) == [303]
+    assert await dj("twofer", 304) == []  # (Portishead has one here)
+
+    # The Groupie: nothing without a circle; then the artists who sound like them, the band's
+    # members, and their other bands.
+    assert await dj("groupie", 300) == []
+    now = dt.datetime.now(dt.UTC)
+    async with get_sessionmaker()() as db:
+        db.add(SonicNeighbour(library_id=sid, artist_item_key=100, neighbour_item_key=101, rank=1))
+        await db.commit()
+    assert await dj("groupie", 300) == [304]
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM sonic_neighbours"))
+        # Secret Band: another band of one of Radiohead's members.
+        await db.execute(
+            text(
+                "UPDATE artists SET mbid = 'secret-band' WHERE library_id = :sid AND item_key = 102"
+            ),
+            {"sid": sid},
+        )
+        db.add_all([
+            BandMembers(mbid=RADIOHEAD, is_group=True, checked_at=now, members=[{"mbid": "thom", "name": "Thom"}]),
+            BandMembers(mbid="secret-band", is_group=True, checked_at=now, members=[{"mbid": "thom", "name": "Thom"}]),
+        ])  # fmt: skip
+        await db.commit()
+    assert await dj("groupie", 300) == [305]
+
+    # The Plus One: none without a friend's library; then a friend's track by the same artist
+    # (none of theirs sounds alike), or one of the circle's.
+    assert await dj("friends", 300) == []
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE tracks SET section_key = 'shared' WHERE library_id = :sid AND item_key IN (303, 305)"
+            ),
+            {"sid": sid},
+        )
+        await db.execute(
+            text(
+                "UPDATE library_connections"
+                " SET music_section_keys = music_section_keys::jsonb || '[\"shared\"]'::jsonb"
+            )
+        )
+        await db.commit()
+    assert await dj("friends", 300, avoid=[303]) == [305]  # (Secret Band: the circle's)
+    assert await dj("friends", 300) in ([303], [305])
+    assert await dj("friends", 301, avoid=[303, 305]) == []

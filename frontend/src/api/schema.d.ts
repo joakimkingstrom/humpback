@@ -14358,9 +14358,9 @@ export interface components {
         GuestDjIn: {
             /**
              * Dj
-             * @constant
+             * @enum {string}
              */
-            dj: "bridge";
+            dj: "bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends";
             /** After */
             after: number;
             /** Next */
