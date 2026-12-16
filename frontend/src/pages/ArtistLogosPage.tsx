@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   useHeaderChoices,
@@ -393,6 +393,7 @@ function HeaderPreview({
   logo,
   view,
   onView,
+  start,
 }: {
   title: string
   /** The whole picture the header has, or would have (null: none). */
@@ -400,6 +401,8 @@ function HeaderPreview({
   logo: string | null
   view: HeaderView
   onView: (view: HeaderView) => void
+  /** On the left of the row above it (the header size and Reset are on the right). */
+  start?: ReactNode
 }) {
   const player = usePlayerSettings()
   const [size, setSize] = useState<HeroSize>(player.artist_hero)
@@ -428,24 +431,27 @@ function HeaderPreview({
   const scaled = (px: number) => `${((px / page) * 100).toFixed(3)}cqw`
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <Segmented
-          label="Header size"
-          value={size}
-          options={[
-            ['standard', 'Standard'],
-            ['large', '1½ times'],
-            ['whole', 'Whole'],
-          ]}
-          onChange={setSize}
-        />
-        {seen && (movable || most > 1) && (view.spot !== null || view.zoom > 1) && (
-          <Tooltip content="Back to the whole width, as the picture is by itself">
-            <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
-              Reset
-            </Button>
-          </Tooltip>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">{start}</div>
+        <div className="flex items-center gap-3">
+          <Segmented
+            label="Header size"
+            value={size}
+            options={[
+              ['standard', 'Standard'],
+              ['large', '1½ times'],
+              ['whole', 'Whole'],
+            ]}
+            onChange={setSize}
+          />
+          {seen && (movable || most > 1) && (view.spot !== null || view.zoom > 1) && (
+            <Tooltip content="Back to the whole width, as the picture is by itself">
+              <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
+                Reset
+              </Button>
+            </Tooltip>
+          )}
+        </div>
       </div>
       <div className="flex items-stretch gap-3">
         {seen && most > 1 && (
@@ -775,12 +781,14 @@ export function ArtistHeaderChooser({
   return (
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
       <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
-        <HeaderPreview title={title} src={src} logo={logoShown} view={view ?? kept} onView={setView} />
-        {lockSlot && lock && createPortal(lock, lockSlot)}
-        {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
-        <div className={`grid items-start gap-4 ${adjusting ? 'sm:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
-          <div className="min-w-0 space-y-3">
-            <div className="flex items-center justify-between gap-3">
+        <HeaderPreview
+          title={title}
+          src={src}
+          logo={logoShown}
+          view={view ?? kept}
+          onView={setView}
+          start={
+            <>
               <Segmented
                 label="Which picture"
                 value={kind}
@@ -790,8 +798,14 @@ export function ArtistHeaderChooser({
                 ]}
                 onChange={setKind}
               />
-              {lockSlot === undefined && lock && <div className="flex items-center gap-2">{lock}</div>}
-            </div>
+              {lockSlot === undefined && lock}
+            </>
+          }
+        />
+        {lockSlot && lock && createPortal(lock, lockSlot)}
+        {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
+        <div className={`grid items-start gap-4 ${adjusting ? 'sm:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
+          <div className="min-w-0 space-y-3">
             <Tabs label="Where from" tabs={SOURCES[kind]} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
             {source === 'search' &&
               (these?.search ? (

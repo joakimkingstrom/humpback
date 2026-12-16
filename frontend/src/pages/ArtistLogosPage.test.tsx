@@ -405,3 +405,15 @@ it('locks the logo it has by itself when only adjusting it', async () => {
   ])
   expect(changes(calls)[0].body).toEqual({ id: '11' })
 })
+
+it('has which picture on the left of the row above the header, and its size on the right', async () => {
+  serve()
+  const which = await screen.findByRole('group', { name: 'Which picture' })
+  const size = screen.getByRole('group', { name: 'Header size' })
+  const row = which.parentElement!.parentElement!
+  expect(row).toBe(size.parentElement!.parentElement)
+  expect(which.parentElement).toBe(row.firstElementChild)
+  expect(size.parentElement).toBe(row.lastElementChild)
+  // (Above the header itself.)
+  expect(row.compareDocumentPosition(screen.getByTestId('header-preview')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
