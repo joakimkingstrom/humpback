@@ -270,6 +270,9 @@ async def test_image_search_ranking() -> None:
         {"img_src": shop, "url": "https://www.redbubble.com/x", "title": "Radiohead logo T-shirt"},
         {"img_src": logo, "url": "https://logos.example.org", "title": "Radiohead logo PNG"},
         {"img_src": logo, "url": "https://dup.example.org", "title": "dup"},
+        # Watermarked: never shown, whether the picture or its page is there.
+        {"img_src": "https://c8.alamy.com/comp/X/radiohead.jpg", "title": "Radiohead logo PNG"},
+        {"img_src": "https://cdn.example.org/a.png", "url": "https://www.alamy.com/x"},
         {"img_src": photo, "url": "https://photos.example.org", "resolution": "1200 x 800"},
         # (Bing's way of writing it.)
         {"img_src": "https://wide.example.org/b.jpg", "resolution": "1920\u00d71080"},
@@ -314,6 +317,27 @@ async def test_a_header_search_kept_without_sizes_is_asked_again(app: FastAPI) -
             # (Now kept with its size: not asked again.)
             await service.cached_search(db, http, "http://searxng:8080", "abba band", "header")
             assert asked.call_count == 1
+
+
+@pytest.mark.db
+async def test_a_kept_search_leaves_out_blocked_sites(app: FastAPI) -> None:
+    from humpback.artwork import service
+    from humpback.db.models import ImageSearchCache
+
+    def found(url: str, label: str) -> dict[str, object]:
+        return {"url": url, "thumb_url": None, "label": label, "width": None, "height": None,
+                "extra": {}}  # fmt: skip
+
+    async with get_sessionmaker()() as db:
+        db.add(ImageSearchCache(query="portishead logo", results=[
+            found("https://c8.alamy.com/comp/X/a.jpg", "www.alamy.com"),
+            found("https://cdn.example.org/b.png", "www.alamy.com"),
+            found("https://logos.example.org/c.png", "logos.example.org"),
+        ]))  # fmt: skip
+        await db.commit()
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        kept = await service.cached_search(db, http, "http://searxng:8080", "Portishead logo")
+    assert [c.url for c in kept] == ["https://logos.example.org/c.png"]
 
 
 # --- API ------------------------------------------------------------------------------------
