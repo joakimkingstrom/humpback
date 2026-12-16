@@ -131,10 +131,11 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
             ),
             {"sid": sid},
         )
-        db.add_all([
-            BandMembers(mbid=RADIOHEAD, is_group=True, checked_at=now, members=[{"mbid": "thom", "name": "Thom"}]),
-            BandMembers(mbid="secret-band", is_group=True, checked_at=now, members=[{"mbid": "thom", "name": "Thom"}]),
-        ])  # fmt: skip
+        thom = [{"mbid": "thom", "name": "Thom"}]
+        db.add_all(
+            BandMembers(mbid=band, is_group=True, checked_at=now, members=thom)
+            for band in (RADIOHEAD, "secret-band")
+        )
         await db.commit()
     assert await dj("groupie", 300) == [305]
 
@@ -144,7 +145,8 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
     async with get_sessionmaker()() as db:
         await db.execute(
             text(
-                "UPDATE tracks SET section_key = 'shared' WHERE library_id = :sid AND item_key IN (303, 305)"
+                "UPDATE tracks SET section_key = 'shared'"
+                " WHERE library_id = :sid AND item_key IN (303, 305)"
             ),
             {"sid": sid},
         )
