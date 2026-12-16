@@ -51,11 +51,11 @@ class OwnEars:
         )
         return [key for key in keys if key in can]
 
-    async def nearest(self, key: int) -> list[int]:
-        """The tracks that sound most like one, the closest first; none when it hasn't
-        been analysed (or nothing sounds like it)."""
+    async def nearest(self, key: int, count: int = NEAREST) -> list[int]:
+        """The `count` tracks that sound most like one, the closest first; none when it
+        hasn't been analysed (or nothing sounds like it)."""
         found = await sonic_file.sounds_like(
-            self.db, self.data_dir, self.library_id, key, KIND, NEAREST
+            self.db, self.data_dir, self.library_id, key, KIND, count
         )
         return await self._seen([other for other, alike in found if alike >= ALIKE])
 

@@ -24,6 +24,7 @@ import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { NO_DIALS } from '../dials'
+import { guestDjOf } from './stations'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -138,8 +139,7 @@ const saved = loadSaved()
 const GUEST_DJ_KEY = 'humpback-guest-dj'
 function loadGuestDj(): GuestDj | null {
   try {
-    const dj = localStorage.getItem(GUEST_DJ_KEY)
-    return dj === 'bridge' ? dj : null
+    return guestDjOf(localStorage.getItem(GUEST_DJ_KEY))
   } catch {
     return null
   }

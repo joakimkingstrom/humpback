@@ -250,7 +250,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'radios',
                 label: 'Radios and MOAR!',
-                keywords: 'radio bridge dj tracks between close enough moar deep cuts favourites',
+                keywords: 'radio bridge roadie dj tracks between close enough moar deep cuts favourites',
               },
               {
                 slug: 'fades',

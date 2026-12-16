@@ -1,5 +1,15 @@
-"""The DJ that plays along with anything: the bridge (a few tracks from the sonic path
-between two of yours that are far apart).
+"""The DJs that play along with anything: as one of your tracks starts, theirs go in after it.
+
+- the bridge (The Roadie): a few tracks from the sonic path between two of yours that are far
+  apart, more the further apart they are;
+- stretch (The Stagehand): one track from the middle of that path;
+- freeze (The Residency): one track that sounds like the one playing;
+- contempo (The Revival Night): one from the same few years, leaning to what sounds alike;
+- twofer (The Encore): another track by the same artist;
+- groupie (The Groupie): one by an artist in the artist's wider circle: artists who sound
+  like them, the band's members, and the members' other bands;
+- friends (The Plus One): one of a friend's tracks (from a library a paired server shares),
+  what sounds alike first, else by the same artist or their circle.
 
 The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
 own_ears) and the library, only those
@@ -15,15 +25,24 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.schemas import GuestDj, RadioSong
-from humpback.db.models import Album, LibraryConnection, Track, UserItemState
+from humpback.db.models import (
+    Album,
+    Artist,
+    BandMembers,
+    LibraryConnection,
+    SonicNeighbour,
+    Track,
+    UserItemState,
+)
 from humpback.federation import shared
 from humpback.player.own_ears import OwnEars
-from humpback.player.variety import along, heard_lately
+from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
 from humpback.plex.server import AnyClient
+from humpback.sync.parse import normalise_artist
 
 
 def bridge_length(path: int, low: int = 0, high: int = 5) -> int:
@@ -46,10 +65,12 @@ def evenly(items: Sequence[int], n: int) -> list[int]:
     return [items[round((i + 1) * len(items) / (n + 1)) - 1] for i in range(n)]
 
 
-async def nearest(key: int, own: OwnEars | None) -> list[int]:
+async def nearest(key: int, own: OwnEars | None, count: int | None = None) -> list[int]:
     """The tracks that sound most like one, closest first, by our own analysis; none when
     the track hasn't been analysed."""
-    return await own.nearest(key) if own is not None else []
+    if own is None:
+        return []
+    return await own.nearest(key) if count is None else await own.nearest(key, count)
 
 
 async def sonic_path(start: int, end: int, own: OwnEars | None) -> list[int]:
@@ -107,6 +128,78 @@ class DjAnswer:
 
 # How likely a track by an artist already in the queue is, against another artist's.
 SAME_ARTIST = 0.3
+# The Revival Night: the year of the one playing's album, give or take this many.
+YEARS = 2
+# How many tracks of a kind are drawn from, at most (taken at random).
+SAMPLE = 200
+# How many of the nearest the Plus One looks through for a friend's track.
+FRIENDS_NEAREST = 200
+# The artists who sound most like one, as many as the Groupie takes.
+NEIGHBOURS = 10
+
+
+def _who() -> Any:
+    """A track's artist, as one (a compilation's track by its own artist, not "Various")."""
+    return func.coalesce(Track.artist_key, cast(Track.artist_item_key, Text))
+
+
+async def _sample(
+    db: AsyncSession, conn: LibraryConnection, user_id: int, *where: Any, years: bool = False
+) -> list[Track]:
+    """Up to SAMPLE of the tracks the person can see that match, taken at random. `years`:
+    the album is joined, for a `where` on its year."""
+    query = select(Track).where(_seen(conn, user_id), *where)
+    if years:
+        query = query.join(
+            Album,
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
+        )
+    found = list(await db.scalars(query.order_by(func.random()).limit(SAMPLE)))
+    slow = await shared.slow_tracks(db, conn.library_id)
+    return [t for t in found if t.item_key not in slow]
+
+
+async def wider_circle(db: AsyncSession, library_id: int, artist_key: int | None) -> set[int]:
+    """The artist's wider circle, as the library's artists: those who sound most like them
+    (our own analysis), the band's members, the bands they're in, and those members' other
+    bands (as MusicBrainz lists them). Not the artist."""
+    if artist_key is None:
+        return set()
+    circle = set(
+        await db.scalars(
+            select(SonicNeighbour.neighbour_item_key)
+            .where(
+                SonicNeighbour.library_id == library_id,
+                SonicNeighbour.artist_item_key == artist_key,
+            )
+            .order_by(SonicNeighbour.rank)
+            .limit(NEIGHBOURS)
+        )
+    )
+    artist = await db.get(Artist, (library_id, artist_key))
+    if artist is not None and artist.mbid:
+        band = await db.get(BandMembers, artist.mbid)
+        members = band.members if band is not None else []
+        people = {artist.mbid, *(m["mbid"] for m in members if m.get("mbid"))}
+        # The bands any of them are in (the artist's own included), and the members by name.
+        bands = set(
+            await db.scalars(
+                select(BandMembers.mbid).where(
+                    or_(*(BandMembers.members.contains([{"mbid": m}]) for m in people))
+                )
+            )
+        )
+        names = [normalise_artist(m["name"]) for m in members if m.get("name")]
+        circle |= set(
+            await db.scalars(
+                select(Artist.item_key).where(
+                    Artist.library_id == library_id,
+                    or_(Artist.mbid.in_(people | bands), Artist.name_key.in_(names)),
+                )
+            )
+        )
+    circle.discard(artist_key)
+    return circle
 
 
 async def guest_songs(
@@ -128,7 +221,7 @@ async def guest_songs(
     known = await _tracks(db, conn, user_id, [after])
     if after not in known:
         return DjAnswer([])
-    track, _ = known[after]
+    track, year = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
     same = (track.artist_item_key, track.title_norm)
@@ -146,6 +239,72 @@ async def guest_songs(
         w = lately.get(t.item_key, 1.0)
         return w * SAME_ARTIST if t.artist_item_key in artists else w
 
+    def known_well(t: Track) -> float:
+        """For the artist's own: their better-known tracks more likely."""
+        return lately.get(t.item_key, 1.0) * popularity_weight(t.popularity)
+
+    async def alike(keep: Any = None, count: int | None = None) -> list[Track]:
+        """The tracks that sound like the one playing (and `keep` says yes to), closest
+        first."""
+        near = await nearest(after, own, count)
+        found = await _tracks(db, conn, user_id, near)
+        return [
+            found[k][0]
+            for k in near
+            if k in found and fresh(found[k][0]) and (keep is None or keep(*found[k]))
+        ]
+
+    def one(t: Track | None) -> DjAnswer:
+        return DjAnswer([_song(t)] if t is not None else [])
+
+    if dj == "freeze":
+        return one(next(iter(closest(await alike(), 1, weight, rng)), None))
+    if dj == "contempo":
+        if year is None:
+            return DjAnswer([])
+
+        def near_year(t: Track, y: int | None) -> bool:
+            return y is not None and abs(y - year) <= YEARS
+
+        if on := await alike(near_year):
+            return one(next(iter(closest(on, 1, weight, rng)), None))
+        pool = await _sample(
+            db, conn, user_id, Album.year.between(year - YEARS, year + YEARS), years=True
+        )
+        return one(draw([t for t in pool if fresh(t)], weight, rng))
+    if dj == "twofer":
+        mine = track.artist_key or str(track.artist_item_key)
+        pool = await _sample(db, conn, user_id, _who() == mine)
+        return one(draw([t for t in pool if fresh(t)], known_well, rng))
+    if dj == "groupie":
+        circle = await wider_circle(db, conn.library_id, track.artist_item_key)
+        if not circle:
+            return DjAnswer([])
+        if on := await alike(lambda t, _: t.artist_item_key in circle):
+            return one(next(iter(closest(on, 1, weight, rng)), None))
+        pool = await _sample(db, conn, user_id, Track.artist_item_key.in_(circle))
+        return one(draw([t for t in pool if fresh(t)], known_well, rng))
+    if dj == "friends":
+        if shared.SECTION not in conn.music_section_keys:
+            return DjAnswer([])  # (no friend's library is shown)
+
+        def theirs(t: Track, _: int | None) -> bool:
+            return t.section_key == shared.SECTION
+
+        if on := await alike(theirs, FRIENDS_NEAREST):
+            return one(next(iter(closest(on, 1, weight, rng)), None))
+        circle = await wider_circle(db, conn.library_id, track.artist_item_key)
+        mine = track.artist_key or str(track.artist_item_key)
+        pool = await _sample(
+            db,
+            conn,
+            user_id,
+            Track.section_key == shared.SECTION,
+            or_(_who() == mine, Track.artist_item_key.in_(circle)),
+        )
+        return one(draw([t for t in pool if fresh(t)], known_well, rng))
+
+    # The bridge and the Stagehand: on the way to the next of yours.
     if next_key is None:
         return DjAnswer([])
     if next_key in await nearest(after, own):
@@ -153,6 +312,10 @@ async def guest_songs(
     path = await sonic_path(after, next_key, own)
     found = await _tracks(db, conn, user_id, path)
     on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
+    if dj == "stretch":
+        # One from the middle of the way (its middle third; all of a short one).
+        third = len(on) // 3
+        return one(draw(on[third : len(on) - third], weight, rng))
     n = bridge_length(len(on), *bridge)
     if on and n == 0:
         return DjAnswer(close=True)  # (close enough, by the person's range)
