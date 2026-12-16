@@ -417,3 +417,23 @@ it('has which picture on the left of the row above the header, and its size on t
   // (Above the header itself.)
   expect(row.compareDocumentPosition(screen.getByTestId('header-preview')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
+
+it('puts fanart.tv’s logos under the tabs, beside the adjustments, and on below them', async () => {
+  serve()
+  const adjust = (await screen.findByRole('checkbox', { name: 'All white' })).closest('.rounded-xl')!
+  const tabs = screen.getByRole('tab', { name: 'fanart.tv' })
+  const first = await screen.findByRole('button', { name: 'Logo 11, 9 likes' })
+  // One grid: the tabs, the adjustments, and each logo, so the first two sit beside the
+  // adjustments and the rest go on three to a row.
+  const grid = adjust.parentElement!
+  expect(grid.className).toContain('sm:grid-cols-3')
+  expect(adjust.className).toContain('sm:row-span-3')
+  expect(tabs.closest('.grid')).toBe(grid)
+  expect(first.closest('.grid')).toBe(grid)
+
+  // A header picture has no adjustments: its pictures go under everything, as before.
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')
+  expect(screen.queryByRole('checkbox', { name: 'All white' })).toBeNull()
+  expect(screen.getByText('fanart.tv has no header picture for this artist. You can upload one.').closest('.sm\\:grid-cols-3')).toBeNull()
+})

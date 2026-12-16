@@ -281,6 +281,7 @@ function Choices({
   asked,
   picked,
   onPick,
+  beside = false,
 }: {
   libraryId: number
   artist: number
@@ -290,6 +291,9 @@ function Choices({
   asked: string | null
   picked: HeaderChoice | undefined
   onPick: (choice: HeaderChoice) => void
+  /** fanart.tv's, laid out in the editor's three columns with the logo's adjustments in the
+   * third: the first two beside them, under the tabs, and three to a row after that. */
+  beside?: boolean
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
   if (source === 'previous')
@@ -318,14 +322,30 @@ function Choices({
   const base = `/api/libraries/${libraryId}/library/artists/${artist}/fanart/${kind}`
   const words = WORDS[kind]
   const fit = kind === 'logo' ? 'max-h-full max-w-full object-contain p-3' : 'size-full object-cover'
-  if (found.isPending) return <Spinner />
-  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  // (Beside the adjustments, what isn't a picture keeps to the two columns under the tabs.)
+  const left = beside ? 'col-span-2' : ''
+  if (found.isPending)
+    return (
+      <div className={left}>
+        <Spinner />
+      </div>
+    )
+  if (found.isError)
+    return (
+      <div className={left}>
+        <Notice tone="error">{errorMessage(found.error)}</Notice>
+      </div>
+    )
   const now = found.data
   // (What the header will have once saved: what's picked here, else what it has.)
   const chosen = picked === undefined ? now.chosen : typeof picked === 'string' ? picked : null
   return (
-    <div className="space-y-4 text-sm">
-      {now.note && <Notice>{now.note}</Notice>}
+    <div className={beside ? 'contents text-sm' : 'space-y-4 text-sm'}>
+      {now.note && (
+        <div className={left}>
+          <Notice>{now.note}</Notice>
+        </div>
+      )}
       {[
         {
           heading: 'Most popular',
@@ -334,11 +354,13 @@ function Choices({
         },
         { heading: 'More from fanart.tv', help: null, list: now.choices.slice(POPULAR) },
       ].map(
-        ({ heading, help, list }) =>
+        ({ heading, help, list }, i) =>
           list.length > 0 && (
-            <div key={heading}>
-              <p className="mb-2 font-medium">{help ? <Help text={help}>{heading}</Help> : heading}</p>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div key={heading} className={beside ? 'contents' : ''}>
+              <p className={`font-medium ${beside ? (i === 0 ? 'col-span-2' : 'col-span-full mt-2') : 'mb-2'}`}>
+                {help ? <Help text={help}>{heading}</Help> : heading}
+              </p>
+              <ul role="list" className={beside ? 'contents' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
                 {list.map((one) => {
                   const servers = one.servers ?? 0
                   const likes = `${formatCount(one.likes)} ${one.likes === 1 ? 'like' : 'likes'}`
@@ -366,7 +388,7 @@ function Choices({
             </div>
           ),
       )}
-      {!now.note && now.choices.length === 0 && <p className="text-muted">{words.none}</p>}
+      {!now.note && now.choices.length === 0 && <p className={`text-muted ${left}`}>{words.none}</p>}
     </div>
   )
 }
@@ -763,6 +785,8 @@ export function ArtistHeaderChooser({
   const these = (kind === 'logo' ? logos : background).data
   // (The adjustments show only with a logo from fanart.tv, the web, or an upload.)
   const adjusting = kind === 'logo' && (source === 'fanart' || source === 'search' || source === 'upload') && Boolean(logoSrc)
+  // fanart.tv's logos fill the room under the tabs, beside the adjustments, and go on below.
+  const beside = adjusting && source === 'fanart'
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
@@ -804,8 +828,10 @@ export function ArtistHeaderChooser({
         />
         {lockSlot && lock && createPortal(lock, lockSlot)}
         {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
-        <div className={`grid items-start gap-4 ${adjusting ? 'sm:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}>
-          <div className="min-w-0 space-y-3">
+        <div
+          className={`grid items-start ${beside ? 'grid-cols-2 gap-3 sm:grid-cols-3' : adjusting ? 'gap-4 sm:grid-cols-[minmax(0,1fr)_17rem]' : 'gap-4'}`}
+        >
+          <div className={`min-w-0 space-y-3 ${beside ? 'col-span-2' : ''}`}>
             <Tabs label="Where from" tabs={SOURCES[kind]} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
             {source === 'search' &&
               (these?.search ? (
@@ -828,7 +854,9 @@ export function ArtistHeaderChooser({
             )}
           </div>
           {adjusting && (
-            <div className="rounded-xl border border-border p-3">
+            <div
+              className={`rounded-xl border border-border p-3 ${beside ? 'col-span-2 sm:col-span-1 sm:col-start-3 sm:row-span-3 sm:row-start-1' : ''}`}
+            >
               <LogoAdjustments
                 value={adjustNow}
                 onChange={(p) => setAdjust({ ...adjustNow, ...p })}
@@ -836,18 +864,33 @@ export function ArtistHeaderChooser({
               />
             </div>
           )}
+          {beside && (
+            <Choices
+              key={kind}
+              libraryId={libraryId}
+              artist={artist}
+              kind={kind}
+              source={source}
+              asked={search[kind].asked}
+              picked={logo}
+              onPick={pick}
+              beside
+            />
+          )}
         </div>
         {kind === 'logo' && source === 'custom' && <TextLogoForm title={title} onChange={(text) => pick({ text })} />}
-        <Choices
-          key={kind}
-          libraryId={libraryId}
-          artist={artist}
-          kind={kind}
-          source={source}
-          asked={search[kind].asked}
-          picked={kind === 'logo' ? logo : picture}
-          onPick={pick}
-        />
+        {!beside && (
+          <Choices
+            key={kind}
+            libraryId={libraryId}
+            artist={artist}
+            kind={kind}
+            source={source}
+            asked={search[kind].asked}
+            picked={kind === 'logo' ? logo : picture}
+            onPick={pick}
+          />
+        )}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       </div>
       <div
