@@ -733,9 +733,18 @@ async def test_logos_from_the_image_search_have_a_see_through_background(
     found = (await owner.get(f"{url}/logo/search")).json()
     assert [c["label"] for c in found["candidates"]] == ["logos.example.org"]
     assert "f=" not in found["candidates"][0]["thumb"]
-    # Asked again: the answer kept, nothing looked at again.
+    # Asked again: the answer kept, nothing looked at again. (Its tokens are signed afresh
+    # with the time, so they're left out: a second may have gone by.)
     again = (await owner.get(f"{url}/logo/search")).json()
-    assert again == found and clear.call_count == 1 and searched.call_count == 1
+
+    def unsigned(answer: dict) -> list[dict]:
+        return [
+            {k: v for k, v in c.items() if k not in ("token", "thumb")}
+            for c in answer["candidates"]
+        ]
+
+    assert unsigned(again) == unsigned(found) and again["note"] == found["note"]
+    assert clear.call_count == 1 and searched.call_count == 1
     # Other words; none see-through: said so.
     none = (await owner.get(f"{url}/logo/search", params={"q": "radiohead bear"})).json()
     assert none["candidates"] == [] and "see-through" in none["note"]
