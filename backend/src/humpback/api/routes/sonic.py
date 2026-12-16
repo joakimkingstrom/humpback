@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import Path as InPath
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +55,7 @@ from humpback.api.schemas import (
     SonicPairOut,
     SonicRoundTrackOut,
     SonicStatusOut,
+    SonicTunerIn,
     SoundsLikeOut,
     TrackInstrumentOut,
     TrackSoundOut,
@@ -163,9 +165,11 @@ async def choose_analyser_settings(
 async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatusOut:
     conn = await get_connection(db, user, library_id)
     found = await db.get(SonicImport, conn.library_id)
+    hidden = list(conn.server.tuner_hidden or [])
     if found is None:
-        return SonicStatusOut(available=False)
+        return SonicStatusOut(available=False, tuner_hidden=hidden)
     return SonicStatusOut(
+        tuner_hidden=hidden,
         available=found.problem is None,
         imported_at=found.imported_at,
         tracks=found.tracks,
@@ -529,6 +533,32 @@ async def make_own_dial(library_id: int, body: SonicOwnDialIn, db: DbDep, user: 
     return (await _own_out(db, conn.library_id, [made]))[0]
 
 
+# The dials every library has (beside the server's own), as the DJ button knows them.
+TUNER_DIALS = ("energy", "heavy", "popularity", "rating")
+
+
+@router.put("/tuner/{dial}", response_model=list[str])
+async def show_on_tuner(
+    library_id: int,
+    dial: Annotated[str, InPath(max_length=16)],
+    body: SonicTunerIn,
+    db: DbDep,
+    user: UserDep,
+) -> list[str]:
+    """Whether a dial shows on the DJ button, with a playing station's other dials (the
+    owner's choice, for everyone). A dial left out still shows there while it's turned, so it
+    can be turned back. Answers the dials left out."""
+    conn = await _owner(db, user, library_id)
+    if dial not in TUNER_DIALS:
+        await _dial(db, conn.library_id, dial)
+    library = conn.server
+    others = [d for d in library.tuner_hidden or [] if d != dial]
+    hidden = others if body.shown else [*others, dial]
+    library.tuner_hidden = hidden
+    await db.commit()
+    return hidden
+
+
 @router.delete("/dials/{slug}", status_code=status.HTTP_204_NO_CONTENT)
 async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) -> None:
     """Take a dial away, with everyone's answers for it and the tracks' places on it."""
@@ -541,6 +571,10 @@ async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) ->
         ) from None
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")
+    # (Nor is it left out of the DJ button's any more: there's nothing to leave out.)
+    if slug in (conn.server.tuner_hidden or []):
+        conn.server.tuner_hidden = [d for d in conn.server.tuner_hidden if d != slug]
+        await db.commit()
 
 
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
