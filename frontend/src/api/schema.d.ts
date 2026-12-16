@@ -3628,6 +3628,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File Errors
+         * @description The files that couldn't be scanned, and why (not those ignored): the first 200, by
+         *     folder and path.
+         */
+        get: operations["file_errors_api_libraries__library_id__files_errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/errors/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore File Errors
+         * @description Stop counting files as not scanned (these, or every one), until they change and are
+         *     read again.
+         */
+        post: operations["ignore_file_errors_api_libraries__library_id__files_errors_ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/scans": {
         parameters: {
             query?: never;
@@ -13412,6 +13454,47 @@ export interface components {
              */
             has_library: boolean;
         };
+        /**
+         * FileErrorOut
+         * @description A file that couldn't be scanned, and why.
+         */
+        FileErrorOut: {
+            /** Id */
+            id: number;
+            /**
+             * Folder
+             * @description The music folder's name.
+             */
+            folder: string | null;
+            /**
+             * Path
+             * @description The file, within its music folder.
+             */
+            path: string;
+            /** Error */
+            error: string;
+        };
+        /**
+         * FileErrorsIgnoreIn
+         * @description Files to stop counting as not scanned, until they change: these, or every one.
+         */
+        FileErrorsIgnoreIn: {
+            /**
+             * Ids
+             * @description None: all.
+             */
+            ids?: number[] | null;
+        };
+        /** FileErrorsOut */
+        FileErrorsOut: {
+            /**
+             * Count
+             * @description Every one not ignored (`files` holds the first 200).
+             */
+            count: number;
+            /** Files */
+            files: components["schemas"]["FileErrorOut"][];
+        };
         /** FileScanOut */
         FileScanOut: {
             /** Id */
@@ -13486,7 +13569,7 @@ export interface components {
             matched: number;
             /**
              * Errors
-             * @description Files whose tags couldn't be read.
+             * @description Files whose tags couldn't be read (not those ignored).
              */
             errors: number;
             active: components["schemas"]["FileScanOut"] | null;
@@ -30937,6 +31020,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FilesSummaryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_errors_api_libraries__library_id__files_errors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileErrorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ignore_file_errors_api_libraries__library_id__files_errors_ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileErrorsIgnoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

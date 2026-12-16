@@ -829,6 +829,8 @@ async def _scan(
                 "embedded_lyrics": info["embedded_lyrics"],
                 "reader": reader,
                 "error": info["error"],
+                # (Read again because it changed: an error ignored before counts again.)
+                "error_ignored": False,
                 "item_key": tracks.get(place.track_path(f.path)),
             }
             for f, info in zip(batch, read, strict=True)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage, type Schemas } from '../api/client'
-import { useFilesSummary } from '../api/files'
+import { useFileErrors, useFilesSummary, useIgnoreFileErrors } from '../api/files'
 import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useSetOwnSettings, useSetPicturePick } from '../api/hooks'
 import { useConfirm } from '../components/Confirm'
 import { Dialog } from '../components/Dialog'
@@ -16,6 +16,9 @@ import { formatCount, formatRelative } from '../format'
 import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './LibrariesPage'
 
 type Folder = Schemas['MusicFolderOut']
+
+/** Once imported, Plex's pictures are kept here: Humpback's (the import names them Plex's). */
+const KEPT_PICTURES = ARTIST_PICTURES.map((o) => (o.value === 'plex' ? { ...o, label: 'Humpback’s' } : o))
 
 const Icon = ({ d }: { d: string }) => (
   <svg
@@ -160,6 +163,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const now = library.data
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   const summary = useFilesSummary(libraryId, { reading: busy }).data
+  const [unscanned, setUnscanned] = useState(false)
   const read = useReadOwnLibrary()
   const change = useMusicFolder()
   const [path, setPath] = useState('')
@@ -343,10 +347,18 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                       'Not scanned yet.'
                     )}
                     {summary && summary.errors > 0 && (
-                      <span className="text-danger">
+                      <>
                         {' '}
-                        {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be scanned.
-                      </span>
+                        <Tooltip content="See which, and why">
+                          <button
+                            type="button"
+                            onClick={() => setUnscanned(true)}
+                            className="text-danger underline-offset-2 hover:underline"
+                          >
+                            {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be scanned.
+                          </button>
+                        </Tooltip>
+                      </>
                     )}
                   </span>
                   <Button variant="primary" busy={read.isPending} onClick={() => read.mutate(null)}>
@@ -400,8 +412,77 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
           onClose={() => setOpen(null)}
         />
       )}
+      {unscanned && libraryId !== undefined && <UnscannedDialog libraryId={libraryId} onClose={() => setUnscanned(false)} />}
       {confirm}
     </Card>
+  )
+}
+
+/** The files a scan couldn't read, and why: each can be ignored (not counted any more) until
+ * it changes. */
+function UnscannedDialog({ libraryId, onClose }: { libraryId: number; onClose: () => void }) {
+  const found = useFileErrors(libraryId, true)
+  const ignore = useIgnoreFileErrors(libraryId)
+  const files = found.data?.files ?? []
+  const count = found.data?.count ?? 0
+  const empty = found.isSuccess && count === 0
+  // (The last one ignored: nothing left to show.)
+  const drop = (ids: number[] | null) => ignore.mutate(ids, { onSuccess: () => (ids === null || count <= ids.length) && onClose() })
+  return (
+    <Dialog
+      title="Files that couldn’t be scanned"
+      subtitle="Humpback couldn’t read these files’ tags, so they’re not in the library. Fix or replace a file and the next scan reads it again. An ignored file isn’t counted until it changes."
+      onClose={onClose}
+      actions={
+        count > 1 && (
+          <Button size="sm" busy={ignore.isPending && ignore.variables === null} disabled={ignore.isPending} onClick={() => drop(null)}>
+            Ignore all
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-3 text-sm">
+        {ignore.isError && <Notice tone="error">{errorMessage(ignore.error)}</Notice>}
+        {found.isPending ? (
+          <Spinner />
+        ) : found.isError ? (
+          <Notice tone="error">{errorMessage(found.error)}</Notice>
+        ) : empty ? (
+          <p className="text-muted">None any more.</p>
+        ) : (
+          <>
+            {count > files.length && (
+              <p className="text-muted">
+                The first {formatCount(files.length)} of {formatCount(count)}.
+              </p>
+            )}
+            <ul className="divide-y divide-border">
+              {files.map((f) => (
+                <li key={f.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block break-all font-mono text-xs">{f.path}</span>
+                    <span className="block text-xs text-muted">
+                      {f.folder && `${f.folder} · `}
+                      {f.error}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Ignore ${f.path}`}
+                    busy={ignore.isPending && ignore.variables?.[0] === f.id}
+                    disabled={ignore.isPending}
+                    onClick={() => drop([f.id])}
+                  >
+                    Ignore
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </Dialog>
   )
 }
 
@@ -455,14 +536,14 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-artist-pictures">
             <span className="block font-medium">
-              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and a picture imported from Plex.">
+              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and one kept in Humpback, such as one imported from Plex.">
                 Artists’ pictures
               </Help>
             </span>
           </span>
           <Select
             value={now.artist_pictures ?? 'folder'}
-            options={ARTIST_PICTURES}
+            options={KEPT_PICTURES}
             onChange={(artist_pictures) => set.mutate({ artist_pictures })}
             labelledBy="own-artist-pictures"
             size="sm"

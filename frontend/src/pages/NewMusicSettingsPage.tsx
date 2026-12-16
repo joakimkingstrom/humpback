@@ -1,8 +1,7 @@
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useNewMusic, useSetNewMusic, type NewMusic, type NewMusicChoice } from '../api/newMusic'
+import { useNewMusic, useSetNewMusic, type NewMusicChoice } from '../api/newMusic'
 import { Card, Help, Notice, Spinner } from '../components/ui'
-import { formatRelative } from '../format'
 
 type Write = NonNullable<NewMusicChoice['lyrics_write']>
 const NO_WRITE: Write = { sidecar: false, lyricsfile: false, embedded: false, overwrite: false }
@@ -75,7 +74,6 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
           )}
         </fieldset>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        <Since now={now} />
       </div>
     </Card>
   )
@@ -105,9 +103,4 @@ function Choice({
       </span>
     </label>
   )
-}
-
-function Since({ now }: { now: NewMusic }) {
-  if (!now.since) return null
-  return <p className="text-xs text-muted">Counting music added since {formatRelative(now.since)}.</p>
 }

@@ -27,9 +27,29 @@ class FilesSummaryOut(BaseModel):
     tag_editing: bool = Field(default=False, description="Tags may be edited (owner's choice).")
     files: int
     matched: int = Field(description="Files that are a Plex track.")
-    errors: int = Field(description="Files whose tags couldn't be read.")
+    errors: int = Field(description="Files whose tags couldn't be read (not those ignored).")
     active: FileScanOut | None
     last: FileScanOut | None
+
+
+class FileErrorOut(BaseModel):
+    """A file that couldn't be scanned, and why."""
+
+    id: int
+    folder: str | None = Field(description="The music folder's name.")
+    path: str = Field(description="The file, within its music folder.")
+    error: str
+
+
+class FileErrorsOut(BaseModel):
+    count: int = Field(description="Every one not ignored (`files` holds the first 200).")
+    files: list[FileErrorOut]
+
+
+class FileErrorsIgnoreIn(BaseModel):
+    """Files to stop counting as not scanned, until they change: these, or every one."""
+
+    ids: list[int] | None = Field(default=None, max_length=1000, description="None: all.")
 
 
 class TrackFileOut(BaseModel):

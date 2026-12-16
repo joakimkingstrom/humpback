@@ -294,7 +294,7 @@ async def _reread(media: MediaFile, path: Path) -> None:
         info = await asyncio.to_thread(read_file, path)
         st = await asyncio.to_thread(path.stat)
     except (TagReadError, OSError) as exc:
-        media.error = str(exc)
+        media.error, media.error_ignored = str(exc), False
         return
     media.tags = info["tags"]
     media.all_tags = info["all_tags"]

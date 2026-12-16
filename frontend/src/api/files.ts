@@ -31,6 +31,26 @@ export function useFilesSummary(libraryId: number | undefined, { reading = false
   })
 }
 
+/** The files that couldn't be scanned, and why (not those ignored). */
+export function useFileErrors(libraryId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...filesKeys.summary(libraryId), 'errors'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/files/errors', { params: { path: { library_id: libraryId } } })),
+    enabled,
+  })
+}
+
+/** Stop counting files as not scanned until they change: these, or (null) every one. */
+export function useIgnoreFileErrors(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[] | null) =>
+      unwrap(api.POST('/api/libraries/{library_id}/files/errors/ignore', { params: { path: { library_id: libraryId } }, body: { ids } })),
+    // (The list is under the summary's key: both are asked again.)
+    onSuccess: () => qc.invalidateQueries({ queryKey: filesKeys.summary(libraryId) }),
+  })
+}
+
 export function useStartScan(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({

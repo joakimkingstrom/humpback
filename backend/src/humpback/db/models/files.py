@@ -109,6 +109,9 @@ class MediaFile(Base):
     # The Plex track this file is (matched by its path), if any.
     item_key: Mapped[int | None] = mapped_column(BigInteger)
     error: Mapped[str | None] = mapped_column(Text)
+    # Its error was looked at and ignored (Folders → the files that couldn't be scanned): not
+    # counted any more, until the file changes and is read again.
+    error_ignored: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Lyrics in its tags, and the best it has anywhere (a .lrc, .txt or .lyricsfile.yaml next
     # to it too): word | synced | plain | instrumental, None: none (see tags/lyrics_kinds.py).
     embedded_lyrics: Mapped[str | None] = mapped_column(String(12))
