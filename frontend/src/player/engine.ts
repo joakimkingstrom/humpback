@@ -177,7 +177,7 @@ let source: QueueSource | null = saved.source ?? null
 // turn of a dial can replace).
 let radioPlayed: number[] = saved.radio?.played ?? []
 let radioIds: number[] = saved.radio?.ids ?? []
-const AHEAD = 4 // songs a station keeps ahead
+const AHEAD = 10 // songs a station keeps ahead (the queue shows twelve)
 const listeners = new Set<() => void>()
 
 function set(next: Partial<PlayerState>) {
