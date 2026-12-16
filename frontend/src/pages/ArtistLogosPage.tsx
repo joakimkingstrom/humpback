@@ -291,8 +291,9 @@ function Choices({
   asked: string | null
   picked: HeaderChoice | undefined
   onPick: (choice: HeaderChoice) => void
-  /** fanart.tv's, laid out in the editor's three columns with the logo's adjustments in the
-   * third: the first two beside them, under the tabs, and three to a row after that. */
+  /** fanart.tv's or the web's, laid out in the editor's three columns with the logo's
+   * adjustments in the third: the first two beside them, under the tabs, and three to a row
+   * after that. */
   beside?: boolean
 }) {
   const found = useHeaderChoices(libraryId, artist, kind)
@@ -316,6 +317,7 @@ function Choices({
         asked={asked}
         picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
         onChoose={onPick}
+        beside={beside}
       />
     )
   if (source !== 'fanart') return null
@@ -618,6 +620,7 @@ function Found({
   asked,
   picked,
   onChoose,
+  beside = false,
 }: {
   libraryId: number
   artist: number
@@ -625,25 +628,33 @@ function Found({
   asked: string
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
+  /** Laid out in the editor's three columns, as fanart.tv's are (Choices). */
+  beside?: boolean
 }) {
   const found = useHeaderSearch(libraryId, artist, kind, asked, true)
   const what = kind === 'logo' ? 'logos' : 'pictures'
+  // (Beside the adjustments, what isn't a picture keeps to the two columns under the tabs.)
+  const left = beside ? 'col-span-2' : ''
   return (
-    <div className="text-sm">
+    <div className={beside ? 'contents text-sm' : 'text-sm'}>
       {found.isPending ? (
         kind === 'logo' ? (
-          <p className="flex items-center gap-2 text-muted">
+          <p className={`flex items-center gap-2 text-muted ${left}`}>
             <Spinner /> Checking which have a see-through background…
           </p>
         ) : (
-          <Spinner />
+          <div className={left}>
+            <Spinner />
+          </div>
         )
       ) : found.isError ? (
-        <Notice tone="error">{errorMessage(found.error)}</Notice>
+        <div className={left}>
+          <Notice tone="error">{errorMessage(found.error)}</Notice>
+        </div>
       ) : found.data.candidates.length === 0 ? (
-        <p className="text-muted">{found.data.note ?? `No ${what} found.`}</p>
+        <p className={`text-muted ${left}`}>{found.data.note ?? `No ${what} found.`}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <ul role="list" className={beside ? 'contents' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
           {found.data.candidates.map((one, at) => {
             const size = one.width && one.height ? `${formatCount(one.width)} × ${formatCount(one.height)}` : null
             return (
@@ -785,8 +796,9 @@ export function ArtistHeaderChooser({
   const these = (kind === 'logo' ? logos : background).data
   // (The adjustments show only with a logo from fanart.tv, the web, or an upload.)
   const adjusting = kind === 'logo' && (source === 'fanart' || source === 'search' || source === 'upload') && Boolean(logoSrc)
-  // fanart.tv's logos fill the room under the tabs, beside the adjustments, and go on below.
-  const beside = adjusting && source === 'fanart'
+  // fanart.tv's logos, or the web's, fill the room under the tabs, beside the adjustments, and
+  // go on below. (fanart.tv's have a heading first: the adjustments go down one row more.)
+  const beside = adjusting && (source === 'fanart' || source === 'search')
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
@@ -855,7 +867,7 @@ export function ArtistHeaderChooser({
           </div>
           {adjusting && (
             <div
-              className={`rounded-xl border border-border p-3 ${beside ? 'col-span-2 sm:col-span-1 sm:col-start-3 sm:row-span-3 sm:row-start-1' : ''}`}
+              className={`rounded-xl border border-border p-3 ${beside ? `col-span-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 ${source === 'fanart' ? 'sm:row-span-3' : 'sm:row-span-2'}` : ''}`}
             >
               <LogoAdjustments
                 value={adjustNow}

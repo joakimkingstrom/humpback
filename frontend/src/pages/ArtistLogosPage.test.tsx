@@ -418,7 +418,7 @@ it('has which picture on the left of the row above the header, and its size on t
   expect(row.compareDocumentPosition(screen.getByTestId('header-preview')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-it('puts fanart.tv’s logos under the tabs, beside the adjustments, and on below them', async () => {
+it('puts fanart.tv’s logos and the web’s under the tabs, beside the adjustments, and on below them', async () => {
   serve()
   const adjust = (await screen.findByRole('checkbox', { name: 'All white' })).closest('.rounded-xl')!
   const tabs = screen.getByRole('tab', { name: 'fanart.tv' })
@@ -430,6 +430,15 @@ it('puts fanart.tv’s logos under the tabs, beside the adjustments, and on belo
   expect(adjust.className).toContain('sm:row-span-3')
   expect(tabs.closest('.grid')).toBe(grid)
   expect(first.closest('.grid')).toBe(grid)
+
+  // The web's the same, under the search box (no heading: the adjustments are a row shorter).
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }))
+  const found = await screen.findByRole('button', { name: 'Found logo 1, from logos.example.org' })
+  expect(found.closest('.grid')).toBe(grid)
+  expect(screen.getByRole('searchbox', { name: 'Search the web for logos' }).closest('.grid')).toBe(grid)
+  expect(adjust.className).toContain('sm:row-span-2')
+  fireEvent.click(screen.getByRole('tab', { name: 'fanart.tv' }))
 
   // A header picture has no adjustments: its pictures go under everything, as before.
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
