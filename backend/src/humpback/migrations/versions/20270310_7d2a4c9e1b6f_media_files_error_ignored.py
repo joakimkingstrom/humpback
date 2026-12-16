@@ -2,7 +2,7 @@
 (Folders), isn't counted until it changes and is read again.
 
 Revision ID: 7d2a4c9e1b6f
-Revises: 0880ed5aafb0
+Revises: 3c8e1f5a9d2b
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "7d2a4c9e1b6f"
-down_revision = "0880ed5aafb0"
+down_revision = "3c8e1f5a9d2b"
 branch_labels = None
 depends_on = None
 
