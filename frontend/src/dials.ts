@@ -32,6 +32,12 @@ export function useDials(libraryId: number | undefined, value: Partial<DialValue
   }
 }
 
+/** The dials the owner has left off the DJ button (a playing station's dials): fixed ones by
+ * name, the server's own by slug. One that's turned still shows, so it can be turned back. */
+export function useTunerHidden(libraryId: number | undefined): string[] {
+  return useSonicStatus(libraryId).data?.tuner_hidden ?? []
+}
+
 export type OwnDialInfo = { slug: string; label: string; positions: string[] }
 
 /** The ready-made dials (every library has them), in words of their own. */

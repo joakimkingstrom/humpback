@@ -92,12 +92,15 @@ let settings: typeof base = base
 let feeds: Record<string, unknown>[] = []
 let calendarMade: string | null = null
 let hidden = new Set<number>()
+/** Nothing found in the past week: the New filter lists no gigs. */
+let nothingNew = false
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
   settings = base
   feeds = []
   hidden = new Set()
+  nothingNew = false
   festival.got_ticket = false
   fetchMock = vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>(async (input) => {
     const request = typeof input === 'string' ? null : input
@@ -168,14 +171,17 @@ beforeEach(() => {
         const shown = (s: { ids: number[] }) => !s.ids.some((id) => hidden.has(id))
         const shows = [concert, festival].filter((s) => shown(s) && (!artist || s.artists.some((a) => a.name === artist)))
         const venue = url.searchParams.get('venue')
-        if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new))
+        if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new && !nothingNew))
+        // As the server does: the filters' lists count only the gigs the filters let through.
         return json({
           shows: shows.filter((s) => !venue || s.venue === venue),
-          artists: [
-            { name: 'Radiohead', shows: 1 },
-            { name: 'Portishead', shows: 1 },
-          ],
-          venues: [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }],
+          artists: shows.length
+            ? [
+                { name: 'Radiohead', shows: 1 },
+                { name: 'Portishead', shows: 1 },
+              ]
+            : [],
+          venues: shows.length ? [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }] : [],
           hidden: [concert, festival].filter((s) => !shown(s)).map((s) => ({ ...s, hidden: true })),
         })
       }
@@ -394,6 +400,17 @@ describe('LivePage', () => {
     await vi.waitFor(() => expect(requestsTo('/api/live/shows').at(-1)!.url).toContain('new=true'))
     await vi.waitFor(() => expect(screen.queryByText('Way Out West 2027')).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
+  })
+
+  it('keeps the filters when nothing is new, to go back to every gig', async () => {
+    settings = placed
+    nothingNew = true
+    renderPage()
+    await screen.findByRole('link', { name: 'Radiohead' })
+    fireEvent.click(screen.getByRole('button', { name: 'New' }))
+    expect(await screen.findByText(/Nothing new this past week/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Any time' }))
+    expect(await screen.findByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
   })
 
   it('opens on the new shows from the bell’s link', async () => {

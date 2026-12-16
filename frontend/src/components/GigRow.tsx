@@ -160,7 +160,6 @@ export function GigRow({
           {show.distance_km != null && <span>{Math.round(show.distance_km)} km away</span>}
           {show.own && <span>Added by you</span>}
           {show.sources.includes('network') && <span>Shared by another server</span>}
-          {shared && <span className="text-accent">Shared with other servers</span>}
           {price && <span className="font-medium text-text">{price}</span>}
           {extra.map((t) => (
             <a key={t.url} href={t.url} target="_blank" rel="nofollow noopener noreferrer" className="underline hover:text-accent">
@@ -198,7 +197,9 @@ export function GigRow({
           </Tooltip>
         )}
         {show.can_share && !show.hidden && (
-          <Tooltip content={shared ? 'Shared with other servers: stop sharing' : 'Share this gig with other servers'}>
+          <Tooltip
+            content={shared ? 'Shared with other servers. Click to stop sharing.' : 'Not shared with other servers. Click to share.'}
+          >
             <button
               type="button"
               aria-pressed={shared}

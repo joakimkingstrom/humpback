@@ -16,6 +16,22 @@ export function useSonicStatus(libraryId: number | undefined) {
   })
 }
 
+/** Whether a dial shows on the DJ button (a playing station's dials), for everyone here
+ * (owner). */
+export function useShowOnTuner(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ dial, shown }: { dial: string; shown: boolean }) =>
+      unwrap(
+        api.PUT('/api/libraries/{library_id}/sonic/tuner/{dial}', { params: { path: { library_id: libraryId, dial } }, body: { shown } }),
+      ),
+    onSuccess: (hidden) =>
+      qc.setQueryData(['sonic', libraryId, 'status'], (old: Schemas['SonicStatusOut'] | undefined) =>
+        old ? { ...old, tuner_hidden: hidden } : old,
+      ),
+  })
+}
+
 export type SonicDial = string
 export type OwnDial = Schemas['SonicOwnDialOut']
 export type AnalyserSettings = Schemas['SonicAnalyserOut']

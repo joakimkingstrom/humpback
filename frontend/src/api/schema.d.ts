@@ -7413,6 +7413,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/sonic/tuner/{dial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show On Tuner
+         * @description Whether a dial shows on the DJ button, with a playing station's other dials (the
+         *     owner's choice, for everyone). A dial left out still shows there while it's turned, so it
+         *     can be turned back. Answers the dials left out.
+         */
+        put: operations["show_on_tuner_api_libraries__library_id__sonic_tuner__dial__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/sonic/dials/{slug}": {
         parameters: {
             query?: never;
@@ -22519,6 +22541,19 @@ export interface components {
              * @default []
              */
             own_dials: components["schemas"]["SonicOwnDialNameOut"][];
+            /**
+             * Tuner Hidden
+             * @default []
+             */
+            tuner_hidden: string[];
+        };
+        /**
+         * SonicTunerIn
+         * @description Whether a dial shows on the DJ button, with a playing station's other dials.
+         */
+        SonicTunerIn: {
+            /** Shown */
+            shown: boolean;
         };
         /**
          * Sound
@@ -37508,6 +37543,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SonicOwnDialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_on_tuner_api_libraries__library_id__sonic_tuner__dial__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                dial: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicTunerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Validation Error */

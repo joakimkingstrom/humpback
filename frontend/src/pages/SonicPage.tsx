@@ -21,6 +21,7 @@ import {
   useChooseAnalyser,
   useChooseSonicModel,
   useSonicModels,
+  useShowOnTuner,
   useSonicStatus,
   useStartOver,
   type HearRound,
@@ -38,7 +39,7 @@ import { fieldClass, iconButton } from '../components/looks'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Segmented } from '../components/Segmented'
-import { Switch } from '../components/Switch'
+import { Switch, SwitchRow } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
@@ -267,6 +268,9 @@ const DIALS: Record<'heavy' | 'energy', DialWords> = {
   },
 }
 /** The ready-made dials' rounds, in words (the rest of what they are comes from the server). */
+/** The ready-made dials' names, as the DJ button shows them. */
+const PRESET_NAMES: Record<string, string> = { bright: 'Brightness', electronic: 'Electronic', happy: 'Mood' }
+
 const PRESET_WORDS: Record<string, DialWords> = {
   bright: {
     question: 'Which is brighter?',
@@ -441,9 +445,18 @@ export function SonicPart({ part }: { part: SonicPartName }) {
     return (
       <div className="space-y-4">
         {(['heavy', 'energy'] as const).map((d) => (
-          <Heavier key={d} libraryId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
+          <Heavier
+            key={d}
+            libraryId={active.id}
+            dial={d}
+            words={DIALS[d]}
+            title={DIALS[d].question}
+            collapsible={`sonic-train-${d}`}
+            extra={<OnTuner libraryId={active.id} dial={d} name={d === 'heavy' ? 'Heaviness' : 'Energy'} />}
+          />
         ))}
         <Presets libraryId={active.id} />
+        <Untrained libraryId={active.id} />
       </div>
     )
   if (part === 'dials')
@@ -510,7 +523,8 @@ function Heavier({
   dial: SonicDial
   words: DialWords
   title: string
-  /** More for the card's corner (taking one of the server's own dials away). */
+  /** More for the card's corner, there open or closed (whether it's on the DJ button, taking
+   * one of the server's own dials away). */
   extra?: ReactNode
   /** Closed until opened (Dial presets' cards), remembered under this name. */
   collapsible?: string
@@ -562,6 +576,7 @@ function Heavier({
           </span>
         ) : undefined
       }
+      summary={extra}
     >
       <p className="mb-3 text-sm text-muted">
         {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
@@ -751,10 +766,77 @@ function Presets({ libraryId }: { libraryId: number }) {
               words={words}
               title={words.question}
               collapsible={`sonic-train-${d.slug}`}
+              extra={<OnTuner libraryId={libraryId} dial={d.slug} name={PRESET_NAMES[d.slug] ?? `${d.low} to ${d.high}`} />}
             />
           )
         })}
     </>
+  )
+}
+
+/** Whether a dial shows on the DJ button, with a playing station's other dials (for
+ * everyone here). Left off, it still shows there while turned. */
+function OnTuner({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  const hidden = useSonicStatus(libraryId).data?.tuner_hidden ?? []
+  const show = useShowOnTuner(libraryId)
+  const on = !hidden.includes(dial)
+  return (
+    <Tooltip
+      content={
+        show.isError
+          ? errorMessage(show.error)
+          : on
+            ? 'On the DJ button while a station plays. Click to leave it off.'
+            : 'Not on the DJ button. Click to show it there.'
+      }
+    >
+      <span className="flex items-center gap-1.5 text-muted">
+        <TunerIcon />
+        <Switch on={on} disabled={show.isPending} label={`${name} on the DJ button`} onChange={(shown) => show.mutate({ dial, shown })} />
+      </span>
+    </Tooltip>
+  )
+}
+
+/** The DJ button's dial, small. */
+function TunerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v3" />
+    </svg>
+  )
+}
+
+/** The two dials with nothing to teach (they go by scrobbles and ratings): only whether
+ * they're on the DJ button. */
+function Untrained({ libraryId }: { libraryId: number }) {
+  const hidden = useSonicStatus(libraryId).data?.tuner_hidden ?? []
+  const show = useShowOnTuner(libraryId)
+  return (
+    <Card
+      title="Popularity and Your rating"
+      help="These two go by scrobbles and ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a station plays, unless the station has it turned."
+    >
+      <div className="space-y-3">
+        {(
+          [
+            ['popularity', 'Popularity on the DJ button'],
+            ['rating', 'Your rating on the DJ button'],
+          ] as const
+        ).map(([dial, label]) => (
+          <SwitchRow
+            key={dial}
+            label={label}
+            on={!hidden.includes(dial)}
+            disabled={show.isPending}
+            onChange={(shown) => show.mutate({ dial, shown })}
+          />
+        ))}
+        {show.isError && <Notice tone="error">{errorMessage(show.error)}</Notice>}
+      </div>
+    </Card>
   )
 }
 
@@ -861,36 +943,39 @@ function OwnDials({ libraryId }: { libraryId: number }) {
           words={ownWords(dial)}
           title={`${dial.low} to ${dial.high}`}
           extra={
-            <Tooltip content="Remove this dial">
-              <button
-                type="button"
-                aria-label={`Remove the ${dial.low} to ${dial.high} dial`}
-                disabled={drop.isPending}
-                className={iconButton}
-                onClick={() =>
-                  ask({
-                    title: 'Remove this dial?',
-                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is removed, with every answer given for it and every track’s place on it.`,
-                    yes: 'Remove',
-                    danger: true,
-                    then: () => drop.mutate(dial.slug),
-                  })
-                }
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
+            <>
+              <OnTuner libraryId={libraryId} dial={dial.slug} name={`${dial.low} to ${dial.high}`} />
+              <Tooltip content="Remove this dial">
+                <button
+                  type="button"
+                  aria-label={`Remove the ${dial.low} to ${dial.high} dial`}
+                  disabled={drop.isPending}
+                  className={iconButton}
+                  onClick={() =>
+                    ask({
+                      title: 'Remove this dial?',
+                      body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is removed, with every answer given for it and every track’s place on it.`,
+                      yes: 'Remove',
+                      danger: true,
+                      then: () => drop.mutate(dial.slug),
+                    })
+                  }
                 >
-                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                </svg>
-              </button>
-            </Tooltip>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </>
           }
         />
       ))}

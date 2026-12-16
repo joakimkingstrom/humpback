@@ -170,6 +170,8 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await friend.delete(f"{url}/heavier", headers=CSRF)).status_code == 403
     assert (await friend.get(f"{url}/dials")).status_code == 403
     assert (await post(friend, f"{url}/dials", json={"low": "a", "high": "b"})).status_code == 403
+    shown = {"shown": False}
+    assert (await friend.put(f"{url}/tuner/energy", json=shown, headers=CSRF)).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -531,3 +533,28 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
             await db.scalar(text("SELECT count(*) FROM track_analyses WHERE own ? :s"), {"s": slug})
             == 0
         )
+
+
+async def test_dials_left_off_the_dj_button(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The owner chooses which dials show on the DJ button, for everyone: any of the four
+    every library has, and the server's own; a removed dial is no longer left out."""
+    owner, sid = await owner_with_own_library(app)
+    await _analysed(plex, tmp_path, {})
+    url = f"/api/libraries/{sid}/sonic"
+
+    async def show(dial: str, shown: bool) -> httpx.Response:
+        return await owner.put(f"{url}/tuner/{dial}", json={"shown": shown}, headers=CSRF)
+
+    assert (await owner.get(url)).json()["tuner_hidden"] == []
+    assert (await show("popularity", False)).json() == ["popularity"]
+    assert (await show("bright", False)).json() == ["popularity", "bright"]
+    assert (await show("bright", False)).json() == ["popularity", "bright"]  # (once)
+    assert (await show("popularity", True)).json() == ["bright"]
+    assert (await show("nope", False)).status_code == 404
+    assert (await show("x" * 17, False)).status_code == 422
+    made = (await post(owner, f"{url}/dials", json={"low": "Dry", "high": "Wet"})).json()
+    assert (await show(made["slug"], False)).json() == ["bright", made["slug"]]
+    # Everyone's status says so: the DJ button is theirs too.
+    assert (await owner.get(url)).json()["tuner_hidden"] == ["bright", made["slug"]]
+    assert (await owner.delete(f"{url}/dials/{made['slug']}", headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json()["tuner_hidden"] == ["bright"]

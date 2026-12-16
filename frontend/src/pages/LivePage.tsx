@@ -418,7 +418,8 @@ function Shows({ settings }: { settings: LiveSettings }) {
   const venues = shows.data.venues
   return (
     <div className="min-w-0 space-y-4">
-      {(artists.length > 0 || artist || venue) && (
+      {/* Kept while any filter is on, even one nothing matches, so it can be turned off again. */}
+      {(artists.length > 0 || artist || venue || range !== 'all') && (
         <div className="flex flex-wrap items-center gap-2">
           <span id={artistId} className="sr-only">
             Artist

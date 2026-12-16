@@ -394,6 +394,15 @@ class SonicStatusOut(BaseModel):
     # ...and the server's own dials the tracks have their places on (for the playlist
     # builder's dials: `own_dials` in a playlist's definition).
     own_dials: list[SonicOwnDialNameOut] = []
+    # The dials the owner left out of the DJ button's: "energy", "heavy", "popularity",
+    # "rating", or one of the server's own by its slug.
+    tuner_hidden: list[str] = []
+
+
+class SonicTunerIn(BaseModel):
+    """Whether a dial shows on the DJ button, with a playing station's other dials."""
+
+    shown: bool
 
 
 class TrackStyleOut(BaseModel):
