@@ -428,16 +428,25 @@ function HeaderPreview({
   const scaled = (px: number) => `${((px / page) * 100).toFixed(3)}cqw`
   return (
     <div className="space-y-3">
-      <Segmented
-        label="Header size"
-        value={size}
-        options={[
-          ['standard', 'Standard'],
-          ['large', '1½ times'],
-          ['whole', 'Whole'],
-        ]}
-        onChange={setSize}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <Segmented
+          label="Header size"
+          value={size}
+          options={[
+            ['standard', 'Standard'],
+            ['large', '1½ times'],
+            ['whole', 'Whole'],
+          ]}
+          onChange={setSize}
+        />
+        {seen && (movable || most > 1) && (view.spot !== null || view.zoom > 1) && (
+          <Tooltip content="Back to the whole width, as the picture is by itself">
+            <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
+              Reset
+            </Button>
+          </Tooltip>
+        )}
+      </div>
       <div className="flex items-stretch gap-3">
         {seen && most > 1 && (
           <Tooltip content={view.zoom <= 1 ? 'Zoom: the whole width' : `Zoom: ${Math.min(view.zoom, most).toFixed(2)}×`}>
@@ -532,16 +541,9 @@ function HeaderPreview({
         </div>
       </div>
       {seen && (movable || most > 1) && (
-        <div className="space-y-2 text-sm">
-          <p className="text-xs text-muted">
-            Drag the picture to choose which part shows. Taller header sizes grow from that part, equally up and down.
-          </p>
-          {(view.spot !== null || view.zoom > 1) && (
-            <Button size="sm" onClick={() => onView({ spot: null, zoom: 1, across: 0.5 })}>
-              Original
-            </Button>
-          )}
-        </div>
+        <p className="text-xs text-muted">
+          Drag the picture to choose which part shows. Taller header sizes grow from that part, equally up and down.
+        </p>
       )}
     </div>
   )

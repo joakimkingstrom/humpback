@@ -280,7 +280,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   Object.defineProperty(kept, 'naturalHeight', { value: 3000 })
   fireEvent.load(kept)
   expect(screen.getByLabelText('Zoom')).toHaveAttribute('aria-valuetext', '2.00×')
-  fireEvent.click(await screen.findByRole('button', { name: 'Original' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(changes(calls).at(-1)?.body).toEqual({ spot: null, zoom: 1, across: 0.5 }))
 })
