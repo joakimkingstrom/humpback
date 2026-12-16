@@ -18,7 +18,7 @@ import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
-import { soundBars, type SoundBar } from '../player/soundCurve'
+import { lineStops, soundBars, type SoundBar } from '../player/soundCurve'
 import { useSoundCurves } from '../api/sonic'
 import { SoundBars } from './SoundBars'
 import { useEqualiser } from '../player/equaliser'
@@ -156,6 +156,12 @@ function Frame({
   // (Not while the bar grows out of the mini player: the curve is drawn for the whole bar.)
   const curvable = Boolean(curve) && !isMini && !mini && !moving
   const curved = curvable && hot
+  // (With the sound curve's bars, the line takes their colours too, faded from one to the
+  // next: what's to come faint, as the bars are. Not in the mini player, whose line curls.)
+  const stops = useMemo(() => (bars.length ? lineStops(sound) : []), [bars.length, sound])
+  const colourLine = stops.length > 0 && !isMini && !mini && !moving
+  const lineColours = useId()
+  const gradient = useRef<SVGLinearGradientElement>(null)
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -178,6 +184,7 @@ function Frame({
     p.width = `${full - 78}px`
     p.transform = g.w < full ? `translateX(${(g.w - full).toFixed(1)}px)` : ''
     p.visibility = g.mini > 0.98 ? 'hidden' : ''
+    gradient.current?.setAttribute('x2', String(g.w)) // (the line runs from 0 to the bar's width)
     points.current = linePoints(g)
     track.current!.setAttribute('d', trackPath(points.current))
     track.current!.style.opacity = g.mini > 0 && g.mini < 1 ? '0' : '' // (only the played part curls)
@@ -215,6 +222,11 @@ function Frame({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mini])
+
+  // The line's colours run its length (from then on, paint keeps them to it).
+  useLayoutEffect(() => {
+    if (colourLine && shape.current) gradient.current?.setAttribute('x2', String(shape.current.w))
+  }, [colourLine])
 
   // The played part follows the song; the bar follows the window's width.
   useEffect(() => {
@@ -310,8 +322,32 @@ function Frame({
         height="1"
         aria-hidden
       >
-        <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {colourLine && (
+          <defs>
+            <linearGradient ref={gradient} id={lineColours} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={0} y2={0}>
+              {stops.map((x) => (
+                <stop key={x.offset} offset={x.offset} stopColor={x.colour} />
+              ))}
+            </linearGradient>
+          </defs>
+        )}
+        <path
+          ref={track}
+          className="np-track"
+          data-colours={colourLine || undefined}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={colourLine ? { stroke: `url(#${lineColours})`, strokeOpacity: 0.38 } : undefined}
+        />
+        <path
+          ref={played}
+          className="np-played"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={colourLine ? { stroke: `url(#${lineColours})` } : undefined}
+        />
       </svg>
       {curvable && curve && <BarCurve key={item.item_id} curve={curve} bars={bars} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
