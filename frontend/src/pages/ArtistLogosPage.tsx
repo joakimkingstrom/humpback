@@ -714,7 +714,8 @@ export function ArtistHeaderChooser({
   /** Where the lock goes (a dialog's header); without one, it's above the choices. */
   lockSlot?: HTMLElement | null
 }) {
-  const [kind, setKind] = useState<HeaderPicture>('logo')
+  // (The header picture first: it's most of the header.)
+  const [kind, setKind] = useState<HeaderPicture>('background')
   // What's picked and not saved yet (undefined: as it is).
   const [logo, setLogo] = useState<HeaderChoice | undefined>(undefined)
   const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
@@ -829,8 +830,8 @@ export function ArtistHeaderChooser({
                 label="Which picture"
                 value={kind}
                 options={[
-                  ['logo', 'Logo'],
                   ['background', 'Header picture'],
+                  ['logo', 'Logo'],
                 ]}
                 onChange={setKind}
               />

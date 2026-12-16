@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ArtistHeaderChooser } from './ArtistLogosPage'
 
@@ -134,16 +134,25 @@ afterEach(() => {
 const lock = (what = 'logo') => screen.getByRole('switch', { name: `Lock the ${what}` })
 const saved = () => waitFor(() => expect(screen.queryByText('Not saved yet.')).toBeNull())
 
+/** The editor opens on the header picture: over to the logo. */
+async function onLogo() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Logo' }))
+}
+
 const changes = (calls: { call: string; body: unknown }[]) =>
   calls.filter((c) => !c.call.startsWith('GET')).map(({ call, body }) => ({ call, body }))
 
 it('picks a logo, and nothing changes until it’s saved', async () => {
   const calls = serve()
-  // It opens on the logo, unlocked: picked by itself. The header picture: nothing on
-  // fanart.tv for it here, so an upload is offered, and there's nothing to lock.
-  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
-  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  // It opens on the header picture, left of the logo: nothing on fanart.tv for it here, so
+  // an upload is offered, and there's nothing to lock. The logo: unlocked, picked by itself.
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Header picture' })).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    within(screen.getByRole('group', { name: 'Which picture' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual(['Header picture', 'Logo'])
   fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   expect(lock('picture')).toBeDisabled()
@@ -287,6 +296,7 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
 
 it('picks another at random, under random popular', async () => {
   const calls = serve(true, true, 'random')
+  await onLogo()
   fireEvent.click(await screen.findByRole('button', { name: 'Choose another' }))
   await waitFor(() => expect(changes(calls)).toEqual([{ call: 'POST /api/libraries/1/library/artists/99/fanart/pick-again', body: '' }]))
 })
@@ -301,6 +311,7 @@ it('says when the web can’t be searched', async () => {
 
 it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the ones chosen before', async () => {
   serve()
+  await onLogo()
   const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
   // fanart.tv's first, and only theirs.
   expect(await screen.findByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
@@ -331,6 +342,7 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
 
 it('writes a text logo', async () => {
   const calls = serve()
+  await onLogo()
   await screen.findByRole('switch', { name: 'Lock the logo' })
   // (Custom is a tab of its own, and shows the artist's name at once.)
   expect(screen.queryByLabelText('Text')).toBeNull()
@@ -371,6 +383,7 @@ it('writes a text logo', async () => {
 
 it('searches the web for a logo, adjusts it, and saves both', async () => {
   const calls = serve()
+  await onLogo()
   fireEvent.click(await screen.findByRole('tab', { name: 'Search' }))
   const search = await screen.findByRole('searchbox', { name: 'Search the web for logos' })
   expect(search).toHaveValue('Portishead logo')
@@ -395,6 +408,7 @@ it('searches the web for a logo, adjusts it, and saves both', async () => {
 
 it('locks the logo it has by itself when only adjusting it', async () => {
   const calls = serve()
+  await onLogo()
   expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   fireEvent.click(screen.getByRole('checkbox', { name: 'All white' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -420,6 +434,7 @@ it('has which picture on the left of the row above the header, and its size on t
 
 it('puts fanart.tv’s logos and the web’s under the tabs, beside the adjustments, and on below them', async () => {
   serve()
+  await onLogo()
   const adjust = (await screen.findByRole('checkbox', { name: 'All white' })).closest('.rounded-xl')!
   const tabs = screen.getByRole('tab', { name: 'fanart.tv' })
   const first = await screen.findByRole('button', { name: 'Logo 11, 9 likes' })
