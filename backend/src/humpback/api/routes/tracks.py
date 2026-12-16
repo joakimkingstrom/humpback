@@ -240,9 +240,10 @@ async def list_tracks(
             album_kind.label("kind"),
             # A live album: one Plex calls live, or one called "… Live …" or after a date,
             # as bootlegs are.
-            or_(album_kind == "live", Album.title.op("~*")(r"(\mlive\M|^\d{4}-\d{2}-\d{2})")).label(
-                "live"
-            ),
+            or_(
+                album_kind == "live",
+                Album.title.op("~*", is_comparison=True)(r"(\mlive\M|^\d{4}-\d{2}-\d{2})"),
+            ).label("live"),
         )
         .where(Album.library_id == conn.library_id)
         .cte("al")

@@ -615,7 +615,9 @@ ROCK_SHARE = 4
 def _rock(library_id: int) -> Any:
     """The artists who play some kind of rock, by their genres: worked out once for the
     library, not track by track (which took a large library over a minute)."""
-    rock = func.count().filter(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
+    rock = func.count().filter(
+        Tag.name.op("~*", is_comparison=True)(ROCK), func.lower(Tag.name).not_in(NOT_ROCK)
+    )
     return (
         select(ItemTag.item_key)
         .join(Tag, Tag.id == ItemTag.tag_id)
