@@ -936,7 +936,7 @@ async def choose(
             raise NoChoice(f"fanart.tv has no such {WHAT[kind]} for this artist.")
         raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
     except (SourceError, FetchError) as exc:
-        raise NoChoice(f"The {WHAT[kind]} couldn't be fetched from fanart.tv.") from exc
+        raise NoChoice(f"The {WHAT[kind]} couldn't be downloaded from fanart.tv.") from exc
     await _keep(settings, mbid, kind, raw, picture_id)
     await record(db, settings, mbid, kind, user_id)
 

@@ -174,9 +174,9 @@ async def remove_from_library(
         await writable(_client(settings, http, conn)).delete_playlist(playlist.playlist_key)
     except LibraryError as exc:
         if exc.status != 404:
-            raise PlaylistError("The playlist couldn't be deleted; try again later.") from exc
+            raise PlaylistError("The playlist couldn't be removed. Try again later.") from exc
     except (PlaylistError, httpx.HTTPError) as exc:
-        raise PlaylistError("The playlist couldn't be deleted; try again later.") from exc
+        raise PlaylistError("The playlist couldn't be removed. Try again later.") from exc
 
 
 # --- M3U ------------------------------------------------------------------------------------

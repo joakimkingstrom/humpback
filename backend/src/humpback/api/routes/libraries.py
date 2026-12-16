@@ -67,7 +67,7 @@ def user_plex_token(user: User, cipher: TokenCipher) -> str:
         return cipher.decrypt(user.plex_token_enc, purpose="user.plex_token")
     except DecryptionError as exc:
         # APP_SECRET_KEY changed: stored tokens can't be read, the user must sign in again.
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again") from exc
 
 
 async def get_connection(db: DbDep, user: User, library_id: int) -> LibraryConnection:
@@ -142,7 +142,7 @@ async def available_servers(
     try:
         resources = await plex.get_servers(user_plex_token(user, cipher))
     except PlexAuthError as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again") from exc
     except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
 
@@ -193,7 +193,7 @@ async def connect_server(
     try:
         resources = await plex.get_servers(user_plex_token(user, cipher))
     except PlexAuthError as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again") from exc
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in again") from exc
     except (httpx.HTTPError, LibraryError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't reach plex.tv") from exc
     resource = next((r for r in resources if r.client_identifier == body.machine_identifier), None)
