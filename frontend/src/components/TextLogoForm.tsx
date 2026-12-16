@@ -187,11 +187,19 @@ export function TextLogoForm({ title, onChange }: { title: string; onChange: (te
           </div>
         </div>
       </div>
-      <div>
+      {/* (Beside the rest, the fonts fill the height the rest takes, and scroll past that.) */}
+      <div className="flex flex-col">
         <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
           Font
         </span>
-        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" sample={title} />
+        <div className="relative lg:min-h-44 lg:flex-1">
+          <FontPicker
+            value={font}
+            onChange={(f) => update({ font: f })}
+            height="max-h-44 content-start lg:absolute lg:inset-0 lg:max-h-none"
+            sample={title}
+          />
+        </div>
       </div>
     </div>
   )
