@@ -43,18 +43,21 @@ async def _resolve(host: str) -> list[str]:
 resolver: Resolver = _resolve
 
 
+# IPv6 addresses that carry an IPv4 one, reached through a translator (RFC 6052).
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
 def is_public(address: str) -> bool:
+    """Whether an address is on the public internet: not this machine, the home network, a
+    carrier's shared range (100.64.0.0/10, which Tailscale uses too), or any other range set
+    aside. An IPv6 address that carries an IPv4 one is judged by that."""
     ip = ipaddress.ip_address(address.split("%")[0])
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
-    return not (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif ip in _NAT64:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global and not ip.is_multicast
 
 
 async def check_url(url: str) -> str:
