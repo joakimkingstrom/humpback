@@ -25,7 +25,12 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.config import Settings
-from humpback.db.instance import get_fanart_api_key, get_instance_value, put_instance_value
+from humpback.db.instance import (
+    get_fanart_api_key,
+    get_instance_value,
+    get_services_off,
+    put_instance_value,
+)
 from humpback.db.models import (
     Album,
     Artist,
@@ -183,6 +188,8 @@ async def act(
     if choices.lyrics and albums:
         if not server.local_path_prefix:
             notes.append("No lyrics: the music folder isn't set up (Settings → Library).")
+        elif "lrclib" in await get_services_off(db):
+            notes.append("No lyrics: LRCLIB is turned off (Settings → Services → Music).")
         else:
             lyrics: dict[str, Any] = {"albums": sorted(a.item_key for a in albums), "mode": "new"}
             write = choices.lyrics_write
