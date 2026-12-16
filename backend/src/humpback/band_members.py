@@ -51,7 +51,7 @@ def folder(settings: Settings) -> Path:
 
 
 def photo_path(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}.img"
+    return musicbrainz.file_in(folder(settings), mbid, ".img")
 
 
 def due(row: BandMembers | None, now: dt.datetime) -> bool:

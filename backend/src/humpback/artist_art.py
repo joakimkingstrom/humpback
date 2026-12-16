@@ -112,31 +112,31 @@ def folder(settings: Settings) -> Path:
 
 
 def path(settings: Settings, mbid: str, kind: Kind) -> Path:
-    return folder(settings) / f"{mbid}-{kind}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.img")
 
 
 def _checked(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}.checked"
+    return musicbrainz.file_in(folder(settings), mbid, ".checked")
 
 
 def _chosen(settings: Settings, mbid: str, kind: Kind) -> Path:
-    return folder(settings) / f"{mbid}-{kind}.chosen"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.chosen")
 
 
 def _original(settings: Settings, mbid: str) -> Path:
     """A header picture taller than a header's may be, whole: the one shown is cut from it."""
-    return folder(settings) / f"{mbid}-background.orig"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.orig")
 
 
 def _focus(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}-background.focus"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.focus")
 
 
 def _taken(settings: Settings, mbid: str) -> Path:
     """The part shown of a header picture nobody here chose, as other servers' people showed
     it: the picture's id, how far down the picture as it's kept its middle is (0 to 1), and
     whether it was cut round it (1: zoomed into) or kept whole (0)."""
-    return folder(settings) / f"{mbid}-background.taken"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.taken")
 
 
 def _taken_spot(settings: Settings, mbid: str) -> tuple[str, float, bool] | None:
@@ -161,17 +161,17 @@ def _shown_id(settings: Settings, mbid: str, kind: Kind) -> str | None:
 
 
 def _preview(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
-    return folder(settings) / f"{mbid}-{kind}-{picture_id}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}-{picture_id}.img")
 
 
 def _list(settings: Settings, mbid: str, kind: Kind) -> Path:
     """fanart.tv's pictures of a kind for the artist, most popular first, from the monthly look."""
-    return folder(settings) / f"{mbid}-{kind}.list"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.list")
 
 
 def _pick(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
     """One of them as a header shows it: picked at random, kept once fetched."""
-    return folder(settings) / f"{mbid}-{kind}-{picture_id}.pick"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}-{picture_id}.pick")
 
 
 Counted = dict[str, tuple[int, dict[str, Any] | None]]
@@ -371,7 +371,7 @@ async def _look_up(
 def _picked(settings: Settings, mbid: str, kind: Kind) -> Path:
     """Which picture was picked at random for the artist, and how (`{"id", "pick"}`); when
     it was is the file's time."""
-    return folder(settings) / f"{mbid}-{kind}.picked"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.picked")
 
 
 def _still(
@@ -962,12 +962,12 @@ async def upload(
 
 def _plain(settings: Settings, mbid: str) -> Path:
     """The chosen logo before it was adjusted."""
-    return folder(settings) / f"{mbid}-logo.plain"
+    return musicbrainz.file_in(folder(settings), mbid, "-logo.plain")
 
 
 def _adjusted(settings: Settings, mbid: str) -> Path:
     """How the chosen logo was adjusted, and the logo it made (`{"adjust", "made"}`)."""
-    return folder(settings) / f"{mbid}-logo.adjusted"
+    return musicbrainz.file_in(folder(settings), mbid, "-logo.adjusted")
 
 
 def _sha(body: bytes) -> str:

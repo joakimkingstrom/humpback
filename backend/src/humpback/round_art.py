@@ -394,7 +394,7 @@ async def unlock(db: AsyncSession, artist: Artist) -> None:
 def _note(settings: Settings, mbid: str) -> Path:
     from humpback import artist_art
 
-    return artist_art.folder(settings) / f"{mbid}-{KIND}.pick"
+    return musicbrainz.file_in(artist_art.folder(settings), mbid, f"-{KIND}.pick")
 
 
 def _noted(settings: Settings, mbid: str) -> dict[str, Any] | None:
