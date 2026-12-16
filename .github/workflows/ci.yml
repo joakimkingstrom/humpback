@@ -28,7 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        # Docker Hub's official image, from Amazon's copy of it: Docker Hub refuses anonymous
+        # pulls from GitHub's shared runners once they've had their share.
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: humpback
           POSTGRES_PASSWORD: humpback
@@ -123,7 +125,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     services:
       postgres:
-        image: postgres:18-alpine
+        # Docker Hub's official image, from Amazon's copy of it: Docker Hub refuses anonymous
+        # pulls from GitHub's shared runners once they've had their share.
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: humpback
           POSTGRES_PASSWORD: humpback
