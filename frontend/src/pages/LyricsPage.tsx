@@ -15,7 +15,7 @@ function songs(n: number) {
 export function LyricsPage() {
   const { active, blocker } = useLibrary()
   if (blocker) return blocker
-  if (!active!.is_owner) return <Notice>Only the server’s owner can add lyrics to its music files.</Notice>
+  if (!active!.is_owner) return <Notice>Only the server’s owner can add lyrics to the music files.</Notice>
   return <Lyrics libraryId={active!.id} />
 }
 

@@ -39,7 +39,7 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
       help={
         on
           ? 'Added up on this server from what trusted servers, and the paired servers you request figures from, report about themselves. There’s no central count, so another server may show slightly different figures.'
-          : 'Added up on this server from its own counts and those of the paired servers you request figures from. Each server adds up its own, so a paired server may show slightly different figures.'
+          : 'Added up from this server’s counts and those of the paired servers you request figures from. Each server adds up its own, so a paired server may show slightly different figures.'
       }
       className={className}
     >

@@ -45,7 +45,7 @@ const SEES_US: Record<NonNullable<Schemas['OpenServerOut']['sees_us']>, string> 
   standing: 'gives this server standing',
   long_standing: 'has given this server standing for three months or more',
   doubted: 'doubts this server: an answer didn’t match recently',
-  stopped: 'has stopped this server and doesn’t answer its requests',
+  stopped: 'has stopped this server and doesn’t answer requests from here',
 }
 
 /** A circle with a line through it: block (or, crossed out again, unblock). */

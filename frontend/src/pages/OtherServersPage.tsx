@@ -389,7 +389,7 @@ const EXCHANGED: Record<
     takeHelp: (name) =>
       `What sources like Wikipedia have written about artists and albums, and how sources rate albums, where your library has none yet. Used before what humpback.network agrees on, and never shared on as yours. ${name} learns which artists and albums they are. A few texts per hour are checked against the source: if too many don’t match, everything shared is removed.`,
     give: 'Share your biographies, reviews, and ratings',
-    giveHelp: 'Shares the texts and ratings this server looked up itself: never what came from elsewhere.',
+    giveHelp: 'Shares the texts and ratings this server looked up at the source: never what came from elsewhere.',
     held: (n) => `${formatCount(n)} ${n === 1 ? 'text or rating' : 'texts and ratings'} received`,
     checked: 'checked against the source',
     out: (name, n) => ({

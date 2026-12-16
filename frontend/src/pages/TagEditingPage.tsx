@@ -68,7 +68,7 @@ export function TagEditingPage() {
   const { active, blocker } = useLibrary()
   const path = useLocation().pathname.replace(/\/$/, '')
   if (blocker) return blocker
-  if (!active!.is_owner) return <Notice>Only the server’s owner can edit its files' tags.</Notice>
+  if (!active!.is_owner) return <Notice>Only the server’s owner can edit the files’ tags.</Notice>
   if (path.endsWith('/history')) return <TagEditingHistory libraryId={active!.id} />
   if (path.endsWith('/unknown')) return <TagEditingUnknown libraryId={active!.id} />
   return <TagEditing libraryId={active!.id} />

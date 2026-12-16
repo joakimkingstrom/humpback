@@ -183,7 +183,7 @@ export function MetadataSettingsPage() {
             <p className="text-sm text-muted">
               Requesting metadata from a server is off until you turn it on. About one answer in a hundred is checked against MusicBrainz. A
               server whose answers keep failing is stopped: nothing more is requested, and you decide what happens to what it shared. Paired
-              servers can always request what this server has looked up itself.
+              servers can always request what this server looked up at the source.
             </p>
             <ul className="divide-y divide-border">
               {now.servers.map((server) => (
