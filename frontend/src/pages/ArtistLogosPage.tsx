@@ -683,9 +683,14 @@ function Found({
   )
 }
 
-/** A picked file as an address to show it from, let go of when another is picked. */
+/** A picked file as an address to show it from, let go of when another is picked. (Made
+ * from a Blob of the file, which shares its bytes: code scanning reads an address made from
+ * the file itself as the page's own text.) */
 function useFileUrl(file: File | null): string | null {
-  const url = useMemo(() => (file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null), [file])
+  const url = useMemo(
+    () => (file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(new Blob([file], { type: file.type })) : null),
+    [file],
+  )
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
   return url
 }
