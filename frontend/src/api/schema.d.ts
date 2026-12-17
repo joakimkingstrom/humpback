@@ -4392,6 +4392,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New Arrivals
+         * @description What's arrived in the folders whose arrivals are tagged: how many files are waiting,
+         *     how many were tagged lately, and the albums left to check (most recent first).
+         */
+        get: operations["new_arrivals_api_libraries__library_id__files_arrivals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/arrivals/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arrivals Checked
+         * @description Mark new arrivals as checked: they leave the list.
+         */
+        post: operations["arrivals_checked_api_libraries__library_id__files_arrivals_checked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/editor/folders": {
         parameters: {
             query?: never;
@@ -6716,8 +6757,8 @@ export interface paths {
         /**
          * Folder Settings
          * @description A folder's own settings: whether its files may be changed (tags, moves, pictures and
-         *     lyrics beside the music), whether the scheduled scan reads it, and whether the actions
-         *     on import run for what's new in it.
+         *     lyrics beside the music), whether what arrives in it is tagged by itself, whether the
+         *     scheduled scan reads it, and whether the actions on import run for what's new in it.
          */
         put: operations["folder_settings_api_own_library_folders__folder_id__put"];
         post?: never;
@@ -11393,6 +11434,79 @@ export interface components {
              * @enum {string}
              */
             monitor: "none" | "future" | "latest" | "all";
+        };
+        /**
+         * ArrivalToCheck
+         * @description An album (or a folder, when the library hasn't put its files on one) whose new
+         *     arrivals weren't tagged by themselves.
+         */
+        ArrivalToCheck: {
+            /** Album Key */
+            album_key: number | null;
+            /** Artist */
+            artist: string | null;
+            /**
+             * Title
+             * @description The album's title, else the folder's path.
+             */
+            title: string;
+            /**
+             * Folder
+             * @description Where the files arrived: the music folder's name and path.
+             */
+            folder: string;
+            /** Files */
+            files: number;
+            /**
+             * Note
+             * @description Why it wasn't tagged by itself.
+             */
+            note: string | null;
+            /**
+             * Release Id
+             * @description The likeliest MusicBrainz release found.
+             */
+            release_id: string | null;
+            /** Source */
+            source: ("lidarr" | "tags" | "sound" | "search") | null;
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /**
+             * Ids
+             * @description The arrivals, to mark them checked.
+             */
+            ids: number[];
+        };
+        /** ArrivalsCheckedIn */
+        ArrivalsCheckedIn: {
+            /** Ids */
+            ids: number[];
+        };
+        /**
+         * ArrivalsOut
+         * @description New arrivals in the music folders whose arrivals are tagged.
+         */
+        ArrivalsOut: {
+            /**
+             * Folders
+             * @description Music folders with Tag new arrivals on.
+             */
+            folders: number;
+            /**
+             * Waiting
+             * @description Files waiting for their folder to settle.
+             */
+            waiting: number;
+            /**
+             * Tagged
+             * @description Files tagged by themselves in the last 30 days.
+             */
+            tagged: number;
+            /** Check */
+            check: components["schemas"]["ArrivalToCheck"][];
         };
         /** ArtPreviewIn */
         ArtPreviewIn: {
@@ -17393,6 +17507,12 @@ export interface components {
              */
             tag_editing: boolean;
             /**
+             * Tag Arrivals
+             * @description Files that arrive in it get their MusicBrainz release's tags, when it's a clear match (its files have to be allowed to change).
+             * @default false
+             */
+            tag_arrivals: boolean;
+            /**
              * Scan Auto
              * @description Re-scans: every file is read again on the library's schedule.
              * @default false
@@ -17439,6 +17559,8 @@ export interface components {
         MusicFolderSettingsIn: {
             /** Tag Editing */
             tag_editing?: boolean | null;
+            /** Tag Arrivals */
+            tag_arrivals?: boolean | null;
             /** Scan Auto */
             scan_auto?: boolean | null;
             /** Quick Auto */
@@ -32512,6 +32634,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_arrivals_api_libraries__library_id__files_arrivals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrivals_checked_api_libraries__library_id__files_arrivals_checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivalsCheckedIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
