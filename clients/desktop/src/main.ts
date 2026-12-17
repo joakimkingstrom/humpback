@@ -27,7 +27,7 @@ import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
-import { checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
+import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { recordKey } from './keys'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
@@ -301,6 +301,17 @@ ipcMain.handle(CHANNEL.connect, async (e, typed: unknown) => {
 })
 
 ipcMain.handle(CHANNEL.historyNow, (e) => (fromServer(e) ? historyNow() : null))
+
+// A sign-in page away from your server (its provider, Cloudflare Access): no Play there, so the
+// page's own two-finger swipes and mouse buttons come here to go back and forward.
+const fromAwayPage = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  e.sender === win?.webContents && awayFromServer(e.senderFrame?.url ?? '', settings.server)
+
+ipcMain.handle(CHANNEL.awayPage, (e) => fromAwayPage(e))
+
+ipcMain.on(CHANNEL.go, (e, where: unknown) => {
+  if (fromAwayPage(e) && (where === 'back' || where === 'forward')) go(where)
+})
 
 ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
   if (fromServer(e)) handled = handledFrom(sent)

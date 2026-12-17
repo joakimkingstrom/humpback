@@ -94,6 +94,12 @@ export class SignInTrip {
   }
 }
 
+/** Whether `url` is a web page away from your server (a sign-in page it sent the window to):
+ * Play isn't there to go back and forward, so the app does. */
+export function awayFromServer(url: string, origin: string | null): boolean {
+  return Boolean(origin) && isWeb(url) && !onServer(url, origin!)
+}
+
 /** Links elsewhere open in your browser: only web addresses (and mail), nothing else. */
 export function opensOutside(url: string): boolean {
   try {

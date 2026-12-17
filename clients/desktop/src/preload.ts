@@ -21,6 +21,8 @@ const CHANNEL = {
   history: 'humpback:history',
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
+  awayPage: 'humpback:away-page',
+  go: 'humpback:go',
 }
 const BRIDGE_VERSION = 2
 
@@ -70,4 +72,57 @@ if (location.protocol === 'file:') {
     twoFingerSwipe,
   }
   contextBridge.exposeInMainWorld('humpback', { native })
+  // On a sign-in page away from your server (the app says which), the page's two-finger swipes
+  // and a mouse's back and forward buttons go back and forward, as Play has them on its pages.
+  void ipcRenderer.invoke(CHANNEL.awayPage).then((away: boolean) => {
+    if (away) goByGestures((where) => ipcRenderer.send(CHANNEL.go, where))
+  })
+}
+
+/** Two-finger swipes sideways (when macOS is set to them) and the fourth and fifth mouse
+ * buttons, as Play takes them (frontend/src/appNavigation.ts): a gesture that starts sideways,
+ * not a pinch, going 160 trackpad pixels. Fingers moving right go back. */
+function goByGestures(go: (where: 'back' | 'forward') => void) {
+  let gesture: {
+    last: number
+    across: number
+    down: number
+    pending: number
+    to: 'back' | 'forward' | null
+    sum: number
+    gone: boolean
+  } | null = null
+  if (twoFingerSwipe)
+    window.addEventListener(
+      'wheel',
+      (e) => {
+        if (!gesture || e.timeStamp - gesture.last > 250)
+          gesture = { last: e.timeStamp, across: 0, down: 0, pending: 0, to: null, sum: 0, gone: false }
+        const g = gesture
+        g.last = e.timeStamp
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1
+        const dx = e.deltaX * unit
+        if (g.to === null) {
+          if (e.ctrlKey) return void (g.gone = true)
+          g.across += Math.abs(dx)
+          g.down += Math.abs(e.deltaY * unit)
+          g.pending += dx
+          if (g.across + g.down < 8) return
+          if (g.across <= g.down * 1.5) return void (g.gone = true)
+          g.to = g.pending < 0 ? 'back' : 'forward'
+          g.sum = Math.abs(g.pending)
+        } else g.sum = Math.max(0, g.sum + (g.to === 'back' ? -dx : dx))
+        if (!g.gone && g.sum >= 160) {
+          g.gone = true
+          go(g.to)
+        }
+      },
+      { passive: true },
+    )
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault()
+      go(e.button === 3 ? 'back' : 'forward')
+    }
+  })
 }
