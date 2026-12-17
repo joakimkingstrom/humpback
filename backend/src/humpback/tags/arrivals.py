@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import lidarr as lidarr_
-from humpback import music_folders, musicbrainz
+from humpback import music_folders, musicbrainz, notifications
 from humpback.config import Settings
 from humpback.db.instance import get_acoustid_api_key
 from humpback.db.models import (
@@ -63,11 +63,16 @@ Outcome = Literal["tagged", "check", "waiting"]
 ASKED = "asked"
 # How long an album waits for that at most.
 IDENTIFYING = dt.timedelta(hours=1)
+# How long an album waits for MusicBrainz to answer at most: then it's left to check.
+UNANSWERED = dt.timedelta(hours=6)
 
 NOTES = {
     "played": "Its tracks have been played or rated here, so it isn't tagged by itself.",
     "unreadable": "The file couldn't be read.",
     "unplaced": "The library couldn't put it on an album.",
+    "not_found": "MusicBrainz doesn't have the release it was matched to.",
+    "unanswered": "MusicBrainz didn't answer for six hours.",
+    "error": "Something went wrong tagging it. The worker log says what.",
 }
 
 
@@ -131,7 +136,8 @@ async def run(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> 
     server = await own_library.find(db)
     if server is None:
         return stats
-    await _forget_old(db, server.id)
+    library_id = server.id
+    await _forget_old(db, library_id)
     folders = {f.id: f for f in await music_folders.of(db, server.id) if is_on(f)}
     rows = list(
         await db.scalars(
@@ -159,18 +165,80 @@ async def run(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> 
             stats["waiting"] += len(arrived)
             continue
         assert album_key is not None
+        # (Taken now: after a rollback, the rows would have to be read again.)
+        ids = [a.row.id for a in arrived]
+        first = min(a.row.found_at for a in arrived)
         try:
             outcome = await _tag_album(
                 db, http, settings, server, album_key, arrived, given.get(album_key)
             )
-        except musicbrainz.MusicBrainzError as exc:
-            # (MusicBrainz is away or busy: the next run tries again.)
-            log.info("new arrivals: MusicBrainz didn't answer (%s); trying again later", exc)
+        except (musicbrainz.NotFound, musicbrainz.NoContact) as exc:
+            # (Asking again won't change the answer: left to check, and the rest go on.)
             await db.rollback()
-            stats["waiting"] += sum(len(a) for a in list(albums.values())[done:])
-            break
-        stats[outcome] += 1 if outcome != "waiting" else len(arrived)
+            note = musicbrainz.NO_CONTACT if isinstance(exc, musicbrainz.NoContact) else None
+            await _left_to_check(db, ids, note or NOTES["not_found"])
+        except musicbrainz.MusicBrainzError as exc:
+            await db.rollback()
+            if now - first < UNANSWERED:
+                # (MusicBrainz is away or busy: the next run tries again, from this album.)
+                log.info("new arrivals: MusicBrainz didn't answer (%s); trying again later", exc)
+                stats["waiting"] += sum(len(a) for a in list(albums.values())[done:])
+                break
+            await _left_to_check(db, ids, NOTES["unanswered"])
+        except Exception:
+            # (Not tried again and again: left to check, and the rest go on.)
+            log.exception("new arrivals: tagging album %s failed", album_key)
+            await db.rollback()
+            await _left_to_check(db, ids, NOTES["error"])
+        else:
+            stats[outcome] += 1 if outcome != "waiting" else len(arrived)
+            continue
+        stats["check"] += 1
+        # (The rollback forgot what was read: the albums still to do are read again.)
+        await db.refresh(server)
+        for later in list(albums.values())[done + 1 : MOST]:
+            for a in later:
+                await db.refresh(a.row)
+                await db.refresh(a.media)
+    await tell(db, library_id)
     return stats
+
+
+async def _left_to_check(db: AsyncSession, ids: list[int], note: str) -> None:
+    await db.execute(
+        update(TagArrival)
+        .where(TagArrival.id.in_(ids))
+        .values(state="check", note=note, updated_at=func.now())
+    )
+    await db.commit()
+
+
+async def tell(db: AsyncSession, library_id: int) -> None:
+    """The admins are told how many albums of new arrivals are left to check (Edit → Tags),
+    until none is."""
+    albums = (
+        await db.execute(
+            select(TagArrival.album_key, TagArrival.folder_id, TagArrival.path).where(
+                TagArrival.library_id == library_id, TagArrival.state == "check"
+            )
+        )
+    ).all()
+    count = len(
+        {(key,) if key is not None else (folder, _dir(path)) for key, folder, path in albums}
+    )
+    if not count:
+        await notifications.unstuck(db, "arrivals")
+    else:
+        await notifications.stuck(
+            db,
+            "arrivals",
+            f"New arrivals to check ({count})",
+            f"{count} {'album' if count == 1 else 'albums'} of new arrivals weren't tagged by "
+            "themselves. Edit → Tags says why, and has a link to each.",
+            "/library/edit/tags",
+            level="warning",
+        )
+    await db.commit()
 
 
 async def _forget_old(db: AsyncSession, library_id: int) -> None:

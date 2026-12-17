@@ -61,6 +61,12 @@ async def _run() -> dict[str, int]:
         return await arrivals.run(db, http, get_settings())
 
 
+async def _told(owner: httpx.AsyncClient) -> list[tuple[str, str, bool]]:
+    """The admins' notifications: level, title, and whether it's resolved."""
+    items = (await owner.get("/api/notifications")).json()["items"]
+    return [(n["level"], n["title"], n["resolved_at"] is not None) for n in items if n["instance"]]
+
+
 def _album(root: Path, name: str, titles: list[str], **tags: str) -> list[Path]:
     paths = []
     for n, title in enumerate(titles, start=1):
@@ -141,11 +147,14 @@ async def test_new_arrivals_get_their_release_tags(
     [unsure] = found["check"]
     assert (unsure["title"], unsure["artist"], unsure["files"]) == ("Unknown", "Mystery", 2)
     assert unsure["note"] and unsure["source"] == "search"
+    # The admins are told there's one to check, until it's checked.
+    assert await _told(owner) == [("warning", "New arrivals to check (1)", False)]
     checked = await owner.post(
         f"{base}/arrivals/checked", json={"ids": unsure["ids"]}, headers=CSRF
     )
     assert checked.status_code == 204
     assert (await owner.get(f"{base}/arrivals")).json()["check"] == []
+    assert await _told(owner) == [("warning", "New arrivals to check (1)", True)]
 
     # Written files are read again, but they aren't new: nothing arrives.
     assert "arrived" not in await _scan(owner, sid)
@@ -286,3 +295,76 @@ def test_lidarr_says_which_release_and_which_file_is_which(
     assert given == {
         500: arrivals.release_match.Given("release-7", "lidarr", {1: "track-1", 2: "track-2"})
     }
+
+
+@pytest.mark.db
+async def test_an_album_that_fails_doesnt_hold_up_the_rest_or_wait_forever(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    mb: FakeMusicBrainz,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No loop: an album that fails is left to check, and the rest go on; one MusicBrainz
+    doesn't answer for waits six hours at most."""
+    from sqlalchemy import update
+
+    from humpback import musicbrainz
+    from humpback.tags import arrivals
+
+    owner, sid = await owner_with_files(app, music)
+    [folder] = (await owner.get(URL)).json()["folders"]
+    await owner.put(
+        f"{URL}/folders/{folder['id']}",
+        json={"tag_editing": True, "tag_arrivals": True},
+        headers=CSRF,
+    )
+    _album(
+        music, "Radiohead/OK Computer", OK_TITLES,
+        artist="Radiohead", albumartist="Radiohead", album="OK Computer",
+        musicbrainz_albumid=RELEASE_ID,
+    )  # fmt: skip
+    _album(music, "Mystery/Unknown", ["Alpha", "Beta"], artist="Mystery", album="Unknown")
+    assert (await _scan(owner, sid))["arrived"] == 14
+    monkeypatch.setattr(arrivals, "SETTLE", dt.timedelta(0))
+    tag_album = arrivals._tag_album
+
+    # MusicBrainz away: everything waits, and the run stops asking.
+    async def away(*args: Any, **kwargs: Any) -> Any:
+        raise musicbrainz.MusicBrainzError("503")
+
+    monkeypatch.setattr(arrivals, "_tag_album", away)
+    assert (await _run())["waiting"] == 14
+    assert await _states() == {"waiting": 14}
+
+    # One album breaks: it's left to check, and the other is tagged all the same.
+    async def mystery_breaks(*args: Any, **kwargs: Any) -> Any:
+        if any("Mystery" in a.media.path for a in args[5]):
+            raise RuntimeError("something unexpected")
+        return await tag_album(*args, **kwargs)
+
+    monkeypatch.setattr(arrivals, "_tag_album", mystery_breaks)
+    result = await _run()
+    assert (result["tagged"], result["check"]) == (1, 1)
+    assert await _states() == {"tagged": 12, "check": 2}
+    found = (await owner.get(f"/api/libraries/{sid}/files/arrivals")).json()
+    assert [a["note"] for a in found["check"]] == [arrivals.NOTES["error"]]
+    assert await _told(owner) == [("warning", "New arrivals to check (1)", False)]
+
+    # MusicBrainz away for more than six hours: left to check, not asked about forever.
+    _album(music, "Later/Album", ["Gamma"], artist="Later", album="Album")
+    assert (await _scan(owner, sid))["arrived"] == 1
+    monkeypatch.setattr(arrivals, "_tag_album", away)
+    assert (await _run())["waiting"] == 1
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(TagArrival)
+            .where(TagArrival.state == "waiting")
+            .values(found_at=dt.datetime.now(dt.UTC) - dt.timedelta(hours=7))
+        )
+        await db.commit()
+    assert (await _run())["check"] == 1
+    assert await _states() == {"tagged": 12, "check": 3}
+    found = (await owner.get(f"/api/libraries/{sid}/files/arrivals")).json()
+    assert arrivals.NOTES["unanswered"] in [a["note"] for a in found["check"]]
+    assert await _told(owner) == [("warning", "New arrivals to check (2)", False)]

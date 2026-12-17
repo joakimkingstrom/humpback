@@ -411,5 +411,5 @@ async def arrivals_checked(
         )
         .values(state="done", updated_at=func.now())
     )
-    await db.commit()
+    await arrivals.tell(db, conn.library_id)  # (none left: the notification is resolved)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
