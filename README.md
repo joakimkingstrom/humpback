@@ -5,29 +5,35 @@
   </picture>
 </h1>
 
-A self-hosted music server and player for your own folders of music. Its own player has radios and DJs. There are also mix tapes and CDs to share as a link, fast rating, your listening history with stats, playlists with rules, new releases, requests, gigs, and tools for artwork, tags, and lyrics. Several people can use one instance, each with their own account.
+A self-hosted music server and player for your own folders of music. Several people can share one server, each with an account of their own.
 
-**Documentation, every feature, the services it uses, and the API reference: [gethumpback.app](https://gethumpback.app).**
+**Documentation:** every feature, the services Humpback uses, and the API reference are on [gethumpback.app](https://gethumpback.app).
 
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
 
-![Play mode's home: recently played albums, your radios, the sidebar and the player bar](docs/screenshots/play-home.png)
+![Play mode's home: recently played albums, your radios, the sidebar, and the player bar](docs/screenshots/play-home.png)
 
-## What it does
+## What Humpback does
 
-- **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs, casting, and keyboard shortcuts.
-- **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password created for each in your profile.
-- **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other: it becomes part of theirs, and plays straight from yours.
-- **Metadata, your way**: genres, release dates, labels, release types, countries, and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest, or replace. Titles are only ever suggested, and your files aren't changed.
-- **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
-- **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings are yours, on every track, album, and artist.
-- **History**: every scrobble, plus what you import from Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover, and Rewind. Scrobbles can go on to Last.fm, ListenBrainz, and others.
-- **Playlists** with rules, refreshing themselves; imports from files, Spotify, and Tidal.
+- **Play**: Humpback's own player.
+  - Your library as tiles, and as a table of tracks.
+  - Now Playing, with lyrics and karaoke.
+  - Gapless fades, casting, and keyboard shortcuts.
+  - Radio stations of your own, with DJs.
+- **Other apps**: your library also plays in any Subsonic or OpenSubsonic app, such as Symfonium or Feishin. Create a password for each in your profile.
+- **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other. It becomes part of their library, and plays straight from yours.
+- **Metadata, your way**: genres, release dates, labels, release types, countries, and band members, from MusicBrainz. Friends' servers share what they've looked up, so each thing is looked up only once.
+  - You choose field by field: never, fill blanks, suggest, or replace.
+  - Titles are only ever suggested, and your files aren't changed.
+- **Mix tapes and CDs**: record one for someone, with a note and a picture. They open it as a link in their browser.
+- **Rate**: swipe cards on a phone, rate fifteen at a time on a computer, or play Guess the intro. You rate tracks, albums, and artists, and your ratings are your own.
+- **History**: every scrobble, and what you import from Last.fm and ListenBrainz.
+  - Stats, a map, streaks, Rediscover, and Rewind.
+  - Scrobbles can also go on to Last.fm, ListenBrainz, and others.
+- **Playlists**: playlists with rules keep themselves up to date. Import others from files, Spotify, and Tidal.
 - **New music and gigs**: releases from the artists you follow, what's missing, requests (with Lidarr), and gigs near you.
-- **Artwork and music files**: artist logos, album covers, tags, lyrics, renames, and duplicates, all previewed and undoable.
-
-All of it is described on the [website](https://gethumpback.app).
+- **Artwork and music files**: artist logos, album covers, tags, lyrics, renames, and duplicates. You see every change before it's made, and can undo it.
 
 | | |
 | --- | --- |
@@ -38,41 +44,62 @@ All of it is described on the [website](https://gethumpback.app).
 
 ## Running with Docker
 
-```bash
-cp .env.example .env
-# Fill in APP_URL, APP_SECRET_KEY and POSTGRES_PASSWORD (see comments in the file)
-docker compose up -d
-```
+1. Copy the example settings:
 
-Open `APP_URL` and create your account: a name and a password. The first account becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while there's no account. Find it with `docker compose logs frontend`; there's a new code at each start until the instance is claimed. `INITIAL_ADMIN` can also limit it to one name. Everyone after joins by an invite link an admin creates. Then Get started asks where your music is: set `MUSIC_MOUNT` in `.env` to your music folder first (see the comments in `.env.example`).
+   ```bash
+   cp .env.example .env
+   ```
 
-Services:
+2. In `.env`, fill in `APP_URL`, `APP_SECRET_KEY`, and `POSTGRES_PASSWORD`, and set `MUSIC_MOUNT` to your music folder. The comments in the file explain each one.
+3. Start Humpback:
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Open `APP_URL`, and create your account with a name, a password, and the **setup code**. This first account becomes the admin, and the code makes sure it's yours.
+   - The web app writes the code to its log: `docker compose logs frontend`.
+   - There's a new code at each start, until the first account exists.
+5. **Get started** then asks where your music is.
+
+Everyone after you joins with an invite link an admin creates. To allow only one name for the first account, set `INITIAL_ADMIN`.
+
+### The services
 
 | Service | What it does |
 |---|---|
-| `db` | Postgres 18 |
-| `db-init` | Applies database migrations, then exits |
+| `db` | The database (PostgreSQL 18) |
+| `db-init` | Brings the database up to date, then stops |
 | `frontend` | The web app and its API (port 8080) |
-| `worker` | Background jobs, and the scans of your music folders |
-| `media` | Reads the music files for the web app, mounted read-only |
-| `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
-| `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
+| `worker` | Background jobs, and scanning your music folders |
+| `media` | Reads the music files for the web app, read-only |
+| `echo` | Takes part in humpback.network, when that's turned on in Settings |
+| `searxng` | Optional (`--profile search`): image search for artist logos, inside Docker only |
+| `traefik` | Optional (`--profile traefik`): HTTPS with Let's Encrypt, in front of Humpback |
 | `tailscale` | Optional (`--profile tailscale`): Humpback on your tailnet over HTTPS, and on the internet with Funnel |
 | `cloudflared` | Optional (`--profile cloudflared`): Humpback on the internet through a Cloudflare Tunnel, with no port opened |
-| `echo` | Takes part in humpback.network, when that's switched on in Settings |
-| `sonic` | Optional (`--profile sonic`): sonic analysis of your music (`humpback-sonic`, see `analyser/`), which it only reads |
+| `sonic` | Optional (`--profile sonic`): works out what your music sounds like (`humpback-sonic`, see `analyser/`). It only reads the files. |
 
-The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `cloudflared`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
+The optional services start with `--profile <name>`. To start them with a plain `docker compose up -d` too, list them in `.env`:
 
 ```bash
 COMPOSE_PROFILES=tailscale,traefik
 ```
 
-Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
+Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml`, and change it to fit.
 
 ### The images
 
-Compose builds Humpback from this folder the first time it starts: an image for each kind of service, with only what that service uses. They are `humpback-web` for the web app, `humpback-worker` for the worker, echo and the database's migrations, `humpback-media` for the media service, and `humpback-sonic` for the sonic analyser. They're "distroless": Python, the libraries it needs and Humpback, with no shell or package manager. So `docker compose exec frontend humpback …` works, but a shell doesn't. To update, fetch the newer code and build again:
+On the first start, Compose builds Humpback from this folder, with an image for each kind of service:
+
+- `humpback-web`: the web app.
+- `humpback-worker`: the worker, echo, and the database updates.
+- `humpback-media`: the media service.
+- `humpback-sonic`: the sonic analyser.
+
+Each image holds only what its service uses. They're "distroless": Python, the libraries Humpback needs, and Humpback, with no shell or package manager. So `docker compose exec frontend humpback …` works, but a shell doesn't.
+
+To update, fetch the newer code and build again:
 
 ```bash
 git pull
@@ -81,44 +108,52 @@ docker compose up -d --build
 
 ### On a phone
 
-Open your Humpback address in Safari and choose **Share → Add to Home Screen** (Chrome: **⋮ → Add to Home screen**). Opened from its icon, it runs full screen like an app and starts on the Rate page (Settings → Common changes that).
+Open your Humpback address in Safari, and choose **Share → Add to Home Screen** (in Chrome: **⋮ → Add to Home screen**). Opened from its icon, Humpback runs full screen like an app, and starts on the Rate page. You can change that in **Settings → Common**.
 
 ### Optional services
 
-Humpback needs only a folder of music. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://gethumpback.app/services/).
+Humpback needs only a folder of music. Every other service is optional, from Last.fm and ListenBrainz to fanart.tv, Spotify, and Lidarr. Add their keys in **Settings → Common → Services**, or in `.env` (see the comments in `.env.example`).
 
-Your music folder (`MUSIC_MOUNT`, and `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for more) is mounted read-write in the **worker** container only. That's where tags are edited, and lyrics and pictures saved beside your music, when you allow that for a folder. Everywhere else it's read-only.
+[Services Humpback uses](https://gethumpback.app/services/) lists them all, with what each is for, what it needs, and what's sent to it.
+
+Your music folder (`MUSIC_MOUNT`, plus `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for more) is read-write in the **worker** container only, and read-only everywhere else. The worker edits tags, and saves lyrics and pictures beside your music, in the folders where you allow it.
 
 ### Backups
 
 Back up regularly, and before every update:
 
-- **The database** (ratings, history, playlists, settings): with the stack running,
+- **The database** (ratings, history, playlists, and settings), with Humpback running:
 
   ```bash
   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > humpback.dump
   ```
 
-  To restore it, stop the app (`docker compose stop frontend worker`), then run `docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < humpback.dump` and start it again.
-- **The `data` volume** (fonts, uploads, logo packs, previews, video covers), for example:
+  To restore it, stop the web app and the worker (`docker compose stop frontend worker`), then run:
+
+  ```bash
+  docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < humpback.dump
+  ```
+
+  Then start them again (`docker compose start frontend worker`).
+- **The `data` volume** (fonts, uploads, logo packs, previews, and video covers), for example:
 
   ```bash
   docker run --rm -v humpback_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/humpback-data.tgz -C /data .
   ```
 
-- **Your music files**, if you've allowed Humpback to change them (a folder's settings, in Settings → Library → Folders). Every change can be undone from Tag history, but that isn't a backup.
+- **Your music files**, if you've allowed Humpback to change them (in a folder's settings, under **Settings → Library → Folders**). You can undo every change from Tag history, but that isn't a backup.
 
 ### Who can sign in
 
-Everyone has an account of their own: a name and a password, with passkeys and a sign-in provider of your own (OpenID Connect, set up in Settings → Users) as other ways in. New people join only by an invite link an admin makes.
+Everyone has an account of their own, with a name and a password. Passkeys and your own sign-in provider (OpenID Connect, set up in **Settings → Users**) are other ways in. New people join only with an invite link an admin creates.
 
 ### Coming from Plex
 
-Get started can import a Plex library once: ratings, play counts, playlists, radio stations, and what Plex knows of your artists and albums. Admins import everything; anyone else, their own ratings and play counts. Nothing else needs Plex.
+**Get started** can import a Plex library once: ratings, play counts, playlists, radio stations, and what Plex knows about your artists and albums. Admins import everything, and everyone else their own ratings and play counts. Nothing else needs Plex.
 
 ## Development
 
-Requirements: Python 3.14+ with [uv](https://docs.astral.sh/uv/), Node 24+, and a Postgres database.
+You'll need Python 3.14 or later with [uv](https://docs.astral.sh/uv/), Node 24 or later, and a PostgreSQL database.
 
 ```bash
 # Backend (http://localhost:8080)
@@ -146,31 +181,41 @@ cd backend && uv run ruff check . && uv run mypy && \
 cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test
 ```
 
-Formatting: `uv run ruff format` in `backend`, `npm run format` (Prettier) in `frontend`.
+- **Formatting:** `uv run ruff format` in `backend`, and `npm run format` (Prettier) in `frontend`.
+- **API types:** after changing API routes or schemas, run `npm run gen:api` in `frontend`.
+- **Database migrations:** `cd backend && uv run alembic revision --autogenerate -m "…"`.
 
-After changing API routes or schemas, regenerate the frontend types with `npm run gen:api`.
-New database migrations: `cd backend && uv run alembic revision --autogenerate -m "…"`.
+There's more for developers in [`docs/`](docs): the [architecture](docs/architecture.md), [how the features work](docs/how-it-works.md), and [ideas](docs/ideas.md).
 
-More for developers in [`docs/`](docs): [architecture](docs/architecture.md), [how the features work](docs/how-it-works.md) and [ideas](docs/ideas.md).
+**Screenshots** for the website and this README come from the app with its API mocked, with made-up music and drawn covers, never a real library.
 
-Screenshots (for the website and this README) come from the app with its API mocked: made-up music and drawn covers, never a real library. `cd frontend && npm run screenshots` takes them into `frontend/screenshots-out/` (it needs Chrome; set `CHROME` to its path elsewhere than macOS). The mocks are in `frontend/scripts/screenshots/mocks.tsx`.
+- `cd frontend && npm run screenshots` saves them in `frontend/screenshots-out/`.
+- It needs Chrome. On anything but macOS, set `CHROME` to its path.
+- The mocks are in `frontend/scripts/screenshots/mocks.tsx`.
 
-A pull request that changes a feature comes with an update to the [website](https://gethumpback.app)'s docs.
+A pull request that changes a feature comes with an update to the [documentation](https://gethumpback.app).
 
 ### Versions and releases
 
-Every image built from `main` gets the next version number (`0.2.<commits>`), shown on Settings → About. Each release has the API's `openapi.json` attached; the website's API reference is drawn from it.
+Every image built from `main` gets the next version number (`0.2.<commits>`), shown in **Settings → About**. Each release has the API's `openapi.json` attached, and the website's API reference is made from it.
 
 ## Credits
 
-- IP geolocation by [DB-IP](https://db-ip.com) (IP to City Lite, CC BY 4.0), downloaded monthly to the server; lookups never leave it.
+- IP geolocation by [DB-IP](https://db-ip.com) (IP to City Lite, CC BY 4.0), downloaded to the server monthly. Lookups never leave the server.
 - Country shapes from [Natural Earth](https://www.naturalearthdata.com) (public domain); rebuild with `frontend/scripts/world-map.mjs`.
-- Artist logos from [fanart.tv](https://fanart.tv), artist IDs and releases from [MusicBrainz](https://musicbrainz.org) (CC0), release covers from the [Cover Art Archive](https://coverartarchive.org), fingerprints by [Chromaprint](https://acoustid.org/chromaprint) and matched by [AcoustID](https://acoustid.org), fonts from [Google Fonts](https://fonts.google.com). Images keep their own terms; logo packs record where each one came from.
+- Artist logos from [fanart.tv](https://fanart.tv).
+- Artist IDs and releases from [MusicBrainz](https://musicbrainz.org) (CC0), and release covers from the [Cover Art Archive](https://coverartarchive.org).
+- Fingerprints by [Chromaprint](https://acoustid.org/chromaprint), matched by [AcoustID](https://acoustid.org).
+- Fonts from [Google Fonts](https://fonts.google.com).
+
+Images keep their own terms, and logo packs record where each one came from.
 
 ## Licence
 
-Humpback is free software, under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty. The Affero licence asks one thing more than the GPL: if you change Humpback and let other people use your copy over a network, they must be able to get your version's source. Settings → About links to it.
+Humpback is free software, under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.
 
-The name and the logo aren't part of that: they're under [their own terms](branding/LICENSE.md). Use them to point at Humpback; a changed version needs a name and a logo of its own.
+The Affero licence asks one thing more than the GPL. If you change Humpback, and let other people use your copy over a network, they must be able to get your version's source code. **Settings → About** links to it.
+
+The name and the logo aren't part of that: they're under [their own terms](branding/LICENSE.md). Use them to point to Humpback. A changed version needs a name and a logo of its own.
 
 The models the sonic analyser downloads have terms of their own (see `analyser/README.md`): some are for non-commercial use only.
