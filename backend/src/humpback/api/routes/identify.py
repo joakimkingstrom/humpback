@@ -31,7 +31,8 @@ from humpback.api.schemas import (
 )
 from humpback.db.instance import get_acoustid_api_key
 from humpback.db.models import FileScan, MediaFile, TagChange, TagChangeSet, Track
-from humpback.tags.identify import file_key, find, suggest, values
+from humpback.tags import release_match
+from humpback.tags.identify import find, suggest, values
 from humpback.tags.mbapply import plan_file
 from humpback.tags.read import unread_fields
 from humpback.tags.write import clean
@@ -63,10 +64,7 @@ def _unknown(library_id: int, kind: UnknownKind) -> list[ColumnElement[bool]]:
     return conditions
 
 
-def _current(media: MediaFile) -> dict[str, Any] | None:
-    """The file's identity, if it's still about the file as it is."""
-    identity = media.identity
-    return identity if identity and identity.get("key") == file_key(media) else None
+_current = release_match.current_identity
 
 
 def _status(identity: dict[str, Any] | None) -> Literal["new", "identified", "no_match", "error"]:
@@ -77,19 +75,7 @@ def _status(identity: dict[str, Any] | None) -> Literal["new", "identified", "no
     return "identified" if identity["results"] else "no_match"
 
 
-def _popular(files: list[MediaFile]) -> dict[str, int]:
-    """How many of these files each release has (to suggest one release for an album)."""
-    counts: dict[str, int] = {}
-    for media in files:
-        seen = {
-            rel["id"]
-            for result in (_current(media) or {}).get("results") or []
-            for rec in result["recordings"]
-            for rel in rec["releases"]
-        }
-        for release_id in seen:
-            counts[release_id] = counts.get(release_id, 0) + 1
-    return counts
+_popular = release_match.popular
 
 
 def _folder() -> Any:
@@ -347,40 +333,7 @@ async def suggested_releases(
 ) -> list[MbReleaseSummary]:
     """The releases the album's files were identified on (by sound), most files first."""
     conn = await owner_connection(db, user, library_id)
-    files = list(
-        await db.scalars(
-            select(MediaFile)
-            .join(
-                Track,
-                (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
-            )
-            .where(MediaFile.library_id == conn.library_id, Track.album_item_key == album_key)
-        )
-    )
-    counts = _popular(files)
-    releases: dict[str, dict[str, Any]] = {}
-    for media in files:
-        for result in (_current(media) or {}).get("results") or []:
-            for rec in result["recordings"]:
-                for rel in rec["releases"]:
-                    releases.setdefault(rel["id"], rel)
-    ranked = sorted(releases.values(), key=lambda r: (-counts[r["id"]], r["date"] or "9999"))
     return [
-        MbReleaseSummary(
-            id=r["id"],
-            score=round(100 * counts[r["id"]] / len(files)),
-            title=r["title"],
-            artist=r["artist"],
-            date=r["date"],
-            country=r["country"],
-            formats=r["format"] or "",
-            track_count=r["track_count"],
-            label=None,
-            catalog_number=None,
-            type=None,
-            status=None,
-            disambiguation=None,
-            barcode=None,
-        )
-        for r in ranked[:10]
+        MbReleaseSummary.model_validate(c, from_attributes=True)
+        for c in await release_match.by_sound(db, conn.library_id, album_key)
     ]

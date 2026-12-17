@@ -45,24 +45,21 @@ from humpback.db.models import (
     Album,
     Artist,
     FileScan,
-    ItemTag,
     Library,
     LibraryConnection,
     MediaFile,
     MusicFolder,
     NfoFile,
-    Tag,
     TagChange,
     TagChangeSet,
     Track,
     User,
 )
-from humpback.tags import writing
+from humpback.tags import release_match, writing
 from humpback.tags.cover_tags import plan as plan_cover_tags
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
-from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
+from humpback.tags.mbapply import AlbumFile
 from humpback.tags.planned import Planned
-from humpback.tags.read import unread_fields
 from humpback.tags.write import clean, stored
 from humpback.worker import enqueue_file_scan, enqueue_tag_changes, enqueue_write_known_tags
 
@@ -222,19 +219,7 @@ def differences(plex: dict[str, Any], tags: dict[str, Any]) -> list[str]:
 
 
 async def _album_genres(db: DbDep, library_id: int, album_key: int) -> list[str]:
-    """An album's genres in Plex."""
-    return list(
-        await db.scalars(
-            select(Tag.name)
-            .join(ItemTag, ItemTag.tag_id == Tag.id)
-            .where(
-                ItemTag.library_id == library_id,
-                ItemTag.item_key == album_key,
-                Tag.kind == "genre",
-            )
-            .order_by(Tag.name)
-        )
-    )
+    return await release_match.album_genres(db, library_id, album_key)
 
 
 @router.get("/albums/{album_key}", response_model=AlbumFilesOut)
@@ -818,90 +803,25 @@ async def musicbrainz_cover(
 
 
 async def _album_files(db: DbDep, library_id: int, album_key: int) -> list[AlbumFile]:
-    rows = await db.scalars(
-        select(MediaFile)
-        .join(
-            Track,
-            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
-        )
-        .where(
-            MediaFile.library_id == library_id,
-            Track.album_item_key == album_key,
-            MediaFile.error.is_(None),
-        )
-        .order_by(MediaFile.path)
-    )
-    return [
-        AlbumFile(
-            m.id,
-            m.path,
-            m.item_key,
-            m.tags or {},
-            m.duration_ms,
-            _recordings(m),
-            unread_fields(m.reader),
-            m.folder_id,
-        )
-        for m in rows
-    ]
-
-
-def _recordings(media: MediaFile) -> frozenset[str]:
-    """The recordings a file sounds like (identified by sound, while the file is unchanged)."""
-    identity = media.identity or {}
-    if identity.get("key") != f"{media.size}:{media.mtime}":
-        return frozenset()
-    return frozenset(
-        rec["id"] for result in identity.get("results") or [] for rec in result["recordings"]
-    )
+    return await release_match.album_files(db, library_id, album_key)
 
 
 async def _mb_plan(
     db: DbDep, http: HttpDep, library_id: int, album_key: int, body: MbApplyIn
 ) -> tuple[musicbrainz.Release, list[AlbumFile], dict[int, str | None], list[Planned]]:
-    files = await _album_files(db, library_id, album_key)
-    if not files:
+    try:
+        made = await release_match.plan(
+            db, http, library_id, album_key, body.release_id, body.mapping, body.fields
+        )
+    except release_match.NoFiles as exc:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
-        )
-    try:
-        release = await musicbrainz.release(http, body.release_id)
+        ) from exc
+    except release_match.BadMapping as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except musicbrainz.MusicBrainzError as exc:
         raise _mb_error(exc) from exc
-    tracks = {t.id: t for t in release.tracks}
-    if body.mapping is None:
-        mapping = match(files, release)
-    else:
-        mapping = {f.id: body.mapping.get(f.id) for f in files}
-        picked = [t for t in mapping.values() if t is not None]
-        if any(t not in tracks for t in picked):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown track")
-        if len(picked) != len(set(picked)):
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "A track can only be matched to one file."
-            )
-    fields = set(body.fields)
-    album = await db.get(Album, (library_id, album_key))
-    genres = await _album_genres(db, library_id, album_key) if "genre" in fields else []
-    planned = []
-    for f in files:
-        track_id = mapping.get(f.id)
-        if track_id is None:
-            continue
-        values = wanted(release, tracks[track_id], genres, album.year if album else None)
-        for field, new in plan_file(f.tags, values, set[str](fields)).items():
-            planned.append(
-                Planned(
-                    f.id,
-                    f.path,
-                    f.item_key or 0,
-                    field,
-                    clean(field, f.tags.get(field)),
-                    new,
-                    field in f.unknown,
-                )
-            )
-    return release, files, mapping, planned
+    return made.release, made.files, made.mapping, made.planned
 
 
 @router.post("/albums/{album_key}/musicbrainz/preview", response_model=MbPreviewOut)

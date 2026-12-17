@@ -18,17 +18,16 @@ from sqlalchemy.orm import aliased
 from humpback import musicbrainz
 from humpback.api.deps import DbDep, HttpDep, UserDep
 from humpback.api.routes.artwork import owner_connection
-from humpback.api.routes.files import _album_files, _mb_error, _mb_plan, differences
-from humpback.api.routes.identify import suggested_releases
+from humpback.api.routes.files import _mb_error, differences
 from humpback.api.schemas import (
     AlbumIssues,
     AlbumIssuesPage,
-    MbApplyIn,
     MbBestOut,
     MbReleaseSummary,
     SkipAlbumsIn,
 )
 from humpback.db.models import Album, Artist, ItemTag, MediaFile, SkippedAlbum, Tag, Track
+from humpback.tags import release_match
 
 router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
 
@@ -237,10 +236,6 @@ async def album_issues(
 
 
 # How sure a proposal must be to be accepted with the others ("a clear match").
-CLEAR_SEARCH_SCORE = 95
-CLEAR_SOUND_SHARE = 80
-
-
 @router.post("/albums/{album_key}/musicbrainz/best", response_model=MbBestOut)
 async def best_release(
     library_id: int, album_key: int, db: DbDep, user: UserDep, http: HttpDep
@@ -250,79 +245,28 @@ async def best_release(
     release ID already in the files, by sound (most files), or by a near-certain search.
     Nothing is written."""
     conn = await owner_connection(db, user, library_id)
-    album = await db.get(Album, (conn.library_id, album_key))
-    if album is None:
+    if await db.get(Album, (conn.library_id, album_key)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    files = await _album_files(db, conn.library_id, album_key)
-    if not files:
+    try:
+        best = await release_match.best(db, http, conn.library_id, album_key)
+    except release_match.NoFiles as exc:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
-        )
-    n = len(files)
-
-    def pick(candidates: list[MbReleaseSummary], least: int) -> MbReleaseSummary | None:
-        good = [c for c in candidates if c.score >= least]
-        same = [c for c in good if c.track_count == n]
-        best = same or good
-        return best[0] if best else None
-
-    chosen: MbReleaseSummary | None = None
-    source: Literal["tags", "sound", "search"] | None = None
-    ids = {f.tags.get("musicbrainz_albumid") for f in files}
-    try:
-        if len(ids) == 1 and (tagged := ids.pop()):
-            try:
-                release = await musicbrainz.release(http, tagged)
-                chosen = MbReleaseSummary.model_validate(release.summary, from_attributes=True)
-                chosen.score = 100
-                source = "tags"
-            except musicbrainz.MusicBrainzError:
-                chosen = None  # gone from MusicBrainz or mistyped: look again
-        if chosen is None:
-            by_sound = await suggested_releases(library_id, album_key, db, user)
-            chosen, source = pick(by_sound, 50), "sound"
-        if chosen is None:
-            artist = (
-                await db.get(Artist, (conn.library_id, album.artist_item_key))
-                if album.artist_item_key
-                else None
-            )
-            found = await musicbrainz.search(http, album.title, artist.title if artist else None)
-            searched = [MbReleaseSummary.model_validate(c, from_attributes=True) for c in found]
-            chosen, source = pick(searched, 80), "search"
+        ) from exc
     except musicbrainz.MusicBrainzError as exc:
         raise _mb_error(exc) from exc
-
-    if chosen is None:
-        return MbBestOut(
-            release=None, source=None, files=n, matched=0, changes=0, clear=False,
-            note="No likely release found on MusicBrainz.",
-        )  # fmt: skip
-    _release, _files, mapping, planned = await _mb_plan(
-        db, http, conn.library_id, album_key, MbApplyIn(release_id=chosen.id)
-    )
-    matched = sum(1 for t in mapping.values() if t is not None)
-    sure = (
-        source == "tags"
-        or (source == "sound" and chosen.score >= CLEAR_SOUND_SHARE)
-        or (source == "search" and chosen.score >= CLEAR_SEARCH_SCORE)
-    )
-    clear = sure and matched == n and chosen.track_count == n
-    note = None
-    if matched < n:
-        note = f"{n - matched} of {n} files didn't match a track."
-    elif chosen.track_count != n:
-        note = f"The release has {chosen.track_count} tracks; the album has {n} files."
-    elif not sure:
-        note = "Not a certain match: check it."
     return MbBestOut(
-        release=chosen,
-        source=source,
-        files=n,
-        matched=matched,
-        changes=len(planned),
-        clear=clear,
-        note=note,
+        release=(
+            MbReleaseSummary.model_validate(best.release, from_attributes=True)
+            if best.release
+            else None
+        ),
+        source="tags" if best.source == "lidarr" else best.source,
+        files=best.files,
+        matched=best.matched,
+        changes=best.changes,
+        clear=best.clear,
+        note=best.note,
     )
 
 
