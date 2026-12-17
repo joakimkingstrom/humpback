@@ -8,6 +8,7 @@ are counted.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import logging
 import re
@@ -512,27 +513,44 @@ async def lyrics(
     what was found for it on LRCLIB and not written to them yet."""
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
-    kind, lines, instrumental = await track_lyrics(db, conn.library_id, item_key)
-    return _lyrics_out(kind, lines, instrumental=instrumental)
+    found = await track_lyrics(db, conn.library_id, item_key)
+    return _lyrics_out(
+        found.kind, found.lines, instrumental=found.instrumental, look_up=found.look_up
+    )
 
 
-async def track_lyrics(
-    db: AsyncSession, library_id: int, item_key: int
-) -> tuple[LyricsKind, list[LyricLine], bool]:
-    """The track's lyrics from its own files, or else what was found for it on LRCLIB; and,
-    with none, whether LRCLIB lists it as instrumental."""
+@dataclasses.dataclass(frozen=True)
+class TrackLyricsFound:
+    """A track's lyrics. With none: whether LRCLIB lists it as instrumental, and whether
+    LRCLIB is worth asking about it now (`look_up`)."""
+
+    kind: LyricsKind
+    lines: list[LyricLine]
+    instrumental: bool = False
+    look_up: bool = False
+
+
+async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> TrackLyricsFound:
+    """The track's lyrics from its own files, or else what was found for it on LRCLIB."""
     found = await _media_file(db, library_id, item_key)
     if found is None:
-        return "none", [], False
+        return TrackLyricsFound("none", [])
     media, root = found
     kind, lines = await asyncio.to_thread(lyrics_from_files, root, media.path)
     if kind != "none":
-        return kind, lines, False
+        return TrackLyricsFound(kind, lines)
     row = await db.get(TrackLyrics, media.id)
-    if row is None:
-        return "none", [], False
-    kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
-    return kind, lines, kind == "none" and row.status == "instrumental"
+    if row is not None:
+        kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
+        if kind != "none" or row.status == "instrumental":
+            return TrackLyricsFound(kind, lines, instrumental=kind == "none")
+    # Not asked yet, asked when LRCLIB failed, or asked a while ago and it had none.
+    due = (
+        row is None
+        or row.status == "error"
+        or dt.datetime.now(dt.UTC) - row.looked_up_at > tag_lyrics.LOOK_AGAIN_AFTER
+    )
+    return TrackLyricsFound("none", [], look_up=due and "lrclib" not in await get_services_off(db))
 
 
 @router.post("/tracks/{item_key}/lyrics/search", response_model=LyricsOut)
@@ -610,7 +628,7 @@ def _found_lyrics(
 
 
 def _lyrics_out(
-    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False
+    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False, look_up: bool = False
 ) -> LyricsOut:
     return LyricsOut(
         kind=kind,
@@ -626,6 +644,7 @@ def _lyrics_out(
             for line in lines
         ],
         instrumental=instrumental and kind == "none",
+        look_up=look_up and kind == "none",
     )
 
 

@@ -1258,7 +1258,8 @@ async def cover_art(c: Call) -> Response:
 
 
 async def _words(c: Call, track: Track) -> tuple[bool, list[dict[str, Any]]]:
-    kind, lines, _ = await track_lyrics(c.db, c.library_id, track.item_key)
+    found = await track_lyrics(c.db, c.library_id, track.item_key)
+    kind, lines = found.kind, found.lines
     synced = kind in ("word", "synced")
     return synced, [
         {"start": line.time_ms, "value": line.text} if synced else {"value": line.text}
