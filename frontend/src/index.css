@@ -915,7 +915,9 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 
 /* In the desktop app, Play's header is the window's title bar (player/native.ts, drawTitleBar):
    the window's buttons sit in it, at the left on macOS and the right elsewhere, and the rest of
-   it drags the window. What can be clicked anywhere stays clickable. (The full-window views
+   it drags the window. What can be clicked anywhere stays clickable, and so does all of what
+   opens from it (search results, menus): dragging passes down to what's inside, so those are
+   let off whole (`data-no-drag` where nothing else says what one is). (The full-window views
    leave the buttons room too, with the same two values: none outside the app.) */
 :root {
   --app-bar-left: 0px;
@@ -942,6 +944,11 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     [role='combobox'],
     [role='tab'],
     [role='menuitem'],
+    [role='listbox'],
+    [role='option'],
+    [role='menu'],
+    [role='dialog'],
+    [data-no-drag],
     [tabindex]
   ) {
   -webkit-app-region: no-drag;

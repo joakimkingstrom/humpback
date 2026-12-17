@@ -77,3 +77,24 @@ it('finds artists, albums and songs, moves with the arrow keys and opens with En
   fireEvent.keyDown(field, { key: 'Enter' })
   expect(screen.getByTestId('where')).toHaveTextContent('/library/artists/100')
 })
+
+it('in the desktop app’s title bar, the results take a click, not a drag of the window', async () => {
+  // (The panel is let off dragging whole, index.css: what's inside it takes clicks.)
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/']}>
+        <HeaderSearch />
+        <Routes>
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const [field] = screen.getAllByRole('combobox', { name: 'Search the library' })
+  fireEvent.change(field, { target: { value: 'ra' } })
+  const list = await screen.findByRole('listbox', { name: 'Search results' })
+  expect(list.closest('[data-no-drag]')).not.toBeNull()
+  const [, album] = await within(list).findAllByRole('option')
+  fireEvent.click(album)
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/albums/200')
+})
