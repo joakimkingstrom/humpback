@@ -46,8 +46,23 @@ it('starts from a preset', () => {
   setEqualiser({ ...FLAT, on: true })
   render(<EqualiserCard />)
   fireEvent.click(screen.getByRole('button', { name: /Start from/ }))
-  fireEvent.click(screen.getByRole('option', { name: 'More bass' }))
-  expect(currentEqualiser().gains).toEqual(PRESETS.find((p) => p.id === 'bass')!.gains)
+  // By the music, and by what it plays through, each under its heading.
+  expect(screen.getByText('Music')).toBeInTheDocument()
+  expect(screen.getByText('Speakers and headphones')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('option', { name: 'Rock' }))
+  expect(currentEqualiser().gains).toEqual(PRESETS.find((p) => p.id === 'rock')!.gains)
+  fireEvent.click(screen.getByRole('button', { name: /Start from/ }))
+  fireEvent.click(screen.getByRole('option', { name: 'Laptop speakers' }))
+  expect(currentEqualiser().gains).toEqual(PRESETS.find((p) => p.id === 'laptop')!.gains)
+})
+
+it('keeps its presets apart and within reach of the bands', () => {
+  expect(new Set(PRESETS.map((p) => p.id)).size).toBe(PRESETS.length)
+  expect(new Set(PRESETS.map((p) => p.gains.join())).size).toBe(PRESETS.length) // (else two read as one)
+  for (const p of PRESETS) {
+    expect(p.gains).toHaveLength(10)
+    for (const g of p.gains) expect(Math.abs(g)).toBeLessThanOrEqual(7)
+  }
 })
 
 it("says so where the browser can't (Safari)", () => {
