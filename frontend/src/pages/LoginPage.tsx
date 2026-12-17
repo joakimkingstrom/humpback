@@ -3,13 +3,17 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
 import {
+  browserSignInWorks,
+  cancelBrowserSignIn,
   goToOidc,
   oidcStart,
   inDesktopApp,
   passkeyProblem,
   passkeysWork,
+  useAccessSeen,
   useAccessSignIn,
   useAccessState,
+  useBrowserSignIn,
   useFirstAccount,
   useLogin,
   useOidcState,
@@ -121,7 +125,7 @@ function AccessSignIn({ onSignedIn }: { onSignedIn: () => void }) {
 }
 
 /** With an OpenID provider set up here: off to sign in with it, for someone who linked it. */
-function OidcSignIn({ target }: { target: string }) {
+function OidcSignIn({ target, fromBrowser }: { target: string; fromBrowser?: () => void }) {
   const state = useOidcState()
   const [said] = useState(() => new URLSearchParams(window.location.search).get('oidc'))
   const name = state.data?.name ?? 'your provider'
@@ -136,9 +140,45 @@ function OidcSignIn({ target }: { target: string }) {
   return (
     <div className="space-y-3">
       {note && <Notice tone={said === 'unlinked' ? 'warn' : 'error'}>{note}</Notice>}
-      {state.data?.set_up && (
-        <a href={oidcStart({ after: target })} className={`w-full ${buttonClass('secondary', 'lg')}`}>
-          Sign in with {state.data.name}
+      {state.data?.set_up &&
+        (fromBrowser ? (
+          // (In the desktop app: in your browser, where the provider knows you; in the app's
+          // window if that's what works.)
+          <>
+            <Button size="lg" className="w-full" onClick={fromBrowser}>
+              Sign in with {state.data.name}
+            </Button>
+            <a href={oidcStart({ after: target })} className="block text-sm text-accent hover:underline">
+              Sign in with {state.data.name} here instead
+            </a>
+          </>
+        ) : (
+          <a href={oidcStart({ after: target })} className={`w-full ${buttonClass('secondary', 'lg')}`}>
+            Sign in with {state.data.name}
+          </a>
+        ))}
+    </div>
+  )
+}
+
+/** In the desktop app, while your browser's open to sign in: what to do there, and the way
+ * back. Behind Cloudflare Access, the browser may ask for that first. */
+function BrowserWait({ provider, target }: { provider: string | null; target: string }) {
+  const seen = useAccessSeen()
+  const access = useAccessState()
+  const behindAccess = Boolean(seen.data || access.data?.set_up)
+  return (
+    <div className="space-y-4">
+      <p className="flex items-center justify-center gap-3 text-sm">
+        <Spinner small /> Sign in with your browser to continue.
+      </p>
+      {behindAccess && <p className="text-sm text-muted">Cloudflare Access may ask you to sign in there first.</p>}
+      <Button variant="ghost" className="w-full" onClick={cancelBrowserSignIn}>
+        Cancel
+      </Button>
+      {provider && (
+        <a href={oidcStart({ after: target })} onClick={cancelBrowserSignIn} className="block text-sm text-accent hover:underline">
+          Sign in with {provider} here instead
         </a>
       )}
     </div>
@@ -151,6 +191,15 @@ export function LoginPage() {
   const location = useLocation()
   const target = safeRedirect(location.state)
   const onSignedIn = useCallback(() => navigate(target, { replace: true }), [navigate, target])
+  // In the desktop app: passkeys and the sign-in provider in your browser (they can't, or
+  // may not, work in the app's window).
+  const browser = browserSignInWorks()
+  const fromBrowser = useBrowserSignIn()
+  const [via, setVia] = useState<string | null>(null)
+  const signInFromBrowser = (provider: string | null) => {
+    setVia(provider)
+    fromBrowser.mutate(undefined, { onSuccess: (me) => me && onSignedIn() })
+  }
   // A new instance: whoever signs in first becomes its admin, with the setup code from the log.
   const setup = useQuery({ queryKey: ['auth', 'setup'], queryFn: () => unwrap(api.GET('/api/auth/setup')) })
   const unclaimed = setup.data?.claimed === false
@@ -162,7 +211,7 @@ export function LoginPage() {
   const oidc = useOidcState()
   const [params] = useSearchParams()
   const local = params.has('local') || params.has('oidc')
-  const straight = !local && !meLoading && !me && !unclaimed && Boolean(oidc.data?.set_up && oidc.data.auto)
+  const straight = !local && !browser && !meLoading && !me && !unclaimed && Boolean(oidc.data?.set_up && oidc.data.auto)
   useEffect(() => {
     if (straight) goToOidc(target)
   }, [straight, target])
@@ -185,9 +234,17 @@ export function LoginPage() {
       </LoginShell>
     )
 
+  if (fromBrowser.isPending)
+    return (
+      <LoginShell>
+        <BrowserWait provider={via} target={target} />
+      </LoginShell>
+    )
+
   return (
     <LoginShell>
       <div className="space-y-4">
+        {fromBrowser.isError && <Notice tone="error">{errorMessage(fromBrowser.error)}</Notice>}
         {unclaimed && (
           <div className="space-y-2 text-left text-sm">
             <p className="text-muted">
@@ -211,10 +268,19 @@ export function LoginPage() {
           </div>
         )}
         {!unclaimed && <AccessSignIn onSignedIn={onSignedIn} />}
-        {!unclaimed && <OidcSignIn target={target} />}
+        {!unclaimed && (
+          <OidcSignIn target={target} fromBrowser={browser ? () => signInFromBrowser(oidc.data?.name ?? 'your provider') : undefined} />
+        )}
         <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
         {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
-        {!unclaimed && inDesktopApp() && <p className="text-center text-xs text-muted">Passkeys work in a browser, not in the app.</p>}
+        {!unclaimed && browser && (
+          <Button size="lg" className="w-full" onClick={() => signInFromBrowser(null)}>
+            Sign in with a passkey
+          </Button>
+        )}
+        {!unclaimed && inDesktopApp() && !browser && (
+          <p className="text-center text-xs text-muted">Passkeys work in a browser, not in the app.</p>
+        )}
       </div>
     </LoginShell>
   )
