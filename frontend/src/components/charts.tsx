@@ -410,7 +410,7 @@ export function Donut({
     paths.push({ slice, a, b: a + (slice.value / total) * Math.PI * 2 })
   }
   return (
-    <div className={`flex flex-wrap items-center ${compact ? 'gap-4' : 'gap-6'}`}>
+    <div className={`flex flex-wrap items-start ${compact ? 'gap-4' : 'gap-6'}`}>
       <div className="relative shrink-0" style={{ width: size, height: size }} onMouseLeave={() => setHover(null)}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={caption}>
           {total === 0 ? (
