@@ -51,6 +51,28 @@ export function useIgnoreFileErrors(libraryId: number) {
   })
 }
 
+/** What's arrived in the folders whose arrivals are tagged: how many are waiting, how many
+ * were tagged lately, and the albums left to check. */
+export function useArrivals(libraryId: number) {
+  return useQuery({
+    queryKey: [...filesKeys.summary(libraryId), 'arrivals'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/files/arrivals', { params: { path: { library_id: libraryId } } })),
+    refetchInterval: 60_000,
+  })
+}
+
+/** Mark new arrivals checked: they leave the list. */
+export function useArrivalsChecked(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/files/arrivals/checked', { params: { path: { library_id: libraryId } }, body: { ids } }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...filesKeys.summary(libraryId), 'arrivals'] }),
+  })
+}
+
 export function useStartScan(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({

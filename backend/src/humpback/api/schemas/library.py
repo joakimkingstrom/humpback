@@ -659,6 +659,11 @@ class MusicFolderOut(BaseModel):
     path: str
     files: int = Field(description="Music files read from it.")
     tag_editing: bool = Field(default=False, description="Its files may be changed.")
+    tag_arrivals: bool = Field(
+        default=False,
+        description="Files that arrive in it get their MusicBrainz release's tags, when it's "
+        "a clear match (its files have to be allowed to change).",
+    )
     scan_auto: bool = Field(
         default=False, description="Re-scans: every file is read again on the library's schedule."
     )
@@ -678,6 +683,7 @@ class MusicFolderSettingsIn(BaseModel):
     """A folder's settings: only what's given changes."""
 
     tag_editing: bool | None = None
+    tag_arrivals: bool | None = None
     scan_auto: bool | None = None
     quick_auto: bool | None = None
     new_music: bool | None = None

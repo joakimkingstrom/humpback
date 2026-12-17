@@ -34,12 +34,13 @@ from humpback.db.models import (
     FolderVideo,
     Library,
     MediaFile,
+    MusicFolder,
     NfoFile,
     Track,
 )
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import within
-from humpback.tags import embedded_lyrics, look
+from humpback.tags import arrivals, embedded_lyrics, look
 from humpback.tags.lyrics_kinds import (
     LYRICSFILE,
     SIDECARS,
@@ -769,6 +770,9 @@ async def _scan(
     reader = -READER if quick else READER
     folder_id = place.folder_id
     took = _Took()
+    # (A folder read for the first time: its files were there already, none has arrived.)
+    had = select(MediaFile.id).where(within(MediaFile, server.id, folder_id)).limit(1)
+    first = await db.scalar(had) is None
     root = await asyncio.to_thread(Path(place.root).resolve)
     walked = await asyncio.to_thread(walk_all, root, scope)
     took.step("walk")
@@ -808,6 +812,7 @@ async def _scan(
         or k[2] not in (READER, reader)
     ]
     stats["unchanged"] = len(files) - len(changed)
+    arrived = [f.path for f in changed if f.path not in known]
     for start in range(0, len(changed), BATCH):
         await report(stats["unchanged"] + stats["read"], len(files))
         batch = changed[start : start + BATCH]
@@ -862,6 +867,10 @@ async def _scan(
         )
     stats["removed"] = len(gone)
     tally = {"changed": stats["read"] + len(gone)}
+    if arrived and not first and not quick and folder_id is not None:
+        folder = await db.get(MusicFolder, folder_id)
+        if folder is not None and (noted := await arrivals.record(db, folder, arrived)):
+            stats["arrived"] = noted
     took.step("files")
     if quick:
         if folder_id is not None:

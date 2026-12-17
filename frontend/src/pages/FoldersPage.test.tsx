@@ -8,6 +8,7 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean; waiting?: boolean }[]
 let status: string
 let asked: string[]
+let said: Record<string, unknown>[]
 let artistJpg: Record<string, unknown>
 let coverJpg: Record<string, unknown>
 let saving: boolean
@@ -42,6 +43,7 @@ beforeEach(() => {
   folders = [{ id: 1, name: 'music', path: '/music', files: 6, tag_editing: false }]
   status = 'succeeded'
   asked = []
+  said = []
   artistJpg = {}
   coverJpg = {}
   saving = false
@@ -114,7 +116,9 @@ beforeEach(() => {
           new_music?: boolean
           name?: string
           first?: boolean
+          tag_arrivals?: boolean
         }
+        said.push(given)
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
         if (first) folders = [...folders.filter((f) => `${f.id}` === last), ...folders.filter((f) => `${f.id}` !== last)]
       }
@@ -211,6 +215,20 @@ it('allows changing a folder’s files from its settings', async () => {
   )
   expect(screen.getByText('6 files · files can be changed')).toBeTruthy()
   expect(asked).toEqual(['PUT /api/own-library/folders/1'])
+})
+
+it('tags a folder’s new arrivals once changing its files is allowed', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
+  const arrivals = () => within(settings).getByRole('switch', { name: /Tag new arrivals/ })
+  expect(arrivals()).toBeDisabled()
+  fireEvent.click(within(settings).getByRole('switch', { name: /Allow changing files/ }))
+  await vi.waitFor(() => expect(arrivals()).toBeEnabled())
+  expect(arrivals()).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(arrivals())
+  await vi.waitFor(() => expect(arrivals()).toHaveAttribute('aria-checked', 'true'))
+  expect(said).toContainEqual({ tag_arrivals: true })
 })
 
 it('scans a folder automatically once that’s on, as often as is chosen', async () => {

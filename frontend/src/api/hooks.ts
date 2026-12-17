@@ -165,7 +165,8 @@ export function useSetPicturePick() {
 }
 
 /** Add a music folder to the library ({path}), take one out ({remove}), read one again
- * ({scan}), say whether its files may be changed ({allow, on}), whether it's re-scanned on the
+ * ({scan}), say whether its files may be changed ({allow, on}), whether what arrives in it is tagged
+ * by itself ({arrivals, on}), whether it's re-scanned on the
  * schedule ({auto, on}) or has quick scans ({quick, on}), name it ({rename, name}), put it first ({first}), say whether the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */
 export function useMusicFolder() {
   const qc = useQueryClient()
@@ -176,6 +177,7 @@ export function useMusicFolder() {
         | { remove: number }
         | { scan: number }
         | { allow: number; on: boolean }
+        | { arrivals: number; on: boolean }
         | { auto: number; on: boolean }
         | { quick: number; on: boolean }
         | { actions: number; on: boolean }
@@ -212,9 +214,14 @@ export function useMusicFolder() {
                             params: { path: { folder_id: to.allow } },
                             body: { tag_editing: to.on },
                           })
-                        : 'remove' in to
-                          ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
-                          : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+                        : 'arrivals' in to
+                          ? api.PUT('/api/own-library/folders/{folder_id}', {
+                              params: { path: { folder_id: to.arrivals } },
+                              body: { tag_arrivals: to.on },
+                            })
+                          : 'remove' in to
+                            ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+                            : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
       ),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)

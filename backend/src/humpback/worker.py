@@ -1473,6 +1473,26 @@ async def write_known_tags_on_schedule(timestamp: int) -> None:
         await enqueue_write_known_tags("schedule")
 
 
+@app.periodic(cron="*/2 * * * *", periodic_id="tag-new-arrivals")
+@app.task(queue="maintenance", queueing_lock="tag-new-arrivals")
+async def tag_new_arrivals(timestamp: int) -> None:
+    """Every two minutes: what's arrived in the music folders whose arrivals are tagged, once
+    its folder has settled, gets its MusicBrainz release's tags (humpback.tags.arrivals)."""
+    from humpback.db.models import TagArrival
+    from humpback.tags import arrivals
+
+    async with get_sessionmaker()() as db:
+        waiting = await db.scalar(
+            select(TagArrival.id).where(TagArrival.state == "waiting").limit(1)
+        )
+        if waiting is None:
+            return
+        async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
+            stats = await arrivals.run(db, http, get_settings())
+    if stats["tagged"] or stats["check"]:
+        log.info("new arrivals: %s", stats)
+
+
 # --- housekeeping --------------------------------------------------------------------
 
 

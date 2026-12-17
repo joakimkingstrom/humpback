@@ -14,6 +14,7 @@ import {
   type RenamePlan,
 } from '../api/files'
 import { folderKey, type EditorFolder } from '../api/editor'
+import { ArrivalsCard } from '../components/ArrivalsCard'
 import { ChosenTags } from '../components/EditTagsDialog'
 import { CoverTagsDialog } from '../components/CoverTags'
 import { MenuButton, type MenuItem } from '../components/Menu'
@@ -175,6 +176,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
           .
         </Notice>
       )}
+      <ArrivalsCard libraryId={libraryId} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_1fr]">
         <div className="min-w-0 space-y-4">
           <Segmented

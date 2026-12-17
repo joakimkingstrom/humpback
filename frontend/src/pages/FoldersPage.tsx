@@ -41,6 +41,9 @@ const SETTINGS = 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 
 const MOUNT =
   'The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2 or MUSIC_MOUNT_3 in .env: they’re mounted at /music2 and /music3.'
 
+const ARRIVALS =
+  'Files that arrive in this folder, from Lidarr for example, get the tags of their MusicBrainz release: titles, artists, numbers, MusicBrainz IDs, genres, and the folder’s cover if they have none. Humpback waits until nothing new has arrived for a few minutes. Then it asks Lidarr which release it downloaded, or goes by the release ID in the files, what they sound like, or a search. Only clear matches are written, as an edit you can undo. The rest wait for you in Edit → Tags. Needs changing files allowed.'
+
 const EVERY: { value: 24 | 168 | 720; label: string }[] = [
   { value: 24, label: 'Daily' },
   { value: 168, label: 'Weekly' },
@@ -52,7 +55,8 @@ const scansOf = (f: Folder) =>
   f.quick_auto && f.scan_auto ? ' · quick scans and re-scans' : f.quick_auto ? ' · quick scans' : f.scan_auto ? ' · re-scans' : ''
 
 /** One folder's own settings, in a dialog: whether it has quick scans and re-scans, whether the
- * actions on import run for what's new in it, and whether its files may be changed. */
+ * actions on import run for what's new in it, whether its files may be changed, and whether
+ * what arrives in it is tagged by itself. */
 function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFirst: boolean; busy: boolean; onClose: () => void }) {
   const change = useMusicFolder()
   const [name, setName] = useState(folder.name)
@@ -133,6 +137,19 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
             labelledBy="folder-allow-changes"
             disabled={change.isPending}
             onChange={(on) => change.mutate({ allow: folder.id, on })}
+          />
+        </div>
+        <div className={`flex items-start justify-between gap-4 ${folder.tag_editing ? '' : 'opacity-50'}`}>
+          <span id="folder-tag-arrivals">
+            <span className="block font-medium">
+              <Help text={ARRIVALS}>Tag new arrivals</Help>
+            </span>
+          </span>
+          <Switch
+            on={folder.tag_editing && Boolean(folder.tag_arrivals)}
+            labelledBy="folder-tag-arrivals"
+            disabled={change.isPending || !folder.tag_editing}
+            onChange={(on) => change.mutate({ arrivals: folder.id, on })}
           />
         </div>
         {!isFirst && (
