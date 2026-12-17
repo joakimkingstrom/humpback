@@ -141,6 +141,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/app-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign The App In
+         * @description Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
+         *     the app that sent this challenge (humpback.auth.app_sign_in).
+         */
+        post: operations["sign_the_app_in_api_auth_app_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/app-sign-in/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Signed In
+         * @description The desktop app swaps a code from the browser, and its secret, for a session.
+         */
+        post: operations["app_signed_in_api_auth_app_sign_in_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/setup/account": {
         parameters: {
             query?: never;
@@ -11242,6 +11283,32 @@ export interface components {
              * @description Only when it's just been made: shown once.
              */
             password?: string | null;
+        };
+        /**
+         * AppSignInCodeOut
+         * @description The code to take back to the app: good once, for two minutes, with the app's secret.
+         */
+        AppSignInCodeOut: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * AppSignInIn
+         * @description The desktop app's challenge: the base64url SHA-256 of a secret it keeps.
+         */
+        AppSignInIn: {
+            /** Challenge */
+            challenge: string;
+        };
+        /**
+         * AppSignInRedeemIn
+         * @description The code the browser brought back, and the secret the challenge was made from.
+         */
+        AppSignInRedeemIn: {
+            /** Code */
+            code: string;
+            /** Secret */
+            secret: string;
         };
         /** AppTimeIn */
         AppTimeIn: {
@@ -24753,6 +24820,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_the_app_in_api_auth_app_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignInCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_signed_in_api_auth_app_sign_in_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInRedeemIn"];
             };
         };
         responses: {
