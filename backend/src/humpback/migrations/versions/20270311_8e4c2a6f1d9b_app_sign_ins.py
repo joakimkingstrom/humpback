@@ -2,7 +2,7 @@
 couple of minutes (humpback.auth.app_sign_in).
 
 Revision ID: 8e4c2a6f1d9b
-Revises: 7d2a4c9e1b6f
+Revises: 5b1e8d3f7a2c
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "8e4c2a6f1d9b"
-down_revision = "7d2a4c9e1b6f"
+down_revision = "5b1e8d3f7a2c"
 branch_labels = None
 depends_on = None
 
