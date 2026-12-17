@@ -132,9 +132,12 @@ describe('LoginPage', () => {
       const { signInWithBrowser, cancelSignIn } = app([])
       let back: (answer: object | null) => void = () => undefined
       signInWithBrowser.mockImplementationOnce(() => new Promise((resolve) => (back = resolve)))
-      expect(await screen.findByRole('link', { name: 'Sign in with Google here instead' })).toHaveAttribute('href', '/api/auth/oidc/start')
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
-      expect(await screen.findByRole('link', { name: 'Sign in with Google here instead' })).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Sign in with Google in this window instead' })).toHaveAttribute(
+        'href',
+        '/api/auth/oidc/start',
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google in your browser' }))
+      expect(await screen.findByRole('link', { name: 'Sign in with Google in this window instead' })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(cancelSignIn).toHaveBeenCalledOnce()
       back(null)

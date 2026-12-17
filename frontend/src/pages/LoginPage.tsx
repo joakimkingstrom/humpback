@@ -146,10 +146,10 @@ function OidcSignIn({ target, fromBrowser }: { target: string; fromBrowser?: () 
           // window if that's what works.)
           <>
             <Button size="lg" className="w-full" onClick={fromBrowser}>
-              Sign in with {state.data.name}
+              Sign in with {state.data.name} in your browser
             </Button>
             <a href={oidcStart({ after: target })} className="block text-sm text-accent hover:underline">
-              Sign in with {state.data.name} here instead
+              Sign in with {state.data.name} in this window instead
             </a>
           </>
         ) : (
@@ -178,7 +178,7 @@ function BrowserWait({ provider, target }: { provider: string | null; target: st
       </Button>
       {provider && (
         <a href={oidcStart({ after: target })} onClick={cancelBrowserSignIn} className="block text-sm text-accent hover:underline">
-          Sign in with {provider} here instead
+          Sign in with {provider} in this window instead
         </a>
       )}
     </div>
