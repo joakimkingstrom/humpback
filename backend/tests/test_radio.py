@@ -71,6 +71,9 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     assert station["left_out"][0]["name"] == "Radiohead" and station["ready_made"] is None
     edited = await owner.put(f"{url}/{station['id']}", json={**body, "dj": "arc"}, headers=CSRF)
     assert edited.json()["dj"] == "arc"
+    # Any DJ: one that plays along with anything too.
+    edited = await owner.put(f"{url}/{station['id']}", json={**body, "dj": "groupie"}, headers=CSRF)
+    assert edited.json()["dj"] == "groupie"
     assert [s["name"] for s in (await owner.get(url)).json()][-1] == "Calm, no Radiohead"
     assert (await owner.put(f"{url}/999999", json=body, headers=CSRF)).status_code == 404
 
@@ -208,6 +211,16 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: 
     assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
     assert songs[0]["bridge"] is True and len(songs) >= 2
     assert 300 not in {s["item_key"] for s in songs}
+
+    # With a DJ that plays along (its tracks are asked for as each of the station's starts),
+    # the radio puts in nothing of its own: just its pick.
+    station = {"source": {"kind": "library"}, "dj": "twofer"}
+    got = await owner.post(
+        f"/api/libraries/{sid}/radio/next",
+        json={"station": station, "history": [300], "count": 1},
+        headers=CSRF,
+    )
+    assert [s["bridge"] for s in got.json()["songs"]] == [False]
 
 
 @pytest.mark.db

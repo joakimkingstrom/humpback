@@ -67,10 +67,12 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     assert await dj("bridge", 999, next=300) == []
 
 
-def test_a_station_saved_with_a_dj_thats_gone_has_the_bridge() -> None:
-    for gone in ("stretch", "gemini", "freeze", "contempo", "groupie"):
-        assert StationSpec.model_validate({"dj": gone}).dj == "bridge"
-    assert StationSpec.model_validate({"dj": "arc"}).dj == "arc"
+def test_a_station_can_have_any_dj() -> None:
+    every = ("none", "bridge", "arc", "stretch", "freeze", "contempo", "twofer", "groupie")
+    for dj in (*every, "friends"):
+        assert StationSpec.model_validate({"dj": dj}).dj == dj
+    # One there was while a Plex library could play, and isn't now: the bridge.
+    assert StationSpec.model_validate({"dj": "gemini"}).dj == "bridge"
 
 
 async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:

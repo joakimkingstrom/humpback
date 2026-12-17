@@ -858,6 +858,56 @@ it('turning the DJ off takes out its tracks still to come', async () => {
   expect(e.getPlayerState().dj).toEqual([])
 })
 
+it('a station with a DJ that plays along: its tracks go in as each of the station’s starts', async () => {
+  answers.set('/radio/next', { songs: [radioSong(300), radioSong(301), radioSong(302)] })
+  answers.set('/radio/dj', { songs: [{ item_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.startStation(5, {
+    id: 9,
+    name: 'Encore radio',
+    spec: { ...library, dj: 'twofer' as const },
+    rules: { queue: 'shown', skip: true, back: true },
+  })
+  await flush()
+  await flush()
+  const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
+  expect(asked()[0]).toMatchObject({ dj: 'twofer', after: 300 })
+})
+
+it('a station with no DJ: the DJ on what plays stays out of it, and any DJ can be chosen while it plays', async () => {
+  const e = await engine()
+  await e.setGuestDj('groupie') // (on what plays: not on a station, which has its own)
+  answers.set('/radio/next', { songs: [radioSong(300), radioSong(301), radioSong(302)] })
+  answers.set('/radio/dj', { songs: [{ item_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
+  served = queue(songs([300, 301, 302]))
+  await e.startStation(5, {
+    id: null,
+    name: 'Library radio',
+    spec: { ...library, dj: 'none' as const },
+    rules: { queue: 'shown', skip: true, back: true },
+  })
+  await flush()
+  await flush()
+  const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
+  expect(asked()).toEqual([])
+
+  // The Residency, while it plays: it starts with what's playing now.
+  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
+  await e.tuneStation({ dj: 'freeze' })
+  expect(e.getPlayerState().station?.spec.dj).toBe('freeze')
+  expect(asked()).toEqual([expect.objectContaining({ dj: 'freeze', after: 300 })])
+  expect(e.getPlayerState().dj).toContain(600)
+
+  // Back to no DJ: its track still to come goes, and it asks no more.
+  served = queue(songs([300, 301, 302]))
+  await e.tuneStation({ dj: 'none' })
+  expect(requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))).toContain('600')
+  expect(e.getPlayerState().dj).not.toContain(600)
+  expect(asked()).toHaveLength(1)
+  await e.setGuestDj(null)
+})
+
 it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {
   served = queue(songs([302, 303]), 502)
   const e = await engine()
