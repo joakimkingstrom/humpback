@@ -111,10 +111,16 @@ type Prompt = {
 }
 const prompt = (): Prompt | undefined => (window as unknown as { PublicKeyCredential?: Prompt }).PublicKeyCredential
 
+/** Whether this is the desktop app (its bridge is there). The app can't use passkeys: Electron
+ * has no passkey prompt, and macOS only gives an app passkeys for addresses its developer
+ * registered with Apple, which a server of your own can't be. (Asked, it never answers.) */
+export const inDesktopApp = () => typeof window !== 'undefined' && Boolean((window as { humpback?: { native?: unknown } }).humpback?.native)
+
 /** Whether this browser can make and use passkeys here (it needs https, or localhost, and a
- * browser from the last couple of years). */
+ * browser from the last couple of years; not the desktop app). */
 export const passkeysWork = () =>
   typeof window !== 'undefined' &&
+  !inDesktopApp() &&
   window.isSecureContext !== false &&
   !!navigator.credentials &&
   !!prompt()?.parseCreationOptionsFromJSON &&

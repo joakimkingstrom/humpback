@@ -5,6 +5,7 @@ import { api, errorMessage, unwrap } from '../api/client'
 import {
   goToOidc,
   oidcStart,
+  inDesktopApp,
   passkeyProblem,
   passkeysWork,
   useAccessSignIn,
@@ -213,6 +214,7 @@ export function LoginPage() {
         {!unclaimed && <OidcSignIn target={target} />}
         <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
         {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
+        {!unclaimed && inDesktopApp() && <p className="text-center text-xs text-muted">Passkeys work in a browser, not in the app.</p>}
       </div>
     </LoginShell>
   )
