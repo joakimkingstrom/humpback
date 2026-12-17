@@ -91,7 +91,7 @@ Already running Traefik? Copy `compose.override.example.yaml` to `compose.overri
 
 ### The images
 
-On the first start, Compose builds Humpback from this folder, with an image for each kind of service:
+Compose pulls Humpback's published images from the GitHub Container Registry, one for each kind of service:
 
 - `humpback-web`: the web app.
 - `humpback-worker`: the worker, echo, and the database updates.
@@ -100,12 +100,16 @@ On the first start, Compose builds Humpback from this folder, with an image for 
 
 Each image holds only what its service uses. They're "distroless": Python, the libraries Humpback needs, and Humpback, with no shell or package manager. So `docker compose exec frontend humpback …` works, but a shell doesn't.
 
-To update, fetch the newer code and build again:
+They follow the releases: the `stable` tag is always the newest. To stay on one, set `HUMPBACK_VERSION` in `.env` to its version (`0.3.2131`, say).
+
+To update, pull the newer images and start again:
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+To build the images from this folder instead, see `compose.override.example.yaml`.
 
 ### On a phone
 

@@ -208,7 +208,7 @@ Requests after using Phases 1–4 on the real library. Notes in italics are how 
 - The lightbox blurs what's behind it.
 - PWA install, offline shell (service worker keeps the app shell; an offline banner, and a "can't be reached" screen instead of signing you out)
 - M3U8 playlist exports (each playlist's last build: Plex's file paths or relative to the music folder)
-- Docs and published images (GHCR: amd64 + arm64 after CI passes on main; compose doesn't use them: it builds Humpback from the folder it's in)
+- Docs and published images (GHCR: amd64 + arm64 after CI passes on main; compose uses them, `stable` unless HUMPBACK_VERSION names a release; compose.override.example.yaml builds from the folder instead)
 
 ## Previews and "Guess the intro"
 

@@ -40,3 +40,22 @@ networks:
 #       config:
 #         - subnet: 192.168.1.0/24
 #           gateway: 192.168.1.1
+
+# Building the images from this folder instead of pulling them (to try a change, say).
+# Merge into the above, then `docker compose up -d --build`:
+#
+# services:
+#   db-init: &worker
+#     build: { context: ., target: worker }
+#     image: humpback-worker
+#   worker: *worker
+#   echo: *worker
+#   frontend:
+#     build: { context: ., target: web }
+#     image: humpback-web
+#   media:
+#     build: { context: ., target: media }
+#     image: humpback-media
+#   sonic:
+#     build: { context: ., dockerfile: analyser/Dockerfile }
+#     image: humpback-sonic
