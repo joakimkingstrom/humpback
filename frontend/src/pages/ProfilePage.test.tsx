@@ -163,7 +163,9 @@ describe('Profile', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    const ending = await screen.findByRole('slider', { name: 'Quiet ending below' })
+    expect(screen.queryByRole('slider', { name: 'Quiet ending below' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Advanced' }))
+    const ending = screen.getByRole('slider', { name: 'Quiet ending below' })
     expect(ending).toHaveValue('-12')
     expect(screen.getAllByText('\u221212 dB')).toHaveLength(2)
     fireEvent.change(ending, { target: { value: '-20' } })
