@@ -53,9 +53,9 @@ def test_the_database_starts_from_one_schema() -> None:
 
     script = ScriptDirectory.from_config(alembic_config())
     [base] = script.get_bases()
-    assert base == "b5d9f3a7c2e4"  # (the last of the migrations before: their databases match)
+    assert base == "8e4c2a6f1d9b"  # (the last of the migrations before: their databases match)
     starting = importlib.import_module(
-        "humpback.migrations.versions.20261215_b5d9f3a7c2e4_the_starting_schema"
+        "humpback.migrations.versions.20261217_8e4c2a6f1d9b_the_starting_schema"
     )
     said = starting.statements()
     assert len(said) > 700 and all(s.endswith(";") for s in said)

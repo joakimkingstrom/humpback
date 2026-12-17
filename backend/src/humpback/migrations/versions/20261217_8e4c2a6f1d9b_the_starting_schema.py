@@ -1,16 +1,17 @@
 # ruff: noqa: E501  (Postgres's statements, as it writes them)
-"""Humpback's database as it starts: every table, index and constraint, as the 183
-migrations before it (12 November to 15 December 2026) left them, in one step.
+"""Humpback's database as it starts: every table, index and constraint, as the 188
+migrations before it (12 November to 17 December 2026) left them, in one step.
 
 It has the revision ID of the last of those migrations, so a database they made is already
-up to date here and nothing runs on it. A new database gets all of it at once. Migrations
-from here on go on top of this one as before (`alembic revision`).
+up to date here and nothing runs on it. A new database gets all of it at once. A database
+stopped partway through them is brought up to date by the version before this one first.
+Migrations from here on go on top of this one as before (`alembic revision`).
 
 The statements are Postgres's own description of that database (pg_dump --schema-only,
 without its session settings): what the models describe (humpback.db.models), with the
 names, defaults and generated columns as Postgres keeps them.
 
-Revision ID: b5d9f3a7c2e4
+Revision ID: 8e4c2a6f1d9b
 Revises:
 """
 
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "b5d9f3a7c2e4"
+revision = "8e4c2a6f1d9b"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -142,6 +143,13 @@ CREATE TABLE public.app_play_queues (
     position_ms bigint NOT NULL,
     changed_by character varying(100),
     changed_at timestamp with time zone NOT NULL
+);
+
+CREATE TABLE public.app_sign_ins (
+    code_hash character varying(64) NOT NULL,
+    challenge character varying(64) NOT NULL,
+    user_id integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL
 );
 
 CREATE TABLE public.app_time (
@@ -668,7 +676,9 @@ CREATE TABLE public.libraries (
     public_address character varying(64),
     folder_check jsonb DEFAULT '{}'::jsonb NOT NULL,
     tag_editing boolean DEFAULT false NOT NULL,
-    kind character varying(8) DEFAULT 'plex'::character varying NOT NULL
+    kind character varying(8) DEFAULT 'plex'::character varying NOT NULL,
+    tuner_hidden jsonb DEFAULT '[]'::jsonb NOT NULL,
+    dial_words jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 CREATE SEQUENCE public.libraries_id_seq
@@ -928,7 +938,8 @@ CREATE TABLE public.media_files (
     audio jsonb,
     folder_id integer,
     lyrics_seen jsonb,
-    all_tags jsonb
+    all_tags jsonb,
+    error_ignored boolean DEFAULT false NOT NULL
 );
 
 CREATE SEQUENCE public.media_files_id_seq
@@ -2445,6 +2456,9 @@ ALTER TABLE ONLY public.app_passwords
 ALTER TABLE ONLY public.app_play_queues
     ADD CONSTRAINT pk_app_play_queues PRIMARY KEY (user_id, library_id);
 
+ALTER TABLE ONLY public.app_sign_ins
+    ADD CONSTRAINT pk_app_sign_ins PRIMARY KEY (code_hash);
+
 ALTER TABLE ONLY public.app_time
     ADD CONSTRAINT pk_app_time PRIMARY KEY (user_id, day);
 
@@ -2974,6 +2988,8 @@ CREATE INDEX ix_albums_server_section ON public.albums USING btree (library_id, 
 
 CREATE INDEX ix_app_passwords_user_id ON public.app_passwords USING btree (user_id);
 
+CREATE INDEX ix_app_sign_ins_expires_at ON public.app_sign_ins USING btree (expires_at);
+
 CREATE INDEX ix_artist_days_month_day ON public.artist_days USING btree (month_day);
 
 CREATE INDEX ix_artist_picture_versions_mbid ON public.artist_picture_versions USING btree (mbid, kind, id);
@@ -3007,6 +3023,8 @@ CREATE INDEX ix_library_connections_library_id ON public.library_connections USI
 CREATE INDEX ix_library_connections_user_id ON public.library_connections USING btree (user_id);
 
 CREATE INDEX ix_listen_imports_user ON public.listen_imports USING btree (user_id, created_at);
+
+CREATE INDEX ix_listens_duplicate_of ON public.listens USING btree (duplicate_of) WHERE (duplicate_of IS NOT NULL);
 
 CREATE INDEX ix_listens_user_time ON public.listens USING btree (user_id, listened_at);
 
@@ -3174,6 +3192,9 @@ ALTER TABLE ONLY public.app_play_queues
 
 ALTER TABLE ONLY public.app_play_queues
     ADD CONSTRAINT fk_app_play_queues_user_id_users FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.app_sign_ins
+    ADD CONSTRAINT fk_app_sign_ins_user_id_users FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.app_time
     ADD CONSTRAINT fk_app_time_user_id_users FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
