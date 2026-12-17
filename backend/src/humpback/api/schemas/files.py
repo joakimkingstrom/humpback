@@ -750,3 +750,32 @@ class TagWritingIn(BaseModel):
 
 class TagWritingNowOut(BaseModel):
     queued: bool = Field(description="False: it's waiting to start already.")
+
+
+class ArrivalToCheck(BaseModel):
+    """An album (or a folder, when the library hasn't put its files on one) whose new
+    arrivals weren't tagged by themselves."""
+
+    album_key: int | None
+    artist: str | None
+    title: str = Field(description="The album's title, else the folder's path.")
+    folder: str = Field(description="Where the files arrived: the music folder's name and path.")
+    files: int
+    note: str | None = Field(description="Why it wasn't tagged by itself.")
+    release_id: str | None = Field(description="The likeliest MusicBrainz release found.")
+    source: Literal["lidarr", "tags", "sound", "search"] | None
+    found_at: dt.datetime
+    ids: list[int] = Field(description="The arrivals, to mark them checked.")
+
+
+class ArrivalsOut(BaseModel):
+    """New arrivals in the music folders whose arrivals are tagged."""
+
+    folders: int = Field(description="Music folders with Tag new arrivals on.")
+    waiting: int = Field(description="Files waiting for their folder to settle.")
+    tagged: int = Field(description="Files tagged by themselves in the last 30 days.")
+    check: list[ArrivalToCheck]
+
+
+class ArrivalsCheckedIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=5000)
