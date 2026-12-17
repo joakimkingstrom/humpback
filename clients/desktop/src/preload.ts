@@ -21,15 +21,52 @@ const CHANNEL = {
   history: 'humpback:history',
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
+  colours: 'humpback:colours',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 }
-const BRIDGE_VERSION = 2
+const BRIDGE_VERSION = 3
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
 // (So does whether two fingers swipe between pages: read as the window opens.)
 const twoFingerSwipe = !process.argv.includes('--humpback-swipe=0')
+// (And the window's own title bar: the room its buttons take, and a usual title bar's height.)
+const bar = process.argv
+  .find((a) => a.startsWith('--humpback-bar='))
+  ?.slice('--humpback-bar='.length)
+  .split(',')
+  .map(Number)
+const titleBar = bar && bar.length === 3 && bar.every(Number.isFinite) ? { left: bar[0], right: bar[1], height: bar[2] } : null
+
+/** Until Play says it draws the title bar (as its header), any page gets a strip at the top to
+ * drag the window by, and the window buttons' strip (on Windows and Linux) takes its colours. */
+let playBar = false
+function plainBar() {
+  if (!titleBar || playBar || document.getElementById('humpback-title-bar')) return
+  const strip = document.createElement('div')
+  strip.id = 'humpback-title-bar'
+  strip.setAttribute('aria-hidden', 'true')
+  strip.style.cssText = `position:fixed;inset:0 0 auto 0;height:${titleBar.height}px;z-index:2147483647;-webkit-app-region:drag;app-region:drag`
+  document.documentElement.append(strip)
+  document.documentElement.classList.add('humpback-bar')
+  ipcRenderer.send(CHANNEL.colours, pageColours())
+}
+
+/** The page's own colours: its body's, or the page's, or white with black text. */
+function pageColours() {
+  const solid = (c: string) => c && c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c)
+  const [body, page] = [getComputedStyle(document.body), getComputedStyle(document.documentElement)]
+  return {
+    background: [body.backgroundColor, page.backgroundColor].find(solid) ?? 'rgb(255, 255, 255)',
+    text: [body.color, page.color].find(solid) ?? 'rgb(0, 0, 0)',
+  }
+}
+
+if (titleBar) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', plainBar, { once: true })
+  else plainBar()
+}
 
 if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('humpbackDesktop', {
@@ -68,8 +105,17 @@ if (location.protocol === 'file:') {
         ipcRenderer.removeListener(CHANNEL.history, handler)
       }
     },
-    handles: (what: 'reload'[]) => ipcRenderer.send(CHANNEL.handles, what),
+    handles(what: ('reload' | 'titlebar')[]) {
+      if (titleBar && Array.isArray(what) && what.includes('titlebar')) {
+        playBar = true
+        document.getElementById('humpback-title-bar')?.remove()
+        document.documentElement.classList.remove('humpback-bar')
+      }
+      ipcRenderer.send(CHANNEL.handles, what)
+    },
     twoFingerSwipe,
+    titleBar: titleBar && { left: titleBar.left, right: titleBar.right },
+    colours: (colours: { background: string; text: string }) => ipcRenderer.send(CHANNEL.colours, colours),
   }
   contextBridge.exposeInMainWorld('humpback', { native })
   // On a sign-in page away from your server (the app says which), the page's two-finger swipes

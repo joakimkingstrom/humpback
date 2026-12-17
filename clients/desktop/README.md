@@ -15,6 +15,7 @@ Your server's Play in an app of its own, for macOS, Windows and Linux. The app a
 - **Keeps playing** when the window's closed, if you want it to. That's on by default; quit from the tray or the menu.
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that). This works before you've signed in too, on your server's sign-in page and on a sign-in provider's pages.
 - **Reload keeps the music playing**: the header's reload button or ⌘R (Ctrl+R) fetches everything again and draws the page afresh, while the player carries on. When your server has a new version, or with ⇧⌘R (Reload fully), the whole page loads again and the music carries on where it was once it has.
+- **The title bar is the app's**, in its colours: Play's header is the title bar, with the window's buttons in it, and any other page (a sign-in page, say) has a strip at the top to drag the window by.
 
 It's a shell around your server's own Play (`/play`): everything else is your server's. An update to the server reaches the app with nothing to install.
 
@@ -23,6 +24,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 - `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
 - `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.humpback.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
+- `src/titleBar.ts`: the window's own title bar. Play draws it as its header once it has said it handles it (the bridge's version 3); on Windows and Linux, the window's buttons take the page's colours.
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
 - `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.

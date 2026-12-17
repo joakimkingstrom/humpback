@@ -7,10 +7,11 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 2
+export const BRIDGE_VERSION = 3
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
+// 3: the title bar drawn by Play (`handles(['titlebar'])`, `titleBar`, `colours`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -55,10 +56,17 @@ export type NativeBridge = {
   onHistory(listener: (history: History) => void): () => void
   /** (2) What Play does itself when asked: the app then sends it those commands instead of
    * doing them (until the page is loaded again). */
-  handles(what: 'reload'[]): void
+  handles(what: ('reload' | 'titlebar')[]): void
   /** (2) Whether a two-finger sideways swipe goes back and forward: macOS's "Swipe between
    * pages" setting (on as it comes), and on elsewhere. */
   twoFingerSwipe: boolean
+  /** (3) The room the window's own buttons take at the top's left and right, in pixels, once
+   * Play says it `handles` the title bar: its header then is the title bar, with the window's
+   * buttons in it (null: the window has its usual title bar). */
+  titleBar: { left: number; right: number } | null
+  /** (3) Play's colours, for the window buttons' strip on Windows and Linux: plain colours
+   * (#rrggbb, rgb()), as they change. */
+  colours(colours: { background: string; text: string }): void
 }
 
 /** The channels between the preload and the app's main process. */
@@ -73,6 +81,7 @@ export const CHANNEL = {
   history: 'humpback:history',
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
+  colours: 'humpback:colours',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 } as const

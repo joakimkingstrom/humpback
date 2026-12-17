@@ -49,9 +49,12 @@ type Listener = (command: unknown) => void
 function fakeBridge(version = 1) {
   const told: unknown[] = []
   const handles: unknown[] = []
+  const colours: unknown[] = []
   let listener: Listener | null = null
   const native = {
     version,
+    titleBar: { left: 84, right: 0 },
+    colours: (c: unknown) => colours.push(c),
     handles: (what: unknown) => handles.push(what),
     onHistory: () => () => undefined,
     platform: 'darwin',
@@ -63,7 +66,13 @@ function fakeBridge(version = 1) {
     },
   }
   ;(window as { humpback?: unknown }).humpback = { native }
-  return { told, handles, send: (command: unknown) => listener?.(command), listening: () => listener !== null }
+  return {
+    told,
+    handles,
+    colours,
+    send: (command: unknown) => listener?.(command),
+    listening: () => listener !== null,
+  }
 }
 
 const changed = () => player.listeners.forEach((l) => l())
@@ -141,6 +150,42 @@ describe('the desktop app’s bridge', () => {
     app.send({ kind: 'reload', fully: false })
     app.send({ kind: 'reload', fully: true })
     expect(reloadPlay.mock.calls.map((c) => (c as unknown[])[1])).toEqual([{ fully: false }, { fully: true }])
+    stop()
+  })
+
+  it('draws the window’s title bar as its header, in its colours (bridge 3)', async () => {
+    vi.useFakeTimers()
+    const app = fakeBridge(3)
+    document.body.style.background = 'rgb(11, 28, 44)'
+    document.body.style.color = 'rgb(234, 244, 244)'
+    const stop = connectNative(new QueryClient())
+    const root = document.documentElement
+    expect(app.handles).toEqual([['reload', 'titlebar']])
+    expect(root.classList.contains('app-title-bar')).toBe(true)
+    expect(root.style.getPropertyValue('--app-bar-left')).toBe('84px')
+    expect(app.colours).toEqual([{ background: 'rgb(11, 28, 44)', text: 'rgb(234, 244, 244)' }])
+    // (A new colour, from the next track's cover: the app hears it once it's settled.)
+    document.body.style.background = 'rgb(40, 20, 30)'
+    root.classList.add('cover-colours')
+    await Promise.resolve()
+    vi.advanceTimersByTime(2500)
+    expect(app.colours).toHaveLength(1)
+    vi.advanceTimersByTime(100)
+    expect(app.colours[1]).toEqual({ background: 'rgb(40, 20, 30)', text: 'rgb(234, 244, 244)' })
+    stop()
+    expect(root.classList.contains('app-title-bar')).toBe(false)
+    expect(root.style.getPropertyValue('--app-bar-left')).toBe('')
+    root.classList.remove('cover-colours')
+    document.body.removeAttribute('style')
+    vi.useRealTimers()
+  })
+
+  it('leaves the title bar be with an app from before', () => {
+    const app = fakeBridge(2)
+    const stop = connectNative(new QueryClient())
+    expect(app.handles).toEqual([['reload']])
+    expect(document.documentElement.classList.contains('app-title-bar')).toBe(false)
+    expect(app.colours).toEqual([])
     stop()
   })
 

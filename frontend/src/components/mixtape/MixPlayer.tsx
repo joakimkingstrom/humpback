@@ -351,7 +351,7 @@ export function MixPlayer({
         }}
       />
       <header
-        className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute inset-x-6 top-4'}`}
+        className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute left-[max(1.5rem,var(--app-bar-left))] right-[max(1.5rem,var(--app-bar-right))] top-4'}`}
       >
         {top ?? (
           <>

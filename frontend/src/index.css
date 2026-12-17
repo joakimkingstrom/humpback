@@ -912,3 +912,38 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 
 /* Styles other than Soft (Pop, and anyone's own) are written from their definitions by
    src/themes/compile.ts, under :root[data-styled]. */
+
+/* In the desktop app, Play's header is the window's title bar (player/native.ts, drawTitleBar):
+   the window's buttons sit in it, at the left on macOS and the right elsewhere, and the rest of
+   it drags the window. What can be clicked anywhere stays clickable. (The full-window views
+   leave the buttons room too, with the same two values: none outside the app.) */
+:root {
+  --app-bar-left: 0px;
+  --app-bar-right: 0px;
+}
+.app-title-bar .pop-header {
+  -webkit-app-region: drag;
+  app-region: drag;
+  padding-left: var(--app-bar-left);
+  padding-right: var(--app-bar-right);
+}
+.app-title-bar
+  :is(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    label,
+    summary,
+    [role='button'],
+    [role='slider'],
+    [role='switch'],
+    [role='combobox'],
+    [role='tab'],
+    [role='menuitem'],
+    [tabindex]
+  ) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
