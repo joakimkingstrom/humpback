@@ -7519,6 +7519,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/sonic/words/{dial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name Dial Ends
+         * @description The words at a dial's two ends, wherever it's turned (the owner's choice, for
+         *     everyone): any of the four every library has, or the server's own. An end left empty has
+         *     the dial's own words again. Answers every dial's words that were changed.
+         */
+        put: operations["name_dial_ends_api_libraries__library_id__sonic_words__dial__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/sonic/dials/{slug}": {
         parameters: {
             query?: never;
@@ -13171,6 +13193,26 @@ export interface components {
              * @description Whether a deletion of your scrobbles is under way.
              */
             deleting: boolean;
+        };
+        /**
+         * DialWordsIn
+         * @description Words for a dial's two ends: empty or none puts back the dial's own.
+         */
+        DialWordsIn: {
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
+        };
+        /**
+         * DialWordsOut
+         * @description The words at a dial's two ends, as the owner gave them (none: the dial's own).
+         */
+        DialWordsOut: {
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
         };
         /**
          * Dials
@@ -22699,6 +22741,13 @@ export interface components {
              * @default []
              */
             tuner_hidden: string[];
+            /**
+             * Dial Words
+             * @default {}
+             */
+            dial_words: {
+                [key: string]: components["schemas"]["DialWordsOut"];
+            };
         };
         /**
          * SonicTunerIn
@@ -37861,6 +37910,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_dial_ends_api_libraries__library_id__sonic_words__dial__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                dial: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DialWordsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["DialWordsOut"];
+                    };
                 };
             };
             /** @description Validation Error */

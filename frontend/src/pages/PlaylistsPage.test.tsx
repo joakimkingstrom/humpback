@@ -22,12 +22,14 @@ let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let playlists: unknown[] = []
 let taught: string[] = []
 let ownDials: { slug: string; low: string; high: string }[] = []
+let dialWords: Record<string, { low?: string; high?: string }> = {}
 let analysed = false
 let instruments: { name: string; tracks: number }[] = []
 
 beforeEach(() => {
   taught = []
   ownDials = []
+  dialWords = {}
   analysed = false
   instruments = []
   playlists = []
@@ -64,7 +66,8 @@ beforeEach(() => {
         { id: 2, name: 'Christmas' },
         { id: 3, name: 'Audiobooks' },
       ])
-    if (path === '/api/libraries/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials })
+    if (path === '/api/libraries/1/sonic')
+      return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials, dial_words: dialWords })
     if (path === '/api/libraries/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/libraries/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
     if (path === '/api/libraries/1/playlists/preview') {
@@ -477,13 +480,28 @@ describe('Playlists', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
     const dials = screen.getByRole('region', { name: 'DJ dials' })
     fireEvent.change(await within(dials).findByRole('slider', { name: 'Heaviness' }), { target: { value: '2' } })
-    expect(within(dials).getByText('Heavy as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    expect(within(dials).getByText('Melt my face', { selector: '.text-accent' })).toBeInTheDocument()
     expect(within(dials).getByText(/Energy goes by what each track sounds like/)).toBeInTheDocument()
     await vi.waitFor(async () =>
       expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },
       }),
     )
+  })
+
+  it('has the words the owner gave a dial’s ends', async () => {
+    taught = ['heavy']
+    ownDials = [{ slug: 'd1', low: 'Dark', high: 'Bright' }]
+    dialWords = { heavy: { high: 'Face melter' }, d1: { low: 'Goth club' } }
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
+    const dials = screen.getByRole('region', { name: 'DJ dials' })
+    fireEvent.change(await within(dials).findByRole('slider', { name: 'Heaviness' }), { target: { value: '2' } })
+    expect(within(dials).getByText('Face melter', { selector: '.text-accent' })).toBeInTheDocument()
+    // (The other end keeps the dial's own.)
+    expect(within(dials).getByText('Elevator music')).toBeInTheDocument()
+    fireEvent.change(within(dials).getByRole('slider', { name: 'Dark to bright' }), { target: { value: '-2' } })
+    expect(within(dials).getByText('Goth club', { selector: '.text-accent' })).toBeInTheDocument()
   })
 
   it('has the server’s own dials once they’re in use, by their ends’ names', async () => {
@@ -508,7 +526,7 @@ describe('Playlists', () => {
     const dials = screen.getByRole('region', { name: 'DJ dials' })
     fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })
     fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
-    expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    expect(within(dials).getByText('Techno Viking', { selector: '.text-accent' })).toBeInTheDocument()
     // Nothing’s been taught: no Heaviness dial, and Energy goes by Plex’s words.
     expect(within(dials).queryByRole('slider', { name: 'Heaviness' })).toBeNull()
     expect(within(dials).getByText(/Energy comes from the moods, styles and genres/)).toBeInTheDocument()

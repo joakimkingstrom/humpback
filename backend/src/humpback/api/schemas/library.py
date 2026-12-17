@@ -376,6 +376,20 @@ class SonicOwnDialNameOut(BaseModel):
     preset: bool = Field(False, description="One every library has, not one the owner made.")
 
 
+class DialWordsOut(BaseModel):
+    """The words at a dial's two ends, as the owner gave them (none: the dial's own)."""
+
+    low: str | None = None
+    high: str | None = None
+
+
+class DialWordsIn(BaseModel):
+    """Words for a dial's two ends: empty or none puts back the dial's own."""
+
+    low: str | None = Field(None, max_length=40)
+    high: str | None = Field(None, max_length=40)
+
+
 class SonicStatusOut(BaseModel):
     """How much of the library Humpback's own sonic analysis (humpback-sonic) covers."""
 
@@ -397,6 +411,8 @@ class SonicStatusOut(BaseModel):
     # The dials the owner left out of the DJ button's: "energy", "heavy", "popularity",
     # "rating", or one of the server's own by its slug.
     tuner_hidden: list[str] = []
+    # The words the owner gave dials' ends, by dial as above (only those changed).
+    dial_words: dict[str, DialWordsOut] = {}
 
 
 class SonicTunerIn(BaseModel):

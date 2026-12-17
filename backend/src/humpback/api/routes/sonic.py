@@ -25,6 +25,8 @@ from humpback.api.deps import AdminDep, DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
+    DialWordsIn,
+    DialWordsOut,
     SonicAnalyserIn,
     SonicAnalyserOut,
     SonicCompareOut,
@@ -166,10 +168,12 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
     conn = await get_connection(db, user, library_id)
     found = await db.get(SonicImport, conn.library_id)
     hidden = list(conn.server.tuner_hidden or [])
+    words = _words_out(conn.server.dial_words)
     if found is None:
-        return SonicStatusOut(available=False, tuner_hidden=hidden)
+        return SonicStatusOut(available=False, tuner_hidden=hidden, dial_words=words)
     return SonicStatusOut(
         tuner_hidden=hidden,
+        dial_words=words,
         available=found.problem is None,
         imported_at=found.imported_at,
         tracks=found.tracks,
@@ -559,6 +563,32 @@ async def show_on_tuner(
     return hidden
 
 
+def _words_out(words: dict[str, dict[str, str]] | None) -> dict[str, DialWordsOut]:
+    return {dial: DialWordsOut(**ends) for dial, ends in (words or {}).items()}
+
+
+@router.put("/words/{dial}", response_model=dict[str, DialWordsOut])
+async def name_dial_ends(
+    library_id: int,
+    dial: Annotated[str, InPath(max_length=16)],
+    body: DialWordsIn,
+    db: DbDep,
+    user: UserDep,
+) -> dict[str, DialWordsOut]:
+    """The words at a dial's two ends, wherever it's turned (the owner's choice, for
+    everyone): any of the four every library has, or the server's own. An end left empty has
+    the dial's own words again. Answers every dial's words that were changed."""
+    conn = await _owner(db, user, library_id)
+    if dial not in TUNER_DIALS:
+        await _dial(db, conn.library_id, dial)
+    library = conn.server
+    ends = {end: word.strip() for end, word in body.model_dump().items() if word and word.strip()}
+    others = {d: w for d, w in (library.dial_words or {}).items() if d != dial}
+    library.dial_words = {**others, dial: ends} if ends else others
+    await db.commit()
+    return _words_out(library.dial_words)
+
+
 @router.delete("/dials/{slug}", status_code=status.HTTP_204_NO_CONTENT)
 async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) -> None:
     """Take a dial away, with everyone's answers for it and the tracks' places on it."""
@@ -571,10 +601,13 @@ async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) ->
         ) from None
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")
-    # (Nor is it left out of the DJ button's any more: there's nothing to leave out.)
+    # (Nor is it left out of the DJ button's any more, nor are its ends named: there's no
+    # dial for either.)
     if slug in (conn.server.tuner_hidden or []):
         conn.server.tuner_hidden = [d for d in conn.server.tuner_hidden if d != slug]
-        await db.commit()
+    if slug in (conn.server.dial_words or {}):
+        conn.server.dial_words = {d: w for d, w in conn.server.dial_words.items() if d != slug}
+    await db.commit()
 
 
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])

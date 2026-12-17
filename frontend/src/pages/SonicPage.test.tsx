@@ -212,6 +212,13 @@ beforeEach(() => {
         put.push({ dial, shown })
         return json(status.tuner_hidden)
       }
+      if (input.method === 'PUT' && url.pathname.startsWith('/api/libraries/1/sonic/words/')) {
+        const dial = url.pathname.split('/').pop()!
+        const words = (await input.clone().json()) as { low: string | null; high: string | null }
+        put.push({ dial, ...words })
+        status = { ...status, dial_words: { [dial]: words } }
+        return json(status.dial_words)
+      }
       return json({ detail: 'Not found' }, 404)
     }),
   )
@@ -474,4 +481,24 @@ it('chooses which dials are on the DJ button: each dial’s card, and one for th
     { dial: 'heavy', shown: false },
     { dial: 'rating', shown: true },
   ])
+})
+
+it('gives a dial’s ends words of the owner’s own, for everyone', async () => {
+  localStorage.removeItem('card-open:sonic-train-energy')
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Energy: the words at its ends' }))
+  const dialog = await screen.findByRole('dialog')
+  // (Empty: the dial's own words, there to see.)
+  const low = within(dialog).getByRole('textbox', { name: 'Turned all the way down' })
+  expect(low).toHaveAttribute('placeholder', 'Zen')
+  expect(within(dialog).getByRole('textbox', { name: 'Turned all the way up' })).toHaveAttribute('placeholder', 'Techno Viking')
+  fireEvent.change(low, { target: { value: 'Yoga class' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(put).toEqual([{ dial: 'energy', low: 'Yoga class', high: null }])
+  // Opened again, it has them.
+  fireEvent.click(screen.getByRole('button', { name: 'Energy: the words at its ends' }))
+  expect(within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'Turned all the way down' })).toHaveValue('Yoga class')
+  // And the two dials with nothing to teach have theirs too.
+  expect(screen.getByRole('button', { name: 'Your rating: the words at its ends' })).toBeInTheDocument()
 })
