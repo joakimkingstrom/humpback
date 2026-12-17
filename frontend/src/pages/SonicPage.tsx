@@ -580,7 +580,7 @@ function Heavier({
     >
       <p className="mb-3 text-sm text-muted">
         {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
-        answers it wasn’t taught with. A few hundred answers should be enough.
+        answers it wasn’t taught with. A few dozen answers is often enough.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
