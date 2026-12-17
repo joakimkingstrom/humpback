@@ -16150,6 +16150,11 @@ export interface components {
              * @default false
              */
             instrumental: boolean;
+            /**
+             * Look Up
+             * @default false
+             */
+            look_up: boolean;
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {

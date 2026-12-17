@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useAlbum, useArtist, useArtistMembers, useLibrarySearch } from '../api/library'
@@ -10,7 +10,7 @@ import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 import { countryName } from '../places'
 import { FlagBackdrop } from './Flag'
-import { seek, type PlayerState } from '../player/engine'
+import { current, seek, usePlayer, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 import { menuProps } from '../player/quickMenu'
 import { OutsideArtist } from './QuickMenu'
@@ -23,10 +23,11 @@ import { aboutText } from '../aboutText'
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
 
-export function useLyrics(libraryId: number, itemKey: number) {
+export function useLyrics(libraryId: number, itemKey: number, enabled = true) {
   return useQuery<Lyrics>({
     queryKey: ['player', libraryId, 'lyrics', itemKey],
     queryFn: () => fetchLyrics(libraryId, itemKey),
+    enabled,
     staleTime: 60 * 60_000,
   })
 }
@@ -307,19 +308,47 @@ function Initials({ name }: { name: string }) {
 
 /** No lyrics in the track's files: a button to look them up on LRCLIB. What's found shows
  * straight away, and stays with the track. */
-function FindLyrics({ libraryId, itemKey }: { libraryId: number; itemKey: number }) {
+function useSearchLyrics(libraryId: number, itemKey: number) {
   const qc = useQueryClient()
-  const search = useMutation({
+  return useMutation({
+    mutationKey: ['lyrics search', libraryId, itemKey],
     mutationFn: () => searchLyrics(libraryId, itemKey),
     onSuccess: (found) => qc.setQueryData(['player', libraryId, 'lyrics', itemKey], found),
   })
+}
+
+/** The track playing, with no lyrics: they're looked up on LRCLIB by themselves, when it's
+ * worth asking (not asked about it yet, or not lately). Once a track in this tab; whatever
+ * comes of it shows wherever its lyrics do. */
+export function LookUpLyrics() {
+  const player = usePlayer()
+  const item = player.libraryId !== null ? current() : null
+  const libraryId = player.libraryId ?? 0
+  const itemKey = item?.item_key ?? 0
+  const lyrics = useLyrics(libraryId, itemKey, item !== null)
+  const { mutate } = useSearchLyrics(libraryId, itemKey)
+  const asked = useRef(new Set<string>())
+  const due = item !== null && lyrics.data?.look_up === true
+  useEffect(() => {
+    const key = `${libraryId}:${itemKey}`
+    if (!due || asked.current.has(key)) return
+    asked.current.add(key)
+    mutate()
+  }, [due, libraryId, itemKey, mutate])
+  return null
+}
+
+function FindLyrics({ libraryId, itemKey }: { libraryId: number; itemKey: number }) {
+  const search = useSearchLyrics(libraryId, itemKey)
+  // (Looked up by itself as it plays: the button waits for that.)
+  const looking = useIsMutating({ mutationKey: ['lyrics search', libraryId, itemKey] }) > 0
   if (search.isSuccess) return <p className="text-muted">LRCLIB has no lyrics for it either.</p>
   return (
     <div className="space-y-3">
-      <p className="text-muted">No lyrics found.</p>
+      <p className="text-muted">{looking ? 'Searching LRCLIB for its lyrics…' : 'No lyrics found.'}</p>
       <Tooltip content="Looks for its lyrics on LRCLIB. What’s found stays with the track.">
-        <Button busy={search.isPending} onClick={() => search.mutate()}>
-          {!search.isPending && <SearchIcon />}
+        <Button busy={looking} onClick={() => search.mutate()}>
+          {!looking && <SearchIcon />}
           Search for lyrics
         </Button>
       </Tooltip>
