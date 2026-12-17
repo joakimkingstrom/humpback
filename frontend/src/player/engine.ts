@@ -24,7 +24,7 @@ import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { NO_DIALS } from '../dials'
-import { guestDjOf } from './stations'
+import { guestDjOf, playsAlong } from './stations'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -1341,13 +1341,25 @@ function topUp(force = false): Promise<void> {
 }
 
 let tuning: Promise<void> = Promise.resolve()
-/** Turn the playing station's dials: the songs it picked further ahead go (the next one stays,
- * already on its way; so do MOAR!'s and yours), and new ones come, leaning the new way. */
-export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument'>>): Promise<void> {
+/** Turn the playing station's dials, or change its DJ: the songs it picked further ahead go
+ * (the next one stays, already on its way; so do MOAR!'s and yours), and new ones come,
+ * leaning the new way. A new DJ first takes out the last one's tracks that haven't played,
+ * and starts with what's playing now. */
+export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument' | 'dj'>>): Promise<void> {
   const st = state.station
   if (!st) return Promise.resolve()
+  const newDj = turned.dj !== undefined && turned.dj !== st.spec.dj
   set({ station: { ...st, spec: { ...st.spec, ...turned } } })
+  if (newDj) {
+    djDone.clear()
+    set({ close: [] }) // (the last DJ's word on it)
+  }
   tuning = tuning.then(async () => {
+    if (newDj) {
+      await dropDjTracks()
+      const playing = current()
+      if (playing) await djAfter(playing)
+    }
     const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
     if (libraryId === null || queueId === null || !item) return
     const drop = state.items.slice(state.index + 2).filter((x) => radioIds.includes(x.item_id))
@@ -1369,11 +1381,17 @@ export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dia
 // The items the DJ on what's playing has seen to (its tracks went in after them, or it had none).
 const djDone = new Set<number>()
 
-/** The DJ on what's playing: as one of yours starts (not one a DJ or MOAR! put in), its tracks
- * go in right after it, on the way to the next of yours. */
+/** The DJ that plays along: a station's own, when it's one of those (the radio does the
+ * Roadie and the energy arc itself), else the one on what's playing. */
+function playingDj(): GuestDj | null {
+  return state.station ? playsAlong(state.station.spec.dj) : state.guestDj
+}
+
+/** The DJ that plays along: as one of yours (or the station's) starts (not one a DJ or MOAR!
+ * put in), its tracks go in right after it, on the way to the next of yours. */
 async function djAfter(item: QueueItem): Promise<void> {
-  const dj = state.guestDj
-  if (!dj || state.station || state.libraryId === null || state.queueId === null) return
+  const dj = playingDj()
+  if (!dj || state.libraryId === null || state.queueId === null) return
   if (djDone.has(item.item_id) || state.dj.includes(item.item_id) || state.moar.includes(item.item_id)) return
   djDone.add(item.item_id)
   const [libraryId, queueId] = [state.libraryId, state.queueId]
@@ -1386,7 +1404,7 @@ async function djAfter(item: QueueItem): Promise<void> {
       next: next?.item_key ?? null,
       avoid: state.items.map((x) => x.item_key),
     })
-    if (state.queueId !== queueId || state.guestDj !== dj) return
+    if (state.queueId !== queueId || playingDj() !== dj) return
     if (close && next) set({ close: [...state.close, { after: item.item_id, next: next.item_id }] })
     if (!songs.length) return
     const had = new Set(state.items.map((x) => x.item_id))
@@ -1399,7 +1417,7 @@ async function djAfter(item: QueueItem): Promise<void> {
     remember()
   } catch {
     // (No DJ this time: the queue plays on as it was. Said, so it isn't a mystery.)
-    if (state.guestDj === dj) showNote('The DJ couldn’t add its tracks this time')
+    if (playingDj() === dj) showNote('The DJ couldn’t add its tracks this time')
   }
 }
 

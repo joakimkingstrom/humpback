@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { tuneStation } from '../player/engine'
 import { DjButton } from './StationTuner'
 
 let spec: Record<string, unknown>
@@ -44,7 +45,7 @@ async function open(waitFor = 'Mood') {
       <DjButton />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'The station’s dials' }))
+  fireEvent.click(screen.getByRole('button', { name: 'The station’s DJ and dials' }))
   await screen.findByRole('slider', { name: waitFor })
 }
 
@@ -85,7 +86,7 @@ it('is no taller than the room above its button, and scrolls past that', async (
     toJSON: () => ({}),
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s dials' })
+  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
   expect(box.style.maxHeight).toBe('682px')
   expect(box.className).toContain('overflow-y-auto')
   vi.restoreAllMocks()
@@ -111,10 +112,29 @@ it('moves to stay above its button as it grows', async () => {
     return this.getAttribute('role') === 'dialog' ? rect(0, tall, 0, 360) : rect(700, 36, 400, 36)
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s dials' })
+  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
   expect(box.style.top).toBe('490px')
   tall = 500
   grown()
   expect(box.style.top).toBe('190px')
   vi.restoreAllMocks()
+})
+
+it('a station with no DJ can have any of them while it plays', async () => {
+  spec = { ...spec, dj: 'none' }
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: 'DJ' }))
+  const names = screen.getAllByRole('option').map((o) => o.textContent?.replace('✓', ''))
+  expect(names).toEqual([
+    'No DJ',
+    'The Roadie',
+    'The Stagehand',
+    'The Residency',
+    'The Revival Night',
+    'The Encore',
+    'The Groupie',
+    'Energy arc',
+  ])
+  fireEvent.click(screen.getByRole('option', { name: 'The Encore' }))
+  expect(tuneStation).toHaveBeenCalledWith({ dj: 'twofer' })
 })

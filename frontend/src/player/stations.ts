@@ -4,21 +4,6 @@ import type { GuestDj, RadioStation, StationRules, StationSpec } from '../api/ra
  * Words for stations, in one place (working names: rename them here).
  */
 
-export const DJ_NAMES: Record<StationSpec['dj'], string> = {
-  none: 'No DJ',
-  bridge: 'The Roadie',
-  arc: 'Energy arc',
-}
-
-export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
-  none: 'Each track usually sounds like the one before, with the occasional surprise from anywhere in the library.',
-  bridge: 'As above, and between tracks that are very different it adds one to five tracks to bridge the gap.',
-  arc: 'The energy builds for 30 minutes, then winds down for 15, and repeats.',
-}
-
-/** A station's DJs. */
-export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']
-
 /** The DJs on what's playing (not a station: the energy arc needs a station, it picks by
  * energy), in the DJ menu's order. Named after the people around a band. */
 export const GUEST_DJS: GuestDj[] = ['bridge', 'stretch', 'freeze', 'contempo', 'twofer', 'groupie', 'friends']
@@ -42,6 +27,41 @@ export const GUEST_DJ_ABOUT: Record<GuestDj, string> = {
   twofer: 'After each of your tracks, adds another by the same artist.',
   groupie: 'After each of your tracks, adds one by an artist in their circle: similar artists, band members, and members’ other bands.',
   friends: 'After each of your tracks, adds one from your friends’ libraries.',
+}
+
+export const DJ_NAMES: Record<StationSpec['dj'], string> = {
+  none: 'No DJ',
+  ...GUEST_DJ_NAMES,
+  arc: 'Energy arc',
+}
+
+export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
+  none: 'Each track usually sounds like the one before, with the occasional surprise from anywhere in the library.',
+  bridge: 'As above, and between tracks that are very different it adds one to five tracks to bridge the gap.',
+  stretch: 'As above, and between tracks that are very different it adds one from halfway between them.',
+  freeze: 'As above, and after each track it adds one that sounds like it.',
+  contempo: 'As above, and after each track it adds one from the same few years.',
+  twofer: 'As above, and after each track it adds another by the same artist.',
+  groupie:
+    'As above, and after each track it adds one by an artist in their circle: similar artists, band members, and members’ other bands.',
+  friends: 'As above, and after each track it adds one from your friends’ libraries.',
+  arc: 'The energy builds for 30 minutes, then winds down for 15, and repeats.',
+}
+
+/** A station's DJs: any of them. */
+export const OUR_DJS: StationSpec['dj'][] = ['none', ...GUEST_DJS, 'arc']
+
+/** The DJs to choose from for a station: the Plus One only while friends' libraries are shown
+ * (or it's the one it has). */
+export function stationDjs(friends: boolean, current: StationSpec['dj']): StationSpec['dj'][] {
+  return OUR_DJS.filter((dj) => dj !== 'friends' || friends || current === 'friends')
+}
+
+/** A station's DJ that plays along as on anything else (its tracks asked for as each of the
+ * station's starts); null for none, and for the Roadie and the energy arc, which the radio
+ * does itself as it picks. */
+export function playsAlong(dj: StationSpec['dj']): GuestDj | null {
+  return dj === 'none' || dj === 'bridge' || dj === 'arc' ? null : dj
 }
 
 /** A DJ on what's playing, or null when it isn't one (kept in the browser from before). */
