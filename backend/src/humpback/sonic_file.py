@@ -28,7 +28,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders
+from humpback import music_folders, notifications
 from humpback.artwork.folders import map_path
 from humpback.db.models import Library, SonicImport, Track, TrackAnalysis
 
@@ -758,10 +758,13 @@ def near_these(
 # --- what's known about each track: the database -----------------------------------------
 
 
-def _read_files(path: Path) -> tuple[dict[str, str], int, int, int, int]:
+def _read_files(
+    path: Path,
+) -> tuple[dict[str, str], int, int, int, int, tuple[str, str] | None]:
     """Every analysed file's audio id by its path, how many tracks and unreadable files the
-    results file has, its newest analysis, and its revision (raised when the analyser has put
-    results right where they stand: they're all read again then)."""
+    results file has, its newest analysis, its revision (raised when the analyser has put
+    results right where they stand: they're all read again then), and the first unreadable
+    file with why."""
     db = _open(path)
     try:
         files = {
@@ -776,11 +779,14 @@ def _read_files(path: Path) -> tuple[dict[str, str], int, int, int, int]:
         ).fetchone()
         found = db.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
         revision = int(found[0]) if found else 0
+        first = db.execute(
+            "SELECT path, error FROM failures WHERE error != 'not audio' ORDER BY path LIMIT 1"
+        ).fetchone()
     except (sqlite3.Error, ValueError) as exc:
         raise Unreadable("unreadable") from exc
     finally:
         db.close()
-    return files, tracks, failures, version, revision
+    return files, tracks, failures, version, revision, (first[0], first[1]) if first else None
 
 
 def _read_tracks(path: Path, audio_ids: list[str]) -> dict[str, tuple[dict[str, Any], list[Any]]]:
@@ -821,6 +827,25 @@ async def _note(db: AsyncSession, library_id: int, **values: Any) -> None:
     await db.commit()
 
 
+async def _tell_unreadable(db: AsyncSession, count: int, first: tuple[str, str] | None) -> None:
+    """The admins are told of the files the analyser couldn't read: it tries each again only
+    once the file changes, so fixing or replacing it is what does."""
+    if not count or first is None:
+        await notifications.unstuck(db, "sonic")
+        return
+    where, why = first
+    await notifications.stuck(
+        db,
+        "sonic",
+        "Some files couldn't be analysed",
+        f"{count} {'file' if count == 1 else 'files'} couldn't be read by the analyser. It "
+        f"tries each again once the file changes, so fixing or replacing it does. The first: "
+        f"{where} ({why}).",
+        "/settings/common/sonic/general",
+        level="warning",
+    )
+
+
 async def import_library(
     db: AsyncSession, path: Path, server: Library, data_dir: Path | None = None
 ) -> int | None:
@@ -832,10 +857,13 @@ async def import_library(
         await _note(db, server.id, problem="no-folder")
         return None
     try:
-        files, in_file, unreadable, version, revision = await asyncio.to_thread(_read_files, path)
+        files, in_file, unreadable, version, revision, first = await asyncio.to_thread(
+            _read_files, path
+        )
     except Unreadable as exc:
         await _note(db, server.id, problem=str(exc))
         return None
+    await _tell_unreadable(db, unreadable, first)
     before = await db.get(SonicImport, server.id)
     again = before is None or (before.analysis_version, before.revision) != (version, revision)
 

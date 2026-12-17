@@ -74,8 +74,8 @@ so a new album never waits for the second round to finish.
 ### As a service
 
 `humpback-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
-minutes) for what's new, saying something only when it found something. Files it couldn't
-read are tried again about once a day. That's what its container image runs (built from the
+minutes) for what's new, saying something only when it found something. A file it couldn't
+read is tried again once it changes (`analyse --retry-failed` tries them all again). That's what its container image runs (built from the
 repository's root, for a script it shares with Humpback's images):
 
 ```sh
