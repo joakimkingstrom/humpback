@@ -194,14 +194,14 @@ class PlayerSettings(BaseModel):
         default=15, ge=5, le=30, description="The longest two tracks overlap."
     )
     fade_end_db: int = Field(
-        default=-12,
+        default=-20,
         ge=-30,
         le=-3,
         description="How much quieter than the rest of a song (dB) its ending must be to count "
         "as its quiet ending, where the next one comes in. Lower: the next comes in later.",
     )
     fade_start_db: int = Field(
-        default=-12,
+        default=-20,
         ge=-30,
         le=-3,
         description="How much quieter than the rest of a song (dB) its intro must be to count "

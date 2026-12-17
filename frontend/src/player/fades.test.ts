@@ -15,7 +15,7 @@ it('finds how long an intro or an ending stays quiet', () => {
   ]
   expect(quietSpan(ramp, -9)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
   // Quieter still (the default): less of it counts.
-  expect(quietSpan(ramp)).toBeCloseTo((39 / 41.24) * 0.4, 3)
+  expect(quietSpan(ramp)).toBeCloseTo((31 / 41.24) * 0.4, 3)
   expect(quietSpan([[0, 0]])).toBe(0) // loud from the start
   // Humpback's own ramps: each half second's middle. Loud in the first: no quiet part.
   expect(
@@ -61,7 +61,7 @@ it('starts the next track in a quiet ending, by its own quiet intro, within the 
   // 4.2 s, and its first 1.81 s).
   const later = fadePlan(out, into, { ...on, quietEnd: -12, quietStart: -12 })!
   expect(later.start).toBeCloseTo(4.2 + (28 / 31) * 2, 3)
-  expect(fadePlan(out, into, on)).toEqual(later) // (the default)
+  expect(fadePlan(out, into, on)).toEqual(fadePlan(out, into, { ...on, quietEnd: -20, quietStart: -20 })) // (the default)
 })
 
 it('starts the next track as the last ends without ramps, off, on an album, or with no quiet', () => {
