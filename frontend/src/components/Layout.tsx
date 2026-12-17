@@ -30,6 +30,7 @@ import { NowPlayingBar } from './NowPlayingBar'
 import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
+import { LookUpLyrics } from './AboutLyrics'
 import { useActiveLibrary } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
@@ -465,6 +466,7 @@ export function Layout() {
         <Shortcuts />
         <SwipeArrow />
         {active && <RememberPlays libraryId={active.id} />}
+        <LookUpLyrics />
         <NowPlayingBar />
         <QuickMenu />
         <GetStarted />

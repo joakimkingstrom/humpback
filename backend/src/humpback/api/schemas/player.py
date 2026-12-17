@@ -119,6 +119,9 @@ class LyricsOut(BaseModel):
     lines: list[LyricLineOut]
     # No lyrics: LRCLIB lists it as instrumental.
     instrumental: bool = False
+    # No lyrics, and LRCLIB is worth asking now (not asked yet, or not lately): Play looks
+    # them up for the track playing.
+    look_up: bool = False
 
 
 class HubItemOut(BaseModel):
