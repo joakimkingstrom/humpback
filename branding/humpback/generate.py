@@ -202,6 +202,18 @@ elif shutil.which('rsvg-convert'):
     png('favicon.svg', 'favicon-48.png', 48, 48)
     Image.open(f'{OUT}/png/favicon-48.png').save(f'{OUT}/favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
     os.remove(f'{OUT}/png/favicon-48.png')
-    print('wrote PNGs and favicon.ico')
+    # The desktop app's Mac menu bar icon: a template image, black and see-through, the mark
+    # 17 points tall on an 18-point square (and twice that for sharp screens).
+    mark = Image.open(f'{OUT}/png/mark-white-1024.png').getchannel('A')
+    mark = mark.crop(mark.getbbox())
+    for scale, suffix in ((1, ''), (2, '@2x')):
+        box, f = 18 * scale, 17 * scale / max(mark.size)
+        alpha = mark.resize((round(mark.width * f), round(mark.height * f)), Image.LANCZOS)
+        glyph = Image.new('RGBA', alpha.size, (0, 0, 0, 255))
+        glyph.putalpha(alpha)
+        tray = Image.new('RGBA', (box, box), (0, 0, 0, 0))
+        tray.paste(glyph, ((box - glyph.width) // 2, (box - glyph.height) // 2))
+        tray.save(Path(OUT).parents[1] / 'clients' / 'desktop' / 'build' / f'trayTemplate{suffix}.png')
+    print('wrote PNGs, favicon.ico and the menu bar icon')
 else:
     print('rsvg-convert not found: skipped PNG and ICO exports')
