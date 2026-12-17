@@ -16,6 +16,8 @@ files:
   - dist/**
   - build/icon.png
   - build/tray.png
+  - build/trayTemplate.png
+  - build/trayTemplate@2x.png
   - package.json
 # The licence goes with every copy of the app, as the AGPL asks (in Resources on a Mac).
 extraResources:

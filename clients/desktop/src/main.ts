@@ -40,7 +40,9 @@ import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, 
 
 const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
-const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
+// On a Mac the menu bar icon is a template: black and see-through, which macOS colours to suit a
+// light or dark menu bar. The @2x copy beside it is picked up for sharp screens.
+const TRAY_ICON = join(__dirname, '..', 'build', MAC ? 'trayTemplate.png' : 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
 const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
@@ -438,7 +440,9 @@ function registerShortcuts() {
 }
 
 function createTray() {
-  const image = nativeImage.createFromPath(TRAY_ICON).resize({ width: MAC ? 18 : 22, height: MAC ? 18 : 22 })
+  let image = nativeImage.createFromPath(TRAY_ICON)
+  if (MAC) image.setTemplateImage(true)
+  else image = image.resize({ width: 22, height: 22 })
   tray = new Tray(image)
   tray.on('click', () => (MAC ? undefined : show()))
   updateTray()
