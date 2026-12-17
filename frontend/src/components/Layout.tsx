@@ -7,7 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
+import { goBack, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
@@ -38,7 +38,7 @@ import { applyFonts } from '../fonts'
 import { ImportWizard } from './ImportWizard'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
-import { initCast } from '../player/cast'
+import { initCast, stopCasting } from '../player/cast'
 import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
@@ -392,7 +392,12 @@ export function Layout() {
                   aria-label="Sign out"
                   title="Sign out"
                   className={iconButton}
-                  onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })}
+                  onClick={() => {
+                    // (The music ends first: signed out, it would play on without your sound settings.)
+                    stop()
+                    stopCasting()
+                    logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })
+                  }}
                 >
                   <svg
                     viewBox="0 0 24 24"
