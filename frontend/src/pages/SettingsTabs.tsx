@@ -7,7 +7,7 @@ import { Switch } from '../components/Switch'
 import { EqualiserCard } from '../components/EqualiserCard'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { FontsCard } from '../components/FontsCard'
-import { Card, Columns, Help } from '../components/ui'
+import { Button, Card, Columns, FoldChevron, Help, Unfold } from '../components/ui'
 import { cardGrid } from '../components/looks'
 import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
@@ -377,6 +377,7 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 
 export function Fades() {
   const [settings, put] = usePut()
+  const [advanced, setAdvanced] = useState(false)
   const ways: ['skip' | 'fade', string][] = [
     ['skip', 'Skips at once'],
     ['fade', 'Fades'],
@@ -397,46 +398,54 @@ export function Fades() {
                   </span>
                 </span>
               </label>
-              <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                <span className="font-medium">At most</span>
-                <FadeLength
-                  value={settings.fade_seconds}
-                  min={5}
-                  max={30}
-                  label="The longest two tracks overlap"
-                  disabled={!settings.fades}
-                  onSave={(fade_seconds) => put({ fade_seconds })}
-                />
-              </div>
-              {(
-                [
-                  [
-                    'fade_end_db',
-                    'Quiet ending below',
-                    'How much quieter than the rest of a track its ending must be before the next track starts. Lower: the next track starts later.',
-                  ],
-                  [
-                    'fade_start_db',
-                    'Quiet intro below',
-                    'How much quieter than the rest of a track its intro must be to play under the end of the track before. Lower: less of it overlaps, so voices are less likely to clash.',
-                  ],
-                ] as const
-              ).map(([key, name, about]) => (
-                <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                  <span className="font-medium">
-                    <Help text={about}>{name}</Help>
-                  </span>
-                  <FadeLength
-                    value={settings[key]}
-                    min={-30}
-                    max={-3}
-                    label={name}
-                    disabled={!settings.fades}
-                    unit={(db) => `${db.toString().replace('-', '\u2212')} dB`}
-                    onSave={(db) => put({ [key]: db })}
-                  />
-                </div>
-              ))}
+              <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
+                <FoldChevron open={advanced} />
+                Advanced
+              </Button>
+              {advanced && (
+                <Unfold className="space-y-4">
+                  <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="font-medium">At most</span>
+                    <FadeLength
+                      value={settings.fade_seconds}
+                      min={5}
+                      max={30}
+                      label="The longest two tracks overlap"
+                      disabled={!settings.fades}
+                      onSave={(fade_seconds) => put({ fade_seconds })}
+                    />
+                  </div>
+                  {(
+                    [
+                      [
+                        'fade_end_db',
+                        'Quiet ending below',
+                        'How much quieter than the rest of a track its ending must be before the next track starts. Lower: the next track starts later.',
+                      ],
+                      [
+                        'fade_start_db',
+                        'Quiet intro below',
+                        'How much quieter than the rest of a track its intro must be to play under the end of the track before. Lower: less of it overlaps, so voices are less likely to clash.',
+                      ],
+                    ] as const
+                  ).map(([key, name, about]) => (
+                    <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                      <span className="font-medium">
+                        <Help text={about}>{name}</Help>
+                      </span>
+                      <FadeLength
+                        value={settings[key]}
+                        min={-30}
+                        max={-3}
+                        label={name}
+                        disabled={!settings.fades}
+                        unit={(db) => `${db.toString().replace('-', '\u2212')} dB`}
+                        onSave={(db) => put({ [key]: db })}
+                      />
+                    </div>
+                  ))}
+                </Unfold>
+              )}
             </div>
           </Card>
           <Card title="When you skip">
@@ -720,7 +729,7 @@ function FadeLength({
         onPointerUp={done}
         onKeyUp={done}
         onBlur={done}
-        className="w-48"
+        className="w-40"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
       <span className="tabular-nums text-muted">{unit(shown)}</span>

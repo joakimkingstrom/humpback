@@ -222,6 +222,11 @@ function EditButton({ editing, onClick }: { editing: boolean; onClick: () => voi
  */
 export function EditFields({ children, className = '' }: { children: ReactNode; className?: string }) {
   if (useContext(CardFolded)) return null
+  return <Unfold className={className}>{children}</Unfold>
+}
+
+/** What's just been shown, gliding open downwards (put it in when it opens). */
+export function Unfold({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out starting:grid-rows-[0fr] motion-reduce:transition-none">
       {/* (Room round it, so the fields' focus rings aren't cut off.) */}

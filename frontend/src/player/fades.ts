@@ -35,7 +35,7 @@ type Ramp = number[][]
 /** Quieter than this against the song's loudness counts as its quiet intro or ending, unless
  * set (Settings → Play). Lower: less of each counts as quiet, so the next song comes in later
  * and its intro plays less under the end of the one before. */
-export const QUIET_DB = -12
+export const QUIET_DB = -20
 /** A skip's fade: the old track out over this long, unless set. */
 const SKIP_OUT_S = 3
 /** Shorter overlaps than this aren't worth it: the next track starts as the outgoing one ends. */

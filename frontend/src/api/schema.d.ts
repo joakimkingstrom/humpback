@@ -19257,13 +19257,13 @@ export interface components {
             /**
              * Fade End Db
              * @description How much quieter than the rest of a song (dB) its ending must be to count as its quiet ending, where the next one comes in. Lower: the next comes in later.
-             * @default -12
+             * @default -20
              */
             fade_end_db: number;
             /**
              * Fade Start Db
              * @description How much quieter than the rest of a song (dB) its intro must be to count as its quiet intro, played under the end of the song before. Lower: less of it is.
-             * @default -12
+             * @default -20
              */
             fade_start_db: number;
             /**

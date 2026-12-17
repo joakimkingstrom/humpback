@@ -316,7 +316,7 @@ function elements() {
   return [...new Set((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts as HTMLMediaElement[])]
 }
 
-/** Ramps for 300 (quiet for its last 4.2 s) and 301 (quiet for its first 1.8 s): measured. */
+/** Ramps for 300 (quiet for its last 4.2 s) and 301 (quiet for its first 1.8 s), at −12 dB: measured. */
 function rampsServed() {
   const none = { levels: [], start_ramp: [], end_ramp: [] }
   answers.set('/300/levels', {
@@ -343,7 +343,7 @@ it('starts the next track in the quiet ending, both at full volume, and shows it
   served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
   rampsServed()
   const e = await engine()
-  e.setFades({ on: true, seconds: 10, onSkip: true })
+  e.setFades({ on: true, seconds: 10, onSkip: true, quietEnd: -12, quietStart: -12 })
   await e.start(5, { kind: 'songs', item_keys: [300, 301] })
   await flush()
   // (Both measured as soon as they’re queued: long before the fade.)
@@ -408,7 +408,7 @@ it('shows the track starting at once when Next is pressed during the overlap, wi
   served = queue(songs([300, 301, 302]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
   rampsServed()
   const e = await engine()
-  e.setFades({ on: true, seconds: 10, onSkip: false })
+  e.setFades({ on: true, seconds: 10, onSkip: false, quietEnd: -12, quietStart: -12 })
   await e.start(5, { kind: 'songs', item_keys: [300, 301, 302] })
   await flush()
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
