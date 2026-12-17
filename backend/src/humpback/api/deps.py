@@ -9,6 +9,7 @@ import httpx
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import api_tokens
 from humpback.auth.sessions import SESSION_COOKIE, load_session, set_session_cookie
 from humpback.config import Settings, get_settings
 from humpback.db import get_db
@@ -81,6 +82,10 @@ async def through_access(
 async def current_user(
     request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> User:
+    # An API token, when one is sent: it alone, never with the session cookie beside it
+    # (humpback.api_tokens).
+    if (sent := api_tokens.bearer(request)) is not None:
+        return await api_tokens.user_of(db, request, sent)
     token = request.cookies.get(SESSION_COOKIE)
     loaded = await load_session(db, token, settings) if token else None
     if loaded is None:

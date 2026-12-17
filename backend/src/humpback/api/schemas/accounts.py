@@ -371,3 +371,27 @@ class TailscaleOut(BaseModel):
 class TailscaleIn(BaseModel):
     serve: bool
     funnel: bool = False
+
+
+class ApiTokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80, description="What it's for.")
+    areas: dict[str, Literal["read", "write"]] = Field(
+        description="Each area it may use (humpback.api_tokens.AREAS): to read, or to change "
+        "too. An area left out can't be used."
+    )
+    expires_in_days: Literal[30, 90, 365] | None = Field(
+        default=90, description="When it stops working; null: never."
+    )
+
+
+class ApiTokenOut(BaseModel):
+    id: int
+    name: str
+    shown: str = Field(description="Its start, to tell tokens apart.")
+    areas: dict[str, Literal["read", "write"]]
+    created_at: dt.datetime
+    expires_at: dt.datetime | None
+    last_used_at: dt.datetime | None
+    token: str | None = Field(
+        default=None, description="Only when it's just been made: shown once."
+    )

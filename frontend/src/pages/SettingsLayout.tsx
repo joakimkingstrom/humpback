@@ -7,6 +7,7 @@ import { useListenBrainz } from '../api/listens'
 import { useActiveLibrary, usePlexConnected } from '../api/library'
 import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
+import { ApiTokensCard } from '../components/ApiTokensCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
 import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
@@ -373,7 +374,7 @@ const VIEWS: Record<string, () => ReactNode> = {
     />
   ),
   'you/account/scrobbling': () => <Scrobbling />,
-  'you/account/tokens': () => <Columns left={<AppPasswordsCard />} right={null} />,
+  'you/account/tokens': () => <Columns left={<AppPasswordsCard />} right={<ApiTokensCard />} />,
   'you/account/news': () => <YourNewsFeedsCard />,
   'you/data/scrobbles': () => <Scrobbles />,
   'you/data/gigs': () => <Columns left={<GigImportCard />} right={<GigExportCard />} />,
