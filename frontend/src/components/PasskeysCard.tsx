@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { passkeyProblem, passkeysWork, useAddPasskey, usePasskeys, useRemovePasskey } from '../api/accounts'
+import { inDesktopApp, passkeyProblem, passkeysWork, useAddPasskey, usePasskeys, useRemovePasskey } from '../api/accounts'
 import { errorMessage } from '../api/client'
 import { fieldClass } from './looks'
 import { Button, Card, Notice, Spinner } from './ui'
@@ -18,7 +18,11 @@ export function PasskeysCard() {
       title="Passkeys"
     >
       {!works && (
-        <Notice tone="warn">This browser can’t create a passkey here. It needs an up-to-date browser and an https address.</Notice>
+        <Notice tone="warn">
+          {inDesktopApp()
+            ? 'The desktop app can’t use passkeys. Add them in a browser, and sign in with them there.'
+            : 'This browser can’t create a passkey here. It needs an up-to-date browser and an https address.'}
+        </Notice>
       )}
       {works && (
         <form

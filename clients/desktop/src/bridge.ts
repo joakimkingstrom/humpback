@@ -82,4 +82,6 @@ export const CHANNEL = {
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
   colours: 'humpback:colours',
+  awayPage: 'humpback:away-page',
+  go: 'humpback:go',
 } as const

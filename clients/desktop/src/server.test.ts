@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
+import { checkServer, onServer, opensOutside, serverAddress, SignInTrip, awayFromServer } from './server'
 
 describe('serverAddress', () => {
   it('makes what you type into an origin: https for a name, http for a local address', () => {
@@ -92,5 +92,16 @@ describe('signing in on another site', () => {
     t.redirected('https://team.cloudflareaccess.com/login')
     t.arrived('file:///app/connect/index.html')
     expect(t.mayGo('https://team.cloudflareaccess.com/login')).toBe(false)
+  })
+})
+
+describe('awayFromServer', () => {
+  it('is a web page off your server: a sign-in page, where the app goes back and forward', () => {
+    const server = 'https://music.example.com'
+    expect(awayFromServer('https://team.cloudflareaccess.com/cdn-cgi/access/login', server)).toBe(true)
+    expect(awayFromServer('https://accounts.google.com/o/oauth2/auth', server)).toBe(true)
+    expect(awayFromServer('https://music.example.com/login', server)).toBe(false) // Play does
+    expect(awayFromServer('file:///connect/index.html', server)).toBe(false)
+    expect(awayFromServer('https://accounts.google.com/', null)).toBe(false)
   })
 })
