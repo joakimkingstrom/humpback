@@ -21,6 +21,7 @@ import {
   useChooseAnalyser,
   useChooseSonicModel,
   useSonicModels,
+  useNameDialEnds,
   useShowOnTuner,
   useSonicStatus,
   useStartOver,
@@ -35,6 +36,8 @@ import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
 import { Along } from '../components/Along'
 import { useConfirm } from '../components/Confirm'
+import { Dialog } from '../components/Dialog'
+import { DIALS as DJ_DIALS, ownDialInfo, PRESETS as PRESET_DIALS } from '../dials'
 import { fieldClass, iconButton } from '../components/looks'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
@@ -452,7 +455,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
             words={DIALS[d]}
             title={DIALS[d].question}
             collapsible={`sonic-train-${d}`}
-            extra={<OnTuner libraryId={active.id} dial={d} name={d === 'heavy' ? 'Heaviness' : 'Energy'} />}
+            extra={<DialChoices libraryId={active.id} dial={d} name={d === 'heavy' ? 'Heaviness' : 'Energy'} />}
           />
         ))}
         <Presets libraryId={active.id} />
@@ -766,10 +769,96 @@ function Presets({ libraryId }: { libraryId: number }) {
               words={words}
               title={words.question}
               collapsible={`sonic-train-${d.slug}`}
-              extra={<OnTuner libraryId={libraryId} dial={d.slug} name={PRESET_NAMES[d.slug] ?? `${d.low} to ${d.high}`} />}
+              extra={<DialChoices libraryId={libraryId} dial={d.slug} name={PRESET_NAMES[d.slug] ?? `${d.low} to ${d.high}`} />}
             />
           )
         })}
+    </>
+  )
+}
+
+/** The words at a dial's two ends, wherever it's turned (for everyone here): the dial's own
+ * until the owner gives it others. */
+function DialEnds({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  const status = useSonicStatus(libraryId).data
+  const save = useNameDialEnds(libraryId)
+  const [open, setOpen] = useState(false)
+  const [low, setLow] = useState('')
+  const [high, setHigh] = useState('')
+  const fixed = DJ_DIALS.find((d) => d.name === dial)
+  const own = status?.own_dials?.find((d) => d.slug === dial)
+  const preset = PRESET_DIALS[dial]
+  const positions = fixed?.positions ?? (own ? ownDialInfo(own).positions : preset?.positions)
+  if (!positions) return null
+  const ends = [positions[0], positions[positions.length - 1]]
+  const words = status?.dial_words?.[dial]
+  const show = () => {
+    setLow(words?.low ?? '')
+    setHigh(words?.high ?? '')
+    save.reset()
+    setOpen(true)
+  }
+  const fields = [
+    { id: 'low', label: 'Turned all the way down', own: ends[0], value: low, set: setLow },
+    { id: 'high', label: 'Turned all the way up', own: ends[1], value: high, set: setHigh },
+  ]
+  return (
+    <>
+      <Tooltip content="The words at its two ends">
+        <button type="button" aria-label={`${name}: the words at its ends`} onClick={show} className={iconButton}>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
+      </Tooltip>
+      {open && (
+        <Dialog
+          title={`${name}: the words at its ends`}
+          subtitle="Everyone here sees them on the dial. Leave one empty for the dial’s own."
+          onClose={() => setOpen(false)}
+          panelClassName="w-full max-w-md"
+        >
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save.mutate({ dial, low, high }, { onSuccess: () => setOpen(false) })
+            }}
+          >
+            {fields.map((f) => (
+              <label key={f.id} className="block text-sm">
+                <span className="mb-1 block">{f.label}</span>
+                <input
+                  value={f.value}
+                  maxLength={40}
+                  placeholder={f.own}
+                  onChange={(e) => f.set(e.target.value)}
+                  className={`w-full ${fieldClass}`}
+                />
+              </label>
+            ))}
+            {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" busy={save.isPending}>
+                Save
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </>
   )
 }
@@ -798,6 +887,17 @@ function OnTuner({ libraryId, dial, name }: { libraryId: number; dial: string; n
   )
 }
 
+/** What the owner sets for a dial, for everyone: its ends' words, and whether it's on the DJ
+ * button. */
+function DialChoices({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <DialEnds libraryId={libraryId} dial={dial} name={name} />
+      <OnTuner libraryId={libraryId} dial={dial} name={name} />
+    </span>
+  )
+}
+
 /** The DJ button's dial, small. */
 function TunerIcon() {
   return (
@@ -822,17 +922,21 @@ function Untrained({ libraryId }: { libraryId: number }) {
       <div className="space-y-3">
         {(
           [
-            ['popularity', 'Popularity on the DJ button'],
-            ['rating', 'Your rating on the DJ button'],
+            ['popularity', 'Popularity'],
+            ['rating', 'Your rating'],
           ] as const
-        ).map(([dial, label]) => (
-          <SwitchRow
-            key={dial}
-            label={label}
-            on={!hidden.includes(dial)}
-            disabled={show.isPending}
-            onChange={(shown) => show.mutate({ dial, shown })}
-          />
+        ).map(([dial, name]) => (
+          <div key={dial} className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SwitchRow
+                label={`${name} on the DJ button`}
+                on={!hidden.includes(dial)}
+                disabled={show.isPending}
+                onChange={(shown) => show.mutate({ dial, shown })}
+              />
+            </div>
+            <DialEnds libraryId={libraryId} dial={dial} name={name} />
+          </div>
         ))}
         {show.isError && <Notice tone="error">{errorMessage(show.error)}</Notice>}
       </div>
@@ -944,7 +1048,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
           title={`${dial.low} to ${dial.high}`}
           extra={
             <>
-              <OnTuner libraryId={libraryId} dial={dial.slug} name={`${dial.low} to ${dial.high}`} />
+              <DialChoices libraryId={libraryId} dial={dial.slug} name={`${dial.low} to ${dial.high}`} />
               <Tooltip content="Remove this dial">
                 <button
                   type="button"

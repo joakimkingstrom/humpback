@@ -153,6 +153,11 @@ class Library(TimestampMixin, Base):
     tuner_hidden: Mapped[list[str]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
     )
+    # The words the owner gave a dial's two ends, by dial as above: {"energy": {"low": "Zen",
+    # "high": "Techno Viking"}}. Only what was changed: the rest keeps the dial's own words.
+    dial_words: Mapped[dict[str, dict[str, str]]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     users: Mapped[list[LibraryConnection]] = relationship(back_populates="server")
 

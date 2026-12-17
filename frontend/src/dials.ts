@@ -9,13 +9,24 @@ export const NO_DIALS: DialValues = { popularity: 0, rating: 0, energy: 0, heavy
 export type DialName = keyof DialValues
 export type DialInfo = { name: DialName; label: string; positions: [string, string, string, string, string] }
 
-/** Each dial's five positions, -2 to 2, as words. */
+/** Each dial's five positions, -2 to 2, as words. The two ends are the dial's own until the
+ * owner gives them others (Sonic analysis: `withWords`). */
 export const DIALS: DialInfo[] = [
-  { name: 'energy', label: 'Energy', positions: ['Very calm', 'Calmer', 'Any', 'Livelier', 'Loud as hell'] },
-  { name: 'heavy', label: 'Heaviness', positions: ['Very soft', 'Softer', 'Any', 'Heavier', 'Heavy as hell'] },
-  { name: 'popularity', label: 'Popularity', positions: ['Deep cuts', 'More deep cuts', 'Even', 'More hits', 'The hits'] },
-  { name: 'rating', label: 'Your rating', positions: ['Lower rated', 'Lean lower', 'Even', 'Lean higher', 'Your favourites'] },
+  // (Energy is how fast and driven, not how loud.)
+  { name: 'energy', label: 'Energy', positions: ['Zen', 'Calmer', 'Any', 'Faster', 'Techno Viking'] },
+  { name: 'heavy', label: 'Heaviness', positions: ['Elevator music', 'Softer', 'Any', 'Heavier', 'Melt my face'] },
+  { name: 'popularity', label: 'Popularity', positions: ['B-sides need love too', 'More deep cuts', 'Any', 'More hits', 'All the hits'] },
+  { name: 'rating', label: 'Your rating', positions: ['Torture chamber', 'Lean lower', 'Any', 'Lean higher', 'Simply the best'] },
 ]
+
+export type DialWords = { low?: string | null; high?: string | null }
+
+/** A dial's positions with the words the owner gave its two ends, where they gave any. */
+export function withWords<P extends string[]>(positions: P, words: DialWords | undefined): P {
+  const [low, ...rest] = positions
+  const high = rest.pop()!
+  return [words?.low || low, ...rest, words?.high || high] as P
+}
 
 export function sameDials(a: Partial<DialValues>, b: Partial<DialValues>): boolean {
   return DIALS.every((d) => (a[d.name] ?? 0) === (b[d.name] ?? 0))
@@ -25,9 +36,14 @@ export function sameDials(a: Partial<DialValues>, b: Partial<DialValues>): boole
  * our own analysis of the tracks to go on, so it shows once that's in use (or when it's
  * already turned, so it can be turned back). */
 export function useDials(libraryId: number | undefined, value: Partial<DialValues>): { dials: DialInfo[]; bySound: boolean } {
-  const taught = useSonicStatus(libraryId).data?.dials ?? []
+  const status = useSonicStatus(libraryId).data
+  const taught = status?.dials ?? []
+  const words = status?.dial_words ?? {}
   return {
-    dials: DIALS.filter((d) => d.name !== 'heavy' || taught.includes('heavy') || (value.heavy ?? 0) !== 0),
+    dials: DIALS.filter((d) => d.name !== 'heavy' || taught.includes('heavy') || (value.heavy ?? 0) !== 0).map((d) => ({
+      ...d,
+      positions: withWords(d.positions, words[d.name]),
+    })),
     bySound: taught.includes('energy'),
   }
 }
@@ -41,20 +57,28 @@ export function useTunerHidden(libraryId: number | undefined): string[] {
 export type OwnDialInfo = { slug: string; label: string; positions: string[] }
 
 /** The ready-made dials (every library has them), in words of their own. */
-const PRESETS: Record<string, Omit<OwnDialInfo, 'slug'>> = {
-  bright: { label: 'Brightness', positions: ['Very dark', 'Darker', 'Any', 'Brighter', 'Very bright'] },
-  electronic: { label: 'Electronic', positions: ['Very acoustic', 'More acoustic', 'Any', 'More electronic', 'Very electronic'] },
-  happy: { label: 'Mood', positions: ['Very sad', 'Sadder', 'Any', 'Happier', 'Very happy'] },
+export const PRESETS: Record<string, Omit<OwnDialInfo, 'slug'>> = {
+  bright: { label: 'Brightness', positions: ['I don’t like the sun', 'Darker', 'Any', 'Brighter', 'First day of summer'] },
+  electronic: { label: 'Electronic', positions: ['Fingers on strings', 'More acoustic', 'Any', 'More electronic', 'Programmed, please'] },
+  happy: { label: 'Mood', positions: ['Music is my therapist', 'Sadder', 'Any', 'Happier', 'Walking on clouds'] },
+}
+
+/** One of the server's own dials, in words: the ready-made ones' own, else from its two ends'
+ * names. */
+export function ownDialInfo(d: { slug: string; low: string; high: string; preset?: boolean }): OwnDialInfo {
+  if (d.preset && PRESETS[d.slug]) return { slug: d.slug, ...PRESETS[d.slug] }
+  const [l, h] = [d.low.toLowerCase(), d.high.toLowerCase()]
+  return { slug: d.slug, label: `${d.low} to ${h}`, positions: [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`] }
 }
 
 /** The dials beside the fixed ones that are in use, as dials to turn: the ready-made ones, and
  * the server's own (made on the Sonic page), each from its two ends' names. */
 export function useOwnDials(libraryId: number | undefined): OwnDialInfo[] {
-  const made = useSonicStatus(libraryId).data?.own_dials ?? []
-  return made.map((d) => {
-    if (d.preset && PRESETS[d.slug]) return { slug: d.slug, ...PRESETS[d.slug] }
-    const [l, h] = [d.low.toLowerCase(), d.high.toLowerCase()]
-    return { slug: d.slug, label: `${d.low} to ${h}`, positions: [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`] }
+  const status = useSonicStatus(libraryId).data
+  const words = status?.dial_words ?? {}
+  return (status?.own_dials ?? []).map((d) => {
+    const info = ownDialInfo(d)
+    return { ...info, positions: withWords(info.positions, words[d.slug]) }
   })
 }
 

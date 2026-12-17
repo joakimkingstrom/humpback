@@ -32,6 +32,24 @@ export function useShowOnTuner(libraryId: number) {
   })
 }
 
+/** The words at a dial's two ends, for everyone here (owner): empty puts back the dial's own. */
+export function useNameDialEnds(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ dial, low, high }: { dial: string; low: string; high: string }) =>
+      unwrap(
+        api.PUT('/api/libraries/{library_id}/sonic/words/{dial}', {
+          params: { path: { library_id: libraryId, dial } },
+          body: { low: low.trim() || null, high: high.trim() || null },
+        }),
+      ),
+    onSuccess: (words) =>
+      qc.setQueryData(['sonic', libraryId, 'status'], (old: Schemas['SonicStatusOut'] | undefined) =>
+        old ? { ...old, dial_words: words } : old,
+      ),
+  })
+}
+
 export type SonicDial = string
 export type OwnDial = Schemas['SonicOwnDialOut']
 export type AnalyserSettings = Schemas['SonicAnalyserOut']
