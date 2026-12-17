@@ -448,12 +448,16 @@ async def _ratings(db: DbDep, mbid: str | None, *, asked: bool) -> list[AlbumRat
     it has been already, for the album's text)."""
     from humpback import about, album_ratings, musicbrainz, worker
     from humpback.federation import friends
+    from humpback.plugins import store as plugin_store
 
     if not mbid or not musicbrainz.MBID.fullmatch(mbid):
         return []
     if not asked and await album_ratings.due(db, mbid, dt.datetime.now(dt.UTC)):
         await worker.enqueue_about("album", mbid)
     held = await album_ratings.held(db, mbid)
+    plugin_names = (
+        await plugin_store.names(db) if any(r.source.startswith("plugin:") for r in held) else {}
+    )
     given = {p for r in held if r.given_by and (p := friends.peer_of(r.given_by)) is not None}
     names = (
         {
@@ -467,7 +471,7 @@ async def _ratings(db: DbDep, mbid: str | None, *, asked: bool) -> list[AlbumRat
     )
     return [
         AlbumRatingOut(
-            source=about.NAMES.get(r.source, r.source),
+            source=about.NAMES.get(r.source) or plugin_names.get(r.source, r.source),
             rating=r.rating or 0.0,
             votes=r.votes or 0,
             url=r.url,

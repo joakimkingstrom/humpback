@@ -1,3 +1,4 @@
+import { usePluginsInUse } from '../api/plugins'
 import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
@@ -361,6 +362,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
 }
 
 function Shows({ settings }: { settings: LiveSettings }) {
+  const gigPlugins = (usePluginsInUse().data ?? []).filter((p) => p.kind === 'gigs')
   const [artist, setArtist] = useState('')
   const [venue, setVenue] = useState('')
   // ?show=new (the bell's "new gigs" link) opens on the new ones, also when already here.
@@ -510,6 +512,15 @@ function Shows({ settings }: { settings: LiveSettings }) {
           <a href="https://www.ticketmaster.com" target="_blank" rel="nofollow noopener noreferrer" className="underline">
             Gigs also from Ticketmaster
           </a>
+        )}
+        {gigPlugins.map((p) =>
+          p.homepage ? (
+            <a key={p.id} href={p.homepage} target="_blank" rel="nofollow noopener noreferrer" className="underline">
+              {p.attribution}
+            </a>
+          ) : (
+            <span key={p.id}>{p.attribution}</span>
+          ),
         )}
         {settings.sources.includes('datathistle') && (
           <span className="ml-auto flex items-center gap-3">

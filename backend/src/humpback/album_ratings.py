@@ -24,7 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import about, musicbrainz
 from humpback.band_members import _get_json
+from humpback.config import get_settings
 from humpback.db.models import AlbumRating
+from humpback.plugins import asking as plugin_asking
+from humpback.plugins import run as plugin_run
+from humpback.plugins import store as plugin_store
 
 log = logging.getLogger(__name__)
 
@@ -90,11 +94,23 @@ async def _discogs(
     }
 
 
+async def _plugins(db: AsyncSession) -> list[plugin_store.Active]:
+    return await plugin_store.active(db, get_settings(), "album_rating")
+
+
+def _shown(source: str, off: set[str] | list[str], plugins: set[str]) -> bool:
+    """A source that's on: a plugin's only while it's on."""
+    if source.startswith("plugin:"):
+        return source in plugins
+    return source not in off
+
+
 async def held(db: AsyncSession, mbid: str) -> list[AlbumRating]:
     """The ratings kept for an album, from the sources that are on, the most rated first."""
     _, off = await about.order(db)
+    plugins = {p.manifest.source for p in await _plugins(db)}
     rows = await db.scalars(select(AlbumRating).where(AlbumRating.mbid == mbid))
-    found = [r for r in rows if r.rating is not None and r.source not in off]
+    found = [r for r in rows if r.rating is not None and _shown(r.source, off, plugins)]
     return sorted(found, key=lambda r: -(r.votes or 0))
 
 
@@ -103,7 +119,7 @@ async def due(db: AsyncSession, mbid: str, now: dt.datetime) -> bool:
     rows = {
         r.source: r for r in await db.scalars(select(AlbumRating).where(AlbumRating.mbid == mbid))
     }
-    for source in SOURCES:
+    for source in (*SOURCES, *(p.manifest.source for p in await _plugins(db))):
         row = rows.get(source)
         if source in off:
             continue
@@ -153,4 +169,52 @@ async def look_up(db: AsyncSession, http: httpx.AsyncClient, mbid: str) -> int:
         )
         got += values["rating"] is not None
     await db.commit()
+    for plugin in await _plugins(db):
+        got += await _from_plugin(db, http, plugin, mbid, now)
     return got
+
+
+async def _from_plugin(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    plugin: plugin_store.Active,
+    mbid: str,
+    now: dt.datetime,
+) -> int:
+    """A plugin's rating of the album (humpback.plugins), kept like the others. Committed."""
+    values: dict[str, Any] = {"rating": None, "votes": None, "url": None, "error": None}
+    error = None
+    try:
+        entry = await about._links(http, "album", mbid)
+        asked = {
+            "album.mbid": str(entry.get("id") or mbid),
+            "album.title": entry.get("title") or "",
+        }
+        if "{artist." in plugin.manifest.ask.url or any(
+            "{artist." in v for v in plugin.manifest.ask.headers.values()
+        ):
+            credited = await musicbrainz.lookup(
+                http, "release-group", asked["album.mbid"], "artist-credits"
+            )
+            first = ((credited.get("artist-credit") or [{}])[0]) or {}
+            asked["artist.name"] = str(first.get("name") or "")
+            asked["artist.mbid"] = str((first.get("artist") or {}).get("id") or "")
+        if not await plugin_store.reserve(db, plugin, now.date()):
+            return 0  # (today's requests are used up: asked again when it's due)
+        values |= await plugin_run.album_rating(plugin, asked) or {}
+    except musicbrainz.NotFound:
+        pass
+    except musicbrainz.MusicBrainzError as exc:
+        values["error"] = str(exc)
+    except plugin_asking.AskError as exc:
+        values["error"] = error = str(exc)
+    await plugin_store.answered(db, plugin.row.id, error)
+    values |= {"checked_at": now, "network": False, "given_by": None}
+    keep = {"error": values["error"], "checked_at": now} if values["error"] else values
+    await db.execute(
+        insert(AlbumRating)
+        .values(mbid=mbid, source=plugin.manifest.source, **values)
+        .on_conflict_do_update(index_elements=["mbid", "source"], set_=keep)
+    )
+    await db.commit()
+    return int(values["rating"] is not None)

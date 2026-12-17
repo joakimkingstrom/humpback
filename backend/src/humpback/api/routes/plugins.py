@@ -1,0 +1,269 @@
+"""Plugins (humpback.plugins): admins add them (from an address or a file), switch them on,
+give them their key, check them, and remove them. Everyone can see which are on, to name
+what they found."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import delete, select
+
+from humpback import notifications
+from humpback.api.deps import AdminDep, DbDep, SettingsDep, UserDep
+from humpback.api.schemas import (
+    PluginAddressIn,
+    PluginChangeIn,
+    PluginCheckOut,
+    PluginFileIn,
+    PluginInUseOut,
+    PluginKeyOut,
+    PluginOut,
+)
+from humpback.artwork import fetch
+from humpback.db.models import AlbumRating, LiveSeen, LiveSettings, LiveShow, Plugin
+from humpback.plugins import asking, kinds, run, store
+from humpback.plugins.manifest import ManifestError
+
+router = APIRouter(prefix="/api/admin/plugins", tags=["admin"])
+in_use_router = APIRouter(prefix="/api/about", tags=["about"])
+
+# What a check asks about: a well-known album and artist, and a place when the admin has
+# none of their own set for gigs.
+CHECK_ALBUM = {
+    "album.mbid": "b1392450-e666-3926-a536-22c65f834433",
+    "album.title": "OK Computer",
+    "artist.name": "Radiohead",
+    "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+}
+CHECK_ARTIST = {"artist.name": "Radiohead", "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711"}
+LONDON = (51.5074, -0.1278, 100)
+
+
+def _out(row: Plugin) -> PluginOut:
+    m = store.manifest_of(row)
+    today = dt.datetime.now(dt.UTC).date()
+    return PluginOut(
+        id=row.id,
+        name=m.name,
+        version=m.version,
+        author=m.author,
+        about=m.about,
+        homepage=m.homepage,
+        kind=m.kind,
+        by=m.ask.by,
+        hosts=m.hosts,
+        attribution=m.attribution,
+        key=PluginKeyOut(label=m.key.label, where=m.key.where) if m.key else None,
+        has_key=bool(row.key_enc),
+        on=row.on,
+        origin=row.origin,
+        origin_url=row.origin_url,
+        sha256=row.sha256,
+        may_pass_on=m.shared.may_pass_on,
+        terms=m.shared.terms,
+        added_at=row.added_at,
+        asked_at=row.asked_at,
+        error=row.error,
+        used_today=row.used if row.used_on == today else 0,
+        most_per_day=m.ask.most_per_day,
+    )
+
+
+async def _found(db: DbDep, plugin_id: str) -> Plugin:
+    row = await db.get(Plugin, plugin_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such plugin.")
+    return row
+
+
+@router.get("", response_model=list[PluginOut])
+async def plugins(db: DbDep, _: AdminDep) -> list[PluginOut]:
+    out = []
+    for row in await store.listed(db):
+        try:
+            out.append(_out(row))
+        except ValueError:
+            continue  # (one this version can't read any more)
+    return out
+
+
+async def _public(host: str) -> str:
+    try:
+        addresses = await fetch.resolver(host)
+    except (OSError, UnicodeError) as exc:
+        raise asking.AskError(f"Couldn't find {host}.") from exc
+    if not addresses or not all(fetch.is_public(a) for a in addresses):
+        raise asking.AskError(f"{host} isn't on the public internet.")
+    return addresses[0]
+
+
+async def _download(url: str) -> bytes:
+    """A plugin's file from its address: https, public, 64 KB at most."""
+    if not url.startswith("https://"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "The address must start with https://."
+        )
+    try:
+        async with (
+            httpx.AsyncClient(
+                transport=fetch.GuardedTransport(_public),
+                follow_redirects=True,
+                max_redirects=3,
+                timeout=20,
+            ) as client,
+            client.stream("GET", url, headers={"User-Agent": asking.USER_AGENT}) as resp,
+        ):
+            if resp.status_code != 200:
+                raise HTTPException(
+                    status.HTTP_502_BAD_GATEWAY, f"The address answered {resp.status_code}."
+                )
+            body = bytearray()
+            async for chunk in resp.aiter_bytes():
+                body += chunk
+                if len(body) > 64 * 1024:
+                    raise HTTPException(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        "A plugin's file can be 64 KB at most.",
+                    )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't fetch it: {exc}") from exc
+    return bytes(body)
+
+
+async def _added(db: DbDep, body: bytes | str, origin: str, url: str | None) -> PluginOut:
+    try:
+        row = await store.add(db, body, origin, url)
+    except ManifestError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await db.commit()
+    await db.refresh(row)
+    return _out(row)
+
+
+@router.post("/address", response_model=PluginOut, status_code=status.HTTP_201_CREATED)
+async def add_from_address(body: PluginAddressIn, db: DbDep, _: AdminDep) -> PluginOut:
+    """A plugin from its address (off until it's switched on)."""
+    return await _added(db, await _download(body.url.strip()), "address", body.url.strip())
+
+
+@router.post("/file", response_model=PluginOut, status_code=status.HTTP_201_CREATED)
+async def add_from_file(body: PluginFileIn, db: DbDep, _: AdminDep) -> PluginOut:
+    """A plugin from its file (off until it's switched on)."""
+    return await _added(db, body.text, "file", None)
+
+
+@router.put("/{plugin_id}", response_model=PluginOut)
+async def change(
+    plugin_id: str, body: PluginChangeIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> PluginOut:
+    """Switch it on or off, and set or take away its key."""
+    row = await _found(db, plugin_id)
+    if body.key is not None:
+        store.set_key(row, settings, body.key.strip() or None)
+    if body.on is not None:
+        manifest = store.manifest_of(row)
+        if body.on and manifest.key is not None and not row.key_enc:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"{manifest.name} needs its {manifest.key.label} first."
+            )
+        row.on = body.on
+        if not body.on:
+            await notifications.unstuck(db, f"plugin:{plugin_id}")
+    await db.commit()
+    await db.refresh(row)
+    return _out(row)
+
+
+@router.delete("/{plugin_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove(plugin_id: str, db: DbDep, _: AdminDep) -> None:
+    """The plugin, and everything it found."""
+    row = await _found(db, plugin_id)
+    source = f"plugin:{plugin_id}"
+    await db.execute(delete(AlbumRating).where(AlbumRating.source == source))
+    await db.execute(delete(LiveShow).where(LiveShow.source == source))
+    await db.execute(delete(LiveSeen).where(LiveSeen.source == source))
+    await notifications.unstuck(db, source)
+    await db.delete(row)
+    await db.commit()
+
+
+def _plain(values: dict[str, Any]) -> dict[str, Any]:
+    """A result's fields as JSON: a date as "2027-03-01 20:00"."""
+    out: dict[str, Any] = {}
+    for name, value in values.items():
+        if isinstance(value, tuple):
+            day, time = value
+            out[name] = f"{day.isoformat()} {time}" if time else day.isoformat()
+        else:
+            out[name] = value
+    return out
+
+
+@router.post("/{plugin_id}/check", response_model=PluginCheckOut)
+async def check(
+    plugin_id: str, db: DbDep, settings: SettingsDep, admin: AdminDep
+) -> PluginCheckOut:
+    """Ask it once, about something well known, and say what it found (one of the day's
+    requests). It needn't be on, but needs its key."""
+    row = await _found(db, plugin_id)
+    manifest = store.manifest_of(row)
+    key = store.key_of(row, settings)
+    if manifest.key is not None and key is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Give it its {manifest.key.label} first.")
+    plugin = store.Active(row, manifest, key)
+    if manifest.kind == "album_rating":
+        values, asked_for = CHECK_ALBUM, "Radiohead · OK Computer"
+    else:
+        live = await db.get(LiveSettings, admin.id)
+        lat, lon, radius = (
+            (live.latitude, live.longitude, live.radius_km)
+            if live is not None and live.latitude is not None and live.longitude is not None
+            else LONDON
+        )
+        today = dt.datetime.now(dt.UTC).date()
+        values = run.place_values(lat, lon, radius, today, today + dt.timedelta(days=175))
+        if manifest.ask.by == "artist":
+            values, asked_for = {**values, **CHECK_ARTIST}, "Radiohead"
+        else:
+            asked_for = "near you" if live is not None and live.latitude is not None else "London"
+    if not await store.reserve(db, plugin, dt.datetime.now(dt.UTC).date()):
+        return PluginCheckOut(
+            ok=False, asked_for=asked_for, found=0, sample=[], error="Today's requests are used up."
+        )
+    try:
+        answer = await asking.ask(manifest, values, key)
+    except asking.AskError as exc:
+        return PluginCheckOut(ok=False, asked_for=asked_for, found=0, sample=[], error=str(exc))
+    found = kinds.results(manifest, answer) if answer is not None else []
+    return PluginCheckOut(
+        ok=True,
+        asked_for=asked_for,
+        found=len(found),
+        sample=[_plain(v) for v in found[:3]],
+        error=None,
+    )
+
+
+@in_use_router.get("/plugins", response_model=list[PluginInUseOut])
+async def in_use(db: DbDep, _: UserDep) -> list[PluginInUseOut]:
+    """The plugins that are on: to name what they found."""
+    out = []
+    for row in await db.scalars(select(Plugin).where(Plugin.on.is_(True)).order_by(Plugin.id)):
+        try:
+            m = store.manifest_of(row)
+        except ValueError:
+            continue
+        out.append(
+            PluginInUseOut(
+                id=row.id,
+                source=m.source,
+                name=m.name,
+                kind=m.kind,
+                attribution=m.attribution,
+                homepage=m.homepage,
+            )
+        )
+    return out

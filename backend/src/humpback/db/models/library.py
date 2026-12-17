@@ -328,7 +328,8 @@ class AlbumRating(Base):
     __tablename__ = "album_ratings"
 
     mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
-    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    # (Up to 48: a plugin's is "plugin:<id>".)
+    source: Mapped[str] = mapped_column(String(48), primary_key=True)
     rating: Mapped[float | None] = mapped_column(Float)
     votes: Mapped[int | None]
     url: Mapped[str | None] = mapped_column(Text)

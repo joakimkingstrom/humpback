@@ -63,6 +63,7 @@ from humpback.api.routes import (
     player,
     playlist_art,
     playlists,
+    plugins,
     previews,
     radio,
     ratings,
@@ -285,6 +286,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(metadata.serve)
     app.include_router(metadata.router)
     app.include_router(merges.router)
+    app.include_router(plugins.router)
+    app.include_router(plugins.in_use_router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)

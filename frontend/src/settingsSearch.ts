@@ -163,6 +163,12 @@ export const TABS: Tab[] = [
                 keywords: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
               },
               {
+                slug: 'plugins',
+                label: 'Plugins',
+                about: 'Sources other people describe, for gigs and album ratings: added from an address or a file.',
+                keywords: 'plugins plugin sources add install manifest JSON gigs concerts album ratings scores',
+              },
+              {
                 slug: 'other',
                 label: 'Other',
                 about:

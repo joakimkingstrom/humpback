@@ -10517,6 +10517,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugins */
+        get: operations["plugins_api_admin_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plugins/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add From Address
+         * @description A plugin from its address (off until it's switched on).
+         */
+        post: operations["add_from_address_api_admin_plugins_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plugins/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add From File
+         * @description A plugin from its file (off until it's switched on).
+         */
+        post: operations["add_from_file_api_admin_plugins_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plugins/{plugin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change
+         * @description Switch it on or off, and set or take away its key.
+         */
+        put: operations["change_api_admin_plugins__plugin_id__put"];
+        post?: never;
+        /**
+         * Remove
+         * @description The plugin, and everything it found.
+         */
+        delete: operations["remove_api_admin_plugins__plugin_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plugins/{plugin_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description Ask it once, about something well known, and say what it found (one of the day's
+         *     requests). It needn't be on, but needs its key.
+         */
+        post: operations["check_api_admin_plugins__plugin_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/about/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In Use
+         * @description The plugins that are on: to name what they found.
+         */
+        get: operations["in_use_api_about_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -19926,6 +20048,151 @@ export interface components {
             error: string | null;
             /** Listens */
             listens: number;
+        };
+        /** PluginAddressIn */
+        PluginAddressIn: {
+            /**
+             * Url
+             * @description Where the plugin's file is.
+             */
+            url: string;
+        };
+        /** PluginChangeIn */
+        PluginChangeIn: {
+            /** On */
+            on?: boolean | null;
+            /**
+             * Key
+             * @description Its key; "" takes it away; null: unchanged.
+             */
+            key?: string | null;
+        };
+        /**
+         * PluginCheckOut
+         * @description One request, as a test: what it found, or what went wrong.
+         */
+        PluginCheckOut: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Asked For
+             * @description What it asked about: "Radiohead", "near you".
+             */
+            asked_for: string;
+            /** Found */
+            found: number;
+            /**
+             * Sample
+             * @description The first few results, as mapped.
+             */
+            sample: {
+                [key: string]: unknown;
+            }[];
+            /** Error */
+            error: string | null;
+        };
+        /** PluginFileIn */
+        PluginFileIn: {
+            /**
+             * Text
+             * @description The plugin's file.
+             */
+            text: string;
+        };
+        /**
+         * PluginInUseOut
+         * @description A plugin that's on, as everyone sees it: to name what it found.
+         */
+        PluginInUseOut: {
+            /** Id */
+            id: string;
+            /**
+             * Source
+             * @description Where what it found is kept: "plugin:<id>".
+             */
+            source: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gigs" | "album_rating";
+            /** Attribution */
+            attribution: string;
+            /** Homepage */
+            homepage: string | null;
+        };
+        /** PluginKeyOut */
+        PluginKeyOut: {
+            /** Label */
+            label: string;
+            /** Where */
+            where: string | null;
+        };
+        /** PluginOut */
+        PluginOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Author */
+            author: string;
+            /** About */
+            about: string;
+            /** Homepage */
+            homepage: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gigs" | "album_rating";
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "artist" | "place" | "album";
+            /** Hosts */
+            hosts: string[];
+            /** Attribution */
+            attribution: string;
+            /** @description The key it needs, if any. */
+            key: components["schemas"]["PluginKeyOut"] | null;
+            /** Has Key */
+            has_key: boolean;
+            /** On */
+            on: boolean;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "index" | "address" | "file";
+            /** Origin Url */
+            origin_url: string | null;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * May Pass On
+             * @description Its source's terms let its data go to others.
+             */
+            may_pass_on: boolean;
+            /** Terms */
+            terms: string | null;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Asked At */
+            asked_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Used Today */
+            used_today: number;
+            /** Most Per Day */
+            most_per_day: number;
         };
         /** PopularityPreviewItem */
         PopularityPreviewItem: {
@@ -43386,6 +43653,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugins_api_admin_plugins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"][];
+                };
+            };
+        };
+    };
+    add_from_address_api_admin_plugins_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginAddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_from_file_api_admin_plugins_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_admin_plugins__plugin_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_admin_plugins__plugin_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_admin_plugins__plugin_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    in_use_api_about_plugins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInUseOut"][];
                 };
             };
         };

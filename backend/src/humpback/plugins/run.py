@@ -1,0 +1,112 @@
+"""Asking the plugins that are on, for each kind, where that kind's built-in sources are asked:
+gigs in humpback.live.refresh, album ratings in humpback.album_ratings."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import logging
+from collections.abc import Callable, Iterable
+from typing import Any
+
+from humpback.live.events import Event, Performer
+from humpback.plugins import asking, kinds
+from humpback.plugins.store import Active
+
+log = logging.getLogger(__name__)
+
+MOST_GIGS = 1000  # kept from one plugin, in one look
+
+
+def _when(value: Any) -> tuple[dt.date, str | None] | tuple[None, None]:
+    return value if isinstance(value, tuple) else (None, None)
+
+
+def gig(plugin: Active, values: dict[str, Any], artist: str | None = None) -> Event | None:
+    """A plugin's result as a gig. `artist`: who it was asked for (they're on, whatever the
+    result says)."""
+    day, time = _when(values.get("starts"))
+    if day is None:
+        return None
+    end, _ = _when(values.get("ends"))
+    performers = [
+        Performer(name, headliner=i == 0) for i, name in enumerate(values.get("performers") or [])
+    ]
+    if artist and not any(p.name.casefold() == artist.casefold() for p in performers):
+        performers.insert(0, Performer(artist, headliner=True))
+    # (No id from the source: one from what makes it this gig.)
+    what = "|".join(str(values.get(k) or "") for k in ("title", "venue", "city"))
+    ident = hashlib.sha1(f"{day}|{what}".encode(), usedforsecurity=False).hexdigest()[:32]
+    return Event(
+        id=ident,
+        name=str(values["title"]),
+        festival=False,
+        start_date=day,
+        start_time=time,
+        end_date=end,
+        status="cancelled" if values.get("cancelled") else "scheduled",
+        venue=values.get("venue"),
+        city=values.get("city"),
+        region=values.get("region"),
+        country=values.get("country"),
+        latitude=values.get("latitude"),
+        longitude=values.get("longitude"),
+        ticket_url=values.get("tickets"),
+        seller=None,
+        page_url=values.get("link"),
+        performers=performers,
+    )
+
+
+def place_values(
+    latitude: float, longitude: float, radius_km: int, start: dt.date, end: dt.date
+) -> dict[str, str]:
+    return {
+        "place.latitude": f"{latitude:.4f}",
+        "place.longitude": f"{longitude:.4f}",
+        "place.radius_km": str(radius_km),
+        "date.from": start.isoformat(),
+        "date.to": end.isoformat(),
+    }
+
+
+async def gigs(
+    plugin: Active,
+    asked: Iterable[tuple[dict[str, str], str | None]],
+    reserve: Callable[[], Any],
+) -> list[Event]:
+    """The gigs a plugin finds: one request for each of `asked` (its values, and the artist
+    it's for when it's asked by artist), each first allowed by `reserve` (False: the day's
+    requests are used up). Raises asking.AskError."""
+    found: list[Event] = []
+    for values, artist in asked:
+        if not await reserve():
+            raise asking.AskError(f"Today's requests to {plugin.manifest.name} are used up.")
+        answer = await asking.ask(plugin.manifest, values, plugin.key)
+        if answer is None:
+            continue
+        for result in kinds.results(plugin.manifest, answer):
+            if (event := gig(plugin, result, artist)) is not None:
+                found.append(event)
+        if len(found) >= MOST_GIGS:
+            break
+    return found[:MOST_GIGS]
+
+
+async def album_rating(plugin: Active, values: dict[str, str]) -> dict[str, Any] | None:
+    """A plugin's rating for an album (on Humpback's scale, 0 to 10), or None when it has
+    none. Raises asking.AskError."""
+    answer = await asking.ask(plugin.manifest, values, plugin.key)
+    if answer is None:
+        return None
+    for result in kinds.results(plugin.manifest, answer):
+        rating = kinds.rating_out_of_ten(plugin.manifest, result)
+        if rating is None:
+            continue
+        votes = result.get("votes")
+        return {
+            "rating": rating,
+            "votes": int(votes) if isinstance(votes, float) and votes >= 0 else None,
+            "url": result.get("link"),
+        }
+    return None
