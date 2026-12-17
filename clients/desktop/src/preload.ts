@@ -7,7 +7,7 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Command, History, NativeBridge, NowPlaying } from './bridge'
+import type { BrowserSignIn, Command, History, NativeBridge, NowPlaying } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -22,10 +22,13 @@ const CHANNEL = {
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
   colours: 'humpback:colours',
+  signInBrowser: 'humpback:sign-in-browser',
+  cancelSignIn: 'humpback:cancel-sign-in',
+  accessSeen: 'humpback:access-seen',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 }
-const BRIDGE_VERSION = 3
+const BRIDGE_VERSION = 4
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
@@ -116,6 +119,9 @@ if (location.protocol === 'file:') {
     twoFingerSwipe,
     titleBar: titleBar && { left: titleBar.left, right: titleBar.right },
     colours: (colours: { background: string; text: string }) => ipcRenderer.send(CHANNEL.colours, colours),
+    signInWithBrowser: (): Promise<BrowserSignIn> => ipcRenderer.invoke(CHANNEL.signInBrowser),
+    cancelSignIn: () => ipcRenderer.send(CHANNEL.cancelSignIn),
+    accessSeen: (): Promise<boolean> => ipcRenderer.invoke(CHANNEL.accessSeen),
   }
   contextBridge.exposeInMainWorld('humpback', { native })
   // On a sign-in page away from your server (the app says which), the page's two-finger swipes

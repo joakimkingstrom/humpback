@@ -7,11 +7,12 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 3
+export const BRIDGE_VERSION = 4
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
 // 3: the title bar drawn by Play (`handles(['titlebar'])`, `titleBar`, `colours`).
+// 4: signing in from your browser (`signInWithBrowser`, `cancelSignIn`, `accessSeen`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -67,7 +68,19 @@ export type NativeBridge = {
   /** (3) Play's colours, for the window buttons' strip on Windows and Linux: plain colours
    * (#rrggbb, rgb()), as they change. */
   colours(colours: { background: string; text: string }): void
+  /** (4) Sign in from your browser, where passkeys and sign-in providers work: the app opens
+   * your server's /app-sign-in page and waits for the code it sends back. Play swaps the code
+   * and the secret for a session. A problem to show, or null when cancelled. */
+  signInWithBrowser(): Promise<BrowserSignIn>
+  /** (4) Stop waiting for the browser. */
+  cancelSignIn(): void
+  /** (4) Whether the window has been through Cloudflare Access's sign-in since the app
+   * started: then your browser may ask for it too. */
+  accessSeen(): Promise<boolean>
 }
+
+/** (4) What signing in from the browser comes to. */
+export type BrowserSignIn = { code: string; secret: string } | { problem: string } | null
 
 /** The channels between the preload and the app's main process. */
 export const CHANNEL = {
@@ -82,6 +95,9 @@ export const CHANNEL = {
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
   colours: 'humpback:colours',
+  signInBrowser: 'humpback:sign-in-browser',
+  cancelSignIn: 'humpback:cancel-sign-in',
+  accessSeen: 'humpback:access-seen',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 } as const

@@ -28,6 +28,7 @@ import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
+import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
@@ -69,6 +70,10 @@ let playBar = false
 let pageColours = APP_COLOURS
 /** The release being updated to. */
 let release: Release | null = null
+/** A sign-in from your browser the app is waiting for (browserSignIn.ts). */
+let signingIn: { cancel: () => void } | null = null
+/** Whether the window has been through Cloudflare Access's sign-in since the app started. */
+let accessSeen = false
 
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
@@ -283,7 +288,10 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-redirect', (details) => {
     if (details.isMainFrame) trip.redirected(details.url)
   })
-  contents.on('did-navigate', (_e, url) => trip.arrived(url))
+  contents.on('did-navigate', (_e, url) => {
+    trip.arrived(url)
+    if (contents === win?.webContents && isAccessPage(url)) accessSeen = true
+  })
   contents.setWindowOpenHandler(({ url }) => {
     if (settings.server && onServer(url, settings.server))
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
@@ -343,6 +351,25 @@ ipcMain.handle(CHANNEL.awayPage, (e) => fromAwayPage(e))
 ipcMain.on(CHANNEL.go, (e, where: unknown) => {
   if (fromAwayPage(e) && (where === 'back' || where === 'forward')) go(where)
 })
+
+// Signing in from your browser: Play asks, the app opens it and waits for the code.
+ipcMain.handle(CHANNEL.signInBrowser, async (e): Promise<BrowserSignIn> => {
+  if (!fromServer(e) || !settings.server) return { problem: 'Not from your server.' }
+  signingIn?.cancel()
+  const started = startBrowserSignIn(settings.server, (url) => shell.openExternal(url))
+  signingIn = started
+  const result = await started.done
+  if (signingIn === started) signingIn = null
+  // (Back to the app, signed in, from the browser.)
+  if (result && 'code' in result) show()
+  return result
+})
+
+ipcMain.on(CHANNEL.cancelSignIn, (e) => {
+  if (fromServer(e)) signingIn?.cancel()
+})
+
+ipcMain.handle(CHANNEL.accessSeen, (e) => fromServer(e) && accessSeen)
 
 ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
   if (!fromServer(e)) return
