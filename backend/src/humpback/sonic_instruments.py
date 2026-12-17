@@ -8,14 +8,18 @@ high on everything. So each stretch's score for an instrument is measured agains
 stretches usually score for it, across the library: an instrument "plays" in a stretch that
 scores well above its usual (PLAYS spreads above the middle).
 
-This is the analysis's own guess, from words alone, before anyone has told it what's right:
-it hears some instruments well and confuses others.
+This starts as the analysis's own guess, from words alone: it hears some instruments well
+and confuses others. Then the answers to Is it there? (humpback.sonic_hear) teach it: once
+there are enough for an instrument, its line moves to where it best tells the stretches
+heard in from the rest (learn).
 """
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
+from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +28,7 @@ from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_file
-from humpback.db.models import SonicImport, TrackAnalysis, TrackInstrument
+from humpback.db.models import SonicHearRound, SonicImport, TrackAnalysis, TrackInstrument
 
 KIND = "instrument"
 # A stretch has the instrument when it scores this many spreads above the library's middle.
@@ -38,16 +42,89 @@ HAS = 0.2
 MUCH = (KEPT, HAS, 0.35, 0.5, 0.7)
 # The top of the digits' scale, in spreads.
 MOST = 4.5
+# The digit (0-9, along a track) from which an instrument plays in a stretch, as the analysis
+# starts: PLAYS on its scale.
+SAYS_YES = round(PLAYS / MOST * 9)
+# Answers about an instrument before they teach it anything, and of each kind (heard in, and
+# not) among them.
+ENOUGH = 30
+EACH = 5
+# How much more being right when it says yes counts than finding every stretch (an organ
+# playlist with no organ in it is worse than one that misses some): F-beta's beta.
+BETA = 0.5
+
+
+def learn(answers: Iterable[tuple[int, bool]]) -> int | None:
+    """The digit from which an instrument best counts as playing, by the answers about it:
+    (what the analysis said of a stretch, whether the listener heard it there). None while
+    there aren't enough answers to go by. Of digits that do as well, the one nearest where
+    it started."""
+    counts = Counter((guess, bool(heard)) for guess, heard in answers)
+    heard = sum(n for (_, yes), n in counts.items() if yes)
+    other = sum(counts.values()) - heard
+    if heard + other < ENOUGH or heard < EACH or other < EACH:
+        return None
+    weight = BETA * BETA
+    best: tuple[tuple[float, int], int] | None = None
+    for line in range(1, 10):
+        found = sum(n for (guess, yes), n in counts.items() if yes and guess >= line)
+        wrong = sum(n for (guess, yes), n in counts.items() if not yes and guess >= line)
+        missed = heard - found
+        score = (1 + weight) * found / ((1 + weight) * found + weight * missed + wrong or 1)
+        key = (round(score, 6), -abs(line - SAYS_YES))
+        if best is None or key > best[0]:
+            best = (key, line)
+    assert best is not None
+    return best[1]
+
+
+async def lines(db: AsyncSession, library_id: int, name: str | None = None) -> dict[str, int]:
+    """The instruments the answers have taught (or just the one), each with the digit from
+    which it now plays in a stretch."""
+    where = [SonicHearRound.library_id == library_id, SonicHearRound.heard.is_not(None)]
+    if name is not None:
+        where.append(SonicHearRound.name == name)
+    rows = await db.execute(
+        select(SonicHearRound.name, SonicHearRound.guess, SonicHearRound.heard, func.count())
+        .where(*where)
+        .group_by(SonicHearRound.name, SonicHearRound.guess, SonicHearRound.heard)
+    )
+    answers: dict[str, list[tuple[int, bool]]] = {}
+    for found, guess, heard, count in rows:
+        answers.setdefault(found, []).extend([(int(guess), bool(heard))] * int(count))
+    taught = {found: learn(given) for found, given in answers.items()}
+    return {found: line for found, line in sorted(taught.items()) if line is not None}
+
+
+async def line(db: AsyncSession, library_id: int, name: str) -> int:
+    """The digit from which an instrument plays in a stretch: taught, or as it started."""
+    return (await lines(db, library_id, name)).get(name, SAYS_YES)
+
+
+async def answers(db: AsyncSession, library_id: int, name: str) -> int:
+    """How many answers there are about an instrument, from everyone here."""
+    return int(
+        await db.scalar(
+            select(func.count()).where(
+                SonicHearRound.library_id == library_id,
+                SonicHearRound.name == name,
+                SonicHearRound.heard.is_not(None),
+            )
+        )
+        or 0
+    )
 
 
 def _heard(
-    path: Path, ours: set[str]
+    path: Path, ours: set[str], taught: dict[str, int] | None = None
 ) -> tuple[list[str], list[tuple[str, int, float, float, str]]]:
-    """(the instruments, [(audio id, which instrument, share, peak, along)])."""
+    """(the instruments, [(audio id, which instrument, share, peak, along)]); each instrument
+    plays from its taught digit, if it has one."""
     found = sonic_file.words(path, KIND)
     if not found:
         return [], []
     names = [name for name, _ in found]
+    plays = np.array([(taught or {}).get(name, SAYS_YES) for name in names])
     phrases = np.stack([numbers for _, numbers in found])
     scores: dict[str, Any] = {}
     after = ""
@@ -66,11 +143,12 @@ def _heard(
     out = []
     for audio_id, raw in scores.items():
         above = (raw.astype(np.float32) - middle) / spread
-        share = (above >= PLAYS).mean(axis=0)
+        every_digit = np.clip(above / MOST * 9, 0, 9).astype(int)
+        share = (every_digit >= plays).mean(axis=0)
         clearest = max(1, len(above) // 5)
         for which in np.flatnonzero(share >= KEPT):
             column = above[:, which]
-            digits = np.clip(column / MOST * 9, 0, 9).astype(int)
+            digits = every_digit[:, which]
             out.append(
                 (
                     audio_id,
@@ -96,8 +174,8 @@ def _mark(path: Path) -> str | None:
 
 async def hear(db: AsyncSession, sonic_db: Path, library_id: int) -> int | None:
     """Work out which instruments are heard in each of the server's analysed tracks, when
-    the analyser's words or the analysed tracks have changed. Returns how many (track,
-    instrument) pairs were kept; None when nothing was done."""
+    the analyser's words, the analysed tracks, or what the answers taught have changed.
+    Returns how many (track, instrument) pairs were kept; None when nothing was done."""
     found = await db.get(SonicImport, library_id)
     if found is None:
         return None
@@ -111,15 +189,17 @@ async def hear(db: AsyncSession, sonic_db: Path, library_id: int) -> int | None:
         )
     )
     state = dict(found.dials or {})
-    now = {"words": mark, "tracks": len(ours)}
+    taught = await lines(db, library_id)
+    now: dict[str, Any] = {"words": mark, "tracks": len(ours)}
     before = state.get("instruments") or {}
-    if {k: before.get(k) for k in now} == now:
+    if {k: before.get(k) for k in now} == now and (before.get("taught") or {}) == taught:
         return None
+    now["taught"] = taught
     rows: list[tuple[str, int, float, float, str]] = []
     names: list[str] = []
     if mark is not None:
         try:
-            names, rows = await asyncio.to_thread(_heard, sonic_db, ours)
+            names, rows = await asyncio.to_thread(_heard, sonic_db, ours, taught)
         except sonic_file.Unreadable:
             return None
     await db.execute(delete(TrackInstrument).where(TrackInstrument.library_id == library_id))

@@ -22576,6 +22576,23 @@ export interface components {
             said_no: number;
             /** Missed */
             missed: number;
+            /**
+             * Answers
+             * @description Answers about it from everyone here.
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Needed
+             * @description Answers before they teach the analysis.
+             * @default 0
+             */
+            needed: number;
+            /**
+             * Taught
+             * @description What the answers taught it, against where it started: to need the instrument clearer before it says yes, less clear, or that it was right. None: not yet.
+             */
+            taught?: ("stricter" | "looser" | "same") | null;
         };
         /**
          * SonicHearRoundOut
