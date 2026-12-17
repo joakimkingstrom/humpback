@@ -41,10 +41,15 @@ type NativeBridge = {
   onCommand(listener: (command: Command) => void): () => void
   /** (2) Whether the window can go back and forward, now and as it changes. */
   onHistory?(listener: (history: AppHistory) => void): () => void
-  /** (2) Tell the app what Play does itself when asked. */
-  handles?(what: 'reload'[]): void
+  /** (2) Tell the app what Play does itself when asked; (3) and that it draws the title bar. */
+  handles?(what: ('reload' | 'titlebar')[]): void
   /** (2) Whether a two-finger swipe goes back and forward (macOS's setting). */
   twoFingerSwipe?: boolean
+  /** (3) The room the window's buttons take at the top's left and right, once Play draws the
+   * title bar (null: the window has its usual one). */
+  titleBar?: { left: number; right: number } | null
+  /** (3) Play's colours, for the window buttons' strip on Windows and Linux. */
+  colours?(colours: { background: string; text: string }): void
 }
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */
@@ -88,14 +93,59 @@ export function connectNative(qc: QueryClient): () => void {
   const stopCommands = native.onCommand((command) => void run(command, qc))
   // Back and forward as a browser has them (the app's window doesn't), and Reload done here.
   const stopNavigation = connectAppNavigation(native)
-  if (native.version >= 2) native.handles?.(['reload'])
+  const stopBar = native.version >= 3 && native.titleBar ? drawTitleBar(native, native.titleBar) : () => undefined
+  if (native.version >= 2) native.handles?.(native.version >= 3 && native.titleBar ? ['reload', 'titlebar'] : ['reload'])
   // (Any other whole-page load in the app, the developer tools' say, carries on playing too.)
   window.addEventListener('pagehide', handOver)
   return () => {
     stopPlayer()
     stopCommands()
     stopNavigation()
+    stopBar()
     window.removeEventListener('pagehide', handOver)
+  }
+}
+
+/** How long the page's colours take to change (the cover's, as tracks change): the app hears
+ * of them once they've settled. */
+const COLOURS_SETTLE = 2600
+
+/** In the app, Play's header is the window's title bar: the window's buttons sit in it, and
+ * the rest of it drags the window (index.css, `app-title-bar`). The app hears Play's colours
+ * as they change, for its window buttons on Windows and Linux. Returns how to stop. */
+export function drawTitleBar(native: NativeBridge, room: { left: number; right: number }): () => void {
+  const root = document.documentElement
+  root.classList.add('app-title-bar')
+  root.style.setProperty('--app-bar-left', `${room.left}px`)
+  root.style.setProperty('--app-bar-right', `${room.right}px`)
+  let said = ''
+  const tell = () => {
+    const body = getComputedStyle(document.body)
+    const colours = { background: body.backgroundColor, text: body.color }
+    const words = JSON.stringify(colours)
+    if (!colours.background || !colours.text || words === said) return
+    said = words
+    native.colours?.(colours)
+  }
+  tell()
+  let settling = 0
+  const changed = () => {
+    window.clearTimeout(settling)
+    settling = window.setTimeout(tell, COLOURS_SETTLE)
+  }
+  // (The theme and the colours are set on the page's root; a theme of your own, in its head.)
+  const watch = new MutationObserver(changed)
+  watch.observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
+  watch.observe(document.head, { childList: true, subtree: true, characterData: true })
+  const scheme = window.matchMedia?.('(prefers-color-scheme: dark)')
+  scheme?.addEventListener?.('change', changed)
+  return () => {
+    watch.disconnect()
+    scheme?.removeEventListener?.('change', changed)
+    window.clearTimeout(settling)
+    root.classList.remove('app-title-bar')
+    root.style.removeProperty('--app-bar-left')
+    root.style.removeProperty('--app-bar-right')
   }
 }
 

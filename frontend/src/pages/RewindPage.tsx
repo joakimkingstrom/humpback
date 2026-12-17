@@ -217,7 +217,7 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
       className="fixed inset-0 z-50 flex flex-col text-white"
       style={background}
     >
-      <div className="flex items-center gap-2 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="flex items-center gap-2 pl-[max(1rem,var(--app-bar-left))] pr-[max(1rem,var(--app-bar-right))] pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex flex-1 gap-1" aria-hidden>
           {slides.map((s, i) => (
             <span key={s.key} className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/30'}`} />

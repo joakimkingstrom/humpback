@@ -221,7 +221,7 @@ function View({
 
       <div
         className="side-panel absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
-        style={{ right: panel ? pw + 16 : 16 }}
+        style={{ right: panel ? pw + 16 : 'calc(var(--app-bar-right) + 16px)' }}
       >
         <Tucked>
           <KaraokeButton libraryId={libraryId} item={item} />
