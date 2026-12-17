@@ -802,3 +802,40 @@ async def test_lyrics_are_looked_up_again_only_after_a_while(
     failed = await owner.post(f"{lyrics}/search", headers=CSRF)
     assert failed.status_code == 502
     assert (await owner.get(lyrics)).json()["look_up"] is True
+
+
+async def test_library_stats_count_tracks_by_their_lyrics(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+) -> None:
+    """Library → Stats: tracks by the best lyrics their files have, and how many more LRCLIB
+    found that aren't in the files yet."""
+    from sqlalchemy import select
+
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile, TrackLyrics
+    from humpback.worker import scan_music_files
+
+    audio = FLAC(music / "301.flac")
+    audio["LYRICS"] = "Karma police"
+    audio.save()
+    (music / "300.lrc").write_text(SYNCED)
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    stats = f"/api/libraries/{sid}/library/stats/lyrics"
+
+    counts = (await owner.get(stats)).json()
+    assert counts == {
+        "word": 0, "synced": 1, "plain": 1, "instrumental": 0, "none": 1, "unknown": 0,
+        "found": 0,
+    }  # fmt: skip
+    # The demo's lyrics found on LRCLIB: counted apart, until they're written.
+    async with get_sessionmaker()() as db:
+        demo = await db.scalar(select(MediaFile).where(MediaFile.path.like("%demo.mp3")))
+        assert demo is not None
+        db.add(TrackLyrics(media_file_id=demo.id, library_id=demo.library_id, status="plain",
+                           plain="Words", looked_up_at=dt.datetime.now(dt.UTC)))  # fmt: skip
+        await db.commit()
+    assert (await owner.get(stats)).json() == counts | {"found": 1}
