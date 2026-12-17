@@ -8,27 +8,39 @@ from __future__ import annotations
 import datetime as dt
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
-from humpback import musicbrainz
+from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, UserDep
 from humpback.api.routes.artwork import owner_connection
-from humpback.api.routes.files import _album_files, _mb_error, _mb_plan, differences
-from humpback.api.routes.identify import suggested_releases
+from humpback.api.routes.files import _mb_error, differences
 from humpback.api.schemas import (
     AlbumIssues,
     AlbumIssuesPage,
-    MbApplyIn,
+    ArrivalsCheckedIn,
+    ArrivalsOut,
+    ArrivalToCheck,
     MbBestOut,
     MbReleaseSummary,
     SkipAlbumsIn,
 )
-from humpback.db.models import Album, Artist, ItemTag, MediaFile, SkippedAlbum, Tag, Track
+from humpback.db.models import (
+    Album,
+    Artist,
+    ItemTag,
+    MediaFile,
+    SkippedAlbum,
+    Tag,
+    TagArrival,
+    Track,
+)
+from humpback.tags import arrivals, release_match
 
 router = APIRouter(prefix="/api/libraries/{library_id}/files", tags=["files"])
 
@@ -36,6 +48,9 @@ Issue = Literal["any", "differs", "no_mbid", "missing", "errors", "all"]
 # Tags every song should have; one missing is worth a look.
 NEEDED = ("title", "artist", "album", "tracknumber")
 ROWS_AT_A_TIME = 2000
+# Albums of new arrivals listed to check at most.
+ARRIVALS_SHOWN = 100
+SOURCES = ("lidarr", "tags", "sound", "search")
 
 
 @dataclass
@@ -237,10 +252,6 @@ async def album_issues(
 
 
 # How sure a proposal must be to be accepted with the others ("a clear match").
-CLEAR_SEARCH_SCORE = 95
-CLEAR_SOUND_SHARE = 80
-
-
 @router.post("/albums/{album_key}/musicbrainz/best", response_model=MbBestOut)
 async def best_release(
     library_id: int, album_key: int, db: DbDep, user: UserDep, http: HttpDep
@@ -250,79 +261,28 @@ async def best_release(
     release ID already in the files, by sound (most files), or by a near-certain search.
     Nothing is written."""
     conn = await owner_connection(db, user, library_id)
-    album = await db.get(Album, (conn.library_id, album_key))
-    if album is None:
+    if await db.get(Album, (conn.library_id, album_key)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
-    files = await _album_files(db, conn.library_id, album_key)
-    if not files:
+    try:
+        best = await release_match.best(db, http, conn.library_id, album_key)
+    except release_match.NoFiles as exc:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
-        )
-    n = len(files)
-
-    def pick(candidates: list[MbReleaseSummary], least: int) -> MbReleaseSummary | None:
-        good = [c for c in candidates if c.score >= least]
-        same = [c for c in good if c.track_count == n]
-        best = same or good
-        return best[0] if best else None
-
-    chosen: MbReleaseSummary | None = None
-    source: Literal["tags", "sound", "search"] | None = None
-    ids = {f.tags.get("musicbrainz_albumid") for f in files}
-    try:
-        if len(ids) == 1 and (tagged := ids.pop()):
-            try:
-                release = await musicbrainz.release(http, tagged)
-                chosen = MbReleaseSummary.model_validate(release.summary, from_attributes=True)
-                chosen.score = 100
-                source = "tags"
-            except musicbrainz.MusicBrainzError:
-                chosen = None  # gone from MusicBrainz or mistyped: look again
-        if chosen is None:
-            by_sound = await suggested_releases(library_id, album_key, db, user)
-            chosen, source = pick(by_sound, 50), "sound"
-        if chosen is None:
-            artist = (
-                await db.get(Artist, (conn.library_id, album.artist_item_key))
-                if album.artist_item_key
-                else None
-            )
-            found = await musicbrainz.search(http, album.title, artist.title if artist else None)
-            searched = [MbReleaseSummary.model_validate(c, from_attributes=True) for c in found]
-            chosen, source = pick(searched, 80), "search"
+        ) from exc
     except musicbrainz.MusicBrainzError as exc:
         raise _mb_error(exc) from exc
-
-    if chosen is None:
-        return MbBestOut(
-            release=None, source=None, files=n, matched=0, changes=0, clear=False,
-            note="No likely release found on MusicBrainz.",
-        )  # fmt: skip
-    _release, _files, mapping, planned = await _mb_plan(
-        db, http, conn.library_id, album_key, MbApplyIn(release_id=chosen.id)
-    )
-    matched = sum(1 for t in mapping.values() if t is not None)
-    sure = (
-        source == "tags"
-        or (source == "sound" and chosen.score >= CLEAR_SOUND_SHARE)
-        or (source == "search" and chosen.score >= CLEAR_SEARCH_SCORE)
-    )
-    clear = sure and matched == n and chosen.track_count == n
-    note = None
-    if matched < n:
-        note = f"{n - matched} of {n} files didn't match a track."
-    elif chosen.track_count != n:
-        note = f"The release has {chosen.track_count} tracks; the album has {n} files."
-    elif not sure:
-        note = "Not a certain match: check it."
     return MbBestOut(
-        release=chosen,
-        source=source,
-        files=n,
-        matched=matched,
-        changes=len(planned),
-        clear=clear,
-        note=note,
+        release=(
+            MbReleaseSummary.model_validate(best.release, from_attributes=True)
+            if best.release
+            else None
+        ),
+        source="tags" if best.source == "lidarr" else best.source,
+        files=best.files,
+        matched=best.matched,
+        changes=best.changes,
+        clear=best.clear,
+        note=best.note,
     )
 
 
@@ -360,4 +320,96 @@ async def unskip_album(library_id: int, album_key: int, db: DbDep, user: UserDep
         )
     )
     await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- new arrivals (humpback.tags.arrivals) ------------------------------------------------------
+
+
+@router.get("/arrivals", response_model=ArrivalsOut)
+async def new_arrivals(library_id: int, db: DbDep, user: UserDep) -> ArrivalsOut:
+    """What's arrived in the folders whose arrivals are tagged: how many files are waiting,
+    how many were tagged lately, and the albums left to check (most recent first)."""
+    conn = await owner_connection(db, user, library_id)
+    folders = {f.id: f for f in await music_folders.of(db, conn.library_id)}
+    counts = dict(
+        (
+            await db.execute(
+                select(TagArrival.state, func.count())
+                .where(TagArrival.library_id == conn.library_id)
+                .group_by(TagArrival.state)
+            )
+        ).all()
+    )
+    rows = list(
+        await db.scalars(
+            select(TagArrival)
+            .where(TagArrival.library_id == conn.library_id, TagArrival.state == "check")
+            .order_by(TagArrival.found_at.desc(), TagArrival.id)
+            .limit(ARRIVALS_SHOWN * 50)
+        )
+    )
+    groups: dict[tuple[int | None, str], list[TagArrival]] = {}
+    for row in rows:
+        place = "" if row.album_key else str(PurePosixPath(row.path).parent)
+        groups.setdefault((row.album_key, f"{row.folder_id}:{place}"), []).append(row)
+    keys = {k for k, _ in groups if k is not None}
+    albums = {
+        a.item_key: a
+        for a in await db.scalars(
+            select(Album).where(Album.library_id == conn.library_id, Album.item_key.in_(keys))
+        )
+    }
+    artists = {
+        a.item_key: a.title
+        for a in await db.scalars(
+            select(Artist).where(
+                Artist.library_id == conn.library_id,
+                Artist.item_key.in_({a.artist_item_key for a in albums.values()}),
+            )
+        )
+    }
+    out = []
+    for (album_key, _), group in list(groups.items())[:ARRIVALS_SHOWN]:
+        first = group[0]
+        folder = folders.get(first.folder_id)
+        album = albums.get(album_key) if album_key is not None else None
+        out.append(
+            ArrivalToCheck(
+                album_key=album.item_key if album else None,
+                artist=artists.get(album.artist_item_key or 0) if album else None,
+                title=album.title if album else str(PurePosixPath(first.path).parent),
+                folder=f"{folder.name} ({folder.path})" if folder else "",
+                files=len(group),
+                note=first.note,
+                release_id=first.release_id,
+                source=first.source if first.source in SOURCES else None,
+                found_at=min(r.found_at for r in group),
+                ids=[r.id for r in group],
+            )
+        )
+    return ArrivalsOut(
+        folders=sum(1 for f in folders.values() if arrivals.is_on(f)),
+        waiting=int(counts.get("waiting", 0)),
+        tagged=int(counts.get("tagged", 0)),
+        check=out,
+    )
+
+
+@router.post("/arrivals/checked", status_code=status.HTTP_204_NO_CONTENT)
+async def arrivals_checked(
+    library_id: int, body: ArrivalsCheckedIn, db: DbDep, user: UserDep
+) -> Response:
+    """Mark new arrivals as checked: they leave the list."""
+    conn = await owner_connection(db, user, library_id)
+    await db.execute(
+        update(TagArrival)
+        .where(
+            TagArrival.library_id == conn.library_id,
+            TagArrival.id.in_(body.ids),
+            TagArrival.state == "check",
+        )
+        .values(state="done", updated_at=func.now())
+    )
+    await arrivals.tell(db, conn.library_id)  # (none left: the notification is resolved)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

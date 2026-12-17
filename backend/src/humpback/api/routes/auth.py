@@ -23,6 +23,9 @@ from humpback.api.deps import (
 from humpback.api.ratelimit import rate_limit
 from humpback.api.schemas import (
     AccountIn,
+    AppSignInCodeOut,
+    AppSignInIn,
+    AppSignInRedeemIn,
     InviteStateOut,
     LoginIn,
     NewPasswordIn,
@@ -37,7 +40,7 @@ from humpback.api.schemas import (
     UserOut,
 )
 from humpback.artwork.images import ImageError
-from humpback.auth import invites, passwords, setup
+from humpback.auth import app_sign_in, invites, passwords, setup
 from humpback.auth.sessions import (
     PIN_COOKIE,
     SESSION_COOKIE,
@@ -153,13 +156,13 @@ async def check_plex_pin(
     value = signer.unsign(signed, max_age=PIN_MAX_AGE) if signed else None
     pin_id, _, marked = (value or "").partition(":")
     if not pin_id:
-        return PinCheckOut(status="expired", detail="That took too long, please try again.")
+        return PinCheckOut(status="expired", detail="That took too long. Try again.")
 
     try:
         pin = await plex.check_pin(int(pin_id))
         if pin is None:
             response.delete_cookie(PIN_COOKIE, path="/api/auth")
-            return PinCheckOut(status="expired", detail="That took too long, please try again.")
+            return PinCheckOut(status="expired", detail="That took too long. Try again.")
         if not pin.auth_token:
             return PinCheckOut(status="pending")
         token = pin.auth_token
@@ -246,6 +249,38 @@ async def login(
     if not await passwords.matches(body.password, user.password_hash if user else None):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, NO_MATCH)
     assert user is not None
+    return await _signed_in(request, response, db, settings, user)
+
+
+@router.post(
+    "/app-sign-in",
+    response_model=AppSignInCodeOut,
+    dependencies=[rate_limit("app-sign-in", 10, 60)],
+)
+async def sign_the_app_in(body: AppSignInIn, db: DbDep, user: UserDep) -> AppSignInCodeOut:
+    """Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
+    the app that sent this challenge (humpback.auth.app_sign_in)."""
+    return AppSignInCodeOut(code=await app_sign_in.issue(db, user, body.challenge))
+
+
+@router.post(
+    "/app-sign-in/redeem",
+    response_model=UserOut,
+    dependencies=[rate_limit("app-sign-in-redeem", 20, 60)],
+)
+async def app_signed_in(
+    body: AppSignInRedeemIn,
+    request: Request,
+    response: Response,
+    db: DbDep,
+    settings: SettingsDep,
+) -> UserOut:
+    """The desktop app swaps a code from the browser, and its secret, for a session."""
+    user = await app_sign_in.redeem(db, body.code, body.secret)
+    if user is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "That sign-in has run out. Sign in again."
+        )
     return await _signed_in(request, response, db, settings, user)
 
 

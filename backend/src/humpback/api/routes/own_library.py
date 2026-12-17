@@ -71,6 +71,7 @@ async def _out(db: AsyncSession, server: Library | None) -> OwnLibraryOut:
                 path=f.path,
                 files=files.get(f.id, 0),
                 tag_editing=f.tag_editing,
+                tag_arrivals=f.tag_arrivals,
                 scan_auto=f.scan_auto,
                 quick_auto=f.quick_auto,
                 new_music=f.new_music,
@@ -286,8 +287,8 @@ async def folder_settings(
     folder_id: int, body: MusicFolderSettingsIn, db: DbDep, _: AdminDep
 ) -> OwnLibraryOut:
     """A folder's own settings: whether its files may be changed (tags, moves, pictures and
-    lyrics beside the music), whether the scheduled scan reads it, and whether the actions
-    on import run for what's new in it."""
+    lyrics beside the music), whether what arrives in it is tagged by itself, whether the
+    scheduled scan reads it, and whether the actions on import run for what's new in it."""
     server = await _library(db)
     if body.first and await _scanning(db, server):
         raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the scan to finish first.")
@@ -299,6 +300,8 @@ async def folder_settings(
             moved = await music_folders.make_first(db, server, folder_id)
         if body.tag_editing is not None:
             await music_folders.allow_changes(db, server, folder_id, body.tag_editing)
+        if body.tag_arrivals is not None:
+            await music_folders.tag_arrivals(db, server, folder_id, body.tag_arrivals)
         if body.scan_auto is not None:
             await music_folders.scan_automatically(db, server, folder_id, body.scan_auto)
         if body.quick_auto is not None:

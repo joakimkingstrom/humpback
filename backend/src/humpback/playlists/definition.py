@@ -54,6 +54,12 @@ class Rules(BaseModel):
         description="Only songs the analysis hears this instrument in (always applies; a "
         "song not analysed yet is left out).",
     )
+    not_folders: list[int] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Leaves out the songs whose files are all in these music folders (by "
+        "id; always applies).",
+    )
 
 
 class NewAlbums(BaseModel):

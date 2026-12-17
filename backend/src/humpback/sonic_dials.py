@@ -227,9 +227,11 @@ async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, library_id: int
     """Work out each dial along every analysed track, a digit for every ten seconds of it
     (`track_analyses.curves`: {"heavy": "0013468…", "energy": …}), for the player's progress
     bar. Only CLAP's numbers are kept for every ten seconds, so a dial is drawn only when
-    CLAP's numbers alone agree well enough with the answers; otherwise its curves are taken
-    away. Done again when there are new answers or newly analysed tracks. Returns the tracks
-    drawn, by dial."""
+    CLAP's numbers alone agree well enough with the answers, or while the dial goes by the
+    network's direction or the words at its ends (CLAP's numbers too: see `_along`);
+    otherwise its curves are taken away. Done again when there are new answers, newly
+    analysed tracks, or the dial goes by something else (`place`, just before, says what).
+    Returns the tracks drawn, by dial."""
     found = await db.get(SonicImport, library_id)
     if found is None:
         return {}
@@ -245,13 +247,20 @@ async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, library_id: int
     state = dict(found.dials or {})
     for dial in sonic_rounds.DIALS:
         answers = await _answers(db, library_id, dial)
-        before = (state.get(dial) or {}).get("curve") or {}
-        if (before.get("answers"), before.get("tracks")) == (answers, tracks):
+        placing = state.get(dial) or {}
+        went_by = f"{placing.get('set')}:{placing.get('network')}:{bool(placing.get('words'))}"
+        before = placing.get("curve") or {}
+        if (before.get("answers"), before.get("tracks"), before.get("by")) == (
+            answers,
+            tracks,
+            went_by,
+        ):
             continue
         known = await sonic_rounds.taught(db, data_dir, None, library_id, dial)
         drawn = 0
-        if known.clap is not None and known.clap[0] >= GOOD_ENOUGH:
-            drawn = await _draw(db, sonic_db, library_id, dial, known.clap[1])
+        weights = _along(known)
+        if weights is not None:
+            drawn = await _draw(db, sonic_db, library_id, dial, weights)
         else:
             await db.execute(
                 text(
@@ -262,13 +271,27 @@ async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, library_id: int
             )
         state[dial] = {
             **(state.get(dial) or {}),
-            "curve": {"answers": answers, "tracks": tracks, "drawn": drawn},
+            "curve": {"answers": answers, "tracks": tracks, "by": went_by, "drawn": drawn},
         }
         done[dial] = drawn
     if done:
         found.dials = state
         await db.commit()
     return done
+
+
+def _along(known: sonic_rounds.Dial) -> Any:
+    """The weights for a dial along a track (one for each of CLAP's numbers), or None: the
+    dial as taught here, when CLAP's numbers alone are good enough; else, while the dial goes
+    by the network's direction or the words at its ends (with too few answers to teach it,
+    or when they do better than anything taught), that direction, so the curve follows the
+    places the tracks have on the dial."""
+    if known.clap is not None and known.clap[0] >= GOOD_ENOUGH:
+        return known.clap[1]
+    agreement = dict(known.sets).get(known.best or "", 0.0)
+    if known.best in (sonic_rounds.NETWORK, sonic_rounds.WORDS) and known.weights is not None:
+        return known.weights if known.guess or agreement >= GOOD_ENOUGH else None
+    return None
 
 
 async def _draw(db: AsyncSession, sonic_db: Path, library_id: int, dial: str, weights: Any) -> int:

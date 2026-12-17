@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ArtistHeaderChooser } from './ArtistLogosPage'
 
@@ -57,7 +57,16 @@ function serve(owner = true, search = true, pick = 'popular') {
           note: null,
           pick,
           shown: '11',
+          search,
         })
+      if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/search')
+        return json({
+          candidates: [
+            { token: 'tok-l', thumb: '/thumb/l', label: 'logos.example.org', likes: null, width: null, height: null, up_to: null },
+          ],
+          note: null,
+        })
+      if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust') return json(null, 204)
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/pick-again') return json(null, 204)
       if (call === 'POST /api/libraries/1/library/artists/99/fanart/text-logo') return new Response(new Blob(['png']), { status: 200 })
       if (call === 'PUT /api/libraries/1/library/artists/99/fanart/logo') {
@@ -125,16 +134,26 @@ afterEach(() => {
 const lock = (what = 'logo') => screen.getByRole('switch', { name: `Lock the ${what}` })
 const saved = () => waitFor(() => expect(screen.queryByText('Not saved yet.')).toBeNull())
 
+/** The editor opens on the header picture: over to the logo. */
+async function onLogo() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Logo' }))
+}
+
 const changes = (calls: { call: string; body: unknown }[]) =>
   calls.filter((c) => !c.call.startsWith('GET')).map(({ call, body }) => ({ call, body }))
 
 it('picks a logo, and nothing changes until it’s saved', async () => {
   const calls = serve()
-  // It opens on the logo, unlocked: picked by itself. The header picture: nothing on
-  // fanart.tv for it here, so an upload is offered, and there's nothing to lock.
-  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
-  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  // It opens on the header picture, left of the logo: nothing on fanart.tv for it here, so
+  // an upload is offered, and there's nothing to lock. The logo: unlocked, picked by itself.
   expect(await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Header picture' })).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    within(screen.getByRole('group', { name: 'Which picture' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual(['Header picture', 'Logo'])
+  fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   expect(lock('picture')).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
@@ -186,6 +205,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { id: '12' } }])
 
   // An upload that won't do: said when it's saved.
+  fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   fireEvent.change(screen.getByLabelText('Upload a logo'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
   expect(lock()).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -201,6 +221,7 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
   expect(changes(calls).at(-1)?.call).toBe('DELETE /api/libraries/1/library/artists/99/fanart/logo')
 
   // Nothing chosen is lost: the one chosen before, used again (locked once saved).
+  fireEvent.click(screen.getByRole('tab', { name: 'Previous' }))
   const before = await screen.findByRole('button', { name: /^Chosen .*, by joakim$/ })
   fireEvent.click(before)
   expect(before).toHaveAttribute('aria-pressed', 'true')
@@ -213,9 +234,12 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
 it('searches the web for a header picture, zooms in and chooses the part that shows, then saves', async () => {
   const calls = serve()
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   // Searching is asked for, not done by itself: with the words typed, or for the artist.
   const box = await screen.findByLabelText('Search the web for pictures')
   expect(calls.some((c) => c.call.endsWith('/background/search'))).toBe(false)
+  // (What it searches for unless changed is in the field already.)
+  expect(box).toHaveValue('Portishead band')
   fireEvent.change(box, { target: { value: 'portishead live' } })
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
   const found = await screen.findByRole('button', { name: 'Found picture 1, from pics.example.org, 1,920 × 1,080' })
@@ -265,13 +289,14 @@ it('searches the web for a header picture, zooms in and chooses the part that sh
   Object.defineProperty(kept, 'naturalHeight', { value: 3000 })
   fireEvent.load(kept)
   expect(screen.getByLabelText('Zoom')).toHaveAttribute('aria-valuetext', '2.00×')
-  fireEvent.click(await screen.findByRole('button', { name: 'Original' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(changes(calls).at(-1)?.body).toEqual({ spot: null, zoom: 1, across: 0.5 }))
 })
 
 it('picks another at random, under random popular', async () => {
   const calls = serve(true, true, 'random')
+  await onLogo()
   fireEvent.click(await screen.findByRole('button', { name: 'Choose another' }))
   await waitFor(() => expect(changes(calls)).toEqual([{ call: 'POST /api/libraries/1/library/artists/99/fanart/pick-again', body: '' }]))
 })
@@ -279,16 +304,52 @@ it('picks another at random, under random popular', async () => {
 it('says when the web can’t be searched', async () => {
   serve(true, false)
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
   expect(await screen.findByText(/needs the image search \(SearXNG\)/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Search the web for pictures')).toBeNull()
 })
 
+it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the ones chosen before', async () => {
+  serve()
+  await onLogo()
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
+  // fanart.tv's first, and only theirs.
+  expect(await screen.findByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Custom', 'Upload', 'Previous'])
+  expect(await screen.findByRole('button', { name: 'Logo 12, 1 like' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  expect(screen.queryByLabelText('Upload a logo')).toBeNull()
+  // The logo's adjustments only with fanart.tv's, the web's, and uploads.
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  expect(screen.getByRole('searchbox', { name: 'Search the web for logos' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  for (const tab of ['Custom', 'Previous']) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    expect(screen.queryByRole('checkbox', { name: 'Invert' })).toBeNull()
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'fanart.tv' }))
+  expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  expect(screen.queryByRole('button', { name: 'Logo 12, 1 like' })).toBeNull()
+  // The header picture: nothing to create, and its own tab kept apart from the logo's.
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Upload', 'Previous'])
+  expect(screen.getByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+})
+
 it('writes a text logo', async () => {
   const calls = serve()
+  await onLogo()
   await screen.findByRole('switch', { name: 'Lock the logo' })
-  // (The editor opens with Custom, and shows the artist's name at once.)
+  // (Custom is a tab of its own, and shows the artist's name at once.)
   expect(screen.queryByLabelText('Text')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Custom' }))
+  // Each font is shown with the artist's name in it.
+  const raleway = (await screen.findByRole('button', { name: 'Raleway' })).querySelector('img')!
+  expect(raleway.getAttribute('src')).toBe('/api/artwork/fonts/preview.png?family=Raleway&text=Portishead')
   // The artist's name, previewed in a font this server offers, then saved.
   fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'PORTISHEAD' } })
   await waitFor(() => expect(calls.find((c) => c.call.endsWith('/fanart/text-logo'))?.body).toMatchObject({ text: 'PORTISHEAD', rows: 1 }))
@@ -318,4 +379,85 @@ it('writes a text logo', async () => {
       },
     ]),
   )
+})
+
+it('searches the web for a logo, adjusts it, and saves both', async () => {
+  const calls = serve()
+  await onLogo()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Search' }))
+  const search = await screen.findByRole('searchbox', { name: 'Search the web for logos' })
+  expect(search).toHaveValue('Portishead logo')
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  // (Only see-through ones come back: the server checks each.)
+  fireEvent.click(await screen.findByRole('button', { name: 'Found logo 1, from logos.example.org' }))
+  const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
+  expect(logoNow()).toBe('/api/libraries/1/library/artists/99/fanart/logo/draft?token=tok-l')
+  // Adjusted like the artist logo tool does it (only what a see-through logo needs).
+  expect(screen.queryByText('Background')).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Invert' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls)).toEqual([
+    { call: 'PUT /api/libraries/1/library/artists/99/fanart/logo', body: { token: 'tok-l' } },
+    {
+      call: 'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust',
+      body: { contrast: 1, invert: true, greyscale: false, white: false, tint: null },
+    },
+  ])
+})
+
+it('locks the logo it has by itself when only adjusting it', async () => {
+  const calls = serve()
+  await onLogo()
+  expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'All white' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls).map((c) => c.call)).toEqual([
+    'PUT /api/libraries/1/library/artists/99/fanart/logo',
+    'PUT /api/libraries/1/library/artists/99/fanart/logo/adjust',
+  ])
+  expect(changes(calls)[0].body).toEqual({ id: '11' })
+})
+
+it('has which picture on the left of the row above the header, and its size on the right', async () => {
+  serve()
+  const which = await screen.findByRole('group', { name: 'Which picture' })
+  const size = screen.getByRole('group', { name: 'Header size' })
+  const row = which.parentElement!.parentElement!
+  expect(row).toBe(size.parentElement!.parentElement)
+  expect(which.parentElement).toBe(row.firstElementChild)
+  expect(size.parentElement).toBe(row.lastElementChild)
+  // (Above the header itself.)
+  expect(row.compareDocumentPosition(screen.getByTestId('header-preview')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+it('puts fanart.tv’s logos and the web’s under the tabs, beside the adjustments, and on below them', async () => {
+  serve()
+  await onLogo()
+  const adjust = (await screen.findByRole('checkbox', { name: 'All white' })).closest('.rounded-xl')!
+  const tabs = screen.getByRole('tab', { name: 'fanart.tv' })
+  const first = await screen.findByRole('button', { name: 'Logo 11, 9 likes' })
+  // One grid: the tabs, the adjustments, and each logo, so the first two sit beside the
+  // adjustments and the rest go on three to a row.
+  const grid = adjust.parentElement!
+  expect(grid.className).toContain('sm:grid-cols-3')
+  expect(adjust.className).toContain('sm:row-span-3')
+  expect(tabs.closest('.grid')).toBe(grid)
+  expect(first.closest('.grid')).toBe(grid)
+
+  // The web's the same, under the search box (no heading: the adjustments are a row shorter).
+  fireEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }))
+  const found = await screen.findByRole('button', { name: 'Found logo 1, from logos.example.org' })
+  expect(found.closest('.grid')).toBe(grid)
+  expect(screen.getByRole('searchbox', { name: 'Search the web for logos' }).closest('.grid')).toBe(grid)
+  expect(adjust.className).toContain('sm:row-span-2')
+  fireEvent.click(screen.getByRole('tab', { name: 'fanart.tv' }))
+
+  // A header picture has no adjustments: its pictures go under everything, as before.
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')
+  expect(screen.queryByRole('checkbox', { name: 'All white' })).toBeNull()
+  expect(screen.getByText('fanart.tv has no header picture for this artist. You can upload one.').closest('.sm\\:grid-cols-3')).toBeNull()
 })

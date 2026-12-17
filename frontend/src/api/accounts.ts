@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, type Schemas } from './client'
+import { api, ApiError, unwrap, type Schemas } from './client'
 import { keys } from './hooks'
 
 /**
@@ -111,10 +111,63 @@ type Prompt = {
 }
 const prompt = (): Prompt | undefined => (window as unknown as { PublicKeyCredential?: Prompt }).PublicKeyCredential
 
+/** Whether this is the desktop app (its bridge is there). The app can't use passkeys: Electron
+ * has no passkey prompt, and macOS only gives an app passkeys for addresses its developer
+ * registered with Apple, which a server of your own can't be. (Asked, it never answers.) */
+export const inDesktopApp = () => typeof window !== 'undefined' && Boolean((window as { humpback?: { native?: unknown } }).humpback?.native)
+
+/** The desktop app's bridge, for signing in (its version 4: clients/desktop/src/bridge.ts). */
+type SignInBridge = {
+  version: number
+  signInWithBrowser?: () => Promise<{ code: string; secret: string } | { problem: string } | null>
+  cancelSignIn?: () => void
+  accessSeen?: () => Promise<boolean>
+}
+const signInBridge = (): SignInBridge | null =>
+  typeof window === 'undefined' ? null : ((window as { humpback?: { native?: SignInBridge } }).humpback?.native ?? null)
+
+/** Whether the desktop app can sign in from your browser, where passkeys and sign-in providers
+ * work (its bridge's version 4). */
+export const browserSignInWorks = () => {
+  const native = signInBridge()
+  return Boolean(native && native.version >= 4 && native.signInWithBrowser)
+}
+
+/** In the desktop app: sign in from your browser. The app opens your server's /app-sign-in page
+ * and waits for the code it sends back; this swaps the code and the app's secret for a session.
+ * Null when cancelled. */
+export function useBrowserSignIn() {
+  const signedIn = useSignedIn()
+  return useMutation({
+    mutationFn: async () => {
+      const result = await signInBridge()!.signInWithBrowser!()
+      if (result === null) return null
+      // (The app's own words: say them as they are.)
+      if ('problem' in result) throw new ApiError(0, result.problem)
+      return unwrap(api.POST('/api/auth/app-sign-in/redeem', { body: result }))
+    },
+    onSuccess: (me) => me && signedIn(me),
+  })
+}
+
+/** Stop waiting for the browser. */
+export const cancelBrowserSignIn = () => signInBridge()?.cancelSignIn?.()
+
+/** Whether the app's window has been through Cloudflare Access's sign-in: then the browser may
+ * ask for it too. */
+export function useAccessSeen() {
+  return useQuery({
+    queryKey: ['app', 'access-seen'],
+    queryFn: async () => (await signInBridge()?.accessSeen?.()) ?? false,
+    enabled: browserSignInWorks(),
+  })
+}
+
 /** Whether this browser can make and use passkeys here (it needs https, or localhost, and a
- * browser from the last couple of years). */
+ * browser from the last couple of years; not the desktop app). */
 export const passkeysWork = () =>
   typeof window !== 'undefined' &&
+  !inDesktopApp() &&
   window.isSecureContext !== false &&
   !!navigator.credentials &&
   !!prompt()?.parseCreationOptionsFromJSON &&
@@ -267,6 +320,12 @@ export function oidcStart(options: { link?: boolean; after?: string } = {}): str
   if (options.after && options.after !== '/') query.set('after', options.after)
   const tail = query.toString()
   return `/api/auth/oidc/start${tail ? `?${tail}` : ''}`
+}
+
+/** Off to the provider at once, in place of the sign-in page (set to send people straight
+ * there). */
+export function goToOidc(after: string): void {
+  window.location.replace(oidcStart({ after }))
 }
 
 const oidcSettings = ['auth', 'oidc', 'settings'] as const

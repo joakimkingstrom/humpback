@@ -2,7 +2,7 @@ import { useDeferredValue, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { imageUrl } from '../api/library'
 import { Lightbox, Zoomable } from '../components/Lightbox'
-import { ColorPicker, FilePicker, Slider } from '../components/controls'
+import { ColorPicker, FilePicker } from '../components/controls'
 import { Select } from '../components/Select'
 import { ResultStrip } from '../components/ResultStrip'
 import { Tooltip } from '../components/Tooltip'
@@ -44,6 +44,7 @@ import { useFillHeight } from '../fillHeight'
 import { formatCount, formatDate, formatRelative } from '../format'
 import { LockIcon, PickAgainIcon } from './ArtistLogosPage'
 import { TextLogoForm } from '../components/TextLogoForm'
+import { LogoAdjustments } from '../components/LogoAdjustments'
 import { useRangeSelection } from '../selection'
 import { Segmented } from '../components/Segmented'
 
@@ -188,8 +189,8 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
               >
                 <input
                   type="checkbox"
-                  aria-label={`Select ${a.title}`}
-                  title="Select (shift-click: a range)"
+                  aria-label={`Choose ${a.title}`}
+                  title="Choose (shift-click: a range)"
                   checked={ticked.selected.has(a.item_key)}
                   onChange={() => undefined}
                   onClick={(e) => ticked.toggle(a.item_key, order, e.shiftKey)}
@@ -244,7 +245,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
         <ArtistEditor key={current.item_key} libraryId={libraryId} artist={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />
       ) : (
         <Card>
-          <p className="text-sm text-muted">Pick an artist to start.</p>
+          <p className="text-sm text-muted">Choose an artist to start.</p>
         </Card>
       )}
     </div>
@@ -431,7 +432,7 @@ export function ArtistEditor({
             <LockLine libraryId={libraryId} artist={artist} />
           </div>
           <div className="min-h-0 xl:w-72 xl:overflow-y-auto">
-            <Adjustments transform={transform} onChange={patch} onReset={() => setTransform(DEFAULT_TRANSFORM)} />
+            <LogoAdjustments poster value={transform} onChange={patch} onReset={() => setTransform(DEFAULT_TRANSFORM)} />
           </div>
         </div>
       </section>
@@ -685,78 +686,6 @@ function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (
       {upload.isPending && <Spinner small />}
       {upload.isError && <Notice tone="error">{errorMessage(upload.error)}</Notice>}
       {upload.isSuccess && <p className="text-sm text-ok">Uploaded. Adjust it on the right.</p>}
-    </div>
-  )
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
-  )
-}
-
-function Adjustments({
-  transform,
-  onChange,
-  onReset,
-}: {
-  transform: Transform
-  onChange: (p: Partial<Transform>) => void
-  onReset: () => void
-}) {
-  return (
-    <div>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Adjust</h3>
-        <button type="button" className="text-xs text-muted hover:text-text" onClick={onReset}>
-          Reset
-        </button>
-      </div>
-      <div className="space-y-3">
-        <Toggle label="Fit with a margin (looks right on phones)" checked={transform.fit ?? true} onChange={(fit) => onChange({ fit })} />
-        <Slider
-          label="Zoom"
-          value={transform.zoom ?? 1}
-          min={0.25}
-          max={4}
-          step={0.05}
-          disabled={transform.fit ?? true}
-          onChange={(zoom) => onChange({ zoom })}
-        />
-        <Slider
-          label="Contrast"
-          value={transform.contrast ?? 1}
-          min={0}
-          max={3}
-          step={0.1}
-          onChange={(contrast) => onChange({ contrast })}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <Toggle label="Invert" checked={transform.invert ?? false} onChange={(invert) => onChange({ invert })} />
-          <Toggle label="Greyscale" checked={transform.greyscale ?? false} onChange={(greyscale) => onChange({ greyscale })} />
-          <Toggle label="All white" checked={transform.white ?? false} onChange={(white) => onChange({ white })} />
-          <Toggle label="Tint" checked={Boolean(transform.tint)} onChange={(on) => onChange({ tint: on ? '#d9821a' : null })} />
-        </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          {transform.tint && (
-            <span className="flex items-center gap-2">
-              Tint
-              <ColorPicker label="Tint colour" value={transform.tint} onChange={(tint) => onChange({ tint })} />
-            </span>
-          )}
-          <span className="flex items-center gap-2">
-            Background
-            <ColorPicker
-              label="Background colour"
-              value={transform.background ?? '#000000'}
-              onChange={(background) => onChange({ background })}
-            />
-          </span>
-        </div>
-      </div>
     </div>
   )
 }

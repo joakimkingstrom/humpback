@@ -45,10 +45,12 @@ let own: Record<string, unknown>[]
 let admin = false
 let analyser: Record<string, unknown>
 let put: unknown[]
+let player: Record<string, unknown>
+let gets: string[]
 
 beforeEach(() => {
   // (The cards that start closed, open.)
-  // (Dial presets' cards start closed; these tests are about what's in them.)
+  // (Dial presets' cards start closed; these tests are about what’s in them.)
   for (const card of ['like', 'heavy', 'energy']) localStorage.setItem(`card-open:sonic-train-${card}`, '1')
   localStorage.setItem('card-open:sonic-agree', '1')
   owner = true
@@ -58,6 +60,8 @@ beforeEach(() => {
   own = []
   admin = false
   put = []
+  player = {}
+  gets = []
   analyser = {
     level: null,
     quick_first: null,
@@ -74,6 +78,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url, 'http://localhost')
+      if (input.method === 'GET') gets.push(url.pathname)
       const json = (body: unknown, code = 200) =>
         new Response(code === 204 ? null : JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json' } })
       if (input.method === 'POST')
@@ -105,7 +110,7 @@ beforeEach(() => {
         case '/api/libraries/1/sonic':
           return json(status)
         case '/api/auth/me':
-          return json({ id: 1, is_admin: admin, preferences: {} })
+          return json({ id: 1, is_admin: admin, preferences: { player } })
         case '/api/sonic/analyser':
           if (input.method === 'PUT') {
             analyser = { ...analyser, ...((await input.clone().json()) as object) }
@@ -199,6 +204,21 @@ beforeEach(() => {
         case '/api/libraries/1/sonic/heavier/9':
           return json(null, 204)
       }
+      if (input.method === 'PUT' && url.pathname.startsWith('/api/libraries/1/sonic/tuner/')) {
+        const dial = url.pathname.split('/').pop()!
+        const { shown } = (await input.clone().json()) as { shown: boolean }
+        const others = ((status.tuner_hidden as string[] | undefined) ?? []).filter((d) => d !== dial)
+        status = { ...status, tuner_hidden: shown ? others : [...others, dial] }
+        put.push({ dial, shown })
+        return json(status.tuner_hidden)
+      }
+      if (input.method === 'PUT' && url.pathname.startsWith('/api/libraries/1/sonic/words/')) {
+        const dial = url.pathname.split('/').pop()!
+        const words = (await input.clone().json()) as { low: string | null; high: string | null }
+        put.push({ dial, ...words })
+        status = { ...status, dial_words: { [dial]: words } }
+        return json(status.dial_words)
+      }
       return json({ detail: 'Not found' }, 404)
     }),
   )
@@ -227,7 +247,7 @@ it('says how to start the analyser when there are no results', async () => {
   status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
-  expect(screen.queryByText('Which sounds more like it?')).not.toBeInTheDocument()
+  expect(screen.queryByText('Which is heavier?')).not.toBeInTheDocument()
 })
 
 it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
@@ -236,7 +256,7 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
   const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
   expect(screen.getByText(/900 tracks are on the list/)).toBeInTheDocument()
-  // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
+  // Real times, from the analyser’s own timing of a few tracks: 90,000 tracks, 5 at once.
   expect(
     screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
   ).toBeInTheDocument()
@@ -286,6 +306,16 @@ it('asks which is heavier, one pair after another', async () => {
   expect(within(card).getByText('1 answered now')).toBeInTheDocument()
 })
 
+it('draws the rounds’ tracks by their loudness, even with the sound curve on (it would give the answer away)', async () => {
+  player = { sound_curve: true }
+  show()
+  const card = (await screen.findByText('Which is heavier?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  await waitFor(() => expect(gets.some((p) => p.endsWith('/levels'))).toBe(true))
+  expect(gets.filter((p) => p.startsWith('/api/libraries/1/sonic/tracks/'))).toEqual([])
+})
+
 it('asks which is more energetic, for the other dial', async () => {
   show()
   const card = (await screen.findByText('Which is more energetic?')).closest('section')!
@@ -321,7 +351,7 @@ it('has the ready-made dials beside the two, taught the same way and not among y
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   expect(within(card).getAllByRole('button', { name: 'Happier' })).toHaveLength(2)
   expect(posted.filter((p) => p.path === '/api/libraries/1/sonic/heavier/next?dial=happy')).toHaveLength(1)
-  expect(screen.queryByRole('button', { name: 'Delete the Sad to Happy dial' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove the Sad to Happy dial' })).not.toBeInTheDocument()
 })
 
 it('says when a dial is a first guess from the words at its ends', async () => {
@@ -389,7 +419,7 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
   expect(await within(card).findByText('Where the analysis said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
   expect(within(card).getByText('Where the analysis said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
-  // Can't tell: another stretch, and no answer for this one.
+  // Can’t tell: another stretch, and no answer for this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
   expect(posted.filter((p) => p.path.endsWith('/rounds/21'))).toHaveLength(1)
@@ -426,7 +456,49 @@ it('makes a dial of your own from two names and a few artists, and teaches it li
   expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
 
   // And it can be taken away, once sure.
-  fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  fireEvent.click(within(mine).getByRole('button', { name: 'Remove the Dark to Bright dial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(deleted).toEqual(['/api/libraries/1/sonic/dials/d1']))
+})
+
+it('chooses which dials are on the DJ button: each dial’s card, and one for the two with nothing to teach', async () => {
+  status = { ...status, tuner_hidden: ['rating'] }
+  localStorage.removeItem('card-open:sonic-train-heavy')
+  show()
+  // Folded, the switch is there all the same.
+  const heavy = await screen.findByRole('switch', { name: 'Heaviness on the DJ button' })
+  expect(heavy).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(heavy)
+  await waitFor(() => expect(heavy).toHaveAttribute('aria-checked', 'false'))
+  expect(put).toEqual([{ dial: 'heavy', shown: false }])
+
+  const rating = screen.getByRole('switch', { name: 'Your rating on the DJ button' })
+  expect(rating).toHaveAttribute('aria-checked', 'false')
+  expect(screen.getByRole('switch', { name: 'Popularity on the DJ button' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(rating)
+  await waitFor(() => expect(rating).toHaveAttribute('aria-checked', 'true'))
+  expect(put).toEqual([
+    { dial: 'heavy', shown: false },
+    { dial: 'rating', shown: true },
+  ])
+})
+
+it('gives a dial’s ends words of the owner’s own, for everyone', async () => {
+  localStorage.removeItem('card-open:sonic-train-energy')
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Energy: the words at its ends' }))
+  const dialog = await screen.findByRole('dialog')
+  // (Empty: the dial's own words, there to see.)
+  const low = within(dialog).getByRole('textbox', { name: 'Turned all the way down' })
+  expect(low).toHaveAttribute('placeholder', 'Zen')
+  expect(within(dialog).getByRole('textbox', { name: 'Turned all the way up' })).toHaveAttribute('placeholder', 'Techno Viking')
+  fireEvent.change(low, { target: { value: 'Yoga class' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(put).toEqual([{ dial: 'energy', low: 'Yoga class', high: null }])
+  // Opened again, it has them.
+  fireEvent.click(screen.getByRole('button', { name: 'Energy: the words at its ends' }))
+  expect(within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'Turned all the way down' })).toHaveValue('Yoga class')
+  // And the two dials with nothing to teach have theirs too.
+  expect(screen.getByRole('button', { name: 'Your rating: the words at its ends' })).toBeInTheDocument()
 })

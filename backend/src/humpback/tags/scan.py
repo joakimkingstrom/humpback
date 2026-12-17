@@ -25,7 +25,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders, own_library
+from humpback import music_folders, notifications, own_library
 from humpback.artwork.folders import MOUNT_HINT, is_empty
 from humpback.config import get_settings
 from humpback.db.models import (
@@ -34,12 +34,13 @@ from humpback.db.models import (
     FolderVideo,
     Library,
     MediaFile,
+    MusicFolder,
     NfoFile,
     Track,
 )
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import within
-from humpback.tags import embedded_lyrics, look
+from humpback.tags import arrivals, embedded_lyrics, look
 from humpback.tags.lyrics_kinds import (
     LYRICSFILE,
     SIDECARS,
@@ -743,6 +744,12 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         scan.error = (
             str(exc) if isinstance(exc, ScanError) else "Unexpected error; see the worker log."
         )
+        # (Not asked for again by itself the same way: the look waits for something else to
+        # change, the first full read for the schedule. The admins are told.)
+        scan.params = {**scan.params, "gave_up": scan.params.get("looked", True)}
+        await _tell_stuck(db, scan)
+    else:
+        await notifications.unstuck(db, _stuck_key(scan.folder_id))
     finished = dt.datetime.now(dt.UTC)
     scan.finished_at = finished
     scan.updated_at = finished
@@ -751,6 +758,33 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         from humpback.worker import enqueue_write_known_tags
 
         await enqueue_write_known_tags("after")
+
+
+def _stuck_key(folder_id: int | None) -> str:
+    """The notification for a folder's scans (a scan of them all fixes every folder's)."""
+    return f"scan:{folder_id}" if folder_id is not None else "scan:"
+
+
+async def _tell_stuck(db: AsyncSession, scan: FileScan) -> None:
+    """A scan of the library's own folders failed: the admins are told, and when it's tried
+    again."""
+    server = await db.get(Library, scan.library_id)
+    if server is None or server.kind != own_library.KIND:
+        return
+    folder = await db.get(MusicFolder, scan.folder_id) if scan.folder_id is not None else None
+    name = (folder.name or folder.path) if folder is not None else "the music folders"
+    again = (
+        "Humpback reads it again once something in it changes, or at the next full scan."
+        if scan.params.get("by") == "look"
+        else "Humpback tries again at the next scheduled scan, or when you scan it."
+    )
+    await notifications.stuck(
+        db,
+        f"scan:{scan.folder_id}" if scan.folder_id is not None else "scan:all",
+        f"Scanning {name} failed",
+        f"{scan.error} {again}",
+        "/settings/common/library/folders",
+    )
 
 
 async def _scan(
@@ -769,6 +803,9 @@ async def _scan(
     reader = -READER if quick else READER
     folder_id = place.folder_id
     took = _Took()
+    # (A folder read for the first time: its files were there already, none has arrived.)
+    had = select(MediaFile.id).where(within(MediaFile, server.id, folder_id)).limit(1)
+    first = await db.scalar(had) is None
     root = await asyncio.to_thread(Path(place.root).resolve)
     walked = await asyncio.to_thread(walk_all, root, scope)
     took.step("walk")
@@ -808,6 +845,7 @@ async def _scan(
         or k[2] not in (READER, reader)
     ]
     stats["unchanged"] = len(files) - len(changed)
+    arrived = [f.path for f in changed if f.path not in known]
     for start in range(0, len(changed), BATCH):
         await report(stats["unchanged"] + stats["read"], len(files))
         batch = changed[start : start + BATCH]
@@ -829,6 +867,8 @@ async def _scan(
                 "embedded_lyrics": info["embedded_lyrics"],
                 "reader": reader,
                 "error": info["error"],
+                # (Read again because it changed: an error ignored before counts again.)
+                "error_ignored": False,
                 "item_key": tracks.get(place.track_path(f.path)),
             }
             for f, info in zip(batch, read, strict=True)
@@ -860,6 +900,10 @@ async def _scan(
         )
     stats["removed"] = len(gone)
     tally = {"changed": stats["read"] + len(gone)}
+    if arrived and not first and not quick and folder_id is not None:
+        folder = await db.get(MusicFolder, folder_id)
+        if folder is not None and (noted := await arrivals.record(db, folder, arrived)):
+            stats["arrived"] = noted
     took.step("files")
     if quick:
         if folder_id is not None:

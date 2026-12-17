@@ -1,8 +1,7 @@
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useNewMusic, useSetNewMusic, type NewMusic, type NewMusicChoice } from '../api/newMusic'
+import { useNewMusic, useSetNewMusic, type NewMusicChoice } from '../api/newMusic'
 import { Card, Help, Notice, Spinner } from '../components/ui'
-import { formatRelative } from '../format'
 
 type Write = NonNullable<NewMusicChoice['lyrics_write']>
 const NO_WRITE: Write = { sidecar: false, lyricsfile: false, embedded: false, overwrite: false }
@@ -28,9 +27,8 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
     <Card title="Actions on import">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each scan of the music folders, Humpback can do these for artists and albums new in your library (in folders with Actions on
-          import turned on in their settings). Only music added after you turn an action on counts as new. You’ll be told what was done, and
-          the jobs are shown on{' '}
+          After each scan, Humpback can do these for new artists and albums (in folders with Actions on import turned on in their settings).
+          Only music added after you turn an action on counts as new. You’ll be told what was done, and the jobs are shown on{' '}
           <Link to="/settings/about/jobs" className="underline hover:text-text">
             Jobs
           </Link>
@@ -76,7 +74,6 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
           )}
         </fieldset>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
-        <Since now={now} />
       </div>
     </Card>
   )
@@ -106,9 +103,4 @@ function Choice({
       </span>
     </label>
   )
-}
-
-function Since({ now }: { now: NewMusic }) {
-  if (!now.since) return null
-  return <p className="text-xs text-muted">Counting music added since {formatRelative(now.since)}.</p>
 }

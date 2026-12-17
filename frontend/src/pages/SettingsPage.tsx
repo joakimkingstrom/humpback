@@ -10,11 +10,10 @@ import { useActiveLibrary } from '../api/library'
 import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts, useSetFanartKey, type FontGroupName } from '../api/artwork'
 import { Segmented } from '../components/Segmented'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
-import { PlexSync } from '../components/PlexSync'
-import { PlexFiles } from '../components/PlexFiles'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
-import { Button, Card, Chip, Columns, Notice, Spinner } from '../components/ui'
+import { useCardEdit } from '../components/cardEditing'
+import { Button, Card, Chip, Columns, EditFields, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
@@ -103,7 +102,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
         value={value}
         maxLength={40}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Each font's name (or type an artist)"
+        placeholder="Each font’s name (or type an artist)"
         className={`w-full ${fieldClass}`}
       />
     </label>
@@ -147,7 +146,7 @@ export function OfferedFonts() {
           <NavLink to="/settings/explore/fonts/google" className="text-accent underline">
             Google Fonts
           </NavLink>
-          . Each one is downloaded the first time it's used.
+          . Each one is downloaded the first time it’s used.
         </p>
         <PreviewWith value={sample} onChange={setSample} />
         {error && <Notice tone="error">{errorMessage(error)}</Notice>}
@@ -258,7 +257,7 @@ function FontBrowser({
           setQ(e.target.value)
           setLimit(CATALOGUE_PAGE)
         }}
-        placeholder="Search fonts, e.g. roboto"
+        placeholder="Search fonts, like Roboto"
         aria-label="Search Google Fonts"
         className={`w-full ${fieldClass}`}
       />
@@ -278,7 +277,7 @@ function FontBrowser({
       </div>
       {added && (
         <p className="text-sm text-ok" role="status">
-          {added.name} added{added.group ? ` to ${added.group}` : ''}. It's now available on the Artwork page.
+          {added.name} added{added.group ? ` to ${added.group}` : ''}. It’s now available on the Artwork page.
         </p>
       )}
       {page.isPending ? (
@@ -286,7 +285,7 @@ function FontBrowser({
       ) : page.isError ? (
         <Notice tone="error">{errorMessage(page.error)}</Notice>
       ) : !page.data.available ? (
-        <Notice tone="warn">Google Fonts couldn't be reached. Try again later.</Notice>
+        <Notice tone="warn">Google Fonts couldn’t be reached. Try again later.</Notice>
       ) : page.data.items.length === 0 ? (
         <p className="text-muted">No Google Fonts match “{query}”.</p>
       ) : (
@@ -337,9 +336,10 @@ export function FanartKeyCard() {
   const save = useSetFanartKey()
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState(false)
+  const edit = useCardEdit()
   const valid = /^[0-9A-Fa-f]{32}$/.test(value.trim())
   return (
-    <Card title="fanart.tv" action={<ServiceSwitch id="fanart" name="fanart.tv" />}>
+    <Card title="fanart.tv" action={<ServiceSwitch id="fanart" name="fanart.tv" />} editable={Boolean(key.data?.source)} edit={edit}>
       <div className="space-y-3">
         <p className="text-sm text-muted">
           Used by the Artwork page to find artist logos. Get a free key at{' '}
@@ -361,43 +361,46 @@ export function FanartKeyCard() {
                 : 'No key is set.'}
           </p>
         )}
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valid)
-              save.mutate(value.trim(), {
-                onSuccess: () => {
-                  setValue('')
-                  setSaved(true)
-                },
-              })
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium">{key.data?.configured ? 'Replace key' : 'API key'}</span>
-            <input
-              type="password"
-              value={value}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setSaved(false)
-                setValue(e.target.value)
-              }}
-              placeholder="32 characters"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
-            />
-          </label>
-          <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
-            Check and save
-          </Button>
-          {key.data?.source === 'settings' && (
-            <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
-              Remove
+        <EditFields>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (valid)
+                save.mutate(value.trim(), {
+                  onSuccess: () => {
+                    setValue('')
+                    setSaved(true)
+                    edit.fold()
+                  },
+                })
+            }}
+          >
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-sm font-medium">{key.data?.configured ? 'Replace key' : 'API key'}</span>
+              <input
+                type="password"
+                value={value}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setSaved(false)
+                  setValue(e.target.value)
+                }}
+                placeholder="32 characters"
+                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>
+              Check and save
             </Button>
-          )}
-        </form>
+            {key.data?.source === 'settings' && (
+              <Button variant="ghost" busy={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>
+                Remove
+              </Button>
+            )}
+          </form>
+        </EditFields>
         {saved && <Notice>Saved. fanart.tv accepted the key.</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service="fanart" />
@@ -461,13 +464,13 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       left={
         <>
           <Card
-            help="Only tracks have their own popularity (their Last.fm listener counts). Albums and artists are scored by adding up their most popular tracks. Counting only the top few stops artists with huge discographies or many compilations from outranking artists with a handful of big hits. It’s used wherever things are sorted by popularity: the library, an artist’s top tracks, what Rate suggests first, rule-based playlists, MOAR!'s favourites and deep cuts, and Guess the intro."
+            help="Only tracks have their own popularity: their Last.fm listener counts. Albums and artists add up their most popular tracks. Counting only the top few stops huge discographies from outranking a handful of big hits. Used wherever things sort by popularity, such as top tracks, Rate, rule-based playlists, MOAR!, and Guess the intro."
             title="Popularity"
           >
             <div className="space-y-5">
               <NumberField
                 label="Album popularity"
-                help="Sum of the album's most popular tracks."
+                help="Sum of the album’s most popular tracks."
                 suffix="top tracks"
                 value={form.album_top_n}
                 limits={LIMITS.album_top_n}
@@ -475,7 +478,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
               />
               <NumberField
                 label="Artist popularity"
-                help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
+                help="Sum of the artist’s most popular tracks. Remasters and other releases of the same track count once."
                 suffix="top tracks"
                 value={form.artist_top_n}
                 limits={LIMITS.artist_top_n}
@@ -543,7 +546,7 @@ export function AccentCard() {
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
     <Card
-      help="Used for buttons, links, stars, and charts. It's saved to your account, so it's on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
+      help="Used for buttons, links, stars, and charts. It’s saved to your account, so it’s on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
       title="Accent colour"
     >
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
@@ -609,34 +612,6 @@ export function PhoneCard() {
           its icon.
         </p>
       </div>
-    </Card>
-  )
-}
-
-export function PlexSyncCard({ libraryId }: { libraryId: number }) {
-  const summary = useFilesSummary(libraryId)
-  const ready = Boolean(summary.data?.mapped && summary.data.files)
-  // (Set up already: the set-up is tucked away.)
-  const [setUp, setSetUp] = useState(false)
-  if (!summary.data) return null
-  return (
-    <Card
-      help="Make your files' tags match Plex across the whole library, before the folder is scanned into Humpback. Only tags that differ are changed, and you can undo the whole run."
-      title="Plex's metadata"
-      action={
-        ready && (
-          <Button size="sm" variant="ghost" aria-expanded={setUp} onClick={() => setSetUp(!setUp)}>
-            {setUp ? 'Hide the set-up' : 'Set-up'}
-          </Button>
-        )
-      }
-    >
-      {(!ready || setUp) && <PlexFiles libraryId={libraryId} />}
-      {ready && (
-        <div className={setUp ? 'mt-4 border-t border-border pt-4' : undefined}>
-          <PlexSync libraryId={libraryId} scope="library" canWrite={summary.data.tag_editing} />
-        </div>
-      )}
     </Card>
   )
 }

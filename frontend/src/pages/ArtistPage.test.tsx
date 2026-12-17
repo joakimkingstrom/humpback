@@ -515,7 +515,7 @@ describe('Artist page', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
-    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('plays')
+    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('scrobbles')
     // Sounds like (by sound), beside Similar artists (by listeners).
     const sounds = await screen.findByRole('heading', { name: 'Sounds like' })
     expect(
@@ -589,7 +589,7 @@ describe('Artist page', () => {
     localStorage.removeItem('humpback-play-mode')
   })
 
-  it('in Play: no round picture under a header with the logo, when that’s chosen', async () => {
+  it('in Play: no round picture under a header with a picture, when that’s chosen', async () => {
     localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!
     const serve = (logo: boolean, hide: boolean) =>
@@ -608,11 +608,11 @@ describe('Artist page', () => {
     expect(await screen.findByRole('img', { name: 'Portishead' })).toHaveAttribute('src', '/api/libraries/1/library/artists/99/fanart/logo')
     await vi.waitFor(() => expect(round()).toBeNull())
     cleanup()
-    // Chosen, but no logo: the picture stays.
+    // Chosen, and no logo: the header has the name instead, and is still all there is.
     serve(false, true)
     renderArtist(99)
     await screen.findByText('Portishead', { selector: 'span' })
-    await vi.waitFor(() => expect(round()).not.toBeNull())
+    await vi.waitFor(() => expect(round()).toBeNull())
     cleanup()
     // Not chosen: the picture stays.
     serve(true, false)

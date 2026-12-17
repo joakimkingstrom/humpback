@@ -164,7 +164,7 @@ function MoarSettings({
       {option(
         'alike',
         'Something that sounds like this',
-        "From the sound analysis: one of the closest tracks, chosen at random (not always the closest, so the same few aren't added every time). Can be by the same artist.",
+        'From the sound analysis: one of the closest tracks, chosen at random (not always the closest, so the same few aren’t added every time). Can be by the same artist.',
       )}
       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">
         <span>Tracks already added ({count} so far) are left out for 30 days.</span>

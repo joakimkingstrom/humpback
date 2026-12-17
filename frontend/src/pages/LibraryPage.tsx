@@ -4,6 +4,7 @@ import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
+import { setPageSteps } from '../player/pageSteps'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
 import { GigMarker } from '../components/GigMarker'
 import { GigRow } from '../components/GigRow'
@@ -823,7 +824,7 @@ function TrackList({
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
             </Tooltip>
             {showListens && (
-              <Tooltip content="Your plays of this track" className="w-10 justify-end">
+              <Tooltip content="Your scrobbles of this track" className="w-10 justify-end">
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
               </Tooltip>
             )}
@@ -866,7 +867,7 @@ function PastGigs({ libraryId, artistKey, name }: { libraryId: number; artistKey
   if (!gigs.data?.length) return null
   return (
     <Card
-      title="Gigs you've been to"
+      title="Gigs you’ve been to"
       action={
         <Link to="/gigs" className="text-sm text-accent hover:underline">
           All gigs
@@ -968,14 +969,14 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
   const [year, setYear] = useState<number | null>(null)
   if (!listens.listens) {
     return (
-      <Card title="Your plays">
+      <Card title="Your scrobbles">
         <p className="text-sm text-muted">None yet. Your listening history includes what you played and imported Last.fm scrobbles.</p>
       </Card>
     )
   }
-  const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`
+  const unit = (n: number) => `${formatCount(n)} ${n === 1 ? 'scrobble' : 'scrobbles'}`
   return (
-    <Card title="Your plays">
+    <Card title="Your scrobbles">
       <div className="space-y-4">
         <div>
           <p className="font-display text-3xl font-bold">{formatCount(listens.listens)}</p>
@@ -987,7 +988,7 @@ function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListe
         {listens.years.length > 1 && (
           <ColumnChart
             height={120}
-            caption="Your plays per year"
+            caption="Your scrobbles per year"
             unit={unit}
             points={listens.years.map((y) => ({ label: String(y.year), axis: String(y.year), value: y.listens }))}
             onSelect={(i) => setYear(listens.years[i].year)}
@@ -1515,6 +1516,13 @@ function PageSteps({
       delete main.dataset.steps
     }
   }, [play])
+  // (For the keyboard too: , and . step, whether or not the arrows fit.)
+  const before = previous ? `${path}/${previous.item_key}` : null
+  const after = next ? `${path}/${next.item_key}` : null
+  useEffect(() => {
+    setPageSteps({ previous: before, next: after })
+    return () => setPageSteps(null)
+  }, [before, after])
   const margins = usePageMargins()
   const fits = margins !== null && margins.left >= ARROW_ROOM && margins.right >= ARROW_ROOM
   const step = (to: Step | null | undefined, side: 'previous' | 'next') =>
@@ -1638,8 +1646,8 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
   const header = (
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       {/* (Play, when asked for in Settings: no round picture under a header that has the
-          artist's picture and logo already.) */}
-      {!(play && hidePicture && heroPicture(a) && a.fanart?.logo) && (
+          artist's picture already, and their logo or name on it.) */}
+      {!(play && hidePicture && heroPicture(a)) && (
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <ArtistPictureView libraryId={libraryId} artist={a} className="w-full">
             <Artwork libraryId={libraryId} path={a.thumb} title={a.title} size={400} round className="w-full" />
@@ -1684,11 +1692,11 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
           <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
-          <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
-            <span>{formatCount(a.plays)} plays</span>
+          <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
+            <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
           {a.popularity !== null && (
-            <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks">
+            <Tooltip content="Sum of the Last.fm listeners of the artist’s top tracks">
               <span>Popularity {formatCompact(a.popularity)}</span>
             </Tooltip>
           )}
@@ -1921,8 +1929,8 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
             />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
             <SourceRatings ratings={al.ratings} />
-            <Tooltip content="The library’s play count or the plays in your history, whichever is higher">
-              <span>{formatCount(al.plays)} plays</span>
+            <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
+              <span>{formatCount(al.plays)} scrobbles</span>
             </Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>

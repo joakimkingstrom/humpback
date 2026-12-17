@@ -40,8 +40,8 @@ function Connection({ t }: { t: Tailscale }) {
       </div>
       <p className="text-xs text-muted">
         {off
-          ? 'Disconnected: Humpback isn’t on your tailnet. Connect adds Humpback back without signing in again, as long as the key hasn’t expired (180 days after signing in, unless key expiry is turned off for this machine in the admin console). If the key has expired, sign in again.'
-          : 'Disconnect removes Humpback from your tailnet but stays signed in, so Connect adds Humpback back without signing in again (while the key is valid: 180 days after signing in, unless key expiry is turned off for this machine). Stays disconnected after restarts.'}
+          ? 'Disconnected: Humpback isn’t on your tailnet. Connect adds it back without signing in, until the key expires: 180 days after signing in, unless key expiry is off for this machine in the admin console. After that, sign in again.'
+          : 'Disconnect takes Humpback off your tailnet but stays signed in. Connect adds it back without signing in, until the key expires: 180 days after signing in, unless key expiry is off for this machine. Stays disconnected after restarts.'}
       </p>
       {act.isError && <Notice tone="error">{errorMessage(act.error)}</Notice>}
       {removing && (
@@ -56,7 +56,7 @@ function Connection({ t }: { t: Tailscale }) {
               <a href={MACHINES} target="_blank" rel="noopener noreferrer" className="text-accent underline">
                 Machines page
               </a>{' '}
-              as signed out. Delete it there to remove it completely.
+              as signed out. Remove it there to take it off for good.
             </p>
             <p className="text-xs text-muted">
               With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs in again. Remove the key, or stop Tailscale’s

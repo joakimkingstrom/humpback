@@ -9,11 +9,11 @@ import pytest
 from fastapi import FastAPI
 
 from humpback.api.routes.game import title_ok
-from humpback.config import get_settings
 from humpback.db.models import Track
-from humpback.previews import ffmpeg_exe, leading_silence_ms
+from humpback.previews import leading_silence_ms
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, kept_playlists, owner_with_own_library, signed_in
+from tests.sound_files import full_ffmpeg
 
 
 def audio(tmp: Path, name: str, silence: float, tone: float) -> bytes:
@@ -21,7 +21,7 @@ def audio(tmp: Path, name: str, silence: float, tone: float) -> bytes:
     out = tmp / f"{name}.flac"
     subprocess.run(  # noqa: S603 - test fixture, fixed arguments
         [
-            ffmpeg_exe(get_settings()),
+            full_ffmpeg(),
             "-hide_banner",
             "-loglevel",
             "error",

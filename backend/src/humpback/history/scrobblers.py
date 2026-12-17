@@ -90,8 +90,24 @@ def listenbrainz_base(url: str) -> str:
     return url
 
 
-# Never a scrobble server: Humpback's own services in its Compose stack, and this machine.
-OWN_HOSTS = frozenset({"localhost", "db", "db-init", "frontend", "worker", "searxng", "traefik"})
+# Never a scrobble server: this machine, and Humpback's own services in its Compose stack
+# (every service in compose.yaml: a test keeps the two in step).
+OWN_HOSTS = frozenset(
+    {
+        "localhost",
+        "db",
+        "db-init",
+        "frontend",
+        "worker",
+        "media",
+        "sonic",
+        "echo",
+        "searxng",
+        "tailscale",
+        "cloudflared",
+        "traefik",
+    }
+)
 
 
 def _never_a_server(address: str) -> bool:

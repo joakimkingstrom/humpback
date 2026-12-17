@@ -132,6 +132,10 @@ class BackgroundCover(BaseModel):
     artist_item_key: int | None = None
 
 
+WhoseChoice = Annotated[str, StringConstraints(pattern=r"^(all|friend-[0-9]{1,9})$")]
+HexColour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
 class PlayerSettings(BaseModel):
     """The player's settings (Settings → Play), per account."""
 
@@ -177,15 +181,32 @@ class PlayerSettings(BaseModel):
     hide_artist_picture: bool = Field(
         default=False,
         description="Play mode: leave the artist's round picture off their page when its "
-        "header has a picture and the artist's logo.",
+        "header has a picture (with their logo or their name on it).",
     )
     fades: bool = Field(
         default=True,
-        description="Sweet fades: each song fades into the next, overlapping its quiet ending "
-        "with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay "
+        description="Smooth fades: the next track starts in the quiet ending of the one "
+        "before, by its own quiet intro (from the tracks' loudness ramps), so the gap between "
+        "them is as small as it can be. Neither one's volume changes. An album's tracks stay "
         "gapless.",
     )
-    fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    fade_seconds: int = Field(
+        default=15, ge=5, le=30, description="The longest two tracks overlap."
+    )
+    fade_end_db: int = Field(
+        default=-20,
+        ge=-30,
+        le=-3,
+        description="How much quieter than the rest of a song (dB) its ending must be to count "
+        "as its quiet ending, where the next one comes in. Lower: the next comes in later.",
+    )
+    fade_start_db: int = Field(
+        default=-20,
+        ge=-30,
+        le=-3,
+        description="How much quieter than the rest of a song (dB) its intro must be to count "
+        "as its quiet intro, played under the end of the song before. Lower: less of it is.",
+    )
     skip_fade: bool = Field(
         default=False,
         description="A click on Next (and Previous, or a song in the queue) fades into the "
@@ -224,6 +245,18 @@ class PlayerSettings(BaseModel):
         description="Beta. The progress curve also shows what the track sounds like along it, from "
         "our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: "
         "the loudness curve alone. Only for tracks that have been analysed.",
+    )
+    whose_names: bool = Field(
+        default=True,
+        description="Play's header: the library switch shows the choice's name beside its "
+        "icon. Off: the icon alone, the name in its tooltip.",
+    )
+    whose_colours: dict[WhoseChoice, HexColour] = Field(
+        default_factory=dict,
+        max_length=12,
+        description="Play's header: the library switch's icon colour for Everything ('all') "
+        "or a library shared with you ('friend-<id>'). Not set: the text colour for "
+        "Everything, the accent colour for a friend's. Only mine is always the text colour.",
     )
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",

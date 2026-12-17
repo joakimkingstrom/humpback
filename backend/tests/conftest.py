@@ -77,10 +77,17 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 
 @pytest.fixture(autouse=True)
 def nothing_kept() -> None:
-    """What a process keeps for a while between requests starts empty in every test."""
+    """What a process keeps for a while between requests starts empty in every test, the
+    open network's round too (its few places for strangers, taken by an earlier test in the
+    same worker, refused requests with "Busy this round")."""
     from humpback import kept
+    from humpback.federation import open_network, rounds
+    from humpback.player import radio
 
     kept.forget_all()
+    open_network.places = rounds.Places()
+    radio._pools.clear()
+    radio._instruments.clear()
 
 
 @pytest.fixture(scope="session")

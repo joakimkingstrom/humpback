@@ -64,7 +64,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('lists tracks whose ratings and plays disagree, with a playlist for the forgotten ones', async () => {
+it('lists tracks whose ratings and scrobbles disagree, with a playlist for the forgotten ones', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
@@ -75,14 +75,14 @@ it('lists tracks whose ratings and plays disagree, with a playlist for the forgo
   const forgotten = (await screen.findByRole('heading', { name: 'Forgotten favourites' })).closest('section')!
   expect(within(forgotten).getByText('Rated 4½ stars or more, but not played for a year or more.')).toBeInTheDocument()
   expect(within(forgotten).getByRole('link', { name: 'Glory Box' })).toHaveAttribute('href', '/library/albums/202')
-  expect(within(forgotten).getByText(/Portishead · 12 plays · last/)).toBeInTheDocument()
+  expect(within(forgotten).getByText(/Portishead · 12 scrobbles · last/)).toBeInTheDocument()
   expect(within(forgotten).getByText('Showing 1 of 41.')).toBeInTheDocument()
   expect(within(forgotten).getByRole('link', { name: 'Create a playlist' })).toHaveAttribute('href', '/library/playlists/new?forgotten=1')
   expect(within(forgotten).getByRole('slider', { name: 'Rate Glory Box' })).toBeInTheDocument()
 
   const unplayed = screen.getByRole('heading', { name: 'Loved but hardly played' }).closest('section')!
   expect(within(unplayed).getByText('Rated 4½ stars or more, but played 2 times at most.')).toBeInTheDocument()
-  expect(within(unplayed).getByText('Radiohead · 0 plays · never played')).toBeInTheDocument()
+  expect(within(unplayed).getByText('Radiohead · 0 scrobbles · never played')).toBeInTheDocument()
 
   const disliked = screen.getByRole('heading', { name: 'Played a lot, rated low' }).closest('section')!
   expect(within(disliked).getByText('Rated 2 stars or less, but played 5 times or more.')).toBeInTheDocument()

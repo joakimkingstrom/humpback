@@ -48,6 +48,8 @@ class MusicFolder(Base):
     new_music: Mapped[bool] = mapped_column(default=True, server_default="true")
     # Its files may be changed (tags, names, places, pictures beside them).
     tag_editing: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Files that arrive in it get their MusicBrainz release's tags (humpback.tags.arrivals).
+    tag_arrivals: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
@@ -64,6 +66,34 @@ class MusicDir(Base):
     )
     path: Mapped[str] = mapped_column(Text, primary_key=True)
     mtime: Mapped[float] = mapped_column(Float)
+
+
+class TagArrival(Base):
+    """A music file that arrived in a folder whose arrivals are tagged (humpback.tags.arrivals):
+    waiting for its folder to settle, then tagged, or left for someone to check."""
+
+    __tablename__ = "tag_arrivals"
+    __table_args__ = (
+        UniqueConstraint("folder_id", "path"),
+        Index("ix_tag_arrivals_state", "library_id", "state"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    folder_id: Mapped[int] = mapped_column(ForeignKey("music_folders.id", ondelete="CASCADE"))
+    path: Mapped[str] = mapped_column(Text)  # relative to the folder
+    found_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # waiting | tagged (its edit is queued) | check (not a clear match) | done (checked)
+    state: Mapped[str] = mapped_column(String(8), default="waiting")
+    # Its album, once the library has it, and the release found for it (if any).
+    album_key: Mapped[int | None] = mapped_column(BigInteger)
+    release_id: Mapped[str | None] = mapped_column(String(36))
+    source: Mapped[str | None] = mapped_column(String(8))  # lidarr | tags | sound | search
+    note: Mapped[str | None] = mapped_column(Text)  # why it's left to check
+    change_set_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tag_change_sets.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class MediaFile(Base):
@@ -109,6 +139,9 @@ class MediaFile(Base):
     # The Plex track this file is (matched by its path), if any.
     item_key: Mapped[int | None] = mapped_column(BigInteger)
     error: Mapped[str | None] = mapped_column(Text)
+    # Its error was looked at and ignored (Folders → the files that couldn't be scanned): not
+    # counted any more, until the file changes and is read again.
+    error_ignored: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Lyrics in its tags, and the best it has anywhere (a .lrc, .txt or .lyricsfile.yaml next
     # to it too): word | synced | plain | instrumental, None: none (see tags/lyrics_kinds.py).
     embedded_lyrics: Mapped[str | None] = mapped_column(String(12))

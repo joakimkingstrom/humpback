@@ -18,13 +18,12 @@ from mutagen.id3 import APIC, ID3
 from mutagen.mp4 import MP4, MP4Cover
 from PIL import Image
 
-from humpback.config import get_settings
 from humpback.db.models import MediaFile, TagChange
-from humpback.previews import ffmpeg_exe
 from humpback.tags import picture_changes, pictures
 from humpback.tags.picture_changes import Skip, _apply_image, _apply_picture
 from humpback.tags.pictures import PictureError, embed, embedded, info, prepare, sha1
 from humpback.tags.read import COVERS_READER
+from tests.sound_files import full_ffmpeg
 
 CODECS = {"flac": "flac", "mp3": "libmp3lame", "m4a": "aac", "ogg": "libvorbis", "opus": "libopus"}
 
@@ -34,7 +33,7 @@ def make_audio(path: Path) -> Path:
     fmt = path.suffix[1:]
     subprocess.run(  # noqa: S603 - test fixture, fixed arguments
         [
-            ffmpeg_exe(get_settings()),
+            full_ffmpeg(),
             "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
             *(["-ar", "48000"] if fmt == "opus" else []),

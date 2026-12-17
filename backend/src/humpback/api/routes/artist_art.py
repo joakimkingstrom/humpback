@@ -16,6 +16,7 @@ from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.artwork import MAX_UPLOAD, candidates_out, get_artist, owner_connection
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas.artwork import CandidatesOut
+from humpback.artwork.images import LogoAdjust
 from humpback.artwork.text import TextLogo
 from humpback.db.instance import get_cover_sources_off
 
@@ -43,8 +44,10 @@ class ChoicesOut(BaseModel):
         description="A header picture: which part shows, as how far down the whole picture "
         "the middle of the header's usual size is (0 to 1). Null: not chosen.",
     )
-    search: bool = Field(
-        default=False, description="A header picture can be looked for with the image search."
+    search: bool = Field(default=False, description="It can be looked for with the image search.")
+    adjust: LogoAdjust | None = Field(
+        default=None,
+        description="A logo: how the one the artist has now was adjusted (null: it wasn't).",
     )
     pick: str = Field(
         default="popular",
@@ -63,8 +66,8 @@ class ChoicesOut(BaseModel):
 
 
 class ChoiceIn(BaseModel):
-    """One of fanart.tv's (`id`), one the image search found (`token`, a header picture), or
-    a text logo made here (`text`, a logo)."""
+    """One of fanart.tv's (`id`), one the image search found (`token`), or a text logo made
+    here (`text`, a logo)."""
 
     id: str | None = Field(default=None, pattern=artist_art.PICTURE_ID.pattern)
     token: str | None = Field(default=None, max_length=4096)
@@ -152,11 +155,7 @@ async def artist_fanart_choices(
     owner only."""
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
-    search = (
-        kind == "background"
-        and bool(settings.searxng_url)
-        and "search" not in await get_cover_sources_off(db)
-    )
+    search = bool(settings.searxng_url) and "search" not in await get_cover_sources_off(db)
     pick = await own_library.picture_pick(db)
     try:
         found, chosen = await artist_art.choices(db, http, settings, artist, kind)
@@ -169,7 +168,9 @@ async def artist_fanart_choices(
         except artist_art.NoChoice:
             mbid = None
     view = artist_art.view_of(settings, mbid) if kind == "background" else (None, 1.0, 0.5)
+    adjusted = artist_art.adjustment(settings, mbid) if kind == "logo" else None
     return ChoicesOut(
+        adjust=adjusted,
         choices=[ChoiceOut(**one) for one in found],
         chosen=chosen,
         pick=pick,
@@ -203,6 +204,108 @@ async def artist_header_search(
     except artist_art.NoChoice as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return candidates_out(settings, library_id, found, note)
+
+
+@router.get("/{item_key}/fanart/logo/search", response_model=CandidatesOut)
+async def artist_logo_search(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+) -> CandidatesOut:
+    """Logos from the image search to choose from (`token` goes back to choose one): of the
+    artist, or what `q` asks for. Only ones with a see-through background: each is looked at,
+    so it takes a while the first time. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    if "search" in await get_cover_sources_off(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An admin has turned this source off.")
+    try:
+        found, note = await artist_art.logos_by_search(db, http, settings, artist, q)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return candidates_out(settings, library_id, found, note)
+
+
+@router.get(
+    "/{item_key}/fanart/logo/draft",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/png": {}}}, 422: {}},
+)
+async def artist_logo_draft(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    token: Annotated[str, Query(max_length=4096)],
+) -> RawResponse:
+    """A logo the image search found, to look at in the header before saving it. Nothing is
+    kept. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    await get_artist(db, user, conn, item_key)
+    try:
+        body = await artist_art.found_logo(http, settings, token)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return RawResponse(
+        body,
+        media_type=discover_art.media_type(body),
+        headers={"Cache-Control": "private, max-age=600"},
+    )
+
+
+@router.get(
+    "/{item_key}/fanart/logo/plain",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/png": {}}}, 404: {}},
+)
+async def artist_logo_plain(
+    library_id: int, item_key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> RawResponse:
+    """The logo the artist has now, before it was adjusted: what the adjustments are drawn
+    over in the editor. The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    mbid = artist.mbid
+    if not mbid:
+        try:
+            mbid = await artist_art._mbid(db, http, settings, artist)
+        except artist_art.NoChoice:
+            mbid = None
+    body = artist_art.plain_logo(settings, mbid)
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No logo")
+    return RawResponse(
+        body,
+        media_type=discover_art.media_type(body),
+        headers={"Cache-Control": "private, no-cache"},
+    )
+
+
+@router.put("/{item_key}/fanart/logo/adjust", status_code=status.HTTP_204_NO_CONTENT)
+async def artist_logo_adjust(
+    library_id: int,
+    item_key: int,
+    body: LogoAdjust,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> None:
+    """Adjust the logo chosen for the artist: contrast, invert, greyscale, all white, or a
+    tint. Always from the logo as it was chosen; nothing changed undoes any adjusting. The
+    server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    try:
+        await artist_art.adjust(db, http, settings, artist, body, user.id)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
 @router.get(
@@ -323,15 +426,15 @@ async def choose_artist_fanart(
     http: HttpDep,
 ) -> None:
     """Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
-    most liked; or, for a header picture, one the image search found. The server's owner
+    most liked; or one the image search found; or (a logo) a text logo. The server's owner
     only."""
     conn = await owner_connection(db, user, library_id)
     artist = await get_artist(db, user, conn, item_key)
     try:
         if body.id is not None:
             await artist_art.choose(db, http, settings, artist, kind, body.id, user.id)
-        elif body.token is not None and kind == "background":
-            await artist_art.choose_found(db, http, settings, artist, body.token, user.id)
+        elif body.token is not None:
+            await artist_art.choose_found(db, http, settings, artist, body.token, user.id, kind)
         elif body.text is not None and kind == "logo":
             await artist_art.choose_text(db, http, settings, artist, body.text, user.id)
         else:

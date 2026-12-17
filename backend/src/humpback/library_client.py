@@ -24,7 +24,7 @@ import asyncio
 import io
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from PIL import Image
@@ -43,6 +43,9 @@ from humpback.tags.pictures import (
     prepare,
     thumbnail,
 )
+
+if TYPE_CHECKING:
+    from humpback.levels import Measured
 
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
@@ -170,9 +173,10 @@ class LibraryClient:
             follow_redirects=False,
         )
 
-    async def levels(self, item_key: int, points: int = 128) -> list[float] | None:
-        """A track's loudness along it, read from its own file the first time it's asked
-        for and kept (humpback.levels). None when it has no file, or it can't be read."""
+    async def levels(self, item_key: int, points: int = 128) -> Measured | None:
+        """A track's loudness along it, and how its intro and ending go, read from its own
+        file the first time it's asked for and kept (humpback.levels). None when it has no
+        file, or it can't be read."""
         from humpback import levels
         from humpback.db.models import Track
 

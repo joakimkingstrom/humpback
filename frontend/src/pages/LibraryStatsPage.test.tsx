@@ -89,6 +89,8 @@ beforeEach(() => {
             { format: 'opus', tracks: 12, bytes: 60_000_000, sized: 12 },
             { format: '', tracks: 8, bytes: 0, sized: 0 },
           ])
+        case '/api/libraries/1/library/stats/lyrics':
+          return json({ word: 100, synced: 300, plain: 100, instrumental: 50, none: 400, unknown: 50, found: 3 })
         case '/api/libraries/1/library/stats/seen-live':
           return json({
             tracks: 1234,
@@ -208,6 +210,23 @@ describe('Library stats', () => {
     expect(screen.getByText('files')).toBeInTheDocument()
     expect(screen.queryByText('20.9 GB')).not.toBeInTheDocument()
     expect(screen.getByText(/1 album without a year isn't counted/)).toBeInTheDocument()
+    // Lyrics: each kind its own part, and how many have any in the middle.
+    const lyrics = await screen.findByRole('table', { name: 'Tracks by lyrics' })
+    expect(
+      within(lyrics)
+        .getAllByRole('row')
+        .map((r) => r.textContent),
+    ).toEqual([
+      'Synced word by word100 tracks10%',
+      'Synced line by line300 tracks30%',
+      'Plain100 tracks10%',
+      'Instrumental50 tracks5.0%',
+      'No lyrics400 tracks40%',
+      'Not known50 tracks5.0%',
+    ])
+    expect(within(lyrics.parentElement!.parentElement!).getByText('500')).toBeInTheDocument()
+    expect(screen.getByText('with lyrics')).toBeInTheDocument()
+    expect(screen.getByText(/LRCLIB found lyrics for three more tracks/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'The 1990s: 2 albums' }))
     fireEvent.click(await screen.findByRole('button', { name: '1997: 2 albums' }))

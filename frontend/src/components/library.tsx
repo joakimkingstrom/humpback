@@ -83,13 +83,13 @@ const PHASES: Record<string, string> = {
   artists: 'Reading artists',
   albums: 'Reading albums',
   tracks: 'Reading tracks',
-  artist_details: 'Fetching genres, moods, and similar artists',
-  album_details: 'Fetching album genres and moods',
-  artist_activity: 'Checking recent plays and ratings',
-  album_activity: 'Checking recent plays and ratings',
-  track_activity: 'Checking recent plays and ratings',
+  artist_details: 'Getting genres, moods, and similar artists',
+  album_details: 'Getting album genres and moods',
+  artist_activity: 'Checking recent scrobbles and ratings',
+  album_activity: 'Checking recent scrobbles and ratings',
+  track_activity: 'Checking recent scrobbles and ratings',
   // (Someone else's server: one step, their own.)
-  own_state: 'Importing your ratings and plays',
+  own_state: 'Importing your ratings and scrobbles',
 }
 
 function SyncProgress({ run }: { run: Schemas['SyncRunOut'] }) {
@@ -153,7 +153,7 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
       )}
       {!active && !compact && own && (
         <p className="text-xs text-muted">
-          This server is someone else&rsquo;s: syncing imports your own ratings and plays. The artists, albums, and tracks come with the
+          This server is someone else&rsquo;s: syncing imports your own ratings and scrobbles. The artists, albums, and tracks come with the
           owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
         </p>
       )}
@@ -165,7 +165,7 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
               ? [
                   ['Tracks', counts.tracks],
                   ['Rated by you', counts.rated_tracks],
-                  ['Your plays', counts.plays],
+                  ['Your scrobbles', counts.plays],
                 ]
               : [
                   ['Artists', counts.artists],
@@ -178,7 +178,7 @@ export function SyncPanel({ libraryId, compact = false }: { libraryId: number; c
       {!active && own && (
         <Tooltip content="Scan the library again">
           <Button busy={start.isPending} onClick={() => start.mutate('incremental')}>
-            Sync your ratings and plays
+            Sync your ratings and scrobbles
           </Button>
         </Tooltip>
       )}

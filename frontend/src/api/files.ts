@@ -31,6 +31,48 @@ export function useFilesSummary(libraryId: number | undefined, { reading = false
   })
 }
 
+/** The files that couldn't be scanned, and why (not those ignored). */
+export function useFileErrors(libraryId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...filesKeys.summary(libraryId), 'errors'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/files/errors', { params: { path: { library_id: libraryId } } })),
+    enabled,
+  })
+}
+
+/** Stop counting files as not scanned until they change: these, or (null) every one. */
+export function useIgnoreFileErrors(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[] | null) =>
+      unwrap(api.POST('/api/libraries/{library_id}/files/errors/ignore', { params: { path: { library_id: libraryId } }, body: { ids } })),
+    // (The list is under the summary's key: both are asked again.)
+    onSuccess: () => qc.invalidateQueries({ queryKey: filesKeys.summary(libraryId) }),
+  })
+}
+
+/** What's arrived in the folders whose arrivals are tagged: how many are waiting, how many
+ * were tagged lately, and the albums left to check. */
+export function useArrivals(libraryId: number) {
+  return useQuery({
+    queryKey: [...filesKeys.summary(libraryId), 'arrivals'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/files/arrivals', { params: { path: { library_id: libraryId } } })),
+    refetchInterval: 60_000,
+  })
+}
+
+/** Mark new arrivals checked: they leave the list. */
+export function useArrivalsChecked(libraryId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/files/arrivals/checked', { params: { path: { library_id: libraryId } }, body: { ids } }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...filesKeys.summary(libraryId), 'arrivals'] }),
+  })
+}
+
 export function useStartScan(libraryId: number) {
   const qc = useQueryClient()
   return useMutation({
@@ -124,22 +166,8 @@ export function useUndoTags(libraryId: number) {
   )
 }
 
-export type PlexSyncRequest = Schemas['PlexSyncIn']
-export type PlexSyncPreview = Schemas['PlexSyncPreviewOut']
-
-/** What writing Plex's metadata to the files would change (nothing is written). */
-export function usePlexSyncPreview(libraryId: number) {
-  return useMutation({
-    mutationFn: (body: PlexSyncRequest) =>
-      unwrap(api.POST('/api/libraries/{library_id}/files/plex-sync/preview', { params: { path: { library_id: libraryId } }, body })),
-  })
-}
-
-export function usePlexSync(libraryId: number) {
-  return useQueueTags(libraryId, (body: PlexSyncRequest) =>
-    unwrap(api.POST('/api/libraries/{library_id}/files/plex-sync', { params: { path: { library_id: libraryId } }, body })),
-  )
-}
+/** What a bulk tag edit would change (nothing is written). */
+export type TagsPreview = Schemas['TagsPreviewOut']
 
 /** Write the original artist into the files of covers, as one edit. */
 export function useWriteCoverTags(libraryId: number) {
@@ -507,20 +535,6 @@ export const bulk = {
       api.POST('/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz', {
         params: { path: { library_id: libraryId, album_key: albumKey } },
         body: { release_id: releaseId },
-      }),
-    ),
-  plexPreview: (libraryId: number, albumKey: number) =>
-    unwrap(
-      api.POST('/api/libraries/{library_id}/files/plex-sync/preview', {
-        params: { path: { library_id: libraryId } },
-        body: { scope: 'album', key: albumKey },
-      }),
-    ),
-  plexWrite: (libraryId: number, albumKey: number) =>
-    unwrap(
-      api.POST('/api/libraries/{library_id}/files/plex-sync', {
-        params: { path: { library_id: libraryId } },
-        body: { scope: 'album', key: albumKey },
       }),
     ),
   planRenames: (libraryId: number, albumKey: number, template: string) =>

@@ -49,6 +49,25 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=256)
 
 
+class AppSignInIn(BaseModel):
+    """The desktop app's challenge: the base64url SHA-256 of a secret it keeps."""
+
+    challenge: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+class AppSignInCodeOut(BaseModel):
+    """The code to take back to the app: good once, for two minutes, with the app's secret."""
+
+    code: str
+
+
+class AppSignInRedeemIn(BaseModel):
+    """The code the browser brought back, and the secret the challenge was made from."""
+
+    code: str = Field(max_length=128)
+    secret: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
 class AccountIn(BaseModel):
     """A new account's name and password (from an invite link, or the very first one)."""
 
@@ -297,6 +316,11 @@ class NotificationOut(BaseModel):
     updated_at: dt.datetime
     resolved_at: dt.datetime | None = Field(description="Fixed (it went away by itself).")
     read: bool
+    offer: int | None = Field(
+        default=None,
+        description="A library a paired server offers you: its id in Shared with you, to add "
+        "it from here (or ignore this: dismiss).",
+    )
 
 
 class NotificationsOut(BaseModel):

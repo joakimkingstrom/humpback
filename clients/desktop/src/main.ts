@@ -27,18 +27,22 @@ import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
-import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
+import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
+import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
-import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe } from './navigation'
+import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
+import { APP_COLOURS, barColoursFrom, buttonsRoom, overlay, plainBar, trafficLights } from './titleBar'
 import { starsLabel, trayMenu, type Line } from './trayMenu'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
 
 const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
-const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
+// On a Mac the menu bar icon is a template: black and see-through, which macOS colours to suit a
+// light or dark menu bar. The @2x copy beside it is picked up for sharp screens.
+const TRAY_ICON = join(__dirname, '..', 'build', MAC ? 'trayTemplate.png' : 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
 const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
@@ -61,9 +65,17 @@ let problem: string | null = null
 let quitting = false
 let update: UpdateState = { kind: 'idle' }
 /** What the page in the window said it does itself (Play: Reload), until it's loaded again. */
-let handled = new Set<'reload'>()
+let handled = new Set<Handled>()
+/** Whether Play draws the window's title bar (its header), until the window leaves the server. */
+let playBar = false
+/** The colours of the page in the window, for the window buttons' strip on Windows and Linux. */
+let pageColours = APP_COLOURS
 /** The release being updated to. */
 let release: Release | null = null
+/** A sign-in from your browser the app is waiting for (browserSignIn.ts). */
+let signingIn: { cancel: () => void } | null = null
+/** Whether the window has been through Cloudflare Access's sign-in since the app started. */
+let accessSeen = false
 
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
@@ -97,6 +109,28 @@ app.on('window-all-closed', () => {
 
 // --- the window ----------------------------------------------------------------------------
 
+/** The windows' title bars are the app's own, in the page's colours (titleBar.ts). */
+function ownTitleBar() {
+  return {
+    titleBarStyle: 'hidden' as const,
+    ...(MAC ? {} : { titleBarOverlay: overlay(false, APP_COLOURS, process.platform) }),
+  }
+}
+
+/** For the preload: the room the window's buttons take, and a usual title bar's height. */
+function barArgument() {
+  const room = buttonsRoom(process.platform)
+  return `--humpback-bar=${room.left},${room.right},${plainBar(process.platform)}`
+}
+
+/** Play draws the title bar (its header, with the window's buttons in it), or not. */
+function playDrawsBar(play: boolean) {
+  playBar = play
+  if (!win) return
+  if (MAC) win.setWindowButtonPosition(trafficLights(play))
+  else win.setTitleBarOverlay(overlay(play, pageColours, process.platform))
+}
+
 function createWindow() {
   const bounds = onScreen(
     settings.bounds,
@@ -111,6 +145,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     icon: MAC ? undefined : ICON,
+    ...ownTitleBar(),
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -119,7 +154,7 @@ function createWindow() {
       spellcheck: false,
       // (Play resumes where it was, and the next track starts by itself, with no click first.)
       autoplayPolicy: 'no-user-gesture-required',
-      additionalArguments: [`--humpback-app=${app.getVersion()}`, `--humpback-swipe=${swipesWithTwoFingers() ? 1 : 0}`],
+      additionalArguments: [`--humpback-app=${app.getVersion()}`, `--humpback-swipe=${swipesWithTwoFingers() ? 1 : 0}`, barArgument()],
     },
   })
   if (settings.bounds.maximised) win.maximize()
@@ -200,7 +235,10 @@ function followHistory(w: BrowserWindow) {
     if (history && settings.server && onServer(contents.getURL(), settings.server)) contents.send(CHANNEL.history, history)
   }
   contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) handled = new Set()
+    if (!details.isMainFrame || details.isSameDocument) return
+    handled = new Set()
+    // (Play's pages keep their title bar as they load; any other page has the usual one.)
+    if (playBar && !(settings.server && onServer(details.url, settings.server))) playDrawsBar(false)
   })
   contents.on('did-navigate', () => {
     const nav = contents.navigationHistory
@@ -242,9 +280,20 @@ function reload(fully: boolean) {
 // --- where the window may go -------------------------------------------------------------
 
 // Every window the app opens (Play's TV window too): your server's pages stay in the app; any
-// other link opens in your browser. So does Plex's sign-in, where Google, Apple and passkeys
-// work (Google won't sign in inside an app's window); the app waits until Plex says yes.
+// other link opens in your browser. A sign-in your server sends the window to (its sign-in
+// provider, or Cloudflare Access) stays in the window until it's back (SignInTrip).
 app.on('web-contents-created', (_e, contents) => {
+  const trip = new SignInTrip(() => settings.server)
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) trip.starts(details.url)
+  })
+  contents.on('will-redirect', (details) => {
+    if (details.isMainFrame) trip.redirected(details.url)
+  })
+  contents.on('did-navigate', (_e, url) => {
+    trip.arrived(url)
+    if (contents === win?.webContents && isAccessPage(url)) accessSeen = true
+  })
   contents.setWindowOpenHandler(({ url }) => {
     if (settings.server && onServer(url, settings.server))
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
@@ -254,8 +303,7 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-navigate', (e, url) => {
     if (url.startsWith('file:') && contents === win?.webContents) return
     if (settings.server && onServer(url, settings.server)) return
-    // (A server from before the app signed in in the browser takes the window to Plex.)
-    if (isPlexSignIn(url)) return
+    if (trip.mayGo(url)) return
     e.preventDefault()
     if (opensOutside(url)) void shell.openExternal(url)
   })
@@ -295,8 +343,50 @@ ipcMain.handle(CHANNEL.connect, async (e, typed: unknown) => {
 
 ipcMain.handle(CHANNEL.historyNow, (e) => (fromServer(e) ? historyNow() : null))
 
+// A sign-in page away from your server (its provider, Cloudflare Access): no Play there, so the
+// page's own two-finger swipes and mouse buttons come here to go back and forward.
+const fromAwayPage = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  e.sender === win?.webContents && awayFromServer(e.senderFrame?.url ?? '', settings.server)
+
+ipcMain.handle(CHANNEL.awayPage, (e) => fromAwayPage(e))
+
+ipcMain.on(CHANNEL.go, (e, where: unknown) => {
+  if (fromAwayPage(e) && (where === 'back' || where === 'forward')) go(where)
+})
+
+// Signing in from your browser: Play asks, the app opens it and waits for the code.
+ipcMain.handle(CHANNEL.signInBrowser, async (e): Promise<BrowserSignIn> => {
+  if (!fromServer(e) || !settings.server) return { problem: 'Not from your server.' }
+  signingIn?.cancel()
+  const started = startBrowserSignIn(settings.server, (url) => shell.openExternal(url))
+  signingIn = started
+  const result = await started.done
+  if (signingIn === started) signingIn = null
+  // (Back to the app, signed in, from the browser.)
+  if (result && 'code' in result) show()
+  return result
+})
+
+ipcMain.on(CHANNEL.cancelSignIn, (e) => {
+  if (fromServer(e)) signingIn?.cancel()
+})
+
+ipcMain.handle(CHANNEL.accessSeen, (e) => fromServer(e) && accessSeen)
+
 ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
-  if (fromServer(e)) handled = handledFrom(sent)
+  if (!fromServer(e)) return
+  handled = handledFrom(sent)
+  if (handled.has('titlebar') && !playBar) playDrawsBar(true)
+})
+
+// (Any page's colours, Play's or a sign-in page's: only the strip with the window's buttons
+// on Windows and Linux takes them, as macOS's buttons sit on the page.)
+ipcMain.on(CHANNEL.colours, (e, sent: unknown) => {
+  const colours = barColoursFrom(sent)
+  const w = BrowserWindow.fromWebContents(e.sender)
+  if (!colours || MAC || !w || (w !== win && w !== settingsWin)) return
+  if (w === win) pageColours = colours
+  w.setTitleBarOverlay(overlay(w === win && playBar, colours, process.platform))
 })
 
 ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
@@ -350,7 +440,9 @@ function registerShortcuts() {
 }
 
 function createTray() {
-  const image = nativeImage.createFromPath(TRAY_ICON).resize({ width: MAC ? 18 : 22, height: MAC ? 18 : 22 })
+  let image = nativeImage.createFromPath(TRAY_ICON)
+  if (MAC) image.setTemplateImage(true)
+  else image = image.resize({ width: 22, height: 22 })
   tray = new Tray(image)
   tray.on('click', () => (MAC ? undefined : show()))
   updateTray()
@@ -563,13 +655,14 @@ function openSettings() {
     minimizable: false,
     fullscreenable: false,
     icon: MAC ? undefined : ICON,
+    ...ownTitleBar(),
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
-      additionalArguments: [`--humpback-app=${app.getVersion()}`],
+      additionalArguments: [`--humpback-app=${app.getVersion()}`, barArgument()],
     },
   })
   settingsWin.once('ready-to-show', () => settingsWin?.show())

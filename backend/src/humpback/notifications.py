@@ -28,6 +28,10 @@ PROBLEM_STATES = frozenset({"warning", "error"})
 NEW_GIGS = "gigs:new:"  # + user id
 DID_YOU_GO = "gigs:went:"  # + user id + ":" + the gig (a Live gig's id)
 PAIRING_ENDED = "pairing:ended:"  # + the pairing's id (for admins)
+SHARED_OFFER = "shared:offer:"  # + the offer's id (a PeerShare)
+# Something that stopped trying by itself, for admins (who look after the library) to fix:
+# + what (scan:<folder id or "all">, arrivals, tags).
+STUCK = "stuck:"
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,37 @@ async def resolve_others(db: AsyncSession, prefix: str, active: set[str], now: d
         .values(resolved_at=now, updated_at=now)
     )
     return result.rowcount or 0  # type: ignore[attr-defined]
+
+
+async def stuck(
+    db: AsyncSession, what: str, title: str, detail: str, link: str, level: str = "error"
+) -> None:
+    """Something stopped trying by itself: the admins are told what, and what to do. Told
+    again (unread) only once it's been fixed and comes back. The caller commits."""
+    await raise_problem(
+        db,
+        Problem(
+            key=f"{STUCK}{what}", user_id=None, level=level, title=title, detail=detail, link=link
+        ),
+        dt.datetime.now(dt.UTC),
+    )
+
+
+async def unstuck(db: AsyncSession, what: str) -> None:
+    """What `stuck` told of works again: resolved. `what` ending in ":" resolves all under it.
+    The caller commits."""
+    key = f"{STUCK}{what}"
+    now = dt.datetime.now(dt.UTC)
+    await db.execute(
+        update(Notification)
+        .where(
+            Notification.key.startswith(key, autoescape=True)
+            if key.endswith(":")
+            else Notification.key == key,
+            Notification.resolved_at.is_(None),
+        )
+        .values(resolved_at=now, updated_at=now)
+    )
 
 
 async def check(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> int:
@@ -243,3 +278,54 @@ async def pairing_ended(db: AsyncSession, peer_id: int, name: str, now: dt.datet
         ),
         now,
     )
+
+
+async def tell_of_offers(db: AsyncSession, now: dt.datetime) -> None:
+    """A notification for each library a paired server offers someone here, once: Add (in the
+    bell) takes it, and Ignore puts the notification away, the offer staying in Profile →
+    Shared with you to take later. Taken: hidden, and not told again if it's left later. An
+    offer that ends: gone, so one made again is told again. The caller commits."""
+    from humpback.db.models import Peer, PeerLibrary, PeerShare
+    from humpback.own_library import NAME
+
+    offers = {
+        f"{SHARED_OFFER}{share.id}": (share, peer, library)
+        for share, peer, library in await db.execute(
+            select(PeerShare, Peer, PeerLibrary)
+            .join(Peer, Peer.id == PeerShare.peer_id)
+            .outerjoin(PeerLibrary, PeerLibrary.peer_id == Peer.id)
+        )
+    }
+    told = {
+        n.key: n
+        for n in await db.scalars(
+            select(Notification).where(Notification.key.startswith(SHARED_OFFER, autoescape=True))
+        )
+    }
+    for key, gone in told.items():
+        if key not in offers:
+            await db.delete(gone)
+    for key, (share, peer, library) in offers.items():
+        found = told.get(key)
+        taken = share.accepted_at is not None
+        if found is not None:
+            if taken and found.hidden_at is None:
+                found.hidden_at = now
+            continue
+        named = f"{library.name}. " if library is not None and library.name != NAME else ""
+        db.add(
+            Notification(
+                key=key,
+                user_id=share.user_id,
+                level="info",
+                title=f"{peer.name} shares a library with you",
+                detail=f"{named}Add it to have its music alongside yours. Or ignore this, and "
+                "add it later in Settings → You → Profile.",
+                link="/settings/you/profile",
+                first_at=now,
+                updated_at=now,
+                # (Taken already, before there were these: never told.)
+                hidden_at=now if taken else None,
+            )
+        )
+    await db.flush()

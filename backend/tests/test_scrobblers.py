@@ -6,10 +6,12 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import ipaddress
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+import yaml
 from fastapi import FastAPI
 from sqlalchemy import select
 
@@ -371,6 +373,7 @@ async def test_scrobble_servers_cant_be_this_machine(app: FastAPI, plex: FakePle
         "http://127.0.0.1:42010/apis/listenbrainz",
         "http://169.254.169.254/latest",
         "http://db:5432",
+        "http://sonic:8000",
         "http://[::1]:8080",
     ):
         refused = await owner.post(
@@ -379,6 +382,12 @@ async def test_scrobble_servers_cant_be_this_machine(app: FastAPI, plex: FakePle
         assert (
             refused.status_code == 400 and "can't be a scrobble server" in refused.json()["detail"]
         ), url
+
+
+def test_every_service_in_the_compose_stack_is_refused_as_a_scrobble_server() -> None:
+    compose = Path(__file__).resolve().parents[2] / "compose.yaml"
+    services = set(yaml.safe_load(compose.read_text())["services"])
+    assert services <= scrobblers.OWN_HOSTS, services - scrobblers.OWN_HOSTS
 
 
 @pytest.mark.db

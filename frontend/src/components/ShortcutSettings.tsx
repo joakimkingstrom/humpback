@@ -34,7 +34,7 @@ export function ShortcutSettings() {
                         const other = set(s.id, next)
                         setSaid(
                           other
-                            ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}, so that's now ${showKeys(keys[s.id])}.`
+                            ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}, so that’s now ${showKeys(keys[s.id])}.`
                             : null,
                         )
                       }}

@@ -14,6 +14,8 @@ import {
   useDeletePlaylist,
   usePlaylist,
   useAdoptPlaylist,
+  useHasFolders,
+  useMusicFolders,
   usePlaylists,
   usePlaylistSearch,
   useOtherPlaylists,
@@ -37,6 +39,7 @@ import { NO_DIALS, turnedOwnDials } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { useSonicStatus } from '../api/sonic'
+import { FolderPick } from '../components/FolderPick'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Switch } from '../components/Switch'
@@ -173,7 +176,7 @@ function SetlistMissing({ playlist }: { playlist: Playlist }) {
   return (
     <details className="text-xs text-muted">
       <summary className="cursor-pointer hover:text-text">
-        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} tracks {count === 1 ? "isn't" : "aren't"} in your library
+        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} tracks {count === 1 ? 'isn’t' : 'aren’t'} in your library
       </summary>
       <ul className="mt-1 space-y-0.5 pl-4">
         {setlist.missing.map((m) => (
@@ -450,8 +453,8 @@ function PlaylistActions({
           </button>
         </Tooltip>
       )}
-      <Tooltip content="Delete">
-        <button type="button" aria-label={`Delete ${playlist.name}`} onClick={onDelete} className={buttonClass}>
+      <Tooltip content="Remove">
+        <button type="button" aria-label={`Remove ${playlist.name}`} onClick={onDelete} className={buttonClass}>
           <Icon name="delete" />
         </button>
       </Tooltip>
@@ -557,7 +560,7 @@ function PlaylistList({ libraryId, view }: { libraryId: number; view: CardView }
           <div className="space-y-2 text-sm">
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
-              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's most
+              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist’s most
               popular tracks. Playlists are saved to the library and can refresh daily, weekly, or monthly.
             </p>
           </div>
@@ -672,16 +675,16 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
   const remove = useDeletePlaylist(libraryId)
   const [builtToo, setBuiltToo] = useState(playlist.playlist_key !== null)
   return (
-    <Dialog title={`Delete “${playlist.name}”?`} onClose={onClose}>
+    <Dialog title={`Remove “${playlist.name}”?`} onClose={onClose}>
       <div className="space-y-4">
         {playlist.playlist_key !== null && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={builtToo} onChange={(e) => setBuiltToo(e.target.checked)} />
-            Delete the built playlist too
+            Remove the built playlist too
           </label>
         )}
         {!builtToo && playlist.playlist_key !== null && (
-          <p className="text-sm text-muted">It stays as an ordinary playlist and won't refresh any more.</p>
+          <p className="text-sm text-muted">It stays as an ordinary playlist and won’t refresh any more.</p>
         )}
         {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
         <div className="flex justify-end gap-2">
@@ -693,7 +696,7 @@ function DeleteDialog({ libraryId, playlist, onClose }: { libraryId: number; pla
             busy={remove.isPending}
             onClick={() => remove.mutate({ id: playlist.id, builtToo }, { onSuccess: onClose })}
           >
-            Delete
+            Remove
           </Button>
         </div>
       </div>
@@ -999,6 +1002,8 @@ type Draft = {
   tags: RuleTag[]
   covers: CoversRule
   lyrics: LyricsRule
+  /** Leaves out the tracks whose files are all in these music folders (by id). */
+  notFolders: number[]
   /** Only tracks the analysis hears this instrument in. */
   instrument: Instrument | null
   /** Its image. */
@@ -1045,6 +1050,7 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     tags: ruleTags.map((id) => display.tags?.find((t) => t.id === id) ?? { id, name: `#${id}`, kind: 'genre' }),
     covers: d?.rules?.covers ?? 'any',
     lyrics: d?.rules?.lyrics ?? 'any',
+    notFolders: d?.rules?.not_folders ?? [],
     instrument: instrumentOf(d?.rules?.instrument),
     // A new playlist: the server's default preset.
     art: p?.art ?? { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
@@ -1089,6 +1095,7 @@ function definitionOf(draft: Draft): Definition | null {
       tags: draft.tags.map((t) => t.id),
       covers: draft.covers,
       lyrics: draft.lyrics,
+      not_folders: draft.notFolders,
       instrument: draft.instrument,
     },
     limit: draft.limit || null,
@@ -1232,7 +1239,7 @@ function Builder({ libraryId, initial }: { libraryId: number; initial: PlaylistD
                 value={draft.name}
                 maxLength={200}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder="e.g. Trip hop essentials"
+                placeholder="Like Trip hop essentials"
                 className={`w-full ${fieldClass}`}
               />
             </label>
@@ -1286,14 +1293,14 @@ type Found = 'forgotten' | 'unheard' | 'fresh' | 'covers' | 'library'
 const FOUND: Record<Found, { name: string; about: string }> = {
   forgotten: {
     name: 'Your forgotten favourites',
-    about: "Tracks you've rated 4½ stars or more but haven't played for a year or more.",
+    about: 'Tracks you’ve rated 4½ stars or more but haven’t played for a year or more.',
   },
   unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more.' },
-  fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks." },
+  fresh: { name: 'The best of new albums', about: 'Each recently added album’s most popular tracks.' },
   covers: {
     name: 'Every cover',
     about:
-      "Every track in the library that's a cover of another track. To find them, turn on the SecondHandSongs source in Settings → Services → Music.",
+      'Every track in the library that’s a cover of another track. To find them, turn on the SecondHandSongs source in Settings → Services → Music.',
   },
   library: {
     name: 'Your whole library',
@@ -1523,7 +1530,7 @@ function Chosen({ draft, libraryId, set }: { draft: Draft; libraryId: number; se
       {draft.tracks.length > 0 && (
         <div>
           <h3 className="mb-1.5 text-sm font-medium">
-            Songs <span className="text-muted">({draft.tracks.length}, always included)</span>
+            Tracks <span className="text-muted">({draft.tracks.length}, always included)</span>
           </h3>
           <ul className="flex flex-wrap gap-1.5">
             {draft.tracks.map((t) => (
@@ -1733,9 +1740,32 @@ function RuleRow({ label, help, children }: { label: string; help?: string; chil
   )
 }
 
+/** The music folders a playlist leaves out, and a list to pick another from. */
+function FolderRule({ libraryId, value, onChange }: { libraryId: number; value: number[]; onChange: (v: number[]) => void }) {
+  const folders = useMusicFolders(libraryId).data ?? []
+  return (
+    <>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.map((id) => {
+            const name = folders.find((f) => f.id === id)?.name ?? 'A folder that’s gone'
+            return (
+              <Removable key={id} label={`Stop leaving out ${name}`} onRemove={() => onChange(value.filter((x) => x !== id))}>
+                {name}
+              </Removable>
+            )
+          })}
+        </ul>
+      )}
+      <FolderPick libraryId={libraryId} chosen={value} onPick={(f) => onChange([...value, f.id])} />
+    </>
+  )
+}
+
 function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<Draft>) => void; libraryId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
   const instruments = useHasInstruments(libraryId, draft.instrument)
+  const folders = useHasFolders(libraryId) || draft.notFolders.length > 0
   return (
     <div className="space-y-4 text-sm">
       <TagRule libraryId={libraryId} tags={draft.tags} onChange={(tags) => set({ tags })} />
@@ -1757,7 +1787,7 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
           onChange={(topPercent) => set({ topPercent })}
           options={TOP_PERCENT.map((p) => ({
             value: p,
-            label: p === 0 ? 'All tracks' : `Each artist's top ${p}%`,
+            label: p === 0 ? 'All tracks' : `Each artist’s top ${p}%`,
           }))}
         />
       </RuleRow>
@@ -1767,6 +1797,14 @@ function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<D
       <RuleRow label="Lyrics" help="In the tracks’ files (or next to them).">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
       </RuleRow>
+      {folders && (
+        <RuleRow
+          label="Leave out folders"
+          help="Leaves out the tracks whose files are all in these music folders. A track that’s in another folder too stays in."
+        >
+          <FolderRule libraryId={libraryId} value={draft.notFolders} onChange={(notFolders) => set({ notFolders })} />
+        </RuleRow>
+      )}
       {instruments && (
         <RuleRow
           label="Instrument (beta)"

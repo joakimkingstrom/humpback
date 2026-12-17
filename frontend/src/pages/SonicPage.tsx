@@ -21,8 +21,9 @@ import {
   useChooseAnalyser,
   useChooseSonicModel,
   useSonicModels,
+  useNameDialEnds,
+  useShowOnTuner,
   useSonicStatus,
-  useSoundCurves,
   useStartOver,
   type HearRound,
   type HeavierRound,
@@ -35,11 +36,13 @@ import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
 import { Along } from '../components/Along'
 import { useConfirm } from '../components/Confirm'
+import { Dialog } from '../components/Dialog'
+import { DIALS as DJ_DIALS, ownDialInfo, PRESETS as PRESET_DIALS } from '../dials'
 import { fieldClass, iconButton } from '../components/looks'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Segmented } from '../components/Segmented'
-import { Switch } from '../components/Switch'
+import { Switch, SwitchRow } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
@@ -59,7 +62,7 @@ const LEVELS: [Level, string][] = [
 ]
 const LEVEL_TIPS: Record<Level, string> = {
   quick:
-    'Enables smooth fades by analysing the start and end of each track, and gets a first idea of what it sounds like from its loudest 30 seconds.\n\nTakes about a quarter of the time of the thorough option: two to three hours for a library of 20,000 tracks.',
+    'Analyses each track’s start and end for smooth fades, and gets a first idea of what it sounds like from its loudest 30 seconds.\n\nTakes about a quarter of the time of the thorough option: two to three hours for a library of 20,000 tracks.',
   good: 'Analyses each track in ten-second intervals, like the thorough option, but with a different model.\n\nAbout 20% quicker than thorough: eight to ten hours for a library of 20,000 tracks.',
   thorough:
     'Analyses each track in ten-second intervals. Needed for the improved sound curve, and takes a few seconds per track.\n\nAbout twelve hours for a library of 20,000 tracks, depending on the CPU.',
@@ -157,7 +160,7 @@ export function Analyser() {
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">
-              <Help text="Do a quick pass first to get radios, DJs, and smooth fades up and running. Once it's done, Humpback can do a deeper second pass to improve the radios and DJs, and to let you turn on the improved sound curve.">
+              <Help text="Do a quick pass first to get radios, DJs, and smooth fades up and running. Once it’s done, Humpback can do a deeper second pass to improve the radios and DJs, and to let you turn on the improved sound curve.">
                 Quick first
               </Help>
             </span>
@@ -268,6 +271,9 @@ const DIALS: Record<'heavy' | 'energy', DialWords> = {
   },
 }
 /** The ready-made dials' rounds, in words (the rest of what they are comes from the server). */
+/** The ready-made dials' names, as the DJ button shows them. */
+const PRESET_NAMES: Record<string, string> = { bright: 'Brightness', electronic: 'Electronic', happy: 'Mood' }
+
 const PRESET_WORDS: Record<string, DialWords> = {
   bright: {
     question: 'Which is brighter?',
@@ -331,11 +337,12 @@ function Listen({ libraryId, track, label }: { libraryId: number; track: SonicTr
   )
 }
 
-/** A bar to move about in a round's track: it plays on from wherever it's let go of. */
+/** A bar to move about in a round's track: it plays on from wherever it's let go of. Always the
+ * loudness curve, never the sound curve: that's drawn from the analysis the rounds test, and
+ * it would give the answer away. */
 function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrack; label: string }) {
   const at = useAudioPosition(`track:${libraryId}:${track.item_key}`)
   const levels = useLevels(libraryId, track.item_key)
-  const sound = useSoundCurves(libraryId, track.item_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
@@ -343,7 +350,6 @@ function Seek({ libraryId, track, label }: { libraryId: number; track: SonicTrac
       seconds={at ?? middle(track) / 1000}
       length={track.duration_ms / 1000}
       levels={levels.data}
-      sound={sound}
       onSeek={(seconds) => (at === null ? playFrom(libraryId, track, seconds * 1000) : seekAudio(seconds))}
     />
   )
@@ -375,8 +381,8 @@ function StartOver({
             title: 'Start over?',
             body:
               question === undefined
-                ? 'All your “which sounds more like it?” answers are deleted, for every set of numbers.'
-                : `All your “${question.toLowerCase()}” answers are deleted, along with the dial.`,
+                ? 'All your “which sounds more like it?” answers are removed, for every set of numbers.'
+                : `All your “${question.toLowerCase()}” answers are removed, along with the dial.`,
             yes: 'Throw them away',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
@@ -442,9 +448,18 @@ export function SonicPart({ part }: { part: SonicPartName }) {
     return (
       <div className="space-y-4">
         {(['heavy', 'energy'] as const).map((d) => (
-          <Heavier key={d} libraryId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
+          <Heavier
+            key={d}
+            libraryId={active.id}
+            dial={d}
+            words={DIALS[d]}
+            title={DIALS[d].question}
+            collapsible={`sonic-train-${d}`}
+            extra={<DialChoices libraryId={active.id} dial={d} name={d === 'heavy' ? 'Heaviness' : 'Energy'} />}
+          />
         ))}
         <Presets libraryId={active.id} />
+        <Untrained libraryId={active.id} />
       </div>
     )
   if (part === 'dials')
@@ -511,7 +526,8 @@ function Heavier({
   dial: SonicDial
   words: DialWords
   title: string
-  /** More for the card's corner (taking one of the server's own dials away). */
+  /** More for the card's corner, there open or closed (whether it's on the DJ button, taking
+   * one of the server's own dials away). */
   extra?: ReactNode
   /** Closed until opened (Dial presets' cards), remembered under this name. */
   collapsible?: string
@@ -563,10 +579,11 @@ function Heavier({
           </span>
         ) : undefined
       }
+      summary={extra}
     >
       <p className="mb-3 text-sm text-muted">
         {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
-        answers it wasn’t taught with. A few hundred answers should be enough.
+        answers it wasn’t taught with. A few dozen answers is often enough.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -752,10 +769,178 @@ function Presets({ libraryId }: { libraryId: number }) {
               words={words}
               title={words.question}
               collapsible={`sonic-train-${d.slug}`}
+              extra={<DialChoices libraryId={libraryId} dial={d.slug} name={PRESET_NAMES[d.slug] ?? `${d.low} to ${d.high}`} />}
             />
           )
         })}
     </>
+  )
+}
+
+/** The words at a dial's two ends, wherever it's turned (for everyone here): the dial's own
+ * until the owner gives it others. */
+function DialEnds({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  const status = useSonicStatus(libraryId).data
+  const save = useNameDialEnds(libraryId)
+  const [open, setOpen] = useState(false)
+  const [low, setLow] = useState('')
+  const [high, setHigh] = useState('')
+  const fixed = DJ_DIALS.find((d) => d.name === dial)
+  const own = status?.own_dials?.find((d) => d.slug === dial)
+  const preset = PRESET_DIALS[dial]
+  const positions = fixed?.positions ?? (own ? ownDialInfo(own).positions : preset?.positions)
+  if (!positions) return null
+  const ends = [positions[0], positions[positions.length - 1]]
+  const words = status?.dial_words?.[dial]
+  const show = () => {
+    setLow(words?.low ?? '')
+    setHigh(words?.high ?? '')
+    save.reset()
+    setOpen(true)
+  }
+  const fields = [
+    { id: 'low', label: 'Turned all the way down', own: ends[0], value: low, set: setLow },
+    { id: 'high', label: 'Turned all the way up', own: ends[1], value: high, set: setHigh },
+  ]
+  return (
+    <>
+      <Tooltip content="The words at its two ends">
+        <button type="button" aria-label={`${name}: the words at its ends`} onClick={show} className={iconButton}>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
+      </Tooltip>
+      {open && (
+        <Dialog
+          title={`${name}: the words at its ends`}
+          subtitle="Everyone here sees them on the dial. Leave one empty for the dial’s own."
+          onClose={() => setOpen(false)}
+          panelClassName="w-full max-w-md"
+        >
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save.mutate({ dial, low, high }, { onSuccess: () => setOpen(false) })
+            }}
+          >
+            {fields.map((f) => (
+              <label key={f.id} className="block text-sm">
+                <span className="mb-1 block">{f.label}</span>
+                <input
+                  value={f.value}
+                  maxLength={40}
+                  placeholder={f.own}
+                  onChange={(e) => f.set(e.target.value)}
+                  className={`w-full ${fieldClass}`}
+                />
+              </label>
+            ))}
+            {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" busy={save.isPending}>
+                Save
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+/** Whether a dial shows on the DJ button, with a playing station's other dials (for
+ * everyone here). Left off, it still shows there while turned. */
+function OnTuner({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  const hidden = useSonicStatus(libraryId).data?.tuner_hidden ?? []
+  const show = useShowOnTuner(libraryId)
+  const on = !hidden.includes(dial)
+  return (
+    <Tooltip
+      content={
+        show.isError
+          ? errorMessage(show.error)
+          : on
+            ? 'On the DJ button while a station plays. Click to leave it off.'
+            : 'Not on the DJ button. Click to show it there.'
+      }
+    >
+      <span className="flex items-center gap-1.5 text-muted">
+        <TunerIcon />
+        <Switch on={on} disabled={show.isPending} label={`${name} on the DJ button`} onChange={(shown) => show.mutate({ dial, shown })} />
+      </span>
+    </Tooltip>
+  )
+}
+
+/** What the owner sets for a dial, for everyone: its ends' words, and whether it's on the DJ
+ * button. */
+function DialChoices({ libraryId, dial, name }: { libraryId: number; dial: string; name: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <DialEnds libraryId={libraryId} dial={dial} name={name} />
+      <OnTuner libraryId={libraryId} dial={dial} name={name} />
+    </span>
+  )
+}
+
+/** The DJ button's dial, small. */
+function TunerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v3" />
+    </svg>
+  )
+}
+
+/** The two dials with nothing to teach (they go by scrobbles and ratings): only whether
+ * they're on the DJ button. */
+function Untrained({ libraryId }: { libraryId: number }) {
+  const hidden = useSonicStatus(libraryId).data?.tuner_hidden ?? []
+  const show = useShowOnTuner(libraryId)
+  return (
+    <Card
+      title="Popularity and Your rating"
+      help="These two go by scrobbles and ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a station plays, unless the station has it turned."
+    >
+      <div className="space-y-3">
+        {(
+          [
+            ['popularity', 'Popularity'],
+            ['rating', 'Your rating'],
+          ] as const
+        ).map(([dial, name]) => (
+          <div key={dial} className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SwitchRow
+                label={`${name} on the DJ button`}
+                on={!hidden.includes(dial)}
+                disabled={show.isPending}
+                onChange={(shown) => show.mutate({ dial, shown })}
+              />
+            </div>
+            <DialEnds libraryId={libraryId} dial={dial} name={name} />
+          </div>
+        ))}
+        {show.isError && <Notice tone="error">{errorMessage(show.error)}</Notice>}
+      </div>
+    </Card>
   )
 }
 
@@ -798,7 +983,7 @@ function OwnDials({ libraryId }: { libraryId: number }) {
       >
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (
-          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to create another.</p>
+          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Remove one to create another.</p>
         ) : (
           <form
             className="space-y-3"
@@ -862,36 +1047,39 @@ function OwnDials({ libraryId }: { libraryId: number }) {
           words={ownWords(dial)}
           title={`${dial.low} to ${dial.high}`}
           extra={
-            <Tooltip content="Delete this dial">
-              <button
-                type="button"
-                aria-label={`Delete the ${dial.low} to ${dial.high} dial`}
-                disabled={drop.isPending}
-                className={iconButton}
-                onClick={() =>
-                  ask({
-                    title: 'Delete this dial?',
-                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is deleted, with every answer given for it and every track’s place on it.`,
-                    yes: 'Delete',
-                    danger: true,
-                    then: () => drop.mutate(dial.slug),
-                  })
-                }
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
+            <>
+              <DialChoices libraryId={libraryId} dial={dial.slug} name={`${dial.low} to ${dial.high}`} />
+              <Tooltip content="Remove this dial">
+                <button
+                  type="button"
+                  aria-label={`Remove the ${dial.low} to ${dial.high} dial`}
+                  disabled={drop.isPending}
+                  className={iconButton}
+                  onClick={() =>
+                    ask({
+                      title: 'Remove this dial?',
+                      body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial is removed, with every answer given for it and every track’s place on it.`,
+                      yes: 'Remove',
+                      danger: true,
+                      then: () => drop.mutate(dial.slug),
+                    })
+                  }
                 >
-                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                </svg>
-              </button>
-            </Tooltip>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </>
           }
         />
       ))}
@@ -1092,7 +1280,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
             onClick={() =>
               ask({
                 title: 'Start over?',
-                body: `All your answers about ${instrument} are deleted.`,
+                body: `All your answers about ${instrument} are removed.`,
                 yes: 'Throw them away',
                 danger: true,
                 then: () =>

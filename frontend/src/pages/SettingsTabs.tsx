@@ -7,12 +7,13 @@ import { Switch } from '../components/Switch'
 import { EqualiserCard } from '../components/EqualiserCard'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { FontsCard } from '../components/FontsCard'
-import { Card, Columns, Help } from '../components/ui'
+import { Button, Card, Columns, FoldChevron, Help, Unfold } from '../components/ui'
 import { cardGrid } from '../components/looks'
 import { Stepper } from '../components/controls'
 import { useStyle, useTheme } from '../theme'
 import { IgnoreArticlesCard, LyricsIconsCard, TrackPreviewsCard } from './ProfilePage'
 import { AccentCard } from './SettingsPage'
+import { WhoseSwitchCard } from '../components/WhoseMusic'
 
 /** Play → Player's parts that share the taps' page: tapping and holding, the sound, and autoplay. */
 export type PlayingPart = 'taps' | 'autoplay' | 'sound'
@@ -42,7 +43,7 @@ const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
 export function Playing({ part }: { part: PlayingPart }) {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
-    ['one', '1-tap', "A cover's play button plays it, and its … button opens the quick menu (play next, radio, go to artist…)."],
+    ['one', '1-tap', 'A cover’s play button plays it, and its … button opens the quick menu (play next, radio, go to artist…).'],
     ['two', '2-tap', 'Clicking a cover or track opens the quick menu, and a second tap chooses. No play or … buttons.'],
   ]
   if (part === 'sound')
@@ -222,7 +223,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
   return (
     <Card
-      help="How tracks are streamed to you. Files above the chosen quality are converted by Humpback (to AAC, or hi-res to CD quality), and so are formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, which takes a second or two, and cached for a while. Otherwise the file is sent as it is."
+      help="How tracks are streamed to you. Humpback converts files above this quality (to AAC, or hi-res to CD quality), and formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, in a second or two, and kept for a while. Other files are sent as they are."
       title="Quality"
     >
       <div className="space-y-4 text-sm">
@@ -376,6 +377,7 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 
 export function Fades() {
   const [settings, put] = usePut()
+  const [advanced, setAdvanced] = useState(false)
   const ways: ['skip' | 'fade', string][] = [
     ['skip', 'Skips at once'],
     ['fade', 'Fades'],
@@ -390,23 +392,60 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="Each track fades into the next, overlapping its quiet ending with the next track's quiet intro (based on the loudness analysis), so the music hardly dips and nothing loud is cut off. Without the analysis it's a plain crossfade. Consecutive tracks from an album stay gapless.">
+                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>
                 </span>
               </label>
-              <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                <span className="font-medium">At most</span>
-                <FadeLength
-                  value={settings.fade_seconds}
-                  min={5}
-                  max={30}
-                  label="The longest a fade is"
-                  disabled={!settings.fades}
-                  onSave={(fade_seconds) => put({ fade_seconds })}
-                />
-              </div>
+              <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
+                <FoldChevron open={advanced} />
+                Advanced
+              </Button>
+              {advanced && (
+                <Unfold className="space-y-4">
+                  <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="font-medium">At most</span>
+                    <FadeLength
+                      value={settings.fade_seconds}
+                      min={5}
+                      max={30}
+                      label="The longest two tracks overlap"
+                      disabled={!settings.fades}
+                      onSave={(fade_seconds) => put({ fade_seconds })}
+                    />
+                  </div>
+                  {(
+                    [
+                      [
+                        'fade_end_db',
+                        'Quiet ending below',
+                        'How much quieter than the rest of a track its ending must be before the next track starts. Lower: the next track starts later.',
+                      ],
+                      [
+                        'fade_start_db',
+                        'Quiet intro below',
+                        'How much quieter than the rest of a track its intro must be to play under the end of the track before. Lower: less of it overlaps, so voices are less likely to clash.',
+                      ],
+                    ] as const
+                  ).map(([key, name, about]) => (
+                    <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                      <span className="font-medium">
+                        <Help text={about}>{name}</Help>
+                      </span>
+                      <FadeLength
+                        value={settings[key]}
+                        min={-30}
+                        max={-3}
+                        label={name}
+                        disabled={!settings.fades}
+                        unit={(db) => `${db.toString().replace('-', '\u2212')} dB`}
+                        onSave={(db) => put({ [key]: db })}
+                      />
+                    </div>
+                  ))}
+                </Unfold>
+              )}
             </div>
           </Card>
           <Card title="When you skip">
@@ -460,7 +499,7 @@ export function Radios() {
       <Columns
         left={null}
         right={
-          <Card title="The bridge DJ">
+          <Card title="The Roadie">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
                 <span className="block font-medium">
@@ -496,7 +535,7 @@ export function Radios() {
       />
       <div className={cardGrid}>
         <Card
-          help="Adds one more track next, similar to what's playing (also available from its own menu in the bar). It's an extra, so the station or DJ carries on as before and doesn't continue from it."
+          help="Adds one more track next, similar to what’s playing (also available from its own menu in the bar). It’s an extra, so the station or DJ carries on as before and doesn’t continue from it."
           title="MOAR!"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -538,7 +577,7 @@ export function PlayLayout() {
               <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
               <span>
                 <span className="font-medium">
-                  <Help text="Next to the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists, and radios), your radios, and your playlists.">
+                  <Help text="Next to the page: your saved sessions, what you’ve pinned (from the menus of artists, albums, playlists, and radios), your radios, and your playlists.">
                     Sidebar
                   </Help>
                 </span>
@@ -576,12 +615,12 @@ export function PlayLayout() {
                 />,
               )}
               {row(
-                'Only the header, when it has a logo',
-                'Hides the round artist picture on their page when the header has both a picture and a logo.',
+                'Only the header, when it has a picture',
+                'Hides the round artist picture on their page when the header has a picture. Their logo is on it, or their name when there’s no logo.',
                 <Switch
                   on={settings.hide_artist_picture ?? false}
                   onChange={(hide_artist_picture) => put({ hide_artist_picture })}
-                  label="Only the header, when it has a logo"
+                  label="Only the header, when it has a picture"
                 />,
               )}
             </div>
@@ -590,7 +629,7 @@ export function PlayLayout() {
             <div className="space-y-4">
               {row(
                 'The cover',
-                "Which side of the screen it's on.",
+                'Which side of the screen it’s on.',
                 <Segmented
                   label="The cover in now playing"
                   value={settings.cover_side}
@@ -616,7 +655,7 @@ export function PlayLayout() {
               )}
               {row(
                 'Sound curve (beta)',
-                'The progress curve also shows what the track sounds like: thin bars for soft, wide for heavy, and blue for calm through amber to red for energetic. Only for tracks Humpback has analysed, once the dials have been taught. Other tracks use the standard loudness curve.',
+                'The progress curve also shows what the track sounds like: thin bars for soft, wide for heavy, and blue for calm through amber to red for energetic. Only for tracks Humpback has analysed. Other tracks use the standard loudness curve.',
                 <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
               )}
             </div>
@@ -630,7 +669,7 @@ export function PlayLayout() {
               'Size',
               'When you minimise the bar (the button at its right end).',
               <Segmented
-                label="The mini player's size"
+                label="The mini player’s size"
                 value={settings.mini_size}
                 options={[
                   ['s', 'Small'],
@@ -641,6 +680,7 @@ export function PlayLayout() {
               />,
             )}
           </Card>
+          <WhoseSwitchCard />
           <LyricsIconsCard />
           <TrackPreviewsCard />
           <IgnoreArticlesCard />
@@ -658,13 +698,16 @@ function FadeLength({
   label,
   disabled,
   onSave,
+  unit = (n) => `${n} second${n === 1 ? '' : 's'}`,
 }: {
   value: number
   min: number
   max: number
   label: string
   disabled: boolean
-  onSave: (seconds: number) => void
+  onSave: (value: number) => void
+  /** How the value reads beside it (seconds unless said). */
+  unit?: (value: number) => string
 }) {
   const [moving, setMoving] = useState<number | null>(null)
   const shown = moving ?? value
@@ -686,12 +729,10 @@ function FadeLength({
         onPointerUp={done}
         onKeyUp={done}
         onBlur={done}
-        className="w-48"
+        className="w-40"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
-      <span className="tabular-nums text-muted">
-        {shown} second{shown === 1 ? '' : 's'}
-      </span>
+      <span className="tabular-nums text-muted">{unit(shown)}</span>
     </>
   )
 }

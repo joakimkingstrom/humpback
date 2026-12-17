@@ -27,6 +27,23 @@ class FileTypeCount(BaseModel):
     sized: int = Field(description="Tracks whose file size is known.")
 
 
+class LyricsStatsOut(BaseModel):
+    """How many of the library's tracks have which kind of lyrics in their files: the best any
+    of a track's files has, as the lyrics icons show."""
+
+    word: int = Field(description="Synced word by word.")
+    synced: int = Field(description="Synced line by line.")
+    plain: int
+    instrumental: int
+    none: int
+    unknown: int = Field(
+        description="Not known: their files not read for lyrics yet, or none here (a friend's)."
+    )
+    found: int = Field(
+        description="Of those with none in their files: found on LRCLIB, not written to them yet."
+    )
+
+
 class LibraryStatsOut(BaseModel):
     artists: int
     albums: int

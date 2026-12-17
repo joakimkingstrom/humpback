@@ -46,8 +46,8 @@ const show = () =>
 
 it('lists who you listen to that the library lacks, each with its menu', async () => {
   show()
-  expect(await screen.findByText('512 listens')).toBeTruthy()
-  expect(screen.getByText('1 listen')).toBeTruthy()
+  expect(await screen.findByText('512 scrobbles')).toBeTruthy()
+  expect(screen.getByText('1 scrobble')).toBeTruthy()
   const open = renderHook(() => useOpenMenu())
   fireEvent.click(screen.getByRole('button', { name: 'Massive Attack' }))
   expect(open.result.current?.target).toMatchObject({ kind: 'outside', title: 'Massive Attack' })

@@ -5,6 +5,7 @@ import { useMe, useSetPreferences } from '../api/hooks'
 import {
   useConnectListenBrainz,
   useDeleteListens,
+  useDeletingScrobbles,
   useDisconnectListenBrainz,
   useListenBrainz,
   useListenBrainzImport,
@@ -38,15 +39,15 @@ const NOUN: Partial<Record<string, string>> = {
   lastfm: 'scrobbles',
   librefm: 'scrobbles',
   maloja: 'scrobbles',
-  spotify: 'plays',
-  applemusic: 'plays',
+  spotify: 'scrobbles',
+  applemusic: 'scrobbles',
 }
 
 export function PlexPlaysCard() {
   const capture = usePlexCapture()
   return (
     <Card
-      help="Humpback imports a Plex server's play history each time the server is synced, including plays from before you connected. A Last.fm scrobble of the same play only counts once."
+      help="Humpback imports a Plex server’s play history each time the server is synced, including scrobbles from before you connected. The same play scrobbled to Last.fm too only counts once."
       title="Import from Plex"
     >
       {capture.isPending ? (
@@ -67,7 +68,7 @@ export function PlexPlaysCard() {
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium">{s.server_name}</span>
                 <span className="text-muted tabular-nums">
-                  {formatCount(s.listens)} {s.listens === 1 ? 'play' : 'plays'}
+                  {formatCount(s.listens)} {s.listens === 1 ? 'scrobble' : 'scrobbles'}
                 </span>
               </div>
               <p className="text-xs text-muted">{describeCapture(s)}</p>
@@ -82,18 +83,18 @@ export function PlexPlaysCard() {
 
 function describeCapture(s: Schemas['PlexCaptureOut']): string {
   if (!s.checked_at) return 'Waiting for the first library sync to finish.'
-  if (!s.backfilled) return 'Reading past plays…'
+  if (!s.backfilled) return 'Reading past scrobbles…'
   return `Checked ${formatRelative(s.checked_at)}.`
 }
 
 function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = NOUN[job.source] ?? 'listens'
+  const noun = NOUN[job.source] ?? 'scrobbles'
   const { done = 0, total = 0 } = job.progress as { done?: number; total?: number }
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : null
   return (
     <div className="space-y-2" aria-live="polite">
       <div className="flex justify-between gap-3 text-sm">
-        <span>{job.status === 'queued' ? 'Waiting for the background worker…' : `Importing ${job.username}'s ${noun}…`}</span>
+        <span>{job.status === 'queued' ? 'Waiting for the background worker…' : `Importing ${job.username}’s ${noun}…`}</span>
         {total > 0 && (
           <span className="text-muted tabular-nums">
             {formatCount(done)} / {formatCount(total)}
@@ -124,7 +125,7 @@ function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
 }
 
 function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
-  const noun = NOUN[job.source] ?? 'listens'
+  const noun = NOUN[job.source] ?? 'scrobbles'
   const resume = useResumeImport()
   const added = Number(job.stats.added ?? 0)
   const read = Number((job.progress as { done?: number }).done ?? 0)
@@ -134,7 +135,7 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
     return (
       <div className="space-y-3">
         <Notice tone={job.stop_requested ? 'info' : 'error'}>
-          The import of {job.username}'s {noun} {cancelled ? 'was cancelled' : 'stopped'} {when}: {job.error ?? 'unknown error'}
+          The import of {job.username}’s {noun} {cancelled ? 'was cancelled' : 'stopped'} {when}: {job.error ?? 'unknown error'}
         </Notice>
         {!cancelled && (
           <p className="text-sm text-muted">
@@ -150,7 +151,7 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
   }
   return (
     <p className="text-sm text-muted">
-      Imported {when} from {job.username}: {formatCount(added)} new {added === 1 ? 'listen' : 'listens'}
+      Imported {when} from {job.username}: {formatCount(added)} new {added === 1 ? 'scrobble' : 'scrobbles'}
       {read > added && ` (${formatCount(read - added)} were already here)`}.{' '}
       <Link to="/history" className="text-accent underline">
         View history
@@ -188,19 +189,19 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <Card
-      help="Copies your scrobbles into your listening history here. Nothing is changed on Last.fm. Running it again only fetches scrobbles added since the last import."
+      help="Copies your scrobbles into your listening history here. Nothing is changed on Last.fm. Running it again only imports scrobbles added since the last import."
       title="Import from Last.fm"
     >
       <div className="space-y-4">
         {BEFORE_LASTFM_PRO && (
           <Notice tone="warn">
-            From 1 December 2026, Last.fm only lets apps read scrobbles if the app's API key belongs to a Last.fm Pro subscriber. Import
+            From 1 December 2026, Last.fm only lets apps read scrobbles if the app’s API key belongs to a Last.fm Pro subscriber. Import
             before then to be safe.
           </Notice>
         )}
         {!available ? (
           <Notice>
-            Last.fm import isn't set up on this server yet.{' '}
+            Last.fm import isn’t set up on this server yet.{' '}
             {isAdmin ? (
               <>
                 Add a Last.fm API key in{' '}
@@ -235,7 +236,7 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
                 {repeat ? 'Import new scrobbles' : 'Import'}
               </Button>
             </form>
-            <p className="text-xs text-muted">Your profile's recent listening must be public (Last.fm → Settings → Privacy).</p>
+            <p className="text-xs text-muted">Your profile’s recent listening must be public (Last.fm → Settings → Privacy).</p>
           </>
         )}
         {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
@@ -273,7 +274,7 @@ export function ListenBrainzImportCard() {
 
   return (
     <Card
-      help="Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to ListenBrainz with its own importer. Listens you also have from Last.fm or from playing your library count once."
+      help="Copies a ListenBrainz user’s public scrobbles into your history. Useful after 1 December if you’ve moved your Last.fm history to ListenBrainz with its own importer. Scrobbles you also have from Last.fm or from playing your library count once."
       title="Import from ListenBrainz"
     >
       <div className="space-y-4">
@@ -296,7 +297,7 @@ export function ListenBrainzImportCard() {
                 />
               </label>
               <Button type="submit" variant="primary" disabled={!valid} busy={start.isPending}>
-                {repeat ? 'Import new listens' : 'Import'}
+                {repeat ? 'Import new scrobbles' : 'Import'}
               </Button>
             </form>
           </>
@@ -317,7 +318,7 @@ export function LibreFmImportCard() {
   const repeat = last?.status === 'succeeded' && last.username.toLowerCase() === name.trim().toLowerCase()
   return (
     <Card
-      help="Copies your Libre.fm scrobbles into your listening history here. Nothing is changed on Libre.fm, and no API key is needed. Running it again only fetches scrobbles added since the last import."
+      help="Copies your Libre.fm scrobbles into your listening history here. Nothing is changed on Libre.fm, and no API key is needed. Running it again only imports scrobbles added since the last import."
       title="Import from Libre.fm"
     >
       <ImportBody status={status} error={start.error}>
@@ -358,7 +359,7 @@ export function MalojaImportCard() {
   const valid = where.trim().length >= 3
   return (
     <Card
-      help="Copies the scrobbles on your Maloja server into your listening history here. Nothing is changed on the server. Running it again only fetches scrobbles added since the last import from it."
+      help="Copies the scrobbles on your Maloja server into your listening history here. Nothing is changed on the server. Running it again only imports scrobbles added since the last import from it."
       title="Import from Maloja"
     >
       <ImportBody status={status} error={start.error}>
@@ -411,13 +412,13 @@ const FILES: Record<FileImport, { title: string; how: string; help: string; acce
   spotify: {
     title: 'Import from Spotify',
     how: 'Ask Spotify for your “Extended streaming history” (spotify.com → Account → Account privacy → Download your data). When it comes, upload the zip as it is.',
-    help: 'Spotify takes a few days, up to 30, to send it. The year of “Account data” works too, without albums. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once.',
+    help: 'Spotify takes a few days, up to 30, to send it. The year of “Account data” works too, without albums. Scrobbles shorter than 30 seconds are left out; scrobbles you also have from elsewhere count once.',
     accept: '.zip,.json,application/zip,application/json',
   },
   applemusic: {
     title: 'Import from Apple Music',
     how: 'Ask Apple for a copy of your data at privacy.apple.com, with “Apple Media Services information” ticked. When it comes, upload the zip as it is, or “Apple Music Play Activity.csv” from it.',
-    help: 'Apple takes up to a week to send it. Plays shorter than 30 seconds are left out; plays you also have from elsewhere count once. Plays with no artist in the file can’t be matched, so they’re left out too.',
+    help: 'Apple takes up to a week to send it. Scrobbles shorter than 30 seconds are left out; scrobbles you also have from elsewhere count once. Scrobbles with no artist in the file can’t be matched, so they’re left out too.',
     accept: '.zip,.csv,application/zip,text/csv',
   },
 }
@@ -442,7 +443,7 @@ export function FileImportCard({ source }: { source: FileImport }) {
         {last && !send.isPending && <LastImport job={last} />}
         {noArtist > 0 && (
           <Notice tone="warn">
-            {formatCount(noArtist)} {noArtist === 1 ? 'play has' : 'plays have'} no artist in the file, so{' '}
+            {formatCount(noArtist)} {noArtist === 1 ? 'scrobble has' : 'scrobbles have'} no artist in the file, so{' '}
             {noArtist === 1 ? 'it was' : 'they were'} left out.
           </Notice>
         )}
@@ -509,12 +510,12 @@ export function ListenBrainzCard() {
     <Card title="ListenBrainz">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Sends your new plays to{' '}
+          Sends your new scrobbles to{' '}
           <a href="https://listenbrainz.org" target="_blank" rel="noreferrer" className="text-accent underline">
             ListenBrainz
           </a>{' '}
-          a few minutes after they finish. If another app already scrobbles your plays to ListenBrainz, leave this off to avoid duplicates.
-          Older plays and imported Last.fm scrobbles can be sent once connected.
+          a few minutes after they finish. If another app already sends your scrobbles to ListenBrainz, leave this off to avoid duplicates.
+          Older scrobbles, imported ones from Last.fm too, can be sent once connected.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -534,7 +535,8 @@ export function ListenBrainzCard() {
         ) : (
           <>
             <p className="text-sm">
-              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)} {s.sent === 1 ? 'play' : 'plays'} sent
+              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)}{' '}
+              {s.sent === 1 ? 'scrobble' : 'scrobbles'} sent
               {s.last_submitted_at && `, the last ${formatRelative(s.last_submitted_at)}`}
               {s.pending > 0 && `; ${formatCount(s.pending)} waiting`}.
             </p>
@@ -564,7 +566,7 @@ function SendHistory() {
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="text-sm font-semibold">
-        <Help text="Sends every play in Humpback (your plays and imported Last.fm scrobbles, each once). Plays already on ListenBrainz, including from its own Last.fm import, are skipped, so it's safe to run again later.">
+        <Help text="Sends every scrobble in Humpback (yours here and those imported from Last.fm, each once). Scrobbles already on ListenBrainz, including from its own Last.fm import, are skipped, so it’s safe to run again later.">
           Your whole history
         </Help>
       </h3>
@@ -626,65 +628,81 @@ function SendProgress({ job }: { job: Schemas['ListenImportOut'] }) {
         jobId={job.id}
         requested={job.stop_requested}
         what="sending"
-        keeps="What's been sent stays on ListenBrainz. Resuming continues where it stopped."
+        keeps="What’s been sent stays on ListenBrainz. Resuming continues where it stopped."
       />
     </div>
   )
 }
 
-function ConfirmDelete({ label, source }: { label: string; source: ListenSource | null }) {
+function ConfirmDelete({
+  label,
+  source,
+  waiting,
+  onStarted,
+}: {
+  label: string
+  source: ListenSource | null
+  waiting: boolean
+  onStarted: (count: number) => void
+}) {
   const remove = useDeleteListens()
   const [confirming, setConfirming] = useState(false)
-  const [result, setResult] = useState<number | null>(null)
   return (
     <div className="space-y-2">
       {confirming ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">This can't be undone.</span>
+          <span className="text-sm">This can’t be undone.</span>
           <Button
             variant="danger"
             busy={remove.isPending}
             onClick={() =>
               remove.mutate(source, {
                 onSuccess: (data) => {
-                  setResult(data.deleted)
+                  onStarted(data.deleting)
                   setConfirming(false)
                 },
               })
             }
           >
-            Yes, delete
+            Yes, remove
           </Button>
           <Button variant="ghost" onClick={() => setConfirming(false)}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button
-          variant="danger"
-          onClick={() => {
-            setResult(null)
-            setConfirming(true)
-          }}
-        >
+        <Button variant="danger" disabled={waiting} onClick={() => setConfirming(true)}>
           {label}
         </Button>
       )}
-      {result !== null && <p className="text-sm text-muted">Deleted {formatCount(result)} listens.</p>}
       {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
     </div>
   )
 }
 
+/** Deleting scrobbles: the worker does it, so a few hundred thousand don't time out. While it
+ * runs, the buttons wait and a line says so; it carries on if you leave the page. */
 export function DeleteHistoryCard() {
+  const deleting = useDeletingScrobbles()
+  const [count, setCount] = useState<number | null>(null)
+  const waiting = deleting.data === true
+  const how = count === null ? 'scrobbles' : `${formatCount(count)} ${count === 1 ? 'scrobble' : 'scrobbles'}`
+  const buttons = (
+    [
+      ['Remove imported Last.fm scrobbles', 'lastfm'],
+      ['Remove imported ListenBrainz scrobbles', 'listenbrainz'],
+      ['Remove all scrobbles', null],
+    ] as const
+  ).map(([label, source]) => <ConfirmDelete key={label} label={label} source={source} waiting={waiting} onStarted={setCount} />)
   return (
-    <Card help="Deleting only removes plays from Humpback. Last.fm and ListenBrainz keep their own copies." title="Delete">
+    <Card help="This only removes scrobbles from Humpback. Last.fm and ListenBrainz keep their own copies." title="Remove">
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-4">
-          <ConfirmDelete label="Delete imported Last.fm plays" source="lastfm" />
-          <ConfirmDelete label="Delete imported ListenBrainz plays" source="listenbrainz" />
-          <ConfirmDelete label="Delete all listening history" source={null} />
-        </div>
+        <div className="flex flex-wrap gap-4">{buttons}</div>
+        {waiting ? (
+          <p className="text-sm text-muted">Removing {how}. It carries on if you leave this page.</p>
+        ) : (
+          count !== null && <p className="text-sm text-muted">Removed {how}.</p>
+        )}
       </div>
     </Card>
   )

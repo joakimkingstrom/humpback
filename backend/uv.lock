@@ -521,35 +521,19 @@ wheels = [
 
 [[package]]
 name = "humpback"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
+default-groups = ["dev", "server"]
 dependencies = [
-    { name = "alembic" },
-    { name = "cryptography" },
-    { name = "defusedxml" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "imageio-ffmpeg" },
-    { name = "maxminddb" },
-    { name = "mutagen" },
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "procrastinate" },
-    { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "pyyaml" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "starlette" },
-    { name = "tzdata" },
-    { name = "uvicorn", extra = ["standard"] },
-    { name = "webauthn" },
-    { name = "websockets" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "imageio-ffmpeg" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -559,35 +543,38 @@ dev = [
     { name = "types-defusedxml" },
     { name = "types-pyyaml" },
 ]
+server = [
+    { name = "alembic" },
+    { name = "cryptography" },
+    { name = "defusedxml" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "maxminddb" },
+    { name = "mutagen" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "procrastinate" },
+    { name = "psycopg", extra = ["binary", "pool"] },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyyaml" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "tzdata" },
+    { name = "uvicorn", extra = ["standard"] },
+    { name = "webauthn" },
+    { name = "websockets" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "alembic", specifier = ">=1.20.1" },
-    { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "fastapi", specifier = ">=0.163.2" },
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "imageio-ffmpeg", specifier = "==0.8.2" },
-    { name = "maxminddb", specifier = ">=3.3.0" },
-    { name = "mutagen", specifier = "==1.48.1" },
-    { name = "numpy", specifier = ">=2.4" },
-    { name = "pillow", specifier = ">=13.0.0" },
-    { name = "procrastinate", specifier = ">=3.11.0,<4" },
-    { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
     { name = "pydantic", specifier = ">=2.14.3" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
     { name = "starlette", specifier = ">=1.10.0" },
-    { name = "tzdata", specifier = ">=2026.6" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
-    { name = "webauthn", specifier = ">=2.2" },
-    { name = "websockets", specifier = ">=17.4" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "imageio-ffmpeg", specifier = "==0.8.2" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
@@ -596,6 +583,26 @@ dev = [
     { name = "ruff", specifier = ">=0.17.5" },
     { name = "types-defusedxml", specifier = ">=0.7.0.20260504" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
+]
+server = [
+    { name = "alembic", specifier = ">=1.20.1" },
+    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
+    { name = "fastapi", specifier = ">=0.163.2" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "maxminddb", specifier = ">=3.3.0" },
+    { name = "mutagen", specifier = "==1.48.1" },
+    { name = "numpy", specifier = ">=2.4" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "procrastinate", specifier = ">=3.11.0,<4" },
+    { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
+    { name = "tzdata", specifier = ">=2026.6" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
+    { name = "webauthn", specifier = ">=2.2" },
+    { name = "websockets", specifier = ">=17.4" },
 ]
 
 [[package]]

@@ -64,7 +64,10 @@ export function EqualiserCard() {
   const off = !works || !eq.on
   const preset = presetOf(eq.gains)
   const flat = preset === 'flat' && eq.preamp === 0
-  const options = [...(preset ? [] : [{ value: 'custom', label: 'Your own' }]), ...PRESETS.map((p) => ({ value: p.id, label: p.name }))]
+  const options = [
+    ...(preset ? [] : [{ value: 'custom', label: 'Your own' }]),
+    ...PRESETS.map((p) => ({ value: p.id, label: p.name, group: p.group })),
+  ]
   return (
     <Card title="Equaliser">
       <div className="space-y-4 text-sm">

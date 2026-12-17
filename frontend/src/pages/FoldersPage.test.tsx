@@ -8,10 +8,12 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean; waiting?: boolean }[]
 let status: string
 let asked: string[]
+let said: Record<string, unknown>[]
 let artistJpg: Record<string, unknown>
 let coverJpg: Record<string, unknown>
 let saving: boolean
 let every: number
+let unscanned: { id: number; folder: string | null; path: string; error: string }[]
 
 const library = () => ({
   folder: folders[0]?.path ?? null,
@@ -41,10 +43,15 @@ beforeEach(() => {
   folders = [{ id: 1, name: 'music', path: '/music', files: 6, tag_editing: false }]
   status = 'succeeded'
   asked = []
+  said = []
   artistJpg = {}
   coverJpg = {}
   saving = false
   every = 168
+  unscanned = [
+    { id: 11, folder: 'music', path: 'broken.flac', error: 'Not a music file Humpback can read.' },
+    { id: 12, folder: 'music', path: 'Odd/also broken.mp3', error: 'The file is empty.' },
+  ]
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -53,13 +60,14 @@ beforeEach(() => {
       if (input.method === 'GET') {
         if (url.pathname === '/api/own-library') return json(library())
         if (url.pathname.endsWith('/artwork/folder')) return json(folder())
+        if (url.pathname.endsWith('/files/errors')) return json({ count: unscanned.length, files: unscanned })
         if (url.pathname.endsWith('/files/summary'))
           return json({
             mapped: true,
             tag_editing: false,
             files: 6,
             matched: 6,
-            errors: 2,
+            errors: unscanned.length,
             active:
               status === 'running'
                 ? {
@@ -77,6 +85,11 @@ beforeEach(() => {
         return json([])
       }
       asked.push(`${input.method} ${url.pathname}`)
+      if (url.pathname.endsWith('/files/errors/ignore')) {
+        const { ids } = (await input.json()) as { ids: number[] | null }
+        unscanned = ids === null ? [] : unscanned.filter((f) => !ids.includes(f.id))
+        return new Response(null, { status: 204 })
+      }
       if (url.pathname.endsWith('/artwork/folder')) {
         saving = ((await input.json()) as { enabled: boolean }).enabled
         return json(folder())
@@ -103,7 +116,9 @@ beforeEach(() => {
           new_music?: boolean
           name?: string
           first?: boolean
+          tag_arrivals?: boolean
         }
+        said.push(given)
         folders = folders.map((f) => (`${f.id}` === last ? { ...f, ...given } : f))
         if (first) folders = [...folders.filter((f) => `${f.id}` === last), ...folders.filter((f) => `${f.id}` !== last)]
       }
@@ -202,6 +217,20 @@ it('allows changing a folder’s files from its settings', async () => {
   expect(asked).toEqual(['PUT /api/own-library/folders/1'])
 })
 
+it('tags a folder’s new arrivals once changing its files is allowed', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
+  const arrivals = () => within(settings).getByRole('switch', { name: /Tag new arrivals/ })
+  expect(arrivals()).toBeDisabled()
+  fireEvent.click(within(settings).getByRole('switch', { name: /Allow changing files/ }))
+  await vi.waitFor(() => expect(arrivals()).toBeEnabled())
+  expect(arrivals()).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(arrivals())
+  await vi.waitFor(() => expect(arrivals()).toHaveAttribute('aria-checked', 'true'))
+  expect(said).toContainEqual({ tag_arrivals: true })
+})
+
 it('scans a folder automatically once that’s on, as often as is chosen', async () => {
   show()
   // (With no folder re-scanned there's nothing to choose.)
@@ -284,9 +313,9 @@ it('saves chosen pictures as artist.jpg', async () => {
   await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
   expect(screen.queryByRole('button', { name: 'Write now' })).toBeNull()
   // How headers nobody here chose are picked.
-  fireEvent.click(screen.getByRole('button', { name: /Pictures not chosen here.*Most popular/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Pictures from other Humpbacks.*Most popular/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Shuffle' }))
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: /Pictures not chosen here.*Shuffle/ })).toBeTruthy())
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /Pictures from other Humpbacks.*Shuffle/ })).toBeTruthy())
   expect(asked).toEqual(['PUT /api/libraries/7/artwork/folder', 'PUT /api/own-library/picture-pick'])
   // Shuffle: how often, and pick again now.
   fireEvent.click(screen.getByRole('button', { name: /How often to shuffle/ }))
@@ -296,6 +325,13 @@ it('saves chosen pictures as artist.jpg', async () => {
   await vi.waitFor(() => expect(pickedAgain).toBe(1))
 })
 
+it('calls the pictures imported from Plex Humpback’s: they’re kept here now', async () => {
+  show('pictures')
+  fireEvent.click(await screen.findByRole('button', { name: /Artists’ pictures.*The music folder’s/ }))
+  expect(await screen.findByRole('option', { name: 'Humpback’s' })).toBeTruthy()
+  expect(screen.queryByRole('option', { name: 'Plex’s' })).toBeNull()
+})
+
 it('writes the current pictures to disk', async () => {
   show('disk')
   fireEvent.click(await screen.findByRole('button', { name: 'Write now' }))
@@ -303,4 +339,34 @@ it('writes the current pictures to disk', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Write covers now' }))
   expect(await screen.findByText(/2 written, 0 already there, 5 skipped/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/artist-pictures', 'POST /api/own-library/album-covers'])
+})
+
+it('shows the files that couldn’t be scanned, and why, and ignores them', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: '2 files couldn’t be scanned.' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Files that couldn’t be scanned' })
+  expect(await within(dialog).findByText('Odd/also broken.mp3')).toBeTruthy()
+  expect(within(dialog).getByText('music · The file is empty.')).toBeTruthy()
+
+  // One: it goes from the list and the count.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ignore broken.flac' }))
+  await vi.waitFor(() => expect(within(dialog).queryByText('broken.flac')).toBeNull())
+  expect(await screen.findByRole('button', { name: '1 file couldn’t be scanned.' })).toBeTruthy()
+  expect(asked).toContain('POST /api/libraries/7/files/errors/ignore')
+  // (Ignore all is for more than one.)
+  expect(within(dialog).queryByRole('button', { name: 'Ignore all' })).toBeNull()
+
+  // The last: the dialog closes, and the warning goes.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ignore Odd/also broken.mp3' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await vi.waitFor(() => expect(screen.queryByText(/couldn’t be scanned/)).toBeNull())
+})
+
+it('ignores every file at once', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: '2 files couldn’t be scanned.' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Files that couldn’t be scanned' })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Ignore all' }))
+  await vi.waitFor(() => expect(unscanned).toEqual([]))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })

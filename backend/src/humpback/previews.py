@@ -14,6 +14,7 @@ import datetime as dt
 import logging
 import os
 import re
+import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -64,10 +65,14 @@ class Clip:
 
 
 def ffmpeg_exe(settings: Settings) -> str:
+    """`FFMPEG_PATH` (the images' own ffmpeg), else the one imageio-ffmpeg brings (a
+    development dependency), else whichever is installed."""
     if settings.ffmpeg_path:
         return settings.ffmpeg_path
-    import imageio_ffmpeg
-
+    try:
+        import imageio_ffmpeg
+    except ImportError:
+        return shutil.which("ffmpeg") or "ffmpeg"
     return str(imageio_ffmpeg.get_ffmpeg_exe())
 
 

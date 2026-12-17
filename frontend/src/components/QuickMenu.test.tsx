@@ -52,12 +52,12 @@ it('adds a song to one of your playlists', async () => {
   expect(posted).toEqual([{ url: '/api/libraries/5/playlists/4/songs', body: { item_keys: [300] } }])
 })
 
-it("makes a new playlist of an album's songs", async () => {
+it('makes a new playlist of an album’s songs', async () => {
   show()
   act(() => openQuickMenu({ kind: 'album', libraryId: 5, key: 200, title: 'OK Computer' }, { x: 10, y: 10 }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add to a playlist' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'A new playlist…' }))
-  fireEvent.change(screen.getByRole('textbox', { name: "The new playlist's name" }), { target: { value: 'Mine' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'The new playlist’s name' }), { target: { value: 'Mine' } })
   fireEvent.click(screen.getByRole('button', { name: 'Make it' }))
   await waitFor(() => expect(posted).toHaveLength(1))
   expect(posted[0]).toMatchObject({
@@ -81,7 +81,7 @@ it('rates from the top of the menu, then closes', async () => {
 it('says which of its choices open another site', () => {
   show()
   act(() => openQuickMenu({ kind: 'outside', libraryId: 5, title: 'Paramore' }, { x: 10, y: 10 }))
-  // (An icon at the row's end: the choice's own, and the one that says it leaves the app.)
+  // (An icon at the row’s end: the choice’s own, and the one that says it leaves the app.)
   for (const name of ['Open on Last.fm', 'Find gigs on Songkick'])
     expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
 })

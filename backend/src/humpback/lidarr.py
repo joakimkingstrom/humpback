@@ -240,6 +240,27 @@ class LidarrClient:
             request_timeout=SEARCH_TIMEOUT,
         )
 
+    # --- files it imported (humpback.tags.arrivals) ---------------------------------------
+
+    async def imported_since(self, since: dt.datetime) -> list[dict[str, Any]]:
+        """The files Lidarr imported since then (its history): each with the album it's on
+        (`albumId`) and where it went (`data.importedPath`)."""
+        found = await self._request(
+            "GET",
+            "/history/since",
+            params={"date": since.isoformat(), "eventType": "trackFileImported"},
+        )
+        return list(found or [])
+
+    async def tracks(self, album_id: int) -> list[dict[str, Any]]:
+        """An album's tracks on its chosen release: `foreignTrackId` is the release track's
+        MusicBrainz ID, `trackFileId` its file."""
+        return list(await self._request("GET", "/track", params={"albumId": album_id}) or [])
+
+    async def track_files(self, album_id: int) -> list[dict[str, Any]]:
+        """An album's files (`id`, `path`)."""
+        return list(await self._request("GET", "/trackfile", params={"albumId": album_id}) or [])
+
     # --- artists -------------------------------------------------------------------------
 
     async def lookup_artists(self, term: str) -> list[dict[str, Any]]:

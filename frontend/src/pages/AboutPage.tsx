@@ -66,7 +66,7 @@ export function AboutPage() {
                       <b className="font-semibold">{latest.version}</b> is out
                       {latest.published_at && ` (${formatDate(latest.published_at)})`}:{' '}
                       <a href={latest.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                        what's new
+                        what’s new
                       </a>
                       . Update the container to get it.
                     </span>

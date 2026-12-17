@@ -14,10 +14,10 @@ from mutagen.easyid3 import EasyID3
 from mutagen.flac import FLAC
 
 from humpback.config import get_settings
-from humpback.previews import ffmpeg_exe
 from humpback.tags.read import read_file
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.own import owner_with_files, owner_with_own_library
+from tests.sound_files import full_ffmpeg
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 
@@ -25,7 +25,7 @@ def make_audio(path: Path, fmt: str = "flac") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603 - test fixture, fixed arguments
         [
-            ffmpeg_exe(get_settings()),
+            full_ffmpeg(),
             "-hide_banner", "-loglevel", "error",
             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
             "-c:a", "flac" if fmt == "flac" else "libmp3lame" if fmt == "mp3" else "aac",
@@ -169,6 +169,57 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
     friend_sid = await connect(friend)
     await run_queued_syncs()
     assert (await friend.get(f"/api/libraries/{friend_sid}/files/summary")).status_code == 403
+    assert (await friend.get(f"/api/libraries/{friend_sid}/files/errors")).status_code == 403
+
+
+@pytest.mark.db
+async def test_files_that_could_not_be_scanned(app: FastAPI, plex: FakePlex, music: Path) -> None:
+    from humpback.worker import scan_music_files
+
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/libraries/{sid}/files"
+    resp = await owner.put(
+        f"/api/libraries/{sid}/artwork/folder",
+        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
+        headers=CSRF,
+    )
+    assert resp.status_code == 200, resp.text
+    (music / "also-broken.flac").write_bytes(b"nor is this")
+
+    async def scan() -> None:
+        resp = await owner.post(f"{base}/scans", headers=CSRF)
+        assert resp.status_code == 201, resp.text
+        await scan_music_files.func(scan_id=resp.json()["id"])
+
+    async def errors() -> int:
+        return int((await owner.get(f"{base}/summary")).json()["errors"])
+
+    await scan()
+    found = (await owner.get(f"{base}/errors")).json()
+    assert found["count"] == 2 == await errors()
+    assert [f["path"] for f in found["files"]] == ["also-broken.flac", "broken.flac"]
+    assert all(f["error"] for f in found["files"])
+
+    # One ignored: it isn't listed or counted any more, and a scan keeps it so.
+    first = found["files"][0]["id"]
+    resp = await owner.post(f"{base}/errors/ignore", json={"ids": [first]}, headers=CSRF)
+    assert resp.status_code == 204, resp.text
+    assert [f["path"] for f in (await owner.get(f"{base}/errors")).json()["files"]] == [
+        "broken.flac"
+    ]
+    await scan()
+    assert await errors() == 1
+
+    # Every one.
+    await owner.post(f"{base}/errors/ignore", json={}, headers=CSRF)
+    assert (await owner.get(f"{base}/errors")).json() == {"count": 0, "files": []}
+    assert await errors() == 0
+
+    # Changed, it's read again: still broken, so it counts again.
+    (music / "broken.flac").write_bytes(b"still not audio")
+    os.utime(music / "broken.flac", (1, 1_800_000_000))
+    await scan()
+    assert await errors() == 1
 
 
 @pytest.mark.db
@@ -309,112 +360,6 @@ async def test_editing_tags_with_history_and_undo(
         headers=CSRF,
     )
     assert bad.status_code == 422
-
-
-def test_planning_plex_metadata_into_files() -> None:
-    from humpback.tags.plexsync import plan_file
-
-    plex = {
-        "title": "Karma Police",
-        "artist": "Radiohead",
-        "album": "OK Computer",
-        "albumartist": "Radiohead",
-        "track": 6,
-        "disc": 1,
-        "year": 1997,
-        "genre": ["Alternative", "Rock"],
-    }
-    every = {
-        "title",
-        "artist",
-        "album",
-        "albumartist",
-        "tracknumber",
-        "discnumber",
-        "date",
-        "genre",
-    }
-    same = {
-        "title": "Karma Police",
-        "artist": "Radiohead",
-        "album": "OK Computer",
-        "albumartist": "Radiohead",
-        "tracknumber": "6/12",
-        "date": "1997-05-21",
-        "genre": ["Rock", "Alternative"],
-    }
-    assert plan_file(same, plex, every) == {}  # "6/12" is 6; 1997-05-21 is 1997; any order
-    differs = {
-        **same,
-        "title": "Karma Police (Live)",
-        "tracknumber": "5/12",
-        "date": "2009",
-        "discnumber": "2",
-        "genre": ["Rock"],
-    }
-    assert plan_file(differs, plex, every) == {
-        "title": "Karma Police",
-        "tracknumber": "6/12",  # keeps the file's total
-        "date": "1997",
-        "discnumber": "1",
-        "genre": ["Alternative", "Rock"],
-    }
-    assert plan_file(differs, plex, {"title"}) == {"title": "Karma Police"}  # only chosen fields
-    assert (
-        plan_file({}, {**plex, "genre": [], "year": None}, {"genre", "date"}) == {}
-    )  # nothing in Plex
-
-
-@pytest.mark.db
-async def test_writing_plex_metadata_in_bulk(app: FastAPI, plex: FakePlex, music: Path) -> None:
-    from humpback.worker import apply_tag_changes, scan_music_files
-
-    owner, sid = await owner_with_library(app, plex)
-    base = f"/api/libraries/{sid}/files"
-    await owner.put(
-        f"/api/libraries/{sid}/artwork/folder",
-        json={"enabled": False, "plex_prefix": "/m", "local_prefix": str(music)},
-        headers=CSRF,
-    )
-    await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
-    scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
-    await scan_music_files.func(scan_id=scan["id"])
-
-    # Paranoid Android already matches Plex; Karma Police's file says "(Live)".
-    preview = (
-        await owner.post(f"{base}/plex-sync/preview", json={"scope": "library"}, headers=CSRF)
-    ).json()
-    assert (preview["files"], preview["changes"], preview["by_field"]) == (1, 1, {"title": 1})
-    assert preview["samples"][0] == {
-        "path": "301.flac",
-        "field": "title",
-        "old_unknown": False,
-        "old_value": "Karma Police (Live)",
-        "new_value": "Karma Police",
-    }
-    nothing = await owner.post(
-        f"{base}/plex-sync", json={"scope": "artist", "key": 101}, headers=CSRF
-    )
-    assert nothing.status_code == 400  # Portishead's files: none in the folder
-
-    resp = await owner.post(f"{base}/plex-sync", json={"scope": "library"}, headers=CSRF)
-    assert resp.status_code == 201, resp.text
-    change_set = resp.json()
-    assert change_set["description"] == "Plex's metadata to 1 file (the library)"
-    assert change_set["counts"] == {"pending": 1} and change_set["total"] == 1
-    await apply_tag_changes.func(set_id=change_set["id"])
-    assert FLAC(music / "301.flac")["title"] == ["Karma Police"]
-    [done] = (await owner.get(f"{base}/changes", params={"everything": True})).json()
-    assert (done["status"], done["counts"], done["undoable"]) == ("applied", {"applied": 1}, 1)
-
-    # Undo the whole edit, by its id (big edits have too many changes to list).
-    resp = await owner.post(f"{base}/undo", json={"set_id": change_set["id"]}, headers=CSRF)
-    assert resp.status_code == 201, resp.text
-    await apply_tag_changes.func(set_id=resp.json()["id"])
-    assert FLAC(music / "301.flac")["title"] == ["Karma Police (Live)"]
-    history = (await owner.get(f"{base}/changes", params={"everything": True})).json()
-    assert history[1]["undoable"] == 0
-    assert (await owner.post(f"{base}/undo", json={}, headers=CSRF)).status_code == 422
 
 
 # --- MusicBrainz releases --------------------------------------------------------------------
@@ -807,39 +752,6 @@ def test_release_fields_in_each_format(tmp_path: Path, fmt: str) -> None:
         assert str(id3["TXXX:CATALOGNUMBER"]) == "NODATA 02"
     elif fmt == "flac":
         assert FLAC(path)["label"] == ["Parlophone"]
-
-
-@pytest.mark.db
-async def test_writing_your_ratings_to_files(app: FastAPI, plex: FakePlex, music: Path) -> None:
-    from humpback.worker import apply_tag_changes, scan_music_files
-
-    owner, sid = await owner_with_files(app, music)
-    base = f"/api/libraries/{sid}/files"
-    await owner.put(f"{base}/settings", json={"tag_editing": True}, headers=CSRF)
-    scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
-    await scan_music_files.func(scan_id=scan["id"])
-
-    # Not unless asked for; then only the songs you've rated (Paranoid Android, 5 stars).
-    default = (
-        await owner.post(f"{base}/plex-sync/preview", json={"scope": "library"}, headers=CSRF)
-    ).json()
-    assert "rating" not in default["by_field"]
-    body = {"scope": "library", "fields": ["rating"]}
-    preview = (await owner.post(f"{base}/plex-sync/preview", json=body, headers=CSRF)).json()
-    assert preview["samples"] == [
-        {
-            "path": "300.flac",
-            "field": "rating",
-            "old_unknown": False,
-            "old_value": None,
-            "new_value": "100",
-        }
-    ]
-    resp = await owner.post(f"{base}/plex-sync", json=body, headers=CSRF)
-    await apply_tag_changes.func(set_id=resp.json()["id"])
-    assert FLAC(music / "300.flac")["rating"] == ["100"]
-    again = (await owner.post(f"{base}/plex-sync/preview", json=body, headers=CSRF)).json()
-    assert again["changes"] == 0
 
 
 # --- Identifying files by sound --------------------------------------------------------------

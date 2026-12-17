@@ -28,7 +28,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'main [data-widget]',
         title: 'Your home',
-        body: "Play's home is made of widgets: what you've played lately, your radios, mixes, and more. Everyone has their own.",
+        body: 'Play’s home is made of widgets: what you’ve played lately, your radios, mixes, and more. Everyone has their own.',
       },
       {
         target: '[aria-label="Change what\'s here"]',
@@ -38,12 +38,12 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'main [data-widget] li',
         title: 'Quick menu',
-        body: 'Right-click anything (or hold it, or use its ⋯ button) for its menu: play it next, add it to the queue, start a radio from it, go to the artist, rate it.',
+        body: 'Right-click anything, hold it, or use its ⋯ button for its menu. Play it next, queue it, start a radio, go to the artist, or rate it.',
       },
       {
         target: 'aside[aria-label="Sidebar"]',
         title: 'The sidebar',
-        body: "What you've pinned, what you've played lately, your radios and your playlists. Its pencil chooses what it shows.",
+        body: 'What you’ve pinned, what you’ve played lately, your radios and your playlists. Its pencil chooses what it shows.',
       },
       {
         target: 'aside section[aria-label="Your radios"]',
@@ -53,12 +53,12 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'section[aria-label="Now playing"]',
         title: 'The player',
-        body: "What's playing, with its controls. MOAR! slips in another track like the one that's playing, without changing what the DJ's doing.",
+        body: 'What’s playing, with its controls. MOAR! slips in another track like the one that’s playing, without changing what the DJ’s doing.',
       },
       {
         target: 'section[aria-label="Now playing"] [aria-label="Queue"]',
         title: 'The queue',
-        body: "What's coming up next: drag tracks to reorder them. Double-click to pin it to the side.",
+        body: 'What’s coming up next: drag tracks to reorder them. Double-click to pin it to the side.',
       },
       {
         target: '[aria-label="Open now playing"]',
@@ -73,7 +73,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: '[data-tour="mode"]',
         title: 'Explore',
-        body: "The rest of Humpback: your library's details, your stats and history, gigs, and tools to tidy up tags, lyrics and artwork.",
+        body: 'The rest of Humpback: your library’s details, your stats and history, gigs, and tools to tidy up tags, lyrics and artwork.',
       },
     ],
   },
@@ -94,12 +94,12 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'nav[aria-label="Main"] a[href="/history"]',
         title: 'History',
-        body: "Everything you've played: scrobbles, a map, your taste, and Rediscover for the tracks you've forgotten.",
+        body: 'Everything you’ve played: scrobbles, a map, your taste, and Rediscover for the tracks you’ve forgotten.',
       },
       {
         target: 'nav[aria-label="Main"] a[href="/gigs"]',
         title: 'Gigs',
-        body: "Gigs near you by the artists you listen to, and the ones you've been to.",
+        body: 'Gigs near you by the artists you listen to, and the ones you’ve been to.',
       },
       {
         target: 'nav[aria-label="Main"] a[href="/settings"]',
@@ -109,7 +109,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'header [aria-label^="Notifications"]',
         title: 'Notifications',
-        body: "What's happened while you were away: syncs, new releases, jobs that are done.",
+        body: 'What’s happened while you were away: syncs, new releases, jobs that are done.',
       },
       {
         target: 'header input, header [aria-label="Search"]',
@@ -340,7 +340,7 @@ export function TourOffer() {
         New here?
       </p>
       <p className="mt-1 text-sm text-muted">
-        {play ? "A quick look around Play: what's where, in a minute." : "A quick look around Humpback: what's where, in a minute."}
+        {play ? 'A quick look around Play: what’s where, in a minute.' : 'A quick look around Humpback: what’s where, in a minute.'}
       </p>
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={answered}>

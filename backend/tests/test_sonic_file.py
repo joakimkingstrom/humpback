@@ -224,6 +224,23 @@ async def test_results_put_right_in_the_file_are_read_again(
     assert "aggressive" not in sound["measures"]
     assert (await owner.get(url)).json()["unreadable"] == 1
 
+    # The analyser tries a file it couldn't read again only once it changes: the admins are
+    # told which, to fix. Fixed (or gone), so is the notification.
+    items = (await owner.get("/api/notifications")).json()["items"]
+    [told] = [n for n in items if n["instance"] and "analysed" in n["title"]]
+    assert (told["level"], told["title"]) == ("warning", "Some files couldn't be analysed")
+    assert told["detail"].startswith("1 file couldn't be read by the analyser.")
+    assert told["detail"].endswith("The first: /music/broken.mp3 (no audio).")
+    db = sqlite3.connect(path)
+    db.execute("DELETE FROM failures WHERE path = '/music/broken.mp3'")
+    db.commit()
+    db.close()
+    os.utime(path, (2_000_000_100, 2_000_000_100))
+    await _read(path)
+    items = (await owner.get("/api/notifications")).json()["items"]
+    [told] = [n for n in items if n["instance"] and "analysed" in n["title"]]
+    assert told["resolved_at"] is not None
+
 
 async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """Someone the library is shared with doesn't get tracks Plex hides from them."""

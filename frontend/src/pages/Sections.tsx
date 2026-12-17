@@ -25,7 +25,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       {
         to: '/library/collections',
         label: 'Collections',
-        help: 'Albums, artists or tracks picked by hand, in an order. Everyone using the library sees them; whoever made one can change it.',
+        help: 'Albums, artists or tracks picked by hand, in an order. Everyone using the library sees them; whoever created one can change it.',
       },
       { to: '/library/stats', label: 'Stats' },
       { to: '/library/rate', label: 'Rate' },
@@ -48,7 +48,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       {
         to: '/library/edit/tags',
         label: 'Tags',
-        help: "Every tag in the music files, by album or by folder. Albums whose files don't match the library, have no MusicBrainz release ID, or are missing tags come first, to look up on MusicBrainz, rename or give lyrics in bulk. Every edit can be undone under History.",
+        help: 'Every tag in the music files, by album or by folder. Albums that need attention come first: files that don’t match the library, no MusicBrainz release ID, or missing tags. Look them up, rename them, or add lyrics in bulk. Undo any edit under History.',
       },
       { to: '/library/edit/lyrics', label: 'Lyrics' },
     ],
@@ -62,7 +62,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
         to: '/library/discover',
         label: 'Discover',
         owners: true,
-        help: "Artists you don't have yet that are similar to ones you do. The more of your artists they resemble, the higher they rank. Your own plays of them (scrobbles count too) break ties.",
+        help: 'Artists you don’t have yet that are similar to ones you do. The more of your artists they resemble, the higher they rank. Your own scrobbles of them break ties.',
       },
       { to: '/library/releases/missing', label: 'Missing' },
       { to: '/library/requests', label: 'Requests' },

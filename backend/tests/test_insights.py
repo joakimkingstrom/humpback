@@ -7,10 +7,10 @@ import datetime as dt
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import Tag, UserItemState
+from humpback.db.models import Tag, Track, UserItemState
 from humpback.history.lastfm import Scrobble
 from humpback.history.listen_counts import refresh_listen_counts
 from humpback.history.store import insert_listens, scrobble_row
@@ -206,6 +206,53 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     assert back["forgotten"]["items"][0]["artist_item_key"] == 101  # (for its menu)
     other = await owner.put(f"/api/stats/rediscover/hidden/304?library_id={sid + 9}", headers=CSRF)
     assert other.status_code == 404
+
+
+async def compilation_copy(item_key: int, new_key: int, artist: str) -> None:
+    """A copy of a track on a compilation: Various Artists' album, the track's own artist in
+    `original_title` (as a compilation's tracks are)."""
+    columns = [c.name for c in Track.__table__.columns if c.computed is None]
+    copied = ", ".join(
+        ":new_key" if c == "item_key"
+        else ":various" if c == "artist_item_key"
+        else ":artist" if c == "original_title"
+        else c
+        for c in columns
+    )  # fmt: skip
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                f"INSERT INTO tracks ({', '.join(columns)}) SELECT {copied} FROM tracks"  # noqa: S608
+                " WHERE item_key = :item_key"
+            ),
+            {"item_key": item_key, "new_key": new_key, "various": 999, "artist": artist},
+        )
+        await db.execute(
+            text(
+                "INSERT INTO user_item_state (user_id, library_id, item_key, item_type,"
+                " section_key, view_count, skip_count, seen_at, listens)"
+                " SELECT user_id, library_id, :new_key, item_type, section_key, 0, 0, seen_at, 0"
+                " FROM user_item_state WHERE item_key = :item_key"
+            ),
+            {"item_key": item_key, "new_key": new_key},
+        )
+        await db.commit()
+
+
+async def test_a_song_on_a_compilation_is_still_one_song(app: FastAPI, plex: FakePlex) -> None:
+    """A compilation's copy (album artist Various Artists) is the same song as the artist's
+    own: Rediscover lists it once."""
+    owner, sid = await owner_with_own_library(app)
+    user_id = (await owner.get("/api/auth/me")).json()["id"]
+    await compilation_copy(304, 9304, "Portishead")
+    await add(user_id, [(years_ago(2), "Portishead", "Dummy", "Glory Box")])
+    await set_state(user_id, 304, user_rating=10.0)
+    await set_state(user_id, 9304, user_rating=10.0)
+
+    found = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
+    assert [s["title"] for s in found["forgotten"]["items"]] == ["Glory Box"]
+    assert found["forgotten"]["total"] == 1
+    assert len(keys(await preview(owner, sid, forgotten=True))) == 1
 
 
 async def test_gigs_on_this_day(app: FastAPI, plex: FakePlex) -> None:

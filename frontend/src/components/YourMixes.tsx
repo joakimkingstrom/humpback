@@ -43,10 +43,10 @@ export function YourMixes({ libraryId }: { libraryId: number }) {
                   {m.kind === 'cd' ? 'A CD' : 'A mix tape'} · {m.count} {m.count === 1 ? 'track' : 'tracks'}
                 </span>
               </Link>
-              <Tooltip content="Delete" className="absolute right-1.5 top-1.5">
+              <Tooltip content="Remove" className="absolute right-1.5 top-1.5">
                 <button
                   type="button"
-                  aria-label={`Delete ${m.title}`}
+                  aria-label={`Remove ${m.title}`}
                   onClick={() => void remove(m)}
                   className="flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                 >

@@ -148,7 +148,7 @@ it('asks the server for one picture of the name (the small ones are it, smaller)
 
 it('makes another preset the default, and keeps defaults from being deleted', async () => {
   renderPage()
-  expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Remove' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: /Artist photo.*Gigs/ }))
   expect(screen.getByRole('button', { name: 'Used for gigs' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Make default' }))

@@ -24,7 +24,7 @@ export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; 
   return (
     <Dialog
       title="Sound quality (beta)"
-      subtitle="Albums that don't sound as good as their format says, going by what Humpback's own analysis has measured of each track. Nothing is changed: it's a list of albums worth finding a better copy of."
+      subtitle="Albums that don’t sound as good as their format says, going by what Humpback’s own analysis has measured of each track. Nothing is changed: it’s a list of albums worth finding a better copy of."
       onClose={onClose}
     >
       <div className="space-y-4 text-sm">
@@ -47,7 +47,7 @@ export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; 
             />
             <p className="text-muted">
               {list === 'lossy'
-                ? 'Lossless albums where no track reaches as high as a real lossless file does, and every track stops at the same height: the mark of files made from MP3s or the like. The lower they stop, the surer it is; just above 20 kHz it may only be how the album was made.'
+                ? 'Lossless albums whose tracks all stop at the same height, below where a real lossless file reaches. That’s the mark of files made from MP3s. The lower they stop, the surer it is. Just above 20 kHz, it may only be how the album was made.'
                 : 'Albums mastered so loud that the peaks are cut off. Nothing is wrong with the files: another edition of the album may sound better.'}{' '}
               Out of {formatCount(d!.tracks)} tracks measured so far.
             </p>

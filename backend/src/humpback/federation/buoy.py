@@ -1,5 +1,5 @@
 """Buoys: reaching servers that have no address of their own, and being reached without
-one (spec page 13, humpback-network's `buoy/`).
+one (spec page 12, humpback-network's `buoy/`).
 
 A server connects out to a buoy with a WebSocket, signed with its network key
 (humpback.federation.keys.network), and the buoy passes messages between the servers
@@ -339,7 +339,7 @@ class Link:
 
     async def introduce(self) -> list[Found]:
         """Up to three servers that take part, as the buoy introduces them, their keys
-        checked; picked again each time (spec page 13)."""
+        checked; picked again each time (spec page 12)."""
         if self.socket is None:
             raise BuoyError("not connected to the buoy")
         if self._introduced is None:

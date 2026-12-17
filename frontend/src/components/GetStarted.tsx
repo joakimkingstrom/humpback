@@ -5,7 +5,7 @@ import { useMe, useLibraries, useOwnLibrary, useReadOwnLibrary, useSetPreference
 import { closeGetStarted, setGetStartedWaiting, useGetStartedAsked, useStepHolds } from '../getStarted'
 import { useImportWizard } from '../importWizard'
 import { FoldersCard } from '../pages/FoldersPage'
-import { ConnectedServer, FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
+import { FromPlexCard, OwnFolderCard, OwnLibraryCard } from '../pages/LibrariesPage'
 import { Dialog } from './Dialog'
 import { PlexImportSteps } from './ImportWizard'
 import { pillClass, cardGrid } from './looks'
@@ -67,17 +67,6 @@ function Music({ admin, own }: { admin: boolean; own: Own }) {
 }
 
 /** Someone who isn't an admin: their own ratings and plays, from a Plex server of theirs. */
-function MineFromPlex() {
-  const plex = (useLibraries().data ?? []).filter((s) => s.kind !== 'own')
-  if (plex.length === 0) return <FromPlexCard />
-  return (
-    <div className="space-y-4">
-      {plex.map((server) => (
-        <ConnectedServer key={server.id} server={server} />
-      ))}
-    </div>
-  )
-}
 
 function steps(admin: boolean, own: Own): Step[] {
   const all: (Step | false)[] = [
@@ -86,7 +75,7 @@ function steps(admin: boolean, own: Own): Step[] {
       name: 'Your music',
       about: admin
         ? 'Where your music is: one folder or several, read into one library. Everything works from that.'
-        : 'The music here is this server’s library: everyone here plays from it, with their own ratings and plays.',
+        : 'The music here is this server’s library: everyone here plays from it, with their own ratings and scrobbles.',
       body: <Music admin={admin} own={own} />,
     },
     {
@@ -100,21 +89,21 @@ function steps(admin: boolean, own: Own): Step[] {
           <PlexImportSteps />
         </Card>
       ) : (
-        <MineFromPlex />
+        <FromPlexCard />
       ),
     },
     {
       id: 'history',
       name: 'Import scrobbles',
       about:
-        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Pick where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
+        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Choose where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
       body: <ScrobbleImports />,
     },
     admin && {
       id: 'analysis',
       name: 'Sonic analysis',
       about:
-        'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (started with the sonic profile), and a large library takes a long time. A quick pass comes first to get the DJs and radios going, then a more thorough pass improves them.',
+        'Humpback’s analyser listens to every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (the sonic profile). A quick pass gets the DJs and radios going first, then a thorough pass improves them. A large library takes a long time.',
       body: <Analyser />,
     },
     admin && {

@@ -186,7 +186,7 @@ export function MergedCard({ libraryId }: { libraryId: number }) {
   const rows = merges.data?.merges ?? []
   return (
     <Card
-      help="Artists and albums you've merged (right-click one in the library, then Merge with…). Unmerging splits them again, as the files say."
+      help="Artists and albums you’ve merged (right-click one in the library, then Merge with…). Unmerging splits them again, as the files say."
       title="Merged artists and albums"
     >
       {merges.isPending ? (

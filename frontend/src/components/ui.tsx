@@ -1,5 +1,6 @@
-import { type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { useContext, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { useCardOpen } from './cardOpen'
+import { CardFolded, type CardEdit } from './cardEditing'
 import { Loader } from './Mark'
 import { buttonClass, cardGrid, type ButtonSize, type Variant } from './looks'
 import { Tooltip } from './Tooltip'
@@ -100,6 +101,9 @@ export function Card({
   className = '',
   collapsible,
   summary,
+  shown,
+  editable = false,
+  edit,
   plain = false,
 }: {
   /** A part of another card: its title and contents with no frame of their own. */
@@ -115,8 +119,19 @@ export function Card({
   collapsible?: string
   /** Shown in the header instead of `action` while the card is closed. */
   summary?: ReactNode
+  /** A collapsible card's part that's there open or closed, under its header (a switch, say). */
+  shown?: ReactNode
+  /** Set up already: its `EditFields` are folded away, and an Edit button in the header opens
+   * them. */
+  editable?: boolean
+  /** The Edit button's state, from `useCardEdit` in the card's component (to fold the fields
+   * again once saved); the card keeps its own without it. */
+  edit?: CardEdit
 }) {
   const [open, toggle] = useCardOpen(collapsible)
+  const [ownEditing, setOwnEditing] = useState(false)
+  const [editing, setEditing] = edit ? [edit.editing, edit.setEditing] : [ownEditing, setOwnEditing]
+  const folded = editable && !editing
   // A closed card opens on a click anywhere on it, and an open one closes on a click anywhere
   // on its header (the title stays the button, for the keyboard). Links, buttons and fields
   // in it keep their own clicks.
@@ -131,10 +146,10 @@ export function Card({
       onClick={closedCard ? clicked : undefined}
       className={`${plain ? '' : 'pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5'} ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
     >
-      {(title || action || summary) && (
+      {(title || action || summary || editable) && (
         <header
           onClick={collapsible && open ? clicked : undefined}
-          className={`flex items-center justify-between gap-3 ${open ? (plain ? 'mb-2' : 'mb-4') : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
+          className={`flex items-center justify-between gap-3 ${open || shown ? (plain ? 'mb-2' : 'mb-4') : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
         >
           {title && (
             <h2 className={plain ? 'text-sm font-semibold' : 'text-base font-semibold'}>
@@ -156,11 +171,67 @@ export function Card({
               )}
             </h2>
           )}
-          {open ? action : summary}
+          {open && editable ? (
+            <div className="flex items-center gap-2">
+              <EditButton editing={editing} onClick={() => setEditing(!editing)} />
+              {action}
+            </div>
+          ) : open ? (
+            action
+          ) : (
+            summary
+          )}
         </header>
       )}
-      {open && children}
+      {shown}
+      <CardFolded.Provider value={folded}>{open && (shown ? <div className="mt-4">{children}</div> : children)}</CardFolded.Provider>
     </section>
+  )
+}
+
+function EditButton({ editing, onClick }: { editing: boolean; onClick: () => void }) {
+  return (
+    <Tooltip content={editing ? 'Done editing' : 'Edit'}>
+      <button
+        type="button"
+        aria-label="Edit"
+        aria-pressed={editing}
+        onClick={onClick}
+        className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
+/**
+ * A card's fields for changing what's set up: shown until it's set up, then folded away until
+ * the card's Edit button (`editable` on the card) opens them, gliding open.
+ */
+export function EditFields({ children, className = '' }: { children: ReactNode; className?: string }) {
+  if (useContext(CardFolded)) return null
+  return <Unfold className={className}>{children}</Unfold>
+}
+
+/** What's just been shown, gliding open downwards (put it in when it opens). */
+export function Unfold({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out starting:grid-rows-[0fr] motion-reduce:transition-none">
+      {/* (Room round it, so the fields' focus rings aren't cut off.) */}
+      <div className={`-m-1 min-h-0 overflow-hidden p-1 ${className}`}>{children}</div>
+    </div>
   )
 }
 

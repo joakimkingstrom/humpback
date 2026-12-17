@@ -235,7 +235,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
               </tbody>
             </table>
             <p className="mt-2 text-xs text-muted">
-              Highlighted: different from the library (hover to see the library's value).
+              Highlighted: different from the library (hover to see the library’s value).
               {!allowed && (
                 <>
                   {' '}
@@ -266,7 +266,7 @@ export function ArtistFiles({ libraryId, artistKey }: { libraryId: number; artis
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
     <Card
-      help="Rename this artist's files into folders, or edit their tags album by album."
+      help="Rename this artist’s files into folders, or edit their tags album by album."
       title="Tags in the files"
       // Closed until opened, as on album pages.
       collapsible="artist-tags"

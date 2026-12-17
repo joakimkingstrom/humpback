@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
-import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials } from '../dials'
+import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
-import { DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS } from '../player/stations'
+import { useActiveLibrary } from '../api/library'
+import { DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS } from '../player/stations'
+import { DjLogo } from './DjLogo'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
 import { Tooltip } from './Tooltip'
@@ -16,7 +18,7 @@ type Dials = StationSpec['dials']
  * The DJ button (the bar and now playing). While one of your stations plays: the station's
  * dials, turned while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
- * it (the bridge, or none).
+ * it (one of GUEST_DJS, or none), its logo on the button.
  */
 export function DjButton({ big = false }: { big?: boolean }) {
   const player = usePlayer()
@@ -25,31 +27,35 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const st = player.station
   if (player.libraryId === null) return null
   const on = Boolean(st || player.guestDj)
-  const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? DJ_NAMES[player.guestDj] : 'none'}`
+  const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
   return (
     <>
       <Tooltip content={tip}>
         <button
           ref={button}
           type="button"
-          aria-label={st ? "The station's dials" : 'DJ'}
+          aria-label={st ? 'The station’s dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className={big ? 'size-5' : 'size-[18px]'}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 3v3" />
-          </svg>
+          {player.guestDj && !st ? (
+            <DjLogo dj={player.guestDj} className={big ? 'size-7 text-text' : 'size-6 text-text'} />
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className={big ? 'size-5' : 'size-[18px]'}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 3v3" />
+            </svg>
+          )}
         </button>
       </Tooltip>
       {open && st && <Tuner key={st.startedAt} libraryId={player.libraryId} anchor={button} onClose={() => setOpen(false)} />}
@@ -58,18 +64,33 @@ export function DjButton({ big = false }: { big?: boolean }) {
   )
 }
 
-/** A popover's box: beside its button (above it on the bar), on screen; closed by a click away
- * or Escape. */
+/** A popover's box: beside its button (above it on the bar), on screen and no taller than the
+ * room there (it scrolls past that); closed by a click away or Escape. Placed again whenever
+ * its size changes: the first time it opens, the dials and the station come in after it's
+ * shown, and it would grow off the screen. */
 function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => void) {
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current
-    const at = anchor.current?.getBoundingClientRect()
-    if (!el || !at) return
-    const { width, height } = el.getBoundingClientRect()
-    el.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))}px`
-    el.style.top = `${at.top > window.innerHeight / 2 ? at.top - height - 10 : at.bottom + 10}px`
-    el.style.visibility = 'visible'
+    if (!el) return
+    const place = () => {
+      const at = anchor.current?.getBoundingClientRect()
+      if (!at) return
+      const above = at.top > window.innerHeight / 2
+      el.style.maxHeight = `${Math.max(120, above ? at.top - 18 : window.innerHeight - at.bottom - 18)}px`
+      const { width, height } = el.getBoundingClientRect()
+      el.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))}px`
+      el.style.top = `${above ? at.top - height - 10 : at.bottom + 10}px`
+      el.style.visibility = 'visible'
+    }
+    place()
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
+    watch?.observe(el)
+    window.addEventListener('resize', place)
+    return () => {
+      watch?.disconnect()
+      window.removeEventListener('resize', place)
+    }
   }, [box, anchor])
   useEffect(() => {
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node) && onClose()
@@ -88,10 +109,12 @@ function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => 
   return box
 }
 
-/** The DJ on what's playing: none, or the bridge. */
+/** The DJ on what's playing: none, or one of GUEST_DJS (the Plus One only while friends'
+ * libraries are shown). */
 function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const player = usePlayer()
   const box = usePopover(anchor, onClose)
+  const friends = useActiveLibrary().active?.shared === 'all'
   const item = (dj: GuestDj | null) => {
     const on = player.guestDj === dj
     return (
@@ -104,12 +127,18 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
           void setGuestDj(dj)
           onClose()
         }}
-        className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 ${on ? 'text-accent' : ''}`}
+        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left [--dj-bg:var(--color-surface)] hover:bg-surface-2 hover:[--dj-bg:var(--color-surface-2)] ${on ? 'bg-surface-2 [--dj-bg:var(--color-surface-2)]' : ''}`}
       >
-        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${on ? 'bg-accent' : 'bg-border'}`} aria-hidden />
-        <span className="min-w-0">
-          <span className="block text-sm font-medium">{dj ? DJ_NAMES[dj] : 'No DJ'}</span>
-          <span className="block text-xs text-muted">{dj ? GUEST_BRIDGE_ABOUT : 'Just what you put on, as it is.'}</span>
+        {dj ? (
+          <DjLogo dj={dj} className="size-8" />
+        ) : (
+          <span className="flex size-8 shrink-0 items-center justify-center text-muted" aria-hidden>
+            –
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className={`block text-sm font-medium ${on ? 'text-accent' : ''}`}>{dj ? GUEST_DJ_NAMES[dj] : 'No DJ'}</span>
+          <span className="block text-xs text-muted">{dj ? GUEST_DJ_ABOUT[dj] : 'Just what you put on, as it is.'}</span>
         </span>
       </button>
     )
@@ -120,11 +149,11 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       role="menu"
       aria-label="DJ"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 max-h-[70vh] w-[340px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
+      className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
     >
       <p className="px-2.5 pb-1 pt-1 text-xs text-muted">Plays along with what’s playing: its tracks go in after yours as they start.</p>
       {item(null)}
-      {GUEST_DJS.map(item)}
+      {GUEST_DJS.filter((dj) => dj !== 'friends' || friends || player.guestDj === dj).map(item)}
     </div>,
     document.body,
   )
@@ -139,6 +168,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   const [own, setOwn] = useState<Record<string, number>>(st.spec.own_dials ?? {})
   const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
   const [saving, setSaving] = useState(false)
+  // Dials left off the DJ button still show here when turned (as they were on opening, so one
+  // turned back doesn't go from under the pointer).
+  const [turned] = useState(
+    () =>
+      new Set(
+        [...Object.entries(st.spec.dials).filter(([, v]) => v), ...Object.entries(st.spec.own_dials ?? {}).filter(([, v]) => v)].map(
+          ([k]) => k,
+        ),
+      ),
+  )
   const box = usePopover(anchor, onClose)
 
   // Turned: the station follows once the dial stops moving.
@@ -151,15 +190,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
   const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch)
-  const shown = useDials(libraryId, dials).dials
-  const ownDials = useOwnDials(libraryId)
+  const hidden = useTunerHidden(libraryId)
+  const shown = useDials(libraryId, dials).dials.filter((x) => !hidden.includes(x.name) || turned.has(x.name))
+  const ownDials = useOwnDials(libraryId).filter((x) => !hidden.includes(x.slug) || turned.has(x.slug))
   return createPortal(
     <div
       ref={box}
       role="dialog"
-      aria-label="The station's dials"
+      aria-label="The station’s dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[360px] space-y-4 rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
+      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
@@ -204,7 +244,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
                 setInstrument(instrumentOf(saved.instrument))
               }}
             >
-              Back to the station's
+              Back to the station’s
             </Button>
           )}
           <Button

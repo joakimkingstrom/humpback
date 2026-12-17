@@ -241,8 +241,8 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
               >
                 <input
                   type="checkbox"
-                  aria-label={`Select ${a.title}`}
-                  title="Select (shift-click: a range)"
+                  aria-label={`Choose ${a.title}`}
+                  title="Choose (shift-click: a range)"
                   checked={ticked.selected.has(a.item_key)}
                   onChange={() => undefined}
                   onClick={(e) => ticked.toggle(a.item_key, order, e.shiftKey)}
@@ -292,7 +292,7 @@ export function AlbumCovers({ libraryId }: { libraryId: number }) {
         <CoverEditor key={current.item_key} libraryId={libraryId} album={current} onBack={() => setSelected(null)} onSaved={setSelected} />
       ) : (
         <Card>
-          <p className="text-sm text-muted">Pick an album to find it a better cover.</p>
+          <p className="text-sm text-muted">Choose an album to find it a better cover.</p>
         </Card>
       )}
     </div>

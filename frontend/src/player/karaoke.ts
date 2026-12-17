@@ -23,7 +23,7 @@ const INSTRUMENTAL_GAP = 8
 
 /** The timed lines (seconds), from lyrics timed by the word or the line; none otherwise. An
  * empty line in the file marks where the singing stops (it isn't shown). */
-export function timeline(lyrics: Lyrics | undefined, length = Infinity): Line[] {
+export function timeline(lyrics: Pick<Lyrics, 'kind' | 'lines'> | undefined, length = Infinity): Line[] {
   if (!lyrics || (lyrics.kind !== 'word' && lyrics.kind !== 'synced')) return []
   const timed = lyrics.lines.filter((l) => l.time_ms !== null && l.time_ms !== undefined).map((l) => ({ ...l, t: l.time_ms! / 1000 }))
   timed.sort((a, b) => a.t - b.t)

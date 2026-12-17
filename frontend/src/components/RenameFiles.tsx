@@ -43,8 +43,8 @@ export function RenameFiles({
 
   return (
     <Dialog
-      title={scope === 'album' ? "Rename this album's files" : "Rename this artist's files"}
-      subtitle="Into folders and names from a template. Nothing moves until you've reviewed where everything goes."
+      title={scope === 'album' ? 'Rename this album’s files' : 'Rename this artist’s files'}
+      subtitle="Into folders and names from a template. Nothing moves until you’ve reviewed where everything goes."
       onClose={onClose}
     >
       <div className="space-y-4 text-sm">
@@ -71,7 +71,7 @@ export function RenameFiles({
             </p>
             <p>
               <code>/</code> creates folders. <code>{'{track:02}'}</code> writes 01, 02… Parts in <code>[ ]</code> are left out when a field
-              in them is empty, and <code>{'{disc}'}</code> is empty for one-disc albums. The file's extension is kept.
+              in them is empty, and <code>{'{disc}'}</code> is empty for one-disc albums. The file’s extension is kept.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -192,7 +192,7 @@ function PlanView({ plan, canWrite, busy, onApply }: { plan: RenamePlan; canWrit
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-xs text-muted">
               Nothing is overwritten, and emptied folders are removed. The library is scanned again, which usually recognises moved files
-              and keeps their ratings and plays: try one album first. Undo moves everything back.
+              and keeps their ratings and scrobbles: try one album first. Undo moves everything back.
             </p>
             <div className="flex justify-end">
               <Button variant="primary" busy={busy} onClick={onApply}>

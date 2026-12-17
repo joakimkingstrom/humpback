@@ -69,7 +69,7 @@ describe('Achievements', () => {
   it('shows the collected cards in a stack, and only a count of the rest', async () => {
     wrap(<AchievementList />)
     const stack = await screen.findByRole('group', { name: 'Your achievement cards' })
-    expect(screen.getByText(/You've collected/)).toHaveTextContent("You've collected 2 of 3 cards.")
+    expect(screen.getByText(/You’ve collected/)).toHaveTextContent('You’ve collected 2 of 3 cards.')
     expect(screen.queryByText('Groupie')).not.toBeInTheDocument() // not collected: just counted
     // Newest on top, with what it was for and its number in the set.
     const top = () => screen.getByRole('article', { hidden: false })
@@ -77,7 +77,7 @@ describe('Achievements', () => {
     expect(top()).toHaveTextContent('✓ 100 artists in your library')
     expect(top()).toHaveTextContent('01/3')
     // The scroll wheel flips to the next card...
-    expect(fireEvent.wheel(stack, { deltaY: 120 })).toBe(false) // the page doesn't scroll along
+    expect(fireEvent.wheel(stack, { deltaY: 120 })).toBe(false) // the page doesn’t scroll along
     expect(top()).toHaveAccessibleName('Front Row')
     expect(screen.getByText('2 / 2')).toBeInTheDocument()
     // ...and stops at the last one: once that flick is over, the page scrolls on.
@@ -99,7 +99,7 @@ describe('Achievements', () => {
     const scrollBy = vi.fn()
     vi.stubGlobal('scrollBy', scrollBy)
     vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(3000)
-    // The pile's bottom is 100px below the window: scroll 100 + the margin, not the whole flick.
+    // The pile’s bottom is 100px below the window: scroll 100 + the margin, not the whole flick.
     vi.spyOn(stack, 'getBoundingClientRect').mockReturnValue({ top: 500, bottom: 868, height: 368 } as DOMRect)
     expect(fireEvent.wheel(stack, { deltaY: 300 })).toBe(false)
     expect(scrollBy).toHaveBeenCalledWith({ top: 116 })
@@ -110,8 +110,8 @@ describe('Achievements', () => {
     wrap(<AchievementCelebration enabled />)
     expect(await screen.findByText('Achievement unlocked')).toBeInTheDocument()
     expect(screen.getByText('Roadie')).toBeInTheDocument()
-    expect(screen.getByText('✓ 100 artists in your library')).toBeInTheDocument() // what it's for
-    // It's the trading card itself, numbered as in the collection.
+    expect(screen.getByText('✓ 100 artists in your library')).toBeInTheDocument() // what it’s for
+    // It’s the trading card itself, numbered as in the collection.
     expect(within(await screen.findByRole('article', { name: 'Roadie' })).getByText('01/3')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Achievement unlocked' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Nice!' }))

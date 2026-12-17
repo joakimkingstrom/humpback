@@ -1,23 +1,30 @@
-# SearXNG configuration for Humpback's artist-logo image search.
+# SearXNG configuration for Humpback's image search (artist logos, headers, and album covers).
 # The instance is only reachable from inside the compose network, so the rate limiter
 # and public-instance features are off. The secret comes from SEARXNG_SECRET.
+#
+# Bing images isn't kept: without a market it answers with pictures of something else
+# (a search for Monica Zetterlund finds Turma da Mônica cartoons), and with one it
+# answers with nothing (searxng/searxng#6944). Its wide wallpapers also came first in
+# header searches.
 use_default_settings:
   engines:
     keep_only:
-      - google images
-      - bing images
+      - google cse images
+      - brave.images
+      # "brave.images" reuses this engine's network settings (`network: brave`), so it
+      # must be kept. It's turned off below, so it never runs a search.
+      - brave
       - duckduckgo images
       - qwant images
-      # "qwant images" reuses this engine's network settings (`network: qwant`), so it
-      # must be kept or SearXNG crashes on start with KeyError: 'qwant'. It stays
-      # disabled (its default), so it never runs a search.
+      # The same for "qwant images" (`network: qwant`): without it, SearXNG crashes on
+      # start with KeyError: 'qwant'. It stays off (its default).
       - qwant
 
-# qwant images is disabled in SearXNG's defaults; turn it on. google images stays
-# disabled: Google blocks most server IPs ("access denied"), so it only adds failed
-# requests. Set `disabled: false` if it works from your network.
+# Brave answers only a few searches a minute; SearXNG rests it for a while after that,
+# and the others carry on. DuckDuckGo and Qwant don't answer from every network (a
+# timeout, or a CAPTCHA); then they're left out of that search.
 engines:
-  - name: google images
+  - name: brave
     disabled: true
   - name: qwant images
     disabled: false

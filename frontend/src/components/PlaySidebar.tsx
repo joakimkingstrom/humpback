@@ -123,7 +123,7 @@ export function PlaySidebar() {
       }
     >
       <div aria-hidden className="side-blur to-right" />
-      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
+      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
       <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
         <div className="mb-0.5 flex justify-end gap-0.5">
           {!ui.rail && (
@@ -141,7 +141,7 @@ export function PlaySidebar() {
           )}
           {!ui.rail && editing && (
             // How big its rows are (kept in this browser, as its width is), while editing.
-            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
+            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
               {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
                 <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
                   <button
@@ -232,7 +232,7 @@ function Sidebar({
     const p = built.find((x) => x.id === id)
     const builtKey = p?.playlist_key ?? null
     const play = () =>
-      builtKey !== null ? void start(libraryId, { kind: 'playlist', key: builtKey }, title) : showError(`${title} isn't built yet.`)
+      builtKey !== null ? void start(libraryId, { kind: 'playlist', key: builtKey }, title) : showError(`${title} isn’t built yet.`)
     const pic = picture(libraryId, thumb ?? (p ? playlistPicture(libraryId, p) : null))
     return {
       id: `playlist:${id}`,
@@ -322,17 +322,15 @@ function Sidebar({
       .map((e) => e.id),
   )
 
-  const body: Record<SectionId, { items: ReactNode[]; empty: string; add?: { label: string; to: string } }> = {
+  const body: Record<SectionId, { items: ReactNode[]; add?: { label: string; to: string } }> = {
     sessions: {
       items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} libraryId={libraryId} saved={x} rail={ui.rail} />),
-      empty: '',
     },
     pinned: {
       items: pins.flatMap((p) => {
         const e = pinned(p)
         return e ? [row({ ...e, id: itemId(p) }, true)] : []
       }),
-      empty: 'Pin artists, albums, playlists and radios from their menus, or swipe one left.',
     },
     recent: {
       items: side.recent
@@ -343,23 +341,21 @@ function Sidebar({
         .filter(keep)
         .filter((e) => !shownIds.has(e.id))
         .map((e) => row(e, false, true)),
-      empty: 'The albums, playlists and radios you play.',
     },
     radios: {
       items: radioEntries.map((e) => row(e)),
-      empty: 'No stations yet.',
       add: { label: 'A new station', to: '/play/radios/new' },
     },
     playlists: {
       items: playlistEntries.map((e) => row(e)),
-      empty: playlists.isPending ? '' : 'No playlists yet.',
       add: { label: 'A new playlist', to: '/library/playlists/new' },
     },
   }
 
   const section = (s: Section) => {
-    const { items, empty, add } = body[s.id]
-    if (s.id === 'sessions' && !items.length) return null
+    const { items, add } = body[s.id]
+    // (A section with nothing in it is left out.)
+    if (!items.length) return null
     const title = SECTION_NAMES[s.id]
     const shut = Boolean(ui.shut[s.id])
     const shown = s.count ? items.slice(0, s.count) : items
@@ -394,23 +390,7 @@ function Sidebar({
             </Tooltip>
           )}
         </div>
-        {!shut && (
-          <div className="grid gap-px">
-            {shown.length
-              ? shown
-              : !ui.rail &&
-                empty && (
-                  // (Narrowing, it folds away; widening, it unfolds.)
-                  <div
-                    className={`grid grid-rows-[1fr] starting:grid-rows-[0fr] group-data-[narrow]/sb:grid-rows-[0fr] ${GLIDE} transition-[grid-template-rows]`}
-                  >
-                    <p className={`overflow-hidden px-2 text-xs text-muted ${FADE}`}>
-                      <span className="block pb-2 pt-1">{empty}</span>
-                    </p>
-                  </div>
-                )}
-          </div>
-        )}
+        {!shut && <div className="grid gap-px">{shown}</div>}
       </section>
     )
   }
@@ -546,7 +526,7 @@ function Item({
   })
   useEffect(() => {
     const el = rowEl.current
-    if (!el || !swipes) return
+    if (!el || !swipes || rail) return
     let x = 0
     let timer = 0
     const wheel = (ev: WheelEvent) => {
@@ -659,23 +639,13 @@ function Item({
       )}
     </span>
   )
-  if (rail)
-    return (
-      <Tooltip content={e.title} className="h-[var(--sb-row,56px)] items-center justify-center">
-        <button
-          type="button"
-          aria-label={e.title}
-          {...menu.props}
-          onClick={(ev) => menu.tapped(ev) || e.open()}
-          data-click={clicks}
-          className="rounded-md"
-        >
-          {pic}
-        </button>
-      </Tooltip>
-    )
+  // Narrowed, there's only the picture: a station or a playlist plays from it (its page is a
+  // click away in its menu), and an album or an artist opens. (The same row, wide or narrow, so
+  // its picture isn't drawn again as the sidebar settles.)
+  const railPlays = e.menu.kind === 'radio' || e.menu.kind === 'playlist'
+  const swiping = swipes && !rail
   return (
-    <div className="pop-swipe relative overflow-hidden rounded-lg">
+    <div className={`relative overflow-hidden ${rail ? '' : 'pop-swipe rounded-lg'}`}>
       {dx !== 0 && (
         <span
           aria-hidden
@@ -686,47 +656,70 @@ function Item({
       )}
       <div
         ref={rowEl}
-        data-testid={swipes ? 'swipe-row' : undefined}
+        data-testid={swiping ? 'swipe-row' : undefined}
         // (Not the browser's own drag of its picture.)
         onDragStart={(ev) => ev.preventDefault()}
         data-playing={playing || undefined}
-        className={`pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
+        className={
+          rail
+            ? 'flex h-[var(--sb-row,56px)] items-center justify-center'
+            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`
+        }
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         // (Its own pointer handlers swipe it: only the right click here.)
-        onContextMenu={menu.props.onContextMenu}
-        onPointerDown={swipes ? down : undefined}
-        onPointerMove={swipes ? move : undefined}
-        onPointerUp={up}
-        onPointerCancel={up}
+        onContextMenu={rail ? undefined : menu.props.onContextMenu}
+        onPointerDown={swiping ? down : undefined}
+        onPointerMove={swiping ? move : undefined}
+        onPointerUp={rail ? undefined : up}
+        onPointerCancel={rail ? undefined : up}
       >
-        <span className="relative">
-          {pic}
-          {!menu.twoTap && (
-            <button
-              type="button"
-              aria-label={`Play ${e.title}`}
-              onClick={(ev) => click(ev, e.play)}
-              data-click="play"
-              className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${e.round ? 'rounded-full' : 'rounded-[5px]'}`}
-            >
-              <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
-                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-              </svg>
-            </button>
-          )}
-        </span>
-        <button type="button" onClick={(ev) => click(ev, e.open)} data-click={clicks} className={`min-w-0 flex-1 text-left ${FADE}`}>
-          <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
-          {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
-        </button>
-        {playing && (
-          <span className={FADE}>
-            <Bars moving={player.status === 'playing'} />
+        <Tooltip content={rail ? e.title : null} className="shrink-0">
+          <span className="relative">
+            {pic}
+            {rail ? (
+              <button
+                type="button"
+                aria-label={e.title}
+                {...menu.props}
+                onClick={(ev) => menu.tapped(ev) || (railPlays ? e.play() : e.open())}
+                data-click={railPlays ? 'play' : clicks}
+                className={`absolute inset-0 ${shape}`}
+              />
+            ) : (
+              !menu.twoTap && (
+                <button
+                  type="button"
+                  aria-label={`Play ${e.title}`}
+                  onClick={(ev) => click(ev, e.play)}
+                  data-click="play"
+                  className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${shape}`}
+                >
+                  <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
+                    <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+                  </svg>
+                </button>
+              )
+            )}
           </span>
+        </Tooltip>
+        {!rail && (
+          <>
+            <button type="button" onClick={(ev) => click(ev, e.open)} data-click={clicks} className={`min-w-0 flex-1 text-left ${FADE}`}>
+              <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>
+                {e.title}
+              </span>
+              {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
+            </button>
+            {playing && (
+              <span className={FADE}>
+                <Bars moving={player.status === 'playing'} />
+              </span>
+            )}
+            <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
+              <MoreButton target={e.menu} className="size-7" />
+            </span>
+          </>
         )}
-        <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
-          <MoreButton target={e.menu} className="size-7" />
-        </span>
       </div>
     </div>
   )

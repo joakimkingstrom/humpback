@@ -17,7 +17,7 @@ from humpback.db.models import ListenImport
 from humpback.history.duplicates import mark_duplicates
 from humpback.history.lastfm import Scrobble, clean_mbid
 from humpback.history.lastfm_import import Sleep, utcnow
-from humpback.history.store import insert_listens, scrobble_row, stopped_import
+from humpback.history.store import add_listens, scrobble_row, stopped_import
 from humpback.jobs import JobStopped, check_stop
 
 log = logging.getLogger(__name__)
@@ -154,7 +154,7 @@ async def run_listenbrainz_import(
                 row = scrobble_row(job.user_id, job.id, "listenbrainz", scrobble)
                 row["duration_ms"] = duration
                 rows.append(row)
-            added = await insert_listens(db, rows)
+            added = await add_listens(db, job.user_id, rows)
             stats["added"] += added
             stats["existing"] += len(rows) - added
 
@@ -184,6 +184,8 @@ async def run_listenbrainz_import(
             if finished:
                 break
             await sleep(REQUEST_INTERVAL)
+        # Each page was compared as it was stored; once more over the whole history, for
+        # plays stored before that.
         await mark_duplicates(db, job.user_id)
         job.status = "succeeded"
     except JobStopped as stopped:

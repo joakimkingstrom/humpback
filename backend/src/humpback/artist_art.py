@@ -41,6 +41,7 @@ of fanart.tv's can be fetched again.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import hashlib
 import io
@@ -62,7 +63,7 @@ from humpback import discover_art, musicbrainz
 from humpback.artwork import images
 from humpback.artwork import service as artwork
 from humpback.artwork.fetch import FetchError, fetch
-from humpback.artwork.images import ImageError
+from humpback.artwork.images import ImageError, LogoAdjust
 from humpback.artwork.sources import Candidate, SourceError
 from humpback.artwork.text import TextLogo
 from humpback.config import Settings
@@ -111,31 +112,31 @@ def folder(settings: Settings) -> Path:
 
 
 def path(settings: Settings, mbid: str, kind: Kind) -> Path:
-    return folder(settings) / f"{mbid}-{kind}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.img")
 
 
 def _checked(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}.checked"
+    return musicbrainz.file_in(folder(settings), mbid, ".checked")
 
 
 def _chosen(settings: Settings, mbid: str, kind: Kind) -> Path:
-    return folder(settings) / f"{mbid}-{kind}.chosen"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.chosen")
 
 
 def _original(settings: Settings, mbid: str) -> Path:
     """A header picture taller than a header's may be, whole: the one shown is cut from it."""
-    return folder(settings) / f"{mbid}-background.orig"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.orig")
 
 
 def _focus(settings: Settings, mbid: str) -> Path:
-    return folder(settings) / f"{mbid}-background.focus"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.focus")
 
 
 def _taken(settings: Settings, mbid: str) -> Path:
     """The part shown of a header picture nobody here chose, as other servers' people showed
     it: the picture's id, how far down the picture as it's kept its middle is (0 to 1), and
     whether it was cut round it (1: zoomed into) or kept whole (0)."""
-    return folder(settings) / f"{mbid}-background.taken"
+    return musicbrainz.file_in(folder(settings), mbid, "-background.taken")
 
 
 def _taken_spot(settings: Settings, mbid: str) -> tuple[str, float, bool] | None:
@@ -160,17 +161,17 @@ def _shown_id(settings: Settings, mbid: str, kind: Kind) -> str | None:
 
 
 def _preview(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
-    return folder(settings) / f"{mbid}-{kind}-{picture_id}.img"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}-{picture_id}.img")
 
 
 def _list(settings: Settings, mbid: str, kind: Kind) -> Path:
     """fanart.tv's pictures of a kind for the artist, most popular first, from the monthly look."""
-    return folder(settings) / f"{mbid}-{kind}.list"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.list")
 
 
 def _pick(settings: Settings, mbid: str, kind: Kind, picture_id: str) -> Path:
     """One of them as a header shows it: picked at random, kept once fetched."""
-    return folder(settings) / f"{mbid}-{kind}-{picture_id}.pick"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}-{picture_id}.pick")
 
 
 Counted = dict[str, tuple[int, dict[str, Any] | None]]
@@ -370,7 +371,7 @@ async def _look_up(
 def _picked(settings: Settings, mbid: str, kind: Kind) -> Path:
     """Which picture was picked at random for the artist, and how (`{"id", "pick"}`); when
     it was is the file's time."""
-    return folder(settings) / f"{mbid}-{kind}.picked"
+    return musicbrainz.file_in(folder(settings), mbid, f"-{kind}.picked")
 
 
 def _still(
@@ -789,6 +790,61 @@ async def found_by_search(
     )
 
 
+# Found logos: the best this many are looked at (each downloaded, up to LOGO_BYTES, within
+# LOGO_WAIT seconds), and only those with a see-through background are offered.
+LOGO_CHECKED = 24
+LOGO_BYTES = 5 * 1024 * 1024
+LOGO_WAIT = 8.0
+LOGO_AT_ONCE = 6
+SEE_THROUGH = "see-through"  # (the search kept under this, once checked)
+
+
+async def logos_by_search(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    query: str | None = None,
+) -> tuple[list[Candidate], str | None]:
+    """Logos from the image search: of the artist, or what `query` asks for. Only ones with
+    a see-through background (each one looked at), best first. And a note when there's
+    nothing."""
+    if not settings.searxng_url:
+        return [], "Image search isn't set up on this instance (SEARXNG_URL)."
+    asked = " ".join((query or "").split())[:200] or f"{artist.title} logo"
+    turns = asyncio.Semaphore(LOGO_AT_ONCE)
+
+    async def clear(found: Candidate) -> bool:
+        async with turns:
+            try:
+                raw, _ = await asyncio.wait_for(
+                    fetch(http, found.url, max_bytes=LOGO_BYTES), LOGO_WAIT
+                )
+                return await asyncio.to_thread(see_through, raw)
+            except FetchError, ImageError, TimeoutError:
+                return False
+
+    async def keep(found: list[Candidate]) -> list[Candidate]:
+        looked = found[:LOGO_CHECKED]
+        clears = await asyncio.gather(*(clear(c) for c in looked))
+        # (Thumbnails from the picture itself: a search engine's lose the see-through part.)
+        return [
+            dataclasses.replace(c, thumb_url=None)
+            for c, ok in zip(looked, clears, strict=True)
+            if ok
+        ]
+
+    try:
+        found = await artwork.cached_checked(
+            db, http, settings.searxng_url, asked, "logo", SEE_THROUGH, keep
+        )
+    except artwork.ArtworkError as exc:
+        raise NoChoice(str(exc)) from exc
+    if found:
+        return found, None
+    return [], "The image search found no logo with a see-through background."
+
+
 async def draft(
     db: AsyncSession,
     http: httpx.AsyncClient,
@@ -823,6 +879,19 @@ async def draft(
         raise NoChoice(str(exc) or "The picture couldn't be fetched.") from exc
 
 
+async def found_logo(http: httpx.AsyncClient, settings: Settings, token: str) -> bytes:
+    """A logo the search found, as big as it would be kept, to look at before choosing it.
+    Nothing is kept. NoChoice when it can't be had."""
+    try:
+        ref = artwork.unsign_ref(settings, token)
+        if not ref.startswith(("http://", "https://")):
+            raise NoChoice("That isn't a picture from the search.")
+        raw, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
+        return (await asyncio.to_thread(images.thumbnail, raw, FANART["logo"][1]))[0]
+    except (artwork.ArtworkError, FetchError, ImageError) as exc:
+        raise NoChoice(str(exc) or "The logo couldn't be fetched.") from exc
+
+
 async def choose_found(
     db: AsyncSession,
     http: httpx.AsyncClient,
@@ -830,9 +899,10 @@ async def choose_found(
     artist: Artist,
     token: str,
     user_id: int | None = None,
+    kind: Kind = "background",
 ) -> None:
-    """Make a picture the image search found the artist's header picture. NoChoice when it
-    can't be."""
+    """Make a picture the image search found the artist's header picture or logo. NoChoice
+    when it can't be (a logo that isn't see-through)."""
     mbid = await _mbid(db, http, settings, artist)
     try:
         ref = artwork.unsign_ref(settings, token)
@@ -841,8 +911,8 @@ async def choose_found(
         raw, _ = await fetch(http, ref, max_bytes=MAX_BYTES)
     except (artwork.ArtworkError, FetchError) as exc:
         raise NoChoice(str(exc) or "The picture couldn't be fetched.") from exc
-    await _keep(settings, mbid, "background", raw, FOUND)
-    await record(db, settings, mbid, "background", user_id, ref=ref)
+    await _keep(settings, mbid, kind, raw, FOUND)
+    await record(db, settings, mbid, kind, user_id, ref=ref)
 
 
 async def choose(
@@ -866,7 +936,7 @@ async def choose(
             raise NoChoice(f"fanart.tv has no such {WHAT[kind]} for this artist.")
         raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
     except (SourceError, FetchError) as exc:
-        raise NoChoice(f"The {WHAT[kind]} couldn't be fetched from fanart.tv.") from exc
+        raise NoChoice(f"The {WHAT[kind]} couldn't be downloaded from fanart.tv.") from exc
     await _keep(settings, mbid, kind, raw, picture_id)
     await record(db, settings, mbid, kind, user_id)
 
@@ -885,6 +955,86 @@ async def upload(
     mbid = await _mbid(db, http, settings, artist)
     await _keep(settings, mbid, kind, raw, UPLOADED)
     await record(db, settings, mbid, kind, user_id)
+
+
+# --- a chosen logo, adjusted --------------------------------------------------------------
+
+
+def _plain(settings: Settings, mbid: str) -> Path:
+    """The chosen logo before it was adjusted."""
+    return musicbrainz.file_in(folder(settings), mbid, "-logo.plain")
+
+
+def _adjusted(settings: Settings, mbid: str) -> Path:
+    """How the chosen logo was adjusted, and the logo it made (`{"adjust", "made"}`)."""
+    return musicbrainz.file_in(folder(settings), mbid, "-logo.adjusted")
+
+
+def _sha(body: bytes) -> str:
+    return hashlib.sha256(body).hexdigest()
+
+
+def adjustment(settings: Settings, mbid: str | None) -> LogoAdjust | None:
+    """How the logo the artist has now was adjusted (None: it wasn't). Only while it's the
+    one that adjusting made: a logo chosen since, or a version used, isn't adjusted."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None
+    try:
+        said = json.loads(_adjusted(settings, mbid).read_text())
+        now = path(settings, mbid, "logo").read_bytes()
+        if not isinstance(said, dict) or said.get("made") != _sha(now):
+            return None
+        return LogoAdjust.model_validate(said.get("adjust"))
+    except OSError, ValueError:
+        return None
+
+
+def plain_logo(settings: Settings, mbid: str | None) -> bytes | None:
+    """The logo the artist has now, before any adjusting (None: none kept)."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None
+    files = [_plain(settings, mbid)] if adjustment(settings, mbid) else []
+    for file in [*files, path(settings, mbid, "logo")]:
+        try:
+            return file.read_bytes()
+        except OSError:
+            continue
+    return None
+
+
+async def adjust(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    how: LogoAdjust,
+    user_id: int | None = None,
+) -> None:
+    """Adjust the logo chosen for the artist, from how it was before any adjusting (so
+    adjusting again doesn't add up). Nothing changed: back to the logo as it was. NoChoice
+    when no logo is chosen."""
+    mbid = await _mbid(db, http, settings, artist)
+    if not chosen(settings, mbid, "logo"):
+        raise NoChoice("Choose a logo before adjusting it.")
+    plain = await asyncio.to_thread(plain_logo, settings, mbid)
+    if plain is None:
+        raise NoChoice("Choose a logo before adjusting it.")
+    if how.plain():
+        body = plain
+        await asyncio.to_thread(_adjusted(settings, mbid).unlink, missing_ok=True)
+        await asyncio.to_thread(_plain(settings, mbid).unlink, missing_ok=True)
+    else:
+        try:
+            body = await asyncio.to_thread(images.adjust_logo, plain, how)
+        except ImageError as exc:
+            raise NoChoice("The logo couldn't be read to adjust it.") from exc
+        await asyncio.to_thread(discover_art.save, _plain(settings, mbid), plain)
+        said = {"adjust": how.model_dump(), "made": _sha(body)}
+        await asyncio.to_thread(
+            discover_art.save, _adjusted(settings, mbid), json.dumps(said).encode()
+        )
+    await asyncio.to_thread(discover_art.save, path(settings, mbid, "logo"), body)
+    await record(db, settings, mbid, "logo", user_id)
 
 
 # fanart.tv's logos: 800 x 310, the logo in the middle. A header shows a logo as tall as its

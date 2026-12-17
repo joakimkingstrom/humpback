@@ -22,7 +22,7 @@ from sqlalchemy import func, select, update
 from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Peer, PeerGrant, Track, TrackAnalysis
+from humpback.db.models import ItemTag, Notification, Peer, PeerGrant, Tag, Track, TrackAnalysis
 from humpback.federation import analysis, serving, shared, signing, totals
 from humpback.federation.signing import key_id
 from humpback.player.own_ears import OwnEars
@@ -140,6 +140,21 @@ async def test_a_library_is_shared_with_a_named_person(
     artists = (await _get(away, "/federation/catalogue", "kind=artist", "anna")).json()["items"]
     assert {a["title"]: a["identity"] for a in artists}["Radiohead"] == RADIOHEAD
     assert [a["genres"] for a in artists if a["title"] == "Portishead"] == [["Trip Hop"]]
+    # An artist with more genres than the other server takes (Various Artists can have
+    # hundreds): given with the most it takes.
+    async with get_sessionmaker()() as db:
+        portishead = next(a["key"] for a in artists if a["title"] == "Portishead")
+        library_id = await db.scalar(select(Track.library_id).limit(1))
+        assert library_id is not None
+        for n in range(60):
+            tag = Tag(library_id=library_id, kind="genre", name=f"Genre {n:02}")
+            db.add(tag)
+            await db.flush()
+            db.add(ItemTag(library_id=library_id, item_key=portishead, tag_id=tag.id))
+        await db.commit()
+    artists = (await _get(away, "/federation/catalogue", "kind=artist", "anna")).json()["items"]
+    (many,) = [a["genres"] for a in artists if a["title"] == "Portishead"]
+    assert len(many) == serving.MOST_GENRES
     albums = (await _get(away, "/federation/catalogue", "kind=album", "anna")).json()["items"]
     ok = next(a for a in albums if a["title"] == "OK Computer")
     assert ok["identity"] == OK_COMPUTER
@@ -353,6 +368,12 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     (offer,) = (await owner.get(MINE)).json()["libraries"]
     assert (offer["server"], offer["name"], offer["accepted"]) == ("Away", "Away's music", False)
     assert (await friend.get(MINE)).json()["libraries"] == []
+    # ...and a notification tells them, to add it from the bell (theirs alone, too).
+    (told,) = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["offer"]]
+    assert told["offer"] == offer["id"] and told["level"] == "info"
+    assert told["title"] == "Away shares a library with you"
+    assert told["detail"].startswith("Away's music. Add it")
+    assert not [n for n in (await friend.get("/api/notifications")).json()["items"] if n["offer"]]
     assert (await friend.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)).status_code == 404
     before = await _titles(owner, mine, "artists")
     assert "Björk" not in before
@@ -360,6 +381,9 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     # Accepted: the catalogue is fetched, and Away's music is among the owner's.
     took = await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
     assert took.status_code == 200, took.text
+    # (Taken: the notification's gone, and asking again doesn't bring it back.)
+    await library.changed()
+    assert not [n for n in (await owner.get("/api/notifications")).json()["items"] if n["offer"]]
     await _job(peer)
     (has,) = (await owner.get(MINE)).json()["libraries"]
     assert (has["accepted"], has["artists"], has["albums"], has["tracks"]) == (True, 2, 3, 4)
@@ -464,6 +488,17 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert there.status_code == 307, there.text
     assert there.headers["location"] == f"{away.address}/federation/play/abc1.{'f' * 64}"
     assert library.links == [("owner", {"track": 31, "target": None})]
+    # The player says which tracks play from a friend's library, and whose.
+    queue = await owner.post(
+        f"/api/libraries/{mine}/player/queues",
+        json={"kind": "songs", "item_keys": [keys["Karma Police"], keys["Airbag"]]},
+        headers={**CSRF, "X-Humpback-Player": PLAYER},
+    )
+    assert queue.status_code == 200, queue.text
+    assert {i["title"]: i["friend"] for i in queue.json()["items"]} == {
+        "Karma Police": None,
+        "Airbag": "Away",
+    }
     # (Asked again straight away, as a player does when it seeks: the same link.)
     await owner.get(stream.format(keys["Airbag"]), params={"player": PLAYER})
     assert len(library.links) == 1
@@ -575,6 +610,11 @@ async def test_leaving_a_shared_library_and_ending_the_pairing(
     library = Library(away, plex)
     library.people = ["owner", "Friend"]
     await library.changed()
+    # The friend ignores the notification; the offer's still theirs to take.
+    (told,) = [n for n in (await friend.get("/api/notifications")).json()["items"] if n["offer"]]
+    ignored = await friend.post(f"/api/notifications/{told['id']}/dismiss", headers=CSRF)
+    assert ignored.status_code == 204
+    assert not [n for n in (await friend.get("/api/notifications")).json()["items"] if n["offer"]]
     for client in (owner, friend):
         (offer,) = (await client.get(MINE)).json()["libraries"]
         await client.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
@@ -586,6 +626,9 @@ async def test_leaving_a_shared_library_and_ending_the_pairing(
     (has,) = (await friend.get(MINE)).json()["libraries"]
     left = await friend.delete(f"{MINE}/{has['id']}", headers=CSRF)
     assert [(s["accepted"]) for s in left.json()["libraries"]] == [False]
+    # (Left on purpose: not told of it again.)
+    await library.changed()
+    assert not [n for n in (await friend.get("/api/notifications")).json()["items"] if n["offer"]]
     assert "Björk" not in await _titles(friend, theirs, "artists")
     assert "Björk" in await _titles(owner, mine, "artists")
 
@@ -596,6 +639,9 @@ async def test_leaving_a_shared_library_and_ending_the_pairing(
     assert "Björk" not in await _titles(owner, mine, "artists")
     async with get_sessionmaker()() as db:
         assert (await db.scalar(select(Peer.id))) is None
+        # (No offers left: none of their notifications either.)
+        offers = Notification.key.startswith("shared:offer:")
+        assert (await db.scalar(select(func.count()).select_from(Notification).where(offers))) == 0
         assert (await db.scalar(select(PeerGrant.id))) is None
 
 
@@ -869,3 +915,18 @@ async def test_a_friends_tracks_join_what_goes_by_sound(
     async with get_sessionmaker()() as db:
         await analysis.tidy(db, get_settings().data_dir)
     assert sonic_file.peer_files(get_settings().data_dir) == []
+
+
+def test_a_catalogue_with_too_many_genres_is_read_all_the_same() -> None:
+    """A server from before it gave at most 50 genres (Various Artists can have hundreds):
+    the first 50 are kept, rather than the whole page refused."""
+    found = shared._ArtistIn.model_validate(
+        {"key": 1, "identity": "name:va", "title": "Various Artists",
+         "genres": [f"Genre {n}" for n in range(432)]}
+    )  # fmt: skip
+    assert found.genres == [f"Genre {n}" for n in range(50)]
+    album = shared._AlbumIn.model_validate(
+        {"key": 2, "identity": "name:va|x", "title": "X", "artist": 1,
+         "genres": [f"Genre {n}" for n in range(60)]}
+    )  # fmt: skip
+    assert len(album.genres) == 50

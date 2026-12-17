@@ -231,6 +231,15 @@ async def test_looking_up_and_writing_lyrics(
     }  # fmt: skip
     assert (await owner.get(f"{base}/lyrics/latest")).json() is None
 
+    # LRCLIB is one of the services (needing no key, it's set up); turned off, it's asked
+    # nothing, and a lookup says why.
+    listed = (await owner.get("/api/admin/services")).json()
+    assert {"id": "lrclib", "configured": True, "enabled": True} in listed
+    await owner.put("/api/admin/services/lrclib", json={"enabled": False}, headers=CSRF)
+    refused = await owner.post(f"{base}/lyrics", json={}, headers=CSRF)
+    assert refused.status_code == 409 and "LRCLIB is turned off" in refused.text
+    await owner.put("/api/admin/services/lrclib", json={"enabled": True}, headers=CSRF)
+
     job = (await owner.post(f"{base}/lyrics", json={}, headers=CSRF)).json()
     assert (await owner.get(f"{base}/lyrics/latest")).json()["id"] == job["id"]
     plan = (await owner.get(f"{base}/lyrics/{job['id']}")).json()
@@ -703,3 +712,130 @@ def test_which_songs_a_lookup_asks_about() -> None:
     # Jobs from before modes.
     assert lookup_mode({"again": True}) == "all" and lookup_mode({}) == "new"
     assert lookup_mode({"mode": "missing"}) == "missing"
+
+
+async def test_searching_for_a_tracks_lyrics_as_it_plays(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A track with no lyrics in its files can be looked up on LRCLIB from the player: what's
+    found shows from then on, and LRCLIB saying it's instrumental is said too."""
+    from humpback.worker import scan_music_files
+
+    monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
+
+    def get(request: httpx.Request) -> httpx.Response:
+        title = request.url.params["track_name"]
+        if title == "Paranoid Android":
+            return httpx.Response(
+                200,
+                json={"id": 1, "syncedLyrics": SYNCED, "lyricsfile": WORDS, "hasWordSync": True},
+            )
+        if title == "Karma Police (Live)":
+            return httpx.Response(200, json={"id": 2, "instrumental": True})
+        return httpx.Response(404)
+
+    plex.router.get(f"{LRCLIB}/api/get").mock(side_effect=get)
+    plex.router.get(f"{LRCLIB}/api/search").mock(return_value=httpx.Response(200, json=[]))
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    tracks = f"/api/libraries/{sid}/player/tracks"
+
+    none = {"kind": "none", "lines": [], "instrumental": False, "look_up": False}
+    # Not asked yet: worth asking (Play does, for the track playing).
+    assert (await owner.get(f"{tracks}/300/lyrics")).json() == none | {"look_up": True}
+    # Turned off, LRCLIB is asked nothing.
+    await owner.put("/api/admin/services/lrclib", json={"enabled": False}, headers=CSRF)
+    refused = await owner.post(f"{tracks}/300/lyrics/search", headers=CSRF)
+    assert refused.status_code == 409 and "LRCLIB is turned off" in refused.text
+    assert (await owner.get(f"{tracks}/300/lyrics")).json() == none
+    await owner.put("/api/admin/services/lrclib", json={"enabled": True}, headers=CSRF)
+
+    found = (await owner.post(f"{tracks}/300/lyrics/search", headers=CSRF)).json()
+    assert found["kind"] == "word"
+    assert [w["text"] for w in found["lines"][0]["words"]] == ["Rain", "down"]
+    # Kept: it shows the next time too (until it's written to the files).
+    assert (await owner.get(f"{tracks}/300/lyrics")).json() == found
+
+    instrumental = none | {"instrumental": True}
+    assert (await owner.post(f"{tracks}/301/lyrics/search", headers=CSRF)).json() == instrumental
+    assert (await owner.get(f"{tracks}/301/lyrics")).json() == instrumental
+    assert (await owner.post(f"{tracks}/999/lyrics/search", headers=CSRF)).status_code == 404
+
+
+async def test_lyrics_are_looked_up_again_only_after_a_while(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A track LRCLIB had nothing for isn't worth asking about again for a while (30 days);
+    one it failed for is."""
+    from sqlalchemy import update
+
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import TrackLyrics
+    from humpback.worker import scan_music_files
+
+    monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
+    lrclib_get = plex.router.get(f"{LRCLIB}/api/get").mock(return_value=httpx.Response(404))
+    plex.router.get(f"{LRCLIB}/api/search").mock(return_value=httpx.Response(200, json=[]))
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    lyrics = f"/api/libraries/{sid}/player/tracks/300/lyrics"
+
+    assert (await owner.get(lyrics)).json()["look_up"] is True
+    await owner.post(f"{lyrics}/search", headers=CSRF)
+    assert (await owner.get(lyrics)).json()["look_up"] is False
+    # A month on, it's worth asking again.
+    async with get_sessionmaker()() as db:
+        month_ago = dt.datetime.now(dt.UTC) - lyrics_mod.LOOK_AGAIN_AFTER - dt.timedelta(hours=1)
+        await db.execute(update(TrackLyrics).values(looked_up_at=month_ago))
+        await db.commit()
+    assert (await owner.get(lyrics)).json()["look_up"] is True
+    # LRCLIB failing: asked again next time.
+    lrclib_get.mock(return_value=httpx.Response(500))
+    failed = await owner.post(f"{lyrics}/search", headers=CSRF)
+    assert failed.status_code == 502
+    assert (await owner.get(lyrics)).json()["look_up"] is True
+
+
+async def test_library_stats_count_tracks_by_their_lyrics(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+) -> None:
+    """Library → Stats: tracks by the best lyrics their files have, and how many more LRCLIB
+    found that aren't in the files yet."""
+    from sqlalchemy import select
+
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile, TrackLyrics
+    from humpback.worker import scan_music_files
+
+    audio = FLAC(music / "301.flac")
+    audio["LYRICS"] = "Karma police"
+    audio.save()
+    (music / "300.lrc").write_text(SYNCED)
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    stats = f"/api/libraries/{sid}/library/stats/lyrics"
+
+    counts = (await owner.get(stats)).json()
+    assert counts == {
+        "word": 0, "synced": 1, "plain": 1, "instrumental": 0, "none": 1, "unknown": 0,
+        "found": 0,
+    }  # fmt: skip
+    # The demo's lyrics found on LRCLIB: counted apart, until they're written.
+    async with get_sessionmaker()() as db:
+        demo = await db.scalar(select(MediaFile).where(MediaFile.path.like("%demo.mp3")))
+        assert demo is not None
+        db.add(TrackLyrics(media_file_id=demo.id, library_id=demo.library_id, status="plain",
+                           plain="Words", looked_up_at=dt.datetime.now(dt.UTC)))  # fmt: skip
+        await db.commit()
+    assert (await owner.get(stats)).json() == counts | {"found": 1}

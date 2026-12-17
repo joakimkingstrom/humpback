@@ -58,8 +58,8 @@ export function ShareDialog({
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           {mix
-            ? "Anyone with the link can open it and listen, without signing in, but can't download it."
-            : "Anyone with the link can listen, without signing in, but can't download it."}{' '}
+            ? 'Anyone with the link can open it and listen, without signing in, but can’t download it.'
+            : 'Anyone with the link can listen, without signing in, but can’t download it.'}{' '}
           You can revoke it whenever you like.
         </p>
         <div className="grid grid-cols-[8rem_1fr] items-center gap-3">
@@ -100,7 +100,7 @@ export function ShareDialog({
               </Tooltip>
             </div>
             <p className="text-xs text-muted">
-              Works at any of the app's https addresses (choose another above for the same link there).{' '}
+              Works at any of the app’s https addresses (choose another above for the same link there).{' '}
               <a href={`/s/${made!.token}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                 Open its page
               </a>

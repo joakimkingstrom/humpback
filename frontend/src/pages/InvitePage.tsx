@@ -54,7 +54,7 @@ export function InvitePage() {
         <p className="text-left text-sm text-muted">
           {resetting
             ? `Choose a new password for ${invite.data.username ?? 'your account'}. Any other sessions are signed out.`
-            : 'You’ve been invited. Choose a name and a password to make your account.'}
+            : 'You’ve been invited. Choose a name and a password to create your account.'}
         </p>
         {!resetting && <AccountField label="Name" value={name} onChange={setName} autoComplete="username" hint={NAME_HINT} />}
         <AccountField

@@ -96,7 +96,7 @@ describe('Profile', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('Accent colour')).toBeInTheDocument()
-    // The theme: this browser's, until saved to the account.
+    // The theme: this browser’s, until saved to the account.
     fireEvent.click(screen.getByRole('button', { name: 'Light' }))
     expect(localStorage.getItem('theme')).toBe('light')
     expect(saved).toBeNull()
@@ -117,9 +117,9 @@ describe('Profile', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
     cleanup()
-    // The mini player's size is under Layout, with the lyrics icons and the track previews.
+    // The mini player’s size is under Layout, with the lyrics icons and the track previews.
     show(<PlayLayout />)
-    fireEvent.click(within(await screen.findByRole('group', { name: "The mini player's size" })).getByRole('button', { name: 'Large' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'The mini player’s size' })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
     // And where artist pictures start.
     fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
@@ -129,7 +129,7 @@ describe('Profile', () => {
     expect(header).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'The logo’s size' })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_logo: 'large' } }))
-    expect(screen.getByRole('switch', { name: 'Only the header, when it has a logo' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Only the header, when it has a picture' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText(/A preview button on every track/))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
     // And artists sorted without "The".
@@ -153,5 +153,27 @@ describe('Profile', () => {
     )
     fireEvent.click(within(click).getByRole('button', { name: 'Fades' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { skip_fade: true, hold_fade: true } }))
+  })
+
+  it('sets how quiet a track’s ending and intro are, for smooth fades', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Fades />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('slider', { name: 'Quiet ending below' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Advanced' }))
+    const ending = screen.getByRole('slider', { name: 'Quiet ending below' })
+    expect(ending).toHaveValue('-20')
+    expect(screen.getAllByText('\u221220 dB')).toHaveLength(2)
+    fireEvent.change(ending, { target: { value: '-15' } })
+    fireEvent.pointerUp(ending)
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { fade_end_db: -15 } }))
+    const intro = screen.getByRole('slider', { name: 'Quiet intro below' })
+    fireEvent.change(intro, { target: { value: '-25' } })
+    fireEvent.keyUp(intro)
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { fade_start_db: -25 } }))
   })
 })

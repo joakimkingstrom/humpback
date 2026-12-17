@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage, type Schemas } from '../api/client'
-import { useFilesSummary } from '../api/files'
+import { useFileErrors, useFilesSummary, useIgnoreFileErrors } from '../api/files'
 import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useSetOwnSettings, useSetPicturePick } from '../api/hooks'
 import { useConfirm } from '../components/Confirm'
 import { Dialog } from '../components/Dialog'
@@ -16,6 +16,9 @@ import { formatCount, formatRelative } from '../format'
 import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './LibrariesPage'
 
 type Folder = Schemas['MusicFolderOut']
+
+/** Once imported, Plex's pictures are kept here: Humpback's (the import names them Plex's). */
+const KEPT_PICTURES = ARTIST_PICTURES.map((o) => (o.value === 'plex' ? { ...o, label: 'Humpback’s' } : o))
 
 const Icon = ({ d }: { d: string }) => (
   <svg
@@ -38,6 +41,9 @@ const SETTINGS = 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 
 const MOUNT =
   'The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2 or MUSIC_MOUNT_3 in .env: they’re mounted at /music2 and /music3.'
 
+const ARRIVALS =
+  'Files that arrive in this folder, from Lidarr for example, get the tags of their MusicBrainz release: titles, artists, numbers, MusicBrainz IDs, genres, and the folder’s cover if they have none. Humpback waits until nothing new has arrived for a few minutes. Then it asks Lidarr which release it downloaded, or goes by the release ID in the files, what they sound like, or a search. Only clear matches are written, as an edit you can undo. The rest wait for you in Edit → Tags. Needs changing files allowed.'
+
 const EVERY: { value: 24 | 168 | 720; label: string }[] = [
   { value: 24, label: 'Daily' },
   { value: 168, label: 'Weekly' },
@@ -49,7 +55,8 @@ const scansOf = (f: Folder) =>
   f.quick_auto && f.scan_auto ? ' · quick scans and re-scans' : f.quick_auto ? ' · quick scans' : f.scan_auto ? ' · re-scans' : ''
 
 /** One folder's own settings, in a dialog: whether it has quick scans and re-scans, whether the
- * actions on import run for what's new in it, and whether its files may be changed. */
+ * actions on import run for what's new in it, whether its files may be changed, and whether
+ * what arrives in it is tagged by itself. */
 function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFirst: boolean; busy: boolean; onClose: () => void }) {
   const change = useMusicFolder()
   const [name, setName] = useState(folder.name)
@@ -90,7 +97,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
         <div className="flex items-start justify-between gap-4">
           <span id="folder-scan-auto">
             <span className="block font-medium">
-              <Help text="As often as set for the library, every file in here is checked, which finds what a quick scan can’t, such as tags changed by another program. On a big folder it takes hours and keeps the disks busy. When off, every file is only checked when you press Re-scan.">
+              <Help text="Every file in here is checked as often as the library’s setting says. That finds what a quick scan can’t, such as tags changed by another app. On a big folder it takes hours and keeps the disks busy. When off, files are checked only when you choose Re-scan.">
                 Re-scans
               </Help>
             </span>
@@ -132,6 +139,19 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
             onChange={(on) => change.mutate({ allow: folder.id, on })}
           />
         </div>
+        <div className={`flex items-start justify-between gap-4 ${folder.tag_editing ? '' : 'opacity-50'}`}>
+          <span id="folder-tag-arrivals">
+            <span className="block font-medium">
+              <Help text={ARRIVALS}>Tag new arrivals</Help>
+            </span>
+          </span>
+          <Switch
+            on={folder.tag_editing && Boolean(folder.tag_arrivals)}
+            labelledBy="folder-tag-arrivals"
+            disabled={change.isPending || !folder.tag_editing}
+            onChange={(on) => change.mutate({ arrivals: folder.id, on })}
+          />
+        </div>
         {!isFirst && (
           <div className="flex items-start justify-between gap-4">
             <span>
@@ -160,6 +180,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const now = library.data
   const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
   const summary = useFilesSummary(libraryId, { reading: busy }).data
+  const [unscanned, setUnscanned] = useState(false)
   const read = useReadOwnLibrary()
   const change = useMusicFolder()
   const [path, setPath] = useState('')
@@ -176,7 +197,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
   const reading = active?.status === 'running' ? (active.progress as { folder?: number } | undefined)?.folder : undefined
   return (
     <Card
-      help="The library is scanned straight from the music folders, using the files’ tags. Everyone here sees it, plays from it, and has their own ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same track of the same release, the earlier folder’s file is the one played."
+      help="The library is scanned straight from the music folders’ tags. Everyone here plays from it, with their own ratings and scrobbles. Several folders make one library: an artist in two folders is one artist. When two folders have the same track of the same release, the earlier folder’s file plays."
       title="Folders"
       action={
         folders.length > 0 && (
@@ -343,10 +364,18 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                       'Not scanned yet.'
                     )}
                     {summary && summary.errors > 0 && (
-                      <span className="text-danger">
+                      <>
                         {' '}
-                        {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be scanned.
-                      </span>
+                        <Tooltip content="See which, and why">
+                          <button
+                            type="button"
+                            onClick={() => setUnscanned(true)}
+                            className="text-danger underline-offset-2 hover:underline"
+                          >
+                            {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be scanned.
+                          </button>
+                        </Tooltip>
+                      </>
                     )}
                   </span>
                   <Button variant="primary" busy={read.isPending} onClick={() => read.mutate(null)}>
@@ -359,7 +388,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span id="own-scan-every">
                   <span className="block font-medium">
-                    <Help text="A re-scan checks every file, and scans new and changed ones. Files added, removed, or renamed are picked up within a minute anyway by quick scans: a re-scan finds what they can’t, such as tags changed by another program. On a big library it takes hours and keeps the disks busy: weekly is plenty for most. Only for folders with re-scans on.">
+                    <Help text="A re-scan checks every file and scans the new and changed ones. Quick scans find files added, removed, or renamed within a minute. A re-scan finds what they can’t, such as tags changed by another app. On a big library it takes hours and keeps the disks busy, so weekly is plenty for most. Only for folders with re-scans on.">
                       How often folders are re-scanned
                     </Help>
                   </span>
@@ -400,8 +429,77 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
           onClose={() => setOpen(null)}
         />
       )}
+      {unscanned && libraryId !== undefined && <UnscannedDialog libraryId={libraryId} onClose={() => setUnscanned(false)} />}
       {confirm}
     </Card>
+  )
+}
+
+/** The files a scan couldn't read, and why: each can be ignored (not counted any more) until
+ * it changes. */
+function UnscannedDialog({ libraryId, onClose }: { libraryId: number; onClose: () => void }) {
+  const found = useFileErrors(libraryId, true)
+  const ignore = useIgnoreFileErrors(libraryId)
+  const files = found.data?.files ?? []
+  const count = found.data?.count ?? 0
+  const empty = found.isSuccess && count === 0
+  // (The last one ignored: nothing left to show.)
+  const drop = (ids: number[] | null) => ignore.mutate(ids, { onSuccess: () => (ids === null || count <= ids.length) && onClose() })
+  return (
+    <Dialog
+      title="Files that couldn’t be scanned"
+      subtitle="Humpback couldn’t read these files’ tags, so they’re not in the library. Fix or replace a file and the next scan reads it again. An ignored file isn’t counted until it changes."
+      onClose={onClose}
+      actions={
+        count > 1 && (
+          <Button size="sm" busy={ignore.isPending && ignore.variables === null} disabled={ignore.isPending} onClick={() => drop(null)}>
+            Ignore all
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-3 text-sm">
+        {ignore.isError && <Notice tone="error">{errorMessage(ignore.error)}</Notice>}
+        {found.isPending ? (
+          <Spinner />
+        ) : found.isError ? (
+          <Notice tone="error">{errorMessage(found.error)}</Notice>
+        ) : empty ? (
+          <p className="text-muted">None any more.</p>
+        ) : (
+          <>
+            {count > files.length && (
+              <p className="text-muted">
+                The first {formatCount(files.length)} of {formatCount(count)}.
+              </p>
+            )}
+            <ul className="divide-y divide-border">
+              {files.map((f) => (
+                <li key={f.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block break-all font-mono text-xs">{f.path}</span>
+                    <span className="block text-xs text-muted">
+                      {f.folder && `${f.folder} · `}
+                      {f.error}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Ignore ${f.path}`}
+                    busy={ignore.isPending && ignore.variables?.[0] === f.id}
+                    disabled={ignore.isPending}
+                    onClick={() => drop([f.id])}
+                  >
+                    Ignore
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </Dialog>
   )
 }
 
@@ -455,14 +553,14 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-artist-pictures">
             <span className="block font-medium">
-              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and a picture imported from Plex.">
+              <Help text="Which picture is shown when an artist has both an artist.jpg in their folder and one kept in Humpback, such as one imported from Plex.">
                 Artists’ pictures
               </Help>
             </span>
           </span>
           <Select
             value={now.artist_pictures ?? 'folder'}
-            options={ARTIST_PICTURES}
+            options={KEPT_PICTURES}
             onChange={(artist_pictures) => set.mutate({ artist_pictures })}
             labelledBy="own-artist-pictures"
             size="sm"
@@ -472,8 +570,8 @@ export function PicturesCard({ libraryId }: { libraryId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="own-picture-pick">
             <span className="block font-medium">
-              <Help text="For artists without a chosen header picture, logo or round picture (round pictures only for artists without their own, in the files or created here). Most popular: the one chosen on most other servers, otherwise (for headers) fanart.tv’s most liked. Random popular: one of the five most popular, chosen at random and kept until the next pick, here or in the artist’s editor. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
-                Pictures not chosen here
+              <Help text="For artists nobody chose a header picture, logo, or round picture for (round pictures only for artists without their own). Most popular: the one chosen on most other servers, else fanart.tv’s most liked. Random popular: one of the five most popular, kept until chosen again. Shuffle: any of them, chosen again as often as you set (round pictures at most hourly).">
+                Pictures from other Humpbacks
               </Help>
             </span>
           </span>

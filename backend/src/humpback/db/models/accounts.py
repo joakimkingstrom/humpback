@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -123,6 +124,21 @@ class Session(Base):
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
+class AppSignIn(Base):
+    """A sign-in for the desktop app, made in a browser (humpback.auth.app_sign_in): its code
+    goes back to the app, which swaps it for a session of its own. Good once, for a couple of
+    minutes, and only with the secret whose hash the app sent first."""
+
+    __tablename__ = "app_sign_ins"
+
+    # SHA-256 of the code; the code itself only goes to the app.
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The app's challenge: the base64url SHA-256 of a secret it keeps (PKCE's S256).
+    challenge: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[dt.datetime] = mapped_column(index=True)
+
+
 class Library(TimestampMixin, Base):
     __tablename__ = "libraries"
 
@@ -147,6 +163,16 @@ class Library(TimestampMixin, Base):
     # The server's public IP (from plex.tv), and where that is: home-network plays are
     # placed here on the listens map.
     public_address: Mapped[str | None] = mapped_column(String(64))
+    # The dials left out of the DJ button's (a playing station's dials), by name: "heavy",
+    # or one of the server's own by its slug (owner setting, Sonic analysis → Dial presets).
+    tuner_hidden: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    # The words the owner gave a dial's two ends, by dial as above: {"energy": {"low": "Zen",
+    # "high": "Techno Viking"}}. Only what was changed: the rest keeps the dial's own words.
+    dial_words: Mapped[dict[str, dict[str, str]]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     users: Mapped[list[LibraryConnection]] = relationship(back_populates="server")
 

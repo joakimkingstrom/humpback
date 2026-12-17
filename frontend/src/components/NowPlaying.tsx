@@ -40,7 +40,7 @@ import { nextTip, useLongPress } from './longPress'
 import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
-import { FormatBadge } from './NowPlayingBar'
+import { FormatBadge, FriendBadge } from './NowPlayingBar'
 import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
@@ -221,7 +221,7 @@ function View({
 
       <div
         className="side-panel absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
-        style={{ right: panel ? pw + 16 : 16 }}
+        style={{ right: panel ? pw + 16 : 'calc(var(--app-bar-right) + 16px)' }}
       >
         <Tucked>
           <KaraokeButton libraryId={libraryId} item={item} />
@@ -253,15 +253,8 @@ function View({
             className="relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] motion-reduce:transition-none"
             style={{ width: sizes.cover }}
           >
-            {/* (Another album: the cover's the right way up again.) */}
-            <Cover
-              key={item.album_item_key ?? item.item_key}
-              libraryId={libraryId}
-              item={item}
-              art={art}
-              player={player}
-              mode={settings.track_list}
-            />
+            {/* (Turned over, it stays so as the next track plays, from any album.) */}
+            <Cover libraryId={libraryId} item={item} art={art} player={player} mode={settings.track_list} />
           </div>
           <InfoScaled scale={sizes.info} box={infoBox}>
             <Info libraryId={libraryId} item={item} player={player} panel={panel} />
@@ -910,6 +903,7 @@ function Info({
               </button>
             </Tooltip>
           )}
+          <FriendBadge item={item} big />
           {label && <FormatBadge item={item} big />}
         </div>
         {item.cover_of?.artist && (
@@ -927,7 +921,7 @@ function Info({
           on={player.shuffled}
           onClick={() => void toggleShuffle()}
           d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
-          off={player.radio ? 'No shuffling on a radio: it picks as it goes' : undefined}
+          off={player.radio ? 'No shuffling on a radio: it chooses as it goes' : undefined}
         />
         <Control
           label="Previous"

@@ -17,6 +17,7 @@ import { PlayHomePage } from './pages/PlayHome'
 import { RatePage } from './pages/RatePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
 import { PairLinkPage } from './pages/PairLinkPage'
+import { AppSignInPage } from './pages/AppSignInPage'
 import { InvitePage } from './pages/InvitePage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
 import { TitleTips } from './components/Tooltip'
@@ -88,6 +89,8 @@ const router = createBrowserRouter([
   { path: '/invite/:token', element: <InvitePage /> },
   // A pairing link opened in a browser: it's for a server, so this says what to do with it.
   { path: '/pair/:token', element: <PairLinkPage /> },
+  // The desktop app's sign-in, in a browser (where passkeys work): the code goes back to the app.
+  { path: '/app-sign-in', element: <AppSignInPage /> },
   // The TV window: what the player in another window plays, big, for a TV.
   { path: '/tv', element: <TvPage /> },
   {

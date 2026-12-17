@@ -92,7 +92,7 @@ def _parts(template: str) -> list[_Part]:
                 )
         leftover = TOKEN.sub("", part.text)
         if "{" in leftover or "}" in leftover:
-            raise TemplateError("Fields are written {like_this}, or {track:02} for 01, 02...")
+            raise TemplateError("Fields are written {like_this}, or {track:02} for 01, 02…")
     names = [part.text for part in parts]
     if any(segment.strip() in ("..", ".") for segment in "".join(names).split("/")):
         raise TemplateError("The template can't contain . or .. folders.")

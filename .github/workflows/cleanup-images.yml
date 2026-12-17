@@ -1,6 +1,7 @@
 name: Clean up old images
 
-# Weekly (and by hand): old versions of ghcr.io/<owner>/humpback out of the registry.
+# Weekly (and by hand): old versions of the images (ghcr.io/<owner>/humpback-web, -worker,
+# -media and -sonic) out of the registry.
 # Every build adds versions (each multi-architecture image is an index plus one untagged image
 # per platform), so they pile up. Kept, always:
 # - `latest`, `stable` and `staging`, and the image of every GitHub release (its version);
@@ -32,6 +33,11 @@ concurrency:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    strategy:
+      # Each image by itself: one that fails leaves the others to finish.
+      fail-fast: false
+      matrix:
+        image: [web, worker, media, sonic]
     steps:
       # The image tags to keep: the moving ones, and every release's version (v0.1.214 and
       # hand-made 0.1.244 releases alike: image tags have no v).
@@ -49,21 +55,7 @@ jobs:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ github.token }}
-          package: humpback
-          exclude-tags: ${{ steps.keep.outputs.tags }}
-          keep-n-tagged: 30
-          delete-untagged: true
-          delete-ghost-images: true
-          delete-partial-images: true
-          older-than: 7 days
-          validate: true
-          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
-
-      # The analyser's image, the same way.
-      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
-        with:
-          token: ${{ github.token }}
-          package: humpback-sonic
+          package: humpback-${{ matrix.image }}
           exclude-tags: ${{ steps.keep.outputs.tags }}
           keep-n-tagged: 30
           delete-untagged: true

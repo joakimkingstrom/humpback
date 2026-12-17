@@ -50,7 +50,7 @@ def cmd_worker(args: argparse.Namespace) -> int:
     async def run() -> None:
         async with app.open_async(), service_use.counting():
             await app.run_worker_async(
-                queues=queues(echo=False),  # (humpback.network's: the echo container)
+                queues=queues(),  # (not humpback.network's: the echo container's)
                 concurrency=args.concurrency,
                 install_signal_handlers=True,
                 shutdown_graceful_timeout=SHUTDOWN_GRACE_SECONDS,
@@ -125,8 +125,6 @@ def cmd_openapi(_: argparse.Namespace) -> int:
 
 def cmd_import_plekstender(args: argparse.Namespace) -> int:
     """Take in one person's export from a Plekstender instance (humpback.plekstender_import)."""
-    import gzip
-
     from sqlalchemy import select
 
     from humpback import plekstender_import
@@ -138,8 +136,11 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
     else:
         with open(args.file, "rb") as f:
             raw = f.read()
-    if raw[:2] == b"\x1f\x8b":
-        raw = gzip.decompress(raw)
+    try:
+        export = plekstender_import.read_export(raw)
+    except plekstender_import.NotAnExport as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
 
     async def run() -> int:
         async with get_sessionmaker()() as db:
@@ -148,7 +149,7 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
                 print(f"Nobody here is called {args.user!r}", file=sys.stderr)
                 return 1
             try:
-                came = await plekstender_import.take_in(db, user, json.loads(raw))
+                came = await plekstender_import.take_in(db, user, export)
             except plekstender_import.NotAnExport as exc:
                 print(str(exc), file=sys.stderr)
                 return 1
@@ -158,8 +159,8 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
                 "left out. Run it again once the library has been read."
             )
         print(
-            f"{came['items']} tracks, albums and artists got a rating or plays; "
-            f"{came['listens']} listens, {came['gigs']} gigs and {came['upcoming']} upcoming "
+            f"{came['items']} tracks, albums and artists got a rating or scrobbles; "
+            f"{came['listens']} scrobbles, {came['gigs']} gigs and {came['upcoming']} upcoming "
             "gigs came over."
         )
         return 0

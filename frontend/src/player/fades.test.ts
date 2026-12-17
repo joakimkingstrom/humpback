@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { fadeIn, fadeOut, fadePlan, gapless, quietSpan, skipFade } from './fades'
+import { fadeIn, fadeOut, fadePlan, gapless, handoverAfter, quietSpan, rampAt, skipFade } from './fades'
 
 const song = (over: Partial<QueueItem>): QueueItem =>
   ({ item_id: 1, item_key: 1, title: 'x', album_item_key: 200, start_ramp: [], end_ramp: [], ...over }) as QueueItem
@@ -13,8 +13,20 @@ it('finds how long an intro or an ending stays quiet', () => {
     [-9.76, 0.4],
     [3.05, 8.5],
   ]
-  expect(quietSpan(ramp)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
+  expect(quietSpan(ramp, -9)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
+  // Quieter still (the default): less of it counts.
+  expect(quietSpan(ramp)).toBeCloseTo((31 / 41.24) * 0.4, 3)
   expect(quietSpan([[0, 0]])).toBe(0) // loud from the start
+  // Humpback's own ramps: each half second's middle. Loud in the first: no quiet part.
+  expect(
+    quietSpan(
+      [
+        [-7, 0.25],
+        [-2, 0.75],
+      ],
+      -30,
+    ),
+  ).toBe(0)
   expect(quietSpan([])).toBeNull()
   expect(
     quietSpan([
@@ -24,7 +36,7 @@ it('finds how long an intro or an ending stays quiet', () => {
   ).toBe(6) // quiet all along what's known
 })
 
-it('overlaps a quiet ending with a quiet intro, within the length set', () => {
+it('starts the next track in a quiet ending, by its own quiet intro, within the length set', () => {
   const out = song({
     album_item_key: 1,
     end_ramp: [
@@ -41,18 +53,46 @@ it('overlaps a quiet ending with a quiet intro, within the length set', () => {
       [0, 4],
     ],
   }) // quiet for 2 s
-  const plan = fadePlan(out, into, on)!
-  expect(plan.start).toBeCloseTo(6.65)
-  expect(plan.out).toBeCloseTo(6.65)
-  expect(plan.in).toBeCloseTo(4.65) // (its first 2 s are quiet anyway)
+  const plan = fadePlan(out, into, { ...on, quietEnd: -9, quietStart: -9 })!
+  expect(plan).toEqual({ start: expect.closeTo(6.65) }) // (4.65 s of quiet ending, 2 s of intro)
   // Never longer than set.
-  expect(fadePlan(out, into, { ...on, seconds: 5 })!.start).toBe(5)
+  expect(fadePlan(out, into, { ...on, seconds: 5, quietEnd: -9, quietStart: -9 })!.start).toBe(5)
+  // Lower levels: less counts as quiet, so the next song comes in later (quiet for its last
+  // 4.2 s, and its first 1.81 s).
+  const later = fadePlan(out, into, { ...on, quietEnd: -12, quietStart: -12 })!
+  expect(later.start).toBeCloseTo(4.2 + (28 / 31) * 2, 3)
+  expect(fadePlan(out, into, on)).toEqual(fadePlan(out, into, { ...on, quietEnd: -20, quietStart: -20 })) // (the default)
 })
 
-it('crossfades plainly without ramps, and not at all when off or on an album', () => {
+it('starts the next track as the last ends without ramps, off, on an album, or with no quiet', () => {
   const a = song({ album_item_key: 1 })
   const b = song({ album_item_key: 2 })
-  expect(fadePlan(a, b, on)).toEqual({ start: 15, out: 15, in: 15 })
+  expect(fadePlan(a, b, on)).toBeNull()
+  // A hard ending into a loud start: nothing to overlap, so no clash (it was half a second).
+  const hard = song({
+    end_ramp: [
+      [-7, 0.25],
+      [-3, 0.75],
+    ],
+  })
+  const loud = song({
+    album_item_key: 201,
+    start_ramp: [
+      [-2, 0.25],
+      [-1, 0.75],
+    ],
+  })
+  expect(fadePlan(hard, loud, { ...on, quietEnd: -30, quietStart: -30 })).toBeNull()
+  // A loud start after a quiet ending: it starts where the ending falls below the setting.
+  const fading = song({
+    end_ramp: [
+      [-60, 0.25],
+      [-40, 0.75],
+      [-20, 1.25],
+    ],
+  })
+  expect(fadePlan(fading, loud, { ...on, quietEnd: -30, quietStart: -30 })!.start).toBeCloseTo(1, 3)
+  expect(fadePlan(song({ album_item_key: 1, end_ramp: [[0, 0]] }), song({ album_item_key: 2, start_ramp: [[0, 0]] }), on)).toBeNull()
   expect(fadePlan(a, b, { ...on, on: false })).toBeNull()
   expect(gapless(a, song({ album_item_key: 1 }))).toBe(true)
   expect(fadePlan(a, song({ album_item_key: 1 }), on)).toBeNull()
@@ -66,7 +106,7 @@ it('fades a skip: the next song comes in as a sweet fade brings it in; the curve
   // quicker than half a second.
   expect(
     skipFade(
-      { ...on, skipSeconds: 5 },
+      { ...on, skipSeconds: 5, quietStart: -9 },
       'click',
       song({
         start_ramp: [
@@ -99,4 +139,47 @@ it('fades a skip: the next song comes in as a sweet fade brings it in; the curve
   expect(fadeOut(0)).toBe(1)
   expect(fadeIn(1)).toBe(1)
   expect(fadeOut(0.5) ** 2 + fadeIn(0.5) ** 2).toBeCloseTo(1)
+})
+
+it('reads a ramp between its points, and the song’s own level past them', () => {
+  const ramp = [
+    [-40, 0.25],
+    [-20, 0.75],
+    [-2, 1.25],
+  ]
+  expect(rampAt(ramp, 0.5)).toBeCloseTo(-30)
+  expect(rampAt(ramp, 0)).toBe(-40)
+  expect(rampAt(ramp, 5)).toBe(0)
+  expect(rampAt([], 1)).toBe(0)
+})
+
+it('shows the incoming track once it’s the louder of the two', () => {
+  const out = song({
+    end_ramp: [
+      [-40, 0],
+      [-20, 3],
+      [0, 6],
+    ],
+  })
+  const into = song({
+    start_ramp: [
+      [-40, 0],
+      [-9, 2],
+      [0, 4],
+    ],
+  })
+  // Where the outgoing track's ending falls below the incoming one's intro (just after 1.8 s).
+  const at = handoverAfter({ start: 6 }, out, into)
+  expect(at).toBeGreaterThan(1.8)
+  expect(at).toBeLessThan(1.9)
+  // Nothing known of either: at once.
+  expect(handoverAfter({ start: 4 }, song({}), song({}))).toBe(0)
+  // Never after the outgoing one ends.
+  const silent = song({
+    start_ramp: [
+      [-90, 0],
+      [-90, 30],
+    ],
+  })
+  expect(handoverAfter({ start: 4 }, out, silent)).toBe(4)
 })

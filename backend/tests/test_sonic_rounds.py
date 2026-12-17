@@ -170,6 +170,10 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await friend.delete(f"{url}/heavier", headers=CSRF)).status_code == 403
     assert (await friend.get(f"{url}/dials")).status_code == 403
     assert (await post(friend, f"{url}/dials", json={"low": "a", "high": "b"})).status_code == 403
+    shown = {"shown": False}
+    assert (await friend.put(f"{url}/tuner/energy", json=shown, headers=CSRF)).status_code == 403
+    words = {"low": "Zen", "high": None}
+    assert (await friend.put(f"{url}/words/energy", json=words, headers=CSRF)).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -204,9 +208,13 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     # The other dial, calm to energetic, has rounds of its own, asked of any kind of music.
     energy = {"dial": "energy"}
     asked = set()
-    for _ in range(12):
+    # (Pairs are drawn at random: a dozen can miss Glory Box now and then, so ask until it
+    # comes up, as it will.)
+    for _ in range(100):
         pair = (await post(owner, f"{url}/next", params=energy)).json()
         asked |= {pair["a"]["item_key"], pair["b"]["item_key"]}
+        if 304 in asked:
+            break
     assert 304 in asked
     assert (await post(owner, f"{url}/{pair['id']}", json={"pick": "b"})).status_code == 204
     result = (await owner.get(url, params=energy)).json()
@@ -315,6 +323,22 @@ async def test_the_dials_are_drawn_along_each_track(
     async with get_sessionmaker()() as db:
         assert await sonic_dials.draw(db, data_dir, path, library_id) == {"energy": 0}
     assert (await owner.get(f"{url}/tracks/300")).json()["curves"] == {}
+
+    # No answers to teach it with, but going by the network's direction (CLAP's numbers too,
+    # as `place` has just said): drawn by that.
+    good.clap = None
+    good.answers = good.decided = 0
+    good.guess, good.guess_from, good.best = True, "network", "network"
+    good.weights = np.array([1.0, 0, 0, 0])
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text("UPDATE sonic_imports SET dials = jsonb_set(dials, '{energy,set}', '\"network\"')")
+        )
+        await db.commit()
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {"energy": 5}
+        assert await sonic_dials.draw(db, data_dir, path, library_id) == {}  # (nothing new)
+    curves = (await owner.get(f"{url}/tracks/300")).json()["curves"]
+    assert curves["energy"][0] == "0" and curves["energy"][2] == "9"
 
 
 def test_places_by_rank() -> None:
@@ -511,3 +535,59 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
             await db.scalar(text("SELECT count(*) FROM track_analyses WHERE own ? :s"), {"s": slug})
             == 0
         )
+
+
+async def test_dials_left_off_the_dj_button(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The owner chooses which dials show on the DJ button, for everyone: any of the four
+    every library has, and the server's own; a removed dial is no longer left out."""
+    owner, sid = await owner_with_own_library(app)
+    await _analysed(plex, tmp_path, {})
+    url = f"/api/libraries/{sid}/sonic"
+
+    async def show(dial: str, shown: bool) -> httpx.Response:
+        return await owner.put(f"{url}/tuner/{dial}", json={"shown": shown}, headers=CSRF)
+
+    assert (await owner.get(url)).json()["tuner_hidden"] == []
+    assert (await show("popularity", False)).json() == ["popularity"]
+    assert (await show("bright", False)).json() == ["popularity", "bright"]
+    assert (await show("bright", False)).json() == ["popularity", "bright"]  # (once)
+    assert (await show("popularity", True)).json() == ["bright"]
+    assert (await show("nope", False)).status_code == 404
+    assert (await show("x" * 17, False)).status_code == 422
+    made = (await post(owner, f"{url}/dials", json={"low": "Dry", "high": "Wet"})).json()
+    assert (await show(made["slug"], False)).json() == ["bright", made["slug"]]
+    # Everyone's status says so: the DJ button is theirs too.
+    assert (await owner.get(url)).json()["tuner_hidden"] == ["bright", made["slug"]]
+    assert (await owner.delete(f"{url}/dials/{made['slug']}", headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json()["tuner_hidden"] == ["bright"]
+
+
+async def test_the_words_at_a_dials_ends(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The owner names a dial's two ends, for everyone: any of the four every library has,
+    and the server's own; an end left empty has the dial's own words again, and a removed
+    dial's words go with it."""
+    owner, sid = await owner_with_own_library(app)
+    await _analysed(plex, tmp_path, {})
+    url = f"/api/libraries/{sid}/sonic"
+
+    async def name(dial: str, low: str | None, high: str | None) -> httpx.Response:
+        return await owner.put(f"{url}/words/{dial}", json={"low": low, "high": high}, headers=CSRF)
+
+    assert (await owner.get(url)).json()["dial_words"] == {}
+    assert (await name("energy", " Zen ", "Techno Viking")).json() == {
+        "energy": {"low": "Zen", "high": "Techno Viking"}
+    }
+    assert (await name("rating", "", "Simply the best")).json()["rating"] == {
+        "low": None,
+        "high": "Simply the best",
+    }
+    # (Both ends empty: the dial's own words again.)
+    assert "energy" not in (await name("energy", "", None)).json()
+    assert (await name("nope", "a", "b")).status_code == 404
+    assert (await name("rating", "x" * 41, None)).status_code == 422
+    made = (await post(owner, f"{url}/dials", json={"low": "Dry", "high": "Wet"})).json()
+    assert (await name(made["slug"], "Desert", "Ocean")).status_code == 200
+    # Everyone's status says so: the dials are theirs too.
+    assert set((await owner.get(url)).json()["dial_words"]) == {"rating", made["slug"]}
+    assert (await owner.delete(f"{url}/dials/{made['slug']}", headers=CSRF)).status_code == 204
+    assert set((await owner.get(url)).json()["dial_words"]) == {"rating"}

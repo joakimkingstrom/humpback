@@ -936,7 +936,7 @@ export function AlbumFlow({
               {[
                 album.year,
                 album.release_type && album.release_type !== 'Album' ? album.release_type : null,
-                `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`,
+                `${formatCount(plays)} ${plays === 1 ? 'scrobble' : 'scrobbles'}`,
               ]
                 .filter(Boolean)
                 .join(' · ')}

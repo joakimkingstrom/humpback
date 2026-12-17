@@ -1,7 +1,9 @@
 name: humpback
 
-# The services that run Humpback itself (db-init, frontend, worker, media) are built here,
-# from this folder's Dockerfile, the first time they start; the sonic analyser from analyser/.
+# The services that run Humpback itself are built here, from this folder's Dockerfile, the
+# first time they start: an image for each kind, with only what it uses (humpback-web for the
+# web app, humpback-worker for db-init, the worker and echo, humpback-media for media); the
+# sonic analyser from analyser/.
 # After fetching newer code, `docker compose up -d --build` builds them again.
 
 services:
@@ -38,8 +40,10 @@ services:
 
   # Applies database migrations, then exits. The app services wait for it.
   db-init:
-    build: .
-    image: humpback
+    build:
+      context: .
+      target: worker
+    image: humpback-worker
     restart: "no"
     env_file: .env
     environment:
@@ -63,8 +67,10 @@ services:
 
   # Web app: serves the API under /api and the frontend for everything else.
   frontend:
-    build: .
-    image: humpback
+    build:
+      context: .
+      target: web
+    image: humpback-web
     restart: unless-stopped
     env_file: .env
     environment:
@@ -111,8 +117,10 @@ services:
 
   # Background jobs (library sync, bulk artwork, playlist refreshes...).
   worker:
-    build: .
-    image: humpback
+    build:
+      context: .
+      target: worker
+    image: humpback-worker
     restart: unless-stopped
     env_file: .env
     environment:
@@ -160,8 +168,10 @@ services:
   # way out to the internet). It only answers requests the web app signed, so of .env it's
   # given APP_SECRET_KEY alone: not the database's password or any service's key.
   media:
-    build: .
-    image: humpback
+    build:
+      context: .
+      target: media
+    image: humpback-media
     restart: unless-stopped
     environment:
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
@@ -196,7 +206,9 @@ services:
   # library; after that it looks for new music every hour. It never talks to Humpback or
   # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
-    build: ./analyser
+    build:
+      context: .
+      dockerfile: analyser/Dockerfile
     image: humpback-sonic
     profiles: ["sonic"]
     restart: unless-stopped
@@ -238,8 +250,10 @@ services:
   # sonic/ (the analysis taken from the network). For an address of its own on the home
   # network, see compose.override.example.yaml.
   echo:
-    build: .
-    image: humpback
+    build:
+      context: .
+      target: worker
+    image: humpback-worker
     restart: unless-stopped
     env_file: .env
     environment:
@@ -331,6 +345,30 @@ services:
     # After the web app: its mounts make the shared volumes, owned by the app's user.
     depends_on:
       - frontend
+    security_opt:
+      - no-new-privileges:true
+
+  # Optional: Humpback on the internet through a Cloudflare Tunnel, with no port opened on
+  # this machine: `docker compose --profile cloudflared up -d`, or COMPOSE_PROFILES=cloudflared
+  # in .env. Make the tunnel in Cloudflare's dashboard (Zero Trust -> Networks -> Tunnels), put
+  # its token in .env as CLOUDFLARE_TUNNEL_TOKEN, and give it a public hostname whose service
+  # is http://frontend:8080. Put Cloudflare Access in front of it if you like (ACCESS_TEAM_DOMAIN
+  # and ACCESS_AUD, further down .env.example).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["cloudflared"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # Not required here, as with SearXNG's secret: without it, cloudflared says so and stops.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    read_only: true
+    networks:
+      - default
+    depends_on:
+      - frontend
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
 

@@ -23,6 +23,7 @@ from humpback.api.schemas import (
     LyricsStopIn,
     TagChangeSetOut,
 )
+from humpback.db.instance import get_services_off
 from humpback.db.models import FileScan, Library, MediaFile, TagChangeSet
 from humpback.jobs import abandoned
 from humpback.tags import lyrics
@@ -67,6 +68,11 @@ async def look_up_lyrics(
     if server is None or not server.local_path_prefix:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
+        )
+    if "lrclib" in await get_services_off(db):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "LRCLIB is turned off (Settings → Services → Music).",
         )
     mode = body.mode or ("all" if body.again else "new")
     params: dict[str, object] = {"albums": sorted(set(body.albums)), "mode": mode}

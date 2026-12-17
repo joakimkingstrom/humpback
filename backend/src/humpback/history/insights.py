@@ -424,10 +424,11 @@ class RediscoverSong:
     artist_item_key: int | None = None
 
 
-# One row per song: releases of the same song (by artist and normalised title) count
-# together, shown as the best-rated release; hidden when any of them was hidden. Plays:
-# Plex's count or the whole history's, whichever is higher (the history includes Plex's
-# plays, when they were captured).
+# One row per song: releases of the same song count together, shown as the best-rated
+# release; hidden when any of them was hidden. A song is its track artist and normalised
+# title (a compilation's copy is the artist's own, not Various Artists'). Plays: Plex's
+# count or the whole history's, whichever is higher (the history includes Plex's plays,
+# when they were captured).
 _SONGS = """
     WITH songs AS (
         SELECT (array_agg(t.item_key ORDER BY s.user_rating DESC NULLS LAST,
@@ -444,7 +445,7 @@ _SONGS = """
         LEFT JOIN hidden_songs h
           ON h.user_id = :user_id AND h.library_id = t.library_id AND h.item_key = t.item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-        GROUP BY t.artist_item_key, t.title_norm
+        GROUP BY coalesce(t.artist_key, t.artist_item_key::text), t.title_norm
     )
 """
 

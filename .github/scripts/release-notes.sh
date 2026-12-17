@@ -44,7 +44,9 @@ if [ -n "$deps" ]; then
 fi
 if [ -n "$pulls" ]; then printf '\n</details>\n'; fi
 
-printf '\nImage: `ghcr.io/%s/humpback:%s` (also `stable`).\n' "${REPO%%/*}" "$version"
+owner=${REPO%%/*}
+printf '\nImages: `ghcr.io/%s/humpback-web`, `-worker`, `-media` and `-sonic`, tagged `%s` (also `stable`).\n' \
+  "$owner" "$version"
 if [ -n "$previous" ]; then
   printf '\nAll changes: https://github.com/%s/compare/%s...v%s\n' "$REPO" "$previous" "$version"
 fi

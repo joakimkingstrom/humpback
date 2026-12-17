@@ -14,7 +14,8 @@ from sqlalchemy import delete, func, select, tuple_
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.schemas import (
-    DeletedOut,
+    DeletingOut,
+    DeletionOut,
     ImportStatusOut,
     LastFmImportIn,
     LibreFmImportIn,
@@ -39,7 +40,7 @@ from humpback.db.models import (
     ListenImport,
     User,
 )
-from humpback.history.duplicates import IMPORTED, mark_duplicates
+from humpback.history.duplicates import mark_duplicates
 from humpback.history.file_import import FileImportError, read_apple, read_spotify
 from humpback.history.lastfm import LastFmClient, LastFmError
 from humpback.history.lastfm_import import client_for, next_window_start
@@ -60,6 +61,8 @@ from humpback.history.stats import zone as stats_zone
 from humpback.history.store import insert_listens, scrobble_row
 from humpback.worker import (
     ACTIVE,
+    deleting_scrobbles,
+    enqueue_delete_scrobbles,
     enqueue_listen_counts,
     enqueue_listen_import,
     enqueue_listenbrainz,
@@ -200,26 +203,25 @@ async def export_listens(user: UserDep) -> StreamingResponse:
     )
 
 
-@router.delete("", response_model=DeletedOut)
+@router.delete("", response_model=DeletingOut, status_code=status.HTTP_202_ACCEPTED)
 async def delete_listens(
     db: DbDep, user: UserDep, source: ListenSource | None = None
-) -> DeletedOut:
-    """Delete the user's listens from one source, or all of them."""
+) -> DeletingOut:
+    """Delete the user's scrobbles from one source, or all of them. A few hundred thousand
+    take a while, so the worker does it: `GET /api/listens/deleting` says when it's done."""
     if await active_import(db, user) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the running import to finish.")
-    stmt = delete(Listen).where(Listen.user_id == user.id)
-    if source is not None:
-        stmt = stmt.where(Listen.source == source)
-    result = await db.execute(stmt)
-    if source is None or source in IMPORTED:
-        # Forget past imports too, so the next one fetches the whole history again.
-        forget = delete(ListenImport).where(ListenImport.user_id == user.id)
-        if source is not None:
-            forget = forget.where(ListenImport.source == source)
-        await db.execute(forget)
-    await db.commit()
-    await enqueue_listen_counts([user.id])
-    return DeletedOut(deleted=int(getattr(result, "rowcount", 0) or 0))
+    mine = [Listen.user_id == user.id] + ([Listen.source == source] if source else [])
+    count = await db.scalar(select(func.count()).select_from(Listen).where(*mine)) or 0
+    if not await enqueue_delete_scrobbles(user.id, source):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Scrobbles are already being removed.")
+    return DeletingOut(deleting=count)
+
+
+@router.get("/deleting", response_model=DeletionOut)
+async def deleting(db: DbDep, user: UserDep) -> DeletionOut:
+    """Whether a deletion of your scrobbles is under way."""
+    return DeletionOut(deleting=await deleting_scrobbles(db, user.id))
 
 
 @router.delete("/{listen_id:int}", status_code=status.HTTP_204_NO_CONTENT)

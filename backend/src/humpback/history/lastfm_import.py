@@ -16,7 +16,7 @@ from humpback.db.instance import get_lastfm_api_key
 from humpback.db.models import ListenImport
 from humpback.history.duplicates import mark_duplicates
 from humpback.history.lastfm import LIBREFM_KEY, LastFmClient, LastFmError, RecentTracksPage
-from humpback.history.store import insert_listens, scrobble_row, stopped_import
+from humpback.history.store import add_listens, scrobble_row, stopped_import
 from humpback.jobs import JobStopped, check_stop
 
 log = logging.getLogger(__name__)
@@ -121,7 +121,7 @@ async def run_lastfm_import(
                 for s in result.scrobbles
                 if floor is None or s.listened_at > floor
             ]
-            added = await insert_listens(db, rows)
+            added = await add_listens(db, job.user_id, rows)
             stats["added"] += added
             stats["existing"] += len(rows) - added
             progress = {
@@ -138,6 +138,8 @@ async def run_lastfm_import(
                 break
             page += 1
             await sleep(REQUEST_INTERVAL)
+        # Each page was compared as it was stored; once more over the whole history, for
+        # plays stored before that.
         await mark_duplicates(db, job.user_id)
         job.status = "succeeded"
     except JobStopped as stopped:

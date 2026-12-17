@@ -89,7 +89,7 @@ export function RatePage() {
         <p className="mb-4 text-sm text-muted">
           Ratings are saved under your own account.{' '}
           <Link to="/history/ratings" className="text-accent underline">
-            Everything you've rated
+            Everything you’ve rated
           </Link>
         </p>
       </div>
@@ -235,7 +235,7 @@ function Rater({ libraryId }: { libraryId: number }) {
             <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
           </div>
           {settings.layout === 'swipe' && !settings.game && (
-            <Tooltip content="Play each card's track as it comes up (for albums and artists, one of their most popular tracks).">
+            <Tooltip content="Play each card’s track as it comes up (for albums and artists, one of their most popular tracks).">
               <button
                 type="button"
                 aria-pressed={settings.autoplay}
@@ -521,7 +521,7 @@ function SwipeView({
       )}
       {game && unplayable >= MAX_UNPLAYABLE && (
         <Notice tone="warn">
-          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file to play). Try another selection,
+          The last {MAX_UNPLAYABLE} cards couldn’t be played (silent intros, very short titles, or no file to play). Try another selection,
           or{' '}
           <button type="button" className="underline" onClick={keepGoing}>
             keep going
@@ -607,7 +607,7 @@ function SwipeView({
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted">
               {value !== null && value !== undefined && <Badge tone="accent">Rated {starsText(value)} ★</Badge>}
-              {!guessing && <span>{formatCount(item.plays)} plays</span>}
+              {!guessing && <span>{formatCount(item.plays)} scrobbles</span>}
               {!guessing && item.popularity !== null && <span>Popularity {formatCompact(item.popularity)}</span>}
               {!game && (
                 <span className="ml-auto">
@@ -798,10 +798,10 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
                 <p className="truncate text-xs text-muted">{details(item)}</p>
               </div>
               <Tooltip
-                content="Plays (the library’s count or your listening history, whichever is higher)"
+                content="Scrobbles (the library’s count or your listening history, whichever is higher)"
                 className="hidden w-20 justify-end sm:inline-flex"
               >
-                <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} plays</span>
+                <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} scrobbles</span>
               </Tooltip>
               <span className="hidden w-10 text-right text-xs text-muted tabular-nums md:block">{formatDuration(item.duration_ms)}</span>
               <PlayButton libraryId={libraryId} itemKey={item.item_key} title={item.title} size="size-7" />
@@ -896,7 +896,7 @@ function AlbumRater({ libraryId, queue, overrides, rate }: ViewProps) {
           </div>
           <StarRating label={`Rate the album ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.item_key, r)} />
           <p className="text-xs text-muted">
-            {formatCount(item.plays)} plays
+            {formatCount(item.plays)} scrobbles
             {item.critic_rating !== null && ` · critics ${item.critic_rating.toFixed(1)}/10`}
           </p>
         </div>
@@ -957,7 +957,7 @@ function ArtistRater({ libraryId, queue, overrides, rate }: ViewProps) {
           </CoverRating>
           <h2 className="text-2xl font-bold leading-tight">{item.title}</h2>
           <StarRating label={`Rate the artist ${item.title}`} value={value} size="size-7" onChange={(r) => rate(item.item_key, r)} />
-          <p className="text-xs text-muted">{formatCount(item.plays)} plays</p>
+          <p className="text-xs text-muted">{formatCount(item.plays)} scrobbles</p>
           {item.summary && <Biography key={item.item_key} text={item.summary} />}
         </div>
         <div className="min-w-0 space-y-4">

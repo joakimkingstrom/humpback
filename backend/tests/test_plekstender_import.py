@@ -194,5 +194,35 @@ def test_where_the_music_folder_was_is_worked_out() -> None:
     ours = [(1, "/music/Radiohead/OK Computer/02 Paranoid Android.flac")]
     theirs = [(9, "/data/media/music/Radiohead/OK Computer/02 Paranoid Android.flac")]
     # (As little as tells them apart: /data/media/music/… there is /music/… here.)
-    assert plekstender_import.prefixes(theirs, ours) == ("/data/media", "/")
-    assert plekstender_import.prefixes([(9, "/elsewhere/x.flac")], ours) == (None, None)
+    assert own_import.prefixes(theirs, ours) == ("/data/media", "/")
+    assert own_import.prefixes([(9, "/elsewhere/x.flac")], ours) == (None, None)
+
+
+def test_an_export_that_cant_be_read_says_why() -> None:
+    import gzip
+
+    whole = b'{"format": "plekstender-export", "version": 1}'
+    assert plekstender_import.read_export(whole)["format"] == "plekstender-export"
+    assert plekstender_import.read_export(gzip.compress(whole))["version"] == 1
+    for raw, said in [
+        (b"", "The export is empty"),
+        (b"\n", "The export is empty"),
+        (b'ERROR:  relation "users" does not exist', "it isn't JSON ('ERROR:"),
+        (b"[1, 2]", "This isn't a Plekstender export"),
+    ]:
+        with pytest.raises(plekstender_import.NotAnExport, match=said.replace("(", r"\(")):
+            plekstender_import.read_export(raw)
+
+
+def test_the_plex_import_finds_where_the_music_folder_was_by_itself() -> None:
+    from types import SimpleNamespace
+
+    # (Track, path, artist, album, title, album, artist: the names differ, so only the file
+    # can pair them.)
+    ours = [(1, "/music/Radiohead/OK Computer/01 Airbag.flac", "radiohead", "ok", "Airbag", 2, 3)]
+    theirs = [(10, "/data/media/music/Radiohead/OK Computer/01 Airbag.flac", "", "", "", 20, 30)]
+    unmapped = SimpleNamespace(library_path_prefix=None, local_path_prefix=None)
+    assert own_import.pair(unmapped, theirs, ours) == {10: 1}  # type: ignore[arg-type]
+    # (A mapping set by hand still goes first.)
+    wrong = SimpleNamespace(library_path_prefix="/elsewhere", local_path_prefix="/music")
+    assert own_import.pair(wrong, theirs, ours) == {}  # type: ignore[arg-type]

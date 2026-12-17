@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import av
 import numpy as np
@@ -252,6 +253,41 @@ def test_the_command(
     assert cli.main(["analyse", str(music), "--quiet", "--limit", "0"]) == 0
     assert "3 already known" in capsys.readouterr().out
     assert not any(".sonic" in str(p) for p in music_files(music))
+
+
+def test_watching_tries_a_file_it_couldnt_read_again_only_once_it_changes(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No loop: not by the clock, however long it runs (Humpback tells its admins which, to
+    fix). A file that changes is tried again."""
+    db = tmp_path / "sonic.db"
+    failed: list[int] = []
+
+    def analysing(*args: Any, **kwargs: Any) -> Any:
+        assert kwargs.get("retry_failed") is False
+        progress = analyse_folder(*args, **kwargs | {"analyser": analyser})
+        failed.append(progress.failed)
+        return progress
+
+    monkeypatch.setattr(cli, "analyse_folder", analysing)
+    naps: list[float] = []
+
+    def nap(seconds: float) -> None:
+        naps.append(seconds)
+        if len(naps) == 30:
+            broken = music / "Artist" / "Album" / "03 broken.mp3"
+            broken.write_bytes(broken.read_bytes() + b"more")
+        if len(naps) == 32:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", nap)
+    argv = ["--db", str(db), "watch", str(music), "--every", "60", "--quiet", "--no-words"]
+    assert cli.main(argv) == 0
+    # Read and failed at first; then 29 hours of looks leave it alone; changed, tried again.
+    assert failed[0] == 1 and failed[1:30] == [0] * 29 and failed[30] == 1
 
 
 def test_watching_looks_again_and_says_only_what_is_new(

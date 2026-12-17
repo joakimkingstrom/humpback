@@ -7,7 +7,6 @@ export const keys = {
   servers: ['servers'] as const,
   available: ['servers', 'available'] as const,
   sections: (id: number) => ['servers', id, 'sections'] as const,
-  adminLibraries: ['admin', 'servers'] as const,
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
   ownLibrary: ['own-library'] as const,
@@ -166,7 +165,8 @@ export function useSetPicturePick() {
 }
 
 /** Add a music folder to the library ({path}), take one out ({remove}), read one again
- * ({scan}), say whether its files may be changed ({allow, on}), whether it's re-scanned on the
+ * ({scan}), say whether its files may be changed ({allow, on}), whether what arrives in it is tagged
+ * by itself ({arrivals, on}), whether it's re-scanned on the
  * schedule ({auto, on}) or has quick scans ({quick, on}), name it ({rename, name}), put it first ({first}), say whether the actions on import run for it ({actions, on}), or how often that scan runs ({every}: hours). */
 export function useMusicFolder() {
   const qc = useQueryClient()
@@ -177,6 +177,7 @@ export function useMusicFolder() {
         | { remove: number }
         | { scan: number }
         | { allow: number; on: boolean }
+        | { arrivals: number; on: boolean }
         | { auto: number; on: boolean }
         | { quick: number; on: boolean }
         | { actions: number; on: boolean }
@@ -213,9 +214,14 @@ export function useMusicFolder() {
                             params: { path: { folder_id: to.allow } },
                             body: { tag_editing: to.on },
                           })
-                        : 'remove' in to
-                          ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
-                          : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+                        : 'arrivals' in to
+                          ? api.PUT('/api/own-library/folders/{folder_id}', {
+                              params: { path: { folder_id: to.arrivals } },
+                              body: { tag_arrivals: to.on },
+                            })
+                          : 'remove' in to
+                            ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+                            : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
       ),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)
@@ -227,7 +233,7 @@ export function useMusicFolder() {
 export type ImportPart = NonNullable<Schemas['OwnImportIn']['parts']>[number]
 
 /** Bring things over from a Plex server's library to the own one: the parts chosen (ratings,
- * play counts, playlists, radio stations, artists' pictures). */
+ * play counts, playlists, artists' pictures and the rest). */
 export function useImportFromPlex() {
   const qc = useQueryClient()
   return useMutation({
@@ -331,27 +337,6 @@ export function useSelectSections(libraryId: number) {
 }
 
 // --- admin -------------------------------------------------------------------------
-
-export function useAdminLibraries() {
-  return useQuery({
-    queryKey: keys.adminLibraries,
-    queryFn: () => unwrap(api.GET('/api/admin/libraries')),
-  })
-}
-
-export function useApproveLibrary() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, approved }: { id: number; approved: boolean }) =>
-      unwrap(
-        api.PUT('/api/admin/libraries/{library_id}', {
-          params: { path: { library_id: id } },
-          body: { approved },
-        }),
-      ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.adminLibraries }),
-  })
-}
 
 export function useAdminUsers() {
   return useQuery({
@@ -465,6 +450,8 @@ const DEFAULT_PLAYER: PlayerSettings = {
   autoplay_albums: 'next',
   autoplay_recent: false,
   sound_curve: false,
+  whose_names: true,
+  whose_colours: {},
   moar_mode: 'artist',
   moar_pick: 0.5,
   bridge_min: 0,
@@ -479,6 +466,8 @@ const DEFAULT_PLAYER: PlayerSettings = {
   downmix: false,
   fades: true,
   fade_seconds: 15,
+  fade_end_db: -20,
+  fade_start_db: -20,
   skip_fade: false,
   hold_fade: true,
   skip_fade_seconds: 3,

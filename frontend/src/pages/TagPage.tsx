@@ -13,7 +13,7 @@ import { formatCount } from '../format'
 import { useStoredChoice } from '../storedChoice'
 
 const SORTS: { value: TagSort; label: string }[] = [
-  { value: 'plays', label: 'Your plays' },
+  { value: 'plays', label: 'Your scrobbles' },
   { value: 'rating', label: 'Your rating' },
   { value: 'year', label: 'Year' },
   { value: 'name', label: 'Name' },
@@ -89,7 +89,9 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
                     <Artwork libraryId={libraryId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                     <div className="mt-1.5 truncate text-center text-sm font-medium">{a.title}</div>
                   </Link>
-                  <p className="text-center text-xs text-muted tabular-nums">{a.plays > 0 ? plural(a.plays, 'play', 'plays') : ' '}</p>
+                  <p className="text-center text-xs text-muted tabular-nums">
+                    {a.plays > 0 ? plural(a.plays, 'scrobble', 'scrobbles') : ' '}
+                  </p>
                 </li>
               ))}
             </ul>

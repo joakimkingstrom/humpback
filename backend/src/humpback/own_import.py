@@ -2,8 +2,8 @@
 one-off step from Plex to standing alone.
 
 Both libraries are in the same tables, so nothing is asked of Plex: the last sync's mirror is
-read. A track here is the Plex track with the same file (Plex's path for it, through the
-server's folder mapping, is this library's path), or failing that the one track with the same
+read. A track here is the Plex track with the same file (where the music folder was for Plex
+is worked out from the files: `prefixes`), or failing that the one track with the same
 artist, album and title. Albums and artists follow their tracks.
 
 For each person with both libraries, what they had there comes here: the rating (unless
@@ -149,11 +149,49 @@ def _named(row: Any) -> tuple[str, str, str]:
     return (row[2] or "", normalise_title(row[4] or ""), row[3] or "")
 
 
+# How much of a file's path has to be the same for it to be the same file: the last
+# folders and the file's name (artist/album/track, as music folders are laid out).
+TAIL = 3
+
+
+def _tail(path: str) -> str:
+    return "/".join(path.replace("\\", "/").split("/")[-TAIL:])
+
+
+def prefixes(theirs: list[Any], ours: list[Any]) -> tuple[str | None, str | None]:
+    """Where the music folder was there, and where it is here: worked out from files whose
+    last folders and names are the same on both sides (the pair most of them agree on)."""
+    here: dict[str, str | None] = {}
+    for row in ours:
+        if row[1]:
+            tail = _tail(row[1])
+            here[tail] = None if tail in here else row[1]  # (said twice: can't be told)
+    seen: Counter[tuple[str, str]] = Counter()
+    for row in theirs:
+        mine = here.get(_tail(row[1])) if row[1] else None
+        if not mine:
+            continue
+        a, b = row[1].replace("\\", "/").split("/"), mine.split("/")
+        same = 0
+        while same < min(len(a), len(b)) and a[-1 - same] == b[-1 - same]:
+            same += 1
+        seen["/".join(a[: len(a) - same]), "/".join(b[: len(b) - same])] += 1
+        if sum(seen.values()) >= 2000:
+            break
+    if not seen:
+        return None, None
+    (there, mine_), _ = seen.most_common(1)[0]
+    return there or "/", mine_ or "/"
+
+
 def pair(plex: Library, theirs: list[Any], ours: list[Any]) -> dict[int, int]:
     """Plex's track → ours: by the file, else by the names where that's one track on each
-    side."""
+    side. Where the music folder was for Plex, and where it is here, is the server's folder
+    mapping when it has one, else worked out from the files (`prefixes`)."""
     by_path = {row[1]: row[0] for row in ours if row[1]}
     there, here = plex.library_path_prefix, plex.local_path_prefix
+    if not (there and here):
+        there, here = prefixes(theirs, ours)
     pairs: dict[int, int] = {}
     for row in theirs:
         path = row[1]

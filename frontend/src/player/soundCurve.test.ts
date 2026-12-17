@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dialColour, soundBars } from './soundCurve'
+import { dialColour, lineStops, soundBars } from './soundCurve'
 
 const LEVELS = Array.from({ length: 300 }, (_, i) => (i < 150 ? -30 : -5))
 
@@ -38,4 +38,17 @@ it('goes from blue through amber to red', () => {
   expect(dialColour(0.5)).toBe('rgb(242,173,69)')
   expect(dialColour(1)).toBe('rgb(229,72,47)')
   expect(dialColour(7)).toBe(dialColour(1))
+})
+
+it('colours the play bar’s line by the energy along the track, faded from one colour to the next', () => {
+  expect(lineStops(undefined)).toEqual([])
+  expect(lineStops({ heavy: '0099' })).toEqual([]) // (no energy curve: the accent line, as ever)
+  const stops = lineStops({ energy: '0000099999' }, 21)
+  expect(stops).toHaveLength(21)
+  expect(stops[0]).toEqual({ offset: 0, colour: dialColour(0) })
+  expect(stops[20]).toEqual({ offset: 1, colour: dialColour(1) })
+  // Where it changes, a colour between the two rather than a jump.
+  const middle = stops[10].colour
+  expect(middle).not.toBe(dialColour(0))
+  expect(middle).not.toBe(dialColour(1))
 })

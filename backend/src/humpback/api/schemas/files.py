@@ -27,9 +27,29 @@ class FilesSummaryOut(BaseModel):
     tag_editing: bool = Field(default=False, description="Tags may be edited (owner's choice).")
     files: int
     matched: int = Field(description="Files that are a Plex track.")
-    errors: int = Field(description="Files whose tags couldn't be read.")
+    errors: int = Field(description="Files whose tags couldn't be read (not those ignored).")
     active: FileScanOut | None
     last: FileScanOut | None
+
+
+class FileErrorOut(BaseModel):
+    """A file that couldn't be scanned, and why."""
+
+    id: int
+    folder: str | None = Field(description="The music folder's name.")
+    path: str = Field(description="The file, within its music folder.")
+    error: str
+
+
+class FileErrorsOut(BaseModel):
+    count: int = Field(description="Every one not ignored (`files` holds the first 200).")
+    files: list[FileErrorOut]
+
+
+class FileErrorsIgnoreIn(BaseModel):
+    """Files to stop counting as not scanned, until they change: these, or every one."""
+
+    ids: list[int] | None = Field(default=None, max_length=1000, description="None: all.")
 
 
 class TrackFileOut(BaseModel):
@@ -270,24 +290,7 @@ class TagUndoIn(BaseModel):
     set_id: int | None = Field(default=None, description="Undo all of an edit (any size).")
 
 
-SyncField = Literal[
-    "title", "artist", "album", "albumartist", "tracknumber", "discnumber", "date", "genre",
-    "rating",
-]  # fmt: skip
-
-
-class PlexSyncIn(BaseModel):
-    scope: Literal["library", "artist", "album"]
-    key: int | None = Field(default=None, description="The artist or album.")
-    fields: list[SyncField] = Field(
-        default_factory=lambda: [f for f in get_args(SyncField) if f != "rating"],
-        min_length=1,
-        description='Your ratings are only written when asked for ("rating").',
-    )
-    description: str | None = Field(default=None, max_length=200)
-
-
-class PlexSyncSample(BaseModel):
+class TagsPreviewSample(BaseModel):
     path: str
     field: str
     old_unknown: bool = Field(
@@ -297,11 +300,11 @@ class PlexSyncSample(BaseModel):
     new_value: TagValue
 
 
-class PlexSyncPreviewOut(BaseModel):
+class TagsPreviewOut(BaseModel):
     files: int = Field(description="Files that would change.")
     changes: int
     by_field: dict[str, int]
-    samples: list[PlexSyncSample] = Field(description="The first 100 changes.")
+    samples: list[TagsPreviewSample] = Field(description="The first 100 changes.")
 
 
 MbField = Literal[
@@ -747,3 +750,32 @@ class TagWritingIn(BaseModel):
 
 class TagWritingNowOut(BaseModel):
     queued: bool = Field(description="False: it's waiting to start already.")
+
+
+class ArrivalToCheck(BaseModel):
+    """An album (or a folder, when the library hasn't put its files on one) whose new
+    arrivals weren't tagged by themselves."""
+
+    album_key: int | None
+    artist: str | None
+    title: str = Field(description="The album's title, else the folder's path.")
+    folder: str = Field(description="Where the files arrived: the music folder's name and path.")
+    files: int
+    note: str | None = Field(description="Why it wasn't tagged by itself.")
+    release_id: str | None = Field(description="The likeliest MusicBrainz release found.")
+    source: Literal["lidarr", "tags", "sound", "search"] | None
+    found_at: dt.datetime
+    ids: list[int] = Field(description="The arrivals, to mark them checked.")
+
+
+class ArrivalsOut(BaseModel):
+    """New arrivals in the music folders whose arrivals are tagged."""
+
+    folders: int = Field(description="Music folders with Tag new arrivals on.")
+    waiting: int = Field(description="Files waiting for their folder to settle.")
+    tagged: int = Field(description="Files tagged by themselves in the last 30 days.")
+    check: list[ArrivalToCheck]
+
+
+class ArrivalsCheckedIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=5000)

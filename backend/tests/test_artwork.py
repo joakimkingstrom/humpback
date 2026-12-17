@@ -182,6 +182,12 @@ async def test_bold_and_italic_are_the_familys_own(tmp_path: Any) -> None:
         ("::ffff:10.0.0.1", False),
         ("fd00::1", False),
         ("0.0.0.0", False),  # noqa: S104
+        # A carrier's shared range, which Tailscale's addresses are in, and its own service.
+        ("100.64.0.1", False),
+        ("100.100.100.100", False),
+        ("64:ff9b::a00:1", False),  # (10.0.0.1, through a translator)
+        ("64:ff9b::5db8:d822", True),  # (93.184.216.34, through a translator)
+        ("224.0.0.1", False),
     ],
 )
 def test_public_addresses(address: str, public: bool) -> None:
@@ -264,7 +270,12 @@ async def test_image_search_ranking() -> None:
         {"img_src": shop, "url": "https://www.redbubble.com/x", "title": "Radiohead logo T-shirt"},
         {"img_src": logo, "url": "https://logos.example.org", "title": "Radiohead logo PNG"},
         {"img_src": logo, "url": "https://dup.example.org", "title": "dup"},
+        # Watermarked: never shown, whether the picture or its page is there.
+        {"img_src": "https://c8.alamy.com/comp/X/radiohead.jpg", "title": "Radiohead logo PNG"},
+        {"img_src": "https://cdn.example.org/a.png", "url": "https://www.alamy.com/x"},
         {"img_src": photo, "url": "https://photos.example.org", "resolution": "1200 x 800"},
+        # (Bing's way of writing it.)
+        {"img_src": "https://wide.example.org/b.jpg", "resolution": "1920\u00d71080"},
     ]
     with respx.mock() as router:
         router.get("http://searxng:8080/search").mock(
@@ -275,9 +286,58 @@ async def test_image_search_ranking() -> None:
     assert [c.url for c in found] == [
         "https://logos.example.org/radiohead.png",
         "https://photos.example.org/band.jpg",
+        "https://wide.example.org/b.jpg",
         "https://shop.redbubble.com/t.jpg",
     ]
     assert (found[1].width, found[1].height) == (1200, 800)
+    assert (found[2].width, found[2].height) == (1920, 1080)
+
+
+@pytest.mark.db
+async def test_a_header_search_kept_without_sizes_is_asked_again(app: FastAPI) -> None:
+    from humpback.artwork import service
+    from humpback.db.models import ImageSearchCache
+
+    async with get_sessionmaker()() as db:
+        db.add(ImageSearchCache(query="header:abba band", results=[
+            {"url": "https://wide.example.org/b.jpg", "thumb_url": None, "label": None,
+             "width": None, "height": None, "extra": {}},
+        ]))  # fmt: skip
+        await db.commit()
+    wide = {"img_src": "https://wide.example.org/b.jpg", "resolution": "1920\u00d71080"}
+    with respx.mock() as router:
+        asked = router.get("http://searxng:8080/search").mock(
+            return_value=httpx.Response(200, json={"results": [wide]})
+        )
+        async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+            found = await service.cached_search(
+                db, http, "http://searxng:8080", "ABBA band", kind="header"
+            )
+            assert asked.call_count == 1 and found[0].width == 1920
+            # (Now kept with its size: not asked again.)
+            await service.cached_search(db, http, "http://searxng:8080", "abba band", "header")
+            assert asked.call_count == 1
+
+
+@pytest.mark.db
+async def test_a_kept_search_leaves_out_blocked_sites(app: FastAPI) -> None:
+    from humpback.artwork import service
+    from humpback.db.models import ImageSearchCache
+
+    def found(url: str, label: str) -> dict[str, object]:
+        return {"url": url, "thumb_url": None, "label": label, "width": None, "height": None,
+                "extra": {}}  # fmt: skip
+
+    async with get_sessionmaker()() as db:
+        db.add(ImageSearchCache(query="portishead logo", results=[
+            found("https://c8.alamy.com/comp/X/a.jpg", "www.alamy.com"),
+            found("https://cdn.example.org/b.png", "www.alamy.com"),
+            found("https://logos.example.org/c.png", "logos.example.org"),
+        ]))  # fmt: skip
+        await db.commit()
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        kept = await service.cached_search(db, http, "http://searxng:8080", "Portishead logo")
+    assert [c.url for c in kept] == ["https://logos.example.org/c.png"]
 
 
 # --- API ------------------------------------------------------------------------------------

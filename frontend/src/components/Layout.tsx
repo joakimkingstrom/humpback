@@ -7,7 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
+import { goBack, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
@@ -18,7 +18,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton } from './looks'
+import { iconButton, navClass, navMenuItem, navMenuPanel, navOutlinePill } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -30,6 +30,7 @@ import { NowPlayingBar } from './NowPlayingBar'
 import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
+import { LookUpLyrics } from './AboutLyrics'
 import { useActiveLibrary } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
@@ -37,7 +38,7 @@ import { applyFonts } from '../fonts'
 import { ImportWizard } from './ImportWizard'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
-import { initCast } from '../player/cast'
+import { initCast, stopCasting } from '../player/cast'
 import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
@@ -142,9 +143,15 @@ function ModeSwitch({ play }: { play: boolean }) {
               })
             }
             data-tour="mode"
-            className="pop-btn hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+            className={`hidden md:inline-flex ${navOutlinePill()}`}
           >
-            <span aria-hidden>←</span> Explore
+            <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+              <g fill="none" stroke="currentColor" strokeWidth={1.4}>
+                <circle cx="8" cy="8" r="6" />
+                <path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14M8 2C6.2 3.7 5.3 5.7 5.3 8S6.2 12.3 8 14" />
+              </g>
+            </svg>
+            Explore
           </button>
         </Tooltip>
       </>
@@ -180,6 +187,8 @@ export function Layout() {
       setFades({
         on: playerSettings.fades,
         seconds: playerSettings.fade_seconds,
+        quietEnd: playerSettings.fade_end_db,
+        quietStart: playerSettings.fade_start_db,
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
@@ -187,6 +196,8 @@ export function Layout() {
     [
       playerSettings.fades,
       playerSettings.fade_seconds,
+      playerSettings.fade_end_db,
+      playerSettings.fade_start_db,
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
@@ -294,7 +305,7 @@ export function Layout() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <Mark className="size-12" />
-        <h1 className="font-display text-xl font-bold">{online ? "Humpback can't be reached" : "You're offline"}</h1>
+        <h1 className="font-display text-xl font-bold">{online ? 'Humpback can’t be reached' : 'You’re offline'}</h1>
         <p className="max-w-sm text-sm text-muted">
           {online
             ? 'The server is not answering right now. Check that it is running, then try again.'
@@ -319,8 +330,6 @@ export function Layout() {
   }
 
   const nav = play ? PLAY_NAV : NAV
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
@@ -362,15 +371,16 @@ export function Layout() {
                 </NavLink>
               ),
             )}
+            {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
+            {play && <HeaderWhoseMusic />}
           </nav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
-            {play && <HeaderWhoseMusic />}
             <HeaderSearch />
             <ModeSwitch play={play} />
             <ThemeMenu />
-            {!play && <NotificationBell isAdmin={me.is_admin} />}
+            <NotificationBell isAdmin={me.is_admin} />
             {/* (The demo has no one to be, nor to sign out.) */}
             {import.meta.env.MODE !== 'demo' && (
               <>
@@ -382,7 +392,12 @@ export function Layout() {
                   aria-label="Sign out"
                   title="Sign out"
                   className={iconButton}
-                  onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
+                  onClick={() => {
+                    // (The music ends first: signed out, it would play on without your sound settings.)
+                    stop()
+                    stopCasting()
+                    logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })
+                  }}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -420,7 +435,7 @@ export function Layout() {
         <UpdateBanner />
         {!online && (
           <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs text-warn">
-            You're offline. What's on screen may be out of date, and changes can't be saved until you're back online.
+            You’re offline. What’s on screen may be out of date, and changes can’t be saved until you’re back online.
           </div>
         )}
         <div className="flex flex-1">
@@ -456,6 +471,7 @@ export function Layout() {
         <Shortcuts />
         <SwipeArrow />
         {active && <RememberPlays libraryId={active.id} />}
+        <LookUpLyrics />
         <NowPlayingBar />
         <QuickMenu />
         <GetStarted />
@@ -568,22 +584,9 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       <div
         className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 ${shut ? 'invisible opacity-0' : `group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}`}
       >
-        <div
-          role="menu"
-          aria-label={group.label}
-          className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl"
-        >
+        <div role="menu" aria-label={group.label} className={navMenuPanel}>
           {group.items.map((x) => (
-            <NavLink
-              key={x.to}
-              to={x.to}
-              end={x.end}
-              role="menuitem"
-              onClick={close}
-              className={({ isActive }) =>
-                `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
-              }
-            >
+            <NavLink key={x.to} to={x.to} end={x.end} role="menuitem" onClick={close} className={({ isActive }) => navMenuItem(isActive)}>
               {x.label}
             </NavLink>
           ))}

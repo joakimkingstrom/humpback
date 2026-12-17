@@ -7,6 +7,7 @@ import {
   fetchAlbumNeighbour,
   fetchMoar,
   fetchQueue,
+  fetchRamps,
   moveInQueue,
   removeFromQueue,
   sendTimeline,
@@ -18,11 +19,12 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
-import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
+import { fadeIn, fadeOut, fadePlan, handoverAfter, skipFade, type FadeOptions, type Press } from './fades'
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { NO_DIALS } from '../dials'
+import { guestDjOf } from './stations'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -137,8 +139,7 @@ const saved = loadSaved()
 const GUEST_DJ_KEY = 'humpback-guest-dj'
 function loadGuestDj(): GuestDj | null {
   try {
-    const dj = localStorage.getItem(GUEST_DJ_KEY)
-    return dj === 'bridge' ? dj : null
+    return guestDjOf(localStorage.getItem(GUEST_DJ_KEY))
   } catch {
     return null
   }
@@ -176,7 +177,7 @@ let source: QueueSource | null = saved.source ?? null
 // turn of a dial can replace).
 let radioPlayed: number[] = saved.radio?.played ?? []
 let radioIds: number[] = saved.radio?.ids ?? []
-const AHEAD = 4 // songs a station keeps ahead
+const AHEAD = 10 // songs a station keeps ahead (the queue shows twelve)
 const listeners = new Set<() => void>()
 
 function set(next: Partial<PlayerState>) {
@@ -265,6 +266,7 @@ function wire(deck: Deck, n: number) {
   const el = deck.el
   const mine = () => n === live
   el.addEventListener('timeupdate', () => {
+    if (handover && Date.now() >= handover.at) settleHandover()
     if (!mine()) return
     set({ position: el.currentTime })
     if (Number.isFinite(el.duration) && el.duration - el.currentTime < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
@@ -297,7 +299,10 @@ function wire(deck: Deck, n: number) {
     remember()
   })
   el.addEventListener('ended', () => {
+    // (A track ending while the next one plays, before that's shown: the next is shown now.)
+    if (handover?.from === deck) settleHandover()
     if (mine()) void songEnded()
+    else if (deck.itemId !== null) release(deck) // (the outgoing track, played out)
   })
   el.addEventListener('error', () => {
     if (deck.itemId === null) return
@@ -636,23 +641,104 @@ function release(deck: Deck) {
   deck.gain = 1
 }
 
-/** The song before, still fading out under the playing one: gone (paused or stopped). */
+/** The track before, still playing out (or fading out) under the playing one: gone (paused or
+ * stopped). */
 function dropFading() {
   if (!decks) return
-  for (const d of decks) if (d !== playing() && ramps.has(d)) release(d)
+  settleHandover()
+  for (const d of decks) if (d !== playing() && (ramps.has(d) || !d.el.paused)) release(d)
 }
 
-/** Near its end, the playing song fades into the next (if it's loaded and they aren't gapless
- * on an album). */
+/** In the playing track's quiet ending, the next one starts (if it's loaded and they aren't
+ * gapless on an album). Neither one's volume changes. */
 function maybeFade(el: HTMLAudioElement) {
-  if (!fades.on || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
+  if (!fades.on || handover || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
   const now = current()
   const next = state.items[state.index + 1]
-  if (!now || !next || spare().itemId !== next.item_id) return
-  const plan = fadePlan(now, next, fades)
+  if (!now || !next || spare().itemId !== next.item_id || lateSeek === now.item_id) return
+  const [from, to] = [withRamps(now), withRamps(next)]
+  const plan = fadePlan(from, to, fades)
   if (!plan || el.duration - el.currentTime > plan.start) return
-  void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in } })
+  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to) } })
 }
+
+// --- what's shown while the next track starts ----------------------------------------------
+
+/** Two tracks overlapping: the incoming one (`item`, on `to`) plays, but the outgoing one (on
+ * `from`, still the playing deck) is shown until `at`, when the incoming one is the louder. */
+let handover: { from: Deck; to: Deck; item: QueueItem; at: number } | null = null
+
+/** The incoming song shown now (its time, or anything done to what's playing, has come). */
+function settleHandover() {
+  const h = handover
+  if (!h || !decks) return
+  handover = null
+  // (It couldn't be loaded: the outgoing one plays out, and the next is tried as it ends.)
+  if (h.to.itemId !== h.item.item_id) return
+  timeline('stopped')
+  live = decks.indexOf(h.to)
+  const index = state.items.findIndex((x) => x.item_id === h.item.item_id)
+  const length = Number.isFinite(h.to.el.duration) ? h.to.el.duration : (h.item.duration_ms ?? 0) / 1000
+  set({
+    index: index < 0 ? state.index + 1 : index,
+    position: h.to.el.currentTime,
+    duration: length,
+    status: h.to.el.paused ? 'loading' : 'playing',
+  })
+  mediaSession(h.item)
+  remember()
+  measureAhead()
+  if (!h.to.el.paused) timeline('playing')
+  void windowAround(h.item.item_id).then(() => {
+    void topUp()
+    void djAfter(h.item)
+  })
+}
+
+/** The fade undone (a seek in the song still shown): it plays on as it was; the incoming song
+ * is let go, and loaded again as its turn comes. */
+function cancelHandover() {
+  const h = handover
+  if (!h) return
+  handover = null
+  stopRamp(h.from)
+  h.from.gain = 1
+  release(h.to)
+  applyVolume()
+}
+
+// A song moved to near its end: it plays out (no fade into the next starts at once).
+let lateSeek: number | null = null
+
+// --- each song's ramps (how its intro and ending go), measured with its levels ---------------
+
+const measured = new Map<number, { start: number[][]; end: number[][] }>()
+
+/** A song with its ramps: its own (Plex gave them), else as measured, when they've come. */
+function withRamps(item: QueueItem): QueueItem {
+  if (item.start_ramp?.length || item.end_ramp?.length) return item
+  const found = measured.get(item.item_key)
+  return found ? { ...item, start_ramp: found.start, end_ramp: found.end } : item
+}
+
+/** Ask for a track's ramps, ahead of its fades (once a track; read from the file the first
+ * time). */
+function measure(item: QueueItem | undefined) {
+  if (!item || state.libraryId === null || item.start_ramp?.length || item.end_ramp?.length || measured.has(item.item_key)) return
+  const key = item.item_key
+  measured.set(key, { start: [], end: [] }) // (asked: none till they come, or when it has none)
+  if (measured.size > 1000) measured.delete(measured.keys().next().value!)
+  fetchRamps(state.libraryId, key)
+    .then((found) => measured.has(key) && measured.set(key, found))
+    .catch(() => measured.delete(key)) // (asked again another time)
+}
+
+/** The playing track's ramps and the next two's, asked for as soon as they're queued: ready
+ * long before their fades. */
+function measureAhead() {
+  for (let k = 0; k < MEASURE_AHEAD; k++) measure(state.items[state.index + k])
+}
+const MEASURE_AHEAD = 3
 
 /** A skip's fade into the song at `to` (in the queue's window), when something's playing. */
 const skipping = (to: number, press: Press = 'click') =>
@@ -753,12 +839,28 @@ function load(deck: Deck, item: QueueItem, at = 0) {
  * one does. */
 async function playIndex(
   index: number,
-  { at = 0, autoplay = true, fade }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number } } = {},
+  {
+    at = 0,
+    autoplay = true,
+    fade,
+    overlap,
+  }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number }; overlap?: { shownAfter: number } } = {},
 ): Promise<void> {
   const item = state.items[index]
   if (!item) return
+  if (handover) {
+    // (The track starting, chosen while it does, as Next does: it's simply shown now.)
+    const incoming = handover.item
+    settleHandover()
+    if (item.item_id === incoming.item_id && at === 0 && current()?.item_id === item.item_id) return
+  }
+  const outgoing = remote || oneDeck ? null : playing()
+  // An overlap: the outgoing track stays shown until the incoming one is the louder.
+  const deferring = Boolean(
+    overlap && autoplay && outgoing && !outgoing.el.paused && outgoing.itemId !== null && outgoing.itemId !== item.item_id,
+  )
   const before = current()
-  if (before && before.item_id !== item.item_id && state.status !== 'idle') timeline('stopped')
+  if (before && before.item_id !== item.item_id && state.status !== 'idle' && !deferring) timeline('stopped')
   if (remote) {
     set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
     heard = { t: at, at: performance.now() }
@@ -771,6 +873,22 @@ async function playIndex(
       await remote.load(item, at, autoplay)
     } catch (error) {
       set({ status: 'paused', error: errorMessage(error) })
+    }
+    return
+  }
+  if (deferring) {
+    // (Both at full volume: the outgoing one plays out, and is let go as it ends.)
+    const [old, incoming] = [playing(), spare()]
+    stopRamp(incoming)
+    incoming.gain = 1
+    load(incoming, item, at)
+    applyVolume()
+    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000 }
+    stopAudio() // (a preview playing stops)
+    try {
+      await incoming.el.play()
+    } catch {
+      // (Not played: the outgoing one plays out, and this is tried again as its turn comes.)
     }
     return
   }
@@ -799,11 +917,15 @@ async function playIndex(
   applyVolume()
   set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
   load(deck, item, at)
+  measureAhead()
   mediaSession(item)
   remember()
-  await windowAround(item.item_id)
-  void topUp()
-  void djAfter(item)
+  // (The music starts first: what's around it in the queue, a station's next songs and the
+  // DJ's come while it does.)
+  const around = windowAround(item.item_id).then(() => {
+    void topUp()
+    void djAfter(item)
+  })
   if (autoplay) {
     stopAudio() // (a preview playing stops)
     if (crossing) ramp(deck, fade!.in, fadeIn)
@@ -813,9 +935,11 @@ async function playIndex(
       set({ status: 'paused' })
     }
   }
+  await around
 }
 
 function preloadNext() {
+  measureAhead()
   if (oneDeck) return
   const next = state.items[state.index + 1]
   if (!next || spare().itemId === next.item_id) return
@@ -853,10 +977,10 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: "Tracks can't be played right now: Humpback may be down. Try again in a while." })
+    set({ status: 'paused', error: 'Tracks can’t be played right now: Humpback may be down. Try again in a while.' })
     return
   }
-  set({ error: item ? `${item.title} couldn't be played: skipped.` : null })
+  set({ error: item ? `${item.title} couldn’t be played: skipped.` : null })
   return advance(1)
 }
 
@@ -933,6 +1057,7 @@ function take(q: Queue, itemId: number | null) {
     total: q.total,
     shuffled: q.shuffled,
   })
+  measureAhead()
 }
 
 // --- what the app calls -------------------------------------------------------------------
@@ -1098,8 +1223,8 @@ export async function goBack(): Promise<void> {
 
 // --- stations (Humpback's own radio) ---------------------------------------------------
 
-/** Start one of Humpback's stations (or a draft of one): its first few songs, and it keeps
- * a few ahead as it plays. */
+/** Start one of Humpback's stations (or a draft of one): its first song, and it keeps a few
+ * ahead as it plays. */
 export async function startStation(
   libraryId: number,
   station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
@@ -1124,7 +1249,8 @@ export async function startStation(
     autoplayed,
   })
   try {
-    const songs = await fetchRadioNext(libraryId, playing.spec, [], AHEAD, 0)
+    // (Only the first song, so it plays sooner: the rest come once it does, as it goes on.)
+    const songs = await fetchRadioNext(libraryId, playing.spec, [], 1, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
     const keys = songs.map((x) => x.item_key)
     const q = await createQueue(libraryId, { kind: 'songs', item_keys: keys })
@@ -1439,6 +1565,7 @@ export async function removeQueueItem(itemId: number): Promise<{ itemKey: number
     index: i < state.index ? state.index - 1 : state.index,
     total: Math.max(0, state.total - 1),
   })
+  measureAhead()
   try {
     await removeFromQueue(libraryId, queueId, itemId)
   } catch (error) {
@@ -1517,6 +1644,12 @@ export function canSeek(to: number): boolean {
 export function seek(seconds: number) {
   const to = Math.max(0, Math.min(seconds, state.duration || seconds))
   if (!canSeek(to)) return
+  cancelHandover()
+  // Moved to near its end, it plays out: the next starts as it ends, not at once with a fade.
+  const now = current()
+  const next = state.items[state.index + 1]
+  const plan = now && next ? fadePlan(withRamps(now), withRamps(next), fades) : null
+  lateSeek = now && plan && state.duration - to <= plan.start + 1 ? now.item_id : null
   if (remote) {
     remote.seek(to)
     heard = { t: to, at: performance.now() }

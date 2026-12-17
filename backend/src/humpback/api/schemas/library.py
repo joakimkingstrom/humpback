@@ -376,6 +376,20 @@ class SonicOwnDialNameOut(BaseModel):
     preset: bool = Field(False, description="One every library has, not one the owner made.")
 
 
+class DialWordsOut(BaseModel):
+    """The words at a dial's two ends, as the owner gave them (none: the dial's own)."""
+
+    low: str | None = None
+    high: str | None = None
+
+
+class DialWordsIn(BaseModel):
+    """Words for a dial's two ends: empty or none puts back the dial's own."""
+
+    low: str | None = Field(None, max_length=40)
+    high: str | None = Field(None, max_length=40)
+
+
 class SonicStatusOut(BaseModel):
     """How much of the library Humpback's own sonic analysis (humpback-sonic) covers."""
 
@@ -394,6 +408,17 @@ class SonicStatusOut(BaseModel):
     # ...and the server's own dials the tracks have their places on (for the playlist
     # builder's dials: `own_dials` in a playlist's definition).
     own_dials: list[SonicOwnDialNameOut] = []
+    # The dials the owner left out of the DJ button's: "energy", "heavy", "popularity",
+    # "rating", or one of the server's own by its slug.
+    tuner_hidden: list[str] = []
+    # The words the owner gave dials' ends, by dial as above (only those changed).
+    dial_words: dict[str, DialWordsOut] = {}
+
+
+class SonicTunerIn(BaseModel):
+    """Whether a dial shows on the DJ button, with a playing station's other dials."""
+
+    shown: bool
 
 
 class TrackStyleOut(BaseModel):
@@ -634,6 +659,11 @@ class MusicFolderOut(BaseModel):
     path: str
     files: int = Field(description="Music files read from it.")
     tag_editing: bool = Field(default=False, description="Its files may be changed.")
+    tag_arrivals: bool = Field(
+        default=False,
+        description="Files that arrive in it get their MusicBrainz release's tags, when it's "
+        "a clear match (its files have to be allowed to change).",
+    )
     scan_auto: bool = Field(
         default=False, description="Re-scans: every file is read again on the library's schedule."
     )
@@ -653,6 +683,7 @@ class MusicFolderSettingsIn(BaseModel):
     """A folder's settings: only what's given changes."""
 
     tag_editing: bool | None = None
+    tag_arrivals: bool | None = None
     scan_auto: bool | None = None
     quick_auto: bool | None = None
     new_music: bool | None = None

@@ -92,12 +92,15 @@ let settings: typeof base = base
 let feeds: Record<string, unknown>[] = []
 let calendarMade: string | null = null
 let hidden = new Set<number>()
+/** Nothing found in the past week: the New filter lists no gigs. */
+let nothingNew = false
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
   settings = base
   feeds = []
   hidden = new Set()
+  nothingNew = false
   festival.got_ticket = false
   fetchMock = vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>(async (input) => {
     const request = typeof input === 'string' ? null : input
@@ -156,7 +159,7 @@ beforeEach(() => {
       case '/api/live/feeds':
         if (request?.method === 'POST') {
           const { url: added } = await request.clone().json()
-          if (new URL(added).hostname !== 'www.songkick.com') return json({ detail: "That address isn't a calendar (iCal) file." }, 422)
+          if (new URL(added).hostname !== 'www.songkick.com') return json({ detail: 'That address isn’t a calendar (iCal) file.' }, 422)
           feeds.push({ id: 9, host: 'songkick.com', name: 'Songkick: tracked artists', fetched_at: null, error: null, show_count: null })
           return json(feeds.at(-1), 201)
         }
@@ -168,14 +171,17 @@ beforeEach(() => {
         const shown = (s: { ids: number[] }) => !s.ids.some((id) => hidden.has(id))
         const shows = [concert, festival].filter((s) => shown(s) && (!artist || s.artists.some((a) => a.name === artist)))
         const venue = url.searchParams.get('venue')
-        if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new))
+        if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new && !nothingNew))
+        // As the server does: the filters' lists count only the gigs the filters let through.
         return json({
           shows: shows.filter((s) => !venue || s.venue === venue),
-          artists: [
-            { name: 'Radiohead', shows: 1 },
-            { name: 'Portishead', shows: 1 },
-          ],
-          venues: [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }],
+          artists: shows.length
+            ? [
+                { name: 'Radiohead', shows: 1 },
+                { name: 'Portishead', shows: 1 },
+              ]
+            : [],
+          venues: shows.length ? [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }] : [],
           hidden: [concert, festival].filter((s) => !shown(s)).map((s) => ({ ...s, hidden: true })),
         })
       }
@@ -225,18 +231,18 @@ describe('LivePage', () => {
 
   it('sets up a place, a distance and the artists to follow', async () => {
     renderPage()
-    expect(await screen.findByText("Your 4 most played of the 40 artists you've played in all time.")).toBeInTheDocument()
+    expect(await screen.findByText('Your 4 most played of the 40 artists you’ve played in all time.')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search for a city' }), { target: { value: 'Stock' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Stockholm, Stockholm County, Sweden' }))
     fireEvent.change(screen.getByRole('slider'), { target: { value: '25' } })
-    expect(screen.getByText("Your 10 most played of the 40 artists you've played in all time.")).toBeInTheDocument()
+    expect(screen.getByText('Your 10 most played of the 40 artists you’ve played in all time.')).toBeInTheDocument()
     // The past 6 months instead of all time.
     fireEvent.click(screen.getByRole('button', { name: /^Most played over/ }))
     fireEvent.click(screen.getByRole('option', { name: 'The past…' }))
     fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: /^Months or years/ }))
     fireEvent.click(screen.getByRole('option', { name: 'months' }))
-    expect(await screen.findByText("Your 3 most played of the 12 artists you've played in the past 6 months.")).toBeInTheDocument()
+    expect(await screen.findByText('Your 3 most played of the 12 artists you’ve played in the past 6 months.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(async () => {
       const [put] = requestsTo('/api/live/settings').filter((r) => r.method === 'PUT')
@@ -270,7 +276,7 @@ describe('LivePage', () => {
     expect(screen.getByText('Postponed')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Powered by JamBase' })).toHaveAttribute('href', 'https://www.jambase.com')
     expect(screen.getByRole('link', { name: 'Gigs also from Ticketmaster' })).toBeInTheDocument()
-    // Found by both sources: Ticketmaster's own link too.
+    // Found by both sources: Ticketmaster’s own link too.
     expect(within(row).getByRole('link', { name: 'Also on Ticketmaster' })).toHaveAttribute('href', 'https://www.ticketmaster.se/event/A1')
     // From a calendar link: named after the site (a Songkick calendar).
     expect(within(row).getByRole('link', { name: 'Songkick' })).toHaveAttribute('href', 'https://www.songkick.com/concerts/42-radiohead')
@@ -287,13 +293,13 @@ describe('LivePage', () => {
     // The pill asks before taking it back.
     fireEvent.click(pill)
     const confirm = await screen.findByRole('dialog', { name: 'No ticket after all?' })
-    fireEvent.click(within(confirm).getByRole('button', { name: "I don't have a ticket" }))
+    fireEvent.click(within(confirm).getByRole('button', { name: 'I don’t have a ticket' }))
     await vi.waitFor(async () => {
       const put = requestsTo('/api/live/tickets').at(-1)
       expect(put && (await put.clone().json())).toEqual({ ids: [2], got_ticket: false })
     })
 
-    // A playlist of what they've been playing lately, made now.
+    // A playlist of what they’ve been playing lately, made now.
     fireEvent.click(screen.getAllByRole('button', { name: 'Create a playlist for this gig' }).at(-1)!)
     expect(await screen.findByText(/Playlist ready: 12 tracks, 2 not in your library/)).toBeInTheDocument()
 
@@ -368,7 +374,7 @@ describe('LivePage', () => {
     const input = await screen.findByRole('textbox', { name: 'Calendar link' })
     fireEvent.change(input, { target: { value: 'https://example.com/not-a-calendar' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
-    expect(await screen.findByText("That address isn't a calendar (iCal) file.")).toBeInTheDocument()
+    expect(await screen.findByText('That address isn’t a calendar (iCal) file.')).toBeInTheDocument()
     fireEvent.change(input, { target: { value: 'webcal://www.songkick.com/users/someone/calendars.ics' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     expect(await screen.findByText('Songkick: tracked artists')).toBeInTheDocument()
@@ -394,6 +400,17 @@ describe('LivePage', () => {
     await vi.waitFor(() => expect(requestsTo('/api/live/shows').at(-1)!.url).toContain('new=true'))
     await vi.waitFor(() => expect(screen.queryByText('Way Out West 2027')).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
+  })
+
+  it('keeps the filters when nothing is new, to go back to every gig', async () => {
+    settings = placed
+    nothingNew = true
+    renderPage()
+    await screen.findByRole('link', { name: 'Radiohead' })
+    fireEvent.click(screen.getByRole('button', { name: 'New' }))
+    expect(await screen.findByText(/Nothing new this past week/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Any time' }))
+    expect(await screen.findByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
   })
 
   it('opens on the new shows from the bell’s link', async () => {

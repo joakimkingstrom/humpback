@@ -16,7 +16,7 @@ import {
 } from './ListeningSettingsPage'
 import { SettingsLayout } from './SettingsLayout'
 
-/** The listening history's cards, as You → Import & Export → Scrobbles and You → Account →
+/** The listening history’s cards, as You → Import & Export → Scrobbles and You → Account →
  * Scrobbling have them between them. */
 function ListeningSettingsPage() {
   return (
@@ -101,6 +101,23 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
 }
 
 describe('ListeningSettingsPage', () => {
+  it('deletes scrobbles in the background, and says when it is done', async () => {
+    const fetch = renderPage({
+      'GET /api/auth/me': user,
+      'GET /api/listens/deleting': { deleting: false },
+      'DELETE /api/listens': { deleting: 259741 },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove imported ListenBrainz scrobbles' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
+    expect(await screen.findByText('Removing 259,741 scrobbles. It carries on if you leave this page.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeDisabled()
+    const sent = fetch.mock.calls.map(([r]) => r as Request).find((r) => r.method === 'DELETE')
+    expect(new URL(sent!.url).searchParams.get('source')).toBe('listenbrainz')
+    // The worker finished: the next look says so.
+    expect(await screen.findByText('Removed 259,741 scrobbles.', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove all scrobbles' })).toBeEnabled()
+  })
+
   it('tells non-admins to ask for an API key when Last.fm import is not set up', async () => {
     renderPage(
       {
@@ -122,7 +139,7 @@ describe('ListeningSettingsPage', () => {
       },
       <HistoryPart />,
     )
-    expect(await screen.findByText(/118 new listens/)).toBeInTheDocument()
+    expect(await screen.findByText(/118 new scrobbles/)).toBeInTheDocument()
     expect(screen.getByText(/2 were already here/)).toBeInTheDocument()
     const input = screen.getByLabelText('Last.fm username')
     expect(input).toHaveValue('Joakim')
@@ -148,7 +165,7 @@ describe('ListeningSettingsPage', () => {
       },
       <HistoryPart />,
     )
-    expect(await screen.findByText("Importing Joakim's scrobbles…")).toBeInTheDocument()
+    expect(await screen.findByText('Importing Joakim’s scrobbles…')).toBeInTheDocument()
     expect(screen.getByText('400 / 1,000')).toBeInTheDocument()
     expect(screen.queryByLabelText('Last.fm username')).not.toBeInTheDocument()
   })
@@ -175,14 +192,14 @@ describe('Plays from Plex', () => {
           via_owner: false,
           checked_at: '2026-11-18T12:00:00Z',
           backfilled: true,
-          error: "Plex didn't allow reading play history with this account.",
+          error: 'Plex didn’t allow reading play history with this account.',
           listens: 0,
         },
       ],
     })
-    expect(await screen.findByText('41,746 plays')).toBeInTheDocument()
-    expect(screen.getByText('Reading past plays…')).toBeInTheDocument()
-    expect(screen.getByText(/didn't allow reading play history/)).toBeInTheDocument()
+    expect(await screen.findByText('41,746 scrobbles')).toBeInTheDocument()
+    expect(screen.getByText('Reading past scrobbles…')).toBeInTheDocument()
+    expect(screen.getByText(/didn’t allow reading play history/)).toBeInTheDocument()
   })
 })
 
@@ -210,7 +227,7 @@ describe('Scrobble to ListenBrainz', () => {
     fireEvent.change(input, { target: { value: 'abcd-1234-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
     expect(await screen.findByText('joakim_lb')).toBeInTheDocument()
-    expect(screen.getByText(/12 plays sent/)).toBeInTheDocument()
+    expect(screen.getByText(/12 scrobbles sent/)).toBeInTheDocument()
     expect(screen.getByText(/2 waiting/)).toBeInTheDocument()
     const put = fetch.mock.calls.find(([r]) => r.method === 'PUT')
     expect(await put![0].json()).toEqual({ token: 'abcd-1234-efgh' })
@@ -315,10 +332,14 @@ describe('Last.fm on Settings → Account → Scrobbling', () => {
       <LastFmKeyCard />,
     )
     expect(await screen.findByText('Add the shared secret to let people scrobble to Last.fm.')).toBeInTheDocument()
+    // (Set up: its fields are folded away until Edit.)
+    expect(screen.queryByLabelText('Shared secret')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByLabelText('Shared secret'), { target: { value: 'f'.repeat(32) } })
     fireEvent.click(screen.getByRole('button', { name: 'Check and save' }))
     expect(await screen.findByText('Saved. Last.fm accepted the secret.')).toBeInTheDocument()
     expect(screen.getByText(/people can scrobble to Last.fm/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Replace shared secret')).toBeNull() // (folded again)
     const put = fetch.mock.calls.find(([r]) => r.method === 'PUT')
     expect(await put![0].json()).toEqual({ api_key: null, shared_secret: 'f'.repeat(32) })
   })

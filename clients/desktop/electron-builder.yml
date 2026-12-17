@@ -16,6 +16,8 @@ files:
   - dist/**
   - build/icon.png
   - build/tray.png
+  - build/trayTemplate.png
+  - build/trayTemplate@2x.png
   - package.json
 # The licence goes with every copy of the app, as the AGPL asks (in Resources on a Mac).
 extraResources:
@@ -53,7 +55,7 @@ nsis:
 
 linux:
   category: AudioVideo;Audio;Player
-  synopsis: Your Plex music, played by Humpback
+  synopsis: Your Humpback server's music, on your desktop
   target:
     - target: AppImage
       arch: [x64, arm64]

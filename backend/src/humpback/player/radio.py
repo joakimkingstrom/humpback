@@ -37,8 +37,9 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_instruments
+from humpback import music_folders, sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
+from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
 from humpback.player.guest_dj import (
@@ -56,11 +57,15 @@ from humpback.plex.server import AnyClient
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
 ARTIST_GAP = 5  # an artist doesn't come back within this many songs (when there's a choice)
 POOL_TTL = 600.0  # seconds a source's songs are kept (the library doesn't change that fast)
+# How long an older one is still used, so a station starts at once: it's made again
+# meanwhile, after the response (warm). Older than this, a station waits for it.
+POOL_STALE = 3600.0
 SONG_S = 240  # a song's length, roughly, for the energy arc
 ARC_UP_S = 30 * 60
 ARC_DOWN_S = 15 * 60
 
 _pools: dict[tuple[Any, ...], tuple[float, list[Song], dict[int, Mix]]] = {}
+_warming: set[tuple[Any, ...]] = set()
 _instruments: dict[tuple[int, str], tuple[float, dict[int, float]]] = {}
 
 
@@ -81,7 +86,7 @@ async def _pool(
     whole = src.kind in ("library", "artist", "album", "song")
     key = (user_id, conn.id, "library" if whole else src.kind, None if whole else src.ref)
     hit = _pools.get(key)
-    if hit and time.monotonic() - hit[0] < POOL_TTL:
+    if hit and time.monotonic() - hit[0] < (POOL_STALE if whole else POOL_TTL):
         return hit[1], hit[2]
     if whole:
         d = Definition(whole_library=True)
@@ -96,15 +101,41 @@ async def _pool(
         if playlist is None:
             return [], {}
         d = Definition.model_validate(playlist.definition)
-    songs = await matching_songs(
-        db, user_id=user_id, library_id=conn.library_id, sections=conn.music_section_keys, d=d
-    )
-    await add_sound(db, conn.library_id, songs, own=True)
-    found = await mixes(db, conn.library_id, [s.item_key for s in songs])
+    return await _make(db, key, user_id, conn.library_id, conn.music_section_keys, d)
+
+
+async def _make(
+    db: AsyncSession,
+    key: tuple[Any, ...],
+    user_id: int,
+    library_id: int,
+    sections: list[str],
+    d: Definition,
+) -> tuple[list[Song], dict[int, Mix]]:
+    songs = await matching_songs(db, user_id=user_id, library_id=library_id, sections=sections, d=d)
+    await add_sound(db, library_id, songs, own=True)
+    found = await mixes(db, library_id, [s.item_key for s in songs])
+    _pools.pop(key, None)  # (to the end: the newest go last)
     _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
     return songs, found
+
+
+async def warm(user_id: int, connection_id: int, library_id: int, sections: list[str]) -> None:
+    """Make the whole library's songs ready for a station (Play opening, a station playing),
+    when they're missing or getting old: run after the response, with a session of its own,
+    so a station that starts next doesn't wait for them."""
+    key = (user_id, connection_id, "library", None)
+    hit = _pools.get(key)
+    if (hit and time.monotonic() - hit[0] < POOL_TTL) or key in _warming:
+        return
+    _warming.add(key)
+    try:
+        async with get_sessionmaker()() as db:
+            await _make(db, key, user_id, library_id, sections, Definition(whole_library=True))
+    finally:
+        _warming.discard(key)
 
 
 async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, float]:
@@ -121,10 +152,13 @@ async def _having(db: AsyncSession, library_id: int, name: str) -> dict[int, flo
 
 async def _left_out(
     db: AsyncSession, conn: LibraryConnection, spec: StationSpec
-) -> tuple[set[int], set[int]]:
-    """Artists left out, and the albums and artists carrying a left-out genre, style or mood."""
+) -> tuple[set[int], set[int], set[int]]:
+    """Artists left out, the albums and artists carrying a left-out genre, style or mood, and
+    the tracks only in a left-out music folder."""
     artists = {x.key for x in spec.left_out if x.kind == "artist"}
-    tags = [x.key for x in spec.left_out if x.kind != "artist"]
+    tags = [x.key for x in spec.left_out if x.kind not in ("artist", "folder")]
+    folders = [x.key for x in spec.left_out if x.kind == "folder"]
+    away = await music_folders.tracks_only_in(db, conn.library_id, folders)
     tagged: set[int] = set()
     if tags:
         rows = await db.execute(
@@ -134,7 +168,7 @@ async def _left_out(
             {"server": conn.library_id, "tags": tags},
         )
         tagged = {int(r[0]) for r in rows.all()}
-    return artists, tagged
+    return artists, tagged, away
 
 
 def _choose(
@@ -187,13 +221,14 @@ async def next_songs(
         has = await _having(db, conn.library_id, out_of.name)
         most = sonic_instruments.MUCH[out_of.much]
         songs = [s for s in songs if has.get(s.item_key, 0.0) < most]
-    artists_out, tagged = await _left_out(db, conn, spec)
+    artists_out, tagged, away = await _left_out(db, conn, spec)
     # (A friend's track only a slow server has could stall the station: left out.)
     slow = await shared.slow_tracks(db, conn.library_id)
     allowed = [
         s
         for s in songs
         if s.item_key not in slow
+        and s.item_key not in away
         and s.artist_key not in artists_out
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)

@@ -141,6 +141,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/app-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign The App In
+         * @description Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
+         *     the app that sent this challenge (humpback.auth.app_sign_in).
+         */
+        post: operations["sign_the_app_in_api_auth_app_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/app-sign-in/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Signed In
+         * @description The desktop app swaps a code from the browser, and its secret, for a session.
+         */
+        post: operations["app_signed_in_api_auth_app_sign_in_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/setup/account": {
         parameters: {
             query?: never;
@@ -658,6 +699,27 @@ export interface paths {
          *     their size.
          */
         get: operations["file_types_api_libraries__library_id__library_stats_file_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/stats/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lyrics Stats
+         * @description How many of the library's tracks have which kind of lyrics in their files, and how
+         *     many more were found on LRCLIB and not written to them yet.
+         */
+        get: operations["lyrics_stats_api_libraries__library_id__library_stats_lyrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1367,7 +1429,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Listens
-         * @description Delete the user's listens from one source, or all of them.
+         * @description Delete the user's scrobbles from one source, or all of them. A few hundred thousand
+         *     take a while, so the worker does it: `GET /api/listens/deleting` says when it's done.
          */
         delete: operations["delete_listens_api_listens_delete"];
         options?: never;
@@ -1404,6 +1467,26 @@ export interface paths {
          * @description All your listens (duplicates left out), oldest first, as ListenBrainz JSON lines.
          */
         get: operations["export_listens_api_listens_export_jsonl_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listens/deleting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleting
+         * @description Whether a deletion of your scrobbles is under way.
+         */
+        get: operations["deleting_api_listens_deleting_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2146,6 +2229,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/playlists/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Folders
+         * @description The library's music folders, to leave one out (a Plex server's one folder: none).
+         */
+        get: operations["folders_api_libraries__library_id__playlists_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/playlists/suggestions": {
         parameters: {
             query?: never;
@@ -2693,8 +2796,8 @@ export interface paths {
         };
         /**
          * Levels
-         * @description A track's loudness along it, read from the file itself (the first time it's asked
-         *     for, then kept).
+         * @description A track's loudness along it, and how its intro and ending go, read from the file
+         *     itself (the first time it's asked for, then kept).
          */
         get: operations["levels_api_libraries__library_id__player_tracks__item_key__levels_get"];
         put?: never;
@@ -2714,11 +2817,33 @@ export interface paths {
         };
         /**
          * Lyrics
-         * @description A track's lyrics, timed by the word or the line, or plain: from its own files.
+         * @description A track's lyrics, timed by the word or the line, or plain: from its own files, or else
+         *     what was found for it on LRCLIB and not written to them yet.
          */
         get: operations["lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/tracks/{item_key}/lyrics/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Lyrics
+         * @description Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
+         *     then on, and writing lyrics to the files (Edit → Lyrics) writes it too.
+         */
+        post: operations["search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2951,7 +3076,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Stations */
+        /**
+         * List Stations
+         * @description The person's stations (Play's sidebar asks as it opens: the library's songs are made
+         *     ready for one then, so the station starts at once).
+         */
         get: operations["list_stations_api_libraries__library_id__radio_stations_get"];
         put?: never;
         /** Create Station */
@@ -3583,6 +3712,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/files/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File Errors
+         * @description The files that couldn't be scanned, and why (not those ignored): the first 200, by
+         *     folder and path.
+         */
+        get: operations["file_errors_api_libraries__library_id__files_errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/errors/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore File Errors
+         * @description Stop counting files as not scanned (these, or every one), until they change and are
+         *     read again.
+         */
+        post: operations["ignore_file_errors_api_libraries__library_id__files_errors_ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/files/scans": {
         parameters: {
             query?: never;
@@ -3700,46 +3871,6 @@ export interface paths {
         get: operations["tag_history_api_libraries__library_id__files_changes_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/files/plex-sync/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plex Sync Preview
-         * @description What writing Plex's metadata to the files would change (nothing is written).
-         */
-        post: operations["plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/files/plex-sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plex Sync
-         * @description Write Plex's metadata to the files: recorded as one edit (undo it as a whole).
-         */
-        post: operations["plex_sync_api_libraries__library_id__files_plex_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4256,6 +4387,47 @@ export interface paths {
          * @description Forget that you skipped an album: it's listed again.
          */
         delete: operations["unskip_album_api_libraries__library_id__files_albums_skipped__album_key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New Arrivals
+         * @description What's arrived in the folders whose arrivals are tagged: how many files are waiting,
+         *     how many were tagged lately, and the albums left to check (most recent first).
+         */
+        get: operations["new_arrivals_api_libraries__library_id__files_arrivals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/arrivals/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arrivals Checked
+         * @description Mark new arrivals as checked: they leave the list.
+         */
+        post: operations["arrivals_checked_api_libraries__library_id__files_arrivals_checked_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5058,6 +5230,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Search
+         * @description Logos from the image search to choose from (`token` goes back to choose one): of the
+         *     artist, or what `q` asks for. Only ones with a see-through background: each is looked at,
+         *     so it takes a while the first time. The server's owner only.
+         */
+        get: operations["artist_logo_search_api_libraries__library_id__library_artists__item_key__fanart_logo_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Draft
+         * @description A logo the image search found, to look at in the header before saving it. Nothing is
+         *     kept. The server's owner only.
+         */
+        get: operations["artist_logo_draft_api_libraries__library_id__library_artists__item_key__fanart_logo_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/plain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Logo Plain
+         * @description The logo the artist has now, before it was adjusted: what the adjustments are drawn
+         *     over in the editor. The server's owner only.
+         */
+        get: operations["artist_logo_plain_api_libraries__library_id__library_artists__item_key__fanart_logo_plain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Artist Logo Adjust
+         * @description Adjust the logo chosen for the artist: contrast, invert, greyscale, all white, or a
+         *     tint. Always from the logo as it was chosen; nothing changed undoes any adjusting. The
+         *     server's owner only.
+         */
+        put: operations["artist_logo_adjust_api_libraries__library_id__library_artists__item_key__fanart_logo_adjust_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/draft": {
         parameters: {
             query?: never;
@@ -5160,7 +5418,7 @@ export interface paths {
         /**
          * Choose Artist Fanart
          * @description Make one of fanart.tv's pictures the artist's header picture or logo, in place of the
-         *     most liked; or, for a header picture, one the image search found. The server's owner
+         *     most liked; or one the image search found; or (a logo) a text logo. The server's owner
          *     only.
          */
         put: operations["choose_artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__put"];
@@ -6499,8 +6757,8 @@ export interface paths {
         /**
          * Folder Settings
          * @description A folder's own settings: whether its files may be changed (tags, moves, pictures and
-         *     lyrics beside the music), whether the scheduled scan reads it, and whether the actions
-         *     on import run for what's new in it.
+         *     lyrics beside the music), whether what arrives in it is tagged by itself, whether the
+         *     scheduled scan reads it, and whether the actions on import run for what's new in it.
          */
         put: operations["folder_settings_api_own_library_folders__folder_id__put"];
         post?: never;
@@ -7274,6 +7532,50 @@ export interface paths {
          *     results); rounds then teach it. Its places are worked out within the hour.
          */
         post: operations["make_own_dial_api_libraries__library_id__sonic_dials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/sonic/tuner/{dial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show On Tuner
+         * @description Whether a dial shows on the DJ button, with a playing station's other dials (the
+         *     owner's choice, for everyone). A dial left out still shows there while it's turned, so it
+         *     can be turned back. Answers the dials left out.
+         */
+        put: operations["show_on_tuner_api_libraries__library_id__sonic_tuner__dial__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/sonic/words/{dial}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name Dial Ends
+         * @description The words at a dial's two ends, wherever it's turned (the owner's choice, for
+         *     everyone): any of the four every library has, or the server's own. An end left empty has
+         *     the dial's own words again. Answers every dial's words that were changed.
+         */
+        put: operations["name_dial_ends_api_libraries__library_id__sonic_words__dial__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11023,6 +11325,32 @@ export interface components {
              */
             password?: string | null;
         };
+        /**
+         * AppSignInCodeOut
+         * @description The code to take back to the app: good once, for two minutes, with the app's secret.
+         */
+        AppSignInCodeOut: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * AppSignInIn
+         * @description The desktop app's challenge: the base64url SHA-256 of a secret it keeps.
+         */
+        AppSignInIn: {
+            /** Challenge */
+            challenge: string;
+        };
+        /**
+         * AppSignInRedeemIn
+         * @description The code the browser brought back, and the secret the challenge was made from.
+         */
+        AppSignInRedeemIn: {
+            /** Code */
+            code: string;
+            /** Secret */
+            secret: string;
+        };
         /** AppTimeIn */
         AppTimeIn: {
             /**
@@ -11106,6 +11434,79 @@ export interface components {
              * @enum {string}
              */
             monitor: "none" | "future" | "latest" | "all";
+        };
+        /**
+         * ArrivalToCheck
+         * @description An album (or a folder, when the library hasn't put its files on one) whose new
+         *     arrivals weren't tagged by themselves.
+         */
+        ArrivalToCheck: {
+            /** Album Key */
+            album_key: number | null;
+            /** Artist */
+            artist: string | null;
+            /**
+             * Title
+             * @description The album's title, else the folder's path.
+             */
+            title: string;
+            /**
+             * Folder
+             * @description Where the files arrived: the music folder's name and path.
+             */
+            folder: string;
+            /** Files */
+            files: number;
+            /**
+             * Note
+             * @description Why it wasn't tagged by itself.
+             */
+            note: string | null;
+            /**
+             * Release Id
+             * @description The likeliest MusicBrainz release found.
+             */
+            release_id: string | null;
+            /** Source */
+            source: ("lidarr" | "tags" | "sound" | "search") | null;
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /**
+             * Ids
+             * @description The arrivals, to mark them checked.
+             */
+            ids: number[];
+        };
+        /** ArrivalsCheckedIn */
+        ArrivalsCheckedIn: {
+            /** Ids */
+            ids: number[];
+        };
+        /**
+         * ArrivalsOut
+         * @description New arrivals in the music folders whose arrivals are tagged.
+         */
+        ArrivalsOut: {
+            /**
+             * Folders
+             * @description Music folders with Tag new arrivals on.
+             */
+            folders: number;
+            /**
+             * Waiting
+             * @description Files waiting for their folder to settle.
+             */
+            waiting: number;
+            /**
+             * Tagged
+             * @description Files tagged by themselves in the last 30 days.
+             */
+            tagged: number;
+            /** Check */
+            check: components["schemas"]["ArrivalToCheck"][];
         };
         /** ArtPreviewIn */
         ArtPreviewIn: {
@@ -12038,8 +12439,8 @@ export interface components {
         };
         /**
          * ChoiceIn
-         * @description One of fanart.tv's (`id`), one the image search found (`token`, a header picture), or
-         *     a text logo made here (`text`, a logo).
+         * @description One of fanart.tv's (`id`), one the image search found (`token`), or a text logo made
+         *     here (`text`, a logo).
          */
         ChoiceIn: {
             /** Id */
@@ -12089,10 +12490,12 @@ export interface components {
             spot?: number | null;
             /**
              * Search
-             * @description A header picture can be looked for with the image search.
+             * @description It can be looked for with the image search.
              * @default false
              */
             search: boolean;
+            /** @description A logo: how the one the artist has now was adjusted (null: it wasn't). */
+            adjust?: components["schemas"]["LogoAdjust"] | null;
             /**
              * Pick
              * @description How it's picked where nobody chose: popular, random (of the most popular, kept until picked again) or shuffle (any of fanart.tv's, as often as set).
@@ -12889,10 +13292,41 @@ export interface components {
              */
             order: "random" | "popular" | "listed";
         };
-        /** DeletedOut */
-        DeletedOut: {
-            /** Deleted */
-            deleted: number;
+        /** DeletingOut */
+        DeletingOut: {
+            /**
+             * Deleting
+             * @description How many scrobbles are being deleted, in the background.
+             */
+            deleting: number;
+        };
+        /** DeletionOut */
+        DeletionOut: {
+            /**
+             * Deleting
+             * @description Whether a deletion of your scrobbles is under way.
+             */
+            deleting: boolean;
+        };
+        /**
+         * DialWordsIn
+         * @description Words for a dial's two ends: empty or none puts back the dial's own.
+         */
+        DialWordsIn: {
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
+        };
+        /**
+         * DialWordsOut
+         * @description The words at a dial's two ends, as the owner gave them (none: the dial's own).
+         */
+        DialWordsOut: {
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
         };
         /**
          * Dials
@@ -13286,6 +13720,47 @@ export interface components {
              */
             has_library: boolean;
         };
+        /**
+         * FileErrorOut
+         * @description A file that couldn't be scanned, and why.
+         */
+        FileErrorOut: {
+            /** Id */
+            id: number;
+            /**
+             * Folder
+             * @description The music folder's name.
+             */
+            folder: string | null;
+            /**
+             * Path
+             * @description The file, within its music folder.
+             */
+            path: string;
+            /** Error */
+            error: string;
+        };
+        /**
+         * FileErrorsIgnoreIn
+         * @description Files to stop counting as not scanned, until they change: these, or every one.
+         */
+        FileErrorsIgnoreIn: {
+            /**
+             * Ids
+             * @description None: all.
+             */
+            ids?: number[] | null;
+        };
+        /** FileErrorsOut */
+        FileErrorsOut: {
+            /**
+             * Count
+             * @description Every one not ignored (`files` holds the first 200).
+             */
+            count: number;
+            /** Files */
+            files: components["schemas"]["FileErrorOut"][];
+        };
         /** FileScanOut */
         FileScanOut: {
             /** Id */
@@ -13360,7 +13835,7 @@ export interface components {
             matched: number;
             /**
              * Errors
-             * @description Files whose tags couldn't be read.
+             * @description Files whose tags couldn't be read (not those ignored).
              */
             errors: number;
             active: components["schemas"]["FileScanOut"] | null;
@@ -14149,9 +14624,9 @@ export interface components {
         GuestDjIn: {
             /**
              * Dj
-             * @constant
+             * @enum {string}
              */
-            dj: "bridge";
+            dj: "bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends";
             /** After */
             after: number;
             /** Next */
@@ -14873,14 +15348,15 @@ export interface components {
         };
         /**
          * LeftOut
-         * @description Something a station never plays: an artist (by key) or a genre, style or mood (a tag).
+         * @description Something a station never plays: an artist (by key), a genre, style or mood (a tag),
+         *     or a music folder (by id: the tracks whose files are all in it).
          */
         LeftOut: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "artist" | "genre" | "style" | "mood";
+            kind: "artist" | "genre" | "style" | "mood" | "folder";
             /** Key */
             key: number;
             /** Name */
@@ -14889,11 +15365,22 @@ export interface components {
         /**
          * LevelsOut
          * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when it hasn't been measured.
+         *     its end; empty when it hasn't been measured. And how its intro rises and its ending falls,
+         *     for smooth fades.
          */
         LevelsOut: {
             /** Levels */
             levels: number[];
+            /**
+             * Start Ramp
+             * @description The intro: (dB against the track's level, seconds from the start) pairs, every half second of its first 30.
+             */
+            start_ramp?: number[][];
+            /**
+             * End Ramp
+             * @description The ending: (dB against the track's level, seconds back from the end) pairs, every half second of its last 30.
+             */
+            end_ramp?: number[][];
         };
         /** LibraryCounts */
         LibraryCounts: {
@@ -15743,6 +16230,40 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LogoAdjust
+         * @description How an artist's header logo is adjusted (its see-through background kept). The app
+         *     shows the same in its preview (frontend/src/components/logoAdjust.ts): keep the two
+         *     alike.
+         */
+        LogoAdjust: {
+            /**
+             * Contrast
+             * @default 1
+             */
+            contrast: number;
+            /**
+             * Invert
+             * @default false
+             */
+            invert: boolean;
+            /**
+             * Greyscale
+             * @default false
+             */
+            greyscale: boolean;
+            /**
+             * White
+             * @description Paint every visible pixel white.
+             * @default false
+             */
+            white: boolean;
+            /**
+             * Tint
+             * @description #RRGGBB blended over the logo.
+             */
+            tint?: string | null;
+        };
         /** LyricLineOut */
         LyricLineOut: {
             /**
@@ -15868,6 +16389,16 @@ export interface components {
             kind: "word" | "synced" | "plain" | "none";
             /** Lines */
             lines: components["schemas"]["LyricLineOut"][];
+            /**
+             * Instrumental
+             * @default false
+             */
+            instrumental: boolean;
+            /**
+             * Look Up
+             * @default false
+             */
+            look_up: boolean;
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {
@@ -15981,6 +16512,39 @@ export interface components {
              * @description The start of the lyrics.
              */
             preview: string | null;
+        };
+        /**
+         * LyricsStatsOut
+         * @description How many of the library's tracks have which kind of lyrics in their files: the best any
+         *     of a track's files has, as the lyrics icons show.
+         */
+        LyricsStatsOut: {
+            /**
+             * Word
+             * @description Synced word by word.
+             */
+            word: number;
+            /**
+             * Synced
+             * @description Synced line by line.
+             */
+            synced: number;
+            /** Plain */
+            plain: number;
+            /** Instrumental */
+            instrumental: number;
+            /** None */
+            none: number;
+            /**
+             * Unknown
+             * @description Not known: their files not read for lyrics yet, or none here (a friend's).
+             */
+            unknown: number;
+            /**
+             * Found
+             * @description Of those with none in their files: found on LRCLIB, not written to them yet.
+             */
+            found: number;
         };
         /** LyricsStopIn */
         LyricsStopIn: {
@@ -16943,6 +17507,12 @@ export interface components {
              */
             tag_editing: boolean;
             /**
+             * Tag Arrivals
+             * @description Files that arrive in it get their MusicBrainz release's tags, when it's a clear match (its files have to be allowed to change).
+             * @default false
+             */
+            tag_arrivals: boolean;
+            /**
              * Scan Auto
              * @description Re-scans: every file is read again on the library's schedule.
              * @default false
@@ -16973,12 +17543,24 @@ export interface components {
             waiting: boolean;
         };
         /**
+         * MusicFolderPick
+         * @description A music folder of the library, to leave out of a playlist or a station.
+         */
+        MusicFolderPick: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * MusicFolderSettingsIn
          * @description A folder's settings: only what's given changes.
          */
         MusicFolderSettingsIn: {
             /** Tag Editing */
             tag_editing?: boolean | null;
+            /** Tag Arrivals */
+            tag_arrivals?: boolean | null;
             /** Scan Auto */
             scan_auto?: boolean | null;
             /** Quick Auto */
@@ -17382,6 +17964,11 @@ export interface components {
             resolved_at: string | null;
             /** Read */
             read: boolean;
+            /**
+             * Offer
+             * @description A library a paired server offers you: its id in Shared with you, to add it from here (or ignore this: dismiss).
+             */
+            offer?: number | null;
         };
         /** NotificationsOut */
         NotificationsOut: {
@@ -17411,6 +17998,11 @@ export interface components {
             client_secret?: string | null;
             /** Name */
             name?: string | null;
+            /**
+             * Auto
+             * @default false
+             */
+            auto: boolean;
         };
         /** OidcSettingsOut */
         OidcSettingsOut: {
@@ -17432,6 +18024,11 @@ export interface components {
              */
             name: string | null;
             /**
+             * Auto
+             * @description The sign-in page sends people straight to the provider.
+             */
+            auto: boolean;
+            /**
              * From Env
              * @description Set in .env, not in the app.
              */
@@ -17451,6 +18048,12 @@ export interface components {
             set_up: boolean;
             /** Name */
             name?: string | null;
+            /**
+             * Auto
+             * @description Send people straight to the provider (unless ?local).
+             * @default false
+             */
+            auto: boolean;
         };
         /** OnThisDayOut */
         OnThisDayOut: {
@@ -18757,22 +19360,34 @@ export interface components {
             artist_logo: "small" | "standard" | "large";
             /**
              * Hide Artist Picture
-             * @description Play mode: leave the artist's round picture off their page when its header has a picture and the artist's logo.
+             * @description Play mode: leave the artist's round picture off their page when its header has a picture (with their logo or their name on it).
              * @default false
              */
             hide_artist_picture: boolean;
             /**
              * Fades
-             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from the tracks' loudness ramps); an album's songs stay gapless.
+             * @description Smooth fades: the next track starts in the quiet ending of the one before, by its own quiet intro (from the tracks' loudness ramps), so the gap between them is as small as it can be. Neither one's volume changes. An album's tracks stay gapless.
              * @default true
              */
             fades: boolean;
             /**
              * Fade Seconds
-             * @description The longest a fade is.
+             * @description The longest two tracks overlap.
              * @default 15
              */
             fade_seconds: number;
+            /**
+             * Fade End Db
+             * @description How much quieter than the rest of a song (dB) its ending must be to count as its quiet ending, where the next one comes in. Lower: the next comes in later.
+             * @default -20
+             */
+            fade_end_db: number;
+            /**
+             * Fade Start Db
+             * @description How much quieter than the rest of a song (dB) its intro must be to count as its quiet intro, played under the end of the song before. Lower: less of it is.
+             * @default -20
+             */
+            fade_start_db: number;
             /**
              * Skip Fade
              * @description A click on Next (and Previous, or a song in the queue) fades into the next song, rather than skipping at once.
@@ -18822,6 +19437,19 @@ export interface components {
              * @default false
              */
             sound_curve: boolean;
+            /**
+             * Whose Names
+             * @description Play's header: the library switch shows the choice's name beside its icon. Off: the icon alone, the name in its tooltip.
+             * @default true
+             */
+            whose_names: boolean;
+            /**
+             * Whose Colours
+             * @description Play's header: the library switch's icon colour for Everything ('all') or a library shared with you ('friend-<id>'). Not set: the text colour for Everything, the accent colour for a friend's. Only mine is always the text colour.
+             */
+            whose_colours?: {
+                [key: string]: string;
+            };
             /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.
@@ -19299,62 +19927,6 @@ export interface components {
             /** Listens */
             listens: number;
         };
-        /** PlexSyncIn */
-        PlexSyncIn: {
-            /**
-             * Scope
-             * @enum {string}
-             */
-            scope: "library" | "artist" | "album";
-            /**
-             * Key
-             * @description The artist or album.
-             */
-            key?: number | null;
-            /**
-             * Fields
-             * @description Your ratings are only written when asked for ("rating").
-             */
-            fields?: ("title" | "artist" | "album" | "albumartist" | "tracknumber" | "discnumber" | "date" | "genre" | "rating")[];
-            /** Description */
-            description?: string | null;
-        };
-        /** PlexSyncPreviewOut */
-        PlexSyncPreviewOut: {
-            /**
-             * Files
-             * @description Files that would change.
-             */
-            files: number;
-            /** Changes */
-            changes: number;
-            /** By Field */
-            by_field: {
-                [key: string]: number;
-            };
-            /**
-             * Samples
-             * @description The first 100 changes.
-             */
-            samples: components["schemas"]["PlexSyncSample"][];
-        };
-        /** PlexSyncSample */
-        PlexSyncSample: {
-            /** Path */
-            path: string;
-            /** Field */
-            field: string;
-            /**
-             * Old Unknown
-             * @description The file was scanned before this field was read.
-             * @default false
-             */
-            old_unknown: boolean;
-            /** Old Value */
-            old_value: string | string[] | null;
-            /** New Value */
-            new_value: string | string[] | null;
-        };
         /** PopularityPreviewItem */
         PopularityPreviewItem: {
             /** Item Key */
@@ -19804,6 +20376,11 @@ export interface components {
              * @description The ending's level falling: (dB, seconds back from the end) pairs.
              */
             end_ramp: number[][];
+            /**
+             * Friend
+             * @description The paired server it plays from, when it's from a friend's library.
+             */
+            friend?: string | null;
         };
         /** QueueMove */
         QueueMove: {
@@ -20724,6 +21301,11 @@ export interface components {
             lyrics: "any" | "with" | "synced" | "word";
             /** @description Only songs the analysis hears this instrument in (always applies; a song not analysed yet is left out). */
             instrument?: components["schemas"]["Instrument"] | null;
+            /**
+             * Not Folders
+             * @description Leaves out the songs whose files are all in these music folders (by id; always applies).
+             */
+            not_folders?: number[];
         };
         /**
          * SameTitleSong
@@ -22276,6 +22858,26 @@ export interface components {
              * @default []
              */
             own_dials: components["schemas"]["SonicOwnDialNameOut"][];
+            /**
+             * Tuner Hidden
+             * @default []
+             */
+            tuner_hidden: string[];
+            /**
+             * Dial Words
+             * @default {}
+             */
+            dial_words: {
+                [key: string]: components["schemas"]["DialWordsOut"];
+            };
+        };
+        /**
+         * SonicTunerIn
+         * @description Whether a dial shows on the DJ button, with a playing station's other dials.
+         */
+        SonicTunerIn: {
+            /** Shown */
+            shown: boolean;
         };
         /**
          * Sound
@@ -22934,6 +23536,42 @@ export interface components {
              */
             tag_editing: boolean;
             last: components["schemas"]["TagWritingLastOut"] | null;
+        };
+        /** TagsPreviewOut */
+        TagsPreviewOut: {
+            /**
+             * Files
+             * @description Files that would change.
+             */
+            files: number;
+            /** Changes */
+            changes: number;
+            /** By Field */
+            by_field: {
+                [key: string]: number;
+            };
+            /**
+             * Samples
+             * @description The first 100 changes.
+             */
+            samples: components["schemas"]["TagsPreviewSample"][];
+        };
+        /** TagsPreviewSample */
+        TagsPreviewSample: {
+            /** Path */
+            path: string;
+            /** Field */
+            field: string;
+            /**
+             * Old Unknown
+             * @description The file was scanned before this field was read.
+             * @default false
+             */
+            old_unknown: boolean;
+            /** Old Value */
+            old_value: string | string[] | null;
+            /** New Value */
+            new_value: string | string[] | null;
         };
         /** TailscaleIn */
         TailscaleIn: {
@@ -24327,6 +24965,72 @@ export interface operations {
             };
         };
     };
+    sign_the_app_in_api_auth_app_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignInCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_signed_in_api_auth_app_sign_in_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInRedeemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     first_account_api_auth_setup_account_post: {
         parameters: {
             query?: never;
@@ -25205,6 +25909,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileTypeCount"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lyrics_stats_api_libraries__library_id__library_stats_lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsStatsOut"];
                 };
             };
             /** @description Validation Error */
@@ -26500,12 +27235,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeletedOut"];
+                    "application/json": components["schemas"]["DeletingOut"];
                 };
             };
             /** @description Validation Error */
@@ -26555,6 +27290,26 @@ export interface operations {
                 };
                 content: {
                     "application/x-ndjson": unknown;
+                };
+            };
+        };
+    };
+    deleting_api_listens_deleting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"];
                 };
             };
         };
@@ -27938,6 +28693,37 @@ export interface operations {
             };
         };
     };
+    folders_api_libraries__library_id__playlists_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFolderPick"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     suggestions_api_libraries__library_id__playlists_suggestions_get: {
         parameters: {
             query?: {
@@ -29094,6 +29880,38 @@ export interface operations {
         };
     };
     lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -30667,6 +31485,70 @@ export interface operations {
             };
         };
     };
+    file_errors_api_libraries__library_id__files_errors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileErrorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ignore_file_errors_api_libraries__library_id__files_errors_ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileErrorsIgnoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_scan_api_libraries__library_id__files_scans_post: {
         parameters: {
             query?: never;
@@ -30872,76 +31754,6 @@ export interface operations {
             };
         };
     };
-    plex_sync_preview_api_libraries__library_id__files_plex_sync_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlexSyncIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlexSyncPreviewOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    plex_sync_api_libraries__library_id__files_plex_sync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlexSyncIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagChangeSetOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_writing_api_libraries__library_id__files_writing_get: {
         parameters: {
             query?: never;
@@ -31056,7 +31868,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlexSyncPreviewOut"];
+                    "application/json": components["schemas"]["TagsPreviewOut"];
                 };
             };
             /** @description Validation Error */
@@ -31822,6 +32634,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_arrivals_api_libraries__library_id__files_arrivals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrivals_checked_api_libraries__library_id__files_arrivals_checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivalsCheckedIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -33234,6 +34110,145 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CandidatesOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_search_api_libraries__library_id__library_artists__item_key__fanart_logo_search_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_draft_api_libraries__library_id__library_artists__item_key__fanart_logo_draft_get: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    artist_logo_plain_api_libraries__library_id__library_artists__item_key__fanart_logo_plain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_logo_adjust_api_libraries__library_id__library_artists__item_key__fanart_logo_adjust_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoAdjust"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -37045,6 +38060,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SonicOwnDialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_on_tuner_api_libraries__library_id__sonic_tuner__dial__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                dial: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicTunerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_dial_ends_api_libraries__library_id__sonic_words__dial__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                dial: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DialWordsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["DialWordsOut"];
+                    };
                 };
             };
             /** @description Validation Error */

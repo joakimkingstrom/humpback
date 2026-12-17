@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { geoArea, geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import { geoArea, geoEqualEarth, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from 'geojson'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { feature } from 'topojson-client'
@@ -14,7 +14,7 @@ type Props = { a2: string; c: string; n: string }
 type Country = Feature<Geometry, Props>
 
 const WIDTH = 960
-const HEIGHT = 500
+const HEIGHT = 472 // (the world in Equal Earth, at this width, with the padding)
 // Left out when fitting a continent, so it isn't zoomed out by a far-flung corner
 // (Russia's east for Europe, Fiji across the date line for Oceania).
 const FIT_EXCLUDE: Record<string, string[]> = { EU: ['RU'], OC: ['FJ'], AS: ['RU'] }
@@ -61,7 +61,7 @@ export function ListensMap({
   countries,
   area,
   onArea,
-  unit = ['listen', 'listens'],
+  unit = ['scrobble', 'scrobbles'],
 }: {
   countries: CountryListens[]
   area: MapArea
@@ -87,7 +87,7 @@ export function ListensMap({
           : shapes.filter((f) => f.properties.a2 === area.country).map((f) => mainland(f, 0.3))
     const target: GeoPermissibleObjects = focus.length > 0 ? { type: 'FeatureCollection', features: focus } : { type: 'Sphere' }
     const pad = area.level === 'world' ? 4 : 24
-    const projection = geoNaturalEarth1().fitExtent(
+    const projection = geoEqualEarth().fitExtent(
       [
         [pad, pad],
         [WIDTH - pad, HEIGHT - pad],

@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
-import { usePlaylists, usePlaylistSearch } from '../api/playlists'
+import { useHasFolders, usePlaylists, usePlaylistSearch } from '../api/playlists'
 import { useInstruments } from '../api/sonic'
 import {
   createStation,
@@ -17,6 +17,7 @@ import {
 } from '../api/radio'
 import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
+import { FolderPick } from '../components/FolderPick'
 import { HowMuch, InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
 import { Segmented } from '../components/Segmented'
 import { SearchPick, type Found } from '../components/SearchPick'
@@ -60,7 +61,7 @@ export function StationEditorPage() {
   const isNew = id === 'new'
   if (!isNew && stations.isPending) return <Spinner />
   const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
-  if (!isNew && !found) return <Notice tone="error">This station doesn't exist.</Notice>
+  if (!isNew && !found) return <Notice tone="error">This station doesn’t exist.</Notice>
   return <Editor key={found?.id ?? 'new'} libraryId={libraryId} id={found?.id ?? null} start={found ?? BLANK} />
 }
 
@@ -138,7 +139,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
-          <Field title="Picture" about="The station's name, in one of the playlist image styles.">
+          <Field title="Picture" about="The station’s name, in one of the playlist image styles.">
             <PicturePick
               libraryId={libraryId}
               name={d.name}
@@ -239,7 +240,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               (deleting ? (
                 <>
                   <Button variant="danger" onClick={() => void remove()} busy={busy}>
-                    Delete permanently
+                    Remove for good
                   </Button>
                   <Button variant="ghost" onClick={() => setDeleting(false)}>
                     Keep it
@@ -247,7 +248,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
                 </>
               ) : (
                 <Button variant="danger" onClick={() => setDeleting(true)}>
-                  Delete
+                  Remove
                 </Button>
               ))}
             <span className="flex-1" />
@@ -414,13 +415,13 @@ function PicturePick({
             />
           ))}
           {colours && (
-            <Tooltip content="Reset to the style's own colours">
+            <Tooltip content="Reset to the style’s own colours">
               <button
                 type="button"
                 onClick={() => onChange({ picture_colours: null })}
                 className="ml-1 text-xs text-accent hover:underline"
               >
-                Style's own colours
+                Style’s own colours
               </button>
             </Tooltip>
           )}
@@ -540,6 +541,7 @@ const OUT_KINDS: [LeftOut['kind'], string][] = [
   ['genre', 'Genres'],
   ['style', 'Styles'],
   ['mood', 'Moods'],
+  ['folder', 'Folders'],
 ]
 
 type Heard = { name: string; much: number }
@@ -594,7 +596,9 @@ function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: Le
   const [q, setQ] = useState('')
   const term = q.trim().toLowerCase()
   const search = usePlaylistSearch(libraryId, kind === 'artist' ? q.trim() : '')
-  const tags = useTags(libraryId, kind === 'artist' ? 'genre' : kind)
+  const tags = useTags(libraryId, kind === 'artist' || kind === 'folder' ? 'genre' : kind)
+  // (Folders only when there's more than one to choose from.)
+  const kinds = useHasFolders(libraryId) ? OUT_KINDS : OUT_KINDS.filter(([k]) => k !== 'folder')
   const already = new Set(value.map((x) => `${x.kind}:${x.key}`))
   const found: Found[] = (
     kind === 'artist'
@@ -625,19 +629,27 @@ function LeaveOut({ libraryId, value, onChange }: { libraryId: number; value: Le
         </ul>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} />
+        <Segmented label="What to leave out" value={kind} options={kinds} onChange={(k) => (setKind(k), setQ(''))} />
         <div className="min-w-48 flex-1">
-          <SearchPick
-            placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
-            query={q}
-            onQuery={setQ}
-            found={kind === 'artist' ? found : term.length >= 2 ? found.slice(0, 20) : []}
-            loading={search.isFetching || tags.isPending}
-            onPick={(f) => {
-              onChange([...value, { kind, key: f.key, name: f.label }])
-              setQ('')
-            }}
-          />
+          {kind === 'folder' ? (
+            <FolderPick
+              libraryId={libraryId}
+              chosen={value.filter((x) => x.kind === 'folder').map((x) => x.key)}
+              onPick={(f) => onChange([...value, { kind, key: f.id, name: f.name }])}
+            />
+          ) : (
+            <SearchPick
+              placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
+              query={q}
+              onQuery={setQ}
+              found={kind === 'artist' ? found : term.length >= 2 ? found.slice(0, 20) : []}
+              loading={search.isFetching || tags.isPending}
+              onPick={(f) => {
+                onChange([...value, { kind, key: f.key, name: f.label }])
+                setQ('')
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

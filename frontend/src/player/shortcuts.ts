@@ -28,6 +28,8 @@ export type ShortcutId =
   | 'artists'
   | 'radios'
   | 'settings'
+  | 'stepPrevious'
+  | 'stepNext'
 
 export type Shortcut = { id: ShortcutId; name: string; group: string; keys: string }
 
@@ -52,6 +54,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'artists', name: 'Artists', group: 'Going', keys: 'G T' },
   { id: 'radios', name: 'Radios', group: 'Going', keys: 'G R' },
   { id: 'settings', name: 'Settings', group: 'Going', keys: 'G S' },
+  { id: 'stepPrevious', name: 'Previous artist or album', group: 'Going', keys: ',' },
+  { id: 'stepNext', name: 'Next artist or album', group: 'Going', keys: '.' },
 ]
 
 /** Keys the site uses elsewhere, which can't be a shortcut (they'd fight). */

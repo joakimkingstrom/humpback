@@ -62,7 +62,7 @@ function Discover({ libraryId }: { libraryId: number }) {
         <Card>
           <p className="text-sm text-muted">
             {view === 'hidden'
-              ? "You haven't hidden any artists."
+              ? 'You haven’t hidden any artists.'
               : 'No suggestions yet. Either your library already has every similar artist, or the next library sync will find more.'}
           </p>
         </Card>
@@ -110,11 +110,11 @@ function Discover({ libraryId }: { libraryId: number }) {
 function PlaysBar({ plays, most, name }: { plays: number; most: number; name: string }) {
   const share = most > 0 ? Math.log1p(plays) / Math.log1p(most) : 0
   return (
-    <div className="flex items-center gap-2 pt-0.5" title={`You've played ${name} ${formatCount(plays)} ${plays === 1 ? 'time' : 'times'}`}>
+    <div className="flex items-center gap-2 pt-0.5" title={`You’ve played ${name} ${formatCount(plays)} ${plays === 1 ? 'time' : 'times'}`}>
       <div
         className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2"
         role="meter"
-        aria-label={`Your plays of ${name}`}
+        aria-label={`Your scrobbles of ${name}`}
         aria-valuemin={0}
         aria-valuemax={most}
         aria-valuenow={plays}
@@ -122,7 +122,7 @@ function PlaysBar({ plays, most, name }: { plays: number; most: number; name: st
         <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(6, share * 100)}%` }} />
       </div>
       <span className="text-[11px] font-medium tabular-nums text-accent">
-        {formatCount(plays)} {plays === 1 ? 'play' : 'plays'}
+        {formatCount(plays)} {plays === 1 ? 'scrobble' : 'scrobbles'}
       </span>
     </div>
   )

@@ -106,7 +106,7 @@ function Summary({ settings, onEdit }: { settings: LiveSettings; onEdit: () => v
       <div className="space-y-3 text-sm">
         <p>
           Within <strong>{settings.radius_km} km</strong> of <strong>{settings.place_name}</strong>, for your top {settings.top_percent}% of{' '}
-          {describePeriod(settings.period_months)} ({settings.followed_artists} of {settings.listened_artists} artists you've played)
+          {describePeriod(settings.period_months)} ({settings.followed_artists} of {settings.listened_artists} artists you’ve played)
         </p>
         <p className="text-muted" aria-live="polite">
           {busy
@@ -168,7 +168,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
 
   const useMyLocation = () => {
     if (!navigator.geolocation) {
-      setLocateError("This browser can't share your location.")
+      setLocateError('This browser can’t share your location.')
       return
     }
     setLocating(true)
@@ -183,14 +183,14 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
       },
       () => {
         setLocating(false)
-        setLocateError("Your location isn't available. Search for a place instead.")
+        setLocateError('Your location isn’t available. Search for a place instead.')
       },
       { timeout: 15000, maximumAge: 600000 },
     )
   }
 
   return (
-    <Card help="Only the place is stored, and it's only used to find gigs (about once a day)." title="Where are you?">
+    <Card help="Only the place is stored, and it’s only used to find gigs (about once a day)." title="Where are you?">
       <div className="space-y-4">
         {!settings.source_ready && <SourceMissing />}
         <div className="space-y-2">
@@ -298,9 +298,9 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
           <p className="text-xs text-muted">
             {listened === 0
               ? periodMode === 'all'
-                ? "You haven't played any artists yet. Gigs are found for the artists you play."
-                : `You haven't played any artists in ${describePeriod(periodMonths)}.`
-              : `Your ${following} most played of the ${listened} artists you've played in ${describePeriod(periodMonths)}.${
+                ? 'You haven’t played any artists yet. Gigs are found for the artists you play.'
+                : `You haven’t played any artists in ${describePeriod(periodMonths)}.`
+              : `Your ${following} most played of the ${listened} artists you’ve played in ${describePeriod(periodMonths)}.${
                   following > 150
                     ? ' Following many artists uses more of the shared JamBase allowance, so gigs are refreshed less often.'
                     : ''
@@ -418,7 +418,8 @@ function Shows({ settings }: { settings: LiveSettings }) {
   const venues = shows.data.venues
   return (
     <div className="min-w-0 space-y-4">
-      {(artists.length > 0 || artist || venue) && (
+      {/* Kept while any filter is on, even one nothing matches, so it can be turned off again. */}
+      {(artists.length > 0 || artist || venue || range !== 'all') && (
         <div className="flex flex-wrap items-center gap-2">
           <span id={artistId} className="sr-only">
             Artist
@@ -608,7 +609,7 @@ function CalendarCard() {
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </div>
-            <Notice tone="warn">Subscribe or copy it now. It's only shown once.</Notice>
+            <Notice tone="warn">Subscribe or copy it now. It’s only shown once.</Notice>
             <p className="text-xs text-muted">
               Anyone with this address can see your starred gigs. In Google Calendar: Other calendars → From URL.
             </p>
@@ -617,7 +618,7 @@ function CalendarCard() {
           <div className="space-y-2">
             <p>
               You have a calendar address{made ? `, created ${new Date(made).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}.
-              It's only shown when it's created. If you've lost it, create a new one.
+              It’s only shown when it’s created. If you’ve lost it, create a new one.
             </p>
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
             <Button
@@ -657,7 +658,7 @@ function FeedsCard() {
   const valid = /^(https?|webcal):\/\/\S+$/i.test(url.trim())
   return (
     <Card
-      help="Add a calendar link to list its gigs here too, such as your Songkick calendar's export link. It's checked along with the other sources."
+      help="Add a calendar link to list its gigs here too, such as your Songkick calendar’s export link. It’s checked along with the other sources."
       title="Calendar links"
     >
       <div className="space-y-3 text-sm">

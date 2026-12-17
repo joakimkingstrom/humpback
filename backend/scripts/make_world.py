@@ -8,7 +8,7 @@ SOURCE is a folder with three files copied from a server:
   clap.json   the tracks' audio ids, in the same order
   tracks.tsv  audio id, album key, and the track's three likeliest styles, tab-separated
 
-What comes out is described in the network's specification (page 12). Made the same way
+What comes out is described in the network's specification (page 11, the map). Made the same way
 from the same files it is the same file: every random choice is seeded.
 """
 

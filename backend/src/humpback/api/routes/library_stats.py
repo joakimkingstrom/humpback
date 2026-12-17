@@ -14,11 +14,12 @@ from collections import Counter
 from typing import Any, Literal
 
 from fastapi import APIRouter, Path, Query
-from sqlalchemy import and_, case, extract, func, literal, or_, select, text
+from sqlalchemy import Text, and_, case, cast, extract, func, literal, or_, select, text
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import artist_summary
+from humpback.api.routes.library.parts import _READ_FOR_LYRICS
 from humpback.api.schemas import (
     AlbumColourOut,
     ArtistCountriesOut,
@@ -35,6 +36,7 @@ from humpback.api.schemas import (
     FileTypeCount,
     GrowthPoint,
     LibraryStatsOut,
+    LyricsStatsOut,
     ReleasedAlbum,
     ReleasedOut,
     SeenLiveArtist,
@@ -52,6 +54,7 @@ from humpback.db.models import (
     MediaFile,
     SongCover,
     Track,
+    TrackLyrics,
 )
 from humpback.gigs.seen_live import seen_live
 from humpback.library.queries import album_count, plays_of, visible
@@ -214,12 +217,16 @@ async def name_words(
     state, cond, where = visible(model, user.id, conn)
     query = select(model.title).join(state, cond).where(*where)
     if kind == "track":
-        # A song released more than once (remasters, compilations) counts once.
+        # A song released more than once (remasters, compilations) counts once: by the track's
+        # own artist, as a compilation's album artist is Various Artists.
         query = (
             select(func.min(Track.title))
             .join(state, cond)
             .where(*where)
-            .group_by(Track.artist_item_key, Track.title_norm)
+            .group_by(
+                func.coalesce(Track.artist_key, cast(Track.artist_item_key, Text)),
+                Track.title_norm,
+            )
         )
     titles = list(await db.scalars(query))
     # (Counted in a thread: half a second for 100,000 titles, and others shouldn't wait.)
@@ -486,6 +493,61 @@ async def file_types(library_id: int, db: DbDep, user: UserDep) -> list[FileType
         FileTypeCount(format=fmt, tracks=n, bytes=int(total), sized=sized)
         for fmt, n, total, sized in rows.all()
     ]
+
+
+# A track's kind is the best any of its files has.
+_LYRICS_RANK = ("instrumental", "plain", "synced", "word")
+
+
+@router.get("/lyrics", response_model=LyricsStatsOut)
+async def lyrics_stats(library_id: int, db: DbDep, user: UserDep) -> LyricsStatsOut:
+    """How many of the library's tracks have which kind of lyrics in their files, and how
+    many more were found on LRCLIB and not written to them yet."""
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Track, user.id, conn)
+    rank = case(
+        *((MediaFile.lyrics == kind, n) for n, kind in enumerate(_LYRICS_RANK, start=1)),
+        else_=0,
+    )
+    files = (
+        select(
+            MediaFile.item_key,
+            func.max(rank).label("rank"),
+            func.bool_or(TrackLyrics.status.in_(("synced", "plain"))).label("found"),
+        )
+        .outerjoin(TrackLyrics, TrackLyrics.media_file_id == MediaFile.id)
+        .where(
+            MediaFile.library_id == conn.library_id,
+            MediaFile.item_key.is_not(None),
+            *_READ_FOR_LYRICS,
+        )
+        .group_by(MediaFile.item_key)
+        .subquery()
+    )
+    rows = await db.execute(
+        select(files.c.rank, files.c.found, func.count())
+        .select_from(Track)
+        .join(state, cond)
+        .outerjoin(files, files.c.item_key == Track.item_key)
+        .where(*where)
+        .group_by(files.c.rank, files.c.found)
+    )
+    counts = Counter[str]()
+    found = 0
+    for n, lrclib, count in rows.all():
+        kind = "unknown" if n is None else "none" if n == 0 else _LYRICS_RANK[n - 1]
+        counts[kind] += count
+        if kind == "none" and lrclib:
+            found += count
+    return LyricsStatsOut(
+        word=counts["word"],
+        synced=counts["synced"],
+        plain=counts["plain"],
+        instrumental=counts["instrumental"],
+        none=counts["none"],
+        unknown=counts["unknown"],
+        found=found,
+    )
 
 
 @router.get("/seen-live", response_model=SeenLiveOut)

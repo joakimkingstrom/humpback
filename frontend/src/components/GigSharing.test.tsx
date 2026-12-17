@@ -100,11 +100,28 @@ function serve(page: React.ReactNode, state = sharing()) {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
+})
+
+/** The card opened, as a click on its title does. */
+async function open() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Your gigs and sharing' }))
+}
+
+it('is folded until opened, with Add a gig there all the same', async () => {
+  serve(<GigSharingCard />)
+  expect(await screen.findByRole('button', { name: 'Add a gig' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Your gigs and sharing' }).getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('switch')).toBeNull()
+  await open()
+  expect(await screen.findByRole('switch', { name: 'Gigs you add yourself' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Add a gig' })).toBeTruthy()
 })
 
 it('lets each person choose which sources’ gigs they share, whatever found them', async () => {
   const calls = serve(<GigSharingCard />)
+  await open()
   const own = await screen.findByRole('switch', { name: 'Gigs you add yourself' })
   expect(own.getAttribute('aria-checked')).toBe('false')
   expect(screen.getByRole('switch', { name: 'Gigs from your calendar links' })).toBeTruthy()
@@ -138,11 +155,13 @@ it('lets each person choose which sources’ gigs they share, whatever found the
 
 it('says when the admin has turned sharing off', async () => {
   serve(<GigSharingCard />, { ...sharing(), server_on: false })
+  await open()
   expect(await screen.findByText(/admin has turned off gig sharing/)).toBeTruthy()
 })
 
 it('says where gigs go when the server is only paired', async () => {
   serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: true })
+  await open()
   expect(await screen.findByText(/gigs are only shared with paired servers/)).toBeTruthy()
   cleanup()
   serve(<GigSharingCard />, { ...sharing(), network_on: false, friends_on: false })

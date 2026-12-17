@@ -95,8 +95,11 @@ it('says when news is off', async () => {
   expect(await screen.findByText(/Music news is turned off/)).toBeTruthy()
 })
 
-it('lets an admin switch news and a suggested feed on', async () => {
+it('lets an admin switch news and a suggested feed on, the feeds folded at first', async () => {
   show(<NewsAdminCard />)
+  expect(await screen.findByRole('switch', { name: 'Music news' })).toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'The Guardian (Music): on or off' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Music news', expanded: false }))
   fireEvent.click(await screen.findByRole('switch', { name: 'The Guardian (Music): on or off' }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['/api/news/admin/suggested/guardian', { enabled: true }]))
 })

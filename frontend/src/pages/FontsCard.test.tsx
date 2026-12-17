@@ -53,18 +53,18 @@ describe('Text logo fonts', () => {
     // Each offered font is shown in itself.
     expect(await screen.findByAltText('Anton in Anton')).toHaveAttribute('src', '/api/artwork/fonts/preview.png?family=Anton')
     // The preview text applies to every font.
-    fireEvent.change(screen.getByPlaceholderText(/Each font's name/), { target: { value: 'Radiohead' } })
+    fireEvent.change(screen.getByPlaceholderText(/Each font’s name/), { target: { value: 'Radiohead' } })
     expect(await screen.findByAltText('Radiohead in Monoton')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Google Fonts' })).toHaveAttribute('href', '/settings/explore/fonts/google')
 
     // The other page: adding from Google Fonts.
     cleanup()
     show(<AddFonts />)
-    fireEvent.change(screen.getByPlaceholderText(/Each font's name/), { target: { value: 'Radiohead' } })
+    fireEvent.change(screen.getByPlaceholderText(/Each font’s name/), { target: { value: 'Radiohead' } })
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search Google Fonts' }), { target: { value: 'roboto' } })
     expect(await screen.findByText('Roboto Slab · Serif')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add Roboto' }))
-    // While it's saved: the button says so (and other Add buttons wait).
+    // While it’s saved: the button says so (and other Add buttons wait).
     expect(await screen.findByText('Adding…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add Roboto Slab' })).toBeDisabled()
     const catalogueCalls = () => fetch.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/admin/fonts/catalogue').length

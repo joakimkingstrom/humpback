@@ -253,8 +253,8 @@ it('shows your listening, top artists and albums, recent albums, gigs and rating
   expect(screen.getByText('+20% on the week before')).toBeTruthy()
   expect(screen.getByText('6 days')).toBeTruthy()
   expect(screen.getByText('Longest 41')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Radiohead: 40 listens' }).getAttribute('href')).toBe('/library/artists/100')
-  expect(screen.getByRole('link', { name: 'OK Computer by Radiohead: 25 listens' }).getAttribute('href')).toBe('/library/albums/200')
+  expect(screen.getByRole('link', { name: 'Radiohead: 40 scrobbles' }).getAttribute('href')).toBe('/library/artists/100')
+  expect(screen.getByRole('link', { name: 'OK Computer by Radiohead: 25 scrobbles' }).getAttribute('href')).toBe('/library/albums/200')
   expect((await screen.findByRole('link', { name: 'Dummy' })).getAttribute('href')).toBe('/library/albums/202')
   expect(await screen.findByText(/Set your place on/)).toBeTruthy()
   expect(await screen.findByRole('link', { name: 'Paranoid Android' })).toBeTruthy()
@@ -266,8 +266,8 @@ it('shows your listening, top artists and albums, recent albums, gigs and rating
   // Just above the library.
   const titles = screen.getAllByRole('heading').map((h) => h.textContent)
   expect(titles.indexOf('Library') - titles.indexOf('On this day')).toBe(1)
-  expect(day.textContent).toMatch(/A year ago · 2025 · 34 listens/)
-  expect(day.textContent).toMatch(/5 years ago · 2021 · 1 listen(?!s)/)
+  expect(day.textContent).toMatch(/A year ago · 2025 · 34 scrobbles/)
+  expect(day.textContent).toMatch(/5 years ago · 2021 · 1 scrobble(?!s)/)
   // The day's most played artist (linked when it's in the library), then the rest of its top 3.
   expect(day.textContent).toMatch(/Most played: Radiohead \(20×\)Also Unknown Band/)
   expect(within(day).getAllByRole('link', { name: 'Radiohead' })[0]).toHaveAttribute('href', '/library/artists/100')

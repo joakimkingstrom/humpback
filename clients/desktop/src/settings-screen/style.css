@@ -237,3 +237,8 @@ svg {
 .tip:focus-visible::after {
   transition-delay: 0s;
 }
+
+/* (The window's title bar is the app's own: the top's left free for its buttons.) */
+.humpback-bar main {
+  padding-top: 36px;
+}

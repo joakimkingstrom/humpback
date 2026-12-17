@@ -21,7 +21,7 @@ const PREVIOUS: Record<string, string> = {
 }
 
 function listens(n: number) {
-  return `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`
+  return `${formatCount(n)} ${n === 1 ? 'scrobble' : 'scrobbles'}`
 }
 
 // Monday-first weekday names in the viewer's language (2026-11-16 is a Monday).
@@ -181,7 +181,7 @@ export function StatsPage() {
       <RangePicker range={range} firstListen={o.first_listen_at} onChange={(key) => setParams({ range: key, by }, { replace: true })} />
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Listens" value={formatCount(o.totals.listens)} note={change(o.totals.listens, o.previous?.listens)} />
+        <Tile label="Scrobbles" value={formatCount(o.totals.listens)} note={change(o.totals.listens, o.previous?.listens)} />
         <Tile
           label="Listening time"
           value={`≈ ${formatListeningTime(o.totals.listening_ms)}`}
@@ -199,7 +199,7 @@ export function StatsPage() {
         />
       </dl>
 
-      <Card title="Listens over time">
+      <Card title="Scrobbles over time">
         {activity.isPending ? (
           <Spinner small />
         ) : activity.isError ? (
@@ -208,7 +208,7 @@ export function StatsPage() {
           <ColumnChart
             points={activityPoints(activity.data)}
             unit={listens}
-            caption={`Listens per ${activity.data.bucket}`}
+            caption={`Scrobbles per ${activity.data.bucket}`}
             onSelect={(i) => {
               const point = activity.data.points[i]
               setDrill({
@@ -226,7 +226,7 @@ export function StatsPage() {
           size="sm"
           value={by}
           options={[
-            ['listens', 'By listens'],
+            ['listens', 'By scrobbles'],
             ['time', 'By time'],
           ]}
           onChange={(key) => setParams({ range, by: key }, { replace: true })}
@@ -257,7 +257,7 @@ export function StatsPage() {
             grid={activity.data.heatmap}
             dayNames={DAY_NAMES}
             unit={listens}
-            caption="Listens by weekday and hour"
+            caption="Scrobbles by weekday and hour"
             onSelect={(day, hour) =>
               setDrill({
                 title: `${DAY_NAMES[day]} ${String(hour).padStart(2, '0')}:00–${String((hour + 1) % 24).padStart(2, '0')}:00`,
@@ -281,7 +281,7 @@ export function StatsPage() {
 }
 
 function skipNote(skips: number, plays: number) {
-  return `${formatCount(skips)} of ${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'} skipped`
+  return `${formatCount(skips)} of ${formatCount(plays)} ${plays === 1 ? 'scrobble' : 'scrobbles'} skipped`
 }
 
 function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
@@ -289,7 +289,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
   const data = rate.data
   return (
     <Card
-      help={`Of their plays here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz plays aren't counted, because they don't say how much of a track was played.`}
+      help={`Of their scrobbles here${data ? `, for artists played at least ${data.min_plays} times` : ''}. Last.fm and ListenBrainz scrobbles aren’t counted, because they don’t say how much of a track was played.`}
       title="Skip rate"
     >
       {rate.isPending ? (
@@ -306,7 +306,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
           <p className="text-xs text-muted">{skipNote(data!.skips, data!.plays)}</p>
           <h3 className="mt-4 mb-2 text-sm font-medium">Artists you skip most often</h3>
           {data!.artists.length === 0 ? (
-            <p className="text-sm text-muted">No artist with {data!.min_plays} or more plays has been skipped in this period.</p>
+            <p className="text-sm text-muted">No artist with {data!.min_plays} or more scrobbles has been skipped in this period.</p>
           ) : (
             <ol className="space-y-2">
               {data!.artists.map((artist, i) => (

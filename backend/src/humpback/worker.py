@@ -9,7 +9,7 @@ import logging
 import httpx
 from procrastinate import App, PsycopgConnector
 from procrastinate.exceptions import AlreadyEnqueued
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__, release_covers, sharing
@@ -38,7 +38,7 @@ from humpback.db.models import (
     TagChangeSet,
     UserSectionSync,
 )
-from humpback.history import home_address
+from humpback.history import deleting, home_address
 from humpback.history.geo import update_database as update_geoip_database
 from humpback.history.lastfm_import import run_lastfm_import
 from humpback.history.listen_counts import refresh_listen_counts
@@ -75,15 +75,11 @@ def _connector() -> PsycopgConnector:
 
 app = App(connector=_connector(), import_paths=["humpback.worker"])
 
-# humpback.network's jobs: run by the echo container alone (`humpback echo`), so that
-# everything this server says to servers of the network leaves from there.
-ECHO = "echo"
 
-
-def queues(*, echo: bool) -> list[str]:
-    """The queues a worker runs: the echo container's, or every other."""
-    every = {task.queue for task in app.tasks.values()}
-    return [ECHO] if echo else sorted(every - {ECHO})
+def queues() -> list[str]:
+    """The queues the worker runs: its own tasks' (not the echo's, humpback.echo_jobs, whose
+    queue it leaves alone)."""
+    return sorted({task.queue for task in app.tasks.values()})
 
 
 # --- sync -------------------------------------------------------------------------------
@@ -233,7 +229,6 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     """Every hour: what humpback-sonic has analysed since, matched to each server's tracks
     (humpback.sonic_file), and the tracks' places on the dials where there are new answers
     or tracks (humpback.sonic_dials). Nothing without its results file."""
-    import asyncio
 
     from sqlalchemy import select
 
@@ -435,32 +430,6 @@ async def look_up_release_claims(timestamp: int | None = None) -> None:
     if done:
         log.info("Asked MusicBrainz about %d releases", done)
         await enqueue_retake_metadata()
-
-
-@app.periodic(cron="* * * * *", periodic_id="open-network-round")
-@app.task(queue=ECHO, queueing_lock="open-network-round")
-async def open_network_round(timestamp: int) -> None:
-    """The open network's round, when this server takes part: every fifth minute, at a
-    second of its own, two neighbours are asked to compare notes
-    (humpback.federation.open_network). Run by the echo container."""
-    from humpback.federation import keys, open_network
-    from humpback.security.crypto import token_cipher
-
-    settings = get_settings()
-    open_network.trial_pace(settings)
-    async with get_sessionmaker()() as db:
-        if not await open_network.is_on(db):
-            return
-        me = await keys.network(db, token_cipher(settings))
-        await db.commit()
-        mine, wait = open_network.turn(me.id, timestamp // 60)
-        if not mine:
-            return
-        await asyncio.sleep(wait)
-        async with open_network.client() as http:
-            did = await open_network.round_(db, http, settings, me)
-    if did["asked"]:
-        log.info("open network: %s", did)
 
 
 @app.periodic(cron="32 * * * *", periodic_id="take-metadata")
@@ -951,6 +920,41 @@ async def update_listen_counts(user_id: int) -> None:
         await db.commit()
 
 
+@app.task(queue="history")
+async def delete_scrobbles(user_id: int, source: str | None) -> None:
+    """Delete a user's scrobbles from one source, or all of them (see history.store)."""
+    async with get_sessionmaker()() as db:
+        deleted = await deleting.delete_scrobbles(db, user_id, source)
+    log.info("deleted %d scrobbles (%s) of user %s", deleted, source or "all", user_id)
+
+
+def _deleting(user_id: int) -> str:
+    return f"delete-scrobbles-{user_id}"
+
+
+async def enqueue_delete_scrobbles(user_id: int, source: str | None) -> bool:
+    """Queue deleting a user's scrobbles. False if a deletion of theirs is already waiting."""
+    try:
+        await delete_scrobbles.configure(
+            lock=_deleting(user_id), queueing_lock=_deleting(user_id)
+        ).defer_async(user_id=user_id, source=source)
+    except AlreadyEnqueued:
+        return False
+    return True
+
+
+async def deleting_scrobbles(db: AsyncSession, user_id: int) -> bool:
+    """Whether a deletion of the user's scrobbles is waiting or under way."""
+    found = await db.scalar(
+        text(
+            "SELECT 1 FROM procrastinate_jobs WHERE lock = :lock"
+            " AND status IN ('todo', 'doing') LIMIT 1"
+        ),
+        {"lock": _deleting(user_id)},
+    )
+    return found is not None
+
+
 async def enqueue_listen_counts(user_ids: list[int]) -> None:
     for user_id in set(user_ids):
         try:
@@ -1248,9 +1252,17 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
             return None
         every = dt.timedelta(hours=await own_library.scan_every(db))
         due, everything = await music_folders.due(db, own, every, now)
-        # (Read quickly at first, and Get started not closed for a while: the rest now.)
+        # (Read quickly at first, and Get started not closed for a while: the rest now. Not
+        # again after that failed: then it waits for the schedule, and the admins are told.)
         quickly = await own_library.read_quickly(db, own.id)
-        if quickly is not None and now - quickly >= own_library.QUICK_WAIT:
+        last = await db.scalar(
+            select(FileScan.params)
+            .where(FileScan.library_id == own.id, FileScan.kind == "scan")
+            .order_by(FileScan.id.desc())
+            .limit(1)
+        )
+        failed = bool((last or {}).get("gave_up"))
+        if quickly is not None and now - quickly >= own_library.QUICK_WAIT and not failed:
             due, everything = [0], True
         if not due:
             return None
@@ -1467,6 +1479,26 @@ async def write_known_tags_on_schedule(timestamp: int) -> None:
     at = dt.datetime.fromisoformat(last["at"]) if last and last.get("at") else None
     if writing.due(chosen, dt.datetime.now(dt.UTC), at):
         await enqueue_write_known_tags("schedule")
+
+
+@app.periodic(cron="*/2 * * * *", periodic_id="tag-new-arrivals")
+@app.task(queue="maintenance", queueing_lock="tag-new-arrivals")
+async def tag_new_arrivals(timestamp: int) -> None:
+    """Every two minutes: what's arrived in the music folders whose arrivals are tagged, once
+    its folder has settled, gets its MusicBrainz release's tags (humpback.tags.arrivals)."""
+    from humpback.db.models import TagArrival
+    from humpback.tags import arrivals
+
+    async with get_sessionmaker()() as db:
+        waiting = await db.scalar(
+            select(TagArrival.id).where(TagArrival.state == "waiting").limit(1)
+        )
+        if waiting is None:
+            return
+        async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
+            stats = await arrivals.run(db, http, get_settings())
+    if stats["tagged"] or stats["check"]:
+        log.info("new arrivals: %s", stats)
 
 
 # --- housekeeping --------------------------------------------------------------------

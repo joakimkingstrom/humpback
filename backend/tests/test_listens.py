@@ -9,12 +9,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import Listen, ListenImport
-from humpback.history import lastfm_import
+from humpback.history import deleting, lastfm_import
+from humpback.history.deleting import delete_scrobbles
 from humpback.history.lastfm import parse_scrobble
 from humpback.history.lastfm_import import run_lastfm_import
 from humpback.sync.parse import normalise_artist, normalise_title
@@ -55,6 +56,22 @@ def test_parse_scrobble_skips_now_playing_and_incomplete_entries() -> None:
 
 async def no_sleep(_: float) -> None:
     return None
+
+
+async def run_queued_deletes() -> None:
+    """What the worker does: run the queued deletions of scrobbles."""
+    task = "humpback.worker.delete_scrobbles"
+    async with get_sessionmaker()() as db:
+        found = await db.execute(
+            text("SELECT args FROM procrastinate_jobs WHERE task_name = :t ORDER BY id"),
+            {"t": task},
+        )
+        queued = list(found.scalars())
+        await db.execute(text("DELETE FROM procrastinate_jobs WHERE task_name = :t"), {"t": task})
+        await db.commit()
+    for args in queued:
+        async with get_sessionmaker()() as db:
+            await delete_scrobbles(db, args["user_id"], args["source"])
 
 
 async def run_queued_imports() -> list[ListenImport]:
@@ -221,6 +238,7 @@ async def test_import_retries_and_resumes(
     assert done.stats["added"] == 120
 
     await owner.delete("/api/listens", params={"source": "lastfm"}, headers=CSRF)
+    await run_queued_deletes()
     monkeypatch.setattr(lastfm_import, "MAX_ATTEMPTS", 2)
     lastfm.fail_pages = {2: 5}  # keeps failing: the job stops after page 1
     await owner.post("/api/listens/lastfm", json={"username": "Joakim"}, headers=CSRF)
@@ -269,8 +287,9 @@ async def test_rejected_key_during_import(app: FastAPI, plex: FakePlex, lastfm: 
 
 @pytest.mark.db
 async def test_listens_are_private_and_deletable(
-    app: FastAPI, plex: FakePlex, lastfm: FakeLastFm
+    app: FastAPI, plex: FakePlex, lastfm: FakeLastFm, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(deleting, "DELETE_BATCH", 4)  # nine scrobbles: three batches
     lastfm.add_scrobbles("Joakim", 10, start=START)
     owner = await admin_with_key(app, plex)
     await connect(owner)
@@ -283,12 +302,21 @@ async def test_listens_are_private_and_deletable(
     listen_id: Any = (await owner.get("/api/listens")).json()["items"][0]["id"]
     assert (await friend.delete(f"/api/listens/{listen_id}", headers=CSRF)).status_code == 404
     deleted = await friend.delete("/api/listens", headers=CSRF)
-    assert deleted.json() == {"deleted": 0}
+    assert (deleted.status_code, deleted.json()) == (202, {"deleting": 0})
+    await run_queued_deletes()
 
     assert (await owner.delete(f"/api/listens/{listen_id}", headers=CSRF)).status_code == 204
     assert (await owner.get("/api/listens")).json()["total"] == 9
+    # Deleting is the worker's: the scrobbles stay until it has run, one deletion at a time.
     deleted = await owner.delete("/api/listens", params={"source": "lastfm"}, headers=CSRF)
-    assert deleted.json() == {"deleted": 9}
+    assert (deleted.status_code, deleted.json()) == (202, {"deleting": 9})
+    assert (await owner.get("/api/listens/deleting")).json() == {"deleting": True}
+    assert (await friend.get("/api/listens/deleting")).json() == {"deleting": False}
+    again = await owner.delete("/api/listens", headers=CSRF)
+    assert again.status_code == 409
+    assert (await owner.get("/api/listens")).json()["total"] == 9
+    await run_queued_deletes()
+    assert (await owner.get("/api/listens/deleting")).json() == {"deleting": False}
     status = (await owner.get("/api/listens/lastfm")).json()
     assert (status["last"], status["username"]) == (None, None)
     async with get_sessionmaker()() as db:

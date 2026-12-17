@@ -97,7 +97,7 @@ const show = () =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <ImportWizard />
-        {/* (The bell's item, where it's put away.) */}
+        {/* (The bell’s item, where it’s put away.) */}
         <ul aria-label="Bell">
           <ImportBellItem onNavigate={() => {}} />
         </ul>
@@ -137,20 +137,20 @@ it('waits at the server’s music until it has been synced', async () => {
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
 })
 
-it('brings things over, can be put away while the pictures come, and picks up where it was', async () => {
+it('imports, can be put away while the pictures come, and picks up where it was', async () => {
   openImportWizard()
   show()
-  await waitFor(() => expect(current()).toBe('3. Bring it over'))
-  fireEvent.click(await screen.findByRole('button', { name: 'Bring it over from Home' }))
+  await waitFor(() => expect(current()).toBe('3. Import'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Import from Home' }))
   expect(
     await screen.findByText(
-      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, 2 radio stations, similar artists for 3 artists and styles, moods, a release type, a biography or a review for 7 albums and artists came over/,
+      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, similar artists for 3 artists and styles, moods, a release type, a biography or a review for 7 albums and artists came over/,
     ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')
-  expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
+  expect(screen.getByText(/The pictures of 5 artists are being imported from Plex now/)).toBeTruthy()
   expect(asked).toEqual(['POST /api/own-library/import/7'])
-  expect(sent).toEqual([['ratings', 'plays', 'playlists', 'stations', 'similar', 'about', 'pictures']])
+  expect(sent).toEqual([['ratings', 'plays', 'playlists', 'similar', 'about', 'pictures']])
   // The tracks nothing came over for, when asked for.
   fireEvent.click(screen.getByRole('button', { name: 'Show the tracks that aren’t here' }))
   expect(await screen.findByText(/3 tracks of Home’s are no matching track here/)).toBeTruthy()
@@ -158,12 +158,12 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
   expect(left.getByText('Untitled')).toBeTruthy()
 
-  // Closed: put away in the bell, which says what's going on, and opens it again where it was.
+  // Closed: put away in the bell, which says what’s going on, and opens it again where it was.
   const bell = () => within(screen.getByRole('list', { name: 'Bell' }))
   expect(bell().queryByText('Import from Plex')).toBeNull()
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Import from Plex' })).getAllByRole('button', { name: 'Close' })[0])
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(await bell().findByText('Fetching artists’ pictures')).toBeTruthy()
+  expect(await bell().findByText('Importing artists’ pictures')).toBeTruthy()
   fireEvent.click(bell().getByRole('button', { name: 'Open' }))
   expect(await screen.findByRole('dialog', { name: 'Import from Plex' })).toBeTruthy()
   expect(current()).toBe('4. Done')
@@ -192,19 +192,15 @@ it('brings things over, can be put away while the pictures come, and picks up wh
   expect(bell().queryByText('Import from Plex')).toBeNull()
 })
 
-it('brings over only what’s chosen, and says only that', async () => {
+it('imports only what’s chosen, and says only that', async () => {
   openImportWizard()
   show()
-  const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
-  for (const name of [
-    /^Ratings/,
-    /^Play counts/,
-    /^Radio stations/,
-    /^Similar artists/,
-    /^What Plex knew about the music/,
-    /^Artists’ pictures/,
-  ])
+  const bring = await screen.findByRole('button', { name: 'Import from Home' })
+  for (const name of [/^Ratings/, /^Play counts/, /^Similar artists/, /^What Plex knew about the music/, /^Artists’ pictures/])
     fireEvent.click(screen.getByRole('checkbox', { name }))
+  // (Not offered: radio stations, and writing Plex’s tags into the files.)
+  expect(screen.queryByRole('checkbox', { name: /Radio stations/ })).toBeNull()
+  expect(screen.queryByText(/Plex’s tags/)).toBeNull()
   fireEvent.click(bring)
   expect(await screen.findByText(/3 of Home’s 6 tracks are here too. 4 playlists came over/)).toBeTruthy()
   expect(sent).toEqual([['playlists']])
@@ -214,10 +210,10 @@ it('brings over only what’s chosen, and says only that', async () => {
 it('needs something chosen', async () => {
   openImportWizard()
   show()
-  const bring = await screen.findByRole('button', { name: 'Bring it over from Home' })
+  const bring = await screen.findByRole('button', { name: 'Import from Home' })
   for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box)
   expect(bring).toBeDisabled()
-  expect(screen.getByText('Nothing is chosen to bring over.')).toBeTruthy()
+  expect(screen.getByText('Nothing is chosen to import.')).toBeTruthy()
 })
 
 it('says when the folder was read, and shows how far a new read has got', async () => {
@@ -228,5 +224,5 @@ it('says when the folder was read, and shows how far a new read has got', async 
   const bar = await screen.findByRole('progressbar', { name: 'Reading the music folder' })
   expect(bar).toHaveAttribute('aria-valuenow', '2')
   expect(screen.getByText('Music files: 2 of 6')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Bring it over from Home' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Import from Home' })).toBeDisabled()
 })

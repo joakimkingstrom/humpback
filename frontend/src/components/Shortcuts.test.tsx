@@ -82,17 +82,34 @@ it('plays, skips and goes places from the keyboard, but not while typing', async
   expect(screen.getByTestId('where')).toHaveTextContent('/play/radios')
 })
 
-it("follows one's own keys, and they're changed in Settings (a clash swaps)", async () => {
+it('follows one’s own keys, and they’re changed in Settings (a clash swaps)', async () => {
   const { ShortcutSettings } = await import('./ShortcutSettings')
   await show(<ShortcutSettings />)
   const row = (await screen.findByText('Next track')).closest('li')!
   expect(within(row).getByText('N')).toBeTruthy()
   fireEvent.click(within(row).getByRole('button', { name: 'Change: Next track' }))
-  fireEvent.keyDown(window, { key: 'p' }) // (Previous's key)
+  fireEvent.keyDown(window, { key: 'p' }) // (Previous’s key)
   await act(() => new Promise((r) => setTimeout(r, 950)))
   await waitFor(() => expect(saved.at(-1)?.shortcuts).toEqual({ next: 'P', previous: 'N' }))
-  expect(screen.getByRole('status')).toHaveTextContent('P was Previous track (or back to its start), so that’s now N.'.replace('’', "'"))
+  expect(screen.getByRole('status')).toHaveTextContent('P was Previous track (or back to its start), so that’s now N.')
   // The new key works at once.
   fireEvent.keyDown(window, { key: 'p' })
   expect(next).toHaveBeenCalledTimes(1)
+})
+
+it('steps to the previous or next artist or album with , and ., as the page’s arrows do', async () => {
+  const { setPageSteps } = await import('../player/pageSteps')
+  await show(null)
+  // (Not on an artist’s or an album’s page: nothing.)
+  fireEvent.keyDown(window, { key: '.' })
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/albums')
+  act(() => setPageSteps({ previous: '/library/artists/7', next: '/library/artists/9' }))
+  fireEvent.keyDown(window, { key: '.' })
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/artists/9')
+  fireEvent.keyDown(window, { key: ',' })
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/artists/7')
+  act(() => setPageSteps({ previous: null, next: '/library/artists/9' }))
+  fireEvent.keyDown(window, { key: ',' }) // (the first: nothing before it)
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/artists/7')
+  setPageSteps(null)
 })

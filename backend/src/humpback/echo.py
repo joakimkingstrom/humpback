@@ -2,16 +2,16 @@
 here, not from the web app or the worker, so that it's easy to see and pick out on the home
 network (the container can have an address of its own there).
 
-It runs humpback.network's jobs (the rounds: the worker's `echo` queue, which the worker
-itself leaves alone), and while this server takes part it keeps it connected to a buoy
+It runs humpback.network's jobs (the rounds: humpback.echo_jobs, the `echo` queue, which the
+worker leaves alone), and while this server takes part it keeps it connected to a buoy
 (humpback.federation.buoy, `BUOY_URL`) with the network key, answering what comes through:
 
 - `/.well-known/humpback` is answered here, with the network key alone: never the server's
   name, address or own key, which would tie it to the server its paired servers know.
-- Paths in `ROUTES` are handed to the app's own routes in this process, as a request from
-  "buoy", with cookies, sign-in and forwarding headers dropped, so nothing that came
-  through a buoy can pass for a person or for the home network: humpback.network's own
-  routes, which answer as the network key.
+- Paths in `ROUTES` are handed to the network's routes in this process (humpback.echo_app),
+  as a request from "buoy", with cookies, sign-in and forwarding headers dropped, so
+  nothing that came through a buoy can pass for a person or for the home network:
+  humpback.network's own routes, which answer as the network key.
 - Never music.
 """
 
@@ -44,7 +44,7 @@ LOOK_EVERY = 60  # seconds between looks at whether this server takes part
 
 
 def itself(me: OurKey) -> bytes:
-    """What this server says of itself through a buoy (spec page 13): the network key, and
+    """What this server says of itself through a buoy (spec page 12): the network key, and
     that it takes part (it's connected only while it does)."""
     return json.dumps(
         {
@@ -147,7 +147,7 @@ async def _taking_part() -> bool:
 
 async def _linked(settings: Settings, off: asyncio.Event) -> None:
     """Connected to the buoy, answering what comes through it, until `off`."""
-    from humpback.api.app import create_app
+    from humpback import echo_app
     from humpback.db import get_sessionmaker
     from humpback.federation import keys
     from humpback.security.crypto import token_cipher
@@ -156,7 +156,7 @@ async def _linked(settings: Settings, off: asyncio.Event) -> None:
     async with get_sessionmaker()() as db:
         me = await keys.network(db, token_cipher(settings))
         await db.commit()
-    app = create_app(settings)
+    app = echo_app.create(settings)
     agent = {"User-Agent": f"Humpback/{__version__}"}
     # What the routes need of the app's start-up, without the rest of it (which belongs to
     # the web app: Tailscale's serving, the setup code).
@@ -179,8 +179,8 @@ async def _linked(settings: Settings, off: asyncio.Event) -> None:
 async def run(settings: Settings) -> None:
     from humpback.cli import SHUTDOWN_GRACE_SECONDS
     from humpback.db import get_engine
-    from humpback.worker import app as jobs
-    from humpback.worker import queues
+    from humpback.echo_jobs import ECHO
+    from humpback.echo_jobs import app as jobs
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -192,7 +192,7 @@ async def run(settings: Settings) -> None:
         # humpback.network's jobs (the rounds): this container's alone.
         worker = asyncio.create_task(
             jobs.run_worker_async(
-                queues=queues(echo=True),
+                queues=[ECHO],
                 concurrency=2,
                 install_signal_handlers=False,
                 shutdown_graceful_timeout=SHUTDOWN_GRACE_SECONDS,

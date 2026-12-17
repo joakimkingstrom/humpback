@@ -166,6 +166,7 @@ async def test_the_owner_chooses_an_artists_logo(
         "zoom": 1.0,
         "across": 0.5,
         "shown": "11",
+        "adjust": None,
     }
     small = await owner.get(f"{url}/logo/choices/12")
     assert small.status_code == 200 and small.headers["content-type"] == "image/png"
@@ -216,6 +217,7 @@ async def test_the_owner_chooses_an_artists_logo(
         "zoom": 1.0,
         "across": 0.5,
         "shown": "21",
+        "adjust": None,
     }
     assert (
         await owner.post(f"{url}/background", content=_logo(False, 70), headers=CSRF)
@@ -312,7 +314,7 @@ async def test_the_owner_chooses_an_artists_logo(
         return_value=httpx.Response(200, content=tall())
     )
     assert (await owner.get(f"{url}/background/choices")).json()["search"] is True
-    assert (await owner.get(f"{url}/logo/choices")).json()["search"] is False
+    assert (await owner.get(f"{url}/logo/choices")).json()["search"] is True
     found = (await owner.get(f"{url}/background/search")).json()["candidates"]
     assert [c["width"] for c in found] == [1920]  # (only ones wide enough for a header)
     # Other words can be searched for (the same answer here), and a found picture can be
@@ -673,3 +675,164 @@ def test_a_written_logo_is_as_big_as_fanarts() -> None:
     # Two lines, narrower: as tall as theirs, and no wider than it is.
     tall = artist_art.fit_logo(Image.new("RGBA", (1200, 900), (255, 255, 255, 255)))
     assert tall.size == (413, 310)
+
+
+async def _radiohead(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> tuple[httpx.AsyncClient, str]:
+    """The owner, and the address of Radiohead's header pictures (with its MusicBrainz ID;
+    every host public)."""
+    from humpback.artwork import fetch as fetch_mod
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(fetch_mod, "resolver", resolve)
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        key = await db.scalar(select(Artist.item_key).where(Artist.title == "Radiohead"))
+        await db.execute(update(Artist).where(Artist.item_key == key).values(mbid=RADIOHEAD))
+        await db.commit()
+    for left in artist_art.folder(get_settings()).glob(f"{RADIOHEAD}*"):  # (other tests')
+        left.unlink()
+    return owner, f"/api/libraries/{sid}/library/artists/{key}/fanart"
+
+
+async def test_logos_from_the_image_search_have_a_see_through_background(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, url = await _radiohead(app, monkeypatch)
+    monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
+
+    def results(request: httpx.Request) -> httpx.Response:
+        names = (
+            ["solid"]
+            if request.url.params["q"] == "radiohead bear"
+            else ["clear", "solid", "gone", "text"]
+        )
+        return httpx.Response(200, json={"results": [
+            {"img_src": f"https://logos.example.org/{name}.png", "url": "https://logos.example.org",
+             "title": f"Radiohead logo {name}", "thumbnail_src": f"https://thumbs.example.org/{name}.jpg"}
+            for name in names
+        ]})  # fmt: skip
+
+    searched = plex.router.get("http://searxng:8080/search").mock(side_effect=results)
+    clear = plex.router.get("https://logos.example.org/clear.png").mock(
+        return_value=httpx.Response(200, content=_logo(clear=True))
+    )
+    plex.router.get("https://logos.example.org/solid.png").mock(
+        return_value=httpx.Response(200, content=_logo(clear=False))
+    )
+    plex.router.get("https://logos.example.org/gone.png").mock(return_value=httpx.Response(404))
+    plex.router.get("https://logos.example.org/text.png").mock(
+        return_value=httpx.Response(200, content=b"not a picture")
+    )
+
+    # Only the one with a see-through background (each looked at); its thumbnail is made
+    # from it, not the search engine's (which loses the see-through part).
+    found = (await owner.get(f"{url}/logo/search")).json()
+    assert [c["label"] for c in found["candidates"]] == ["logos.example.org"]
+    assert "f=" not in found["candidates"][0]["thumb"]
+    # Asked again: the answer kept, nothing looked at again. (Its tokens are signed afresh
+    # with the time, so they're left out: a second may have gone by.)
+    again = (await owner.get(f"{url}/logo/search")).json()
+
+    def unsigned(answer: dict) -> list[dict]:
+        return [
+            {k: v for k, v in c.items() if k not in ("token", "thumb")}
+            for c in answer["candidates"]
+        ]
+
+    assert unsigned(again) == unsigned(found) and again["note"] == found["note"]
+    assert clear.call_count == 1 and searched.call_count == 1
+    # Other words; none see-through: said so.
+    none = (await owner.get(f"{url}/logo/search", params={"q": "radiohead bear"})).json()
+    assert none["candidates"] == [] and "see-through" in none["note"]
+
+    # Looked at in the header before it's chosen (nothing kept), then chosen.
+    token = found["candidates"][0]["token"]
+    looked_at = await owner.get(f"{url}/logo/draft", params={"token": token})
+    assert looked_at.status_code == 200 and looked_at.headers["content-type"] == "image/png"
+    assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] is None
+    chose = await owner.put(f"{url}/logo", json={"token": token}, headers=CSRF)
+    assert chose.status_code == 204, chose.text
+    assert (await owner.get(f"{url}/logo/choices")).json()["chosen"] == "search"
+    assert artist_art.see_through((await owner.get(f"{url}/logo")).content)
+
+
+async def test_a_chosen_logo_is_adjusted_from_how_it_was_chosen(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, url = await _radiohead(app, monkeypatch)
+    raw = {**CSRF, "content-type": "application/octet-stream"}
+
+    def middle(body: bytes) -> tuple[int, ...]:
+        return tuple(Image.open(io.BytesIO(body)).convert("RGBA").getpixel((400, 155)))  # type: ignore[arg-type]
+
+    def corner(body: bytes) -> int:
+        return int(Image.open(io.BytesIO(body)).convert("RGBA").getpixel((5, 5))[3])  # type: ignore[index]
+
+    # Nothing chosen: nothing to adjust.
+    nothing = await owner.put(f"{url}/logo/adjust", json={"invert": True}, headers=CSRF)
+    assert nothing.status_code == 422 and "Choose a logo" in nothing.json()["detail"]
+
+    assert (
+        await owner.post(f"{url}/logo", content=_logo(clear=True), headers=raw)
+    ).status_code == 204
+    versions = len((await owner.get(f"{url}/logo/versions")).json()["versions"])
+    assert middle((await owner.get(f"{url}/logo")).content) == (255, 255, 255, 255)
+
+    # Inverted: the white logo turns black, its background stays see-through.
+    assert (
+        await owner.put(f"{url}/logo/adjust", json={"invert": True}, headers=CSRF)
+    ).status_code == 204
+    shown = (await owner.get(f"{url}/logo")).content
+    assert middle(shown) == (0, 0, 0, 255) and corner(shown) == 0
+    assert (await owner.get(f"{url}/logo/choices")).json()["adjust"]["invert"] is True
+    # The logo before adjusting is kept, for the editor to draw adjustments over.
+    assert middle((await owner.get(f"{url}/logo/plain")).content) == (255, 255, 255, 255)
+    assert len((await owner.get(f"{url}/logo/versions")).json()["versions"]) == versions + 1
+
+    # Adjusted again: from the logo as chosen, not the inverted one.
+    tint = {"tint": "#ff0000"}
+    assert (await owner.put(f"{url}/logo/adjust", json=tint, headers=CSRF)).status_code == 204
+    assert middle((await owner.get(f"{url}/logo")).content) == (255, 102, 102, 255)
+
+    # Nothing changed: the logo as it was chosen.
+    assert (await owner.put(f"{url}/logo/adjust", json={}, headers=CSRF)).status_code == 204
+    assert middle((await owner.get(f"{url}/logo")).content) == (255, 255, 255, 255)
+    assert (await owner.get(f"{url}/logo/choices")).json()["adjust"] is None
+
+    # Another logo chosen: it isn't adjusted (the last one's adjusting says nothing about it).
+    assert (
+        await owner.put(f"{url}/logo/adjust", json={"white": True}, headers=CSRF)
+    ).status_code == 204
+    assert (
+        await owner.post(f"{url}/logo", content=_logo(clear=True, shade=40), headers=raw)
+    ).status_code == 204
+    assert (await owner.get(f"{url}/logo/choices")).json()["adjust"] is None
+
+
+def test_a_logos_adjustments() -> None:
+    from humpback.artwork.images import LogoAdjust, adjust_logo
+
+    img = Image.new("RGBA", (4, 1), (0, 0, 0, 0))
+    img.putpixel((0, 0), (200, 100, 50, 255))
+    img.putpixel((1, 0), (100, 100, 100, 128))
+    img.putpixel((2, 0), (250, 250, 250, 0))  # (see-through: left out of the contrast)
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    data = out.getvalue()
+
+    def pixels(**how: object) -> list[tuple[int, ...]]:
+        made = Image.open(io.BytesIO(adjust_logo(data, LogoAdjust.model_validate(how))))
+        return [tuple(made.getpixel((x, 0))) for x in range(3)]  # type: ignore[arg-type]
+
+    assert LogoAdjust().plain() and not LogoAdjust(contrast=1.2).plain()
+    assert pixels(white=True)[:2] == [(255, 255, 255, 255), (255, 255, 255, 128)]
+    assert pixels(greyscale=True)[0] == (124, 124, 124, 255)  # (0.299 R + 0.587 G + 0.114 B)
+    assert pixels(invert=True)[0] == (55, 155, 205, 255)
+    # Contrast round the visible part's mean grey (124.2 and 100: 112.1).
+    assert pixels(contrast=2.0)[:2] == [(255, 88, 0, 255), (88, 88, 88, 128)]
+    assert pixels(tint="#0000ff")[0] == (80, 40, 50, 255)
+    assert pixels(white=True, invert=True)[2][3] == 0  # (see-through stays so)

@@ -7,7 +7,7 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Command, History, NativeBridge, NowPlaying } from './bridge'
+import type { BrowserSignIn, Command, History, NativeBridge, NowPlaying } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -21,13 +21,55 @@ const CHANNEL = {
   history: 'humpback:history',
   historyNow: 'humpback:history-now',
   handles: 'humpback:handles',
+  colours: 'humpback:colours',
+  signInBrowser: 'humpback:sign-in-browser',
+  cancelSignIn: 'humpback:cancel-sign-in',
+  accessSeen: 'humpback:access-seen',
+  awayPage: 'humpback:away-page',
+  go: 'humpback:go',
 }
-const BRIDGE_VERSION = 2
+const BRIDGE_VERSION = 4
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
 // (So does whether two fingers swipe between pages: read as the window opens.)
 const twoFingerSwipe = !process.argv.includes('--humpback-swipe=0')
+// (And the window's own title bar: the room its buttons take, and a usual title bar's height.)
+const bar = process.argv
+  .find((a) => a.startsWith('--humpback-bar='))
+  ?.slice('--humpback-bar='.length)
+  .split(',')
+  .map(Number)
+const titleBar = bar && bar.length === 3 && bar.every(Number.isFinite) ? { left: bar[0], right: bar[1], height: bar[2] } : null
+
+/** Until Play says it draws the title bar (as its header), any page gets a strip at the top to
+ * drag the window by, and the window buttons' strip (on Windows and Linux) takes its colours. */
+let playBar = false
+function plainBar() {
+  if (!titleBar || playBar || document.getElementById('humpback-title-bar')) return
+  const strip = document.createElement('div')
+  strip.id = 'humpback-title-bar'
+  strip.setAttribute('aria-hidden', 'true')
+  strip.style.cssText = `position:fixed;inset:0 0 auto 0;height:${titleBar.height}px;z-index:2147483647;-webkit-app-region:drag;app-region:drag`
+  document.documentElement.append(strip)
+  document.documentElement.classList.add('humpback-bar')
+  ipcRenderer.send(CHANNEL.colours, pageColours())
+}
+
+/** The page's own colours: its body's, or the page's, or white with black text. */
+function pageColours() {
+  const solid = (c: string) => c && c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c)
+  const [body, page] = [getComputedStyle(document.body), getComputedStyle(document.documentElement)]
+  return {
+    background: [body.backgroundColor, page.backgroundColor].find(solid) ?? 'rgb(255, 255, 255)',
+    text: [body.color, page.color].find(solid) ?? 'rgb(0, 0, 0)',
+  }
+}
+
+if (titleBar) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', plainBar, { once: true })
+  else plainBar()
+}
 
 if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('humpbackDesktop', {
@@ -66,8 +108,73 @@ if (location.protocol === 'file:') {
         ipcRenderer.removeListener(CHANNEL.history, handler)
       }
     },
-    handles: (what: 'reload'[]) => ipcRenderer.send(CHANNEL.handles, what),
+    handles(what: ('reload' | 'titlebar')[]) {
+      if (titleBar && Array.isArray(what) && what.includes('titlebar')) {
+        playBar = true
+        document.getElementById('humpback-title-bar')?.remove()
+        document.documentElement.classList.remove('humpback-bar')
+      }
+      ipcRenderer.send(CHANNEL.handles, what)
+    },
     twoFingerSwipe,
+    titleBar: titleBar && { left: titleBar.left, right: titleBar.right },
+    colours: (colours: { background: string; text: string }) => ipcRenderer.send(CHANNEL.colours, colours),
+    signInWithBrowser: (): Promise<BrowserSignIn> => ipcRenderer.invoke(CHANNEL.signInBrowser),
+    cancelSignIn: () => ipcRenderer.send(CHANNEL.cancelSignIn),
+    accessSeen: (): Promise<boolean> => ipcRenderer.invoke(CHANNEL.accessSeen),
   }
   contextBridge.exposeInMainWorld('humpback', { native })
+  // On a sign-in page away from your server (the app says which), the page's two-finger swipes
+  // and a mouse's back and forward buttons go back and forward, as Play has them on its pages.
+  void ipcRenderer.invoke(CHANNEL.awayPage).then((away: boolean) => {
+    if (away) goByGestures((where) => ipcRenderer.send(CHANNEL.go, where))
+  })
+}
+
+/** Two-finger swipes sideways (when macOS is set to them) and the fourth and fifth mouse
+ * buttons, as Play takes them (frontend/src/appNavigation.ts): a gesture that starts sideways,
+ * not a pinch, going 160 trackpad pixels. Fingers moving right go back. */
+function goByGestures(go: (where: 'back' | 'forward') => void) {
+  let gesture: {
+    last: number
+    across: number
+    down: number
+    pending: number
+    to: 'back' | 'forward' | null
+    sum: number
+    gone: boolean
+  } | null = null
+  if (twoFingerSwipe)
+    window.addEventListener(
+      'wheel',
+      (e) => {
+        if (!gesture || e.timeStamp - gesture.last > 250)
+          gesture = { last: e.timeStamp, across: 0, down: 0, pending: 0, to: null, sum: 0, gone: false }
+        const g = gesture
+        g.last = e.timeStamp
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1
+        const dx = e.deltaX * unit
+        if (g.to === null) {
+          if (e.ctrlKey) return void (g.gone = true)
+          g.across += Math.abs(dx)
+          g.down += Math.abs(e.deltaY * unit)
+          g.pending += dx
+          if (g.across + g.down < 8) return
+          if (g.across <= g.down * 1.5) return void (g.gone = true)
+          g.to = g.pending < 0 ? 'back' : 'forward'
+          g.sum = Math.abs(g.pending)
+        } else g.sum = Math.max(0, g.sum + (g.to === 'back' ? -dx : dx))
+        if (!g.gone && g.sum >= 160) {
+          g.gone = true
+          go(g.to)
+        }
+      },
+      { passive: true },
+    )
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault()
+      go(e.button === 3 ? 'back' : 'forward')
+    }
+  })
 }

@@ -50,7 +50,8 @@ export const TABS: Tab[] = [
               {
                 slug: 'tools',
                 label: 'Tools',
-                keywords: 'album artwork in the files embed covers shrink logo packs artist logos share',
+                keywords:
+                  'album artwork in the files embed covers shrink logo packs artist logos share Plex import ratings play counts playlists similar artists styles moods pictures connect disconnect',
               },
             ],
           },
@@ -84,8 +85,21 @@ export const TABS: Tab[] = [
             slug: 'users',
             label: 'Users & access',
             who: 'admin',
-            keywords:
-              'admins users invites invite user link achievements music requests add limits quota Lidarr Cloudflare Access team domain audience tag AUD sign in single sign-on',
+            parts: [
+              {
+                slug: 'general',
+                label: 'General',
+                keywords: 'admins users invites invite user link achievements music requests add limits quota Lidarr servers approved Plex',
+              },
+              {
+                slug: 'oidc',
+                label: 'OIDC',
+                about:
+                  'Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the like), and Cloudflare Access in front of Humpback.',
+                keywords:
+                  'OIDC OpenID Connect sign-in provider single sign-on SSO Authentik Keycloak Pocket ID issuer client ID secret redirect Cloudflare Access team domain audience tag AUD',
+              },
+            ],
           },
           {
             slug: 'network',
@@ -126,9 +140,9 @@ export const TABS: Tab[] = [
                 slug: 'music',
                 label: 'Music',
                 about:
-                  'What the library is looked up with: releases and artists, identifying files by their sound, and finding which tracks are covers.',
+                  'What the library is looked up with: releases and artists, identifying files by their sound, finding which tracks are covers, and lyrics.',
                 keywords:
-                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals',
+                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics',
               },
               {
                 slug: 'artwork',
@@ -152,7 +166,7 @@ export const TABS: Tab[] = [
                 slug: 'other',
                 label: 'Other',
                 about:
-                  'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, Lidarr for adding music, and where this server is, for plays at home on the map.',
+                  'Music news for Play’s news widgets, Last.fm for scrobbling and popularity, Lidarr for adding music, and where this server is, for scrobbles at home on the map.',
                 keywords:
                   'music news feeds RSS Last.fm API key shared secret Lidarr download monitor where this server is public IP address home network map location ipify VPN',
               },
@@ -163,15 +177,6 @@ export const TABS: Tab[] = [
             label: 'Tailscale',
             who: 'admin',
             keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net',
-          },
-          {
-            slug: 'plex',
-            label: 'Plex',
-            who: 'plex',
-            about:
-              'Humpback started as a Plex companion. With its own music folder it no longer needs Plex: this page is for servers that are still connected, and for importing from them.',
-            keywords:
-              "Plex server connect reconnect disconnect music library sync servers Plex's metadata into the files import bring over",
           },
         ],
       },
@@ -245,7 +250,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'radios',
                 label: 'Radios and MOAR!',
-                keywords: 'radio bridge dj tracks between close enough moar deep cuts favourites',
+                keywords: 'radio bridge roadie dj tracks between close enough moar deep cuts favourites',
               },
               {
                 slug: 'fades',
@@ -255,7 +260,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'autoplay',
                 label: 'Autoplay and history',
-                about: 'What plays when your music ends, and whether plays are recorded.',
+                about: 'What plays when your music ends, and whether what you play is scrobbled.',
                 keywords: 'autoplay next album recently played history scrobble private record staging',
               },
             ],
@@ -273,7 +278,7 @@ export const TABS: Tab[] = [
             label: 'Keyboard shortcuts',
             keywords: 'keyboard keys shortcuts hotkeys space',
             about:
-              'These work on every page, except while you’re typing. To change one, select Change, then press the new keys (a second key straight after makes a pair, like G then H). Esc cancels. If another shortcut already uses those keys, the two are swapped.',
+              'These work on every page, except while you’re typing. To change one, choose Change, then press the new keys (a second key straight after makes a pair, like G then H). Esc cancels. If another shortcut already uses those keys, the two are swapped.',
           },
         ],
       },
@@ -295,7 +300,7 @@ export const TABS: Tab[] = [
             slug: 'appearance',
             label: 'Appearance',
             keywords:
-              "theme light dark system style soft pop your own colours from what's playing background album covers blur accent colour fonts typeface headings text",
+              'theme light dark system style soft pop your own colours from what’s playing background album covers blur accent colour fonts typeface headings text',
           },
           {
             slug: 'account',
@@ -309,7 +314,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbling',
                 label: 'Scrobbling',
-                keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays skips',
+                keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble scrobbles send plays skips',
               },
               { slug: 'tokens', label: 'Tokens', keywords: 'app passwords API tokens Subsonic clients' },
               { slug: 'news', label: 'News feeds', who: 'news', keywords: 'personal news feeds RSS widgets' },
@@ -323,8 +328,8 @@ export const TABS: Tab[] = [
               {
                 slug: 'scrobbles',
                 label: 'Scrobbles',
-                about: 'Your listening history: import your plays, export them all in one file, or delete them.',
-                keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete',
+                about: 'Your listening history: import your scrobbles, export them all in one file, or remove them.',
+                keywords: 'listening history plays from Plex Last.fm ListenBrainz import export JSONL download delete remove',
               },
               {
                 slug: 'gigs',
@@ -336,7 +341,7 @@ export const TABS: Tab[] = [
                 slug: 'library',
                 label: 'Library',
                 about: 'Export your library with your ratings and play counts, to keep or to use elsewhere.',
-                keywords: 'ratings plays CSV JSON download',
+                keywords: 'ratings scrobbles plays CSV JSON download',
               },
             ],
           },
@@ -453,12 +458,13 @@ const MOVED: Record<string, string> = {
   'services/covers': 'common/services/music',
   'services/files': 'common/services/music',
   'services/musicbrainz': 'common/services/music',
-  users: 'common/users',
+  users: 'common/users/general',
   export: 'you/data/scrobbles',
   'export/history': 'you/data/scrobbles',
   'export/library': 'you/data/library',
   'export/gigs': 'you/data/gigs',
   'export/logos': 'common/library/tools',
+  'common/plex': 'common/library/tools',
   artwork: 'explore/fonts/installed',
   fonts: 'explore/fonts/installed',
   'fonts/offered': 'explore/fonts/installed',

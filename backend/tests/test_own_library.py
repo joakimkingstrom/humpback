@@ -1854,3 +1854,43 @@ async def test_the_first_read_is_quick_and_the_rest_follows(
     # And a scan after that is a full one again, not quick.
     assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
     assert (await _rows("SELECT params FROM file_scans ORDER BY id DESC LIMIT 1"))[0][0] == {}
+
+
+@pytest.mark.db
+async def test_the_rest_of_a_first_read_that_fails_waits_for_the_schedule(
+    app: FastAPI, plex: FakePlex, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No loop: when reading the rest after a quick first read fails, it isn't asked for
+    again every few minutes. The scheduled scan tries again, and the admins are told."""
+    from humpback.tags import scan as scan_
+    from humpback.worker import schedule_due_folder_scans
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner, whole=False))["tags_only"] is True
+
+    async def broken(*args: object, **kwargs: object) -> dict[str, int]:
+        raise RuntimeError("a file the reader can't take")
+
+    monkeypatch.setattr(scan_, "_scan", broken)
+    now = dt.datetime.now(dt.UTC)
+    assert await schedule_due_folder_scans(now + own_library.QUICK_WAIT) is not None
+    assert (await _scanned(owner, whole=False))["scan_status"] == "failed"
+    for minutes in (5, 10, 60, 24 * 60):
+        later = now + own_library.QUICK_WAIT + dt.timedelta(minutes=minutes)
+        assert await schedule_due_folder_scans(later) is None
+    told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
+    assert [(n["level"], n["title"]) for n in told] == [
+        ("error", "Scanning the music folders failed")
+    ]
+    assert told[0]["detail"] == (
+        "Unexpected error; see the worker log. Humpback tries again at the next scheduled "
+        "scan, or when you scan it."
+    )
+    # The schedule's turn: tried again, and fixed.
+    monkeypatch.undo()
+    week = dt.timedelta(hours=own_library.SCAN_EVERY_DEFAULT + 1)
+    assert await schedule_due_folder_scans(now + week) is not None
+    assert (await _scanned(owner, whole=False))["tags_only"] is False
+    told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
+    assert [n["resolved_at"] is not None for n in told] == [True]

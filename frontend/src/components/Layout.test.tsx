@@ -4,6 +4,17 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
+// (What happens in what order when signing out: the music ends before the session does.)
+const happened: string[] = []
+vi.mock('../player/engine', async (actual) => ({
+  ...(await actual<typeof import('../player/engine')>()),
+  stop: () => happened.push('music stopped'),
+}))
+vi.mock('../player/cast', async (actual) => ({
+  ...(await actual<typeof import('../player/cast')>()),
+  stopCasting: () => happened.push('casting stopped'),
+}))
+
 const me = {
   id: 1,
   username: 'joakim',
@@ -35,7 +46,7 @@ function phone(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }))
 }
 
-// (These have no server: Get started is put off, as if they'd said Later.)
+// (These have no server: Get started is put off, as if they’d said Later.)
 beforeEach(() => sessionStorage.setItem('humpback-get-started-later', '1'))
 afterEach(() => {
   cleanup()
@@ -43,13 +54,33 @@ afterEach(() => {
 })
 
 describe('Layout', () => {
-  it("doesn't sign you out when the server can't be reached", async () => {
+  it('ends the music when you sign out, before the session ends', async () => {
+    happened.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) => {
+        const path = new URL(input.url).pathname
+        if (path === '/api/auth/logout') {
+          happened.push('signed out')
+          return new Response(null, { status: 204 })
+        }
+        return new Response(path === '/api/libraries' ? '[]' : JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+      }),
+    )
+    phone(false)
+    renderAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('Login page')).toBeInTheDocument()
+    expect(happened).toEqual(['music stopped', 'casting stopped', 'signed out'])
+  })
+
+  it('doesn’t sign you out when the server can’t be reached', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
     )
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: /can't be reached|offline/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /can’t be reached|offline/ })).toBeInTheDocument()
     expect(screen.queryByText('Login page')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
@@ -93,7 +124,7 @@ describe('Layout', () => {
     }
   })
 
-  it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
+  it('Play: its own nav (Library and Mixes menus), search before the way back, and the bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal(
       'fetch',
@@ -123,14 +154,15 @@ describe('Layout', () => {
         .map((a) => a.textContent),
     ).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
-    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that’s open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })
     const back = screen.getByRole('button', { name: /Explore/ })
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
+    // (The bell as in Explore: always there, so the header doesn’t change.)
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
   })
 
-  it("Play: a finger's tap on a menu's name opens the menu; a second goes to its first page", async () => {
+  it('Play: a finger’s tap on a menu’s name opens the menu; a second goes to its first page', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal(
       'fetch',
@@ -145,7 +177,7 @@ describe('Layout', () => {
     const library = within(nav).getByRole('link', { name: 'Library' })
     const menu = screen.getByRole('menu', { name: 'Library' }).parentElement!
     expect(menu).toHaveClass('invisible')
-    // (Nothing to hover with: the tap doesn't go to Artists, it shows what's under Library.)
+    // (Nothing to hover with: the tap doesn’t go to Artists, it shows what’s under Library.)
     fireEvent.pointerDown(library, { pointerType: 'touch' })
     fireEvent.click(library)
     expect(menu).toHaveClass('visible')
@@ -159,14 +191,14 @@ describe('Layout', () => {
     fireEvent.click(library)
     fireEvent.click(within(screen.getByRole('menu', { name: 'Library' })).getByRole('menuitem', { name: 'Albums' }))
     expect(menu).toHaveClass('invisible')
-    // A mouse's click still goes straight to the first page.
+    // A mouse’s click still goes straight to the first page.
     fireEvent.pointerDown(library, { pointerType: 'mouse' })
     fireEvent.click(library)
     expect(menu).toHaveClass('invisible')
     expect(library).not.toHaveAttribute('aria-expanded')
   })
 
-  it("Play: a click on a menu's page closes it, though the pointer's still on it and the link has focus", async () => {
+  it('Play: a click on a menu’s page closes it, though the pointer’s still on it and the link has focus', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal(
       'fetch',
@@ -187,7 +219,7 @@ describe('Layout', () => {
     expect(shown.className).not.toContain('group-hover')
     expect(screen.getByText('A Play page')).toBeInTheDocument()
     expect(tracks).not.toHaveFocus()
-    // Once the pointer's gone, hovering shows it again.
+    // Once the pointer’s gone, hovering shows it again.
     fireEvent.mouseLeave(shown.parentElement!)
     expect(shown.className).toContain('group-hover/menu:visible')
   })

@@ -29,7 +29,7 @@ describe('OwnThemes', () => {
   it('turns down a file that isn’t a theme, saying why, and puts nothing on the page', async () => {
     render(<OwnThemes />)
     upload(JSON.stringify({ ...newsprint, css: 'body { display: none }' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("css isn't part of a theme")
+    expect(await screen.findByRole('alert')).toHaveTextContent('css isn’t part of a theme')
     expect(root.dataset.style).toBeUndefined()
     upload('<script>alert(1)</script>')
     expect(await screen.findByRole('alert')).toHaveTextContent('it should be JSON')

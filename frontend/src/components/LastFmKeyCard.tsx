@@ -2,7 +2,8 @@ import { ServiceSwitch } from './ServiceSwitch'
 import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useLastFmKey, useSetLastFmKey } from '../api/listens'
-import { Button, Card, Notice, Spinner } from './ui'
+import { useCardEdit } from './cardEditing'
+import { Button, Card, EditFields, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
 import { ServiceUse } from './ServiceUse'
 
@@ -18,6 +19,7 @@ export function LastFmKeyCard() {
   const key = useLastFmKey(true)
   const save = useSetLastFmKey()
   const id = useId()
+  const edit = useCardEdit()
   const [apiKey, setApiKey] = useState('')
   const [secret, setSecret] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
@@ -29,7 +31,7 @@ export function LastFmKeyCard() {
   const clearing = save.isPending && save.variables?.api_key == null && save.variables?.shared_secret == null
 
   return (
-    <Card title="Last.fm API" action={<ServiceSwitch id="lastfm" name="Last.fm" />}>
+    <Card title="Last.fm API" action={<ServiceSwitch id="lastfm" name="Last.fm" />} editable={configured} edit={edit}>
       <div className="space-y-4">
         <p className="text-sm text-muted">
           For everyone’s Last.fm imports and scrobbling to Last.fm on this server. Create an API account at{' '}
@@ -61,87 +63,90 @@ export function LastFmKeyCard() {
             )}
           </ul>
         )}
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!valid) return
-            save.mutate(
-              { api_key: apiKey.trim() || null, shared_secret: secret.trim() || null },
-              {
-                onSuccess: (out) => {
-                  setSaved(
-                    out.note ??
-                      (apiKey.trim() && secret.trim()
-                        ? 'Saved. Last.fm accepted the key and secret.'
-                        : apiKey.trim()
-                          ? 'Saved. Last.fm accepted the key.'
-                          : 'Saved. Last.fm accepted the secret.'),
-                  )
-                  setApiKey('')
-                  setSecret('')
+        <EditFields>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!valid) return
+              save.mutate(
+                { api_key: apiKey.trim() || null, shared_secret: secret.trim() || null },
+                {
+                  onSuccess: (out) => {
+                    setSaved(
+                      out.note ??
+                        (apiKey.trim() && secret.trim()
+                          ? 'Saved. Last.fm accepted the key and secret.'
+                          : apiKey.trim()
+                            ? 'Saved. Last.fm accepted the key.'
+                            : 'Saved. Last.fm accepted the secret.'),
+                    )
+                    setApiKey('')
+                    setSecret('')
+                    edit.fold()
+                  },
                 },
-              },
-            )
-          }}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">{configured ? 'Replace key' : 'API key'}</span>
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => {
-                  setSaved(null)
-                  setApiKey(e.target.value)
-                }}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="32 characters"
-                className={field}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">{key.data?.scrobbling ? 'Replace shared secret' : 'Shared secret'}</span>
-              <input
-                type="password"
-                value={secret}
-                onChange={(e) => {
-                  setSaved(null)
-                  setSecret(e.target.value)
-                }}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="32 characters"
-                aria-describedby={`${id}-secret`}
-                className={field}
-              />
-            </label>
-          </div>
-          <p id={`${id}-secret`} className="text-xs text-muted">
-            The secret is only needed for scrobbling. A new key without its secret turns scrobbling off until the secret is added too.
-          </p>
-          {(!keyOk || !secretOk) && (
-            <p className="text-xs text-danger">The key and the secret are each 32 letters and digits (0–9, a–f).</p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && !clearing}>
-              Check and save
-            </Button>
-            {key.data?.source === 'settings' && (
-              <Button
-                variant="ghost"
-                busy={clearing}
-                onClick={() => {
-                  setSaved(null)
-                  save.mutate({})
-                }}
-              >
-                Remove key and secret
-              </Button>
+              )
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">{configured ? 'Replace key' : 'API key'}</span>
+                <input
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => {
+                    setSaved(null)
+                    setApiKey(e.target.value)
+                  }}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="32 characters"
+                  className={field}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">{key.data?.scrobbling ? 'Replace shared secret' : 'Shared secret'}</span>
+                <input
+                  type="password"
+                  value={secret}
+                  onChange={(e) => {
+                    setSaved(null)
+                    setSecret(e.target.value)
+                  }}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="32 characters"
+                  aria-describedby={`${id}-secret`}
+                  className={field}
+                />
+              </label>
+            </div>
+            <p id={`${id}-secret`} className="text-xs text-muted">
+              The secret is only needed for scrobbling. A new key without its secret turns scrobbling off until the secret is added too.
+            </p>
+            {(!keyOk || !secretOk) && (
+              <p className="text-xs text-danger">The key and the secret are each 32 letters and digits (0–9, a–f).</p>
             )}
-          </div>
-        </form>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && !clearing}>
+                Check and save
+              </Button>
+              {key.data?.source === 'settings' && (
+                <Button
+                  variant="ghost"
+                  busy={clearing}
+                  onClick={() => {
+                    setSaved(null)
+                    save.mutate({})
+                  }}
+                >
+                  Remove key and secret
+                </Button>
+              )}
+            </div>
+          </form>
+        </EditFields>
         {saved && <Notice>{saved}</Notice>}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <ServiceUse service="lastfm" />

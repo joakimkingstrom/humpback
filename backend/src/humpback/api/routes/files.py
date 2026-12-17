@@ -9,13 +9,16 @@ from pathlib import PurePosixPath
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import ColumnElement, func, insert, or_, select
+from sqlalchemy import ColumnElement, func, insert, or_, select, update
 
 from humpback import music_folders, musicbrainz
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.artwork import owner_connection
 from humpback.api.schemas import (
     AlbumFilesOut,
+    FileErrorOut,
+    FileErrorsIgnoreIn,
+    FileErrorsOut,
     FileScanOut,
     FilesSummaryOut,
     MbApplyIn,
@@ -25,13 +28,12 @@ from humpback.api.schemas import (
     MbReleaseSummary,
     MbTrackOut,
     NfoOut,
-    PlexSyncIn,
-    PlexSyncPreviewOut,
-    PlexSyncSample,
     TagChangeOut,
     TagChangeSetOut,
     TagEditIn,
     TagSettingsIn,
+    TagsPreviewOut,
+    TagsPreviewSample,
     TagUndoIn,
     TagWritingIn,
     TagWritingLastOut,
@@ -43,24 +45,21 @@ from humpback.db.models import (
     Album,
     Artist,
     FileScan,
-    ItemTag,
     Library,
     LibraryConnection,
     MediaFile,
+    MusicFolder,
     NfoFile,
-    Tag,
     TagChange,
     TagChangeSet,
     Track,
     User,
 )
-from humpback.tags import writing
+from humpback.tags import release_match, writing
 from humpback.tags.cover_tags import plan as plan_cover_tags
 from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
-from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
-from humpback.tags.plexsync import Planned
-from humpback.tags.plexsync import plan as plan_sync
-from humpback.tags.read import unread_fields
+from humpback.tags.mbapply import AlbumFile
+from humpback.tags.planned import Planned
 from humpback.tags.write import clean, stored
 from humpback.worker import enqueue_file_scan, enqueue_tag_changes, enqueue_write_known_tags
 
@@ -82,7 +81,7 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
             select(
                 func.count(),
                 func.count(MediaFile.item_key),
-                func.count(MediaFile.error),
+                func.count(MediaFile.error).filter(MediaFile.error_ignored.is_(False)),
             ).where(MediaFile.library_id == conn.library_id)
         )
     ).one()
@@ -107,6 +106,52 @@ async def files_summary(library_id: int, db: DbDep, user: UserDep) -> FilesSumma
         ),
         last=_scan_out(next((s for s in recent if s.status not in ACTIVE), None)),
     )
+
+
+def _unscanned(library_id: int) -> tuple[ColumnElement[bool], ...]:
+    return (
+        MediaFile.library_id == library_id,
+        MediaFile.error.is_not(None),
+        MediaFile.error_ignored.is_(False),
+    )
+
+
+@router.get("/errors", response_model=FileErrorsOut)
+async def file_errors(library_id: int, db: DbDep, user: UserDep) -> FileErrorsOut:
+    """The files that couldn't be scanned, and why (not those ignored): the first 200, by
+    folder and path."""
+    conn = await owner_connection(db, user, library_id)
+    where = _unscanned(conn.library_id)
+    count = await db.scalar(select(func.count()).select_from(MediaFile).where(*where)) or 0
+    rows = await db.execute(
+        select(MediaFile.id, MusicFolder.name, MediaFile.path, MediaFile.error)
+        .outerjoin(MusicFolder, MusicFolder.id == MediaFile.folder_id)
+        .where(*where)
+        .order_by(MusicFolder.name, MediaFile.path)
+        .limit(200)
+    )
+    return FileErrorsOut(
+        count=count,
+        files=[
+            FileErrorOut(id=id_, folder=folder, path=path, error=error or "")
+            for id_, folder, path, error in rows
+        ],
+    )
+
+
+@router.post("/errors/ignore", status_code=status.HTTP_204_NO_CONTENT)
+async def ignore_file_errors(
+    library_id: int, body: FileErrorsIgnoreIn, db: DbDep, user: UserDep
+) -> Response:
+    """Stop counting files as not scanned (these, or every one), until they change and are
+    read again."""
+    conn = await owner_connection(db, user, library_id)
+    where = _unscanned(conn.library_id)
+    if body.ids is not None:
+        where = (*where, MediaFile.id.in_(body.ids))
+    await db.execute(update(MediaFile).where(*where).values(error_ignored=True))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/scans", response_model=FileScanOut, status_code=status.HTTP_201_CREATED)
@@ -174,19 +219,7 @@ def differences(plex: dict[str, Any], tags: dict[str, Any]) -> list[str]:
 
 
 async def _album_genres(db: DbDep, library_id: int, album_key: int) -> list[str]:
-    """An album's genres in Plex."""
-    return list(
-        await db.scalars(
-            select(Tag.name)
-            .join(ItemTag, ItemTag.tag_id == Tag.id)
-            .where(
-                ItemTag.library_id == library_id,
-                ItemTag.item_key == album_key,
-                Tag.kind == "genre",
-            )
-            .order_by(Tag.name)
-        )
-    )
+    return await release_match.album_genres(db, library_id, album_key)
 
 
 @router.get("/albums/{album_key}", response_model=AlbumFilesOut)
@@ -591,19 +624,19 @@ async def tag_history(
     return await _sets_out(db, sets)
 
 
-# --- Plex's metadata into the files (in bulk) ------------------------------------------------
+# --- a bulk change, previewed --------------------------------------------------------------
 
 
-def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
+def _preview(planned: list[Planned]) -> TagsPreviewOut:
     by_field: dict[str, int] = {}
     for p in planned:
         by_field[p.field] = by_field.get(p.field, 0) + 1
-    return PlexSyncPreviewOut(
+    return TagsPreviewOut(
         files=len({p.media_file_id for p in planned}),
         changes=len(planned),
         by_field=by_field,
         samples=[
-            PlexSyncSample(
+            TagsPreviewSample(
                 path=p.path,
                 field=p.field,
                 old_unknown=p.old_unknown,
@@ -613,62 +646,6 @@ def _preview(planned: list[Planned]) -> PlexSyncPreviewOut:
             for p in planned[:100]
         ],
     )
-
-
-async def _plan(db: DbDep, conn: LibraryConnection, body: PlexSyncIn) -> list[Planned]:
-    if body.scope != "library" and body.key is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist or album?")
-    return await plan_sync(
-        db, conn.library_id, body.scope, body.key, set(body.fields), conn.user_id
-    )
-
-
-@router.post("/plex-sync/preview", response_model=PlexSyncPreviewOut)
-async def plex_sync_preview(
-    library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep
-) -> PlexSyncPreviewOut:
-    """What writing Plex's metadata to the files would change (nothing is written)."""
-    conn = await owner_connection(db, user, library_id)
-    return _preview(await _plan(db, conn, body))
-
-
-@router.post("/plex-sync", response_model=TagChangeSetOut, status_code=status.HTTP_201_CREATED)
-async def plex_sync(library_id: int, body: PlexSyncIn, db: DbDep, user: UserDep) -> TagChangeSetOut:
-    """Write Plex's metadata to the files: recorded as one edit (undo it as a whole)."""
-    conn, server = await _editable(db, user, library_id)
-    planned = await _plan(db, conn, body)
-    if not planned:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The files already match Plex.")
-    files = len({p.media_file_id for p in planned})
-    where = {"library": "the library", "artist": "an artist", "album": "an album"}[body.scope]
-    change_set = TagChangeSet(
-        library_id=server.id,
-        user_id=user.id,
-        kind="edit",
-        description=(body.description or "").strip()
-        or f"Plex's metadata to {files} {'file' if files == 1 else 'files'} ({where})",
-    )
-    db.add(change_set)
-    await db.flush()
-    rows = [
-        {
-            "change_set_id": change_set.id,
-            "media_file_id": p.media_file_id,
-            "path": p.path,
-            "item_key": p.item_key,
-            "field": p.field,
-            "old_value": p.old_value,
-            "new_value": p.new_value,
-            "status": "pending",
-        }
-        for p in planned
-    ]
-    for start in range(0, len(rows), 2000):
-        await db.execute(insert(TagChange).values(rows[start : start + 2000]))
-    await db.commit()
-    await enqueue_tag_changes(change_set)
-    [out] = await _sets_out(db, [change_set])
-    return out
 
 
 # --- what the library knows, written by itself (humpback.tags.writing) ------------------------
@@ -727,8 +704,8 @@ async def write_now(library_id: int, db: DbDep, user: UserDep) -> TagWritingNowO
 # --- cover songs into the files ---------------------------------------------------------------
 
 
-@router.post("/cover-tags/preview", response_model=PlexSyncPreviewOut)
-async def cover_tags_preview(library_id: int, db: DbDep, user: UserDep) -> PlexSyncPreviewOut:
+@router.post("/cover-tags/preview", response_model=TagsPreviewOut)
+async def cover_tags_preview(library_id: int, db: DbDep, user: UserDep) -> TagsPreviewOut:
     """Which files would get the original artist of the cover they are (nothing is written)."""
     conn = await owner_connection(db, user, library_id)
     return _preview(await plan_cover_tags(db, conn.library_id))
@@ -826,90 +803,25 @@ async def musicbrainz_cover(
 
 
 async def _album_files(db: DbDep, library_id: int, album_key: int) -> list[AlbumFile]:
-    rows = await db.scalars(
-        select(MediaFile)
-        .join(
-            Track,
-            (Track.library_id == MediaFile.library_id) & (Track.item_key == MediaFile.item_key),
-        )
-        .where(
-            MediaFile.library_id == library_id,
-            Track.album_item_key == album_key,
-            MediaFile.error.is_(None),
-        )
-        .order_by(MediaFile.path)
-    )
-    return [
-        AlbumFile(
-            m.id,
-            m.path,
-            m.item_key,
-            m.tags or {},
-            m.duration_ms,
-            _recordings(m),
-            unread_fields(m.reader),
-            m.folder_id,
-        )
-        for m in rows
-    ]
-
-
-def _recordings(media: MediaFile) -> frozenset[str]:
-    """The recordings a file sounds like (identified by sound, while the file is unchanged)."""
-    identity = media.identity or {}
-    if identity.get("key") != f"{media.size}:{media.mtime}":
-        return frozenset()
-    return frozenset(
-        rec["id"] for result in identity.get("results") or [] for rec in result["recordings"]
-    )
+    return await release_match.album_files(db, library_id, album_key)
 
 
 async def _mb_plan(
     db: DbDep, http: HttpDep, library_id: int, album_key: int, body: MbApplyIn
 ) -> tuple[musicbrainz.Release, list[AlbumFile], dict[int, str | None], list[Planned]]:
-    files = await _album_files(db, library_id, album_key)
-    if not files:
+    try:
+        made = await release_match.plan(
+            db, http, library_id, album_key, body.release_id, body.mapping, body.fields
+        )
+    except release_match.NoFiles as exc:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
-        )
-    try:
-        release = await musicbrainz.release(http, body.release_id)
+        ) from exc
+    except release_match.BadMapping as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except musicbrainz.MusicBrainzError as exc:
         raise _mb_error(exc) from exc
-    tracks = {t.id: t for t in release.tracks}
-    if body.mapping is None:
-        mapping = match(files, release)
-    else:
-        mapping = {f.id: body.mapping.get(f.id) for f in files}
-        picked = [t for t in mapping.values() if t is not None]
-        if any(t not in tracks for t in picked):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown track")
-        if len(picked) != len(set(picked)):
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "A track can only be matched to one file."
-            )
-    fields = set(body.fields)
-    album = await db.get(Album, (library_id, album_key))
-    genres = await _album_genres(db, library_id, album_key) if "genre" in fields else []
-    planned = []
-    for f in files:
-        track_id = mapping.get(f.id)
-        if track_id is None:
-            continue
-        values = wanted(release, tracks[track_id], genres, album.year if album else None)
-        for field, new in plan_file(f.tags, values, set[str](fields)).items():
-            planned.append(
-                Planned(
-                    f.id,
-                    f.path,
-                    f.item_key or 0,
-                    field,
-                    clean(field, f.tags.get(field)),
-                    new,
-                    field in f.unknown,
-                )
-            )
-    return release, files, mapping, planned
+    return made.release, made.files, made.mapping, made.planned
 
 
 @router.post("/albums/{album_key}/musicbrainz/preview", response_model=MbPreviewOut)

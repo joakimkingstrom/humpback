@@ -112,6 +112,16 @@ function fetchLevels(libraryId: number, itemKey: number): Promise<number[]> {
   ).then((r) => r.levels)
 }
 
+/** How a song's intro rises and its ending falls (for smooth fades), as measured with its
+ * levels; empty when they haven't been. */
+export function fetchRamps(libraryId: number, itemKey: number): Promise<{ start: number[][]; end: number[][] }> {
+  return unwrap(
+    api.GET('/api/libraries/{library_id}/player/tracks/{item_key}/levels', {
+      params: { path: { library_id: libraryId, item_key: itemKey } },
+    }),
+  ).then((r) => ({ start: r.start_ramp ?? [], end: r.end_ramp ?? [] }))
+}
+
 /** A song's loudness curve, for the progress lines (none while it loads, or when the track has
  * none). */
 export function useLevels(libraryId: number | null, itemKey: number | undefined) {
@@ -128,6 +138,15 @@ export function useLevels(libraryId: number | null, itemKey: number | undefined)
 export function fetchLyrics(libraryId: number, itemKey: number): Promise<Lyrics> {
   return unwrap(
     api.GET('/api/libraries/{library_id}/player/tracks/{item_key}/lyrics', {
+      params: { path: { library_id: libraryId, item_key: itemKey } },
+    }),
+  )
+}
+
+/** Look up a song's lyrics on LRCLIB now: what's found is kept for it. */
+export function searchLyrics(libraryId: number, itemKey: number): Promise<Lyrics> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/tracks/{item_key}/lyrics/search', {
       params: { path: { library_id: libraryId, item_key: itemKey } },
     }),
   )

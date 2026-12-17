@@ -59,6 +59,8 @@ class Config:
     client_id: str
     client_secret: str
     name: str
+    # The sign-in page sends people straight to the provider.
+    auto: bool = False
 
 
 def issuer_address(value: str) -> str:
@@ -101,6 +103,7 @@ async def config(db: AsyncSession, settings: Settings, cipher: TokenCipher) -> C
             str(kept.get("client_id") or ""),
             kept.get("name"),
         )
+        auto = bool(kept.get("auto"))
     else:
         if not settings.oidc_issuer or not settings.oidc_client_secret:
             return None
@@ -110,10 +113,11 @@ async def config(db: AsyncSession, settings: Settings, cipher: TokenCipher) -> C
             settings.oidc_name,
         )
         secret = settings.oidc_client_secret.get_secret_value()
+        auto = settings.oidc_auto
     if not client_id or not secret:
         return None
     try:
-        return Config(issuer_address(issuer), client_id.strip(), secret, _named(name, issuer))
+        return Config(issuer_address(issuer), client_id.strip(), secret, _named(name, issuer), auto)
     except ValueError:
         return None
 
@@ -126,8 +130,10 @@ async def set_config(
     client_id: str | None,
     client_secret: str | None,
     name: str | None,
+    auto: bool = False,
 ) -> None:
-    """Set (or, with no issuer, clear) the app's provider. A secret left out keeps the one
+    """Set (or, with no issuer, clear) the app's provider. `auto`: the sign-in page sends
+    people straight to it. A secret left out keeps the one
     kept. The caller commits. ValueError for what isn't complete."""
     if not issuer:
         await put_instance_value(db, KEY, {})
@@ -148,6 +154,7 @@ async def set_config(
             "client_id": client_id.strip(),
             "client_secret_enc": secret_enc,
             "name": (name or "").strip()[:60] or None,
+            "auto": auto,
         },
     )
 

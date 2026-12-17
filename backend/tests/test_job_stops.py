@@ -25,6 +25,8 @@ from humpback.db.models import (
     TagChangeSet,
 )
 from humpback.history import lastfm_import
+from humpback.history.lastfm import Scrobble
+from humpback.history.store import insert_listens, scrobble_row
 from humpback.plex.server import client_for
 from humpback.tags import apply
 from tests.fakes import CSRF, FakeLastFm, FakePlex
@@ -68,21 +70,38 @@ async def test_stopping_and_cancelling_an_import(
 ) -> None:
     lastfm.add_scrobbles("Joakim", 120, start=START)  # three pages of 50
     owner = await admin_with_key(app, plex)
+    # The newest of them was also recorded by Plex: the same play, to count once.
+    user_id = (await owner.get("/api/auth/me")).json()["id"]
+    newest = Scrobble(
+        dt.datetime.fromtimestamp(START + 119 * 3600, dt.UTC),
+        "The Beatles",
+        "Abbey Road",
+        "Song 119",
+        None,
+        None,
+        None,
+    )
+    async with get_sessionmaker()() as db:
+        await insert_listens(db, [scrobble_row(user_id, None, "plex", newest)])
+        await db.commit()
 
-    # Stopped after its first page: those plays are kept.
+    # Stopped after its first page: those plays are kept. Each page is compared with the
+    # other sources as it's stored, so the one Plex has too was never counted twice.
     await owner.post("/api/listens/lastfm", json={"username": "joakim"}, headers=CSRF)
     _asking(lastfm_import, ListenImport, monkeypatch, 2, "stop")
     [stopped] = await run_queued_imports()
     assert (stopped.status, stopped.stop_requested) == ("failed", "stop")
     assert stopped.error == "Stopped. What it imported is kept; resuming carries on from there."
     assert await _plays(owner) == 50
+    summary = (await owner.get("/api/listens/summary")).json()
+    assert summary["by_source"] == {"plex": 1, "lastfm": 49}
 
     # Cancelled after its first page: the plays this import added are taken out again (the
     # 50 the first one added are only counted as already there).
     await owner.post("/api/listens/lastfm", json={"username": "joakim"}, headers=CSRF)
     _asking(lastfm_import, ListenImport, monkeypatch, 3, "cancel")
     [cancelled] = await run_queued_imports()
-    assert cancelled.error == "Cancelled: the 50 plays it imported were removed."
+    assert cancelled.error == "Cancelled: the 50 scrobbles it imported were removed."
     assert cancelled.stats["added"] == 0
     assert await _plays(owner) == 50
 

@@ -45,7 +45,7 @@ export function RewindPage() {
   return (
     <div className="space-y-4">
       <Card
-        help="A look back at any period of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat and more, one card at a time."
+        help="A look back at any period, one card at a time: your top artists, albums, and tracks, new obsessions, when you listen, what you had on repeat, and more."
         title="Rewind"
       >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
@@ -217,7 +217,7 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
       className="fixed inset-0 z-50 flex flex-col text-white"
       style={background}
     >
-      <div className="flex items-center gap-2 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="flex items-center gap-2 pl-[max(1rem,var(--app-bar-left))] pr-[max(1rem,var(--app-bar-right))] pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex flex-1 gap-1" aria-hidden>
           {slides.map((s, i) => (
             <span key={s.key} className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/30'}`} />
@@ -421,7 +421,7 @@ function Records({ libraryId, items, noun }: { libraryId: number | null; items: 
         <p className="mt-1 text-center text-sm text-white/85 sm:text-base" aria-live="polite">
           <span className="font-display font-bold text-white">#{top + 1}</span> {item.artist && <>{item.artist} · </>}
           <span className="font-semibold text-white">{item.name}</span> · {formatCount(item.listens)}{' '}
-          {item.listens === 1 ? 'listen' : 'listens'}
+          {item.listens === 1 ? 'scrobble' : 'scrobbles'}
         </p>
       )}
     </div>
@@ -432,7 +432,7 @@ function Ranked({
   items,
   libraryId,
   round = false,
-  unit = 'listens',
+  unit = 'scrobbles',
   start = 1,
 }: {
   items: Item[]
@@ -518,7 +518,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       body: (
         <>
           <Heading kicker={range.label}>Nothing to look back on yet</Heading>
-          <p className="text-lg text-white/85">No plays between these dates. Choose another period, or import your history.</p>
+          <p className="text-lg text-white/85">No scrobbles between these dates. Choose another period, or import your history.</p>
         </>
       ),
     })
@@ -531,7 +531,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
       <>
         <Heading kicker="Rewind">{range.label}</Heading>
         <div className="grid gap-6">
-          <Big value={formatCount(r.listens)} label="listens" />
+          <Big value={formatCount(r.listens)} label="scrobbles" />
           <Big value={formatListeningTime(r.listening_ms)} label="of music" />
           <Big value={`${formatCount(r.days)} of ${formatCount(r.period_days)}`} label="days with music" />
         </div>
@@ -613,7 +613,7 @@ function buildSlides(r: Rewind, range: Range, libraryId: number | null): Slide[]
           {WEEKDAYS[busiestDay]}s, around {clockTime(busiestHour)}
         </Heading>
         <Bars values={r.weekdays} labels={WEEKDAYS} ticks={WEEKDAYS_SHORT} highlight={busiestDay} />
-        <p className="mt-2 mb-6 text-sm text-white/75">Plays by day of the week, Monday first</p>
+        <p className="mt-2 mb-6 text-sm text-white/75">Scrobbles by day of the week, Monday first</p>
         <Bars
           values={r.hours}
           labels={r.hours.map((_, h) => hourName(h))}

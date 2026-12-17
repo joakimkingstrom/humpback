@@ -11,7 +11,7 @@ export function LibraryExportCard() {
   return (
     <Card
       help="Every track with its album, artist, your rating, and play count. The JSON file also includes artists and albums with their genres and your ratings."
-      title="Library, with your ratings and plays"
+      title="Library, with your ratings and scrobbles"
     >
       <div className="space-y-3 text-sm">
         {withLibrary.length === 0 ? (
@@ -23,7 +23,7 @@ export function LibraryExportCard() {
                 {withLibrary.length > 1 && <p className="font-medium">{s.name}</p>}
                 <div className="flex flex-wrap gap-2">
                   <a className={linkButton} href={`/api/libraries/${s.id}/export/tracks.csv`} download>
-                    Songs (CSV)
+                    Tracks (CSV)
                   </a>
                   <a className={linkButton} href={`/api/libraries/${s.id}/export/library.json`} download>
                     Full library (JSON)
@@ -43,7 +43,7 @@ export function HistoryExportCard() {
     <Card help="One file in ListenBrainz format (JSON lines), oldest first, with each play once." title="Export">
       <div className="space-y-3 text-sm">
         <a className={linkButton} href="/api/listens/export.jsonl" download>
-          Download all plays
+          Download all scrobbles
         </a>
       </div>
     </Card>

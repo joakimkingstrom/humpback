@@ -110,7 +110,7 @@ function Search() {
         type="search"
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
-        placeholder="An album or an artist, e.g. OK Computer"
+        placeholder="An album or an artist, like OK Computer"
         aria-label="Search for music to request"
         className={`w-full ${fieldClass}`}
       />
@@ -221,9 +221,9 @@ export function RequestsPage() {
           <div className="space-y-3">
             <p className="text-sm text-muted">
               {admin
-                ? "Albums you choose are sent straight to Lidarr. Artists need an admin's approval first, so you can choose which of their albums to download."
+                ? 'Albums you choose are sent straight to Lidarr. Artists need an admin’s approval first, so you can choose which of their albums to download.'
                 : permission === 'add'
-                  ? `Albums you choose are sent straight to Lidarr${left ? `: you’ve added ${left}` : ''}. Artists, and anything beyond your limits, need an admin's approval.`
+                  ? `Albums you choose are sent straight to Lidarr${left ? `: you’ve added ${left}` : ''}. Artists, and anything beyond your limits, need an admin’s approval.`
                   : 'Search for an album or artist to request it. You’ll get a notification when an admin approves or declines it.'}
               {!m.lidarr && ' Lidarr isn’t connected, so admins add requested music manually.'}
             </p>

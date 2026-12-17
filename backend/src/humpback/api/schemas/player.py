@@ -56,6 +56,10 @@ class QueueItemOut(BaseModel):
     end_ramp: list[list[float]] = Field(
         description="The ending's level falling: (dB, seconds back from the end) pairs."
     )
+    friend: str | None = Field(
+        default=None,
+        description="The paired server it plays from, when it's from a friend's library.",
+    )
 
 
 class QueueOut(BaseModel):
@@ -92,9 +96,20 @@ class LyricLineOut(BaseModel):
 
 class LevelsOut(BaseModel):
     """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-    its end; empty when it hasn't been measured."""
+    its end; empty when it hasn't been measured. And how its intro rises and its ending falls,
+    for smooth fades."""
 
     levels: list[float]
+    start_ramp: list[list[float]] = Field(
+        default_factory=list,
+        description="The intro: (dB against the track's level, seconds from the start) pairs, "
+        "every half second of its first 30.",
+    )
+    end_ramp: list[list[float]] = Field(
+        default_factory=list,
+        description="The ending: (dB against the track's level, seconds back from the end) "
+        "pairs, every half second of its last 30.",
+    )
 
 
 class LyricsOut(BaseModel):
@@ -102,6 +117,11 @@ class LyricsOut(BaseModel):
 
     kind: Literal["word", "synced", "plain", "none"]
     lines: list[LyricLineOut]
+    # No lyrics: LRCLIB lists it as instrumental.
+    instrumental: bool = False
+    # No lyrics, and LRCLIB is worth asking now (not asked yet, or not lately): Play looks
+    # them up for the track playing.
+    look_up: bool = False
 
 
 class HubItemOut(BaseModel):
@@ -264,9 +284,10 @@ class StationSource(BaseModel):
 
 
 class LeftOut(BaseModel):
-    """Something a station never plays: an artist (by key) or a genre, style or mood (a tag)."""
+    """Something a station never plays: an artist (by key), a genre, style or mood (a tag),
+    or a music folder (by id: the tracks whose files are all in it)."""
 
-    kind: Literal["artist", "genre", "style", "mood"]
+    kind: Literal["artist", "genre", "style", "mood", "folder"]
     key: int
     name: str = Field(max_length=300)
 
@@ -280,9 +301,10 @@ class StationRules(BaseModel):
 
 
 StationDj = Literal["none", "bridge", "arc"]
-# A DJ for anything that plays (an album, a playlist, tracks): the bridge. The energy arc
-# needs a station: it picks by energy.
-GuestDj = Literal["bridge"]
+# A DJ for anything that plays (an album, a playlist, tracks): humpback.player.guest_dj.
+# The energy arc needs a station: it picks by energy. (The names are Plexamp's DJs', whose
+# ideas they follow; the app has names of its own for them.)
+GuestDj = Literal["bridge", "stretch", "freeze", "contempo", "twofer", "groupie", "friends"]
 # The DJs there were while a Plex library could play (as Plexamp has them): a station saved
 # with one has the bridge, the nearest of ours.
 GONE_DJS = ("stretch", "gemini", "freeze", "contempo", "groupie")
