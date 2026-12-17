@@ -752,7 +752,7 @@ export function ArtistHeaderChooser({
     picture instanceof File
       ? pictureFile
       : typeof picture === 'string'
-        ? `${fanart}/background/draft?id=${picture}`
+        ? `${fanart}/background/draft?id=${encodeURIComponent(picture)}`
         : pictureVersion !== null
           ? `${fanart}/background/versions/${pictureVersion}`
           : picture && 'token' in picture
@@ -764,7 +764,7 @@ export function ArtistHeaderChooser({
     logo instanceof File
       ? logoFile
       : typeof logo === 'string'
-        ? `${fanart}/logo/choices/${logo}`
+        ? `${fanart}/logo/choices/${encodeURIComponent(logo)}`
         : logoVersion !== null
           ? `${fanart}/logo/versions/${logoVersion}`
           : logo && typeof logo === 'object' && !(logo instanceof File) && 'text' in logo
