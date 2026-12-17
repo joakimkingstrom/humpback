@@ -13,10 +13,14 @@ export type DialInfo = { name: DialName; label: string; positions: [string, stri
  * owner gives them others (Sonic analysis: `withWords`). */
 export const DIALS: DialInfo[] = [
   // (Energy is how fast and driven, not how loud.)
-  { name: 'energy', label: 'Energy', positions: ['Zen', 'Calmer', 'Any', 'Faster', 'Techno Viking'] },
-  { name: 'heavy', label: 'Heaviness', positions: ['Elevator music', 'Softer', 'Any', 'Heavier', 'Melt my face'] },
-  { name: 'popularity', label: 'Popularity', positions: ['B-sides need love too', 'More deep cuts', 'Any', 'More hits', 'All the hits'] },
-  { name: 'rating', label: 'Your rating', positions: ['Torture chamber', 'Lean lower', 'Any', 'Lean higher', 'Simply the best'] },
+  { name: 'energy', label: 'Energy', positions: ['Zen', 'Sunday morning', 'Any', 'Third espresso', 'Techno Viking'] },
+  { name: 'heavy', label: 'Heaviness', positions: ['Elevator music', 'Dinner party', 'Any', 'Neighbours knocking', 'Melt my face'] },
+  {
+    name: 'popularity',
+    label: 'Popularity',
+    positions: ['B-sides need love too', 'Crate digging', 'Any', 'Radio friendly', 'All the hits'],
+  },
+  { name: 'rating', label: 'Your rating', positions: ['Torture chamber', 'Second chances', 'Any', 'Old favourites', 'Simply the best'] },
 ]
 
 export type DialWords = { low?: string | null; high?: string | null }
@@ -58,9 +62,9 @@ export type OwnDialInfo = { slug: string; label: string; positions: string[] }
 
 /** The ready-made dials (every library has them), in words of their own. */
 export const PRESETS: Record<string, Omit<OwnDialInfo, 'slug'>> = {
-  bright: { label: 'Brightness', positions: ['I don’t like the sun', 'Darker', 'Any', 'Brighter', 'First day of summer'] },
-  electronic: { label: 'Electronic', positions: ['Fingers on strings', 'More acoustic', 'Any', 'More electronic', 'Programmed, please'] },
-  happy: { label: 'Mood', positions: ['Music is my therapist', 'Sadder', 'Any', 'Happier', 'Walking on clouds'] },
+  bright: { label: 'Brightness', positions: ['I don’t like the sun', 'Overcast', 'Any', 'Sunny spells', 'First day of summer'] },
+  electronic: { label: 'Electronic', positions: ['Fingers on strings', 'Campfire', 'Any', 'Synths welcome', 'Programmed, please'] },
+  happy: { label: 'Mood', positions: ['Music is my therapist', 'Rainy day', 'Any', 'Spring in my step', 'Walking on clouds'] },
 }
 
 /** One of the server's own dials, in words: the ready-made ones' own, else from its two ends'
