@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useLibraryAlbums, useTags } from '../api/library'
+import { useActiveLibrary, useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { useHasFolders, usePlaylists, usePlaylistSearch } from '../api/playlists'
 import { useInstruments } from '../api/sonic'
@@ -28,7 +28,7 @@ import { fieldClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { startStation } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, OUR_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText, stationDjs } from '../player/stations'
 
 /**
  * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
@@ -87,6 +87,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
+  const friends = useActiveLibrary().active?.shared === 'all'
   const { dials } = useDials(libraryId, d.dials)
   const ownDials = useOwnDials(libraryId)
   const own = d.own_dials ?? {}
@@ -161,12 +162,11 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
             <SourcePick libraryId={libraryId} source={d.source} onChange={(source) => put({ source })} />
           </Field>
           <Field title="DJ">
-            <Segmented
+            <Select
               label="DJ"
               value={d.dj}
-              options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])}
+              options={stationDjs(friends, d.dj).map((k) => ({ value: k, label: DJ_NAMES[k] }))}
               onChange={(dj) => put({ dj })}
-              className="flex-wrap"
             />
             <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
           </Field>

@@ -5,18 +5,19 @@ import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationS
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { useActiveLibrary } from '../api/library'
-import { DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, stationDjs } from '../player/stations'
 import { DjLogo } from './DjLogo'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
+import { Select } from './Select'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 
 type Dials = StationSpec['dials']
 
 /**
- * The DJ button (the bar and now playing). While one of your stations plays: the station's
- * dials, turned while it plays (the tracks it picked further ahead go and new ones come,
+ * The DJ button (the bar and now playing). While one of your stations plays: its DJ, any of
+ * them, and the station's dials, changed while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
  * it (one of GUEST_DJS, or none), its logo on the button.
  */
@@ -27,14 +28,16 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const st = player.station
   if (player.libraryId === null) return null
   const on = Boolean(st || player.guestDj)
-  const tip = st ? `DJ: ${DJ_NAMES[st.spec.dj]} · turn the dials` : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
+  const tip = st
+    ? `DJ: ${DJ_NAMES[st.spec.dj]} · change it or turn the dials`
+    : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
   return (
     <>
       <Tooltip content={tip}>
         <button
           ref={button}
           type="button"
-          aria-label={st ? 'The station’s dials' : 'DJ'}
+          aria-label={st ? 'The station’s DJ and dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
@@ -179,6 +182,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       ),
   )
   const box = usePopover(anchor, onClose)
+  const friends = useActiveLibrary().active?.shared === 'all'
 
   // Turned: the station follows once the dial stops moving.
   useEffect(() => {
@@ -189,7 +193,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   }, [dials, own, instrument, st.spec.dials, st.spec.own_dials, st.spec.instrument])
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
-  const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch)
+  const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch && saved.dj === st.spec.dj)
   const hidden = useTunerHidden(libraryId)
   const shown = useDials(libraryId, dials).dials.filter((x) => !hidden.includes(x.name) || turned.has(x.name))
   const ownDials = useOwnDials(libraryId).filter((x) => !hidden.includes(x.slug) || turned.has(x.slug))
@@ -197,13 +201,23 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     <div
       ref={box}
       role="dialog"
-      aria-label="The station’s dials"
+      aria-label="The station’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
-        <p className="text-xs text-muted">DJ: {DJ_NAMES[st.spec.dj]}. Turn a dial and the tracks ahead change (the next one stays).</p>
+        <p className="text-xs text-muted">Change the DJ or turn a dial, and the tracks ahead change (the next one stays).</p>
+      </div>
+      <div className="space-y-1">
+        <Select
+          label="DJ"
+          size="sm"
+          value={st.spec.dj}
+          options={stationDjs(friends, st.spec.dj).map((k) => ({ value: k, label: DJ_NAMES[k] }))}
+          onChange={(dj) => void tuneStation({ dj })}
+        />
+        <p className="text-xs text-muted">{DJ_ABOUT[st.spec.dj]}</p>
       </div>
       {shown.map((x) => (
         <Dial
@@ -242,6 +256,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
                 setDials(saved.dials)
                 setOwn(saved.own_dials ?? {})
                 setInstrument(instrumentOf(saved.instrument))
+                if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
               }}
             >
               Back to the station’s
@@ -254,7 +269,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
             onClick={async () => {
               setSaving(true)
               try {
-                await updateStation(libraryId, saved.id, { ...saved, dials, own_dials: turnedOwnDials(own), instrument })
+                await updateStation(libraryId, saved.id, { ...saved, dj: st.spec.dj, dials, own_dials: turnedOwnDials(own), instrument })
                 await qc.invalidateQueries({ queryKey: radioKeys.stations(libraryId) })
               } finally {
                 setSaving(false)

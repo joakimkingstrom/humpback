@@ -20465,11 +20465,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down).
+             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down); or any of the DJs that play along with anything (GuestDj), whose tracks the app asks for.
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
@@ -20512,11 +20512,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down).
+             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down); or any of the DJs that play along with anything (GuestDj), whose tracks the app asks for.
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
@@ -23064,11 +23064,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down).
+             * @description none; bridge (1-5 tracks that lead from one to the next when they're far apart); arc (energy builds for half an hour, then winds down); or any of the DJs that play along with anything (GuestDj), whose tracks the app asks for.
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
