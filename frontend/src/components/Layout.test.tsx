@@ -4,6 +4,17 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
+// (What happens in what order when signing out: the music ends before the session does.)
+const happened: string[] = []
+vi.mock('../player/engine', async (actual) => ({
+  ...(await actual<typeof import('../player/engine')>()),
+  stop: () => happened.push('music stopped'),
+}))
+vi.mock('../player/cast', async (actual) => ({
+  ...(await actual<typeof import('../player/cast')>()),
+  stopCasting: () => happened.push('casting stopped'),
+}))
+
 const me = {
   id: 1,
   username: 'joakim',
@@ -43,6 +54,26 @@ afterEach(() => {
 })
 
 describe('Layout', () => {
+  it('ends the music when you sign out, before the session ends', async () => {
+    happened.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) => {
+        const path = new URL(input.url).pathname
+        if (path === '/api/auth/logout') {
+          happened.push('signed out')
+          return new Response(null, { status: 204 })
+        }
+        return new Response(path === '/api/libraries' ? '[]' : JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+      }),
+    )
+    phone(false)
+    renderAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('Login page')).toBeInTheDocument()
+    expect(happened).toEqual(['music stopped', 'casting stopped', 'signed out'])
+  })
+
   it('doesn’t sign you out when the server can’t be reached', async () => {
     vi.stubGlobal(
       'fetch',
