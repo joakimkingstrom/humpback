@@ -172,6 +172,8 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await post(friend, f"{url}/dials", json={"low": "a", "high": "b"})).status_code == 403
     shown = {"shown": False}
     assert (await friend.put(f"{url}/tuner/energy", json=shown, headers=CSRF)).status_code == 403
+    words = {"low": "Zen", "high": None}
+    assert (await friend.put(f"{url}/words/energy", json=words, headers=CSRF)).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -558,3 +560,34 @@ async def test_dials_left_off_the_dj_button(app: FastAPI, plex: FakePlex, tmp_pa
     assert (await owner.get(url)).json()["tuner_hidden"] == ["bright", made["slug"]]
     assert (await owner.delete(f"{url}/dials/{made['slug']}", headers=CSRF)).status_code == 204
     assert (await owner.get(url)).json()["tuner_hidden"] == ["bright"]
+
+
+async def test_the_words_at_a_dials_ends(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The owner names a dial's two ends, for everyone: any of the four every library has,
+    and the server's own; an end left empty has the dial's own words again, and a removed
+    dial's words go with it."""
+    owner, sid = await owner_with_own_library(app)
+    await _analysed(plex, tmp_path, {})
+    url = f"/api/libraries/{sid}/sonic"
+
+    async def name(dial: str, low: str | None, high: str | None) -> httpx.Response:
+        return await owner.put(f"{url}/words/{dial}", json={"low": low, "high": high}, headers=CSRF)
+
+    assert (await owner.get(url)).json()["dial_words"] == {}
+    assert (await name("energy", " Zen ", "Techno Viking")).json() == {
+        "energy": {"low": "Zen", "high": "Techno Viking"}
+    }
+    assert (await name("rating", "", "Simply the best")).json()["rating"] == {
+        "low": None,
+        "high": "Simply the best",
+    }
+    # (Both ends empty: the dial's own words again.)
+    assert "energy" not in (await name("energy", "", None)).json()
+    assert (await name("nope", "a", "b")).status_code == 404
+    assert (await name("rating", "x" * 41, None)).status_code == 422
+    made = (await post(owner, f"{url}/dials", json={"low": "Dry", "high": "Wet"})).json()
+    assert (await name(made["slug"], "Desert", "Ocean")).status_code == 200
+    # Everyone's status says so: the dials are theirs too.
+    assert set((await owner.get(url)).json()["dial_words"]) == {"rating", made["slug"]}
+    assert (await owner.delete(f"{url}/dials/{made['slug']}", headers=CSRF)).status_code == 204
+    assert set((await owner.get(url)).json()["dial_words"]) == {"rating"}
