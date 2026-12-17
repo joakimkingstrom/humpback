@@ -7,7 +7,7 @@
 
 A self-hosted music server and player, for a folder of music of your own or alongside your Plex & Plexamp library. A player of its own, with radios and DJs; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
 
-**Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
+**Documentation, every feature, the services it uses, and the API reference, launching soon: [gethumpback.app](https://gethumpback.app).**
 
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
