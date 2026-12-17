@@ -253,15 +253,8 @@ function View({
             className="relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] motion-reduce:transition-none"
             style={{ width: sizes.cover }}
           >
-            {/* (Another album: the cover's the right way up again.) */}
-            <Cover
-              key={item.album_item_key ?? item.item_key}
-              libraryId={libraryId}
-              item={item}
-              art={art}
-              player={player}
-              mode={settings.track_list}
-            />
+            {/* (Turned over, it stays so as the next track plays, from any album.) */}
+            <Cover libraryId={libraryId} item={item} art={art} player={player} mode={settings.track_list} />
           </div>
           <InfoScaled scale={sizes.info} box={infoBox}>
             <Info libraryId={libraryId} item={item} player={player} panel={panel} />

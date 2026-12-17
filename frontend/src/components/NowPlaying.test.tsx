@@ -27,10 +27,13 @@ const item = (i: number) => ({
   end_ramp: [],
 })
 let cover: Record<string, unknown> | null = null
+// Each track's album, when they aren't all OK Computer's.
+let albums: number[] | null = null
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 
 beforeEach(() => {
   cover = null
+  albums = null
   vi.resetModules()
   localStorage.clear()
   vi.stubGlobal(
@@ -62,7 +65,7 @@ beforeEach(() => {
         selected_item_id: 500,
         total: 3,
         shuffled: false,
-        items: titles.map((_, i) => ({ ...item(i), cover_of: i === 0 ? cover : null })),
+        items: titles.map((_, i) => ({ ...item(i), album_item_key: albums?.[i] ?? 200, cover_of: i === 0 ? cover : null })),
       })
     }),
   )
@@ -128,6 +131,29 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   expect(screen.queryByRole('tab', { name: 'Lyrics' })).not.toBeInTheDocument()
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
+})
+
+it('keeps the cover turned over as the next track plays, from another album too', async () => {
+  albums = [200, 201, 200]
+  const { NowPlaying } = await import('./NowPlaying')
+  const engine = await import('../player/engine')
+  const view = await import('../player/nowPlaying')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlaying />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'songs', item_keys: [300, 301, 302] }, 'Mix'))
+  act(() => view.openNowPlaying())
+  const dialog = screen.getByRole('dialog', { name: 'Now playing' })
+  const turned = () => within(dialog).getByRole('button', { name: 'Show the track list' }).parentElement
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Show the track list' }))
+  expect(turned()).toHaveClass('[transform:rotateY(180deg)]')
+  await act(async () => engine.next())
+  expect(await within(dialog).findByRole('heading', { name: 'Paranoid Android' })).toBeInTheDocument()
+  expect(turned()).toHaveClass('[transform:rotateY(180deg)]')
 })
 
 it("keeps the corner's controls in one button until it's clicked", async () => {
