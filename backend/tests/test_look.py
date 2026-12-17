@@ -181,3 +181,51 @@ async def test_quick_scans_and_re_scans_are_switched_on_their_own(
     )
     await _looked()
     assert await _titles(sid) == before
+
+
+@pytest.mark.db
+async def test_a_quick_scan_that_fails_isnt_tried_again_until_something_else_changes(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No loop: a small scan that fails waits for a change, and the admins are told."""
+    from humpback.tags import scan as scan_
+
+    owner, _mine, sid = await _library(app, plex, folder)
+    before = await _titles(sid)
+    reading = scan_._scan
+
+    async def broken(*args: object, **kwargs: object) -> dict[str, int]:
+        raise RuntimeError("a file the reader can't take")
+
+    monkeypatch.setattr(scan_, "_scan", broken)
+    make_audio(folder / "Portishead" / "Third" / "01 Silence.flac")
+    tag_flac(
+        folder / "Portishead" / "Third" / "01 Silence.flac",
+        title="Silence", **DUMMY | {"album": "Third", "date": "2008"},
+    )  # fmt: skip
+    (failed,) = await _looked()
+    assert (failed.kind, failed.status) == ("quick", "failed")
+    told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
+    assert [(n["level"], n["title"], n["resolved_at"]) for n in told] == [
+        ("error", "Scanning music failed", None)
+    ]
+    assert "once something in it changes" in told[0]["detail"]
+    assert told[0]["link"] == "/settings/common/library/folders"
+
+    # The same folders with the same dates: not asked for again, minute after minute.
+    assert await _looked() == []
+    assert await _looked() == []
+
+    # Something else changes: read again, the album that failed with it. Fixed: so is the
+    # notification.
+    monkeypatch.setattr(scan_, "_scan", reading)
+    (folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac").unlink()
+    (scan,) = await _looked()
+    assert scan.status == "succeeded", scan.error
+    assert {"Portishead/Third", "Radiohead/OK Computer"} <= set(scan.params["flat"])
+    assert await _titles(sid) == (before | {"Silence"}) - {"Karma Police"}
+    told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
+    assert [n["resolved_at"] is not None for n in told] == [True]

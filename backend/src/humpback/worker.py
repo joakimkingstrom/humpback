@@ -1252,9 +1252,17 @@ async def schedule_due_folder_scans(now: dt.datetime | None = None) -> int | Non
             return None
         every = dt.timedelta(hours=await own_library.scan_every(db))
         due, everything = await music_folders.due(db, own, every, now)
-        # (Read quickly at first, and Get started not closed for a while: the rest now.)
+        # (Read quickly at first, and Get started not closed for a while: the rest now. Not
+        # again after that failed: then it waits for the schedule, and the admins are told.)
         quickly = await own_library.read_quickly(db, own.id)
-        if quickly is not None and now - quickly >= own_library.QUICK_WAIT:
+        last = await db.scalar(
+            select(FileScan.params)
+            .where(FileScan.library_id == own.id, FileScan.kind == "scan")
+            .order_by(FileScan.id.desc())
+            .limit(1)
+        )
+        failed = bool((last or {}).get("gave_up"))
+        if quickly is not None and now - quickly >= own_library.QUICK_WAIT and not failed:
             due, everything = [0], True
         if not due:
             return None

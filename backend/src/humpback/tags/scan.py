@@ -25,7 +25,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders, own_library
+from humpback import music_folders, notifications, own_library
 from humpback.artwork.folders import MOUNT_HINT, is_empty
 from humpback.config import get_settings
 from humpback.db.models import (
@@ -744,6 +744,12 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         scan.error = (
             str(exc) if isinstance(exc, ScanError) else "Unexpected error; see the worker log."
         )
+        # (Not asked for again by itself the same way: the look waits for something else to
+        # change, the first full read for the schedule. The admins are told.)
+        scan.params = {**scan.params, "gave_up": scan.params.get("looked", True)}
+        await _tell_stuck(db, scan)
+    else:
+        await notifications.unstuck(db, _stuck_key(scan.folder_id))
     finished = dt.datetime.now(dt.UTC)
     scan.finished_at = finished
     scan.updated_at = finished
@@ -752,6 +758,33 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         from humpback.worker import enqueue_write_known_tags
 
         await enqueue_write_known_tags("after")
+
+
+def _stuck_key(folder_id: int | None) -> str:
+    """The notification for a folder's scans (a scan of them all fixes every folder's)."""
+    return f"scan:{folder_id}" if folder_id is not None else "scan:"
+
+
+async def _tell_stuck(db: AsyncSession, scan: FileScan) -> None:
+    """A scan of the library's own folders failed: the admins are told, and when it's tried
+    again."""
+    server = await db.get(Library, scan.library_id)
+    if server is None or server.kind != own_library.KIND:
+        return
+    folder = await db.get(MusicFolder, scan.folder_id) if scan.folder_id is not None else None
+    name = (folder.name or folder.path) if folder is not None else "the music folders"
+    again = (
+        "Humpback reads it again once something in it changes, or at the next full scan."
+        if scan.params.get("by") == "look"
+        else "Humpback tries again at the next scheduled scan, or when you scan it."
+    )
+    await notifications.stuck(
+        db,
+        f"scan:{scan.folder_id}" if scan.folder_id is not None else "scan:all",
+        f"Scanning {name} failed",
+        f"{scan.error} {again}",
+        "/settings/common/library/folders",
+    )
 
 
 async def _scan(

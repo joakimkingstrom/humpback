@@ -29,6 +29,9 @@ NEW_GIGS = "gigs:new:"  # + user id
 DID_YOU_GO = "gigs:went:"  # + user id + ":" + the gig (a Live gig's id)
 PAIRING_ENDED = "pairing:ended:"  # + the pairing's id (for admins)
 SHARED_OFFER = "shared:offer:"  # + the offer's id (a PeerShare)
+# Something that stopped trying by itself, for admins (who look after the library) to fix:
+# + what (scan:<folder id or "all">, arrivals, tags).
+STUCK = "stuck:"
 
 
 @dataclass(frozen=True)
@@ -98,6 +101,37 @@ async def resolve_others(db: AsyncSession, prefix: str, active: set[str], now: d
         .values(resolved_at=now, updated_at=now)
     )
     return result.rowcount or 0  # type: ignore[attr-defined]
+
+
+async def stuck(
+    db: AsyncSession, what: str, title: str, detail: str, link: str, level: str = "error"
+) -> None:
+    """Something stopped trying by itself: the admins are told what, and what to do. Told
+    again (unread) only once it's been fixed and comes back. The caller commits."""
+    await raise_problem(
+        db,
+        Problem(
+            key=f"{STUCK}{what}", user_id=None, level=level, title=title, detail=detail, link=link
+        ),
+        dt.datetime.now(dt.UTC),
+    )
+
+
+async def unstuck(db: AsyncSession, what: str) -> None:
+    """What `stuck` told of works again: resolved. `what` ending in ":" resolves all under it.
+    The caller commits."""
+    key = f"{STUCK}{what}"
+    now = dt.datetime.now(dt.UTC)
+    await db.execute(
+        update(Notification)
+        .where(
+            Notification.key.startswith(key, autoescape=True)
+            if key.endswith(":")
+            else Notification.key == key,
+            Notification.resolved_at.is_(None),
+        )
+        .values(resolved_at=now, updated_at=now)
+    )
 
 
 async def check(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> int:

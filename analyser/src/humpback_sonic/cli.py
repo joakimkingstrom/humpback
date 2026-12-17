@@ -350,7 +350,7 @@ def _watch(args: argparse.Namespace) -> int:
     """Analyse the folder, then again every so often, for what's new: how it runs as a
     service. Stops cleanly when told to (what's been analysed is kept)."""
     signal.signal(signal.SIGTERM, _stop)
-    args.limit, args.retry_failed, args.only_news, runs = None, False, False, 0
+    args.limit, args.retry_failed, args.only_news = None, False, False
     args.rounds, args.more = True, False
     waiting = False
     try:
@@ -365,8 +365,8 @@ def _watch(args: argparse.Namespace) -> int:
             if waiting:
                 print("Switched on.", flush=True)
                 waiting = False
-            # Files that couldn't be read get another try once a day or so, not every time.
-            args.retry_failed = runs > 0 and runs % max(1, round(24 * 60 / args.every)) == 0
+            # (Files that couldn't be read are tried again once they change, not by the clock:
+            # Humpback tells its admins which, to fix. `analyse --retry-failed` tries them all.)
             # The instruments' words, before the look: a first look can take days, and what's
             # already analysed can be asked meanwhile. (Nothing to do once they're there.)
             if not args.no_words:
@@ -378,7 +378,6 @@ def _watch(args: argparse.Namespace) -> int:
                 print(f"{args.folder} is empty or missing: is the music folder mounted?")
             elif _timed(args) and _analyse(args) == 130:
                 return 0
-            runs += 1
             args.only_news = True  # (after the first look)
             if args.more:
                 args.more = False

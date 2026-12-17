@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from mutagen.flac import FLAC
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from humpback.db import get_sessionmaker
 from humpback.db.models import Album, ItemTag, MediaFile, Tag, User, UserItemState
@@ -110,6 +110,31 @@ async def test_writing_what_the_library_knows(app: FastAPI, music: Path) -> None
     await write_known_tags.func(reason="after")
     assert len((await owner.get(f"{base}/changes", params={"everything": True})).json()) == 1
     assert (await owner.get(f"{base}/writing")).json()["last"]["changes"] == 0
+
+    # A tag that reads differently after it's written: not written again and again by itself,
+    # and the admins are told. Asked for, it's tried again.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE media_files SET tags = tags - 'label',"
+                " all_tags = all_tags #- '{known,label}'"
+                " WHERE library_id = :sid AND path = '300.flac'"
+            ),
+            {"sid": sid},
+        )
+        await db.commit()
+    for _ in range(3):
+        await write_known_tags.func(reason="after")
+    assert len((await owner.get(f"{base}/changes", params={"everything": True})).json()) == 1
+    told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
+    assert [(n["level"], n["title"], n["resolved_at"]) for n in told] == [
+        ("warning", "Some tags don't stay written", None)
+    ]
+    assert told[0]["detail"].startswith("1 tag in 1 file read differently")
+    assert "300.flac (labels)" in told[0]["detail"]
+    await write_known_tags.func(reason="asked", user_id=user_id)
+    again = (await owner.get(f"{base}/changes", params={"everything": True})).json()
+    assert len(again) == 2 and again[0]["total"] == 1
 
 
 async def test_the_chosen_cover_written_into_the_files(app: FastAPI, music: Path) -> None:  # noqa: F811
