@@ -16,7 +16,9 @@ for an album (humpback.own_pictures), embedded in its files at `MAX_PX` (`PICTUR
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -25,7 +27,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders
+from humpback import music_folders, notifications
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import Library, MediaFile, TagChange, TagChangeSet, Track
 from humpback.tags import fill
@@ -107,17 +109,53 @@ async def last_run(db: AsyncSession) -> dict[str, Any] | None:
     return await get_instance_value(db, LAST_KEY)
 
 
+@dataclass
+class Repeats:
+    """What an automatic write left out because it's been written (or failed) before: `stuck`,
+    the ones whose last change was that same value, so it didn't stay or couldn't be written
+    (not ones changed back since, by an undo or an edit)."""
+
+    left_out: int = 0
+    stuck: list[tuple[str, str]] = dataclasses.field(default_factory=list)  # (field, path)
+
+
+def _same(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+async def _written_before(
+    db: AsyncSession, file_ids: list[int]
+) -> dict[tuple[int, str], tuple[set[str], str]]:
+    """Per file and field: the values written or tried before, and the last one."""
+    out: dict[tuple[int, str], tuple[set[str], str]] = {}
+    rows = await db.execute(
+        select(TagChange.media_file_id, TagChange.field, TagChange.new_value)
+        .where(
+            TagChange.media_file_id.in_(file_ids),
+            TagChange.status.in_(("applied", "failed")),
+        )
+        .order_by(TagChange.id)
+    )
+    for file_id, name, value in rows:
+        tried, _ = out.get((file_id, name), (set(), ""))
+        tried.add(_same(value))
+        out[(file_id, name)] = (tried, _same(value))
+    return out
+
+
 async def plan(
     db: AsyncSession,
     library: Library,
     chosen: dict[str, Any],
     by: int | None = None,
     data_dir: Path | None = None,
+    repeats: Repeats | None = None,
 ) -> list[dict[str, Any]]:
     """The changes the settings make: per file, each field switched on whose tag is empty (or,
     overwriting, says something else), in the folders whose files may be changed. Ratings:
     `by`'s, else those of whoever chose the settings. Chosen covers need `data_dir` (where
-    they're kept)."""
+    they're kept). With `repeats` (an automatic write): a value written or tried before isn't
+    again, so one that doesn't stay in a file isn't written into it over and over."""
     modes = {f: m for f, m in chosen["fields"].items() if f in FIELDS and m in MODES}
     if not modes:
         return []
@@ -144,15 +182,16 @@ async def plan(
         after = files[-1].id
         files = [f for f in files if f.folder_id not in shut]
         offered = await fill.offers(db, library.id, files, by or chosen.get("by"))
+        found: list[dict[str, Any]] = []
         if PICTURE in modes and covers is not None:
-            out += await _covers(db, library.id, files, covers, modes[PICTURE])
+            found += await _covers(db, library.id, files, covers, modes[PICTURE])
         for media in files:
             for field, new in offered.get(media.id, {}).items():
                 mode = modes.get(field)
                 old = stored(media, field)
                 if mode is None or (mode == "fill" and old is not None):
                     continue
-                out.append(
+                found.append(
                     {
                         "media_file_id": media.id,
                         "folder_id": media.folder_id,
@@ -164,6 +203,20 @@ async def plan(
                         "status": "pending",
                     }
                 )
+        if repeats is not None and found:
+            before = await _written_before(db, sorted({c["media_file_id"] for c in found}))
+            fresh = []
+            for c in found:
+                tried, last = before.get((c["media_file_id"], c["field"]), (set(), ""))
+                value = _same(c["new_value"])
+                if value not in tried:
+                    fresh.append(c)
+                    continue
+                repeats.left_out += 1
+                if value == last:
+                    repeats.stuck.append((c["field"], c["path"]))
+            found = fresh
+        out += found
         db.expunge_all()  # (a chunk's files aren't needed again)
     return out[:MOST]
 
@@ -260,6 +313,28 @@ async def busy(db: AsyncSession, library_id: int) -> bool:
     ) is not None
 
 
+async def _tell(db: AsyncSession, repeats: Repeats) -> None:
+    """The admins are told of the tags that don't stay written, until none is left out."""
+    if not repeats.stuck:
+        await notifications.unstuck(db, "tags")
+        return
+    name, path = repeats.stuck[0]
+    count = len(repeats.stuck)
+    files = len({p for _, p in repeats.stuck})
+    await notifications.stuck(
+        db,
+        "tags",
+        "Some tags don't stay written",
+        f"{count} {'tag' if count == 1 else 'tags'} in {files} "
+        f"{'file' if files == 1 else 'files'} read differently after Humpback wrote them, or "
+        f"couldn't be written. So they aren't written by themselves again. The first is in "
+        f"{path} ({_NAMES.get(name, name)}). Write now (Settings → humpback.network → "
+        "Metadata) tries them again.",
+        "/settings/common/network/metadata",
+        level="warning",
+    )
+
+
 async def write(
     db: AsyncSession, library: Library, user_id: int | None = None, data_dir: Path | None = None
 ) -> TagChangeSet | None:
@@ -270,7 +345,10 @@ async def write(
     if not library.tag_editing or await busy(db, library.id):
         return None
     chosen = await settings(db)
-    changes = await plan(db, library, chosen, user_id, data_dir)
+    repeats = Repeats() if user_id is None else None
+    changes = await plan(db, library, chosen, user_id, data_dir, repeats)
+    if repeats is not None:
+        await _tell(db, repeats)
     now = dt.datetime.now(dt.UTC)
     if not changes:
         await put_instance_value(
