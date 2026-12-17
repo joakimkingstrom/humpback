@@ -126,6 +126,9 @@ files['humpback-mark.svg']=svg(vb,mark())
 files['humpback-mark-navy.svg']=svg(vb,mark(single=NAVY))
 files['humpback-mark-white.svg']=svg(vb,mark(single=WHITE))
 files['humpback-mark-coral.svg']=svg(vb,mark(single=CORAL))
+# the fin alone, for small one-colour places such as the desktop app's Mac menu bar icon
+fb=fin_knock.bounds
+files['humpback-fin-white.svg']=svg((fb[0],fb[1],fb[2]-fb[0],fb[3]-fb[1]),f'<path fill="{WHITE}" d="{d(fin_knock)}"/>')
 def icon(bg,body,radius,size=1024,fill=0.64):
     k=size*fill/max(MW,MH); tx=size/2-MCX*k; ty=size/2-MCY*k
     return svg((0,0,size,size),f'<rect width="{size}" height="{size}" rx="{radius}" fill="{bg}"/><g transform="translate({f(tx)} {f(ty)}) scale({f(k)})">{body}</g>')
@@ -194,6 +197,7 @@ elif shutil.which('rsvg-convert'):
     png('humpback-app-icon-light.svg', 'app-icon-light-1024.png', 1024, 1024)
     for v in ('mark', 'mark-navy', 'mark-white', 'mark-coral'):
         png(f'humpback-{v}.svg', f'{v}-1024.png', h=1024)
+    png('humpback-fin-white.svg', 'fin-white-1024.png', h=1024)
     for v in ('lockup', 'lockup-on-dark', 'lockup-navy', 'lockup-white'):
         png(f'humpback-{v}.svg', f'{v}-2000.png', w=2000)
     for v in ('navy', 'white', 'foam'):
@@ -202,13 +206,13 @@ elif shutil.which('rsvg-convert'):
     png('favicon.svg', 'favicon-48.png', 48, 48)
     Image.open(f'{OUT}/png/favicon-48.png').save(f'{OUT}/favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
     os.remove(f'{OUT}/png/favicon-48.png')
-    # The desktop app's Mac menu bar icon: a template image, black and see-through, the mark
+    # The desktop app's Mac menu bar icon: a template image, black and see-through, the fin
     # 17 points tall on an 18-point square (and twice that for sharp screens).
-    mark = Image.open(f'{OUT}/png/mark-white-1024.png').getchannel('A')
-    mark = mark.crop(mark.getbbox())
+    shape = Image.open(f'{OUT}/png/fin-white-1024.png').getchannel('A')
+    shape = shape.crop(shape.getbbox())
     for scale, suffix in ((1, ''), (2, '@2x')):
-        box, f = 18 * scale, 17 * scale / max(mark.size)
-        alpha = mark.resize((round(mark.width * f), round(mark.height * f)), Image.LANCZOS)
+        box, f = 18 * scale, 17 * scale / max(shape.size)
+        alpha = shape.resize((round(shape.width * f), round(shape.height * f)), Image.LANCZOS)
         glyph = Image.new('RGBA', alpha.size, (0, 0, 0, 255))
         glyph.putalpha(alpha)
         tray = Image.new('RGBA', (box, box), (0, 0, 0, 0))
