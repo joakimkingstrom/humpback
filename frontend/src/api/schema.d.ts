@@ -19129,7 +19129,7 @@ export interface components {
             artist_logo: "small" | "standard" | "large";
             /**
              * Hide Artist Picture
-             * @description Play mode: leave the artist's round picture off their page when its header has a picture and the artist's logo.
+             * @description Play mode: leave the artist's round picture off their page when its header has a picture (with their logo or their name on it).
              * @default false
              */
             hide_artist_picture: boolean;

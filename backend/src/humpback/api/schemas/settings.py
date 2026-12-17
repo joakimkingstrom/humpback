@@ -181,7 +181,7 @@ class PlayerSettings(BaseModel):
     hide_artist_picture: bool = Field(
         default=False,
         description="Play mode: leave the artist's round picture off their page when its "
-        "header has a picture and the artist's logo.",
+        "header has a picture (with their logo or their name on it).",
     )
     fades: bool = Field(
         default=True,

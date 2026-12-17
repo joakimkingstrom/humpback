@@ -129,7 +129,7 @@ describe('Profile', () => {
     expect(header).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'The logo’s size' })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_logo: 'large' } }))
-    expect(screen.getByRole('switch', { name: 'Only the header, when it has a logo' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Only the header, when it has a picture' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText(/A preview button on every track/))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
     // And artists sorted without "The".
