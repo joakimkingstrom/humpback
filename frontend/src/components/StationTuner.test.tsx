@@ -90,3 +90,31 @@ it('is no taller than the room above its button, and scrolls past that', async (
   expect(box.className).toContain('overflow-y-auto')
   vi.restoreAllMocks()
 })
+
+it('moves to stay above its button as it grows', async () => {
+  // The first time it opens, the dials come in after it's shown: it grows, and goes up.
+  let tall = 200
+  let grown: () => void = () => {}
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(changed: () => void) {
+        grown = changed
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const rect = (top: number, height: number, left: number, width: number) =>
+    ({ top, bottom: top + height, left, right: left + width, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute('role') === 'dialog' ? rect(0, tall, 0, 360) : rect(700, 36, 400, 36)
+  })
+  await open()
+  const box = screen.getByRole('dialog', { name: 'The station’s dials' })
+  expect(box.style.top).toBe('490px')
+  tall = 500
+  grown()
+  expect(box.style.top).toBe('190px')
+  vi.restoreAllMocks()
+})
