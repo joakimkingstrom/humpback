@@ -16,6 +16,10 @@ A folder is settled (its date kept) only when a small scan has read it and found
 new: after a change it's read once more at the next look, in case files were still arriving
 when it was read (a file that grows changes its own date, not its folder's).
 
+A small scan that fails isn't asked for again while the same folders have the same dates:
+the admins are told instead (humpback.notifications.stuck), and the folders are read again
+once something in them changes, or by the next full scan.
+
 What a look can't see is a file changed where it is (new tags written into it by another
 program): that doesn't touch the folder. The full scan, on its schedule, finds those.
 """
@@ -23,6 +27,8 @@ program): that doesn't touch the folder. The full scan, on its schedule, finds t
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -93,6 +99,25 @@ async def settle(db: AsyncSession, folder_id: int, params: dict[str, Any]) -> No
     await db.commit()
 
 
+def fingerprint(found: dict[str, Any]) -> str:
+    """What a look found changed, in short: a small scan that failed on it isn't asked for
+    again until the look finds something else."""
+    data = json.dumps(found, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()
+
+
+async def gave_up_on(db: AsyncSession, folder_id: int) -> str | None:
+    """The fingerprint of what the folder's last scan from a look failed on (None: it didn't
+    fail, or none has run)."""
+    params = await db.scalar(
+        select(FileScan.params)
+        .where(FileScan.folder_id == folder_id, FileScan.params["by"].astext == "look")
+        .order_by(FileScan.id.desc())
+        .limit(1)
+    )
+    return (params or {}).get("gave_up")
+
+
 def changed(before: dict[str, float], now: dict[str, float]) -> dict[str, Any]:
     """What a small scan should read: the folders whose date isn't the one kept (new ones
     among them), and those that are gone (only the topmost of each)."""
@@ -127,9 +152,15 @@ async def look(db: AsyncSession, server: Library) -> list[FileScan]:
         found = changed(before, await asyncio.to_thread(walk_dirs, root))
         if not found["flat"] and not found["deep"]:
             continue
+        looked = fingerprint(found)
+        if await gave_up_on(db, folder.id) == looked:
+            continue  # (failed on just this: not again until something else changes)
         if len(found["flat"]) + len(found["deep"]) > MOST:
             scan = FileScan(
-                library_id=server.id, folder_id=folder.id, status="queued", params={"by": "look"}
+                library_id=server.id,
+                folder_id=folder.id,
+                status="queued",
+                params={"by": "look", "looked": looked},
             )
         else:
             scan = FileScan(
@@ -137,7 +168,7 @@ async def look(db: AsyncSession, server: Library) -> list[FileScan]:
                 folder_id=folder.id,
                 kind=KIND,
                 status="queued",
-                params=found | {"by": "look"},
+                params=found | {"by": "look", "looked": looked},
             )
         db.add(scan)
         out.append(scan)
