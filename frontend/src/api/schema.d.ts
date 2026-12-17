@@ -666,6 +666,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/stats/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lyrics Stats
+         * @description How many of the library's tracks have which kind of lyrics in their files, and how
+         *     many more were found on LRCLIB and not written to them yet.
+         */
+        get: operations["lyrics_stats_api_libraries__library_id__library_stats_lyrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/stats/seen-live": {
         parameters: {
             query?: never;
@@ -16264,6 +16285,39 @@ export interface components {
              */
             preview: string | null;
         };
+        /**
+         * LyricsStatsOut
+         * @description How many of the library's tracks have which kind of lyrics in their files: the best any
+         *     of a track's files has, as the lyrics icons show.
+         */
+        LyricsStatsOut: {
+            /**
+             * Word
+             * @description Synced word by word.
+             */
+            word: number;
+            /**
+             * Synced
+             * @description Synced line by line.
+             */
+            synced: number;
+            /** Plain */
+            plain: number;
+            /** Instrumental */
+            instrumental: number;
+            /** None */
+            none: number;
+            /**
+             * Unknown
+             * @description Not known: their files not read for lyrics yet, or none here (a friend's).
+             */
+            unknown: number;
+            /**
+             * Found
+             * @description Of those with none in their files: found on LRCLIB, not written to them yet.
+             */
+            found: number;
+        };
         /** LyricsStopIn */
         LyricsStopIn: {
             /**
@@ -25546,6 +25600,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileTypeCount"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lyrics_stats_api_libraries__library_id__library_stats_lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsStatsOut"];
                 };
             };
             /** @description Validation Error */

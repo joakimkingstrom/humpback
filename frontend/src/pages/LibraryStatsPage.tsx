@@ -13,6 +13,7 @@ import {
   useReleased,
   useCoverStats,
   useFileTypes,
+  useLyricsStats,
   useSeenLive,
   useWords,
   type WordKind,
@@ -27,7 +28,7 @@ import { WordCloud } from '../components/WordCloud'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { buttonClass, pillClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
-import { formatBytes, formatCount, formatShare } from '../format'
+import { formatBytes, formatCount, formatCountInText, formatShare } from '../format'
 
 type Measure = 'tracks' | 'albums' | 'artists'
 
@@ -84,10 +85,11 @@ function Stats({ libraryId }: { libraryId: number }) {
       <Countries libraryId={libraryId} />
       <SeenLive libraryId={libraryId} />
       <CoverStats libraryId={libraryId} />
-      {/* Side by side on a wide screen: the file types at the left, the decades taking two thirds (all of it when there are no file types). */}
+      <Decades libraryId={libraryId} decades={s.decades} undated={s.undated_albums} className="min-w-0" />
+      {/* Side by side on a wide screen (either one alone takes the whole row). */}
       <div className="flex flex-col gap-6 lg:flex-row">
         <FileTypes libraryId={libraryId} className="min-w-0 lg:flex-1" />
-        <Decades libraryId={libraryId} decades={s.decades} undated={s.undated_albums} className="min-w-0 lg:flex-[2]" />
+        <LyricsStats libraryId={libraryId} className="min-w-0 lg:flex-1" />
       </div>
       <Words libraryId={libraryId} />
       <Colours libraryId={libraryId} />
@@ -213,6 +215,41 @@ function FileTypes({ libraryId, className }: { libraryId: number; className?: st
       />
       {sized && partly && (
         <p className="mt-3 text-xs text-muted">Not every file’s size is known yet: the next full library sync fills them in.</p>
+      )}
+    </Card>
+  )
+}
+
+/** The library's tracks by the lyrics their files have, each kind its own part, and how many
+ * have any lyrics in the middle. Nothing until some track's files have been read for lyrics. */
+function LyricsStats({ libraryId, className }: { libraryId: number; className?: string }) {
+  const stats = useLyricsStats(libraryId)
+  if (!stats.data) return null
+  const l = stats.data
+  if (l.word + l.synced + l.plain + l.instrumental + l.none === 0) return null
+  const slices: DonutSlice[] = [
+    { key: 'word', label: 'Synced word by word', value: l.word, color: 'var(--color-series-3)' },
+    { key: 'synced', label: 'Synced line by line', value: l.synced, color: 'var(--color-series-1)' },
+    { key: 'plain', label: 'Plain', value: l.plain, color: 'var(--color-series-4)' },
+    { key: 'instrumental', label: 'Instrumental', value: l.instrumental, color: 'var(--color-series-2)' },
+    { key: 'none', label: 'No lyrics', value: l.none, color: 'var(--color-series-other)' },
+    { key: 'unknown', label: 'Not known', value: l.unknown, color: 'var(--color-border)', note: 'Not read for lyrics yet' },
+  ]
+  const lyrics = l.word + l.synced + l.plain
+  return (
+    <Card title="Lyrics" className={className}>
+      <Donut
+        slices={slices}
+        caption="Tracks by lyrics"
+        unit={songs}
+        center={{ value: formatCount(lyrics), label: 'with lyrics' }}
+        compact
+      />
+      {l.found > 0 && (
+        <p className="mt-3 text-xs text-muted">
+          LRCLIB found lyrics for {formatCountInText(l.found)} more {l.found === 1 ? 'track' : 'tracks'}. They show as the tracks play, and
+          aren’t in the files yet.
+        </p>
       )}
     </Card>
   )

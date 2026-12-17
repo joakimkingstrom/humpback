@@ -6,6 +6,13 @@ export function formatCount(n: number): string {
 }
 
 /** 4,266,293 → "4.3M" (for popularity / listener counts). */
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+
+/** A count in a sentence: one to twelve in words, numerals from 13. */
+export function formatCountInText(n: number): string {
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? WORDS[n] : formatCount(n)
+}
+
 export function formatCompact(n: number | null | undefined): string {
   return n === null || n === undefined ? '–' : compactFormat.format(n)
 }

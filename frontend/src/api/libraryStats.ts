@@ -100,6 +100,15 @@ export function useFileTypes(libraryId: number) {
   })
 }
 
+/** The library's tracks by the lyrics in their files, and how many more LRCLIB found. */
+export function useLyricsStats(libraryId: number) {
+  return useQuery({
+    queryKey: [...keys.all(libraryId), 'lyrics'],
+    staleTime: 5 * 60_000,
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/library/stats/lyrics', { params: { path: { library_id: libraryId } } })),
+  })
+}
+
 /** The library's songs seen live (from the gigs' setlists), and the artists with the highest share. */
 export function useSeenLive(libraryId: number) {
   return useQuery({
