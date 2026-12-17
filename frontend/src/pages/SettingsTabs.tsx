@@ -606,12 +606,12 @@ export function PlayLayout() {
                 />,
               )}
               {row(
-                'Only the header, when it has a logo',
-                'Hides the round artist picture on their page when the header has both a picture and a logo.',
+                'Only the header, when it has a picture',
+                'Hides the round artist picture on their page when the header has a picture. Their logo is on it, or their name when there’s no logo.',
                 <Switch
                   on={settings.hide_artist_picture ?? false}
                   onChange={(hide_artist_picture) => put({ hide_artist_picture })}
-                  label="Only the header, when it has a logo"
+                  label="Only the header, when it has a picture"
                 />,
               )}
             </div>
