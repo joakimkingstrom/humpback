@@ -32,7 +32,18 @@ import { Button } from './ui'
  * what's ahead). The bar's button shows it as a popover; pinned, it sits beside the page (as
  * in the Play mockup), as wide as it's dragged.
  */
-export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pinned: boolean; onSaved?: () => void }) {
+export function QueueList({
+  player,
+  pinned,
+  onSaved,
+  heading = true,
+}: {
+  player: PlayerState
+  pinned: boolean
+  onSaved?: () => void
+  /** Its heading, with the pin (not in now playing's panel, whose tab names it). */
+  heading?: boolean
+}) {
   // (Saved sessions are in Play's sidebar.)
   const { sidebar } = usePlayerSettings()
   // A station's rules: only the next song (once this one's halfway through), or nothing ahead.
@@ -59,21 +70,23 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
   }, [now?.item_id])
   return (
     <>
-      <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
-          {player.label ? `Queue · ${player.label}` : 'Queue'}
-        </span>
-        <Tooltip content={pinned ? 'Unpin' : 'Pin to the side'}>
-          <button
-            type="button"
-            aria-label={pinned ? 'Unpin the queue' : 'Pin the queue to the side'}
-            onClick={() => pinQueue(!pinned)}
-            className={`flex size-7 items-center justify-center rounded-full hover:bg-surface-2 ${pinned ? 'text-accent' : 'text-muted hover:text-text'}`}
-          >
-            <PinIcon off={pinned} />
-          </button>
-        </Tooltip>
-      </div>
+      {heading && (
+        <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
+            {player.label ? `Queue · ${player.label}` : 'Queue'}
+          </span>
+          <Tooltip content={pinned ? 'Unpin' : 'Pin to the side'}>
+            <button
+              type="button"
+              aria-label={pinned ? 'Unpin the queue' : 'Pin the queue to the side'}
+              onClick={() => pinQueue(!pinned)}
+              className={`flex size-7 items-center justify-center rounded-full hover:bg-surface-2 ${pinned ? 'text-accent' : 'text-muted hover:text-text'}`}
+            >
+              <PinIcon off={pinned} />
+            </button>
+          </Tooltip>
+        </div>
+      )}
       {now && (
         // (A container: wide enough, each track's stars show.)
         <ol className="@container">

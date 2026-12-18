@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
 /** Whether the now-playing view is open (and where its cover came from, to grow from there). */
-type View = { open: boolean; from: DOMRect | null; panel: 'about' | 'lyrics' | null }
+/** What the panel from the right edge shows. */
+export type NowPlayingPanel = 'about' | 'lyrics' | 'queue'
+
+type View = { open: boolean; from: DOMRect | null; panel: NowPlayingPanel | null }
 
 let view: View = { open: false, from: null, panel: null }
 const listeners = new Set<() => void>()
