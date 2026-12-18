@@ -404,7 +404,7 @@ export function Fades() {
               </Button>
               {advanced && (
                 <Unfold className="space-y-4">
-                  <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                  <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
                     <span className="font-medium">At most</span>
                     <FadeLength
                       value={settings.fade_seconds}
@@ -429,7 +429,7 @@ export function Fades() {
                       ],
                     ] as const
                   ).map(([key, name, about]) => (
-                    <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <div key={key} className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
                       <span className="font-medium">
                         <Help text={about}>{name}</Help>
                       </span>
@@ -483,7 +483,9 @@ export function Fades() {
                   />
                 </div>
               ))}
-              <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}
+              >
                 <span className="font-medium">
                   <Help text="The current track fades out over this time, and the next one fades in.">Fade length</Help>
                 </span>
@@ -728,8 +730,10 @@ function FadeLength({
     if (moving !== null && moving !== value) onSave(moving)
     setMoving(null)
   }
+  // (On the row's right, as its switches and menus are; the value a set width, so the sliders
+  // of a card line up.)
   return (
-    <>
+    <span className="flex items-center gap-3">
       <input
         type="range"
         min={min}
@@ -745,8 +749,8 @@ function FadeLength({
         className="w-40"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
-      <span className="tabular-nums text-muted">{unit(shown)}</span>
-    </>
+      <span className="w-20 text-right tabular-nums text-muted">{unit(shown)}</span>
+    </span>
   )
 }
 
