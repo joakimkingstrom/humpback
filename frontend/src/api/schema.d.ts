@@ -1366,6 +1366,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/albums/{item_key}/liner-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liner Notes
+         * @description What the album's files say: each track's credits and file, the release's label,
+         *     barcode and dates, and the album's sound across its analysed tracks.
+         */
+        get: operations["liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Album Credits
+         * @description The credits MusicBrainz has for the album's release (the one its files' tags name):
+         *     the release's own, and each track's (who wrote, produced, mixed and played it, and where
+         *     it was recorded). Nothing when the files don't name a release.
+         */
+        get: operations["album_credits_api_libraries__library_id__library_albums__item_key__credits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/search": {
         parameters: {
             query?: never;
@@ -4151,6 +4194,29 @@ export interface paths {
          *     tags that would change. Nothing is written.
          */
         post: operations["musicbrainz_preview_api_libraries__library_id__files_albums__album_key__musicbrainz_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/files/albums/{album_key}/musicbrainz/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Musicbrainz Compare
+         * @description Every tag MusicBrainz has for the album's files, compared with what they say: the
+         *     release given, else the likeliest. With the composers, lyricists, label, barcode and
+         *     ISRCs that MusicBrainz's credits give. Nothing is written: the info panel writes what's
+         *     picked as an edit (/edits).
+         */
+        post: operations["musicbrainz_compare_api_libraries__library_id__files_albums__album_key__musicbrainz_compare_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13459,6 +13525,16 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** CreditOut */
+        CreditOut: {
+            /**
+             * Role
+             * @description What they did: "Written by", "Produced by", "Guitar, banjo"...
+             */
+            role: string;
+            /** Names */
+            names: string[];
+        };
         /** DataThistleOut */
         DataThistleOut: {
             /** Configured */
@@ -16098,6 +16174,118 @@ export interface components {
             /** Kinds */
             kinds?: ("album" | "ep" | "single" | "live" | "compilation" | "soundtrack" | "other")[];
         };
+        /** LinerFileOut */
+        LinerFileOut: {
+            /**
+             * Format
+             * @description "flac", "mp3"...
+             */
+            format: string | null;
+            /** Codec */
+            codec: string | null;
+            /**
+             * Sample Rate
+             * @description Hz.
+             */
+            sample_rate: number | null;
+            /** Bits */
+            bits: number | null;
+            /**
+             * Bitrate
+             * @description kbit/s.
+             */
+            bitrate: number | null;
+            /** Channels */
+            channels: number | null;
+            /**
+             * Size
+             * @description Bytes.
+             */
+            size: number;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Path
+             * @description Inside its music folder (the server's owner only).
+             */
+            path: string | null;
+        };
+        /** LinerNotesOut */
+        LinerNotesOut: {
+            release: components["schemas"]["LinerReleaseOut"];
+            /** Tracks */
+            tracks: components["schemas"]["LinerTrackOut"][];
+            sound: components["schemas"]["LinerSoundOut"] | null;
+        };
+        /**
+         * LinerReleaseOut
+         * @description As the files' tags say (the first file that says each).
+         */
+        LinerReleaseOut: {
+            /** Label */
+            label: string | null;
+            /** Catalog Number */
+            catalog_number: string | null;
+            /** Barcode */
+            barcode: string | null;
+            /** Date */
+            date: string | null;
+            /** Original Date */
+            original_date: string | null;
+            /** Country */
+            country: string | null;
+            /** Media */
+            media: string | null;
+            /**
+             * Release Id
+             * @description Its MusicBrainz release, from the tags.
+             */
+            release_id: string | null;
+        };
+        /**
+         * LinerSoundOut
+         * @description Across the album's analysed tracks (what the analysis is sure of).
+         */
+        LinerSoundOut: {
+            /**
+             * Tracks
+             * @description Tracks analysed.
+             */
+            tracks: number;
+            /**
+             * Keys
+             * @description The commonest keys, at most two ("A minor").
+             */
+            keys: string[];
+            /** Tempo Low */
+            tempo_low: number | null;
+            /** Tempo High */
+            tempo_high: number | null;
+            /**
+             * Styles
+             * @description What it sounds like most, at most three.
+             */
+            styles: string[];
+        };
+        /** LinerTrackOut */
+        LinerTrackOut: {
+            /** Item Key */
+            item_key: number;
+            /**
+             * Credits
+             * @description From the file's tags.
+             */
+            credits: components["schemas"]["CreditOut"][];
+            /**
+             * Writers
+             * @description Its composers, as the file's tags say.
+             */
+            writers: string[];
+            /** Isrc */
+            isrc: string | null;
+            /** @description None: no file of it was read. */
+            file: components["schemas"]["LinerFileOut"] | null;
+        };
         /** ListenBrainzImportIn */
         ListenBrainzImportIn: {
             /** Username */
@@ -17094,6 +17282,75 @@ export interface components {
              */
             note: string | null;
         };
+        /** MbCompareFileOut */
+        MbCompareFileOut: {
+            /** File Id */
+            file_id: number;
+            /** Item Key */
+            item_key: number | null;
+            /**
+             * Track Id
+             * @description The release track it's matched to (None: none).
+             */
+            track_id: string | null;
+            /**
+             * Values
+             * @description What MusicBrainz says, as it would be written, where the file differs.
+             */
+            values: {
+                [key: string]: string | string[] | null;
+            };
+            /**
+             * Same
+             * @description The fields where the file says what MusicBrainz does.
+             */
+            same: string[];
+        };
+        /** MbCompareIn */
+        MbCompareIn: {
+            /**
+             * Release Id
+             * @description The release to compare with (left out: the likeliest).
+             */
+            release_id?: string | null;
+        };
+        /**
+         * MbCompareOut
+         * @description Every tag MusicBrainz has for an album's files, compared (the info panel's Tags tab).
+         */
+        MbCompareOut: {
+            /** @description None: MusicBrainz has none that fits. */
+            release: components["schemas"]["MbReleaseSummary"] | null;
+            /**
+             * Source
+             * @description How it was found (None: it was picked).
+             */
+            source: ("tags" | "sound" | "search") | null;
+            /**
+             * Note
+             * @description Why it isn't a clear match.
+             */
+            note: string | null;
+            /** Files */
+            files: components["schemas"]["MbCompareFileOut"][];
+        };
+        /** MbCreditsOut */
+        MbCreditsOut: {
+            /**
+             * Release Id
+             * @description None: the files don't say which release.
+             */
+            release_id: string | null;
+            /**
+             * Credits
+             * @description The release's own.
+             */
+            credits: components["schemas"]["CreditOut"][];
+            /** Recorded At */
+            recorded_at: string[];
+            /** Tracks */
+            tracks: components["schemas"]["MbTrackCreditsOut"][];
+        };
         /** MbFieldChange */
         MbFieldChange: {
             /** Field */
@@ -17180,6 +17437,22 @@ export interface components {
             disambiguation: string | null;
             /** Barcode */
             barcode: string | null;
+        };
+        /** MbTrackCreditsOut */
+        MbTrackCreditsOut: {
+            /** Item Key */
+            item_key: number;
+            /**
+             * Credits
+             * @description Its own, and the release's for the roles it has none of.
+             */
+            credits: components["schemas"]["CreditOut"][];
+            /** Played By */
+            played_by: components["schemas"]["CreditOut"][];
+            /** Recorded At */
+            recorded_at: string[];
+            /** Isrcs */
+            isrcs: string[];
         };
         /** MbTrackOut */
         MbTrackOut: {
@@ -27794,6 +28067,70 @@ export interface operations {
             };
         };
     };
+    liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinerNotesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    album_credits_api_libraries__library_id__library_albums__item_key__credits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MbCreditsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_library_api_libraries__library_id__library_search_get: {
         parameters: {
             query: {
@@ -32941,6 +33278,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MbPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    musicbrainz_compare_api_libraries__library_id__files_albums__album_key__musicbrainz_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                album_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MbCompareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MbCompareOut"];
                 };
             };
             /** @description Validation Error */

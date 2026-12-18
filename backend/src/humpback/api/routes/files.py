@@ -22,6 +22,9 @@ from humpback.api.schemas import (
     FileScanOut,
     FilesSummaryOut,
     MbApplyIn,
+    MbCompareFileOut,
+    MbCompareIn,
+    MbCompareOut,
     MbFieldChange,
     MbFileOut,
     MbPreviewOut,
@@ -859,6 +862,44 @@ async def musicbrainz_preview(
             for f in files
         ],
         changes=len(planned),
+    )
+
+
+@router.post("/albums/{album_key}/musicbrainz/compare", response_model=MbCompareOut)
+async def musicbrainz_compare(
+    library_id: int, album_key: int, body: MbCompareIn, db: DbDep, user: UserDep, http: HttpDep
+) -> MbCompareOut:
+    """Every tag MusicBrainz has for the album's files, compared with what they say: the
+    release given, else the likeliest. With the composers, lyricists, label, barcode and
+    ISRCs that MusicBrainz's credits give. Nothing is written: the info panel writes what's
+    picked as an edit (/edits)."""
+    conn = await owner_connection(db, user, library_id)
+    try:
+        found = await release_match.compare(db, http, conn.library_id, album_key, body.release_id)
+    except release_match.NoFiles as exc:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "No scanned files for this album (scan the folder first)."
+        ) from exc
+    except musicbrainz.MusicBrainzError as exc:
+        raise _mb_error(exc) from exc
+    return MbCompareOut(
+        release=(
+            MbReleaseSummary.model_validate(found.release, from_attributes=True)
+            if found.release
+            else None
+        ),
+        source="tags" if found.source == "lidarr" else found.source,
+        note=found.note,
+        files=[
+            MbCompareFileOut(
+                file_id=f.file_id,
+                item_key=f.item_key,
+                track_id=f.track_id,
+                values=f.values,
+                same=f.same,
+            )
+            for f in found.files
+        ],
     )
 
 

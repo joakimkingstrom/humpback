@@ -149,3 +149,20 @@ export function sameValue(a: TagValue, b: TagValue): boolean {
 }
 
 export type PlannedChange = TagEdit & { path: string; songTitle: string; old: TagValue }
+
+/** A MusicBrainz release in a line: its date, country, media, tracks, label, kind. */
+export function releaseFacts(r: {
+  date: string | null
+  country: string | null
+  formats: string
+  track_count: number
+  label: string | null
+  catalog_number: string | null
+  type: string | null
+  status: string | null
+}): string {
+  const label = [r.label, r.catalog_number].filter(Boolean).join(' ')
+  return [r.date, r.country, r.formats, `${r.track_count} tracks`, label, r.type, r.status !== 'Official' ? r.status : null]
+    .filter(Boolean)
+    .join(' · ')
+}

@@ -9,6 +9,7 @@ import { SoundLevelPanel } from './SoundLevelPanel'
 let on: boolean
 let dev: boolean
 let outlook: unknown
+let djLines: { at: number; text: string }[]
 let decks: DeckLevel[]
 let outs: OutputLevel[] | null
 const mutate = vi.fn()
@@ -33,18 +34,18 @@ beforeEach(() => {
   on = true
   dev = true
   outlook = null
+  djLines = []
   decks = []
   outs = null
   localStorage.clear()
   mutate.mockReset()
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify({ levels: [-10, -10, -10, -10], start_ramp: [], end_ramp: [] }), {
-          headers: { 'content-type': 'application/json' },
-        }),
-    ),
+    vi.fn(async (input: Request) => {
+      const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
+      if (new URL(input.url).pathname === '/api/dev/dj-log') return json(djLines)
+      return json({ levels: [-10, -10, -10, -10], start_ramp: [], end_ramp: [] })
+    }),
   )
 })
 afterEach(() => {
@@ -154,6 +155,15 @@ it('shows the player’s log, newest first, folded until it’s opened', async (
   expect(lines[1]).toHaveTextContent('Paused')
   log('Next clicked: skips at once')
   await waitFor(() => expect(section.querySelectorAll('li')[0]).toHaveTextContent('Next clicked'))
+})
+
+it('puts the DJs’ picks, and why, in the log beside the player’s', async () => {
+  log('Paused')
+  djLines = [{ at: Date.now() + 1000, text: 'The Roadie, after Radiohead · Airbag: Portishead · Glory Box (a sonic path of 6)' }]
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+  const section = screen.getByRole('region', { name: 'Player log' })
+  await waitFor(() => expect(section.querySelectorAll('li')[0]).toHaveTextContent('The Roadie, after Radiohead · Airbag'))
 })
 
 it('shows what goes out, live, each channel with its peak', async () => {

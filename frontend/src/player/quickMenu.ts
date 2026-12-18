@@ -331,6 +331,8 @@ export function menuItems(
     merge?: () => void
     /** Server owners, outside Play: every tag of an artist's, an album's or a track's files. */
     editTags?: () => void
+    /** An album's or a track's info panel: its liner notes, its sound, its tags. */
+    info?: () => void
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
     togglePin?: () => void
@@ -415,6 +417,7 @@ export function menuItems(
       )
     }
     add('radio', 'Album radio', ICONS.radio, () => startItemRadio(t.libraryId, 'album', t.key, t.title))
+    if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     addTo()
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
@@ -455,6 +458,7 @@ export function menuItems(
   add('radio', 'Track radio', ICONS.radio, () => startItemRadio(t.libraryId, 'song', t.key, t.title))
   if (ctx.preview)
     add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
+  if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
   if (ctx.loudness) add('loudness', 'Loudness…', ICONS.loudness, ctx.loudness)
@@ -494,6 +498,7 @@ const ICONS = {
   merge: 'M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 0 6-6V3M12 15v6M9 18l3 3 3-3',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   tag: TAG_ICON,
+  info: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 7.5v.01',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',

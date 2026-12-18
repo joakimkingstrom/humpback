@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useDevMode, usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { useLevels, type QueueItem } from '../api/player'
 import { deckLevels, fadeOutlook, outputLevels, setMetering, usePlayer, type DeckLevel, type FadeOutlook } from '../player/engine'
@@ -368,12 +369,31 @@ function NextFade({ outlook: o }: { outlook: FadeOutlook }) {
   )
 }
 
-/** What the player did and why, newest first; copied whole for a bug report. */
+/** Why the DJs picked what they picked (the server's DJ log, dev mode only), asked again every
+ * few seconds while the log is open. */
+function useDjLog(open: boolean): LogLine[] {
+  const { data } = useQuery({
+    queryKey: ['dev-dj-log'],
+    queryFn: async () => {
+      const r = await fetch(new Request(new URL('/api/dev/dj-log', window.location.origin), { credentials: 'same-origin' }))
+      return r.ok ? ((await r.json()) as LogLine[]) : []
+    },
+    enabled: open,
+    refetchInterval: open ? 3000 : false,
+    retry: false,
+  })
+  return data ?? []
+}
+
+/** What the player did and why, and the DJs' picks and why, newest first; copied whole for a
+ * bug report. */
 function PlayerLog() {
   const [open, setOpen] = useState(false)
-  const [lines, setLines] = useState<readonly LogLine[]>(() => [...playerLog()])
+  const [mine, setMine] = useState<readonly LogLine[]>(() => [...playerLog()])
   const [copied, setCopied] = useState(false)
-  useEffect(() => watchLog(() => setLines([...playerLog()])), [])
+  useEffect(() => watchLog(() => setMine([...playerLog()])), [])
+  const djs = useDjLog(open)
+  const lines = useMemo(() => [...mine, ...djs].sort((a, b) => a.at - b.at), [mine, djs])
   return (
     <section aria-label="Player log" className="mt-4 border-t border-border pt-2 text-xs">
       <div className="flex items-center justify-between gap-2">

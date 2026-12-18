@@ -12,6 +12,7 @@ from humpback.api.schemas.jobs import *  # noqa: F403
 from humpback.api.schemas.library import *  # noqa: F403
 from humpback.api.schemas.library_stats import *  # noqa: F403
 from humpback.api.schemas.lidarr import *  # noqa: F403
+from humpback.api.schemas.liner import *  # noqa: F403
 from humpback.api.schemas.listening import *  # noqa: F403
 from humpback.api.schemas.live import *  # noqa: F403
 from humpback.api.schemas.metadata import *  # noqa: F403

@@ -378,6 +378,35 @@ class MbPreviewOut(BaseModel):
     changes: int
 
 
+class MbCompareIn(BaseModel):
+    release_id: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f-]{36}$",
+        description="The release to compare with (left out: the likeliest).",
+    )
+
+
+class MbCompareFileOut(BaseModel):
+    file_id: int
+    item_key: int | None
+    track_id: str | None = Field(description="The release track it's matched to (None: none).")
+    values: dict[str, TagValue] = Field(
+        description="What MusicBrainz says, as it would be written, where the file differs."
+    )
+    same: list[str] = Field(description="The fields where the file says what MusicBrainz does.")
+
+
+class MbCompareOut(BaseModel):
+    """Every tag MusicBrainz has for an album's files, compared (the info panel's Tags tab)."""
+
+    release: MbReleaseSummary | None = Field(description="None: MusicBrainz has none that fits.")
+    source: Literal["tags", "sound", "search"] | None = Field(
+        description="How it was found (None: it was picked)."
+    )
+    note: str | None = Field(description="Why it isn't a clear match.")
+    files: list[MbCompareFileOut]
+
+
 UnknownKind = Literal["missing", "unmatched", "no_mbid"]
 
 
