@@ -265,7 +265,7 @@ dd { margin: 0; }
     <li><b>Info…</b> in a track’s or an album’s right-click menu opens it. The panel stays the same size, whichever tab is open.</li>
     <li>On an album’s Info tab, every track is listed: click one to see it. A track’s album name, or the sleeve, opens the album. The arrow at the top goes back.</li>
     <li><b>Tags</b> edits the track, or every track of the album at once. A tag that differs between tracks says so in its field.</li>
-    <li><b>Check MusicBrainz</b> finds the release and compares. A green tick means MusicBrainz agrees (hover it). Where it differs, its value is shown below the field, with <b>Use</b>.</li>
+    <li><b>Check MusicBrainz</b> finds the release and compares. A green tick means the tag is the same as MusicBrainz’s (hover it). Where it differs, its value is shown below the field, with <b>Use</b>.</li>
     <li>Empty tags: switch <b>Suggestions for empty tags</b> to compare. <b>In the field</b> fills MusicBrainz’s value in, lit up as if you’d clicked Use, with × to say no. <b>Below it</b> shows it like the others.</li>
     <li>Any change, typed or from MusicBrainz, lights its field up, and × puts the file’s value back. Nothing’s written until <b>Save</b>. <b>Cancel</b> undoes the changes; <b>Accept all</b> takes every suggestion. The (i) says that saved changes can be undone in Edit → Tags → Changes.</li>
     <li>Tags is for server owners. Others see the tab greyed out, with a tooltip.</li>
@@ -471,7 +471,7 @@ function field(spec, narrow) {
   const c = cell(spec)
   const value = c.ed ?? (c.accepted ? (c.mv === DIFF ? '' : c.mv) : c.fv === DIFF ? '' : c.fv)
   const placeholder = c.ed === undefined && c.accepted && c.mv === DIFF ? '(one for each track, from MusicBrainz)' : c.fv === DIFF ? (narrow ? '(differs)' : '(differs between tracks)') : ''
-  const agreeTip = isAlbum() ? 'MusicBrainz agrees, on every track' : 'MusicBrainz agrees'
+  const agreeTip = isAlbum() ? 'Same as MusicBrainz, on every track' : 'Same as MusicBrainz'
   const tick = c.checked && c.agrees && c.ed === undefined ? `<span class="tick" data-tip="${agreeTip}" tabindex="0">${TICK}</span>` : '<span class="tick"></span>'
   const hint = c.checked && !c.agrees && !c.accepted && c.ed === undefined
     ? `<div class="suggest">MusicBrainz: <q>${c.mv === DIFF ? 'one for each track' : c.mv}</q> <button data-use="${c.k}">Use</button></div>` : ''
