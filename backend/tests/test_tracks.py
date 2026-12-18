@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from humpback import take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import LibraryConnection, MediaFile, User
+from humpback.db.models import LibraryConnection, MediaFile, TrackAnalysis, User
 from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
@@ -66,6 +66,9 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "lyrics": None,
         "versions": 1,
         "cover_of": None,
+        "key": None,
+        "tempo": None,
+        "sounds_like": [],
     }
     assert android["last_played"] is not None
     # (An album with no genres: its artist's.)
@@ -436,3 +439,150 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
 
     for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
         assert (await owner.get(url, params={"then": wrong})).status_code == 422
+
+
+async def test_what_tracks_sound_like_as_columns_and_filters(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/library/tracks"
+    folk, pop_folk = "Folk, World, & Country---Folk", "Pop---Folk"
+    analysed: dict[int, tuple[dict[str, Any], list[Any]]] = {
+        # (key, its strength, tempo, its strength; styles likeliest first)
+        300: (
+            _measures("C", "major", 0.8, 75.4, 0.5),
+            [[folk, 0.3], ["Rock---Pop Rock", 0.2], ["Rock---Folk Rock", 0.1]],
+        ),
+        301: (_measures("A", "minor", 0.9, 120, 0.5), [["Rock---Pop Rock", 0.4]]),
+        303: (_measures("C", "major", 0.3, 90, 0.1), [["Rock---Indie Rock", 0.1]]),  # (unsure)
+        304: (
+            _measures("C", "major", 0.6, 100, 0.3),
+            [["Electronic---Trip Hop", 0.5], [pop_folk, 0.2]],
+        ),
+    }  # fmt: skip
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        conn = await db.scalar(
+            select(LibraryConnection).where(LibraryConnection.user_id == user_id)
+        )
+        assert conn is not None
+        for key, (measures, styles) in analysed.items():
+            db.add(
+                TrackAnalysis(
+                    library_id=conn.library_id,
+                    item_key=key,
+                    audio_id=str(key),
+                    measures=measures,
+                    styles=styles,
+                )
+            )
+        await db.commit()
+
+    async def titles(*cf: str, **params: Any) -> list[str]:
+        response = await owner.get(url, params={"versions": "all", "cf": list(cf), **params})
+        assert response.status_code == 200, response.text
+        return [t["title"] for t in response.json()["items"]]
+
+    # Each row's key, tempo and styles, when the analysis is sure of them.
+    rows = {
+        t["title"]: t for t in (await owner.get(url, params={"versions": "all"})).json()["items"]
+    }
+    android = rows["Paranoid Android"]
+    assert (android["key"], android["tempo"], android["sounds_like"]) == (
+        "C major",
+        75,
+        ["Folk", "Pop Rock"],
+    )
+    lucky = rows["Lucky"]
+    assert (lucky["key"], lucky["tempo"], lucky["sounds_like"]) == (None, None, [])
+    assert rows["Secret Song"]["sounds_like"] == []
+
+    # Sorted by them.
+    assert (await titles(sort="tempo", desc=True))[:3] == [
+        "Karma Police",
+        "Glory Box",
+        "Paranoid Android",
+    ]
+    assert (await titles(sort="key"))[:3] == ["Karma Police", "Glory Box", "Paranoid Android"]
+    assert (await titles(sort="sounds"))[:2] == ["Paranoid Android", "Karma Police"]
+
+    # Filtered by a column's values: only those, or all but those; empty: none known.
+    assert await titles("key:only:C major") == ["Glory Box", "Paranoid Android"]
+    assert await titles("key:only:C major", "key:only:A minor") == [
+        "Glory Box",
+        "Paranoid Android",
+        "Karma Police",
+    ]
+    assert await titles("key:only:") == ["Karma Police (Remastered)", "Lucky", "Secret Song"]
+    assert await titles("key:not:", "key:not:A minor") == ["Glory Box", "Paranoid Android"]
+    assert await titles(f"sounds:not:{folk}") == [
+        "Glory Box",
+        "Karma Police",
+        "Karma Police (Remastered)",
+        "Lucky",
+        "Secret Song",
+    ]
+    assert await titles("sounds:only:Rock---Pop Rock") == ["Paranoid Android", "Karma Police"]
+    assert await titles("sounds:only:Rock---Folk Rock") == []  # (not sure enough of it)
+    # The tempo by a range.
+    assert await titles("tempo:from:80") == ["Glory Box", "Karma Police"]
+    assert await titles("tempo:from:70", "tempo:to:100") == ["Glory Box", "Paranoid Android"]
+    # The other columns too, as the rows show them; with the page's own filters.
+    tags = {
+        t["name"]: t["id"]
+        for t in (
+            await owner.get(f"/api/libraries/{sid}/library/tags", params={"kind": "genre"})
+        ).json()
+    }
+    assert await titles(f"genre:only:{tags['Trip Hop']}") == ["Glory Box"]
+    without_rock = sorted(t for t, r in rows.items() if "Rock" not in r["genres"])
+    assert sorted(await titles(f"genre:not:{tags['Rock']}")) == without_rock
+    nineties = sorted(t for t, r in rows.items() if r["year"] == 1997)
+    assert sorted(await titles("year:only:1997")) == nineties
+    assert await titles("artist:only:Portishead") == ["Glory Box"]
+    assert await titles("format:not:flac") == []
+    assert await titles("key:only:C major", rating=5) == ["Paranoid Android"]
+    for bad in ("colour:only:x", "tempo:from:fast", "key:maybe:C major"):
+        assert (await owner.get(url, params={"cf": bad})).status_code == 422
+
+    # A column's values, for its filter: those every other filter lets through.
+    async def values(column: str, *cf: str, **params: Any) -> list[tuple[str, str]]:
+        response = await owner.get(
+            f"{url}/values", params={"column": column, "cf": list(cf), **params}
+        )
+        assert response.status_code == 200, response.text
+        return [(v["value"], v["label"]) for v in response.json()["values"]]
+
+    assert await values("key") == [
+        ("", "Not known"),
+        ("C major", "C major"),
+        ("A minor", "A minor"),
+    ]
+    # (Its own filter left out: the others still there to choose.)
+    assert await values("key", "key:only:C major") == await values("key")
+    assert await values("key", "sounds:only:Rock---Pop Rock") == [
+        ("C major", "C major"),
+        ("A minor", "A minor"),
+    ]
+    assert await values("sounds") == [
+        ("", "Not known"),
+        (folk, "Folk (Folk, World, & Country)"),
+        (pop_folk, "Folk (Pop)"),
+        ("Rock---Pop Rock", "Pop Rock"),
+        ("Electronic---Trip Hop", "Trip Hop"),
+    ]
+    assert await values("sounds", find="pop") == [("Rock---Pop Rock", "Pop Rock")]
+    assert ("flac", "FLAC") in await values("format")
+    assert (str(tags["Trip Hop"]), "Trip Hop") in await values("genre")
+    assert ("Portishead", "Portishead") in await values("artist")
+    assert (await owner.get(f"{url}/values", params={"column": "title"})).status_code == 422
+
+
+def _measures(
+    key: str, mode: str, key_strength: float, bpm: float, tempo_strength: float
+) -> dict[str, Any]:
+    return {
+        "key": key,
+        "mode": mode,
+        "key_strength": key_strength,
+        "tempo_bpm": bpm,
+        "tempo_strength": tempo_strength,
+    }

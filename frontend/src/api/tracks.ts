@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, unwrap } from './client'
 import type { components, operations } from './schema'
@@ -30,6 +30,71 @@ export type TrackFilters = {
   lyrics?: 'yes' | 'synced' | 'word' | 'no'
   /** Only covers, no covers, or the originals of the library's covers. */
   covers?: 'only' | 'none' | 'originals'
+  /** The columns' own filters, as a spreadsheet has them (see `ColumnFilter`). */
+  cf?: string[]
+}
+
+export type TrackValue = components['schemas']['TrackValue']
+type ValuesQuery = NonNullable<operations['track_values_api_libraries__library_id__library_tracks_values_get']['parameters']['query']>
+/** A column whose filter lists its values. */
+export type ValueColumn = ValuesQuery['column']
+/** A column's filter: by its values, or (the tempo) by a range. */
+export type FilterColumn = ValueColumn | 'tempo'
+
+/**
+ * A column's filter, as the address has it (`cf`): "column:only:value" (only rows with one of
+ * those values) or "column:not:value" (all but those); an empty value is a row without one.
+ * The tempo goes by a range: "tempo:from:90", "tempo:to:120".
+ */
+export type ValuesFilter = { mode: 'only' | 'not'; values: string[] }
+
+function parts(entry: string): [string, string, string] {
+  const [column = '', how = '', ...rest] = entry.split(':')
+  return [column, how, rest.join(':')]
+}
+
+/** A column's values filter, if it has one. */
+export function valuesFilter(cf: string[], column: FilterColumn): ValuesFilter | null {
+  const mine = cf.map(parts).filter(([c, how]) => c === column && (how === 'only' || how === 'not'))
+  if (!mine.length) return null
+  // (Only one way at a time: "only" wins, as it narrows the most.)
+  const mode = mine.some(([, how]) => how === 'only') ? 'only' : 'not'
+  return { mode, values: mine.filter(([, how]) => how === mode).map(([, , v]) => v) }
+}
+
+/** The tempo's range, if it has one. */
+export function rangeFilter(cf: string[]): { from?: number; to?: number } | null {
+  const out: { from?: number; to?: number } = {}
+  for (const [c, how, v] of cf.map(parts)) if (c === 'tempo' && (how === 'from' || how === 'to') && /^\d+$/.test(v)) out[how] = Number(v)
+  return out.from === undefined && out.to === undefined ? null : out
+}
+
+/** The filters without a column's own. */
+export function withoutColumn(cf: string[], column: FilterColumn): string[] {
+  return cf.filter((e) => parts(e)[0] !== column)
+}
+
+/** A values filter as the address has it (nothing for "all of them"). */
+export function valuesEntries(column: ValueColumn, filter: ValuesFilter): string[] {
+  if (filter.mode === 'not' && !filter.values.length) return []
+  return filter.values.map((v) => `${column}:${filter.mode}:${v}`)
+}
+
+/** A column's values, for its filter: those of the tracks every other filter lets through
+ * (searched with `find`). */
+export function useTrackValues(libraryId: number, column: ValueColumn | null, filters: TrackFilters, find: string) {
+  return useQuery({
+    queryKey: [...trackKeys.all(libraryId), 'values', column, filters, find],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/libraries/{library_id}/library/tracks/values', {
+          params: { path: { library_id: libraryId }, query: { ...filters, column: column!, find: find || undefined } },
+        }),
+      ),
+    enabled: column !== null,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  })
 }
 
 function fetchTracks(libraryId: number, query: Query) {
