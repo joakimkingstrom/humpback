@@ -346,3 +346,31 @@ export function useSetOidcSettings() {
     },
   })
 }
+
+// --- API tokens: for a person's own scripts and tools (humpback.api_tokens) -----------------
+
+const apiTokens = ['auth', 'api-tokens'] as const
+
+export type ApiTokenIn = Schemas['ApiTokenIn']
+
+/** The person's API tokens (not the tokens themselves). */
+export function useApiTokens() {
+  return useQuery({ queryKey: apiTokens, queryFn: () => unwrap(api.GET('/api/api-tokens')) })
+}
+
+/** A new one: the token itself is in the answer, and nowhere after. */
+export function useAddApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ApiTokenIn) => unwrap(api.POST('/api/api-tokens', { body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokens }),
+  })
+}
+
+export function useRemoveApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/api-tokens/{token_id}', { params: { path: { token_id: id } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokens }),
+  })
+}

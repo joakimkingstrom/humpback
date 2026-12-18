@@ -72,6 +72,13 @@ class CSRFMiddleware:
             and scope["path"].startswith("/api/")
         ):
             headers = Headers(scope=scope)
+            # An API token signs in by itself (humpback.api_tokens), never with the cookie.
+            # Like the custom header, a browser can't add Authorization to a cross-site
+            # request without asking first, so it needs neither the header nor the Origin.
+            scheme, _, value = headers.get("authorization", "").partition(" ")
+            if scheme.lower() == "bearer" and value.strip().startswith("hb_"):
+                await self.app(scope, receive, send)
+                return
             if headers.get(CSRF_HEADER) != "1":
                 await _reject(send, 403, "Missing CSRF header")
                 return

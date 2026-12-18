@@ -6952,6 +6952,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/api-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mine
+         * @description The person's API tokens (not the tokens themselves).
+         */
+        get: operations["mine_api_api_tokens_get"];
+        put?: never;
+        /**
+         * Make
+         * @description A new token, with the areas chosen (an admin-only area only for admins). The token
+         *     itself is in the answer, and nowhere after.
+         */
+        post: operations["make_api_api_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/api-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_api_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/passkeys": {
         parameters: {
             query?: never;
@@ -11282,6 +11324,57 @@ export interface components {
              * @description Whether it's the way this server goes by.
              */
             ours: boolean;
+        };
+        /** ApiTokenIn */
+        ApiTokenIn: {
+            /**
+             * Name
+             * @description What it's for.
+             */
+            name: string;
+            /**
+             * Areas
+             * @description Each area it may use (humpback.api_tokens.AREAS): to read, or to change too. An area left out can't be used.
+             */
+            areas: {
+                [key: string]: "read" | "write";
+            };
+            /**
+             * Expires In Days
+             * @description When it stops working; null: never.
+             * @default 90
+             */
+            expires_in_days: (30 | 90 | 365) | null;
+        };
+        /** ApiTokenOut */
+        ApiTokenOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Shown
+             * @description Its start, to tell tokens apart.
+             */
+            shown: string;
+            /** Areas */
+            areas: {
+                [key: string]: "read" | "write";
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Token
+             * @description Only when it's just been made: shown once.
+             */
+            token?: string | null;
         };
         /**
          * AppAccessOut
@@ -37125,6 +37218,88 @@ export interface operations {
             header?: never;
             path: {
                 password_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_api_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenOut"][];
+                };
+            };
+        };
+    };
+    make_api_api_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_api_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: number;
             };
             cookie?: never;
         };

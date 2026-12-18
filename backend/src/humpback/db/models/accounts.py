@@ -228,6 +228,26 @@ class AppPassword(Base):
     last_used_at: Mapped[dt.datetime | None]
 
 
+class ApiToken(Base):
+    """A token of a person's for Humpback's own API (humpback.api_tokens): for their scripts
+    and tools, with only the areas they chose, each to read or to change. Kept as a SHA-256
+    only: it's shown once, when it's made."""
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))  # what it's for, in the person's words
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Its start ("hb_" and six more), to tell tokens apart.
+    shown: Mapped[str] = mapped_column(String(16))
+    # Area name -> "read" or "write" (humpback.api_tokens.AREAS); an area left out isn't allowed.
+    areas: Mapped[dict[str, str]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[dt.datetime | None]
+    last_used_at: Mapped[dt.datetime | None]
+
+
 class InstanceSetting(Base):
     """Key/value store for instance-wide settings and state (access mode, heartbeats...)."""
 
