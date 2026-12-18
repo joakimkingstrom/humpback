@@ -164,6 +164,102 @@ it('goes back a song early on, and to the start of the song later', async () => 
   expect(playingSrc(e)).toBe(300)
 })
 
+it('a slow answer about the queue doesn’t change which track is shown as playing', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // A slow network: what's around the next track comes only after Back's been pressed (and
+  // after what's around the track before).
+  let release!: () => void
+  const gate = new Promise<void>((r) => (release = r))
+  let first = true
+  vi.stubGlobal('fetch', async (input: Request) => {
+    if (input.method === 'GET' && new URL(input.url).pathname.endsWith('/player/queues/77') && first) {
+      first = false
+      await gate
+    }
+    return fetchMock(input)
+  })
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  e.previous()
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  release()
+  await flush()
+  await flush()
+  // Still the track that plays.
+  expect(playingSrc(e)).toBe(300)
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  expect(el.src).toContain('/tracks/300/stream')
+})
+
+it('after a long pause, resuming asks for the track again, from where it was', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set')
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    el.currentTime = 42
+    e.pause()
+    expect(e.getPlayerState().status).toBe('paused')
+    // A short pause: on as it was.
+    vi.advanceTimersByTime(20_000)
+    e.resume()
+    expect(src).not.toHaveBeenCalled()
+    expect(e.getPlayerState().status).toBe('playing')
+    // A night's: the track's asked for again, and it goes on from where it was.
+    e.pause()
+    vi.advanceTimersByTime(10 * 60 * 60 * 1000)
+    e.resume()
+    expect(src).toHaveBeenCalledTimes(1)
+    expect(String(src.mock.calls[0][0])).toContain('/tracks/300/stream')
+    el.currentTime = 0
+    el.dispatchEvent(new Event('loadedmetadata'))
+    expect(el.currentTime).toBe(42)
+    expect(e.getPlayerState().status).toBe('playing')
+  } finally {
+    vi.useRealTimers()
+    src.mockRestore()
+  }
+})
+
+it('playing but not moving on: the track is asked for again', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set')
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    // Waiting for more, and it comes: nothing's done.
+    el.currentTime = 10
+    el.dispatchEvent(new Event('waiting'))
+    el.currentTime = 12
+    vi.advanceTimersByTime(20_000)
+    expect(src).not.toHaveBeenCalled()
+    // Waiting, and nothing comes: asked for again, and played.
+    el.dispatchEvent(new Event('waiting'))
+    vi.advanceTimersByTime(20_000)
+    expect(src).toHaveBeenCalledTimes(1)
+    expect(el.paused).toBe(false)
+    // Not while paused.
+    e.pause()
+    el.dispatchEvent(new Event('stalled'))
+    vi.advanceTimersByTime(20_000)
+    expect(src).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+    src.mockRestore()
+  }
+})
+
 it('repeats a song, and stops at the end of the queue (autoplay off)', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()

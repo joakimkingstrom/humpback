@@ -279,14 +279,21 @@ function wire(deck: Deck, n: number) {
   el.addEventListener('playing', () => {
     // (The Web Audio chain, made before anything was clicked, waits to be let go: as soon as
     // something plays, or nothing's heard.)
-    if (chain?.ctx.state === 'suspended') void chain.ctx.resume()
+    wakeChain()
     if (!mine()) return
+    clearTimeout(stuckTimer)
+    pausedSince = null
     failures = 0
     set({ status: 'playing' })
     timeline('playing')
   })
   el.addEventListener('waiting', () => {
-    if (mine() && state.status === 'playing') timeline('buffering')
+    if (!mine()) return
+    if (state.status === 'playing') timeline('buffering')
+    watchStuck(deck)
+  })
+  el.addEventListener('stalled', () => {
+    if (mine() && !el.paused) watchStuck(deck)
   })
   el.addEventListener('pause', () => {
     if (ownPause && mine()) {
@@ -294,6 +301,8 @@ function wire(deck: Deck, n: number) {
       return
     }
     if (!mine() || el.ended) return
+    clearTimeout(stuckTimer)
+    pausedSince = Date.now()
     set({ status: 'paused' })
     timeline('paused')
     remember()
@@ -821,6 +830,42 @@ export async function setAirPlayScreen(on: boolean): Promise<void> {
 
 // --- playing ------------------------------------------------------------------------------
 
+/** After a pause this long, the stream's connection is likely gone (a proxy or the server
+ * closes one that's idle): resuming asks for the track again, from where it was. */
+const STALE_AFTER_MS = 60_000
+/** Playing, but not moving on for this long: the stream's asked for again. */
+const STUCK_AFTER_MS = 15_000
+// When the music was paused (null while it plays).
+let pausedSince: number | null = null
+
+/** The deck's track asked for again, from where it is (a new connection: the old one's gone). */
+function reconnect(deck: Deck, item: QueueItem) {
+  const at = deck.el.currentTime || state.position
+  deck.el.src = sourceFor(item)
+  if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+}
+
+/** The Web Audio chain, let go again if it was stopped: before anything was clicked, or by the
+ * computer sleeping (nothing's heard through it till then, and the music doesn't move). */
+function wakeChain() {
+  const now = chain?.ctx.state as string | undefined
+  if (chain && (now === 'suspended' || now === 'interrupted')) void chain.ctx.resume().catch(() => undefined)
+}
+
+// The playing deck, waiting for its stream: asked for again if it hasn't moved on in a while.
+let stuckTimer: ReturnType<typeof setTimeout> | undefined
+function watchStuck(deck: Deck) {
+  clearTimeout(stuckTimer)
+  const [at, itemId] = [deck.el.currentTime, deck.itemId]
+  stuckTimer = setTimeout(() => {
+    const item = current()
+    if (deck !== playing() || deck.el.paused || !item || deck.itemId !== itemId || itemId !== item.item_id) return
+    if (deck.el.currentTime !== at) return
+    reconnect(deck, item)
+    void deck.el.play().catch(() => undefined)
+  }, STUCK_AFTER_MS)
+}
+
 // A pause the engine makes itself (handing over to the next song) isn't the listener pausing.
 let ownPause = false
 
@@ -1039,9 +1084,16 @@ async function windowAround(itemId: number, force = false) {
   const near = i < 3 || i > state.items.length - 6
   if (!force && !near) return
   if (state.libraryId === null || state.queueId === null) return
+  const queueId = state.queueId
   try {
-    const q = await fetchQueue(state.libraryId, state.queueId, itemId, WINDOW)
-    take(q, itemId)
+    const q = await fetchQueue(state.libraryId, queueId, itemId, WINDOW)
+    // (The answer can come after the music's moved on, on a slow network say: then it's the
+    // track playing now that's shown as playing, not the one it was asked for; and nothing
+    // of a queue that's been replaced since.)
+    if (state.queueId !== queueId) return
+    const now = current()?.item_id ?? itemId
+    if (now !== itemId && !q.items.some((x) => x.item_id === now)) return
+    take(q, now)
   } catch {
     // (not fatal: the songs already known still play)
   }
@@ -1530,8 +1582,12 @@ export function resume() {
   if (!current()) return
   if (remote) return remote.play()
   stopAudio()
+  wakeChain()
   const deck = playing()
-  if (deck.itemId !== current()!.item_id) return void playIndex(state.index, { at: state.position })
+  const item = current()!
+  if (deck.itemId !== item.item_id) return void playIndex(state.index, { at: state.position })
+  if (pausedSince !== null && Date.now() - pausedSince > STALE_AFTER_MS) reconnect(deck, item)
+  pausedSince = null
   void deck.el.play().catch(() => set({ status: 'paused' }))
 }
 
