@@ -48,6 +48,21 @@ export function useHealth() {
   })
 }
 
+/** Whether the server runs in dev mode (MODE=dev): settings still being tried out are shown and
+ * used (see private/dev-mode.md). Asked once; off when it can't be told. */
+export function useDevMode(): boolean {
+  const { data } = useQuery({
+    queryKey: ['dev-mode'],
+    queryFn: async () => {
+      const r = await fetch(new Request(new URL('/api/dev', window.location.origin), { credentials: 'same-origin' }))
+      return r.ok && ((await r.json()) as { dev?: unknown }).dev === true
+    },
+    staleTime: Infinity,
+    retry: false,
+  })
+  return data === true
+}
+
 export function useLibraries() {
   return useQuery({
     queryKey: keys.servers,
@@ -433,7 +448,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
 }
 
 export type PlayerSettings = Schemas['PlayerSettings']
-const DEFAULT_PLAYER: PlayerSettings = {
+export const DEFAULT_PLAYER: PlayerSettings = {
   tap: 'one',
   hold: 'next',
   hold_ms: 1000,

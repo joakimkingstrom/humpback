@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { usePlayerSettings, useSetPreferences } from '../api/hooks'
+import { useDevMode, usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { useLevels, type QueueItem } from '../api/player'
 import { deckLevels, setMetering, usePlayer, type DeckLevel } from '../player/engine'
 import { decibels, wholeLevel } from '../player/soundLevel'
@@ -25,7 +25,8 @@ function levelAt(levels: number[] | undefined, at: number, length: number): numb
  * loudness analysis instead. */
 export function SoundLevelPanel() {
   const settings = usePlayerSettings()
-  const on = settings.sound_level_panel === true
+  // (Only in dev mode: see private/dev-mode.md.)
+  const on = useDevMode() && settings.sound_level_panel === true
   const save = useSetPreferences()
   const player = usePlayer()
   const [decks, setDecks] = useState<DeckLevel[]>([])

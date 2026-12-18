@@ -6,6 +6,7 @@ import { wholeLevel } from '../player/soundLevel'
 import { SoundLevelPanel } from './SoundLevelPanel'
 
 let on: boolean
+let dev: boolean
 let decks: DeckLevel[]
 const mutate = vi.fn()
 
@@ -15,6 +16,7 @@ vi.mock('../player/engine', () => ({
   deckLevels: () => decks,
 }))
 vi.mock('../api/hooks', () => ({
+  useDevMode: () => dev,
   usePlayerSettings: () => ({ sound_level_panel: on, fade_end_db: -20, fade_start_db: -15 }),
   useSetPreferences: () => ({ mutate }),
 }))
@@ -24,6 +26,7 @@ const item = (item_key: number, title: string) =>
 
 beforeEach(() => {
   on = true
+  dev = true
   decks = []
   mutate.mockReset()
   vi.stubGlobal(
@@ -55,8 +58,13 @@ it('takes a track’s whole loudness from its levels, by their power', () => {
   expect(wholeLevel([])).toBeNull()
 })
 
-it('isn’t there unless it’s switched on', () => {
+it('isn’t there unless it’s switched on, in dev mode', () => {
   on = false
+  show()
+  expect(screen.queryByRole('region', { name: 'Sound level' })).toBeNull()
+  cleanup()
+  on = true
+  dev = false
   show()
   expect(screen.queryByRole('region', { name: 'Sound level' })).toBeNull()
 })

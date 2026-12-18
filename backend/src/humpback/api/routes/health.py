@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from humpback import __commit__, __version__
 from humpback.api.app_api import API_LEVEL, API_OLDEST
-from humpback.api.deps import DbDep
+from humpback.api.deps import DbDep, SettingsDep
 from humpback.api.schemas import HealthOut, WorkerHealth
 from humpback.db.instance import get_worker_heartbeat
 
@@ -50,3 +50,10 @@ async def health(db: DbDep, response: Response) -> HealthOut:
         api_level=API_LEVEL,
         api_oldest=API_OLDEST,
     )
+
+
+@router.get("/dev", include_in_schema=False)
+async def dev_mode(settings: SettingsDep) -> dict[str, bool]:
+    """Whether this server runs in dev mode (MODE=dev): settings still being tried out are
+    shown. Left out of the API's description on purpose."""
+    return {"dev": settings.mode.strip().lower() == "dev"}
