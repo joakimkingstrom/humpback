@@ -69,7 +69,8 @@ export function QueueList({
     scrollRowToTop(nowRow.current, head.current?.offsetHeight ?? 0)
   }, [now?.item_id])
   return (
-    <>
+    // (As tall as the panel at least: saving the session stays at its foot, however short the queue.)
+    <div className="flex min-h-full flex-col">
       {heading && (
         <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
           <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
@@ -118,7 +119,7 @@ export function QueueList({
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ adds more tracks automatically</p>}
       {sidebar && now && <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />}
-    </>
+    </div>
   )
 }
 
@@ -150,7 +151,7 @@ function SaveSession({ libraryId, onSaved }: { libraryId: number; onSaved: () =>
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
-    <div className="pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
+    <div className="pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-auto border-t border-border bg-surface p-2">
       <Button
         variant="ghost"
         busy={busy}

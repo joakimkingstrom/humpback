@@ -14,7 +14,8 @@ import type { QueueItem } from '../api/player'
 
 /** `onSkip`: a click on Next (Previous, a song in the queue) fades; `onHold`: a long press on
  * Next does; `skipSeconds`: how long those take. `quietEnd` and `quietStart`: how much quieter
- * than the song (dB) its ending and its intro must be to count as quiet (QUIET_DB unless set). */
+ * than the song (dB) its ending and its intro must be to count as quiet (QUIET_DB unless set).
+ * `silentIntro`: the next track is silent until it takes over. */
 export type FadeOptions = {
   on: boolean
   seconds: number
@@ -23,6 +24,9 @@ export type FadeOptions = {
   skipSeconds?: number
   quietEnd?: number
   quietStart?: number
+  /** The next track stays silent through the overlap until it takes over (when it's the
+   * louder), then comes in as the one before goes out: one track heard at a time. */
+  silentIntro?: boolean
 }
 /** How Next was pressed. */
 export type Press = 'click' | 'hold'

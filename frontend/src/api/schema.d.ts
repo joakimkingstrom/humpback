@@ -19762,6 +19762,12 @@ export interface components {
              */
             fade_start_db: number;
             /**
+             * Fade Silent Intro
+             * @description Smooth fades: the next song stays silent through the overlap until it takes over (when it's the louder of the two). Then it comes in and the one before goes out, so only one song is heard at a time.
+             * @default false
+             */
+            fade_silent_intro: boolean;
+            /**
              * Skip Fade
              * @description A click on Next (and Previous, or a song in the queue) fades into the next song, rather than skipping at once.
              * @default false

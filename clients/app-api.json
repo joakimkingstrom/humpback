@@ -1697,6 +1697,10 @@
             "minimum": 5.0,
             "type": "integer"
           },
+          "fade_silent_intro": {
+            "default": false,
+            "type": "boolean"
+          },
           "fade_start_db": {
             "default": -20,
             "maximum": -3.0,

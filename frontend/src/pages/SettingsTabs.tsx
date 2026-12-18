@@ -444,6 +444,19 @@ export function Fades() {
                       />
                     </div>
                   ))}
+                  <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="font-medium">
+                      <Help text="The next track stays silent while the two overlap. When it gets louder than the ending of the track before, it comes in and that track fades out, so you only hear one at a time. Its quiet intro is skipped.">
+                        Silent until it takes over
+                      </Help>
+                    </span>
+                    <Switch
+                      on={settings.fade_silent_intro ?? false}
+                      onChange={(fade_silent_intro) => put({ fade_silent_intro })}
+                      label="Silent until it takes over"
+                      disabled={!settings.fades}
+                    />
+                  </div>
                 </Unfold>
               )}
             </div>
