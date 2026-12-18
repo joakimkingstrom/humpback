@@ -595,6 +595,15 @@ class SonicHearResultOut(BaseModel):
     right_yes: int  # ...where you heard it too
     said_no: int  # stretches it said it doesn't
     missed: int  # ...where you heard it
+    answers: int = Field(default=0, description="Answers about it from everyone here.")
+    needed: int = Field(default=0, description="Answers before they teach the analysis.")
+    taught: Literal["stricter", "looser", "same"] | None = Field(
+        default=None,
+        description=(
+            "What the answers taught it, against where it started: to need the instrument "
+            "clearer before it says yes, less clear, or that it was right. None: not yet."
+        ),
+    )
 
 
 class SonicHeavierPickIn(BaseModel):

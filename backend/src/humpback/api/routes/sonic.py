@@ -778,7 +778,7 @@ async def hear_answer(
     if found.heard is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
     found.heard = body.heard
-    said = found.guess >= sonic_hear.SAYS_YES
+    said = found.guess >= await sonic_instruments.line(db, conn.library_id, name)
     await db.commit()
     return SonicHearAnswerOut(said=said)
 
@@ -788,11 +788,23 @@ async def hear_results(library_id: int, name: str, db: DbDep, user: UserDep) -> 
     """How often the analysis and you agree about an instrument, so far."""
     conn = await _owner(db, user, library_id)
     tally = await sonic_hear.results(db, user.id, conn.library_id, name)
+    taught = (await sonic_instruments.lines(db, conn.library_id, name)).get(name)
     return SonicHearResultOut(
         said_yes=tally.said_yes,
         right_yes=tally.right_yes,
         said_no=tally.said_no,
         missed=tally.missed,
+        answers=await sonic_instruments.answers(db, conn.library_id, name),
+        needed=sonic_instruments.ENOUGH,
+        taught=(
+            None
+            if taught is None
+            else "stricter"
+            if taught > sonic_instruments.SAYS_YES
+            else "looser"
+            if taught < sonic_instruments.SAYS_YES
+            else "same"
+        ),
     )
 
 

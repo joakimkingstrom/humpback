@@ -6,6 +6,7 @@ export type SonicKind = 'effnet_track' | 'effnet' | 'clap'
 export type SonicTrack = Schemas['SonicRoundTrackOut']
 export type HeavierRound = Schemas['SonicHeavierRoundOut']
 export type HearRound = Schemas['SonicHearRoundOut']
+export type HearResults = Schemas['SonicHearResultOut']
 
 /** How much of the library our own sonic analysis covers. */
 export function useSonicStatus(libraryId: number | undefined) {

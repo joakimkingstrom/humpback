@@ -199,7 +199,9 @@ beforeEach(() => {
           return json({ said: true })
         case '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds':
           return json(
-            hearAnswers ? { said_yes: 4, right_yes: 3, said_no: 2, missed: 1 } : { said_yes: 0, right_yes: 0, said_no: 0, missed: 0 },
+            hearAnswers
+              ? { said_yes: 4, right_yes: 3, said_no: 2, missed: 1, answers: 6, needed: 30, taught: null }
+              : { said_yes: 0, right_yes: 0, said_no: 0, missed: 0, answers: 0, needed: 30, taught: null },
           )
         case '/api/libraries/1/sonic/heavier/9':
           return json(null, 204)
@@ -419,6 +421,9 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   expect(posted.find((p) => p.path === '/api/libraries/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
   expect(await within(card).findByText('Where the analysis said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
   expect(within(card).getByText('Where the analysis said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
+  expect(
+    within(card).getByText('The analysis learns from these answers once there are 30 about Hammond organ on this server. So far: 6.'),
+  ).toBeInTheDocument()
   // Can’t tell: another stretch, and no answer for this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))

@@ -25,6 +25,7 @@ import {
   useShowOnTuner,
   useSonicStatus,
   useStartOver,
+  type HearResults,
   type HearRound,
   type HeavierRound,
   type OwnDial,
@@ -46,7 +47,7 @@ import { Switch, SwitchRow } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
-import { formatAbout, formatCount, formatRelative, formatShare } from '../format'
+import { formatAbout, formatCount, formatCountInText, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
 
 const PROBLEMS: Record<string, string> = {
@@ -395,6 +396,23 @@ function StartOver({
       {dialog}
     </>
   )
+}
+
+// What everyone's answers about an instrument have taught the analysis (it learns once
+// there are enough; playlists and radios follow at the next hourly look).
+function taughtText(tally: HearResults, instrument: string): string {
+  const answers = formatCountInText(tally.answers)
+  const follow = 'Playlists and radios follow within the hour.'
+  switch (tally.taught) {
+    case 'stricter':
+      return `Taught by ${answers} answers on this server, the analysis now needs to hear ${instrument} more clearly before it says yes. ${follow}`
+    case 'looser':
+      return `Taught by ${answers} answers on this server, the analysis now says yes to ${instrument} heard more faintly. ${follow}`
+    case 'same':
+      return `The ${answers} answers on this server show the analysis was right as it was.`
+    default:
+      return `The analysis learns from these answers once there are ${formatCountInText(tally.needed)} about ${instrument} on this server. So far: ${formatCount(tally.answers)}.`
+  }
 }
 
 function percent(share: number): string {
@@ -1100,7 +1118,7 @@ function Instruments({ libraryId }: { libraryId: number }) {
   const tracks = useInstrumentTracks(libraryId, chosen)
   return (
     <Card
-      help="The analysis’s own guess at where each instrument plays, from words alone (nobody has trained it yet). Listen to what it finds: each track plays from where the instrument is clearest. It’s updated every hour, once the analyser has downloaded its word model (500 MB, once)."
+      help="The analysis’s guess at where each instrument plays: from words alone, until answers to Is it there? teach it. Listen to what it finds: each track plays from where the instrument is clearest. It’s updated every hour, once the analyser has downloaded its word model (500 MB, once)."
       title="Instruments list"
     >
       {found.isPending ? (
@@ -1158,7 +1176,7 @@ function IsItThere({ libraryId }: { libraryId: number }) {
   if (chosen === null) return null
   return (
     <Card
-      help="Ten seconds of a track: can you hear the instrument? You’re asked about parts the analysis is sure of, unsure of, parts where it hears another instrument, and random parts, one per track. Your answers show how often it’s right, and are kept to train it."
+      help="Ten seconds of a track: can you hear the instrument? You’re asked about parts the analysis is sure of, unsure of, parts where it hears another instrument, and random parts, one per track. Your answers show how often it’s right, and teach it: once there are 30 about an instrument on this server, it learns where that instrument plays."
       title="Instruments tuning"
     >
       <div className="space-y-3 text-sm">
@@ -1273,6 +1291,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
             Where the analysis said no, you heard it in {formatCount(tally.missed)} of {formatCount(tally.said_no)}
             {tally.said_no > 0 && ` (${percent(tally.missed / tally.said_no)})`}.
           </p>
+          <p className="text-muted">{taughtText(tally, instrument)}</p>
           <Button
             size="sm"
             variant="ghost"
