@@ -39,6 +39,7 @@ from humpback.db.models import (
     UserItemState,
 )
 from humpback.federation import shared
+from humpback.player import no_sound
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
 from humpback.plex.server import AnyClient
@@ -218,6 +219,8 @@ async def guest_songs(
     """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
     the most and fewest the bridge puts in (the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking tracks, not secrets
+    if not await no_sound.analysed(db, conn.library_id):
+        return DjAnswer([])  # (nothing to go by: humpback.player.no_sound)
     known = await _tracks(db, conn, user_id, [after])
     if after not in known:
         return DjAnswer([])

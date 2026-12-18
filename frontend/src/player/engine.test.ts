@@ -835,6 +835,27 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   expect(added.at(-1)).toEqual({ item_keys: [304], after_item_id: null })
 })
 
+it('says a station plays without its DJ and sound dials while the sound analysis isn’t there, unless it has none', async () => {
+  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setAnalysed(false)
+  const rules = { queue: 'shown' as const, skip: true, back: true }
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules })
+  expect(e.getPlayerState().note).toMatch(/^Sound analysis isn’t available yet/)
+  // (Still asked for as it is: the server leaves them out, and the station keeps them.)
+  expect((requests.findLast((r) => r.path.endsWith('/radio/next'))!.body as { station: { dj: string } }).station.dj).toBe('bridge')
+  e.showNote('')
+  // Nothing to leave out: nothing said.
+  const plain = { ...library, dj: 'none' as const, dials: { ...library.dials, energy: 2, popularity: 1 } }
+  await e.startStation(5, { id: 10, name: 'Plain', spec: plain, rules })
+  expect(e.getPlayerState().note).toBeFalsy()
+  // Analysed: nothing said either.
+  e.setAnalysed(true)
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules })
+  expect(e.getPlayerState().note).toBeFalsy()
+})
+
 it('on a radio, shuffle’s off and repeat is just off or this track; elsewhere it goes round all three', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()

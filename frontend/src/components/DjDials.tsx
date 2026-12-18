@@ -21,7 +21,7 @@ export function Dial({
   // Filled from the middle (no lean) to the thumb, either way.
   const track = `linear-gradient(to right, var(--color-border) ${Math.min(50, at)}%, var(--color-accent) ${Math.min(50, at)}%, var(--color-accent) ${Math.max(50, at)}%, var(--color-border) ${Math.max(50, at)}%)`
   return (
-    <div className="space-y-1">
+    <div className={`space-y-1 ${disabled ? 'opacity-50' : ''}`}>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-medium">{label}</span>
         <span className={`text-xs ${value ? 'font-semibold text-accent' : 'text-muted'}`}>{positions[value + 2]}</span>

@@ -24,7 +24,7 @@ import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { NO_DIALS } from '../dials'
-import { guestDjOf, playsAlong } from './stations'
+import { guestDjOf, NO_ANALYSIS_NOTE, playsAlong, usesSound } from './stations'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -1294,6 +1294,13 @@ export async function goBack(): Promise<void> {
 
 // --- stations (Humpback's own radio) ---------------------------------------------------
 
+/** Whether the library's tracks have their sound analysed (kept up to date by the app): without
+ * it the server plays a station without its DJ and sound dials, and the DJs put nothing in. */
+let analysed = true
+export function setAnalysed(next: boolean) {
+  analysed = next
+}
+
 /** Start one of Humpback's stations (or a draft of one): its first song, and it keeps a few
  * ahead as it plays. */
 export async function startStation(
@@ -1320,6 +1327,9 @@ export async function startStation(
     autoplayed,
   })
   try {
+    // (Without the analysis it plays on without its DJ and sound dials: said, unless it has
+    // none, or it started by itself.)
+    if (!analysed && !autoplayed && usesSound(playing.spec)) showNote(NO_ANALYSIS_NOTE)
     // (Only the first song, so it plays sooner: the rest come once it does, as it goes on.)
     const songs = await fetchRadioNext(libraryId, playing.spec, [], 1, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)

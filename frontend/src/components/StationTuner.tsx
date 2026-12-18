@@ -5,7 +5,8 @@ import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationS
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { useActiveLibrary } from '../api/library'
-import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, guestDjOf, stationDjs } from '../player/stations'
+import { useAnalysed } from '../api/sonic'
+import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, guestDjOf, NO_ANALYSIS_ABOUT, stationDjs } from '../player/stations'
 import { DjLogo } from './DjLogo'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
@@ -27,12 +28,16 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const st = player.station
+  const analysed = useAnalysed(player.libraryId)
   if (player.libraryId === null) return null
-  // (A station's DJ, or the one on what's playing; the Roadie's logo whichever plays it.)
-  const logo = st ? guestDjOf(st.spec.dj) : player.guestDj
-  const tip = st
-    ? `DJ: ${DJ_NAMES[st.spec.dj]} · change it or turn the dials`
-    : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
+  // (A station's DJ, or the one on what's playing; the Roadie's logo whichever plays it. Without
+  // the sound analysis, none plays: the button's plain, its choice kept.)
+  const logo = !analysed ? null : st ? guestDjOf(st.spec.dj) : player.guestDj
+  const tip = !analysed
+    ? 'DJ: none until the sound analysis is available'
+    : st
+      ? `DJ: ${DJ_NAMES[st.spec.dj]} · change it or turn the dials`
+      : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
   return (
     <>
       <Tooltip content={tip}>
@@ -120,6 +125,8 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
   const player = usePlayer()
   const box = usePopover(anchor, onClose)
   const friends = useActiveLibrary().active?.shared === 'all'
+  // (Without the sound analysis the DJs can't be chosen; the one chosen stays, for later.)
+  const analysed = useAnalysed(player.libraryId)
   const item = (dj: GuestDj | null) => {
     const on = player.guestDj === dj
     return (
@@ -128,11 +135,12 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
         type="button"
         role="menuitemradio"
         aria-checked={on}
+        disabled={!analysed}
         onClick={() => {
           void setGuestDj(dj)
           onClose()
         }}
-        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left [--dj-bg:var(--color-surface)] hover:bg-surface-2 hover:[--dj-bg:var(--color-surface-2)] ${on ? 'bg-surface-2 [--dj-bg:var(--color-surface-2)]' : ''}`}
+        className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left [--dj-bg:var(--color-surface)] enabled:hover:bg-surface-2 enabled:hover:[--dj-bg:var(--color-surface-2)] disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'bg-surface-2 [--dj-bg:var(--color-surface-2)]' : ''}`}
       >
         {dj ? (
           <DjLogo dj={dj} className="size-8" />
@@ -156,7 +164,9 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
     >
-      <p className="px-2.5 pb-1 pt-1 text-xs text-muted">Plays along with what’s playing: its tracks go in after yours as they start.</p>
+      <p className="px-2.5 pb-1 pt-1 text-xs text-muted">
+        {analysed ? 'Plays along with what’s playing: its tracks go in after yours as they start.' : NO_ANALYSIS_ABOUT}
+      </p>
       {item(null)}
       {GUEST_DJS.filter((dj) => dj !== 'friends' || friends || player.guestDj === dj).map(item)}
     </div>,
@@ -185,6 +195,9 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   )
   const box = usePopover(anchor, onClose)
   const friends = useActiveLibrary().active?.shared === 'all'
+  // Without the sound analysis: the DJ and the sound dials greyed out (the station plays
+  // without them; what they're set to is kept).
+  const analysed = useAnalysed(libraryId)
 
   // Turned: the station follows once the dial stops moving.
   useEffect(() => {
@@ -211,12 +224,14 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
         <h4 className="font-semibold">{st.name}</h4>
         <p className="text-xs text-muted">Change the DJ or turn a dial, and the tracks ahead change (the next one stays).</p>
       </div>
+      {!analysed && <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">{NO_ANALYSIS_ABOUT}</p>}
       <div className="space-y-1">
         <Select
           label="DJ"
           size="sm"
           value={st.spec.dj}
           options={stationDjs(friends, st.spec.dj).map((k) => ({ value: k, label: DJ_NAMES[k] }))}
+          disabled={!analysed}
           onChange={(dj) => void tuneStation({ dj })}
         />
         <p className="text-xs text-muted">{DJ_ABOUT[st.spec.dj]}</p>
@@ -227,7 +242,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
           label={x.label}
           positions={x.positions}
           value={dials[x.name] ?? 0}
-          disabled={st.spec.dj === 'arc' && x.name === 'energy'}
+          disabled={(st.spec.dj === 'arc' && analysed && x.name === 'energy') || (!analysed && x.name === 'heavy')}
           onChange={(v) => setDials({ ...dials, [x.name]: v })}
         />
       ))}
@@ -237,16 +252,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
           label={x.label}
           positions={x.positions}
           value={own[x.slug] ?? 0}
-          disabled={false}
+          disabled={!analysed}
           onChange={(v) => setOwn({ ...own, [x.slug]: v })}
         />
       ))}
-      {st.spec.dj === 'arc' && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
+      {st.spec.dj === 'arc' && analysed && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
       {instrument && (
-        <div className="space-y-1">
+        <fieldset disabled={!analysed} className="space-y-1 disabled:opacity-50">
           <p className="text-sm font-medium">How much {instrument.name}</p>
           <HowMuch value={instrument} onChange={setInstrument} />
-        </div>
+        </fieldset>
       )}
       {saved && (
         <div className="flex items-center justify-end gap-2">

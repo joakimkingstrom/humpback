@@ -17,6 +17,13 @@ export function useSonicStatus(libraryId: number | undefined) {
   })
 }
 
+/** Whether the library's tracks have their sound analysed: what the DJs and the sound dials
+ * go by. Without it the server leaves them out (a station plays on without them); while it's
+ * not known yet, taken as there. */
+export function useAnalysed(libraryId: number | null | undefined): boolean {
+  return useSonicStatus(libraryId ?? undefined).data?.analysed ?? true
+}
+
 /** Whether a dial shows on the DJ button (a playing station's dials), for everyone here
  * (owner). */
 export function useShowOnTuner(libraryId: number) {

@@ -23475,6 +23475,11 @@ export interface components {
         SonicStatusOut: {
             /** Available */
             available: boolean;
+            /**
+             * Analysed
+             * @default false
+             */
+            analysed: boolean;
             /** Imported At */
             imported_at?: string | null;
             /**
