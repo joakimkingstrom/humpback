@@ -630,6 +630,7 @@ it('draws a fade with Web Audio, as one smooth curve, where it can', async () =>
     createGain = node
     createChannelSplitter = node
     createChannelMerger = node
+    createAnalyser = node
     createBiquadFilter = node
     createDynamicsCompressor = () => ({ ...node(), threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} })
     resume = async () => undefined
@@ -1230,6 +1231,7 @@ it('turns the equaliser’s bands in the sound chain, with a limiter while anyth
     }
     createChannelSplitter = node
     createChannelMerger = node
+    createAnalyser = node
     createBiquadFilter = () => {
       const n = node()
       filters.push(n)

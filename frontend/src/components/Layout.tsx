@@ -1,12 +1,13 @@
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
+import { DEFAULT_PLAYER, useDevMode, useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
+import { SoundLevelPanel } from './SoundLevelPanel'
 import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
@@ -185,20 +186,23 @@ export function Layout() {
   // The engine knows whether the sound analysis is there (a station says so as it starts).
   const analysed = useAnalysed(active?.id)
   useEffect(() => setAnalysed(analysed), [analysed])
+  const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(
     () =>
       setFades({
         on: playerSettings.fades,
-        seconds: playerSettings.fade_seconds,
-        quietEnd: playerSettings.fade_end_db,
-        quietStart: playerSettings.fade_start_db,
-        silentIntro: playerSettings.fade_silent_intro,
+        // (Outside dev mode, the advanced ones as they're set by default: theirs are kept.)
+        seconds: dev ? playerSettings.fade_seconds : DEFAULT_PLAYER.fade_seconds,
+        quietEnd: dev ? playerSettings.fade_end_db : DEFAULT_PLAYER.fade_end_db,
+        quietStart: dev ? playerSettings.fade_start_db : DEFAULT_PLAYER.fade_start_db,
+        silentIntro: dev ? playerSettings.fade_silent_intro : DEFAULT_PLAYER.fade_silent_intro,
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
       }),
     [
+      dev,
       playerSettings.fades,
       playerSettings.fade_seconds,
       playerSettings.fade_end_db,
@@ -479,6 +483,7 @@ export function Layout() {
         {active && <RememberPlays libraryId={active.id} />}
         <LookUpLyrics />
         <NowPlayingBar />
+        <SoundLevelPanel />
         <QuickMenu />
         <GetStarted />
         <ImportWizard />

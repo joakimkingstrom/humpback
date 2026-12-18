@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
-import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
+import { useDevMode, useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 import { EqualiserCard } from '../components/EqualiserCard'
@@ -378,6 +378,8 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 export function Fades() {
   const [settings, put] = usePut()
   const [advanced, setAdvanced] = useState(false)
+  // (Between tracks' advanced settings: only in dev mode, see private/dev-mode.md.)
+  const dev = useDevMode()
   const ways: ['skip' | 'fade', string][] = [
     ['skip', 'Skips at once'],
     ['fade', 'Fades'],
@@ -398,11 +400,13 @@ export function Fades() {
                   </span>
                 </span>
               </label>
-              <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
-                <FoldChevron open={advanced} />
-                Advanced
-              </Button>
-              {advanced && (
+              {dev && (
+                <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
+                  <FoldChevron open={advanced} />
+                  Advanced
+                </Button>
+              )}
+              {dev && advanced && (
                 <Unfold className="space-y-4">
                   <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
                     <span className="font-medium">At most</span>
@@ -455,6 +459,18 @@ export function Fades() {
                       onChange={(fade_silent_intro) => put({ fade_silent_intro })}
                       label="Silent until it takes over"
                       disabled={!settings.fades}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-medium">
+                      <Help text="A panel over the page shows how loud the tracks playing are now, against the track’s own loudness (the scale the quiet ending and intro are set on) and against full scale. For finding the levels that suit your music.">
+                        Show the sound level
+                      </Help>
+                    </span>
+                    <Switch
+                      on={settings.sound_level_panel ?? false}
+                      onChange={(sound_level_panel) => put({ sound_level_panel })}
+                      label="Show the sound level"
                     />
                   </div>
                 </Unfold>
