@@ -510,6 +510,33 @@ async def levels(
     return LevelsOut(levels=found.levels, start_ramp=found.start, end_ramp=found.end)
 
 
+@router.post("/tracks/{item_key}/levels/again", response_model=LevelsOut, include_in_schema=False)
+async def measure_levels_again(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> LevelsOut:
+    """Dev mode (see private/dev-mode.md): a track's levels and ramps read from its file again,
+    what was kept of them let go first. Left out of the API's description on purpose."""
+    if settings.mode.strip().lower() != "dev":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    await visible_track(db, user, conn, item_key)
+    _levels.pop((conn.library_id, item_key), None)
+    try:
+        found = await client.levels(item_key, again=True)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+    if not found:
+        return LevelsOut(levels=[])
+    _levels[(conn.library_id, item_key)] = found
+    return LevelsOut(levels=found.levels, start_ramp=found.start, end_ramp=found.end)
+
+
 @router.get("/tracks/{item_key}/lyrics", response_model=LyricsOut)
 async def lyrics(
     library_id: int,
