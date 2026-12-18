@@ -15,6 +15,7 @@ from humpback.api.routes.library import (  # noqa: F401  (for their routes)
     collections,
     heard,
     images,
+    liner,
     search,
     tags,
     versions,

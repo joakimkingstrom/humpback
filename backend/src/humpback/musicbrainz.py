@@ -332,7 +332,31 @@ def _raw_release_summary(r: dict[str, Any]) -> dict[str, Any]:
 
 async def release(http: httpx.AsyncClient, mbid: str) -> Release:
     """A release with every track (disc by disc)."""
-    r = await _release_raw(http, mbid)
+    return release_of(await _release_raw(http, mbid))
+
+
+# Who wrote, played, produced and mixed it, and where it was recorded: the release's own
+# relationships, its recordings', and their works' (humpback.liner_notes). As Picard asks.
+RELEASE_CREDITS = (
+    "artist-credits+labels+recordings+release-groups+isrcs+artist-rels+place-rels+work-rels"
+    "+recording-level-rels+work-level-rels"
+)
+
+
+async def release_with_credits(
+    http: httpx.AsyncClient, mbid: str
+) -> tuple[Release, dict[str, Any]]:
+    """A release with every track, and MusicBrainz's answer with its credits in."""
+    if not MBID.fullmatch(mbid):
+        raise MusicBrainzError("That isn't a MusicBrainz release ID.")
+    raw = await _get(http, f"/release/{mbid}", {"inc": RELEASE_CREDITS})
+    if not isinstance(raw, dict):
+        raise MusicBrainzError("MusicBrainz's answer wasn't readable.")
+    return release_of(raw), raw
+
+
+def release_of(r: dict[str, Any]) -> Release:
+    """A release as MusicBrainz gives it, with its tracks in order."""
     media = [m for m in r.get("media") or [] if m.get("tracks")]
     tracks = []
     for disc, m in enumerate(media, start=1):
