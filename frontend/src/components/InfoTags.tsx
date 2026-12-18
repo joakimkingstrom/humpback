@@ -25,13 +25,24 @@ const FOUND: Record<string, string> = {
 }
 
 /**
- * The Tags tab (the server's owner, outside Play): the tags of the track's file, or of all
+ * The Tags tab (the server's owner): the tags of the track's file, or of all
  * the album's files at once, to edit. Check MusicBrainz finds the release and compares: a
  * tick where the files say the same, MusicBrainz's value below a field where it differs, and
  * in an empty field straight away (lit up, × to say no). Written on Save, as an edit that
  * can be undone in Edit → Tags → Changes.
  */
-export function InfoTags({ libraryId, album, track }: { libraryId: number; album: Album; track: Track | null }) {
+export function InfoTags({
+  libraryId,
+  album,
+  track,
+  onUnsaved,
+}: {
+  libraryId: number
+  album: Album
+  track: Track | null
+  /** How many fields are changed and not saved (0 once saved, and when it goes away). */
+  onUnsaved?: (fields: number) => void
+}) {
   const albumKey = album.item_key
   const selection = useEditorSelection(libraryId, { album_keys: [albumKey] })
   const summary = useFilesSummary(libraryId)
@@ -43,6 +54,8 @@ export function InfoTags({ libraryId, album, track }: { libraryId: number; album
   const edit = useEditTags(libraryId)
   const history = useTagHistory(libraryId, { album: albumKey })
   const [setId, setSetId] = useState<number | null>(null)
+  // (The choices as they were saved: changes until the files are read again, but sent.)
+  const [sent, setSent] = useState<TagChoices | null>(null)
   const written = setId === null ? undefined : history.data?.find((s) => s.id === setId)
   const saving = edit.isPending || written?.status === 'queued' || written?.status === 'running'
 
@@ -59,7 +72,8 @@ export function InfoTags({ libraryId, album, track }: { libraryId: number; album
   const canWrite = (summary.data?.tag_editing ?? false) && files.some((f) => !f.read_only)
   const mb = compare.data
   const cells = new Map(TAG_GROUPS.flatMap((g) => g.rows.flat()).map((f) => [f, tagCell(f, files, mb, choices)]))
-  const changes = [...cells.values()].filter((c) => c.changed).length
+  const changed = [...cells.values()].filter((c) => c.changed).length
+  const changes = sent === choices && (saving || status === 'applied') ? 0 : changed
   const open = [...cells.values()].filter((c) => c.offer !== null && !c.taking && c.typed === undefined).length
   const writes = tagWrites(files, mb, choices)
   const many = !track
@@ -67,8 +81,16 @@ export function InfoTags({ libraryId, album, track }: { libraryId: number; album
   const save = () =>
     edit.mutate(
       { description: `${track ? track.title : album.title}: tags from the info panel`, changes: writes },
-      { onSuccess: (set) => setSetId(set.id) },
+      {
+        onSuccess: (set) => {
+          setSetId(set.id)
+          setSent(choices)
+        },
+      },
     )
+
+  useEffect(() => onUnsaved?.(changes), [onUnsaved, changes])
+  useEffect(() => () => onUnsaved?.(0), [onUnsaved])
 
   const said = (() => {
     if (changes) return `${formatCount(changes)} ${changes === 1 ? 'change' : 'changes'}`
@@ -102,7 +124,8 @@ export function InfoTags({ libraryId, album, track }: { libraryId: number; album
               fileCount={all.length}
               onPick={(r) => {
                 setPicking(false)
-                setChoices(noChoices())
+                // (What was typed stays; what was taken or turned down was the other release's.)
+                setChoices((c) => ({ ...noChoices(), typed: c.typed }))
                 setAsk({ releaseId: r.id })
               }}
             />

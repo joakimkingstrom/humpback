@@ -123,6 +123,7 @@ const compare = {
 }
 
 let owner = true
+const closed = vi.fn()
 let edits: unknown[] = []
 const fetchMock = vi.fn(async (input: Request) => {
   const url = new URL(input.url)
@@ -149,6 +150,7 @@ const fetchMock = vi.fn(async (input: Request) => {
 
 beforeEach(() => {
   owner = true
+  closed.mockClear()
   localStorage.clear()
   edits = []
   fetchMock.mockClear()
@@ -164,7 +166,7 @@ const open = (trackKey: number | null = 300, path = '/library/albums/200') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
-        <InfoDialog of={{ libraryId: 1, albumKey: 200, trackKey }} onClose={() => {}} />
+        <InfoDialog of={{ libraryId: 1, albumKey: 200, trackKey }} onClose={closed} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -212,11 +214,10 @@ describe('The info panel', () => {
     expect(screen.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('has no Tags tab in Play', async () => {
+  it('has the Tags tab in Play too', async () => {
     open(300, '/play')
-    await screen.findByRole('dialog', { name: 'Track info: Airbag' })
-    await screen.findByRole('region', { name: 'Credits' })
-    expect(screen.queryByRole('tab', { name: 'Tags' })).toBeNull()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    expect(await screen.findByText('The tags in this track’s file.')).toBeInTheDocument()
   })
 
   it('checks the album with MusicBrainz and saves what it adds', async () => {
@@ -248,5 +249,36 @@ describe('The info panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep what the files have: Label' }))
     expect(screen.getByRole('textbox', { name: 'Label' })).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('asks before changes that aren’t saved are lost', async () => {
+    open(null)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    const title = await screen.findByRole('textbox', { name: 'Title' })
+    fireEvent.change(title, { target: { value: 'OK Computer OKNOTOK' } })
+    // The Info tab and back: the change is still there.
+    fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Tags' }))
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('OK Computer OKNOTOK')
+    // Closing asks first; Keep editing stays.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    const sure = screen.getByRole('dialog', { name: 'Leave without saving?' })
+    expect(sure).toHaveTextContent('You have one unsaved change to the tags.')
+    fireEvent.click(within(sure).getByRole('button', { name: 'Keep editing' }))
+    expect(closed).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('OK Computer OKNOTOK')
+    // Opening a track asks too; leaving drops the change.
+    fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
+    const list = screen.getByRole('region', { name: 'Tracks and who wrote them' })
+    fireEvent.click(within(list).getByRole('button', { name: /Airbag/ }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave without saving' }),
+    )
+    expect(screen.getByRole('dialog', { name: 'Track info: Airbag' })).toBeInTheDocument()
+    // Nothing changed now: back to the album, and closing, without asking.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to OK Computer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull()
+    expect(closed).toHaveBeenCalledOnce()
   })
 })

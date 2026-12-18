@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
 import { imageUrl, useActiveLibrary, useAlbum } from '../api/library'
 import { labelInset, mainColour, NO_COLOUR, recordInches, rgb, vinylLook, vinylOf, type Rgb } from '../albumArt'
-import { formatCount, formatDate } from '../format'
-import { usePlayMode } from '../player/mode'
+import { formatCount, formatCountInText, formatDate } from '../format'
+import { useConfirm } from './Confirm'
 import { Dialog } from './Dialog'
 import { InfoAbout } from './InfoAbout'
 import { InfoTags } from './InfoTags'
@@ -26,39 +26,60 @@ const roundIcon = 'flex size-8 items-center justify-center rounded-full text-mut
 /**
  * Info… in a track's or an album's menu: what the liner notes would say, and the sound
  * analysis (Info), and the files' tags to edit, checked against MusicBrainz (Tags: the
- * server's owner, outside Play). Wide, the sleeve is beside it with its record slid out; a
- * track in the album's list opens that track, and the album's name or sleeve the album. One
- * size whichever tab is open; the page's content is blurred behind it.
+ * server's owner). Wide, the sleeve is beside it with its record slid out; a track in the
+ * album's list opens that track, and the album's name or sleeve the album. One size whichever
+ * tab is open; the page's content is blurred behind it. Tags not saved yet are asked about
+ * before they'd be lost (closing, or opening another track or the album).
  */
 export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void }) {
   const { libraryId, albumKey } = of
   const [trackKey, setTrackKey] = useState(of.trackKey)
   const [trail, setTrail] = useState<(number | null)[]>([])
   const [tab, setTab] = useState<'info' | 'tags'>('info')
+  // (Once opened, the Tags tab stays as it was behind the Info tab: what was checked and changed.)
+  const [tagsOpened, setTagsOpened] = useState(false)
   const album = useAlbum(libraryId, albumKey)
   const owner = useActiveLibrary().active?.is_owner === true
-  const play = usePlayMode()
   const navigate = useNavigate()
+  // (Changes on the Tags tab not saved yet.)
+  const [unsaved, setUnsaved] = useState(0)
+  const [ask, asking] = useConfirm()
+  const guard = (then: () => void) =>
+    unsaved
+      ? ask({
+          title: 'Leave without saving?',
+          body: `You have ${formatCountInText(unsaved)} unsaved ${unsaved === 1 ? 'change' : 'changes'} to the tags. Leaving drops ${unsaved === 1 ? 'it' : 'them'}.`,
+          yes: 'Leave without saving',
+          no: 'Keep editing',
+          danger: true,
+          then,
+        })
+      : then()
+  const close = () => guard(onClose)
   const a = album.data
   const track = a?.tracks.find((t) => t.item_key === trackKey) ?? null
   const name = track?.title ?? a?.title ?? 'Info'
 
   const go = (next: number | null) => {
     if (next === trackKey) return
-    setTrail((t) => [...t, trackKey])
-    setTrackKey(next)
+    guard(() => {
+      setTrail((t) => [...t, trackKey])
+      setTrackKey(next)
+    })
   }
-  const back = () => {
-    setTrackKey(trail.at(-1) ?? null)
-    setTrail((t) => t.slice(0, -1))
-  }
+  const back = () =>
+    guard(() => {
+      setTrackKey(trail.at(-1) ?? null)
+      setTrail((t) => t.slice(0, -1))
+    })
   const before = trail.length ? trail.at(-1) : undefined
   const backTo = before === undefined ? null : before === null ? a?.title : a?.tracks.find((t) => t.item_key === before)?.title
   const toArtist = a?.artist_item_key
-    ? () => {
-        onClose()
-        void navigate(`/library/artists/${a.artist_item_key}`)
-      }
+    ? () =>
+        guard(() => {
+          onClose()
+          void navigate(`/library/artists/${a.artist_item_key}`)
+        })
     : undefined
   const openAlbum = track ? () => go(null) : undefined
 
@@ -67,7 +88,7 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
       bare
       blurPage
       title={track ? `Track info: ${name}` : `Album info: ${name}`}
-      onClose={onClose}
+      onClose={close}
       panelClassName="relative h-[min(820px,92dvh)] w-full max-w-[1040px] overflow-hidden"
     >
       <div className="absolute right-3 top-3 z-10 flex gap-0.5">
@@ -89,7 +110,7 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
             </button>
           </Tooltip>
         )}
-        <button type="button" autoFocus aria-label="Close" onClick={onClose} className={roundIcon}>
+        <button type="button" autoFocus aria-label="Close" onClick={close} className={roundIcon}>
           <svg
             viewBox="0 0 24 24"
             className="size-[18px]"
@@ -141,33 +162,39 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
               >
                 Info
               </button>
-              {!play &&
-                (owner ? (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'tags'}
-                    onClick={() => setTab('tags')}
-                    className={tabClass(tab === 'tags')}
-                  >
+              {owner ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'tags'}
+                  onClick={() => {
+                    setTab('tags')
+                    setTagsOpened(true)
+                  }}
+                  className={tabClass(tab === 'tags')}
+                >
+                  Tags
+                </button>
+              ) : (
+                <Tooltip content="Only the server’s owner can change the files’ tags.">
+                  <button type="button" role="tab" aria-selected={false} aria-disabled className={tabClass(false)}>
                     Tags
                   </button>
-                ) : (
-                  <Tooltip content="Only the server’s owner can change the files’ tags.">
-                    <button type="button" role="tab" aria-selected={false} aria-disabled className={tabClass(false)}>
-                      Tags
-                    </button>
-                  </Tooltip>
-                ))}
+                </Tooltip>
+              )}
             </div>
-            {tab === 'tags' && owner && !play ? (
-              <InfoTags key={trackKey ?? 'album'} libraryId={libraryId} album={a} track={track} />
-            ) : (
+            {tab === 'info' && (
               <InfoAbout libraryId={libraryId} album={a} track={track} onTrack={go} onAlbum={openAlbum} onArtist={toArtist} />
+            )}
+            {owner && tagsOpened && (
+              <div className={tab === 'tags' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+                <InfoTags key={trackKey ?? 'album'} libraryId={libraryId} album={a} track={track} onUnsaved={setUnsaved} />
+              </div>
             )}
           </div>
         </div>
       )}
+      {asking}
     </Dialog>
   )
 }
