@@ -512,6 +512,11 @@ it('starts the next track where a long quiet ending begins, and fades that endin
     const second = elements().find((x) => x !== first)!
     expect(second.paused).toBe(false)
     expect(first.volume).toBeCloseTo(0.8)
+    // (Said in the log, for dev mode's panel.)
+    const { playerLog } = await import('./devLog')
+    expect(
+      playerLog().some((l) => /^In the quiet ending of .*: .* starts 61\.9 s before the end .*fades out over 10\.0 s/.test(l.text)),
+    ).toBe(true)
     // Once the next one’s music comes in, the rain goes out over the 10 seconds set.
     vi.advanceTimersByTime(1900 + 5000)
     first.dispatchEvent(new Event('timeupdate'))
@@ -523,6 +528,7 @@ it('starts the next track where a long quiet ending begins, and fades that endin
     expect(first.paused).toBe(true)
     expect(first.getAttribute('src')).toBeNull()
     expect(playingSrc(e)).toBe(301)
+    expect(playerLog().some((l) => l.text.startsWith('The long quiet ending of'))).toBe(true)
   } finally {
     vi.useRealTimers()
     delete (HTMLMediaElement.prototype as { duration?: number }).duration
