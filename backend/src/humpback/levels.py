@@ -122,11 +122,16 @@ def _command(exe: str, source: str, out: Path) -> list[str]:
     ]  # fmt: skip
 
 
-async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> Measured | None:
+async def of_file(
+    settings: Settings, client: LibraryClient, part_key: str, *, again: bool = False
+) -> Measured | None:
     """The levels and ramps of the file `client` gives for `part_key`, kept under it. None
-    when the file can't be read. (Kept levels from before the ramps: read again.)"""
+    when the file can't be read. (Kept levels from before the ramps: read again. `again`:
+    read again whatever's kept.)"""
     kept = kept_at(settings, part_key)
     try:
+        if again:
+            raise ValueError("read again")
         found = json.loads(await asyncio.to_thread(kept.read_text))
         if (
             isinstance(found, dict)

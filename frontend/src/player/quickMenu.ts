@@ -324,6 +324,8 @@ export function menuItems(
     showVersions: () => void
     /** Admins: mark a track as a cover (or not one), for everyone. */
     cover?: () => void
+    /** Dev mode (see private/dev-mode.md): a track's loudness as measured. */
+    loudness?: () => void
     /** Admins, outside Play, in a library of Humpback's own: say an artist or an album is
      * the same as another. */
     merge?: () => void
@@ -455,6 +457,7 @@ export function menuItems(
     add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
+  if (ctx.loudness) add('loudness', 'Loudness…', ICONS.loudness, ctx.loudness)
   if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
   addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`)
@@ -470,6 +473,7 @@ export const TAG_ICON = 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2
 
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
+  loudness: 'M3 12h2M7 8v8M11 4v16M15 9v6M19 11v2',
   // A preview: a note (not a play icon: the song's own play button is beside it).
   note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   stop: 'M6 6h12v12H6z',

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useMe, usePlayerSettings } from '../api/hooks'
+import { useDevMode, useMe, usePlayerSettings } from '../api/hooks'
 import { imageUrl, useActiveLibrary, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
@@ -21,6 +21,7 @@ import {
 } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 import { CoverDialog } from './Covers'
+import { LoudnessDialog } from './LoudnessDialog'
 import { MergeDialog } from './MergeDialog'
 import { EditTagsDialog } from './EditTagsDialog'
 import { LidarrArtistDialog } from './LidarrArtist'
@@ -85,6 +86,7 @@ export function QuickMenu() {
   const [shareOf, setShareOf] = useState<Shared | null>(null)
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
   const [coverOf, setCoverOf] = useState<{ libraryId: number; key: number } | null>(null)
+  const [loudnessOf, setLoudnessOf] = useState<{ libraryId: number; key: number; title: string } | null>(null)
   const [mergeOf, setMergeOf] = useState<Merging | null>(null)
   const [tagsOf, setTagsOf] = useState<Tagging | null>(null)
   const navigate = useNavigate()
@@ -99,11 +101,20 @@ export function QuickMenu() {
           onShare={setShareOf}
           onLidarr={setLidarrOf}
           onCover={setCoverOf}
+          onLoudness={setLoudnessOf}
           onMerge={setMergeOf}
           onTags={setTagsOf}
         />
       )}
       {coverOf && <CoverDialog libraryId={coverOf.libraryId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
+      {loudnessOf && (
+        <LoudnessDialog
+          libraryId={loudnessOf.libraryId}
+          itemKey={loudnessOf.key}
+          title={loudnessOf.title}
+          onClose={() => setLoudnessOf(null)}
+        />
+      )}
       {mergeOf && (
         <MergeDialog
           libraryId={mergeOf.libraryId}
@@ -156,6 +167,7 @@ function Menu({
   onShare,
   onLidarr,
   onCover,
+  onLoudness,
   onMerge,
   onTags,
 }: {
@@ -164,6 +176,7 @@ function Menu({
   onShare: (s: Shared) => void
   onLidarr: (name: string) => void
   onCover: (c: { libraryId: number; key: number }) => void
+  onLoudness: (l: { libraryId: number; key: number; title: string }) => void
   onMerge: (m: Merging) => void
   onTags: (t: Tagging) => void
 }) {
@@ -174,6 +187,7 @@ function Menu({
   const player = usePlayer()
   const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
+  const dev = useDevMode()
   const requests = useMyRequests()
   const { sidebar } = usePlayerSettings()
   const pins = usePins()
@@ -222,6 +236,7 @@ function Menu({
     },
     showVersions: () => t.kind === 'song' && onVersions({ libraryId: t.libraryId, key: t.key, title: t.title }),
     cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ libraryId: t.libraryId, key: t.key }) : undefined,
+    loudness: t.kind === 'song' && dev ? () => onLoudness({ libraryId: t.libraryId, key: t.key, title: t.title }) : undefined,
     // (Not in Play: nothing there edits the library.)
     merge:
       (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')

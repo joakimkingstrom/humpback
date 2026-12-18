@@ -889,6 +889,11 @@ let lateSeek: number | null = null
 
 const measured = new Map<number, { start: number[][]; end: number[][] }>()
 
+/** A track's ramps as measured, let go (they were measured again): asked for afresh. */
+export function forgetRamps(itemKey: number) {
+  measured.delete(itemKey)
+}
+
 /** A song with its ramps: its own (Plex gave them), else as measured, when they've come. */
 function withRamps(item: QueueItem): QueueItem {
   if (item.start_ramp?.length || item.end_ramp?.length) return item
