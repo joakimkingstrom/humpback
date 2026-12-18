@@ -37,17 +37,21 @@ from humpback.api.schemas import (
     ProfileLibrary,
     ProfileOut,
     SetupOut,
+    SignedInOut,
     UserOut,
 )
 from humpback.artwork.images import ImageError
 from humpback.auth import app_sign_in, invites, passwords, setup
 from humpback.auth.sessions import (
+    KEY_LENGTH,
     PIN_COOKIE,
     SESSION_COOKIE,
     clear_session_cookie,
     create_session,
     delete_session,
+    device_name,
     load_session,
+    session_key,
     set_session_cookie,
 )
 from humpback.db.models import (
@@ -416,6 +420,52 @@ async def logout(request: Request, response: Response, db: DbDep, settings: Sett
         await delete_session(db, token)
         await db.commit()
     clear_session_cookie(response, settings)
+
+
+@router.get("/sessions", response_model=list[SignedInOut])
+async def signed_in_where(request: Request, db: DbDep, user: UserDep) -> list[SignedInOut]:
+    """Where this account is signed in: every browser and app with a session, the one in
+    use first, then the most recently used."""
+    here = hash_session_token(request.cookies.get(SESSION_COOKIE) or "")
+    now = dt.datetime.now(dt.UTC)
+    sessions = (
+        await db.scalars(
+            select(Session)
+            .where(Session.user_id == user.id, Session.expires_at > now)
+            .order_by(Session.last_seen_at.desc())
+        )
+    ).all()
+    out = [
+        SignedInOut(
+            key=session_key(s.id),
+            device=device_name(s.user_agent),
+            signed_in_at=s.created_at,
+            last_used_at=s.last_seen_at,
+            current=s.id == here,
+        )
+        for s in sessions
+    ]
+    return sorted(out, key=lambda s: not s.current)
+
+
+@router.delete("/sessions/{key}", status_code=status.HTTP_204_NO_CONTENT)
+async def sign_out_there(key: str, request: Request, db: DbDep, user: UserDep) -> None:
+    """Sign one of this account's other browsers or apps out. The one in use signs out
+    with /logout."""
+    if len(key) != KEY_LENGTH:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not signed in there")
+    here = hash_session_token(request.cookies.get(SESSION_COOKIE) or "")
+    if session_key(here) == key:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Sign out of this one from the menu")
+    gone = await db.execute(
+        delete(Session).where(
+            Session.user_id == user.id,
+            func.substr(Session.id, 1, KEY_LENGTH) == key,
+        )
+    )
+    if not getattr(gone, "rowcount", 0):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not signed in there")
+    await db.commit()
 
 
 @router.get("/me", response_model=UserOut)

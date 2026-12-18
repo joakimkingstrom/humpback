@@ -309,7 +309,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'general',
                 label: 'General',
-                keywords: 'password passkey passkeys sign in Cloudflare Access linked sign-in link unlink',
+                keywords: 'password passkey passkeys sign in Cloudflare Access linked sign-in link unlink sessions signed in devices sign out iPhone desktop app',
               },
               {
                 slug: 'scrobbling',
