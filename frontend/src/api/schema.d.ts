@@ -14916,6 +14916,16 @@ export interface components {
             /** Database */
             database: boolean;
             worker: components["schemas"]["WorkerHealth"];
+            /**
+             * Api Level
+             * @description Raised whenever a route the iPhone app uses changes (humpback.api.app_api).
+             */
+            api_level: number;
+            /**
+             * Api Oldest
+             * @description The oldest API level an app may be built for and still work with this server.
+             */
+            api_oldest: number;
         };
         /**
          * HeardSoFarOut
