@@ -405,7 +405,8 @@ function QueueRow({
             onRated={(r) => setItemRating(item.item_key, r)}
           />
         </span>
-        <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>
+        {/* (As wide as a track of hours, so the stars stay in line whatever the length.) */}
+        <span className={`w-[3.75rem] shrink-0 px-2 text-right text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>
           {formatDuration(item.duration_ms)}
         </span>
       </div>
