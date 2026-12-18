@@ -354,8 +354,6 @@ export function Layout() {
       >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
-          {/* (In the desktop app: back, forward and reload, as a browser has them.) */}
-          <AppNavButtons />
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Humpback home'} onClick={(e) => waveFin(e.currentTarget)}>
             <Wordmark />
@@ -387,6 +385,8 @@ export function Layout() {
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
+            {/* (In the desktop app: back, forward and reload, as a browser has them; by the search.) */}
+            <AppNavButtons />
             <HeaderSearch />
             <ModeSwitch play={play} />
             <ThemeMenu />
