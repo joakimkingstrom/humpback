@@ -392,7 +392,7 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
+                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. A quiet ending longer than the most they may overlap (rain, a hum) fades out over that time once the next track’s music comes in. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>

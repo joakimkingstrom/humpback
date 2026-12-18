@@ -481,6 +481,54 @@ it('starts the next track in the quiet ending, both at full volume, and shows it
   }
 })
 
+it('starts the next track where a long quiet ending begins, and fades that ending out', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
+  rampsServed()
+  // A minute of rain after the music (quiet for its last 60.1 s, at −12 dB).
+  answers.set('/300/levels', {
+    levels: [],
+    start_ramp: [],
+    end_ramp: [
+      [-45, 0.25],
+      [-44, 59.75],
+      [-2, 60.25],
+    ],
+  })
+  const e = await engine()
+  e.setFades({ on: true, seconds: 10, onSkip: true, quietEnd: -12, quietStart: -12 })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    const first = elements()[0]
+    first.currentTime = 136
+    first.dispatchEvent(new Event('timeupdate')) // (64 s left: loaded, but not yet)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(elements().filter((x) => !x.paused)).toEqual([first])
+    first.currentTime = 138.5
+    first.dispatchEvent(new Event('timeupdate')) // (61.5 s left: the rain and the next’s intro)
+    await vi.advanceTimersByTimeAsync(0)
+    const second = elements().find((x) => x !== first)!
+    expect(second.paused).toBe(false)
+    expect(first.volume).toBeCloseTo(0.8)
+    // Once the next one’s music comes in, the rain goes out over the 10 seconds set.
+    vi.advanceTimersByTime(1900 + 5000)
+    first.dispatchEvent(new Event('timeupdate'))
+    expect(playingSrc(e)).toBe(301)
+    expect(first.volume).toBeGreaterThan(0.1)
+    expect(first.volume).toBeLessThan(0.75)
+    expect(second.volume).toBeCloseTo(0.8)
+    vi.advanceTimersByTime(5100)
+    expect(first.paused).toBe(true)
+    expect(first.getAttribute('src')).toBeNull()
+    expect(playingSrc(e)).toBe(301)
+  } finally {
+    vi.useRealTimers()
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
 it('keeps the next track silent until it takes over, with a silent intro', async () => {
   Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
   served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
