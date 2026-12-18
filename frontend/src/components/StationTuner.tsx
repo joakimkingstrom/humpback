@@ -5,7 +5,7 @@ import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationS
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { useActiveLibrary } from '../api/library'
-import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, stationDjs } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, guestDjOf, stationDjs } from '../player/stations'
 import { DjLogo } from './DjLogo'
 import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
@@ -19,7 +19,8 @@ type Dials = StationSpec['dials']
  * The DJ button (the bar and now playing). While one of your stations plays: its DJ, any of
  * them, and the station's dials, changed while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
- * it (one of GUEST_DJS, or none), its logo on the button.
+ * it (one of GUEST_DJS, or none). The DJ's logo on the button, a station's DJ's too (no DJ
+ * and the energy arc have none: the dial).
  */
 export function DjButton({ big = false }: { big?: boolean }) {
   const player = usePlayer()
@@ -27,7 +28,8 @@ export function DjButton({ big = false }: { big?: boolean }) {
   const button = useRef<HTMLButtonElement>(null)
   const st = player.station
   if (player.libraryId === null) return null
-  const on = Boolean(st || player.guestDj)
+  // (A station's DJ, or the one on what's playing; the Roadie's logo whichever plays it.)
+  const logo = st ? guestDjOf(st.spec.dj) : player.guestDj
   const tip = st
     ? `DJ: ${DJ_NAMES[st.spec.dj]} · change it or turn the dials`
     : `DJ: ${player.guestDj ? GUEST_DJ_NAMES[player.guestDj] : 'none'}`
@@ -40,10 +42,10 @@ export function DjButton({ big = false }: { big?: boolean }) {
           aria-label={st ? 'The station’s DJ and dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
+          className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || logo ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
         >
-          {player.guestDj && !st ? (
-            <DjLogo dj={player.guestDj} className={big ? 'size-7 text-text' : 'size-6 text-text'} />
+          {logo ? (
+            <DjLogo dj={logo} className={big ? 'size-7 text-text' : 'size-6 text-text'} />
           ) : (
             <svg
               viewBox="0 0 24 24"

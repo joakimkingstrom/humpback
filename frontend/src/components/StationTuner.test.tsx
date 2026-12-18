@@ -138,3 +138,23 @@ it('a station with no DJ can have any of them while it plays', async () => {
   fireEvent.click(screen.getByRole('option', { name: 'The Encore' }))
   expect(tuneStation).toHaveBeenCalledWith({ dj: 'twofer' })
 })
+
+it('shows the station’s DJ’s logo on the button, and the dial for no DJ or the energy arc', () => {
+  const button = () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DjButton />
+      </QueryClientProvider>,
+    )
+    return screen.getByRole('button', { name: 'The station’s DJ and dials' })
+  }
+  spec = { ...spec, dj: 'groupie' }
+  const withLogo = button().innerHTML
+  cleanup()
+  spec = { ...spec, dj: 'none' }
+  const plain = button().innerHTML
+  cleanup()
+  spec = { ...spec, dj: 'arc' }
+  expect(button().innerHTML).toBe(plain)
+  expect(withLogo).not.toBe(plain)
+})
