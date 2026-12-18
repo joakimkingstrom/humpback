@@ -173,10 +173,12 @@ class LibraryClient:
             follow_redirects=False,
         )
 
-    async def levels(self, item_key: int, points: int = 128) -> Measured | None:
+    async def levels(
+        self, item_key: int, points: int = 128, *, again: bool = False
+    ) -> Measured | None:
         """A track's loudness along it, and how its intro and ending go, read from its own
-        file the first time it's asked for and kept (humpback.levels). None when it has no
-        file, or it can't be read."""
+        file the first time it's asked for and kept (humpback.levels); with `again`, read
+        again whatever's kept. None when it has no file, or it can't be read."""
         from humpback import levels
         from humpback.db.models import Track
 
@@ -186,7 +188,7 @@ class LibraryClient:
         found = PART.match(part) if part else None
         if not part or not found or ".." in part:
             return None
-        return await levels.of_file(self._settings, self, part)
+        return await levels.of_file(self._settings, self, part, again=again)
 
     # --- play queues (humpback.own_queues) -----------------------------------------------
 
