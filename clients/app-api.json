@@ -851,6 +851,21 @@
         },
         "type": "object"
       },
+      "CloseEnoughOut": {
+        "properties": {
+          "after": {
+            "type": "integer"
+          },
+          "next": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after",
+          "next"
+        ],
+        "type": "object"
+      },
       "CoverOf": {
         "properties": {
           "artist": {
@@ -1691,6 +1706,25 @@
           "fades": {
             "default": true,
             "type": "boolean"
+          },
+          "guest_dj": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bridge",
+                  "stretch",
+                  "freeze",
+                  "contempo",
+                  "twofer",
+                  "groupie",
+                  "friends"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "headroom_db": {
             "default": 0,
@@ -2534,7 +2568,8 @@
               "album",
               "playlist",
               "artist",
-              "collection"
+              "collection",
+              "station"
             ],
             "type": "string"
           },
@@ -2551,6 +2586,16 @@
                 "type": "null"
               }
             ]
+          },
+          "station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueStationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2560,6 +2605,16 @@
       },
       "QueueItemOut": {
         "properties": {
+          "added_by": {
+            "default": "you",
+            "enum": [
+              "you",
+              "station",
+              "dj",
+              "moar"
+            ],
+            "type": "string"
+          },
           "album": {
             "anyOf": [
               {
@@ -2841,6 +2896,31 @@
       },
       "QueueOut": {
         "properties": {
+          "close": {
+            "items": {
+              "$ref": "#/components/schemas/CloseEnoughOut"
+            },
+            "type": "array"
+          },
+          "dj": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bridge",
+                  "stretch",
+                  "freeze",
+                  "contempo",
+                  "twofer",
+                  "groupie",
+                  "friends"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/QueueItemOut"
@@ -2862,6 +2942,16 @@
           },
           "shuffled": {
             "type": "boolean"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueStationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total": {
             "type": "integer"
@@ -2888,6 +2978,83 @@
         },
         "required": [
           "shuffle"
+        ],
+        "type": "object"
+      },
+      "QueueStationIn": {
+        "properties": {
+          "elapsed_s": {
+            "default": 0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "played": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/StationRules"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/StationSpec"
+          }
+        },
+        "required": [
+          "name",
+          "spec"
+        ],
+        "type": "object"
+      },
+      "QueueStationOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/StationRules"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/StationSpec"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "spec",
+          "rules",
+          "started_at"
         ],
         "type": "object"
       },
@@ -4059,6 +4226,24 @@
         ],
         "type": "object"
       },
+      "TimelineOut": {
+        "properties": {
+          "queue_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "queue_version"
+        ],
+        "type": "object"
+      },
       "TrackOut": {
         "properties": {
           "album_item_key": {
@@ -4464,7 +4649,7 @@
     }
   },
   "info": {
-    "version": "1"
+    "version": "2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5632,7 +5817,15 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineOut"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6283,6 +6476,6 @@
       }
     }
   },
-  "x-humpback-api-level": 1,
+  "x-humpback-api-level": 2,
   "x-humpback-api-oldest": 1
 }
