@@ -390,3 +390,30 @@ async def test_without_the_analysis_a_station_plays_without_its_dj(
         headers=CSRF,
     )
     assert [s["item_key"] for s in dj.json()["songs"]] == [304]
+
+
+async def test_in_dev_mode_a_station_says_why_it_picked_each(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dev mode (private/dev-mode.md): each pick of a station's, and why, in the DJ log."""
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", ON_THE_WAY)
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+    monkeypatch.setattr(get_settings(), "mode", "dev")
+    got = await owner.post(
+        f"/api/libraries/{sid}/radio/next",
+        json={"station": {"source": {"kind": "library"}, "dj": "arc"}, "history": [], "count": 2},
+        headers=CSRF,
+    )
+    assert len(got.json()["songs"]) == 2
+    lines = [line["text"] for line in (await owner.get("/api/dev/dj-log")).json()]
+    picks = [line for line in lines if line.startswith("Station: ")]
+    assert len(picks) == 2
+    assert "to start, from" in picks[0] and "the energy arc at" in picks[0]

@@ -162,3 +162,39 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
     assert await dj("friends", 300, avoid=[303]) == [305]  # (Secret Band: the circle's)
     assert await dj("friends", 300) in ([303], [305])
     assert await dj("friends", 301, avoid=[303, 305]) == []
+
+
+async def test_in_dev_mode_the_djs_say_why(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dev mode (private/dev-mode.md): each DJ's choice, and why, in the person's DJ log."""
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+    url = f"/api/libraries/{sid}/radio/dj"
+
+    async def dj(name: str, after: int, **more: Any) -> None:
+        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
+        assert got.status_code == 200, got.text
+
+    # Outside dev mode: nothing noted, and nothing to ask.
+    await dj("bridge", 300, next=303)
+    assert (await owner.get("/api/dev/dj-log")).status_code == 404
+    monkeypatch.setattr(get_settings(), "mode", "dev")
+    assert (await owner.get("/api/dev/dj-log")).json() == []
+    await dj("bridge", 300, next=301)
+    await dj("bridge", 300, next=303)
+    await dj("freeze", 300)
+    lines = [line["text"] for line in (await owner.get("/api/dev/dj-log")).json()]
+    assert lines[0].startswith("The Roadie, after ") and "Paranoid Android: nothing" in lines[0]
+    assert "no bridge needed" in lines[0] and "the closest of" in lines[0]
+    assert "Portishead · Glory Box" in lines[1] and "a sonic path of" in lines[1]
+    assert lines[2].startswith("The Residency, after ") and "that sound alike" in lines[2]
+    # (Anyone else's log is their own.)
+    assert all(isinstance(line["at"], int) for line in (await owner.get("/api/dev/dj-log")).json())
