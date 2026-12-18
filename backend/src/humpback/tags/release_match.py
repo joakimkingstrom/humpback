@@ -12,6 +12,7 @@ downloaded that release), by sound for most of the files, or by a near-certain s
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -20,7 +21,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import musicbrainz
+from humpback import liner_notes, musicbrainz
 from humpback.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track
 from humpback.tags.identify import file_key
 from humpback.tags.mbapply import MB_FIELDS, AlbumFile, match, plan_file, wanted
@@ -347,3 +348,134 @@ def _tagged(files: list[AlbumFile]) -> list[tuple[str, Source]]:
     if len(ids) == 1 and (tagged := ids.pop()):
         return [(str(tagged), "tags")]
     return []
+
+
+# --- the info panel's Tags tab: every tag MusicBrainz has, compared --------------------------
+
+# What the Tags tab compares: the release's tags (but genres, which come from the library, not
+# MusicBrainz), and the credits and numbers a release lookup with its relationships gives.
+COMPARED_EXTRA = ("composer", "lyricist", "label", "catalognumber", "barcode", "isrc")
+COMPARED = (*(f for f in MB_FIELDS if f != "genre"), *COMPARED_EXTRA)
+
+
+@dataclass
+class FileCompared:
+    file_id: int
+    item_key: int | None
+    track_id: str | None  # the release track it's matched to (None: none)
+    values: dict[str, Any]  # what MusicBrainz says, as it would be written, where it differs
+    same: list[str]  # the fields where the file already says what MusicBrainz does
+
+
+@dataclass
+class Compared:
+    release: musicbrainz.Candidate | None
+    source: Source | None  # None: the release was picked
+    note: str | None
+    files: list[FileCompared]
+
+
+def known_tags(m: MediaFile) -> dict[str, list[str]]:
+    """A file's fields the tag editor knows (every tag read), else its scan's."""
+    known = (m.all_tags or {}).get("known")
+    if isinstance(known, dict):
+        return known
+    return {
+        k: [str(x) for x in v] if isinstance(v, list) else [str(v)]
+        for k, v in (m.tags or {}).items()
+        if v not in (None, "", [])
+    }
+
+
+def _people(values: list[str] | str) -> set[str]:
+    items = [values] if isinstance(values, str) else values
+    return {
+        " ".join(n.split()).casefold()
+        for v in items
+        for n in str(v).replace(" / ", ";").split(";")
+        if n.strip()
+    }
+
+
+def _agrees(field: str, have: list[str], mb: str, isrcs: list[str]) -> bool:
+    if not have:
+        return False
+    if field in ("composer", "lyricist"):
+        return _people(have) == _people(mb)
+    if field == "barcode":
+        return re.sub(r"\D", "", have[0]) == re.sub(r"\D", "", mb)
+    if field == "isrc":
+        mine = have[0].replace("-", "").strip().upper()
+        return mine in {i.replace("-", "").upper() for i in isrcs or [mb]}
+    return " ".join(have[0].split()).casefold() == " ".join(mb.split()).casefold()
+
+
+async def compare(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    library_id: int,
+    album_key: int,
+    release_id: str | None = None,
+) -> Compared:
+    """Every tag MusicBrainz has for the album's files, compared with what they say: the
+    release picked (`release_id`), else the likeliest. Nothing is written. Raises NoFiles,
+    and MusicBrainz's errors."""
+    media = await album_media(db, library_id, album_key)
+    if not media:
+        raise NoFiles
+    files = [as_album_file(m) for m in media]
+    source: Source | None = None
+    note: str | None = None
+    mapping: dict[int, str | None] | None = None
+    if release_id is None:
+        found = await best(db, http, library_id, album_key)
+        if found.release is None:
+            return Compared(None, None, found.note, [])
+        release_id, source, note = found.release.id, found.source, found.note
+        if found.plan is not None and found.plan.release.id == release_id:
+            mapping = found.plan.mapping
+    release, raw = await musicbrainz.release_with_credits(http, release_id)
+    if mapping is None:
+        mapping = match(files, release)
+    credits = liner_notes.release_credits(raw)
+    tracks = {t.id: t for t in release.tracks}
+    album = await db.get(Album, (library_id, album_key))
+    year = album.year if album else None
+    fields = set(COMPARED)
+    out: list[FileCompared] = []
+    for f, m in zip(files, media, strict=True):
+        track_id = mapping.get(f.id)
+        track = tracks.get(track_id or "")
+        if track is None:
+            out.append(FileCompared(f.id, f.item_key, None, {}, []))
+            continue
+        values = wanted(release, track, [], year)
+        differs = plan_file(f.tags, values, fields)
+        same = [
+            field
+            for field in COMPARED
+            if field in values
+            and values.get(field)
+            and field not in differs
+            and clean(field, f.tags.get(field)) not in (None, "", [])
+        ]
+        own = credits.of(track.id)
+        extra: dict[str, str | None] = {
+            "composer": "; ".join(own.names("Written by")) or None,
+            "lyricist": "; ".join(own.names("Lyrics by")) or None,
+            "label": release.summary.label,
+            "catalognumber": release.summary.catalog_number,
+            "barcode": release.summary.barcode,
+            "isrc": own.isrcs[0] if own.isrcs else None,
+        }
+        known = known_tags(m)
+        for field, mb in extra.items():
+            if not mb:
+                continue
+            if _agrees(field, known.get(field) or [], mb, own.isrcs):
+                same.append(field)
+            else:
+                differs[field] = mb
+        out.append(FileCompared(f.id, f.item_key, track.id, differs, same))
+    picked = dataclasses.replace(release.summary, score=100)
+    return Compared(picked, source, note, out)

@@ -24,6 +24,7 @@ import { CoverDialog } from './Covers'
 import { LoudnessDialog } from './LoudnessDialog'
 import { MergeDialog } from './MergeDialog'
 import { EditTagsDialog } from './EditTagsDialog'
+import { InfoDialog, type InfoOf } from './InfoDialog'
 import { LidarrArtistDialog } from './LidarrArtist'
 import { useLidarrAvailable } from '../api/lidarr'
 import { useMyRequests } from '../api/requests'
@@ -89,6 +90,7 @@ export function QuickMenu() {
   const [loudnessOf, setLoudnessOf] = useState<{ libraryId: number; key: number; title: string } | null>(null)
   const [mergeOf, setMergeOf] = useState<Merging | null>(null)
   const [tagsOf, setTagsOf] = useState<Tagging | null>(null)
+  const [infoOf, setInfoOf] = useState<InfoOf | null>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   return (
@@ -104,8 +106,10 @@ export function QuickMenu() {
           onLoudness={setLoudnessOf}
           onMerge={setMergeOf}
           onTags={setTagsOf}
+          onInfo={setInfoOf}
         />
       )}
+      {infoOf && <InfoDialog key={`${infoOf.albumKey}:${infoOf.trackKey}`} of={infoOf} onClose={() => setInfoOf(null)} />}
       {coverOf && <CoverDialog libraryId={coverOf.libraryId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
       {loudnessOf && (
         <LoudnessDialog
@@ -170,6 +174,7 @@ function Menu({
   onLoudness,
   onMerge,
   onTags,
+  onInfo,
 }: {
   at: Open
   onVersions: (v: { libraryId: number; key: number; title: string }) => void
@@ -179,6 +184,7 @@ function Menu({
   onLoudness: (l: { libraryId: number; key: number; title: string }) => void
   onMerge: (m: Merging) => void
   onTags: (t: Tagging) => void
+  onInfo: (i: InfoOf) => void
 }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
@@ -242,6 +248,12 @@ function Menu({
       (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')
         ? () => onMerge({ libraryId: t.libraryId, kind: t.kind, key: t.key, title: t.title })
         : undefined,
+    info:
+      t.kind === 'album'
+        ? () => onInfo({ libraryId: t.libraryId, albumKey: t.key, trackKey: null })
+        : t.kind === 'song' && t.albumKey
+          ? () => onInfo({ libraryId: t.libraryId, albumKey: t.albumKey!, trackKey: t.key })
+          : undefined,
     // (Server owners, outside Play.)
     editTags:
       (t.kind === 'artist' || t.kind === 'album' || t.kind === 'song') && owner && !play

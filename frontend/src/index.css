@@ -618,6 +618,40 @@ input[type='range'].accent-range:focus-visible {
   pointer-events: none;
   will-change: transform;
 }
+/* A dialog over the page (the info panel) blurs the page's content, not the app's background,
+ * which may be blurred already. */
+body[data-blur-page] [data-page-area],
+body[data-blur-page] .pop-header,
+body[data-blur-page] .side-panel {
+  filter: blur(6px);
+  transition: filter 0.2s;
+}
+/* The info panel's record: out from behind its sleeve as the panel opens, turning, as in the crate. */
+.info-lp {
+  position: absolute;
+  inset: 0;
+  animation: info-lp-out 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+}
+.info-lp > div {
+  position: absolute;
+  inset: 3%;
+  border-radius: 9999px;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.5);
+}
+@keyframes info-lp-out {
+  from {
+    transform: translateX(0) rotate(0deg);
+  }
+  to {
+    transform: translateX(46%) rotate(160deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .info-lp {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+}
 /* The record: a circle a little inside the sleeve's square, turning as it slides out. */
 .flow-lp > div {
   position: absolute;

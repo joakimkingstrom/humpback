@@ -22,7 +22,7 @@ const styleName = (style: string) => style.split('---').at(-1) ?? style
  * the dials, the styles it sounds like and the instruments heard in it (and where along it).
  * Nothing for a track that hasn't been analysed.
  */
-export function TrackSound({ libraryId, itemKey }: { libraryId: number; itemKey: number }) {
+export function TrackSound({ libraryId, itemKey, title = 'The sound' }: { libraryId: number; itemKey: number; title?: string }) {
   const sound = useTrackSound(libraryId, itemKey)
   const dev = useDevMode()
   if (!sound) return null
@@ -40,8 +40,8 @@ export function TrackSound({ libraryId, itemKey }: { libraryId: number; itemKey:
   const instruments = sound.instruments ?? []
   if (facts.length === 0 && instruments.length === 0 && !dev) return null
   return (
-    <section aria-label="The sound" className="relative">
-      <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">The sound</h4>
+    <section aria-label={title} className="relative">
+      <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{title}</h4>
       {facts.length > 0 && (
         <dl className="flex flex-wrap gap-x-6 gap-y-2">
           {facts.map(([k, v]) => (

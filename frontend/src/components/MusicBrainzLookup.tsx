@@ -14,7 +14,7 @@ import {
   type MbRelease,
 } from '../api/files'
 import { formatCount, formatDuration } from '../format'
-import { fieldLabel, showOld, showValue } from '../tags'
+import { fieldLabel, releaseFacts, showOld, showValue } from '../tags'
 import { Dialog } from './Dialog'
 import { Badge, Button, Notice, Spinner } from './ui'
 import { fieldClass } from './looks'
@@ -96,7 +96,7 @@ export function MusicBrainzLookup({
   )
 }
 
-function Cover({ libraryId, id, className }: { libraryId: number; id: string; className: string }) {
+export function Cover({ libraryId, id, className }: { libraryId: number; id: string; className: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <span aria-hidden className={`${className} shrink-0 rounded-md bg-surface-2`} />
   return (
@@ -108,13 +108,6 @@ function Cover({ libraryId, id, className }: { libraryId: number; id: string; cl
       className={`${className} shrink-0 rounded-md bg-surface-2 object-cover`}
     />
   )
-}
-
-function releaseFacts(r: MbRelease): string {
-  const label = [r.label, r.catalog_number].filter(Boolean).join(' ')
-  return [r.date, r.country, r.formats, `${r.track_count} tracks`, label, r.type, r.status !== 'Official' ? r.status : null]
-    .filter(Boolean)
-    .join(' · ')
 }
 
 function ReleaseRow({
@@ -183,7 +176,7 @@ function SoundsLike({ libraryId, albumKey, onPick }: { libraryId: number; albumK
   )
 }
 
-function ReleaseSearch({
+export function ReleaseSearch({
   libraryId,
   albumKey,
   search,
