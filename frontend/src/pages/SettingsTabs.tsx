@@ -463,7 +463,7 @@ export function Fades() {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-medium">
-                      <Help text="A panel over the page shows how loud the tracks playing are now, against the track’s own loudness (the scale the quiet ending and intro are set on) and against full scale. For finding the levels that suit your music.">
+                      <Help text="A panel over the page shows how loud the tracks playing are now, against the track’s own loudness (the scale the quiet ending and intro are set on) and against full scale. It also says when the next track starts and why, and keeps a log of what the player did, to copy into a bug report.">
                         Show the sound level
                       </Help>
                     </span>

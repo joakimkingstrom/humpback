@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useDevMode, usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { useLevels, type QueueItem } from '../api/player'
-import { deckLevels, setMetering, usePlayer, type DeckLevel } from '../player/engine'
+import { deckLevels, fadeOutlook, setMetering, usePlayer, type DeckLevel, type FadeOutlook } from '../player/engine'
+import { clock as timeOfDay, logText, named, playerLog, secs, watchLog, type LogLine } from '../player/devLog'
 import { decibels, wholeLevel } from '../player/soundLevel'
-import { Help } from './ui'
+import { Button, FoldChevron, Help } from './ui'
 
 /** How often the panel reads the decks (ms). */
 const EVERY_MS = 200
@@ -30,10 +31,14 @@ export function SoundLevelPanel() {
   const save = useSetPreferences()
   const player = usePlayer()
   const [decks, setDecks] = useState<DeckLevel[]>([])
+  const [outlook, setOutlook] = useState<FadeOutlook | null>(null)
   useEffect(() => {
     if (!on) return
     setMetering(true)
-    const t = setInterval(() => setDecks(deckLevels()), EVERY_MS)
+    const t = setInterval(() => {
+      setDecks(deckLevels())
+      setOutlook(fadeOutlook())
+    }, EVERY_MS)
     return () => clearInterval(t)
   }, [on])
   if (!on) return null
@@ -41,7 +46,7 @@ export function SoundLevelPanel() {
   return (
     <section
       aria-label="Sound level"
-      className="pop-card fixed bottom-24 right-4 z-30 w-72 rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur max-md:bottom-36"
+      className="pop-card fixed bottom-24 right-4 z-30 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur max-md:bottom-36"
     >
       <header className="mb-3 flex items-center justify-between gap-2">
         <h2 className="font-medium">
@@ -76,6 +81,8 @@ export function SoundLevelPanel() {
       {decks.length > 0 && !heard && (
         <p className="mt-3 text-xs text-muted">From the loudness analysis: this browser can’t measure the sound as it plays.</p>
       )}
+      {outlook && decks.length > 0 && <NextFade outlook={outlook} />}
+      <PlayerLog />
     </section>
   )
 }
@@ -138,3 +145,84 @@ function DeckRow({
 
 const title = (item: QueueItem) => [item.artist, item.title].filter(Boolean).join(' · ')
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** The next fade: when the next track starts, and what it's timed by (or why there's none). */
+function NextFade({ outlook: o }: { outlook: FadeOutlook }) {
+  return (
+    <section aria-label="Next track" className="mt-4 border-t border-border pt-3 text-xs">
+      <h3 className="mb-1 font-medium text-text">Next track</h3>
+      {o.next && <p className="truncate text-sm">{named(o.next)}</p>}
+      {o.plan ? (
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted tabular-nums">
+          <dt>Starts</dt>
+          <dd>
+            {o.startsIn !== null && o.startsIn > 0 ? `in ${clock(o.startsIn)}, ` : ''}
+            {secs(o.plan.start)} before the end
+          </dd>
+          <dt>Quiet ending</dt>
+          <dd>{o.tail !== null ? secs(o.tail) : 'not measured'}</dd>
+          <dt>Quiet intro</dt>
+          <dd>{o.intro !== null ? secs(o.intro) : 'not measured'}</dd>
+          {o.plan.cut && (
+            <>
+              <dt>Long ending</dt>
+              <dd>
+                fades out over {secs(o.plan.cut.seconds)}, {secs(o.plan.cut.after)} after the next starts
+              </dd>
+            </>
+          )}
+        </dl>
+      ) : (
+        <p className="mt-1 text-muted">{o.why}</p>
+      )}
+    </section>
+  )
+}
+
+/** What the player did and why, newest first; copied whole for a bug report. */
+function PlayerLog() {
+  const [open, setOpen] = useState(false)
+  const [lines, setLines] = useState<readonly LogLine[]>(() => [...playerLog()])
+  const [copied, setCopied] = useState(false)
+  useEffect(() => watchLog(() => setLines([...playerLog()])), [])
+  return (
+    <section aria-label="Player log" className="mt-4 border-t border-border pt-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} className="-ml-3">
+          <FoldChevron open={open} />
+          Log
+        </Button>
+        {open && lines.length > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              void navigator.clipboard?.writeText(logText(lines)).then(() => {
+                setCopied(true)
+                setTimeout(() => setCopied(false), 2000)
+              })
+            }
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+        )}
+      </div>
+      {open &&
+        (lines.length === 0 ? (
+          <p className="text-muted">Nothing yet.</p>
+        ) : (
+          <ol className="mt-1 space-y-1 text-muted">
+            {[...lines]
+              .reverse()
+              .slice(0, 50)
+              .map((l, k) => (
+                <li key={`${l.at}-${k}`} className="flex gap-2">
+                  <span className="shrink-0 tabular-nums">{timeOfDay(l.at)}</span>
+                  <span className="min-w-0 break-words text-text">{l.text}</span>
+                </li>
+              ))}
+          </ol>
+        ))}
+    </section>
+  )
+}
