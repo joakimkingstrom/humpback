@@ -302,6 +302,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed In Where
+         * @description Where this account is signed in: every browser and app with a session, the one in
+         *     use first, then the most recently used.
+         */
+        get: operations["signed_in_where_api_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign Out There
+         * @description Sign one of this account's other browsers or apps out. The one in use signs out
+         *     with /logout.
+         */
+        delete: operations["sign_out_there_api_auth_sessions__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -22551,6 +22593,35 @@ export interface components {
              */
             count?: number | null;
         };
+        /** SignedInOut */
+        SignedInOut: {
+            /**
+             * Key
+             * @description Names the session, to sign it out.
+             */
+            key: string;
+            /**
+             * Device
+             * @description From its user agent: "The iPhone app", "Safari on Mac".
+             */
+            device: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+            /**
+             * Last Used At
+             * Format: date-time
+             * @description Kept to the hour.
+             */
+            last_used_at: string;
+            /**
+             * Current
+             * @description The session this request came with.
+             */
+            current: boolean;
+        };
         /** SimilarArtistOut */
         SimilarArtistOut: {
             /** Name */
@@ -25590,6 +25661,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    signed_in_where_api_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInOut"][];
+                };
+            };
+        };
+    };
+    sign_out_there_api_auth_sessions__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

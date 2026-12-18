@@ -7,10 +7,11 @@ import { Button, Notice, Spinner } from '../components/ui'
 import { appSignInRequest } from '../appSignIn'
 import { LoginShell } from './LoginPage'
 
-/** Signing the desktop app in from a browser, where passkeys and sign-in providers work
- * (backend humpback.auth.app_sign_in). Signed out, it's the usual sign-in first, back here
- * after. Signed in, the person says yes, and the code goes back to the app, which listens on
- * this computer only. */
+/** Signing the desktop or iPhone app in from a browser, where passkeys and sign-in providers
+ * work (backend humpback.auth.app_sign_in). Signed out, it's the usual sign-in first, back here
+ * after. Signed in, the person says yes, and the code goes back to the app: the desktop app
+ * listens on this computer only; the iPhone app's sign-in sheet takes it and closes. On the
+ * iPhone, Not now closes the sheet too (`error=declined`), with no code. */
 export function AppSignInPage({ leave = (url: string) => window.location.replace(url) }: { leave?: (url: string) => void }) {
   const location = useLocation()
   const me = useMe()
@@ -22,13 +23,13 @@ export function AppSignInPage({ leave = (url: string) => window.location.replace
       if (!request) return
       setGone('app')
       const back = new URLSearchParams({ code, state: request.state })
-      leave(`http://127.0.0.1:${request.port}/signed-in?${back}`)
+      leave(`${request.back}?${back}`)
     },
   })
   if (!request)
     return (
       <LoginShell>
-        <p className="text-sm text-muted">This link signs in the desktop app. Choose Sign in in the app to get a new one.</p>
+        <p className="text-sm text-muted">This link signs in a Humpback app. Choose Sign in in the app to get a new one.</p>
       </LoginShell>
     )
   if (me.isPending)
@@ -46,13 +47,20 @@ export function AppSignInPage({ leave = (url: string) => window.location.replace
         <p className="text-sm">The app isn’t signed in. You can close this tab.</p>
       ) : (
         <div className="space-y-4">
-          <p className="font-medium">Sign in to the desktop app?</p>
+          <p className="font-medium">{request.app === 'iphone' ? 'Sign in to the iPhone app?' : 'Sign in to the desktop app?'}</p>
           <p className="text-sm text-muted">Only say yes if you chose Sign in in the Humpback app just now.</p>
           {yes.isError && <Notice tone="error">{errorMessage(yes.error)}</Notice>}
           <Button variant="primary" size="lg" className="w-full" busy={yes.isPending} onClick={() => yes.mutate(request.challenge)}>
             Continue as {me.data.username}
           </Button>
-          <Button variant="ghost" className="w-full" onClick={() => setGone('no')}>
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => {
+              setGone('no')
+              if (request.app === 'iphone') leave(`${request.back}?${new URLSearchParams({ error: 'declined', state: request.state })}`)
+            }}
+          >
             Not now
           </Button>
         </div>

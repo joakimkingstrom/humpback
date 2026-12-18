@@ -127,6 +127,14 @@ class PasskeyOut(BaseModel):
     last_used_at: dt.datetime | None
 
 
+class SignedInOut(BaseModel):
+    key: str = Field(description="Names the session, to sign it out.")
+    device: str = Field(description='From its user agent: "The iPhone app", "Safari on Mac".')
+    signed_in_at: dt.datetime
+    last_used_at: dt.datetime = Field(description="Kept to the hour.")
+    current: bool = Field(description="The session this request came with.")
+
+
 class AppPasswordIn(BaseModel):
     name: str = Field(min_length=1, max_length=80, description="Which app it's for.")
 

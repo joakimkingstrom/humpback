@@ -102,6 +102,24 @@ export const inviteLink = (token: string) => `${window.location.origin}/invite/$
 
 // --- passkeys ---------------------------------------------------------------------------
 
+const signedInWhere = ['auth', 'sessions'] as const
+
+export type SignedInWhere = Schemas['SignedInOut']
+
+/** Where this account is signed in: every browser and app, the one in use first. */
+export function useSignedInWhere() {
+  return useQuery({ queryKey: signedInWhere, queryFn: () => unwrap(api.GET('/api/auth/sessions')) })
+}
+
+/** Sign one of the other browsers or apps out. */
+export function useSignOutThere() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => unwrap(api.DELETE('/api/auth/sessions/{key}', { params: { path: { key } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: signedInWhere }),
+  })
+}
+
 const passkeys = ['auth', 'passkeys'] as const
 
 type Json = Record<string, unknown>

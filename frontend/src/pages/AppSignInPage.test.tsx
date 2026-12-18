@@ -12,13 +12,14 @@ afterEach(() => {
 
 const CHALLENGE = 'lOTDQhUyOJd46iaj98Fn_xiJYJ1mbH82TlfQaukEbLc'
 const LINK = `/app-sign-in?challenge=${CHALLENGE}&port=51234&state=abcdefghijklmnop`
+const IPHONE_LINK = `/app-sign-in?challenge=${CHALLENGE}&app=iphone&state=abcdefghijklmnop`
 
 function LoginSpy() {
   const location = useLocation()
   return <p>Sign in, then back to {(location.state as { from: string }).from}</p>
 }
 
-function show(signedIn: boolean, leave = vi.fn()) {
+function show(signedIn: boolean, leave = vi.fn(), link = LINK) {
   const posted: unknown[] = []
   vi.stubGlobal(
     'fetch',
@@ -37,7 +38,7 @@ function show(signedIn: boolean, leave = vi.fn()) {
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[LINK]}>
+      <MemoryRouter initialEntries={[link]}>
         <Routes>
           <Route path="/app-sign-in" element={<AppSignInPage leave={leave} />} />
           <Route path="/login" element={<LoginSpy />} />
@@ -72,12 +73,37 @@ it('sends nothing when the person says no', async () => {
 it('only takes what the app sends', () => {
   expect(appSignInRequest(`?challenge=${CHALLENGE}&port=51234&state=abcdefghijklmnop`)).toEqual({
     challenge: CHALLENGE,
-    port: 51234,
     state: 'abcdefghijklmnop',
+    app: 'desktop',
+    back: 'http://127.0.0.1:51234/signed-in',
   })
+  expect(appSignInRequest(`?challenge=${CHALLENGE}&app=iphone&state=abcdefghijklmnop`)).toEqual({
+    challenge: CHALLENGE,
+    state: 'abcdefghijklmnop',
+    app: 'iphone',
+    back: 'humpback://signed-in',
+  })
+  expect(appSignInRequest(`?challenge=${CHALLENGE}&app=iphone&port=51234&state=abcdefghijklmnop`)).toBeNull()
+  expect(appSignInRequest(`?challenge=${CHALLENGE}&app=iphone&state=x`)).toBeNull()
   expect(appSignInRequest(`?challenge=${CHALLENGE}&port=80&state=abcdefghijklmnop`)).toBeNull()
   expect(appSignInRequest(`?challenge=${CHALLENGE}&port=51234.5&state=abcdefghijklmnop`)).toBeNull()
   expect(appSignInRequest(`?challenge=short&port=51234&state=abcdefghijklmnop`)).toBeNull()
   expect(appSignInRequest(`?challenge=${CHALLENGE}&port=51234&state=x`)).toBeNull()
   expect(appSignInRequest('')).toBeNull()
+})
+
+it('sends the iPhone app its code at its own address', async () => {
+  const { leave, posted } = show(true, vi.fn(), IPHONE_LINK)
+  expect(await screen.findByText('Sign in to the iPhone app?')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as joakim' }))
+  expect(await screen.findByText('You’re signed in to the app. You can close this tab.')).toBeInTheDocument()
+  expect(posted).toEqual([{ challenge: CHALLENGE }])
+  expect(leave).toHaveBeenCalledWith('humpback://signed-in?code=the-code&state=abcdefghijklmnop')
+})
+
+it('closes the iPhone’s sheet with no code when the person says no', async () => {
+  const { leave, posted } = show(true, vi.fn(), IPHONE_LINK)
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+  expect(posted).toEqual([])
+  expect(leave).toHaveBeenCalledWith('humpback://signed-in?error=declined&state=abcdefghijklmnop')
 })

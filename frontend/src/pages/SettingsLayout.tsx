@@ -31,6 +31,7 @@ import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
 import { LinkedSignInsCard, SignInProviders } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
+import { SignedInCard } from '../components/SignedInCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
 import { SetlistFmKeyCard } from '../components/SetlistFmKeyCard'
@@ -366,7 +367,12 @@ const VIEWS: Record<string, () => ReactNode> = {
   'you/appearance': () => <Appearance />,
   'you/account/general': () => (
     <Columns
-      left={<PasswordCard />}
+      left={
+        <>
+          <PasswordCard />
+          <SignedInCard />
+        </>
+      }
       right={
         <>
           <PasskeysCard />
