@@ -1,0 +1,34 @@
+{
+  "humpback_plugin": 1,
+  "id": "bandsintown",
+  "name": "Bandsintown",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "Upcoming gigs from Bandsintown, asked for each artist people follow.",
+  "homepage": "https://www.bandsintown.com",
+  "kind": "gigs",
+  "hosts": ["rest.bandsintown.com"],
+  "key": { "label": "App ID", "where": "https://help.artists.bandsintown.com/en/articles/9186477-api-documentation" },
+  "ask": {
+    "url": "https://rest.bandsintown.com/artists/{artist.name}/events?app_id={key}&date=upcoming",
+    "by": "artist",
+    "most_per_day": 1000
+  },
+  "answer": {
+    "items": "$[*]",
+    "fields": {
+      "title": "$.lineup[0]",
+      "starts": "$.datetime",
+      "venue": "$.venue.name",
+      "city": "$.venue.city",
+      "region": "$.venue.region",
+      "latitude": "$.venue.latitude",
+      "longitude": "$.venue.longitude",
+      "link": "$.url",
+      "tickets": "$.offers[0].url",
+      "performers": "$.lineup[*]"
+    }
+  },
+  "shared": { "may_pass_on": false, "terms": "https://corp.bandsintown.com/terms" },
+  "attribution": "Gigs from Bandsintown"
+}

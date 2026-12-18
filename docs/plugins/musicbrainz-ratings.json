@@ -1,0 +1,25 @@
+{
+  "humpback_plugin": 1,
+  "id": "musicbrainz-ratings",
+  "name": "MusicBrainz ratings",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "How MusicBrainz's editors rate an album, out of five.",
+  "homepage": "https://musicbrainz.org/doc/Rating_System",
+  "kind": "album_rating",
+  "hosts": ["musicbrainz.org"],
+  "ask": {
+    "url": "https://musicbrainz.org/ws/2/release-group/{album.mbid}?inc=ratings&fmt=json",
+    "by": "album",
+    "most_per_day": 2000
+  },
+  "answer": {
+    "fields": {
+      "rating": "$.rating.value",
+      "votes": "$.rating['votes-count']"
+    },
+    "out_of": 5
+  },
+  "shared": { "may_pass_on": true, "terms": "https://musicbrainz.org/doc/About/Data_License" },
+  "attribution": "Ratings from MusicBrainz"
+}

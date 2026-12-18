@@ -1,0 +1,75 @@
+"""Plugins (humpback.plugins): what an admin sees of each, and what's sent to add one."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class PluginKeyOut(BaseModel):
+    label: str
+    where: str | None
+
+
+class PluginOut(BaseModel):
+    id: str
+    name: str
+    version: str
+    author: str
+    about: str
+    homepage: str | None
+    kind: Literal["gigs", "album_rating"]
+    by: Literal["artist", "place", "album"]
+    hosts: list[str]
+    attribution: str
+    key: PluginKeyOut | None = Field(description="The key it needs, if any.")
+    has_key: bool
+    on: bool
+    origin: Literal["index", "address", "file"]
+    origin_url: str | None
+    sha256: str
+    may_pass_on: bool = Field(description="Its source's terms let its data go to others.")
+    terms: str | None
+    added_at: dt.datetime
+    asked_at: dt.datetime | None
+    error: str | None
+    used_today: int
+    most_per_day: int
+
+
+class PluginAddressIn(BaseModel):
+    url: str = Field(min_length=8, max_length=1000, description="Where the plugin's file is.")
+
+
+class PluginFileIn(BaseModel):
+    text: str = Field(min_length=2, max_length=64 * 1024, description="The plugin's file.")
+
+
+class PluginChangeIn(BaseModel):
+    on: bool | None = None
+    key: str | None = Field(
+        default=None, max_length=500, description='Its key; "" takes it away; null: unchanged.'
+    )
+
+
+class PluginCheckOut(BaseModel):
+    """One request, as a test: what it found, or what went wrong."""
+
+    ok: bool
+    asked_for: str = Field(description='What it asked about: "Radiohead", "near you".')
+    found: int
+    sample: list[dict[str, Any]] = Field(description="The first few results, as mapped.")
+    error: str | None
+
+
+class PluginInUseOut(BaseModel):
+    """A plugin that's on, as everyone sees it: to name what it found."""
+
+    id: str
+    source: str = Field(description='Where what it found is kept: "plugin:<id>".')
+    name: str
+    kind: Literal["gigs", "album_rating"]
+    attribution: str
+    homepage: str | None

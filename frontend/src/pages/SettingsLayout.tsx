@@ -9,6 +9,7 @@ import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
 import { ApiTokensCard } from '../components/ApiTokensCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
+import { PluginsPage } from '../components/PluginsPage'
 import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
@@ -342,6 +343,7 @@ const VIEWS: Record<string, () => ReactNode> = {
       ]}
     />
   ),
+  'common/services/plugins': () => <PluginsPage />,
   'common/services/other': () => <OtherServices />,
   'common/tailscale': () => <TailscalePage />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,

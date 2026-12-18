@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useGotTicket, useHideShow, useMakeGigPlaylist, useRemoveGig, useShareGig, useStarShow, type LiveShow } from '../api/live'
+import { usePluginsInUse } from '../api/plugins'
 import { formatCount, formatRelative } from '../format'
 import { formatPrice, localDate } from '../live'
 import { countryName } from '../places'
@@ -60,6 +61,8 @@ export function GigRow({
   const where = [show.venue, show.city, show.country ? countryName(show.country) : null].filter(Boolean).join(' · ')
   const price = formatPrice(show.price_min, show.price_max, show.currency)
   const status = STATUS_LABEL[show.status]
+  const plugins = usePluginsInUse().data
+  const sourceName = (source: string) => SOURCE_NAMES[source] ?? plugins?.find((p) => p.source === source)?.name ?? source
   const [first, ...more] = show.tickets
   // Other sources' links for the same show (one each).
   const extra = more.filter((t, i) => t.source !== first?.source && more.findIndex((o) => o.source === t.source) === i)
@@ -163,7 +166,7 @@ export function GigRow({
           {price && <span className="font-medium text-text">{price}</span>}
           {extra.map((t) => (
             <a key={t.url} href={t.url} target="_blank" rel="nofollow noopener noreferrer" className="underline hover:text-accent">
-              {t.source === 'calendar' ? calendarSite(t.url) : `Also on ${SOURCE_NAMES[t.source] ?? t.source}`}
+              {t.source === 'calendar' ? calendarSite(t.url) : `Also on ${sourceName(t.source)}`}
             </a>
           ))}
         </p>

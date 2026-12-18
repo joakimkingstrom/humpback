@@ -67,7 +67,7 @@ class LiveShow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    source: Mapped[str] = mapped_column(String(16))  # jambase
+    source: Mapped[str] = mapped_column(String(48))  # jambase, … or plugin:<id>
     source_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(Text)
     festival: Mapped[bool] = mapped_column(default=False)
@@ -146,7 +146,7 @@ class LiveSeen(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     key: Mapped[str] = mapped_column(String(64))
-    source: Mapped[str] = mapped_column(String(16))
+    source: Mapped[str] = mapped_column(String(48))
     first_seen_at: Mapped[dt.datetime]
 
 

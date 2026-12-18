@@ -168,6 +168,32 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
     return asyncio.run(run())
 
 
+def cmd_plugin(args: argparse.Namespace) -> int:
+    """Check a plugin's file (humpback.plugins.manifest), or print the format's JSON Schema."""
+    import json
+
+    from humpback.plugins import manifest
+
+    if args.action == "schema":
+        print(json.dumps(manifest.schema(), indent=2))
+        return 0
+    if not args.file:
+        print("Name the plugin's file: humpback plugin check FILE", file=sys.stderr)
+        return 2
+    try:
+        with open(args.file, "rb") as handle:
+            found, sha = manifest.read(handle.read())
+    except OSError as exc:
+        print(f"Couldn't read {args.file}: {exc}", file=sys.stderr)
+        return 1
+    except manifest.ManifestError as exc:
+        print(f"{args.file} isn't a plugin Humpback can use:\n{exc}", file=sys.stderr)
+        return 1
+    print(f"{found.name} {found.version} ({found.kind}, by {found.ask.by}) is fine.")
+    print(f"SHA-256: {sha}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="humpback")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -194,8 +220,13 @@ def main(argv: list[str] | None = None) -> None:
     took.add_argument("--user", required=True, help="Whose it becomes here: their name")
     took.set_defaults(func=cmd_import_plekstender)
 
+    plugin = sub.add_parser("plugin", help="Check a plugin's file, or print its JSON Schema")
+    plugin.add_argument("action", choices=["check", "schema"])
+    plugin.add_argument("file", nargs="?", help="The plugin's file (for check)")
+    plugin.set_defaults(func=cmd_plugin)
+
     args = parser.parse_args(argv)
-    if args.command != "openapi":
+    if args.command not in ("openapi", "plugin"):
         _setup_logging()
     sys.exit(args.func(args))
 
