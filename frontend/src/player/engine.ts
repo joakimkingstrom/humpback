@@ -358,6 +358,8 @@ type Chain = {
   levels: GainNode[]
   cuts: GainNode[]
   meters: AnalyserNode[]
+  /** What goes out, each channel (left, right), after the limiter: the live meter. */
+  outs: AnalyserNode[]
   limiter: DynamicsCompressorNode
   pre: GainNode
   bands: BiquadFilterNode[]
@@ -373,6 +375,15 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    // (Listened to only: what goes out, for the sound level panel's live meter.)
+    const outSplit = ctx.createChannelSplitter(2)
+    limiter.connect(outSplit)
+    const outs = [0, 1].map((channel) => {
+      const out = ctx.createAnalyser()
+      out.fftSize = OUT_SAMPLES
+      outSplit.connect(out, channel)
+      return out
+    })
     const pre = ctx.createGain()
     const bands = BANDS.map((hz, i) => {
       const band = ctx.createBiquadFilter()
@@ -425,7 +436,7 @@ function makeChain(): Chain | null {
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, fades, levels, cuts, meters, limiter, pre, bands }
+    chain = { ctx, fades, levels, cuts, meters, outs, limiter, pre, bands }
     tuneChain()
     return chain
   } catch {
@@ -502,6 +513,36 @@ function heardDb(k: number): number | null {
   for (const v of meterBuffer) sum += v * v
   const power = sum / meterBuffer.length
   return power > 0 ? Math.max(-90, 10 * Math.log10(power)) : -90
+}
+
+/** Samples the live meter reads at a time: about 46 ms at 44.1 kHz. */
+const OUT_SAMPLES = 2048
+let outBuffer: Float32Array<ArrayBuffer> | null = null
+
+/** One channel of what goes out now: its peak and its RMS (dB, full scale; −90 for silence). */
+export type OutputLevel = { peak: number; rms: number }
+
+/** What goes out now, left and right, after the fades, levelling, equaliser and limiter (the
+ * sound level panel's live meter). None where it can't be heard here: casting, Safari, a
+ * browser without Web Audio, or before anything has played. */
+export function outputLevels(): OutputLevel[] | null {
+  if (!chain || remote) return null
+  return chain.outs.map((out) => {
+    if (outBuffer?.length !== out.fftSize) outBuffer = new Float32Array(out.fftSize)
+    out.getFloatTimeDomainData(outBuffer)
+    let sum = 0
+    let peak = 0
+    for (const v of outBuffer) {
+      sum += v * v
+      const a = Math.abs(v)
+      if (a > peak) peak = a
+    }
+    const power = sum / outBuffer.length
+    return {
+      peak: peak > 0 ? Math.max(-90, 20 * Math.log10(peak)) : -90,
+      rms: power > 0 ? Math.max(-90, 10 * Math.log10(power)) : -90,
+    }
+  })
 }
 
 /** Whether the equaliser can work here: it needs the sound chain, which Safari doesn't get
