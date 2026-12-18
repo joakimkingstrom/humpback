@@ -42,6 +42,7 @@ from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
+from humpback.player import no_sound
 from humpback.player.guest_dj import (
     bridge_length,
     nearest,
@@ -209,6 +210,8 @@ async def next_songs(
     """The next `count` songs for the station (more when the DJ adds songs to lead the way;
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
+    if not await no_sound.analysed(db, conn.library_id):
+        spec = no_sound.without_sound(spec)
     songs, mix = await _pool(db, conn, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:

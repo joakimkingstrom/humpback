@@ -6,6 +6,7 @@ import { DjButton } from './StationTuner'
 
 let spec: Record<string, unknown>
 let hidden: string[]
+let analysed: boolean | undefined
 
 vi.mock('../player/engine', () => ({
   usePlayer: () => ({ libraryId: 1, guestDj: null, station: { id: 4, name: 'Late', startedAt: 1, spec } }),
@@ -15,6 +16,7 @@ vi.mock('../player/engine', () => ({
 
 beforeEach(() => {
   hidden = []
+  analysed = undefined
   spec = { dj: 'bridge', dials: { energy: 0, heavy: 0, popularity: 0, rating: 0 }, own_dials: {}, instrument: null }
   vi.stubGlobal(
     'fetch',
@@ -24,6 +26,7 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries/1/sonic')
         return json({
           available: true,
+          analysed,
           dials: ['heavy', 'energy'],
           own_dials: [{ slug: 'happy', low: 'Sad', high: 'Happy', preset: true }],
           tuner_hidden: hidden,
@@ -157,4 +160,19 @@ it('shows the station’s DJ’s logo on the button, and the dial for no DJ or t
   spec = { ...spec, dj: 'arc' }
   expect(button().innerHTML).toBe(plain)
   expect(withLogo).not.toBe(plain)
+})
+
+it('greys out the DJ and the sound dials without the sound analysis, keeping what they’re set to', async () => {
+  analysed = false
+  spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, rating: 0 }, own_dials: { happy: 2 } }
+  await open()
+  expect(await screen.findByText(/need Humpback’s sound analysis, which isn’t available yet/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'DJ' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'DJ' })).toHaveTextContent('The Roadie')
+  expect(screen.getByRole('slider', { name: 'Heaviness' })).toBeDisabled()
+  expect(screen.getByRole('slider', { name: 'Heaviness' })).toHaveValue('1')
+  expect(screen.getByRole('slider', { name: 'Mood' })).toBeDisabled()
+  // (The others have more to go on than the sound.)
+  expect(screen.getByRole('slider', { name: 'Energy' })).toBeEnabled()
+  expect(screen.getByRole('slider', { name: 'Popularity' })).toBeEnabled()
 })

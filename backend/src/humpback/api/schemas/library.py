@@ -395,6 +395,9 @@ class SonicStatusOut(BaseModel):
 
     # The worker has found a results file and read it for this server.
     available: bool
+    # ...and some of the library's tracks are in it: what the DJs and the sound dials go by.
+    # Without it they're left out (humpback.player.no_sound).
+    analysed: bool = False
     imported_at: dt.datetime | None = None
     tracks: int = 0  # the library's tracks
     matched: int = 0  # ...of which analysed

@@ -175,6 +175,7 @@ async def sonic_status(library_id: int, db: DbDep, user: UserDep) -> SonicStatus
         tuner_hidden=hidden,
         dial_words=words,
         available=found.problem is None,
+        analysed=found.problem is None and found.matched > 0,
         imported_at=found.imported_at,
         tracks=found.tracks,
         matched=found.matched,

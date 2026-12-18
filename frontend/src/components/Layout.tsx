@@ -7,7 +7,8 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { goBack, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
+import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
+import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
@@ -181,6 +182,9 @@ export function Layout() {
   const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
   const { active } = useActiveLibrary()
+  // The engine knows whether the sound analysis is there (a station says so as it starts).
+  const analysed = useAnalysed(active?.id)
+  useEffect(() => setAnalysed(analysed), [analysed])
   // The engine follows the fade settings.
   useEffect(
     () =>

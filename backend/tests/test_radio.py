@@ -341,3 +341,52 @@ async def test_not_heard_in_ten_years(
     # Deleted, it stays gone.
     await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)
     assert "unheard" not in [s["ready_made"] for s in (await owner.get(url)).json()]
+
+
+async def test_without_the_analysis_a_station_plays_without_its_dj(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    """No analysis (none yet, or none any more): a station plays on as if it had no DJ, and
+    its sound dials and instrument were at Any; the DJs on anything put nothing in. Its
+    settings stay, for when there is one."""
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    status = (await owner.get(f"/api/libraries/{sid}/sonic")).json()
+    assert (status["available"], status["analysed"]) == (False, False)
+    station = {
+        "source": {"kind": "library"},
+        "dj": "bridge",
+        "dials": {"heavy": 2},
+        "own_dials": {"bright": 2},
+        "instrument": {"name": "Saxophone"},
+    }
+    got = await owner.post(
+        f"/api/libraries/{sid}/radio/next",
+        json={"station": station, "history": [300], "count": 3},
+        headers=CSRF,
+    )
+    songs = got.json()["songs"]
+    # (No saxophone heard anywhere, yet it plays: three picks, and no bridge.)
+    assert len(songs) == 3 and not any(s["bridge"] for s in songs)
+    for name in ("bridge", "twofer", "groupie"):
+        dj = await owner.post(
+            f"/api/libraries/{sid}/radio/dj", json={"dj": name, "after": 300}, headers=CSRF
+        )
+        assert dj.json()["songs"] == []
+
+    # Analysed: the DJs are back.
+    await _folder()
+    results_file(tmp_path / "sonic.db", ON_THE_WAY)
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+    assert (await owner.get(f"/api/libraries/{sid}/sonic")).json()["analysed"] is True
+    dj = await owner.post(
+        f"/api/libraries/{sid}/radio/dj",
+        json={"dj": "bridge", "after": 300, "next": 303},
+        headers=CSRF,
+    )
+    assert [s["item_key"] for s in dj.json()["songs"]] == [304]
