@@ -4,7 +4,9 @@ own feeds are yours alone; pictures come through the app."""
 
 from __future__ import annotations
 
+import datetime as dt
 import io
+from email.utils import format_datetime
 
 import httpx
 import pytest
@@ -24,9 +26,12 @@ MINE = "https://blog.example.com/feed.xml"
 
 
 def rss(*items: tuple[str, str, str | None]) -> bytes:
+    """A feed of these stories, published a day ago a minute apart: recent enough to be kept
+    (news.KEEP), whenever the test runs."""
+    yesterday = dt.datetime.now(dt.UTC).replace(second=0, microsecond=0) - dt.timedelta(days=1)
     body = "".join(
         f"<item><title>{t}</title><link>{link}</link><guid>{link}</guid>"
-        f"<pubDate>Fri, 04 Dec 2026 10:0{i}:00 GMT</pubDate>"
+        f"<pubDate>{format_datetime(yesterday + dt.timedelta(minutes=i), usegmt=True)}</pubDate>"
         + (f'<media:content url="{pic}" medium="image"/>' if pic else "")
         + "</item>"
         for i, (t, link, pic) in enumerate(items)
