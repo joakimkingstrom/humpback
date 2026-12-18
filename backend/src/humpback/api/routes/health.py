@@ -6,15 +6,16 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from humpback import __commit__, __version__
 from humpback.api.app_api import API_LEVEL, API_OLDEST
-from humpback.api.deps import DbDep, SettingsDep
+from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.schemas import HealthOut, WorkerHealth
 from humpback.db.instance import get_worker_heartbeat
+from humpback.player import dj_log
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["health"])
@@ -57,3 +58,12 @@ async def dev_mode(settings: SettingsDep) -> dict[str, bool]:
     """Whether this server runs in dev mode (MODE=dev): settings still being tried out are
     shown. Left out of the API's description on purpose."""
     return {"dev": settings.mode.strip().lower() == "dev"}
+
+
+@router.get("/dev/dj-log", include_in_schema=False)
+async def dev_dj_log(settings: SettingsDep, user: UserDep) -> list[dict[str, object]]:
+    """Dev mode: why the DJs picked what they picked for the person, oldest first (`at`: ms
+    since the epoch). Left out of the API's description on purpose; not there outside dev mode."""
+    if settings.mode.strip().lower() != "dev":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    return [{"at": round(at * 1000), "text": text} for at, text in dj_log.read(user.id)]
