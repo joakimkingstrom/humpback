@@ -1442,11 +1442,33 @@ export interface paths {
          * List Tracks
          * @description Every track: searched (by title, artist or album); filtered by genre, style or mood (the
          *     track's, its album's or its artist's; all of those asked for), by year, your rating,
-         *     played or not, added lately, file type, and lyrics; sorted by any column. By default each
-         *     song is listed once, as its oldest release, with how many versions there are of it
-         *     (`versions_of` lists them).
+         *     played or not, added lately, file type, and lyrics, and by the columns' own filters
+         *     (`cf`); sorted by any column. By default each song is listed once, as its oldest release,
+         *     with how many versions there are of it (`versions_of` lists them).
          */
         get: operations["list_tracks_api_libraries__library_id__library_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/tracks/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track Values
+         * @description The values in one of the Tracks page's columns, for its filter: those of the tracks
+         *     every other filter lets through (as a spreadsheet lists them), and first, when there are
+         *     rows without one, the empty value. At most MOST_VALUES of them.
+         */
+        get: operations["track_values_api_libraries__library_id__library_tracks_values_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25020,6 +25042,21 @@ export interface components {
             versions: number;
             /** @description A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked up when an admin turned cover songs on); None: not known as one. */
             cover_of?: components["schemas"]["TrackCover"] | null;
+            /**
+             * Key
+             * @description Its key ("C major"), when the analysis is sure of it.
+             */
+            key?: string | null;
+            /**
+             * Tempo
+             * @description Its tempo in beats a minute, when the analysis is sure of it.
+             */
+            tempo?: number | null;
+            /**
+             * Sounds Like
+             * @description The styles it sounds like, likeliest first (at most 3; their own names: "Doom Metal"), from the analysis.
+             */
+            sounds_like?: string[];
         };
         /**
          * TrackSoundOut
@@ -25058,6 +25095,29 @@ export interface components {
             /** Score */
             score: number;
         };
+        /**
+         * TrackValue
+         * @description One of the values in a column of the Tracks page, for its filter.
+         */
+        TrackValue: {
+            /**
+             * Value
+             * @description As `cf` takes it; empty: a row without one.
+             */
+            value: string;
+            /** Label */
+            label: string;
+        };
+        /** TrackValues */
+        TrackValues: {
+            /** Values */
+            values: components["schemas"]["TrackValue"][];
+            /**
+             * More
+             * @description There are more than these: search for the rest.
+             */
+            more: boolean;
+        };
         /** TracklistTrack */
         TracklistTrack: {
             /** Item Key */
@@ -25085,7 +25145,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover" | "key" | "tempo" | "sounds";
             /**
              * Width
              * @description In pixels.
@@ -27828,6 +27888,16 @@ export interface operations {
     list_tracks_api_libraries__library_id__library_tracks_get: {
         parameters: {
             query?: {
+                /** @description one: each song once (its oldest release, with how many versions it has); all: every version as a row of its own. */
+                versions?: "one" | "all";
+                /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
+                versions_of?: number | null;
+                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+                desc?: boolean;
+                /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
+                then?: string[];
+                offset?: number;
+                limit?: number;
                 q?: string | null;
                 tag?: number[];
                 year_from?: number | null;
@@ -27841,16 +27911,8 @@ export interface operations {
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
                 covers?: ("only" | "none" | "originals") | null;
-                /** @description one: each song once (its oldest release, with how many versions it has); all: every version as a row of its own. */
-                versions?: "one" | "all";
-                /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
-                versions_of?: number | null;
-                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent";
-                desc?: boolean;
-                /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
-                then?: string[];
-                offset?: number;
-                limit?: number;
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                cf?: string[];
             };
             header?: never;
             path: {
@@ -27867,6 +27929,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_values_api_libraries__library_id__library_tracks_values_get: {
+        parameters: {
+            query: {
+                column: "artist" | "year" | "genre" | "format" | "key" | "sounds";
+                /** @description Only values with this. */
+                find?: string | null;
+                q?: string | null;
+                tag?: number[];
+                year_from?: number | null;
+                year_to?: number | null;
+                /** @description At least this many stars; 0: not rated. */
+                rating?: number | null;
+                played?: ("yes" | "no") | null;
+                added_days?: number | null;
+                format?: string | null;
+                /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
+                lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
+                covers?: ("only" | "none" | "originals") | null;
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                cf?: string[];
+            };
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackValues"];
                 };
             };
             /** @description Validation Error */

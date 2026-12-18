@@ -360,3 +360,29 @@ export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) 
     </div>
   )
 }
+
+/** A checkbox's box, in the app's own look (the button around it says what it is, with
+ * role="checkbox" and aria-checked). `mixed`: some of what it stands for, not all. */
+export function CheckBox({ on, mixed = false, dim = false }: { on: boolean; mixed?: boolean; dim?: boolean }) {
+  const filled = on || mixed
+  return (
+    <span
+      aria-hidden
+      className={`flex size-4 shrink-0 items-center justify-center rounded border ${filled ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2'} ${dim ? 'opacity-50' : ''}`}
+    >
+      {filled && (
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={mixed && !on ? 'M6 12h12' : 'm5 12 5 5 9-10'} />
+        </svg>
+      )}
+    </span>
+  )
+}

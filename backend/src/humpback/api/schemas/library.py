@@ -273,6 +273,29 @@ class TrackRow(BaseModel):
         description="A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked "
         "up when an admin turned cover songs on); None: not known as one.",
     )
+    key: str | None = Field(
+        default=None, description='Its key ("C major"), when the analysis is sure of it.'
+    )
+    tempo: int | None = Field(
+        default=None, description="Its tempo in beats a minute, when the analysis is sure of it."
+    )
+    sounds_like: list[str] = Field(
+        default_factory=list,
+        description="The styles it sounds like, likeliest first (at most 3; their own names: "
+        '"Doom Metal"), from the analysis.',
+    )
+
+
+class TrackValue(BaseModel):
+    """One of the values in a column of the Tracks page, for its filter."""
+
+    value: str = Field(description="As `cf` takes it; empty: a row without one.")
+    label: str
+
+
+class TrackValues(BaseModel):
+    values: list[TrackValue]
+    more: bool = Field(description="There are more than these: search for the rest.")
 
 
 class TrackListPage(BaseModel):

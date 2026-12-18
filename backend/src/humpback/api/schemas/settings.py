@@ -398,6 +398,9 @@ TrackColumnId = Literal[
     "size",
     "lyrics",
     "cover",
+    "key",
+    "tempo",
+    "sounds",
 ]
 
 

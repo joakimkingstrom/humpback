@@ -4431,7 +4431,10 @@
               "format",
               "size",
               "lyrics",
-              "cover"
+              "cover",
+              "key",
+              "tempo",
+              "sounds"
             ],
             "type": "string"
           },
@@ -4653,7 +4656,7 @@
     }
   },
   "info": {
-    "version": "3"
+    "version": "4"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6480,6 +6483,6 @@
       }
     }
   },
-  "x-humpback-api-level": 3,
+  "x-humpback-api-level": 4,
   "x-humpback-api-oldest": 1
 }
