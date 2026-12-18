@@ -3,6 +3,7 @@ web app, and play queues kept here instead of by Plex."""
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 from typing import Any
@@ -113,6 +114,7 @@ async def test_a_track_plays_from_the_media_service(
     app: FastAPI,
     plex: FakePlex,
     folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     owner, mine, sid = await _library(app, plex, folder)
     keys = await _keys(sid)
@@ -142,6 +144,13 @@ async def test_a_track_plays_from_the_media_service(
     assert measured["start_ramp"][0][1] == 0.25 and measured["end_ramp"][0][1] == 0.25
     kept = list((get_settings().data_dir / "levels").glob("*/*.json"))
     assert len(kept) == 1 and not list(kept[0].parent.glob("*.pcm"))
+    # Dev mode only: read from the file again, whatever's kept (here, a reading changed by hand).
+    again = f"{levels}/again"
+    assert (await owner.post(again, headers=HEAD)).status_code == 404
+    kept[0].write_text(json.dumps({**json.loads(kept[0].read_text()), "levels": [-1.0] * 128}))
+    monkeypatch.setattr(get_settings(), "mode", "dev")
+    assert (await owner.post(again, headers=HEAD)).json()["levels"] == loud
+    assert json.loads(kept[0].read_text())["levels"] == loud
     other = f"/api/libraries/{mine}/player/tracks/{keys['Paranoid Android']}/levels"
 
     # A file that's gone since the scan: no curve, and nothing to fail over.

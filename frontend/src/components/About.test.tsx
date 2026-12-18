@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { About } from './AboutLyrics'
 import type { QueueItem } from '../api/player'
 
+let dev = false
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 const artist = (key: number, title: string, summary: string) => ({
   item_key: key,
@@ -35,6 +36,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
+      if (url.pathname === '/api/dev') return json({ dev })
       if (url.pathname === '/api/libraries/1/library/artists/100') return json(artist(100, 'Various Artists', ''))
       if (url.pathname === '/api/libraries/1/library/artists/200') return json(artist(200, 'Chet Baker', 'An American trumpeter.'))
       if (url.pathname === '/api/libraries/1/library/artists/400')
@@ -92,6 +94,7 @@ beforeEach(() => {
   )
 })
 afterEach(() => {
+  dev = false
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -149,6 +152,24 @@ it('puts the artist’s logo on their picture, in place of their name under the 
   fireEvent.error(img)
   expect(screen.getByRole('heading', { name: 'Portishead' }).className).not.toContain('sr-only')
   expect(screen.getByRole('button', { name: 'Portishead' }).querySelector('img')).toBeNull()
+})
+
+it('shows every number the analysis has, in dev mode, the unsure ones too', async () => {
+  dev = true
+  show(item({ artist: 'Chet Baker', artist_item_key: 200 }))
+  fireEvent.click(await screen.findByRole('button', { name: 'The analysis’s numbers' }))
+  const measures = screen.getByLabelText('Measures')
+  expect(measures).toHaveTextContent('A minor, strength 0.8 (shown)')
+  expect(measures).toHaveTextContent('119.6 BPM, strength 0.4 (shown)')
+  const styles = screen.getByRole('list', { name: 'Styles' })
+  expect(styles).toHaveTextContent('Jazz · Cool Jazz0.600')
+  expect(styles).toHaveTextContent('Rock · Doom Metal0.010') // (too unsure to be shown above)
+})
+
+it('keeps the analysis’s numbers to dev mode', async () => {
+  show(item({ artist: 'Chet Baker', artist_item_key: 200 }))
+  expect(await screen.findByRole('region', { name: 'The sound' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'The analysis’s numbers' })).toBeNull()
 })
 
 it('shows the picture the owner chose for the artist’s page, before the library’s own', async () => {

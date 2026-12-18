@@ -2,11 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { DeckLevel } from '../player/engine'
+import { log } from '../player/devLog'
 import { wholeLevel } from '../player/soundLevel'
 import { SoundLevelPanel } from './SoundLevelPanel'
 
 let on: boolean
 let dev: boolean
+let outlook: unknown
 let decks: DeckLevel[]
 const mutate = vi.fn()
 
@@ -14,6 +16,7 @@ vi.mock('../player/engine', () => ({
   usePlayer: () => ({ libraryId: 1 }),
   setMetering: vi.fn(),
   deckLevels: () => decks,
+  fadeOutlook: () => outlook,
 }))
 vi.mock('../api/hooks', () => ({
   useDevMode: () => dev,
@@ -27,6 +30,7 @@ const item = (item_key: number, title: string) =>
 beforeEach(() => {
   on = true
   dev = true
+  outlook = null
   decks = []
   mutate.mockReset()
   vi.stubGlobal(
@@ -100,4 +104,50 @@ it('is switched off by its close button', () => {
   expect(screen.getByText('Nothing’s playing here.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Hide the sound level' }))
   expect(mutate).toHaveBeenCalledWith({ player: expect.objectContaining({ sound_level_panel: false }) })
+})
+
+it('says when the next track starts, and what it’s timed by', async () => {
+  decks = [{ item: item(1, 'Faced With Complete Failure'), role: 'playing', db: -20, at: 600, length: 800 }]
+  outlook = {
+    next: item(2, 'Burnt Reynolds'),
+    tail: 120,
+    intro: 3,
+    plan: { start: 123, cut: { after: 3, seconds: 15 } },
+    startsIn: 77,
+    why: null,
+  }
+  show()
+  const next = await screen.findByRole('region', { name: 'Next track' })
+  expect(next).toHaveTextContent('Crippled Black Phoenix · Burnt Reynolds')
+  expect(next).toHaveTextContent('in 1:17, 123.0 s before the end')
+  expect(next).toHaveTextContent('Quiet ending120.0 s')
+  expect(next).toHaveTextContent('fades out over 15.0 s, 3.0 s after the next starts')
+})
+
+it('says why there’s no fade', async () => {
+  decks = [{ item: item(1, 'Faced With Complete Failure'), role: 'playing', db: -20, at: 600, length: 800 }]
+  outlook = {
+    next: item(2, 'Burnt Reynolds'),
+    tail: null,
+    intro: null,
+    plan: null,
+    startsIn: null,
+    why: 'From the same album: gapless, no fade.',
+  }
+  show()
+  expect(await screen.findByRole('region', { name: 'Next track' })).toHaveTextContent('From the same album: gapless, no fade.')
+})
+
+it('shows the player’s log, newest first, folded until it’s opened', async () => {
+  log('Paused')
+  log('Resumed')
+  show()
+  const section = screen.getByRole('region', { name: 'Player log' })
+  expect(section).not.toHaveTextContent('Resumed')
+  fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+  const lines = section.querySelectorAll('li')
+  expect(lines[0]).toHaveTextContent('Resumed')
+  expect(lines[1]).toHaveTextContent('Paused')
+  log('Next clicked: skips at once')
+  await waitFor(() => expect(section.querySelectorAll('li')[0]).toHaveTextContent('Next clicked'))
 })

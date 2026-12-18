@@ -19,7 +19,19 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
-import { fadeIn, fadeOut, fadePlan, handoverAfter, quietSpan, skipFade, type FadeOptions, type FadePlan, type Press } from './fades'
+import { log, named, secs } from './devLog'
+import {
+  fadeIn,
+  fadeOut,
+  fadePlan,
+  gapless,
+  handoverAfter,
+  quietSpan,
+  skipFade,
+  type FadeOptions,
+  type FadePlan,
+  type Press,
+} from './fades'
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
@@ -727,7 +739,56 @@ function maybeFade(el: HTMLAudioElement) {
   const [from, to] = [withRamps(now), withRamps(next)]
   const plan = fadePlan(from, to, fades)
   if (!plan || el.duration - el.currentTime > plan.start) return
-  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to), cut: plan.cut } })
+  const shownAfter = handoverAfter(plan, from, to)
+  log(
+    `In the quiet ending of ${named(now)}: ${named(next)} starts ${secs(plan.start)} before the end ` +
+      `(quiet ending ${secs(quietSpan(from.end_ramp, fades.quietEnd) ?? 0)}, quiet intro ${secs(quietSpan(to.start_ramp, fades.quietStart) ?? 0)}), ` +
+      `shown after ${secs(shownAfter)}` +
+      (plan.cut ? `; the ending fades out over ${secs(plan.cut.seconds)} from ${secs(plan.cut.after)} in` : ''),
+  )
+  void playIndex(state.index + 1, { overlap: { shownAfter, cut: plan.cut } })
+}
+
+/** What the next fade will be, for dev mode's panel: the playing track's quiet ending, the
+ * next one's quiet intro, the plan, and how long till the next starts (seconds). `why`: why
+ * there's no plan. */
+export type FadeOutlook = {
+  next: QueueItem | null
+  tail: number | null
+  intro: number | null
+  plan: FadePlan | null
+  startsIn: number | null
+  why: string | null
+}
+
+export function fadeOutlook(): FadeOutlook {
+  const now = current()
+  const next = state.items[state.index + 1] ?? null
+  const none = (why: string): FadeOutlook => ({ next, tail: null, intro: null, plan: null, startsIn: null, why })
+  if (!now) return none('Nothing’s playing.')
+  if (!next) return none('Nothing’s next in the queue.')
+  if (!fades.on) return none('Smooth fades are off: the next starts as this one ends.')
+  if (gapless(now, next)) return none('From the same album: gapless, no fade.')
+  if (state.repeat === 'one') return none('Repeating this track.')
+  const [from, to] = [withRamps(now), withRamps(next)]
+  const tail = quietSpan(from.end_ramp, fades.quietEnd)
+  const intro = quietSpan(to.start_ramp, fades.quietStart)
+  const plan = fadePlan(from, to, fades)
+  const el = decks ? playing().el : null
+  const left = el && Number.isFinite(el.duration) ? el.duration - el.currentTime : null
+  return {
+    next,
+    tail,
+    intro,
+    plan,
+    startsIn: plan && left !== null ? Math.max(0, left - plan.start) : null,
+    why:
+      tail === null
+        ? 'This track’s loudness isn’t measured yet: the next starts as it ends.'
+        : plan
+          ? null
+          : 'No quiet ending to overlap: the next starts as this one ends.',
+  }
 }
 
 /** How long before the playing track ends the next is loaded (seconds): in time for its fade,
@@ -746,6 +807,7 @@ function cutEnding(deck: Deck, next: Deck, cut: NonNullable<FadePlan['cut']>) {
   const itemId = deck.itemId
   cutting = setTimeout(() => {
     if (deck.itemId !== itemId || deck.el.paused || next.el.paused) return
+    log(`The long quiet ending of ${named(deck.item)} fades out over ${secs(cut.seconds)}`)
     const was = deck.gain
     ramp(
       deck,
@@ -772,7 +834,8 @@ function settleHandover() {
   if (!h || !decks) return
   handover = null
   // (It couldn't be loaded: the outgoing one plays out, and the next is tried as it ends.)
-  if (h.to.itemId !== h.item.item_id) return
+  if (h.to.itemId !== h.item.item_id) return log(`${named(h.item)} couldn’t be loaded: the one before plays out`)
+  log(`Shown: ${named(h.item)}${h.silent ? ' (silent until now: it comes in, the one before goes out)' : ''}`)
   timeline('stopped')
   live = decks.indexOf(h.to)
   if (h.silent) {
@@ -825,6 +888,11 @@ let lateSeek: number | null = null
 // --- each song's ramps (how its intro and ending go), measured with its levels ---------------
 
 const measured = new Map<number, { start: number[][]; end: number[][] }>()
+
+/** A track's ramps as measured, let go (they were measured again): asked for afresh. */
+export function forgetRamps(itemKey: number) {
+  measured.delete(itemKey)
+}
 
 /** A song with its ramps: its own (Plex gave them), else as measured, when they've come. */
 function withRamps(item: QueueItem): QueueItem {
@@ -943,6 +1011,7 @@ let pausedSince: number | null = null
 
 /** The deck's track asked for again, from where it is (a new connection: the old one's gone). */
 function reconnect(deck: Deck, item: QueueItem) {
+  log(`${named(item)} asked for again: its sound had stopped coming`)
   const at = deck.el.currentTime || state.position
   deck.el.src = sourceFor(item)
   if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
@@ -1069,6 +1138,11 @@ async function playIndex(
     }
     if (deck !== old) release(old)
   }
+  log(
+    crossing
+      ? `Fading into ${named(item)} (out over ${secs(fade!.out)}, in over ${secs(fade!.in)})`
+      : `Playing ${named(item)}${at > 0 ? ` from ${secs(at)}` : ''}`,
+  )
   stopRamp(deck)
   deck.gain = crossing ? 0 : 1
   applyVolume()
@@ -1104,6 +1178,8 @@ function preloadNext() {
 }
 
 async function songEnded(): Promise<void> {
+  const [now, next] = [current(), state.items[state.index + 1]]
+  log(`${named(now)} ended${now && next && gapless(now, next) ? ': the next from the same album follows gapless' : ''}`)
   timeline('stopped', state.duration)
   if (state.repeat === 'one') return playIndex(state.index)
   return advance(1)
@@ -1122,6 +1198,7 @@ async function cantPlay(): Promise<void> {
   const deck = playing()
   if (item && state.libraryId !== null && !retried.has(item.item_id)) {
     retried.add(item.item_id)
+    log(`${named(item)} couldn’t be played: tried again`)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
     deck.el.src = sourceFor(item)
@@ -1135,8 +1212,10 @@ async function cantPlay(): Promise<void> {
     failures = 0
     playing().el.pause()
     set({ status: 'paused', error: 'Tracks can’t be played right now: Humpback may be down. Try again in a while.' })
+    log(`${MAX_FAILURES} tracks in a row couldn’t be played: stopped`)
     return
   }
+  log(`${named(item)} couldn’t be played: skipped`)
   set({ error: item ? `${item.title} couldn’t be played: skipped.` : null })
   return advance(1)
 }
@@ -1695,6 +1774,7 @@ export function showNote(text: string, action: { label: string; run: () => void 
 }
 
 export function pause() {
+  log('Paused')
   if (remote) return remote.pause()
   dropFading()
   playing().el.pause()
@@ -1702,6 +1782,7 @@ export function pause() {
 
 export function resume() {
   if (!current()) return
+  log('Resumed')
   if (remote) return remote.play()
   stopAudio()
   wakeChain()
@@ -1731,12 +1812,15 @@ export function canGoBack(): boolean {
 /** The next song: a click skips or fades into it, and so does a long press, as the settings say. */
 export function next(press: Press = 'click') {
   if (!canSkip()) return
-  void advance(1, skipping(state.index + 1, press))
+  const fade = skipping(state.index + 1, press)
+  log(`Next ${press === 'hold' ? 'held down' : 'clicked'}: ${fade ? 'fades' : 'skips at once'}`)
+  void advance(1, fade)
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */
 export function previous() {
   if (!canGoBack()) return
+  log('Previous clicked')
   if (state.position > 3 || state.index <= 0) return seek(0)
   void playIndex(state.index - 1, { fade: skipping(state.index - 1) })
 }
@@ -1846,6 +1930,7 @@ export function seek(seconds: number) {
   const next = state.items[state.index + 1]
   const plan = now && next ? fadePlan(withRamps(now), withRamps(next), fades) : null
   lateSeek = now && plan && state.duration - to <= plan.start + 1 ? now.item_id : null
+  log(`Moved to ${secs(to)}${lateSeek !== null ? ': near the end, so it plays out with no fade' : ''}`)
   if (remote) {
     remote.seek(to)
     heard = { t: to, at: performance.now() }
