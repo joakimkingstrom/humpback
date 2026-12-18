@@ -7,6 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
+import { DevMenu } from './DevMenu'
 import { SoundLevelPanel } from './SoundLevelPanel'
 import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { useAnalysed } from '../api/sonic'
@@ -389,6 +390,8 @@ export function Layout() {
             <AppNavButtons />
             <HeaderSearch />
             <ModeSwitch play={play} />
+            {/* (Only in dev mode: see private/dev-mode.md.) */}
+            <DevMenu />
             <ThemeMenu />
             <NotificationBell isAdmin={me.is_admin} />
             {/* (The demo has no one to be, nor to sign out.) */}

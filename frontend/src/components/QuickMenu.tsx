@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useDevMode, useMe, usePlayerSettings } from '../api/hooks'
+import { useMe, usePlayerSettings } from '../api/hooks'
+import { useDevPart } from '../devOptions'
 import { imageUrl, useActiveLibrary, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
@@ -193,7 +194,7 @@ function Menu({
   const player = usePlayer()
   const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
-  const dev = useDevMode()
+  const loudness = useDevPart('loudness')
   const requests = useMyRequests()
   const { sidebar } = usePlayerSettings()
   const pins = usePins()
@@ -242,7 +243,7 @@ function Menu({
     },
     showVersions: () => t.kind === 'song' && onVersions({ libraryId: t.libraryId, key: t.key, title: t.title }),
     cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ libraryId: t.libraryId, key: t.key }) : undefined,
-    loudness: t.kind === 'song' && dev ? () => onLoudness({ libraryId: t.libraryId, key: t.key, title: t.title }) : undefined,
+    loudness: t.kind === 'song' && loudness ? () => onLoudness({ libraryId: t.libraryId, key: t.key, title: t.title }) : undefined,
     // (Not in Play: nothing there edits the library.)
     merge:
       (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')

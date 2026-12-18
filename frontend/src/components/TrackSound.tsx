@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useDevMode } from '../api/hooks'
+import { useDevPart } from '../devOptions'
 import { useTrackSound } from '../api/sonic'
 import { Along } from './Along'
 import { Button, FoldChevron } from './ui'
@@ -24,7 +24,7 @@ const styleName = (style: string) => style.split('---').at(-1) ?? style
  */
 export function TrackSound({ libraryId, itemKey, title = 'The sound' }: { libraryId: number; itemKey: number; title?: string }) {
   const sound = useTrackSound(libraryId, itemKey)
-  const dev = useDevMode()
+  const dev = useDevPart('numbers')
   if (!sound) return null
   const m = sound.measures ?? {}
   const facts: [string, string][] = []

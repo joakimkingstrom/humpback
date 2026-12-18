@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { DeckLevel } from '../player/engine'
+import type { DeckLevel, OutputLevel } from '../player/engine'
 import { log } from '../player/devLog'
 import { wholeLevel } from '../player/soundLevel'
 import { SoundLevelPanel } from './SoundLevelPanel'
@@ -11,6 +11,7 @@ let dev: boolean
 let outlook: unknown
 let djLines: { at: number; text: string }[]
 let decks: DeckLevel[]
+let outs: OutputLevel[] | null
 const mutate = vi.fn()
 
 vi.mock('../player/engine', () => ({
@@ -18,6 +19,7 @@ vi.mock('../player/engine', () => ({
   setMetering: vi.fn(),
   deckLevels: () => decks,
   fadeOutlook: () => outlook,
+  outputLevels: () => outs,
 }))
 vi.mock('../api/hooks', () => ({
   useDevMode: () => dev,
@@ -34,6 +36,8 @@ beforeEach(() => {
   outlook = null
   djLines = []
   decks = []
+  outs = null
+  localStorage.clear()
   mutate.mockReset()
   vi.stubGlobal(
     'fetch',
@@ -160,4 +164,67 @@ it('puts the DJs’ picks, and why, in the log beside the player’s', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Log' }))
   const section = screen.getByRole('region', { name: 'Player log' })
   await waitFor(() => expect(section.querySelectorAll('li')[0]).toHaveTextContent('The Roadie, after Radiohead · Airbag'))
+})
+
+it('shows what goes out, live, each channel with its peak', async () => {
+  outs = [
+    { peak: -3, rms: -14 },
+    { peak: -0.5, rms: -12 },
+  ]
+  show()
+  const left = await screen.findByRole('meter', { name: 'Output, left' })
+  expect(left).toHaveAttribute('aria-valuetext', '−14.0 dB, peak −3.0 dB')
+  expect(screen.getByRole('meter', { name: 'Output, right' })).toHaveAttribute('aria-valuenow', '-12')
+  const output = screen.getByRole('region', { name: 'Output' })
+  expect(output).toHaveTextContent('Peak −0.5 dB · RMS −12.0 dB')
+})
+
+it('has no live meter where what goes out can’t be heard', () => {
+  show()
+  expect(screen.queryByRole('region', { name: 'Output' })).toBeNull()
+})
+
+it('is dragged anywhere, and remembers where', () => {
+  show()
+  const panel = screen.getByRole('region', { name: 'Sound level' })
+  // (Where it's drawn: in the corner until it's moved.)
+  panel.getBoundingClientRect = () =>
+    ({ left: parseFloat(panel.style.left) || 900, top: parseFloat(panel.style.top) || 500, width: 320, height: 240 }) as DOMRect
+  const header = panel.querySelector('header')!
+  fireEvent.pointerDown(header, { button: 0, clientX: 920, clientY: 510, pointerId: 1 })
+  fireEvent.pointerMove(header, { clientX: 220, clientY: 110, pointerId: 1 })
+  fireEvent.pointerUp(header, { pointerId: 1 })
+  expect(panel.style.left).toBe('200px')
+  expect(panel.style.top).toBe('100px')
+  expect(JSON.parse(localStorage.getItem('sound-level-panel:spot')!)).toEqual({ x: 200, y: 100 })
+  // Not off the window's edge.
+  fireEvent.pointerDown(header, { button: 0, clientX: 210, clientY: 110, pointerId: 1 })
+  fireEvent.pointerMove(header, { clientX: -500, clientY: -500, pointerId: 1 })
+  fireEvent.pointerUp(header, { pointerId: 1 })
+  expect(panel.style.left).toBe('8px')
+  expect(panel.style.top).toBe('8px')
+  // Double-click: back in the corner.
+  fireEvent.doubleClick(header)
+  expect(panel.style.left).toBe('')
+  expect(localStorage.getItem('sound-level-panel:spot')).toBeNull()
+})
+
+it('is moved with the arrow keys too', () => {
+  show()
+  const panel = screen.getByRole('region', { name: 'Sound level' })
+  panel.getBoundingClientRect = () => ({ left: 300, top: 200, width: 320, height: 240 }) as DOMRect
+  const grip = screen.getByRole('button', { name: 'Move the sound level panel' })
+  fireEvent.keyDown(grip, { key: 'ArrowLeft' })
+  expect(panel.style.left).toBe('284px')
+  fireEvent.keyDown(grip, { key: 'ArrowDown', shiftKey: true })
+  expect(panel.style.top).toBe('264px')
+  fireEvent.keyDown(grip, { key: 'Home' })
+  expect(panel.style.left).toBe('')
+})
+
+it('starts where it was left', () => {
+  localStorage.setItem('sound-level-panel:spot', JSON.stringify({ x: 40, y: 60 }))
+  show()
+  const panel = screen.getByRole('region', { name: 'Sound level' })
+  expect(panel.style.left).toBe('40px')
 })

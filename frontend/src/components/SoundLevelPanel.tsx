@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useDevMode, usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { useLevels, type QueueItem } from '../api/player'
-import { deckLevels, fadeOutlook, setMetering, usePlayer, type DeckLevel, type FadeOutlook } from '../player/engine'
+import { deckLevels, fadeOutlook, outputLevels, setMetering, usePlayer, type DeckLevel, type FadeOutlook } from '../player/engine'
 import { clock as timeOfDay, logText, named, playerLog, secs, watchLog, type LogLine } from '../player/devLog'
-import { decibels, wholeLevel } from '../player/soundLevel'
+import { along, decibels, fallTo, hold, METER_LOW_DB, wholeLevel, within, type Held, type Spot } from '../player/soundLevel'
+import { Tooltip } from './Tooltip'
 import { Button, FoldChevron, Help } from './ui'
 
 /** How often the panel reads the decks (ms). */
@@ -21,9 +22,34 @@ function levelAt(levels: number[] | undefined, at: number, length: number): numb
   return levels[Math.min(levels.length - 1, Math.max(0, Math.floor((at / length) * levels.length)))]
 }
 
-/** Settings → Play → Between tracks: how loud the tracks playing are now, over the page. Against
- * the track's own loudness (as the quiet ending and intro are set), with the limit that counts
- * where it is, and against full scale. Where the sound can't be heard (Safari), from the
+/** Where the panel was dragged to (its top left), kept in this browser. */
+const SPOT_KEY = 'sound-level-panel:spot'
+/** How far an arrow key moves it (px), and with Shift. */
+const STEP = 16
+const BIG_STEP = 64
+
+function storedSpot(): Spot | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(SPOT_KEY) ?? 'null') as Partial<Spot> | null
+    return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x!, y: v.y! } : null
+  } catch {
+    return null
+  }
+}
+
+function keepSpot(spot: Spot | null) {
+  try {
+    if (spot) localStorage.setItem(SPOT_KEY, JSON.stringify(spot))
+    else localStorage.removeItem(SPOT_KEY)
+  } catch {
+    // private browsing: just for now
+  }
+}
+
+/** Settings → Play → Between tracks, or the header's Dev mode menu: how loud it is now, over the
+ * page, wherever it's dragged to. What goes out, live (peak and RMS, each channel). Each track
+ * playing against its own loudness (as the quiet ending and intro are set), with the limit that
+ * counts where it is, and against full scale. Where the sound can't be heard (Safari), from the
  * loudness analysis instead. */
 export function SoundLevelPanel() {
   const settings = usePlayerSettings()
@@ -33,6 +59,60 @@ export function SoundLevelPanel() {
   const player = usePlayer()
   const [decks, setDecks] = useState<DeckLevel[]>([])
   const [outlook, setOutlook] = useState<FadeOutlook | null>(null)
+  const panel = useRef<HTMLElement>(null)
+  const [spot, setSpot] = useState<Spot | null>(storedSpot)
+  const latest = useRef(spot)
+  const grab = useRef<{ dx: number; dy: number } | null>(null)
+  const fit = (to: Spot) => {
+    const r = panel.current?.getBoundingClientRect()
+    return within(to, { width: r?.width ?? 320, height: r?.height ?? 240 }, { width: window.innerWidth, height: window.innerHeight })
+  }
+  const moveTo = (to: Spot | null, keep = true) => {
+    const next = to && fit(to)
+    latest.current = next
+    setSpot(next)
+    if (keep) keepSpot(next)
+  }
+  // (A smaller window: it stays inside, without forgetting where it was put.)
+  const placed = spot !== null
+  useEffect(() => {
+    if (!placed) return
+    const inside = () => {
+      const r = panel.current?.getBoundingClientRect()
+      setSpot(
+        (s) =>
+          s && within(s, { width: r?.width ?? 320, height: r?.height ?? 240 }, { width: window.innerWidth, height: window.innerHeight }),
+      )
+    }
+    inside()
+    window.addEventListener('resize', inside)
+    return () => window.removeEventListener('resize', inside)
+  }, [placed, on])
+  const onGrab = (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || !panel.current || (e.target as HTMLElement).closest('[data-no-drag]')) return
+    const r = panel.current.getBoundingClientRect()
+    grab.current = { dx: e.clientX - r.left, dy: e.clientY - r.top }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    e.preventDefault()
+  }
+  const onDrag = (e: PointerEvent<HTMLElement>) => {
+    if (grab.current) moveTo({ x: e.clientX - grab.current.dx, y: e.clientY - grab.current.dy }, false)
+  }
+  const onLetGo = () => {
+    if (!grab.current) return
+    grab.current = null
+    keepSpot(latest.current)
+  }
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const r = panel.current?.getBoundingClientRect()
+    if (!r) return
+    const step = e.shiftKey ? BIG_STEP : STEP
+    const by: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+    if (e.key === 'Home') moveTo(null)
+    else if (by[e.key]) moveTo({ x: r.left + by[e.key][0], y: r.top + by[e.key][1] })
+    else return
+    e.preventDefault()
+  }
   useEffect(() => {
     if (!on) return
     setMetering(true)
@@ -46,17 +126,40 @@ export function SoundLevelPanel() {
   const heard = decks.some((d) => d.db !== null)
   return (
     <section
+      ref={panel}
       aria-label="Sound level"
-      className="pop-card fixed bottom-24 right-4 z-30 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur max-md:bottom-36"
+      style={spot ? { left: spot.x, top: spot.y } : undefined}
+      className={`pop-card fixed z-30 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur ${spot ? '' : 'bottom-24 right-4 max-md:bottom-36'}`}
     >
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-medium">
+      <header
+        className="-mx-4 -mt-4 mb-3 flex cursor-grab touch-none select-none items-center justify-between gap-2 px-4 pt-4 active:cursor-grabbing"
+        onPointerDown={onGrab}
+        onPointerMove={onDrag}
+        onPointerUp={onLetGo}
+        onPointerCancel={onLetGo}
+        onDoubleClick={(e) => !(e.target as HTMLElement).closest('[data-no-drag]') && moveTo(null)}
+      >
+        <Tooltip content="Drag it anywhere. Double-click puts it back in the corner.">
+          <button
+            type="button"
+            aria-label="Move the sound level panel"
+            aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+            onKeyDown={onKey}
+            className="-ml-1.5 flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:text-text"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
+              {[8, 16].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} />))}
+            </svg>
+          </button>
+        </Tooltip>
+        <h2 className="mr-auto font-medium">
           <Help text="Against the track: how much quieter or louder it is now than the track as a whole, the scale the quiet ending and intro are set on. The line on the bar is where that limit is. Full scale: the loudest a file can be.">
             Sound level
           </Help>
         </h2>
         <button
           type="button"
+          data-no-drag
           aria-label="Hide the sound level"
           onClick={() => save.mutate({ player: { ...settings, sound_level_panel: false } })}
           className="flex size-7 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
@@ -64,6 +167,7 @@ export function SoundLevelPanel() {
           ×
         </button>
       </header>
+      <OutputMeter />
       {decks.length === 0 ? (
         <p className="text-muted">Nothing’s playing here.</p>
       ) : (
@@ -141,6 +245,91 @@ function DeckRow({
         {quiet ? ': quiet now' : ''}
       </p>
     </li>
+  )
+}
+
+/** The scale's marks under the live meter (dB, full scale). */
+const MARKS = [-48, -36, -24, -12, -6, 0]
+
+/** What goes out now, live, each animation frame: a bar for each channel's level (RMS), falling
+ * as a meter's needle does, and a line at its peak, held a moment. Nothing where it can't be
+ * heard (Safari, casting, before anything has played here). */
+function OutputMeter() {
+  const [shown, setShown] = useState<{ rms: number; peak: Held }[] | null>(null)
+  useEffect(() => {
+    let frame = 0
+    let last = performance.now()
+    let state: { rms: number; peak: Held }[] | null = null
+    const tick = (at: number) => {
+      const ms = Math.max(0, at - last)
+      last = at
+      const now = outputLevels()
+      state = now
+        ? now.map((l, i) => {
+            const before = state?.[i]
+            return {
+              rms: before ? fallTo(before.rms, l.rms, ms) : l.rms,
+              peak: before ? hold(before.peak, l.peak, at, ms) : { db: l.peak, since: at },
+            }
+          })
+        : null
+      setShown(state)
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  if (!shown) return null
+  const peak = Math.max(...shown.map((c) => c.peak.db))
+  const rms = Math.max(...shown.map((c) => c.rms))
+  const said = (db: number) => (db <= METER_LOW_DB ? '−∞ dB' : decibels(db))
+  return (
+    <section aria-label="Output" className="mb-4">
+      <h3 className="mb-1.5 flex items-baseline justify-between gap-2 text-xs text-muted">
+        <Help text="What goes out now, live: after the fades, levelling, equaliser and limiter, against full scale (0 dB is the loudest a file can be). The bar is the level (RMS); the line is the peak, held a moment.">
+          Output
+        </Help>
+        <span className="tabular-nums">
+          Peak <span className={peak >= -1 ? 'text-danger' : 'text-text'}>{said(peak)}</span> · RMS {said(rms)}
+        </span>
+      </h3>
+      <div className="space-y-1">
+        {shown.map((c, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <span className="w-2.5 text-[10px] text-muted">{i === 0 ? 'L' : 'R'}</span>
+            <div
+              role="meter"
+              aria-label={i === 0 ? 'Output, left' : 'Output, right'}
+              aria-valuemin={METER_LOW_DB}
+              aria-valuemax={0}
+              aria-valuenow={Math.round(Math.max(METER_LOW_DB, c.rms))}
+              aria-valuetext={`${said(c.rms)}, peak ${said(c.peak.db)}`}
+              className="relative h-2 flex-1 overflow-hidden rounded-full bg-surface-2"
+            >
+              <div className="h-full rounded-full bg-accent" style={{ width: `${along(c.rms) * 100}%` }} />
+              {c.peak.db > METER_LOW_DB && (
+                <span
+                  aria-hidden
+                  className={`absolute inset-y-0 w-0.5 ${c.peak.db >= -1 ? 'bg-danger' : c.peak.db >= -6 ? 'bg-warn' : 'bg-text'}`}
+                  style={{ left: `calc(${along(c.peak.db) * 100}% - 2px)` }}
+                />
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div aria-hidden className="relative ml-[18px] mt-1 h-3 text-[10px] tabular-nums text-muted">
+        {MARKS.map((db) => (
+          <span
+            key={db}
+            className={`absolute ${db === 0 ? '-translate-x-full' : '-translate-x-1/2'}`}
+            style={{ left: `${along(db) * 100}%` }}
+          >
+            {db === 0 ? '0' : `−${-db}`}
+          </span>
+        ))}
+      </div>
+    </section>
   )
 }
 
