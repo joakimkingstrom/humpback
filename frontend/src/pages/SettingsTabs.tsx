@@ -404,8 +404,8 @@ export function Fades() {
               </Button>
               {advanced && (
                 <Unfold className="space-y-4">
-                  <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                    <span className="font-medium">At most</span>
+                  <div className={`flex items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="shrink-0 font-medium">At most</span>
                     <FadeLength
                       value={settings.fade_seconds}
                       min={5}
@@ -429,8 +429,8 @@ export function Fades() {
                       ],
                     ] as const
                   ).map(([key, name, about]) => (
-                    <div key={key} className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                      <span className="font-medium">
+                    <div key={key} className={`flex items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                      <span className="shrink-0 font-medium">
                         <Help text={about}>{name}</Help>
                       </span>
                       <FadeLength
@@ -483,10 +483,8 @@ export function Fades() {
                   />
                 </div>
               ))}
-              <div
-                className={`flex flex-wrap items-center justify-between gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}
-              >
-                <span className="font-medium">
+              <div className={`flex items-center justify-between gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
+                <span className="shrink-0 font-medium">
                   <Help text="The current track fades out over this time, and the next one fades in.">Fade length</Help>
                 </span>
                 <FadeLength
@@ -730,10 +728,10 @@ function FadeLength({
     if (moving !== null && moving !== value) onSave(moving)
     setMoving(null)
   }
-  // (On the row's right, as its switches and menus are; the value a set width, so the sliders
-  // of a card line up.)
+  // (On the row's right, as its switches and menus are; the value a set width beside it, so the
+  // sliders of a card end in line. In a narrow card the slider gives way: the row stays one line.)
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex min-w-0 items-center gap-2">
       <input
         type="range"
         min={min}
@@ -746,10 +744,10 @@ function FadeLength({
         onPointerUp={done}
         onKeyUp={done}
         onBlur={done}
-        className="w-40"
+        className="w-40 min-w-0 shrink"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
-      <span className="w-20 text-right tabular-nums text-muted">{unit(shown)}</span>
+      <span className="w-20 shrink-0 tabular-nums text-muted">{unit(shown)}</span>
     </span>
   )
 }
