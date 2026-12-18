@@ -153,6 +153,20 @@ class OwnQueue(Base):
     # "started", "at_ms", "counted"}.
     playing: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    # What plays it (humpback.player.queue_djs): a station of Humpback's ({"id", "name",
+    # "spec", "rules", "started_at", "played"}: "played" the tracks it has picked, oldest
+    # first), or a DJ on anything (`dj`, when there's no station).
+    station: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    dj: Mapped[str | None] = mapped_column(String(20))
+    # Who put an item in, by its id (none: you): "station", "station-dj" (the station's
+    # bridge), "dj" or "moar".
+    marks: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # [[item, next item], ...]: where the bridge had nothing to add, the two already close
+    # enough.
+    close: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    # The items the DJ has seen to as they started (its tracks went in after them, or it had
+    # none).
+    dj_done: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class AppPlayQueue(Base):

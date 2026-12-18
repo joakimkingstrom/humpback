@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from humpback.api.schemas.player import GuestDj
 from humpback.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
 from humpback.player.transcode import Quality
 
@@ -312,6 +313,11 @@ class PlayerSettings(BaseModel):
     )
     bridge_max: int = Field(
         default=5, ge=1, le=7, description="The bridge DJ: the most (for those far apart)."
+    )
+    guest_dj: GuestDj | None = Field(
+        default=None,
+        description="The DJ on what you play (not a station), on every device: its tracks go "
+        "in after each of yours as it starts. None: no DJ.",
     )
 
     @model_validator(mode="after")

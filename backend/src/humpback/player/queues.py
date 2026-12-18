@@ -95,6 +95,12 @@ class QueueItem:
     album_peak: float | None
     start_ramp: list[tuple[float, float]] = field(default_factory=list)
     end_ramp: list[tuple[float, float]] = field(default_factory=list)
+    added_by: str = "you"
+
+
+# Who put an item in, as the queue's marks have it (humpback.player.queue_djs), as it's sent:
+# a station's bridge is the DJ's.
+ADDED_BY = {"station": "station", "station-dj": "dj", "dj": "dj", "moar": "moar"}
 
 
 def queue_item(item: dict[str, Any]) -> QueueItem:
@@ -122,6 +128,7 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
         album_peak=_float(stream.get("albumPeak")),
         start_ramp=parse_ramp(stream.get("startRamp")),
         end_ramp=parse_ramp(stream.get("endRamp")),
+        added_by=ADDED_BY.get(str(item.get("addedBy")), "you"),
     )
 
 
@@ -133,6 +140,9 @@ class Queue:
     total: int
     shuffled: bool
     items: list[QueueItem]
+    station: dict[str, Any] | None = None
+    dj: str | None = None
+    close: list[tuple[int, int]] = field(default_factory=list)
 
 
 def queue_of(container: dict[str, Any]) -> Queue:
@@ -143,6 +153,9 @@ def queue_of(container: dict[str, Any]) -> Queue:
         total=int(container.get("playQueueTotalCount") or 0),
         shuffled=bool(container.get("playQueueShuffled")),
         items=[queue_item(i) for i in container.get("Metadata", []) if "playQueueItemID" in i],
+        station=container.get("station"),
+        dj=container.get("dj"),
+        close=[(int(a), int(b)) for a, b in container.get("close") or []],
     )
 
 

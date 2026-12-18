@@ -105,7 +105,9 @@ async def queue_row(
     stmt = select(OwnQueue).where(
         OwnQueue.id == queue_id, OwnQueue.library_id == library_id, OwnQueue.user_id == user_id
     )
-    queue = await db.scalar(stmt.with_for_update() if change else stmt)
+    if change:  # (held, and as it is now: not as this session last read it)
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    queue = await db.scalar(stmt)
     if queue is None:
         raise _gone()
     return queue
@@ -191,6 +193,19 @@ async def add(
     if not keys:
         raise LibraryError("Nothing to add", 404)
     queue = await queue_row(db, library_id, user_id, queue_id, change=True)
+    new = put_in(queue, keys, after)
+    out = await container(db, queue, user_id, center=new[-1], window=len(new) + 10)
+    out["playQueueLastAddedItemID"] = new[-1]
+    out["playQueueAddedItemIDs"] = new
+    return out
+
+
+def put_in(
+    queue: OwnQueue, keys: list[int], after: int | None, mark: str | None = None
+) -> list[int]:
+    """Put tracks into a queue (its row held for the change) after item `after`, or at the
+    end, in this order; `mark`: who put them in (humpback.player.queue_djs). Returns their item
+    ids."""
     new = [[queue.next_item_id + i, key] for i, key in enumerate(keys)]
     queue.next_item_id += len(new)
     items = list(queue.items)
@@ -203,12 +218,11 @@ async def add(
         was[there:there] = [item[0] for item in new]
         queue.unshuffled = was
     _changed(queue, items)
+    if mark is not None:
+        queue.marks = {**queue.marks, **{str(item_id): mark for item_id, _ in new}}
     if queue.selected_item_id is None:
         queue.selected_item_id = new[0][0]
-    out = await container(db, queue, user_id, center=new[-1][0], window=len(new) + 10)
-    out["playQueueLastAddedItemID"] = new[-1][0]
-    out["playQueueAddedItemIDs"] = [item[0] for item in new]
-    return out
+    return [item_id for item_id, _ in new]
 
 
 async def move(
@@ -256,15 +270,23 @@ async def shuffle(
 async def remove(
     db: AsyncSession, library_id: int, user_id: int, queue_id: int, item_id: int
 ) -> None:
-    queue = await queue_row(db, library_id, user_id, queue_id, change=True)
-    at = _place(queue, item_id)
-    items = list(queue.items)
-    del items[at]
-    if queue.unshuffled is not None:
-        queue.unshuffled = [i for i in queue.unshuffled if i != item_id]
-    if queue.selected_item_id == item_id:  # (the next one, or the one before at the end)
-        queue.selected_item_id = items[min(at, len(items) - 1)][0] if items else None
-    _changed(queue, items)
+    take_out(await queue_row(db, library_id, user_id, queue_id, change=True), [item_id])
+
+
+def take_out(queue: OwnQueue, item_ids: list[int]) -> None:
+    """Take items out of a queue (its row held for the change)."""
+    for item_id in item_ids:
+        at = _place(queue, item_id)
+        items = list(queue.items)
+        del items[at]
+        if queue.unshuffled is not None:
+            queue.unshuffled = [i for i in queue.unshuffled if i != item_id]
+        if queue.selected_item_id == item_id:  # (the next one, or the one before at the end)
+            queue.selected_item_id = items[min(at, len(items) - 1)][0] if items else None
+        _changed(queue, items)
+    gone = {str(i) for i in item_ids}
+    if gone & set(queue.marks):
+        queue.marks = {i: by for i, by in queue.marks.items() if i not in gone}
 
 
 # --- what's sent ----------------------------------------------------------------------------
@@ -418,6 +440,7 @@ async def container(
                 lufs,
                 albums.get(track.album_item_key or 0),
             )
+            | {"addedBy": queue.marks.get(str(item_id))}
         )
     return {
         "playQueueID": queue.id,
@@ -426,4 +449,8 @@ async def container(
         "playQueueTotalCount": len(ids),
         "playQueueShuffled": queue.shuffled,
         "Metadata": metadata,
+        # (Humpback's own: what plays it, and where the bridge found two close enough.)
+        "station": queue.station,
+        "dj": queue.dj,
+        "close": queue.close,
     }
