@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
-  Mockup of the track info panel: opened from a track's or an album's right-click menu
-  ("Info…"), with two tabs: Info (everything the liner notes would say, the file, and the sound
-  analysis) and Tags (the file's tags to edit, and looking them up on MusicBrainz, all at once or
-  one tag at a time). Wide enough, the album's sleeve is beside it with its record slid out, as
-  in the crate and on the stage. Open this file in a browser. Made-up music.
-  Added 18 Dec 2026, before anything's built. A link can open a state, for a screenshot:
-  #tab=tags&from=album&width=narrow&theme=light&lookup=all
+  Mockup of the info panel: opened from a track's or an album's right-click menu ("Info…"),
+  with two tabs: Info (everything the liner notes would say, the sound analysis, and the file)
+  and Tags (the file's tags to edit, checked against MusicBrainz). Wide enough, the album's
+  sleeve is beside it with its record slid out, as in the crate and on the stage. A track in
+  the album's list opens that track; the album's name or sleeve opens the album.
+  Open this file in a browser. Made-up music. Added 18 Dec 2026, before anything's built.
+  A link can open a state, for a screenshot:
+  #from=album&tab=tags&mb=on&empty=in&width=narrow&theme=light
 -->
 <title>Track info mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,7 +27,6 @@
   --accent: #5fd0bf;
   --accent-soft: rgb(95 208 191 / .14);
   --on-accent: #062520;
-  --warn: #e6b450;
   --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --shadow: 0 24px 60px rgb(0 0 0 / .55);
@@ -42,7 +42,6 @@
   --accent: #1f8a7a;
   --accent-soft: rgb(31 138 122 / .1);
   --on-accent: #ffffff;
-  --warn: #9a6a00;
   --shadow: 0 24px 60px rgb(20 40 50 / .22);
   color-scheme: light;
 }
@@ -51,126 +50,142 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; }
 
-/* The mockup's own controls, along the top. */
+/* Tooltips, the app's own: shown on hover or keyboard focus. */
+[data-tip] { position: relative; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; z-index: 20; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 280px; padding: 6px 9px; border-radius: 8px; background: var(--text); color: var(--bg); font: 500 12px/1.4 var(--body); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; pointer-events: none; }
+.tip-down::after { bottom: auto !important; top: calc(100% + 6px); }
+.tip-end::after { left: auto !important; right: 0; }
+
+/* The mockup's own controls, along the bottom. */
 .controls { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .controls b { color: var(--text); font-weight: 600; margin-right: 4px; }
 .seg { display: inline-flex; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 2px; }
 .seg button { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
 
-/* Behind it: a bit of the Tracks page, the row it was opened from, and the menu. */
-.page { max-width: 1100px; margin: 0 auto; padding: 24px 16px; opacity: .45; filter: saturate(.8); }
+/* Behind it: a bit of the Tracks page and the menu, blurred. Only the page's content is
+   blurred, so the app's background (already blurred) isn't blurred twice. */
+.page { max-width: 1100px; margin: 0 auto; padding: 24px 16px; filter: blur(5px); }
 .page h1 { font-family: var(--display); font-size: 28px; margin: 0 0 16px; }
 .row { display: grid; grid-template-columns: 40px 1fr 1fr 70px; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; }
 .row:nth-child(odd) { background: var(--surface); }
 .row .th { width: 36px; height: 36px; border-radius: 6px; background: var(--art); }
 .menu { position: absolute; z-index: 5; width: 230px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 13px; }
-.menu div { padding: 7px 10px; border-radius: 8px; display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.menu div { padding: 7px 10px; border-radius: 8px; color: var(--muted); }
 .menu div.on { background: var(--surface-2); color: var(--text); }
-.menu svg { width: 16px; height: 16px; }
 
-/* The panel: a dialog over the page. */
-.scrim { position: fixed; inset: 0 0 var(--controls, 56px); z-index: 10; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px; overflow: auto; }
-.panel { position: relative; width: min(1040px, 100%); max-height: calc(100dvh - var(--controls, 56px) - 32px); display: grid; grid-template-columns: 360px 1fr; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
+/* The panel: one size whichever tab is open. */
+.scrim { position: fixed; inset: 0 0 var(--controls, 56px); z-index: 10; background: rgb(0 0 0 / .35); display: grid; place-items: center; padding: 16px; }
+.panel { position: relative; width: min(1040px, 100%); height: min(820px, calc(100dvh - var(--controls, 56px) - 32px)); display: grid; grid-template-columns: 360px 1fr; grid-template-rows: 100%; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
 .panel.narrow { width: min(560px, 100%); grid-template-columns: 1fr; }
-.panel .close { position: absolute; right: 12px; top: 12px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; z-index: 2; }
-.panel .close:hover { background: var(--surface-2); color: var(--text); }
+.panel > * { min-height: 0; }
+.top { position: absolute; right: 12px; top: 12px; z-index: 3; display: flex; gap: 2px; }
+.icon { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.icon:hover { background: var(--surface-2); color: var(--text); }
+.icon svg { width: 18px; height: 18px; }
 
 /* Wide: the sleeve, its record slid out to the right, as in the crate. */
 .art { position: relative; padding: 28px 0 24px 28px; background: radial-gradient(120% 80% at 30% 0%, var(--surface-2), var(--surface) 70%); border-right: 1px solid var(--border); overflow: hidden; }
-.stage { position: relative; width: 220px; height: 220px; margin-bottom: 18px; }
+.stage { all: unset; display: block; position: relative; width: 220px; height: 220px; margin-bottom: 18px; }
+.stage[data-go] { cursor: pointer; }
 .sleeve, .lp { position: absolute; inset: 0; }
 .sleeve { z-index: 2; border-radius: 3px; background: var(--art); box-shadow: 0 12px 28px rgb(0 0 0 / .5); overflow: hidden; }
 .sleeve::after { content: ''; position: absolute; inset: 0; background: linear-gradient(125deg, rgb(255 255 255 / .16), transparent 38%, transparent 70%, rgb(0 0 0 / .18)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); }
 .sleeve .t { position: absolute; left: 16px; bottom: 14px; font-family: var(--display); color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / .5); line-height: 1.05; }
 .sleeve .t b { display: block; font-size: 22px; }
 .sleeve .t span { font-size: 12px; opacity: .85; }
-.lp { z-index: 1; transform: translateX(var(--out, 0%)) rotate(var(--spin, 0deg)); transition: transform 1.1s cubic-bezier(.2,.8,.2,1); }
+.lp { z-index: 1; transform: translateX(0) rotate(0); transition: transform 1.1s cubic-bezier(.2,.8,.2,1); }
+.lp.out { transform: translateX(46%) rotate(160deg); }
 .lp > div { position: absolute; inset: 3%; border-radius: 50%; box-shadow: 0 8px 22px rgb(0 0 0 / .5); background: conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%), repeating-radial-gradient(circle, #111 0 1.5px, #181818 1.5px 3px); }
 .lp .label { position: absolute; inset: 33%; border-radius: 50%; background: #c9603f; box-shadow: 0 0 2px rgb(0 0 0 / .5), inset 0 0 0 .6px rgb(255 255 255 / .18); display: grid; place-items: center; }
 .lp .label::after { content: ''; width: 12%; height: 12%; border-radius: 50%; background: rgb(0 0 0 / .85); }
-.lp.out { --out: 46%; --spin: 160deg; }
 .art .facts { padding-right: 28px; display: grid; gap: 10px; font-size: 13px; }
 .art .facts .big { font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.15; }
-.art .facts .sub { color: var(--muted); }
+.sub { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; }
 .stars { color: var(--accent); letter-spacing: 2px; font-size: 15px; }
+a[data-go] { color: inherit; text-decoration: none; border-bottom: 1px solid var(--border); cursor: pointer; }
+a[data-go]:hover { border-color: var(--accent); }
 
 /* Narrow: no record, a small sleeve in the header. */
-.head { display: flex; gap: 14px; align-items: center; padding: 20px 56px 0 24px; }
-.head .mini { width: 64px; height: 64px; border-radius: 4px; background: var(--art); flex: none; box-shadow: 0 6px 16px rgb(0 0 0 / .35); }
+.head { display: flex; gap: 14px; align-items: center; padding: 20px 88px 0 24px; }
+.head .mini { all: unset; width: 64px; height: 64px; border-radius: 4px; background: var(--art); flex: none; box-shadow: 0 6px 16px rgb(0 0 0 / .35); }
+.head .mini[data-go] { cursor: pointer; }
 .head h2 { font-family: var(--display); font-size: 20px; margin: 0; line-height: 1.15; }
-.head p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.head p { margin: 3px 0 0; font-size: 13px; }
 
-.body { display: flex; flex-direction: column; min-height: 0; }
-.tabs { display: flex; gap: 22px; padding: 18px 24px 0; border-bottom: 1px solid var(--border); }
-.tabs button { all: unset; cursor: pointer; padding: 8px 2px 10px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.body { display: flex; flex-direction: column; }
+.tabs { display: flex; gap: 22px; padding: 18px 96px 0 24px; border-bottom: 1px solid var(--border); }
+.tabs button { all: unset; position: relative; cursor: pointer; padding: 8px 2px 10px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); }
 .tabs button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
-.scroll { overflow: auto; padding: 18px 24px 24px; min-height: 0; }
-.panel:not(.narrow) .scroll { max-height: calc(100dvh - var(--controls, 56px) - 140px); }
+.scroll { flex: 1; overflow: auto; padding: 18px 24px 24px; min-height: 0; }
 
 section { margin-bottom: 22px; }
 h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 dl { display: grid; grid-template-columns: minmax(96px, max-content) 1fr; gap: 6px 16px; margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; }
-dd a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
-dd a:hover { border-color: var(--accent); }
 .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
 .cols.wide-first { grid-template-columns: 1.35fr 1fr; }
 .panel.narrow .cols { grid-template-columns: 1fr; }
-.panel.narrow dl { grid-template-columns: minmax(96px, max-content) 1fr; }
 .facts-row { display: flex; flex-wrap: wrap; gap: 8px 26px; }
 .facts-row div span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 .facts-row div b { font-weight: 500; }
 .along { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; align-items: center; margin-top: 12px; }
 .bars { display: grid; grid-template-columns: repeat(40, 1fr); gap: 1px; height: 10px; }
 .bars i { border-radius: 1px; background: var(--accent); opacity: var(--o); }
-.tracks { list-style: none; margin: 0; padding: 0; counter-reset: n; }
-.tracks li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 8px; }
-.tracks li::before { counter-increment: n; content: counter(n); color: var(--muted); text-align: right; }
-.tracks li.on { background: var(--accent-soft); }
-.tracks li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tracks { list-style: none; margin: 0; padding: 0; }
+.tracks button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.tracks button:hover { background: var(--surface-2); }
+.tracks button.on { background: var(--accent-soft); }
+.tracks .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tracks .w { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Tags. */
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 500; font-size: 13px; cursor: pointer; }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.toolbar p { margin: 0; color: var(--muted); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 500; font-size: 13px; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: default; }
 .btn svg { width: 15px; height: 15px; }
-.icon { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; position: relative; }
-.icon:hover { background: var(--surface-2); color: var(--text); }
-.icon svg { width: 16px; height: 16px; }
-.icon[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); white-space: nowrap; padding: 5px 8px; border-radius: 7px; background: var(--text); color: var(--bg); font-size: 11px; z-index: 3; }
 .match { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 12px; margin-bottom: 14px; border-radius: 14px; border: 1px solid var(--accent); background: var(--accent-soft); }
 .match .th { width: 52px; height: 52px; border-radius: 4px; background: var(--art); }
 .match b { display: block; }
 .match span { color: var(--muted); font-size: 12px; }
 .group { margin-bottom: 18px; }
-.tag { display: grid; grid-template-columns: 140px 1fr 30px; gap: 8px; align-items: start; padding: 4px 0; }
-.panel.narrow .tag { grid-template-columns: 1fr 30px; }
-.panel.narrow .tag label { grid-column: 1 / -1; padding: 0; }
-.tag label { color: var(--muted); padding-top: 7px; font-size: 13px; }
-.tag input { width: 100%; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
-.tag input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.tag input.mixed { color: var(--muted); font-style: italic; }
-.tag.changed input { border-color: var(--accent); }
-.suggest { grid-column: 2 / 3; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); padding: 2px 0 4px; }
-.panel.narrow .suggest { grid-column: 1 / -1; }
+.tag { display: grid; grid-template-columns: 132px 1fr; gap: 8px; align-items: start; padding: 4px 0; }
+.panel.narrow .tag { grid-template-columns: 1fr; gap: 2px; }
+.tag > label, .inl { color: var(--muted); padding-top: 8px; font-size: 13px; }
+.panel.narrow .tag > label { padding-top: 0; }
+.fs { display: flex; gap: 10px; align-items: start; min-width: 0; }
+.f { flex: 1; min-width: 0; display: grid; grid-template-columns: 26px 1fr; align-items: center; }
+.pair .f { flex: 0 0 auto; }
+.pair .in input { width: 92px; }
+.tick { width: 26px; height: 34px; display: grid; place-items: center start; color: var(--accent); }
+.tick svg { width: 20px; height: 20px; }
+.in { position: relative; min-width: 0; }
+.in input { width: 100%; padding: 8px 32px 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.in input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.in input::placeholder { color: var(--muted); font-style: italic; }
+.f.changed input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+.clear { all: unset; position: absolute; right: 5px; top: 7px; width: 22px; height: 22px; border-radius: 50%; display: none; place-items: center; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
+.clear:hover { background: var(--surface); color: var(--text); }
+.f.changed .clear { display: grid; }
+.suggest { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); padding: 4px 0 2px; }
 .suggest q { color: var(--text); quotes: none; font-weight: 500; }
-.suggest .same { color: var(--accent); }
 .suggest button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
-.foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--surface); }
-.foot p { margin: 0; color: var(--muted); font-size: 12px; }
+.foot { display: flex; gap: 10px; align-items: center; padding: 12px 16px 12px 14px; border-top: 1px solid var(--border); background: var(--surface); }
+.foot .status { flex: 1; color: var(--muted); font-size: 12px; }
 .spin { width: 14px; height: 14px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* The mockup's notes for the reader, over the panel when asked for. */
-.notes { position: fixed; z-index: 40; left: 16px; bottom: calc(var(--controls, 56px) + 12px); width: min(460px, calc(100% - 32px)); max-height: calc(100dvh - var(--controls, 56px) - 40px); overflow-y: auto; padding: 4px 18px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; line-height: 1.55; }
-.notes[hidden] { display: none; }
+.notes { position: fixed; z-index: 40; left: 16px; bottom: calc(var(--controls, 56px) + 12px); width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - var(--controls, 56px) - 40px); overflow-y: auto; padding: 4px 18px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--muted); font-size: 13px; line-height: 1.55; }
 .notes ul { padding-left: 18px; }
 .notes h2 { font-family: var(--display); color: var(--text); font-size: 16px; }
 .notes li { margin-bottom: 4px; }
@@ -180,7 +195,8 @@ dd a:hover { border-color: var(--accent); }
 <div class="controls" role="toolbar" aria-label="Mockup">
   <span><b>Opened from</b><span class="seg" data-set="from"><button data-v="track">A track</button><button data-v="album">An album</button></span></span>
   <span><b>Tab</b><span class="seg" data-set="tab"><button data-v="info">Info</button><button data-v="tags">Tags</button></span></span>
-  <span><b>Look up</b><span class="seg" data-set="lookup"><button data-v="none">Not yet</button><button data-v="one">Composer only</button><button data-v="all">Everything</button></span></span>
+  <span><b>MusicBrainz</b><span class="seg" data-set="mb"><button data-v="off">Not checked</button><button data-v="on">Checked</button></span></span>
+  <span><b>Suggestions for empty tags</b><span class="seg" data-set="empty"><button data-v="in">In the field</button><button data-v="below">Below it</button></span></span>
   <span><b>Window</b><span class="seg" data-set="width"><button data-v="wide">Wide</button><button data-v="narrow">Narrow</button></span></span>
   <span><b>Who</b><span class="seg" data-set="who"><button data-v="owner">Server owner</button><button data-v="listener">Listener</button></span></span>
   <span><b>Notes</b><span class="seg" data-set="notes"><button data-v="off">Hide</button><button data-v="on">Show</button></span></span>
@@ -191,137 +207,38 @@ dd a:hover { border-color: var(--accent); }
   <h1>Tracks</h1>
   <div class="rows"></div>
   <div class="menu" style="left: 330px; top: 170px">
-    <div>▶︎ Play next</div><div>＋ Add to the queue</div><div>◎ Track radio</div>
-    <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg> Info…</div>
-    <div>✎ Edit tags</div><div>◉ Go to the album</div>
+    <div>Play next</div><div>Add to the queue</div><div>Track radio</div><div class="on">Info…</div><div>Go to the album</div>
   </div>
 </div>
 
 <div class="scrim">
-  <div class="panel" role="dialog" aria-label="Track info">
-    <button class="close" aria-label="Close">×</button>
+  <div class="panel" role="dialog">
+    <div class="top">
+      <button class="icon tip-down tip-end" data-back hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <aside class="art" data-wide>
-      <div class="stage"><div class="lp"><div><div class="label"></div></div></div><div class="sleeve"><div class="t"><b>Harbour Lights</b><span>The Lantern Choir</span></div></div></div>
+      <button class="stage tip-down" data-stage><div class="lp"><div><div class="label"></div></div></div><div class="sleeve"><div class="t"><b>Harbour Lights</b><span>The Lantern Choir</span></div></div></button>
       <div class="facts">
         <div><div class="big" data-title></div><div class="sub" data-sub></div></div>
-        <div class="stars" aria-label="Your rating: four stars">★★★★<span style="opacity:.3">★</span></div>
-        <div class="sub">38 scrobbles · last on 14 Dec</div>
+        <div class="stars" data-stars></div>
+        <div class="sub" data-scrobbles></div>
         <div class="chips"><span class="chip">Indie Folk</span><span class="chip">Chamber Pop</span></div>
       </div>
     </aside>
     <div class="body">
-      <div class="head" data-narrow><div class="mini"></div><div><h2 data-title></h2><p data-sub></p></div></div>
+      <div class="head" data-narrow><button class="mini tip-down" data-mini></button><div><h2 data-title></h2><p class="sub" data-sub></p></div></div>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="info">Info</button>
-        <button role="tab" data-tab="tags">Tags</button>
+        <button role="tab" data-tab="tags" class="tip-down">Tags</button>
       </div>
 
-      <div class="scroll" data-pane="info">
-        <!-- From a track -->
-        <div data-from="track">
-          <div class="cols">
-            <section>
-              <h3>Credits</h3>
-              <dl>
-                <dt>Artist</dt><dd><a href="#">The Lantern Choir</a></dd>
-                <dt>Album</dt><dd><a href="#">Harbour Lights</a> (2019)</dd>
-                <dt>Track</dt><dd>5 of 11, disc 1 of 1</dd>
-                <dt>Written by</dt><dd>Maren Holt, Idris Vale</dd>
-                <dt>Lyrics by</dt><dd>Maren Holt</dd>
-                <dt>Produced by</dt><dd>Sol Arkwright</dd>
-                <dt>Mixed by</dt><dd>June Okafor</dd>
-                <dt>Recorded at</dt><dd>Tidewater Studio, Bergen</dd>
-              </dl>
-            </section>
-            <section>
-              <h3>Played by</h3>
-              <dl>
-                <dt>Vocals</dt><dd>Maren Holt</dd>
-                <dt>Guitar, banjo</dt><dd>Idris Vale</dd>
-                <dt>Cello</dt><dd>Ana Ruiz</dd>
-                <dt>Drums</dt><dd>Theo Brandt</dd>
-                <dt>Strings</dt><dd>The Fjordline Quartet</dd>
-              </dl>
-            </section>
-          </div>
-          <section>
-            <h3>The release</h3>
-            <dl>
-              <dt>Label</dt><dd>Northlight Records · NLR-042</dd>
-              <dt>Released</dt><dd>3 May 2019, Norway</dd>
-              <dt>Original release</dt><dd>2019</dd>
-              <dt>Barcode</dt><dd>5 024545 871236</dd>
-              <dt>ISRC</dt><dd>NOX211900105</dd>
-            </dl>
-          </section>
-          <section>
-            <h3>The sound</h3>
-            <div class="facts-row">
-              <div><span>Key</span><b>A minor</b></div>
-              <div><span>Tempo</span><b>92 BPM</b></div>
-              <div><span>Heaviness</span><b>Soft</b></div>
-              <div><span>Energy</span><b>Calm</b></div>
-              <div><span>Sounds like</span><b>Indie Folk, Chamber Pop, Singer-Songwriter</b></div>
-            </div>
-            <div class="along" data-bars></div>
-            <p class="note">From Humpback’s own analysis of the track; the instruments are a guess (beta).</p>
-          </section>
-          <section>
-            <h3>The file</h3>
-            <dl>
-              <dt>Format</dt><dd>FLAC, 24-bit, 96 kHz, stereo</dd>
-              <dt>Length</dt><dd>4:37</dd>
-              <dt>Size</dt><dd>142 MB, 4,301 kbit/s</dd>
-              <dt>Loudness</dt><dd>−11.8 LUFS · peak −0.4 dB</dd>
-              <dt>Where</dt><dd>The Lantern Choir/(2019) Harbour Lights/05 Salt on the Window.flac</dd>
-            </dl>
-            <p class="note">The credits from the file’s tags and MusicBrainz; the label and barcode from MusicBrainz.</p>
-          </section>
-        </div>
-        <!-- From an album -->
-        <div data-from="album">
-          <div class="cols wide-first">
-            <section>
-              <h3>The release</h3>
-              <dl>
-                <dt>Artist</dt><dd><a href="#">The Lantern Choir</a></dd>
-                <dt>Released</dt><dd>3 May 2019, Norway</dd>
-                <dt>Label</dt><dd>Northlight Records · NLR-042</dd>
-                <dt>Type</dt><dd>Album, 11 tracks, 47:12</dd>
-                <dt>Produced by</dt><dd>Sol Arkwright</dd>
-                <dt>Barcode</dt><dd>5 024545 871236</dd>
-              </dl>
-            </section>
-            <section>
-              <h3>The sound</h3>
-              <div class="facts-row">
-                <div><span>Keys</span><b>Mostly A minor, C major</b></div>
-                <div><span>Tempo</span><b>72–118 BPM</b></div>
-                <div><span>Sounds like</span><b>Indie Folk, Chamber Pop</b></div>
-              </div>
-              <p class="note">Across its 11 tracks, from Humpback’s own analysis.</p>
-            </section>
-          </div>
-          <section>
-            <h3>Tracks and who wrote them</h3>
-            <ol class="tracks">
-              <li>Lowtide Hymn<span>Holt · 3:58</span></li>
-              <li>The Long Way Round<span>Holt, Vale · 4:12</span></li>
-              <li>Paper Boats<span>Vale · 3:21</span></li>
-              <li>Northerly<span>Holt · 5:02</span></li>
-              <li class="on">Salt on the Window<span>Holt, Vale · 4:37</span></li>
-              <li>Ferryman<span>Holt · 4:44</span></li>
-              <li>Glass Harbour<span>Holt, Arkwright · 3:55</span></li>
-            </ol>
-            <p class="note">And four more. The files: FLAC, 24-bit, 96 kHz, 1.4 GB.</p>
-          </section>
-        </div>
-      </div>
+      <div class="scroll" data-pane="info"></div>
 
       <div class="scroll" data-pane="tags">
         <div class="toolbar">
-          <span class="seg" data-scope><button aria-pressed="true">This track</button><button>The whole album</button></span>
-          <button class="btn" data-lookup-all><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Look up everything on MusicBrainz</button>
+          <p data-scope></p>
+          <button class="btn tip-down tip-end" data-check data-tip="Finds this release on MusicBrainz and compares its tags with the file’s. Nothing changes until you save."></button>
         </div>
         <div class="match" data-match>
           <div class="th"></div>
@@ -332,8 +249,11 @@ dd a:hover { border-color: var(--accent); }
       </div>
 
       <div class="foot" data-pane="tags">
-        <p data-foot>Written to the file at once. Every change can be undone in Edit → Tags → Changes.</p>
-        <div style="display:flex;gap:8px"><button class="btn ghost">Cancel</button><button class="btn primary" data-save>Save to the file</button></div>
+        <button class="icon" data-undo-tip aria-label="About saving"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+        <span class="status" data-status></span>
+        <button class="btn ghost" data-cancel>Cancel</button>
+        <button class="btn" data-accept-all>Accept all</button>
+        <button class="btn primary" data-save>Save</button>
       </div>
     </div>
   </div>
@@ -342,23 +262,24 @@ dd a:hover { border-color: var(--accent); }
 <div class="notes" hidden>
   <h2>What to look at</h2>
   <ul>
-    <li><b>Info…</b> in a track’s or an album’s right-click menu opens it. From an album, Info is about the release and its tracks; the Tags tab edits every track at once (“The whole album”), and a tag that differs between tracks shows as <i>(differs between tracks)</i>.</li>
-    <li><b>Wide</b>, the sleeve is on the left with the record sliding out as the panel opens, as in the crate. <b>Narrow</b> (a phone, a small window), just a small sleeve in the header.</li>
-    <li><b>Info</b> is what the liner notes would say (credits, who played what, the release), then the sound analysis and the file. Anything not known is left out, not shown as empty.</li>
-    <li><b>Tags</b> is for server owners (others see the tab greyed out, with a tooltip). Each tag has a magnifier: look up just that one (here: the composer, from the recording’s work on MusicBrainz). “Look up everything” matches the release first, then suggests every tag; each suggestion is used one by one, or all with “Use all”.</li>
-    <li>Using a suggestion writes it to the file at once and goes into the tag changes, as the tag editor does, so it can be undone there.</li>
-    <li>Behind the panel: the right-click menu with the new <b>Info…</b> item.</li>
+    <li><b>Info…</b> in a track’s or an album’s right-click menu opens it. The panel stays the same size, whichever tab is open.</li>
+    <li>On an album’s Info tab, every track is listed: click one to see it. A track’s album name, or the sleeve, opens the album. The arrow at the top goes back.</li>
+    <li><b>Tags</b> edits the track, or every track of the album at once. A tag that differs between tracks says so in its field.</li>
+    <li><b>Check MusicBrainz</b> finds the release and compares. A green tick means MusicBrainz agrees (hover it). Where it differs, its value is shown below the field, with <b>Use</b>.</li>
+    <li>Empty tags: switch <b>Suggestions for empty tags</b> to compare. <b>In the field</b> fills MusicBrainz’s value in, lit up as if you’d clicked Use, with × to say no. <b>Below it</b> shows it like the others.</li>
+    <li>Any change, typed or from MusicBrainz, lights its field up, and × puts the file’s value back. Nothing’s written until <b>Save</b>. <b>Cancel</b> undoes the changes; <b>Accept all</b> takes every suggestion. The (i) says that saved changes can be undone in Edit → Tags → Changes.</li>
+    <li>Tags is for server owners. Others see the tab greyed out, with a tooltip.</li>
+    <li>Behind the panel, the page’s content is blurred, not the app’s background, which is already blurred.</li>
   </ul>
 </div>
 
 <script>
-const state = { from: 'track', tab: 'info', lookup: 'none', width: innerWidth < 860 ? 'narrow' : 'wide', who: 'owner', theme: 'dark', notes: 'off' }
+const state = { from: 'track', track: '5', tab: 'info', mb: 'off', empty: 'in', width: innerWidth < 860 ? 'narrow' : 'wide', who: 'owner', theme: 'dark', notes: 'off' }
 for (const part of location.hash.slice(1).split('&')) {
   const [k, v] = part.split('=')
   if (k in state && v) state[k] = v
 }
-const ART = 'linear-gradient(160deg, #e9a46a 0%, #c9603f 38%, #3b2e4f 72%, #162236 100%)'
-document.documentElement.style.setProperty('--art', ART)
+document.documentElement.style.setProperty('--art', 'linear-gradient(160deg, #e9a46a 0%, #c9603f 38%, #3b2e4f 72%, #162236 100%)')
 
 // The rows behind it.
 document.querySelector('.rows').innerHTML = [
@@ -367,112 +288,318 @@ document.querySelector('.rows').innerHTML = [
   ['Copper Sky', 'Wren & the Low Hills', '3:40'], ['Night Bus', 'Pale Orchard', '4:05'],
 ].map(([t, a, l]) => `<div class="row"><div class="th"></div><div>${t}</div><div>${a}</div><div>${l}</div></div>`).join('')
 
-// Where instruments are heard along the track.
-const along = { Vocals: '0011233333221133333333221133333333221100', 'Acoustic guitar': '3333333333333333333333333333333333333322', Cello: '0000000011222333332211000000112233333321', Strings: '0000000000000000001223333321000000123333' }
-document.querySelector('[data-bars]').innerHTML = Object.entries(along).map(([name, s]) =>
-  `<span>${name}</span><div class="bars">${[...s].map((c) => `<i style="--o:${0.15 + Number(c) * 0.28}"></i>`).join('')}</div>`).join('')
+// The album: [title, writers, length, key, tempo].
+const WHO = { Holt: 'Maren Holt', Vale: 'Idris Vale', Arkwright: 'Sol Arkwright' }
+const TRACKS = [
+  ['Lowtide Hymn', ['Holt'], '3:58', 'C major', 72],
+  ['The Long Way Round', ['Holt', 'Vale'], '4:12', 'A minor', 104],
+  ['Paper Boats', ['Vale'], '3:21', 'G major', 118],
+  ['Northerly', ['Holt'], '5:02', 'A minor', 88],
+  ['Salt on the Window', ['Holt', 'Vale'], '4:37', 'A minor', 92],
+  ['Ferryman', ['Holt'], '4:44', 'E minor', 76],
+  ['Glass Harbour', ['Holt', 'Arkwright'], '3:55', 'C major', 110],
+  ['Copper Wire', ['Vale'], '4:20', 'A minor', 96],
+  ['The Quiet Room', ['Holt'], '3:47', 'F major', 72],
+  ['Undertow', ['Holt', 'Vale'], '4:31', 'A minor', 100],
+  ['Lanterns', ['Holt'], '4:45', 'C major', 84],
+].map(([title, w, length, key, bpm], i) => ({
+  n: i + 1, title, length, key, bpm,
+  writers: w.map((s) => WHO[s]).join(', '),
+  short: w.join(', '),
+  lyrics: w.includes('Holt') ? 'Maren Holt' : 'Idris Vale',
+  isrc: `NOX2119001${String(i + 1).padStart(2, '0')}`,
+  stars: [4, 3, 5, 4, 4, 3, 4, 3, 5, 4, 4][i],
+  scrobbles: [22, 15, 31, 19, 38, 12, 27, 9, 24, 17, 20][i],
+}))
+const ALBUM = { title: 'Harbour Lights', artist: 'The Lantern Choir' }
+const ALL = TRACKS.map((_, i) => i)
+const secs = (l) => { const [m, s] = l.split(':').map(Number); return m * 60 + s }
 
-// The tags: [tag, this track's, the album's (null: differs), what MusicBrainz says].
+// Where the panel's been, for the back arrow.
+const trail = []
+const cur = () => Number(state.track) - 1
+const isAlbum = () => state.from === 'album'
+const here = () => (isAlbum() ? ALBUM.title : TRACKS[cur()].title)
+function go(to) {
+  if (to.from === state.from && (to.from === 'album' || to.track === state.track)) return
+  trail.push({ from: state.from, track: state.track, what: here() })
+  Object.assign(state, to)
+  draw()
+  document.querySelector('[data-pane="info"]').scrollTop = 0
+}
+
+// The Info tab.
+const along = { Vocals: '0011233333221133333333221133333333221100', 'Acoustic guitar': '3333333333333333333333333333333333333322', Cello: '0000000011222333332211000000112233333321', Strings: '0000000000000000001223333321000000123333' }
+function bars(shift) {
+  return Object.entries(along).map(([name, s]) => {
+    const r = s.slice(shift) + s.slice(0, shift)
+    return `<span>${name}</span><div class="bars">${[...r].map((c) => `<i style="--o:${0.15 + Number(c) * 0.28}"></i>`).join('')}</div>`
+  }).join('')
+}
+function trackInfo(t) {
+  const T = TRACKS[t]
+  const s = secs(T.length)
+  return `
+  <div class="cols">
+    <section><h3>Credits</h3><dl>
+      <dt>Artist</dt><dd>${ALBUM.artist}</dd>
+      <dt>Album</dt><dd><a data-go="album">${ALBUM.title}</a> (2019)</dd>
+      <dt>Track</dt><dd>${T.n} of 11, disc 1 of 1</dd>
+      <dt>Written by</dt><dd>${T.writers}</dd>
+      <dt>Lyrics by</dt><dd>${T.lyrics}</dd>
+      <dt>Produced by</dt><dd>Sol Arkwright</dd>
+      <dt>Mixed by</dt><dd>June Okafor</dd>
+      <dt>Recorded at</dt><dd>Tidewater Studio, Bergen</dd>
+    </dl></section>
+    <section><h3>Played by</h3><dl>
+      <dt>Vocals</dt><dd>Maren Holt</dd>
+      <dt>Guitar, banjo</dt><dd>Idris Vale</dd>
+      <dt>Cello</dt><dd>Ana Ruiz</dd>
+      <dt>Drums</dt><dd>Theo Brandt</dd>
+      <dt>Strings</dt><dd>The Fjordline Quartet</dd>
+    </dl></section>
+  </div>
+  <section><h3>Release details</h3><dl>
+    <dt>Label</dt><dd>Northlight Records · NLR-042</dd>
+    <dt>Released</dt><dd>3 May 2019, Norway</dd>
+    <dt>Original release</dt><dd>2019</dd>
+    <dt>Barcode</dt><dd>5 024545 871236</dd>
+    <dt>ISRC</dt><dd>${T.isrc}</dd>
+  </dl></section>
+  <section><h3>Sound analysis</h3>
+    <div class="facts-row">
+      <div><span>Key</span><b>${T.key}</b></div>
+      <div><span>Tempo</span><b>${T.bpm} BPM</b></div>
+      <div><span>Heaviness</span><b>${T.bpm > 100 ? 'Medium' : 'Soft'}</b></div>
+      <div><span>Energy</span><b>${T.bpm > 100 ? 'Lively' : 'Calm'}</b></div>
+      <div><span>Sounds like</span><b>Indie Folk, Chamber Pop, Singer-Songwriter</b></div>
+    </div>
+    <div class="along">${bars((t * 7) % 40)}</div>
+    <p class="note">From Humpback’s own analysis of the track; the instruments are a guess (beta).</p>
+  </section>
+  <section><h3>The file</h3><dl>
+    <dt>Format</dt><dd>FLAC, 24-bit, 96 kHz, stereo</dd>
+    <dt>Length</dt><dd>${T.length}</dd>
+    <dt>Size</dt><dd>${Math.round(s * 0.513)} MB, 4,301 kbit/s</dd>
+    <dt>Loudness</dt><dd>−${(11.2 + (t % 4) * 0.6).toFixed(1)} LUFS · peak −0.${4 + (t % 5)} dB</dd>
+    <dt>Where</dt><dd>The Lantern Choir/(2019) Harbour Lights/${String(T.n).padStart(2, '0')} ${T.title}.flac</dd>
+  </dl>
+  <p class="note">The credits from the file’s tags and MusicBrainz; the label and barcode from MusicBrainz.</p></section>`
+}
+function albumInfo() {
+  return `
+  <div class="cols wide-first">
+    <section><h3>Release details</h3><dl>
+      <dt>Artist</dt><dd>${ALBUM.artist}</dd>
+      <dt>Released</dt><dd>3 May 2019, Norway</dd>
+      <dt>Label</dt><dd>Northlight Records · NLR-042</dd>
+      <dt>Type</dt><dd>Album, 11 tracks, 47:12</dd>
+      <dt>Produced by</dt><dd>Sol Arkwright</dd>
+      <dt>Barcode</dt><dd>5 024545 871236</dd>
+    </dl></section>
+    <section><h3>Sound analysis</h3>
+      <div class="facts-row">
+        <div><span>Keys</span><b>Mostly A minor, C major</b></div>
+        <div><span>Tempo</span><b>72–118 BPM</b></div>
+        <div><span>Sounds like</span><b>Indie Folk, Chamber Pop</b></div>
+      </div>
+      <p class="note">Across its 11 tracks, from Humpback’s own analysis.</p>
+    </section>
+  </div>
+  <section><h3>Tracks and who wrote them</h3>
+    <ol class="tracks">${TRACKS.map((T) => `<li><button data-open="${T.n}" class="${trail.some((v) => v.from === 'track' && v.track === String(T.n)) ? 'on' : ''}"><span class="n">${T.n}</span>${T.title}<span class="w">${T.short} · ${T.length}</span></button></li>`).join('')}</ol>
+    <p class="note">FLAC, 24-bit, 96 kHz · 1.4 GB</p>
+  </section>`
+}
+
+// The Tags tab: [tag, the file's value for track t, what MusicBrainz says for it].
+const same = (f) => [f, f]
 const TAGS = [
   ['Basic', [
-    ['Title', 'Salt on the Window', null, 'Salt on the Window'],
-    ['Artist', 'The Lantern Choir', 'The Lantern Choir', 'The Lantern Choir'],
-    ['Album', 'Harbour Lights', 'Harbour Lights', 'Harbour Lights'],
-    ['Album artist', 'Lantern Choir', 'Lantern Choir', 'The Lantern Choir'],
-    ['Track', '5/11', null, '5/11'],
-    ['Disc', '1/1', '1/1', '1/1'],
-    ['Date', '2019', '2019', '2019-05-03'],
-    ['Genre', 'Folk', 'Folk', 'Indie Folk'],
+    ['Title', ...same((t) => TRACKS[t].title)],
+    ['Artist', ...same(() => ALBUM.artist)],
+    ['Album', ...same(() => ALBUM.title)],
+    ['Album artist', () => 'Lantern Choir', () => ALBUM.artist],
+    [['Track', ...same((t) => `${t + 1}/11`)], ['Disc', ...same(() => '1/1')]],
+    ['Date', () => '2019', () => '2019-05-03'],
+    ['Genre', () => 'Folk', () => 'Indie Folk'],
   ]],
   ['Credits', [
-    ['Composer', '', '', 'Maren Holt; Idris Vale', 'composer'],
-    ['Lyricist', '', '', 'Maren Holt'],
-    ['Producer', 'Sol Arkwright', 'Sol Arkwright', 'Sol Arkwright'],
-    ['Mixer', '', '', 'June Okafor'],
+    ['Composer', () => '', (t) => TRACKS[t].writers.replace(', ', '; ')],
+    ['Lyricist', () => '', (t) => TRACKS[t].lyrics],
+    ['Producer', ...same(() => 'Sol Arkwright')],
+    ['Mixer', () => '', () => 'June Okafor'],
   ]],
-  ['The release', [
-    ['Label', '', '', 'Northlight Records'],
-    ['Catalogue number', '', '', 'NLR-042'],
-    ['Barcode', '', '', '5024545871236'],
-    ['Release country', '', '', 'NO'],
+  ['Release details', [
+    ['Label', () => '', () => 'Northlight Records'],
+    ['Catalogue number', () => '', () => 'NLR-042'],
+    ['Barcode', () => '', () => '5024545871236'],
+    ['Release country', () => '', () => 'NO'],
   ]],
   ['Identifiers', [
-    ['MusicBrainz recording', '', null, '3f1c…9a2e'],
-    ['MusicBrainz release', '', '', 'b77d…41c0'],
-    ['ISRC', 'NOX211900105', null, 'NOX211900105'],
+    ['MusicBrainz recording', () => '', (t) => `${(0x3f1c + t * 97).toString(16)}…${(0x9a2e - t * 31).toString(16)}`],
+    ['MusicBrainz release', () => '', () => 'b77d…41c0'],
+    ['ISRC', ...same((t) => TRACKS[t].isrc)],
   ]],
 ]
-const LOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-const used = new Set()
+const SPECS = TAGS.flatMap(([, rows]) => rows.flatMap((r) => (Array.isArray(r[0]) ? r : [r])))
+const DIFF = Symbol('differs')
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+const saved = new Map() // `${track}:${tag}` → saved value
+const used = new Set(), rejected = new Set(), edited = new Map() // keys: `${view}:${tag}`
+let flash = ''
 
+const tracksHere = () => (isAlbum() ? ALL : [cur()])
+const keyOf = (name) => `${isAlbum() ? 'album' : 't' + cur()}:${name}`
+const fileOf = ([name, file], t) => saved.get(`${t}:${name}`) ?? file(t)
+const one = (vs) => (vs.every((v) => v === vs[0]) ? vs[0] : DIFF)
+function cell(spec) {
+  const ts = tracksHere()
+  const files = ts.map((t) => fileOf(spec, t))
+  const mbs = ts.map((t) => spec[2](t))
+  const k = keyOf(spec[0])
+  const fv = one(files), mv = one(mbs)
+  const agrees = files.every((v, i) => v === mbs[i])
+  const checked = state.mb === 'on'
+  const auto = checked && state.empty === 'in' && files.every((v) => v === '') && !rejected.has(k)
+  const accepted = checked && !agrees && !edited.has(k) && (used.has(k) || auto)
+  const ed = edited.get(k)
+  const changed = ed !== undefined ? ed !== (fv === DIFF ? '' : fv) : accepted
+  return { k, fv, mv, agrees, checked, accepted, ed, changed, ts }
+}
+function field(spec, narrow) {
+  const c = cell(spec)
+  const value = c.ed ?? (c.accepted ? (c.mv === DIFF ? '' : c.mv) : c.fv === DIFF ? '' : c.fv)
+  const placeholder = c.ed === undefined && c.accepted && c.mv === DIFF ? '(one for each track, from MusicBrainz)' : c.fv === DIFF ? (narrow ? '(differs)' : '(differs between tracks)') : ''
+  const agreeTip = isAlbum() ? 'MusicBrainz agrees, on every track' : 'MusicBrainz agrees'
+  const tick = c.checked && c.agrees && c.ed === undefined ? `<span class="tick" data-tip="${agreeTip}" tabindex="0">${TICK}</span>` : '<span class="tick"></span>'
+  const hint = c.checked && !c.agrees && !c.accepted && c.ed === undefined
+    ? `<div class="suggest">MusicBrainz: <q>${c.mv === DIFF ? 'one for each track' : c.mv}</q> <button data-use="${c.k}">Use</button></div>` : ''
+  const keep = isAlbum() ? 'Keep what the files have' : 'Keep what the file has'
+  return `<div class="f${c.changed ? ' changed' : ''}">${tick}<div class="in"><input data-k="${c.k}" data-file="${c.fv === DIFF ? '' : c.fv}" value="${value}" placeholder="${placeholder}" aria-label="${spec[0]}"><button class="clear tip-end" data-clear="${c.k}" data-tip="${keep}" aria-label="${keep}">×</button></div>${hint}</div>`
+}
 function drawTags() {
-  const album = state.from === 'album'
-  document.querySelector('[data-scope]').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(album ? i === 1 : i === 0)))
-  document.querySelector('[data-match]').hidden = state.lookup !== 'all'
-  let changed = 0
-  document.querySelector('[data-tags]').innerHTML = TAGS.map(([group, rows]) => `<div class="group"><h3>${group}</h3>${rows.map(([name, mine, whole, mb, only]) => {
-    const now = album ? whole : mine
-    const differs = now === null
-    const shows = state.lookup === 'all' || (state.lookup === 'one' && only === 'composer')
-    const take = used.has(name)
-    const value = take ? mb : differs ? '' : now
-    if (take) changed += 1
-    const same = !differs && now === mb
-    const hint = shows ? `<div class="suggest">${same ? `<span class="same">✓ MusicBrainz agrees</span>` : take ? `<span class="same">From MusicBrainz</span> <button data-undo="${name}">Undo</button>` : `MusicBrainz: <q>${mb}</q> <button data-use="${name}">Use</button>`}</div>` : ''
-    return `<div class="tag${take ? ' changed' : ''}"><label>${name}</label><input value="${value}" placeholder="${differs ? '(differs between tracks)' : ''}" class="${differs && !take ? 'mixed' : ''}"><button class="icon" data-tip="Look up ${name.toLowerCase()} on MusicBrainz" data-one="${name}">${LOOK}</button>${hint}</div>`
-  }).join('')}</div>`).join('')
-  const extra = state.lookup !== 'none' ? `<button class="btn ghost" data-use-all>Use all</button>` : ''
-  document.querySelector('[data-foot]').innerHTML = changed
-    ? `${changed} ${changed === 1 ? 'tag' : 'tags'} changed${album ? ', on all 11 tracks where it’s an album tag' : ''}. Every change can be undone in Edit → Tags → Changes. ${extra}`
-    : `Written to the file${album ? 's' : ''} at once. Every change can be undone in Edit → Tags → Changes. ${extra}`
+  const album = isAlbum()
+  document.querySelector('[data-scope]').textContent = album ? 'The tags of all eleven tracks, changed together.' : 'The tags in this track’s file.'
+  document.querySelector('[data-match]').hidden = state.mb !== 'on'
+  document.querySelector('[data-check]').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Check MusicBrainz`
+  document.querySelector('[data-tags]').innerHTML = TAGS.map(([group, rows]) => `<div class="group"><h3>${group}</h3>${rows.map((r) =>
+    Array.isArray(r[0])
+      ? `<div class="tag"><label>${r[0][0]}</label><div class="fs pair">${field(r[0], true)}<span class="inl">${r[1][0]}</span>${field(r[1], true)}</div></div>`
+      : `<div class="tag"><label>${r[0]}</label><div class="fs">${field(r)}</div></div>`).join('')}</div>`).join('')
+  drawFoot()
+}
+function drawFoot() {
+  const cells = SPECS.map(cell)
+  const n = cells.filter((c) => c.changed).length
+  const open = cells.filter((c) => c.checked && !c.agrees && !c.accepted && c.ed === undefined).length
+  document.querySelector('[data-status]').textContent = n ? `${n} ${n === 1 ? 'change' : 'changes'}` : flash
+  document.querySelector('[data-cancel]').disabled = !n
+  document.querySelector('[data-save]').disabled = !n
+  document.querySelector('[data-accept-all]').hidden = state.mb !== 'on'
+  document.querySelector('[data-accept-all]').disabled = !open
+  document.querySelector('[data-undo-tip]').dataset.tip = `Saving writes the tags to the file${isAlbum() ? 's' : ''}. Every change can be undone in Edit → Tags → Changes.`
 }
 
 function draw() {
   const root = document.documentElement
   root.dataset.theme = state.theme
+  const album = isAlbum()
+  const T = TRACKS[cur()]
   const narrow = state.width === 'narrow'
   const panel = document.querySelector('.panel')
   panel.classList.toggle('narrow', narrow)
-  panel.setAttribute('aria-label', state.from === 'album' ? 'Album info' : 'Track info')
+  panel.setAttribute('aria-label', album ? 'Album info' : 'Track info')
   document.querySelector('[data-wide]').hidden = narrow
   document.querySelector('[data-narrow]').hidden = !narrow
-  const title = state.from === 'album' ? 'Harbour Lights' : 'Salt on the Window'
-  const sub = state.from === 'album' ? 'The Lantern Choir · 2019' : 'The Lantern Choir · Harbour Lights'
-  document.querySelectorAll('[data-title]').forEach((e) => (e.textContent = title))
-  document.querySelectorAll('[data-sub]').forEach((e) => (e.textContent = sub))
+  document.querySelectorAll('[data-title]').forEach((e) => (e.textContent = album ? ALBUM.title : T.title))
+  document.querySelectorAll('[data-sub]').forEach((e) => (e.innerHTML = album ? `${ALBUM.artist} · 2019` : `${ALBUM.artist} · <a data-go="album">${ALBUM.title}</a>`))
+  const stars = album ? 4 : T.stars
+  document.querySelector('[data-stars]').innerHTML = '★'.repeat(stars) + `<span style="opacity:.3">${'★'.repeat(5 - stars)}</span>`
+  document.querySelector('[data-stars]').setAttribute('aria-label', `Your rating: ${['', 'one', 'two', 'three', 'four', 'five'][stars]} stars`)
+  document.querySelector('[data-scrobbles]').textContent = `${album ? 234 : T.scrobbles} scrobbles · last on 14 Dec`
+  for (const el of [document.querySelector('[data-stage]'), document.querySelector('[data-mini]')]) {
+    if (album) { delete el.dataset.go; delete el.dataset.tip; el.removeAttribute('aria-label') }
+    else { el.dataset.go = 'album'; el.dataset.tip = 'Open the album'; el.setAttribute('aria-label', 'Open the album') }
+  }
+  const back = document.querySelector('[data-back]')
+  back.hidden = !trail.length
+  if (trail.length) { back.dataset.tip = `Back to ${trail.at(-1).what}`; back.setAttribute('aria-label', back.dataset.tip) }
   const owner = state.who === 'owner'
   if (!owner && state.tab === 'tags') state.tab = 'info'
   document.querySelectorAll('[role=tab]').forEach((t) => {
     t.setAttribute('aria-selected', String(t.dataset.tab === state.tab))
     if (t.dataset.tab === 'tags') {
       t.setAttribute('aria-disabled', String(!owner))
-      t.title = owner ? '' : 'Only the server’s owner can change the files’ tags.'
+      if (owner) delete t.dataset.tip
+      else t.dataset.tip = 'Only the server’s owner can change the files’ tags.'
     }
   })
   document.querySelectorAll('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== state.tab))
-  document.querySelectorAll('[data-from]').forEach((p) => (p.hidden = p.dataset.from !== state.from))
+  document.querySelector('[data-pane="info"]').innerHTML = album ? albumInfo() : trackInfo(cur())
   document.querySelectorAll('.seg[data-set]').forEach((seg) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state[seg.dataset.set] === b.dataset.v))))
   document.querySelector('.notes').hidden = state.notes !== 'on'
   drawTags()
   history.replaceState(null, '', '#' + Object.entries(state).map(([k, v]) => `${k}=${v}`).join('&'))
 }
 
+function reset() { used.clear(); rejected.clear(); edited.clear(); saved.clear(); trail.length = 0; flash = '' }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button')
+  const b = e.target.closest('button, a[data-go]')
   if (!b) return
   const seg = b.closest('.seg[data-set]')
-  if (seg) { state[seg.dataset.set] = b.dataset.v; if (seg.dataset.set !== 'notes') used.clear(); draw(); return }
+  if (seg) {
+    const k = seg.dataset.set
+    state[k] = b.dataset.v
+    if (k === 'from') { reset(); state.track = '5' }
+    if (k === 'mb' || k === 'empty') { used.clear(); rejected.clear(); edited.clear() }
+    draw(); return
+  }
   if (b.dataset.tab && b.getAttribute('aria-disabled') !== 'true') { state.tab = b.dataset.tab; draw(); return }
-  if (b.matches('[data-lookup-all]')) { lookingUp(b, 'all'); return }
-  if (b.dataset.one) { lookingUp(b, b.dataset.one === 'Composer' ? 'one' : 'all'); return }
-  if (b.dataset.use) { used.add(b.dataset.use); drawTags(); return }
-  if (b.dataset.undo) { used.delete(b.dataset.undo); drawTags(); return }
-  if (b.matches('[data-use-all]')) { TAGS.forEach(([, rows]) => rows.forEach(([n, m, w, mb, only]) => (state.lookup === 'all' || only) && (state.from === 'album' ? w : m) !== mb && used.add(n))); drawTags(); return }
+  if (b.dataset.go === 'album') { go({ from: 'album' }); return }
+  if (b.dataset.open) { go({ from: 'track', track: b.dataset.open }); return }
+  if (b.matches('[data-back]')) { const v = trail.pop(); state.from = v.from; state.track = v.track; draw(); return }
+  if (b.matches('[data-check]')) {
+    b.innerHTML = '<span class="spin"></span>Checking…'
+    setTimeout(() => { state.mb = 'on'; draw() }, 700)
+    return
+  }
+  if (b.dataset.use) { used.add(b.dataset.use); rejected.delete(b.dataset.use); drawTags(); return }
+  if (b.dataset.clear) { const k = b.dataset.clear; used.delete(k); edited.delete(k); rejected.add(k); drawTags(); return }
+  if (b.matches('[data-accept-all]')) {
+    for (const spec of SPECS) { const c = cell(spec); if (c.checked && !c.agrees && c.ed === undefined) { used.add(c.k); rejected.delete(c.k) } }
+    flash = ''; drawTags(); return
+  }
+  if (b.matches('[data-cancel]')) {
+    for (const spec of SPECS) { const c = cell(spec); used.delete(c.k); edited.delete(c.k); if (c.accepted) rejected.add(c.k) }
+    flash = ''; drawTags(); return
+  }
+  if (b.matches('[data-save]')) {
+    let n = 0
+    for (const spec of SPECS) {
+      const c = cell(spec)
+      if (!c.changed) continue
+      n += 1
+      for (const t of c.ts) saved.set(`${t}:${spec[0]}`, c.ed ?? (c.mv === DIFF ? spec[2](t) : c.mv))
+      used.delete(c.k); edited.delete(c.k)
+    }
+    flash = `Saved ${n} ${n === 1 ? 'tag' : 'tags'}${isAlbum() ? ', on all eleven tracks' : ''}.`
+    drawTags()
+    setTimeout(() => { flash = ''; drawFoot() }, 4000)
+  }
 })
-function lookingUp(button, to) {
-  button.innerHTML = '<span class="spin"></span>' + (button.matches('[data-lookup-all]') ? 'Looking up…' : '')
-  setTimeout(() => { state.lookup = to; draw(); button.innerHTML = button.matches('[data-lookup-all]') ? LOOK + 'Look up everything on MusicBrainz' : LOOK }, 700)
-}
+// Typing in a field: it lights up, and × puts the file's value back.
+document.addEventListener('input', (e) => {
+  const input = e.target.closest('input[data-k]')
+  if (!input) return
+  edited.set(input.dataset.k, input.value)
+  const f = input.closest('.f')
+  f.classList.toggle('changed', input.value !== input.dataset.file)
+  f.querySelector('.suggest')?.remove()
+  f.querySelector('.tick').innerHTML = ''
+  flash = ''
+  drawFoot()
+})
 
 draw()
 // The record slides out as the panel opens.
