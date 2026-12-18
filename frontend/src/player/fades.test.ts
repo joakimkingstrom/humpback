@@ -64,6 +64,42 @@ it('starts the next track in a quiet ending, by its own quiet intro, within the 
   expect(fadePlan(out, into, on)).toEqual(fadePlan(out, into, { ...on, quietEnd: -20, quietStart: -20 })) // (the default)
 })
 
+it('starts the next track where a long quiet ending begins, and fades that ending out', () => {
+  // Two minutes of rain after the music (followed back that far: see humpback.levels).
+  const rain = song({
+    album_item_key: 1,
+    end_ramp: [
+      [-45, 0.25],
+      [-44, 119.75],
+      [-2, 120.25],
+    ],
+  })
+  const into = song({
+    album_item_key: 2,
+    start_ramp: [
+      [-40, 0],
+      [-20, 3],
+      [0, 4],
+    ],
+  }) // quiet for 3 s
+  const plan = fadePlan(rain, into, on)!
+  expect(plan.start).toBeCloseTo(120.04 + 3, 1)
+  // The rain goes over the 15 seconds set, from where the next track's music comes in.
+  expect(plan.cut).toEqual({ after: 3, seconds: 15 })
+  // A quiet intro longer than the length set: no more of it under the music before than that.
+  expect(fadePlan(rain, into, { ...on, seconds: 2 })!.cut).toEqual({ after: 2, seconds: 2 })
+  // Quieter than the setting for less than the length set: it plays out, as ever.
+  const shower = song({
+    album_item_key: 3,
+    end_ramp: [
+      [-40, 0.25],
+      [-30, 9.75],
+      [0, 10.25],
+    ],
+  })
+  expect(fadePlan(shower, into, on)!.cut).toBeUndefined()
+})
+
 it('starts the next track as the last ends without ramps, off, on an album, or with no quiet', () => {
   const a = song({ album_item_key: 1 })
   const b = song({ album_item_key: 2 })
