@@ -39,6 +39,7 @@ Container hardening (as in other stacks): non-root user, `read_only: true` + `tm
 humpback/                         # repo
 ├── compose.yaml                     # db, db-init, frontend, worker (+ searxng, traefik profiles)
 ├── compose.override.example.yaml    # running behind an existing Traefik
+├── compose.build.yaml               # building the images from this folder instead
 ├── .env.example
 ├── Dockerfile                       # multi-stage: web build + python runtime, one image
 ├── searxng/settings.yml

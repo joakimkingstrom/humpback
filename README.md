@@ -109,7 +109,7 @@ docker compose pull
 docker compose up -d
 ```
 
-To build the images from this folder instead, see `compose.override.example.yaml`.
+To build the images from this folder instead, add `compose.build.yaml`: set `COMPOSE_FILE=compose.yaml:compose.build.yaml` in `.env` (with `compose.override.yaml` between them if you have one), then run `docker compose up -d --build`.
 
 ### On a phone
 

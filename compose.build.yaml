@@ -1,0 +1,42 @@
+# Building Humpback's images from this folder instead of pulling the published ones: to try a
+# change, say. Switched on in .env, with the other files Compose reads (it then reads only
+# those, so a compose.override.yaml has to be listed too):
+#
+#   COMPOSE_FILE=compose.yaml:compose.build.yaml
+#   COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.build.yaml   (with an override)
+#
+# Or for one command: docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# They're built the first time they're needed, and never pulled (`docker compose pull` leaves
+# them be). After a change, or a `git pull`: `docker compose up -d --build`. Each service builds
+# its own stage of the Dockerfile; the analyser has its own.
+
+x-worker: &worker
+  build:
+    context: .
+    target: worker
+  image: humpback-worker
+  pull_policy: never
+
+services:
+  db-init: *worker
+  worker: *worker
+  echo: *worker
+  frontend:
+    build:
+      context: .
+      target: web
+    image: humpback-web
+    pull_policy: never
+  media:
+    build:
+      context: .
+      target: media
+    image: humpback-media
+    pull_policy: never
+  sonic:
+    build:
+      context: .
+      dockerfile: analyser/Dockerfile
+    image: humpback-sonic
+    pull_policy: never
