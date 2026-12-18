@@ -212,7 +212,8 @@ export function current(): QueueItem | null {
 // --- the decks ----------------------------------------------------------------------------
 
 // `gain` is the deck's fade (0 to 1), under the volume.
-type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number }
+/** `item`: the track last loaded on it (what it plays while it's still `itemId`). */
+type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number; item?: QueueItem }
 let decks: [Deck, Deck] | null = null
 let live = 0 // which deck is playing
 
@@ -344,6 +345,7 @@ type Chain = {
   fades: GainNode[]
   levels: GainNode[]
   cuts: GainNode[]
+  meters: AnalyserNode[]
   limiter: DynamicsCompressorNode
   pre: GainNode
   bands: BiquadFilterNode[]
@@ -371,8 +373,17 @@ function makeChain(): Chain | null {
     const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
+    const meters: AnalyserNode[] = []
     for (const d of getDecks()) {
       const source = ctx.createMediaElementSource(d.el)
+      // (How loud its track is, for the sound level panel: before the fades and levelling, in
+      // one channel, as the server measures it.)
+      const meter = ctx.createAnalyser()
+      meter.fftSize = METER_SAMPLES
+      meter.channelCount = 1
+      meter.channelCountMode = 'explicit'
+      source.connect(meter)
+      meters.push(meter)
       // (Its fades: drawn by the audio thread, smoothly, whatever the page is doing.)
       const fade = ctx.createGain()
       fade.gain.value = d.gain
@@ -402,7 +413,7 @@ function makeChain(): Chain | null {
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, fades, levels, cuts, limiter, pre, bands }
+    chain = { ctx, fades, levels, cuts, meters, limiter, pre, bands }
     tuneChain()
     return chain
   } catch {
@@ -432,6 +443,54 @@ function tuneChain() {
 }
 
 const safari = () => typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
+
+// --- the sound level panel -------------------------------------------------------------------
+
+/** Samples each level is taken over: about two thirds of a second (the server's ramps take
+ * half a second each). */
+const METER_SAMPLES = 32768
+let meterBuffer: Float32Array<ArrayBuffer> | null = null
+
+/** A deck playing, for the sound level panel. `role`: the track playing, the one ending under
+ * the next, or the one coming in. `db`: how loud it is now (dB, full scale), heard as it
+ * plays; null where the sound can't be heard here (Safari, a browser without Web Audio). */
+export type DeckLevel = {
+  item: QueueItem
+  role: 'playing' | 'outgoing' | 'incoming'
+  db: number | null
+  at: number
+  length: number
+}
+
+/** The sound level panel's on: the sound chain is made, so the decks can be heard (not in
+ * Safari: see above). */
+export function setMetering(on: boolean) {
+  if (on && !safari()) makeChain()
+}
+
+/** The decks playing now, the one playing first. None while casting. */
+export function deckLevels(): DeckLevel[] {
+  if (!decks || remote) return []
+  const out: DeckLevel[] = []
+  for (const k of [live, 1 - live]) {
+    const d = decks[k]
+    if (d.el.paused || !d.item || d.item.item_id !== d.itemId) continue
+    const role = k === live ? (handover?.from === d ? 'outgoing' : 'playing') : handover?.to === d ? 'incoming' : 'outgoing'
+    out.push({ item: d.item, role, db: heardDb(k), at: d.el.currentTime, length: d.el.duration })
+  }
+  return out
+}
+
+function heardDb(k: number): number | null {
+  const meter = chain?.meters[k]
+  if (!meter) return null
+  if (meterBuffer?.length !== meter.fftSize) meterBuffer = new Float32Array(meter.fftSize)
+  meter.getFloatTimeDomainData(meterBuffer)
+  let sum = 0
+  for (const v of meterBuffer) sum += v * v
+  const power = sum / meterBuffer.length
+  return power > 0 ? Math.max(-90, 10 * Math.log10(power)) : -90
+}
 
 /** Whether the equaliser can work here: it needs the sound chain, which Safari doesn't get
  * (see above), nor a browser without Web Audio. */
@@ -889,6 +948,7 @@ let ownPause = false
 function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
+    deck.item = item
     deck.el.src = sourceFor(item)
     applyVolume() // (its own level)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })

@@ -214,6 +214,12 @@ class PlayerSettings(BaseModel):
         "takes over (when it's the louder of the two). Then it comes in and the one before "
         "goes out, so only one song is heard at a time.",
     )
+    sound_level_panel: bool = Field(
+        default=False,
+        description="A panel over the page shows how loud the playing songs are now, in dB "
+        "against the song's own loudness (as the quiet ending and intro are set) and against "
+        "full scale: for setting smooth fades.",
+    )
     skip_fade: bool = Field(
         default=False,
         description="A click on Next (and Previous, or a song in the queue) fades into the "

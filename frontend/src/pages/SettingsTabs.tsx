@@ -457,6 +457,18 @@ export function Fades() {
                       disabled={!settings.fades}
                     />
                   </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-medium">
+                      <Help text="A panel over the page shows how loud the tracks playing are now, against the track’s own loudness (the scale the quiet ending and intro are set on) and against full scale. For finding the levels that suit your music.">
+                        Show the sound level
+                      </Help>
+                    </span>
+                    <Switch
+                      on={settings.sound_level_panel ?? false}
+                      onChange={(sound_level_panel) => put({ sound_level_panel })}
+                      label="Show the sound level"
+                    />
+                  </div>
                 </Unfold>
               )}
             </div>

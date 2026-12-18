@@ -19768,6 +19768,12 @@ export interface components {
              */
             fade_silent_intro: boolean;
             /**
+             * Sound Level Panel
+             * @description A panel over the page shows how loud the playing songs are now, in dB against the song's own loudness (as the quiet ending and intro are set) and against full scale: for setting smooth fades.
+             * @default false
+             */
+            sound_level_panel: boolean;
+            /**
              * Skip Fade
              * @description A click on Next (and Previous, or a song in the queue) fades into the next song, rather than skipping at once.
              * @default false

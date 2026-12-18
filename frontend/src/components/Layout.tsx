@@ -7,6 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
+import { SoundLevelPanel } from './SoundLevelPanel'
 import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
@@ -479,6 +480,7 @@ export function Layout() {
         {active && <RememberPlays libraryId={active.id} />}
         <LookUpLyrics />
         <NowPlayingBar />
+        <SoundLevelPanel />
         <QuickMenu />
         <GetStarted />
         <ImportWizard />

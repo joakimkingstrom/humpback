@@ -1850,6 +1850,10 @@
             "default": false,
             "type": "boolean"
           },
+          "sound_level_panel": {
+            "default": false,
+            "type": "boolean"
+          },
           "tap": {
             "default": "one",
             "enum": [
@@ -4656,7 +4660,7 @@
     }
   },
   "info": {
-    "version": "4"
+    "version": "5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6483,6 +6487,6 @@
       }
     }
   },
-  "x-humpback-api-level": 4,
+  "x-humpback-api-level": 5,
   "x-humpback-api-oldest": 1
 }
