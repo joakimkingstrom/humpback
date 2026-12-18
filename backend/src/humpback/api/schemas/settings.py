@@ -208,6 +208,12 @@ class PlayerSettings(BaseModel):
         description="How much quieter than the rest of a song (dB) its intro must be to count "
         "as its quiet intro, played under the end of the song before. Lower: less of it is.",
     )
+    fade_silent_intro: bool = Field(
+        default=False,
+        description="Smooth fades: the next song stays silent through the overlap until it "
+        "takes over (when it's the louder of the two). Then it comes in and the one before "
+        "goes out, so only one song is heard at a time.",
+    )
     skip_fade: bool = Field(
         default=False,
         description="A click on Next (and Previous, or a song in the queue) fades into the "

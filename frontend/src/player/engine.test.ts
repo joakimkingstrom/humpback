@@ -481,6 +481,42 @@ it('starts the next track in the quiet ending, both at full volume, and shows it
   }
 })
 
+it('keeps the next track silent until it takes over, with a silent intro', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
+  rampsServed()
+  const e = await engine()
+  e.setFades({ on: true, seconds: 10, onSkip: true, quietEnd: -12, quietStart: -12, silentIntro: true })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    first.currentTime = 194.5
+    first.dispatchEvent(new Event('timeupdate'))
+    await flush()
+    const second = elements().find((x) => x !== first)!
+    // It plays, but silently, while the one before is shown and heard.
+    expect(second.paused).toBe(false)
+    expect(second.volume).toBe(0)
+    expect(first.volume).toBeCloseTo(0.8)
+    vi.advanceTimersByTime(1700)
+    first.dispatchEvent(new Event('timeupdate'))
+    expect(second.volume).toBe(0)
+    // Louder than the ending now: it comes in, and the one before goes out and is let go.
+    vi.advanceTimersByTime(300)
+    first.dispatchEvent(new Event('timeupdate'))
+    expect(playingSrc(e)).toBe(301)
+    vi.advanceTimersByTime(1100)
+    expect(second.volume).toBeCloseTo(0.8)
+    expect(first.paused).toBe(true)
+    expect(first.getAttribute('src')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
 it('starts the next track as the last ends when its ending isn’t known', async () => {
   Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
   served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])

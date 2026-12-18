@@ -675,7 +675,11 @@ function maybeFade(el: HTMLAudioElement) {
 
 /** Two tracks overlapping: the incoming one (`item`, on `to`) plays, but the outgoing one (on
  * `from`, still the playing deck) is shown until `at`, when the incoming one is the louder. */
-let handover: { from: Deck; to: Deck; item: QueueItem; at: number } | null = null
+let handover: { from: Deck; to: Deck; item: QueueItem; at: number; silent: boolean } | null = null
+/** With a silent intro: how long the incoming track takes to come in, and the outgoing one to
+ * go out, as it takes over (seconds; short, but not a click). */
+const TAKE_OVER_IN_S = 0.3
+const TAKE_OVER_OUT_S = 1
 
 /** The incoming song shown now (its time, or anything done to what's playing, has come). */
 function settleHandover() {
@@ -686,6 +690,19 @@ function settleHandover() {
   if (h.to.itemId !== h.item.item_id) return
   timeline('stopped')
   live = decks.indexOf(h.to)
+  if (h.silent) {
+    // (Silent till now: it comes in, and the one before goes out.)
+    ramp(h.to, TAKE_OVER_IN_S, fadeIn)
+    if (!h.from.el.paused) {
+      const was = h.from.gain
+      ramp(
+        h.from,
+        TAKE_OVER_OUT_S,
+        (p) => was * fadeOut(p),
+        () => h.from !== playing() && release(h.from),
+      )
+    }
+  }
   const index = state.items.findIndex((x) => x.item_id === h.item.item_id)
   const length = Number.isFinite(h.to.el.duration) ? h.to.el.duration : (h.item.duration_ms ?? 0) / 1000
   set({
@@ -922,13 +939,15 @@ async function playIndex(
     return
   }
   if (deferring) {
-    // (Both at full volume: the outgoing one plays out, and is let go as it ends.)
+    // (Both at full volume: the outgoing one plays out, and is let go as it ends. With a silent
+    // intro, the incoming one is silent until it takes over.)
     const [old, incoming] = [playing(), spare()]
+    const silent = Boolean(fades.silentIntro)
     stopRamp(incoming)
-    incoming.gain = 1
+    incoming.gain = silent ? 0 : 1
     load(incoming, item, at)
     applyVolume()
-    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000 }
+    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000, silent }
     stopAudio() // (a preview playing stops)
     try {
       await incoming.el.play()
