@@ -19,7 +19,7 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
-import { fadeIn, fadeOut, fadePlan, handoverAfter, skipFade, type FadeOptions, type Press } from './fades'
+import { fadeIn, fadeOut, fadePlan, handoverAfter, quietSpan, skipFade, type FadeOptions, type FadePlan, type Press } from './fades'
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
@@ -270,7 +270,7 @@ function wire(deck: Deck, n: number) {
     if (handover && Date.now() >= handover.at) settleHandover()
     if (!mine()) return
     set({ position: el.currentTime })
-    if (Number.isFinite(el.duration) && el.duration - el.currentTime < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
+    if (Number.isFinite(el.duration) && el.duration - el.currentTime < preloadLead()) preloadNext()
     maybeFade(el)
     positionToMediaSession()
   })
@@ -727,7 +727,33 @@ function maybeFade(el: HTMLAudioElement) {
   const [from, to] = [withRamps(now), withRamps(next)]
   const plan = fadePlan(from, to, fades)
   if (!plan || el.duration - el.currentTime > plan.start) return
-  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to) } })
+  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to), cut: plan.cut } })
+}
+
+/** How long before the playing track ends the next is loaded (seconds): in time for its fade,
+ * a long quiet ending's too. */
+function preloadLead(): number {
+  const now = current()
+  const tail = now && fades.on ? (quietSpan(withRamps(now).end_ramp, fades.quietEnd) ?? 0) : 0
+  return Math.max(PRELOAD_LEFT_S, fades.seconds + 20, tail + fades.seconds + 20)
+}
+
+/** A long quiet ending (on `deck`) going out under the next track (on `next`; see fadePlan):
+ * from `after` seconds on, over `seconds`, then let go. Not if the next one isn't playing. */
+let cutting: ReturnType<typeof setTimeout> | undefined
+function cutEnding(deck: Deck, next: Deck, cut: NonNullable<FadePlan['cut']>) {
+  clearTimeout(cutting)
+  const itemId = deck.itemId
+  cutting = setTimeout(() => {
+    if (deck.itemId !== itemId || deck.el.paused || next.el.paused) return
+    const was = deck.gain
+    ramp(
+      deck,
+      cut.seconds,
+      (p) => was * fadeOut(p),
+      () => deck !== playing() && release(deck),
+    )
+  }, cut.after * 1000)
 }
 
 // --- what's shown while the next track starts ----------------------------------------------
@@ -786,6 +812,7 @@ function cancelHandover() {
   const h = handover
   if (!h) return
   handover = null
+  clearTimeout(cutting)
   stopRamp(h.from)
   h.from.gain = 1
   release(h.to)
@@ -966,7 +993,12 @@ async function playIndex(
     autoplay = true,
     fade,
     overlap,
-  }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number }; overlap?: { shownAfter: number } } = {},
+  }: {
+    at?: number
+    autoplay?: boolean
+    fade?: { out: number; in: number }
+    overlap?: { shownAfter: number; cut?: FadePlan['cut'] }
+  } = {},
 ): Promise<void> {
   const item = state.items[index]
   if (!item) return
@@ -1008,6 +1040,7 @@ async function playIndex(
     load(incoming, item, at)
     applyVolume()
     handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000, silent }
+    if (overlap!.cut) cutEnding(old, incoming, overlap!.cut)
     stopAudio() // (a preview playing stops)
     try {
       await incoming.el.play()

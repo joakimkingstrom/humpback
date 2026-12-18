@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from humpback.levels import POINTS, QUIETEST, edges, measure
+from humpback.levels import LONG_QUIET_DB, POINTS, QUIETEST, edges, measure
 
 
 def test_levels_follow_the_sound() -> None:
@@ -49,3 +49,38 @@ def test_the_intro_and_the_ending_are_measured_finely_for_fades() -> None:
 def test_too_little_sound_has_no_ramps() -> None:
     assert edges(b"") == ([], [])
     assert edges(b"\x00\x00" * 8000) == ([], [])  # (silence)
+
+
+def test_a_long_quiet_ending_is_followed_back_as_far_as_it_stays_quiet() -> None:
+    rate = 4000
+    t = np.arange(rate * 300) / rate
+    tone = np.sin(2 * np.pi * 220 * t) * 0.5
+    # Five minutes: loud, then rain (far quieter) for its last two.
+    shape = np.ones_like(t)
+    shape[-rate * 120 :] = 0.01
+    sound = ((tone * shape) * 32767).astype("<i2").tobytes()
+    start, end = edges(sound)
+    assert len(start) == 60  # (the intro as ever)
+    # Back past the 30 seconds, to where the music is: the first loud half second ends it.
+    assert all(db < LONG_QUIET_DB for db, _ in end[:-1])
+    assert end[-1][0] >= LONG_QUIET_DB and 120 < end[-1][1] < 121
+
+
+def test_an_ending_quiet_all_through_stops_at_half_the_track() -> None:
+    rate = 4000
+    t = np.arange(rate * 100) / rate
+    tone = np.sin(2 * np.pi * 220 * t) * 0.5
+    shape = np.ones_like(t)
+    shape[-rate * 80 :] = 0.01
+    _, end = edges(((tone * shape) * 32767).astype("<i2").tobytes())
+    assert len(end) == 100 and end[-1][1] == 49.75
+
+
+def test_a_fade_out_shorter_than_30_seconds_keeps_the_usual_ramp() -> None:
+    rate = 4000
+    t = np.arange(rate * 300) / rate
+    tone = np.sin(2 * np.pi * 220 * t) * 0.5
+    shape = np.ones_like(t)
+    shape[-rate * 20 :] = 0.01
+    _, end = edges(((tone * shape) * 32767).astype("<i2").tobytes())
+    assert len(end) == 60

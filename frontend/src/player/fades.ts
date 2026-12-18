@@ -7,8 +7,9 @@ import type { QueueItem } from '../api/player'
  * Plex gave its own. Neither track's volume changes: the next one starts during the outgoing
  * one's quiet ending, so its quiet intro fills that, and the outgoing one plays out to its end.
  * The gap between the music of the two is as small as it can be, and nothing's cut off. At most
- * the length set. Without ramps the next starts as the outgoing one ends. Tracks that follow
- * each other on an album are left gapless.
+ * the length set. A quiet ending longer than that (rain, a hum, minutes of it): the next track
+ * starts where it begins, and it fades out over the length set. Without ramps the next starts as
+ * the outgoing one ends. Tracks that follow each other on an album are left gapless.
  * Skipping fades: the old track out over the skip fade's length, and the next one in.
  */
 
@@ -30,8 +31,9 @@ export type FadeOptions = {
 }
 /** How Next was pressed. */
 export type Press = 'click' | 'hold'
-/** `start`: when the next track starts, in seconds before the outgoing one ends. */
-export type FadePlan = { start: number }
+/** `start`: when the next track starts, in seconds before the outgoing one ends. `cut`: a long
+ * quiet ending fades out, from `after` seconds after the next track starts, over `seconds`. */
+export type FadePlan = { start: number; cut?: { after: number; seconds: number } }
 type Ramped = Pick<QueueItem, 'start_ramp' | 'end_ramp'>
 
 type Ramp = number[][]
@@ -74,14 +76,22 @@ export function gapless(a: QueueItem, b: QueueItem): boolean {
 }
 
 /** When the next track starts, during the outgoing one's quiet ending: its own quiet ending and
- * the next one's quiet intro, so the music of the two meets with the least gap. None: the next
- * starts as the outgoing one ends (off, gapless, no ramps, or no quiet to overlap). */
+ * the next one's quiet intro, so the music of the two meets with the least gap. A quiet ending
+ * longer than the most the two may overlap: the next one starts where it begins (less its quiet
+ * intro, as far as that may overlap), and the ending fades out over that most from where it
+ * begins. None: the next starts as the outgoing one ends (off, gapless, no ramps, or no quiet to
+ * overlap). */
 export function fadePlan(from: QueueItem, to: QueueItem, opts: FadeOptions): FadePlan | null {
   if (!opts.on || gapless(from, to)) return null
   const tail = quietSpan(from.end_ramp, opts.quietEnd)
   if (tail === null) return null
   const intro = quietSpan(to.start_ramp, opts.quietStart) ?? 0
-  const start = Math.min(Math.max(1, opts.seconds), tail + intro)
+  const most = Math.max(1, opts.seconds)
+  if (tail > most) {
+    const under = Math.min(intro, most)
+    return { start: tail + under, cut: { after: under, seconds: most } }
+  }
+  const start = Math.min(most, tail + intro)
   return start < LEAST_S ? null : { start }
 }
 

@@ -19,6 +19,7 @@ import { TrackSound } from './TrackSound'
 import { AboutCredit } from './AboutCredit'
 import { SourceRatings } from './SourceRatings'
 import { aboutText } from '../aboutText'
+import { heroPosition } from './heroSize'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
@@ -227,11 +228,10 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
   )
 }
 
-/** The artist's picture: the library's when it has one, else fanart.tv's background; nothing when
- * neither has one. */
-/** The artist's picture, with their logo on it when there's one (and then not their name
- * under the heading: the logo says it, and opens their page as the name does), and the
- * heading. */
+/** The artist's picture, as their page's header has it: the one the owner chose, else the
+ * library's, else fanart.tv's background (nothing when there's none), shown at the spot the owner
+ * chose. With their logo on it when there's one (and then not their name under the heading: the
+ * logo says it, and opens their page as the name does), and the heading. */
 function ArtistHead({
   libraryId,
   artist: a,
@@ -239,16 +239,23 @@ function ArtistHead({
   open,
 }: {
   libraryId: number
-  artist: { item_key: number; title: string; fanart?: { logo: boolean; version?: number } | null }
+  artist: {
+    item_key: number
+    title: string
+    fanart?: { logo: boolean; version?: number; background?: boolean; background_chosen?: boolean; spot?: number | null } | null
+  }
   plex: string | null
   open: ComponentProps<'button'> & { 'data-click': string }
 }) {
   const fanart = `/api/libraries/${libraryId}/library/artists/${a.item_key}/fanart`
-  const background = `${fanart}/background`
-  const [src, setSrc] = useState<string | null>(plex ?? background)
-  const [noLogo, setNoLogo] = useState(false)
-  // (In its address: it changes when the owner chooses another logo, so that one shows.)
+  // (In their addresses: it changes when the owner chooses another picture or logo, so that one shows.)
   const stamp = a.fanart?.version ? `?v=${a.fanart.version}` : ''
+  const background = `${fanart}/background${stamp}`
+  const chosen = Boolean(a.fanart?.background && a.fanart.background_chosen)
+  const [src, setSrc] = useState<string | null>(chosen ? background : (plex ?? background))
+  const [noLogo, setNoLogo] = useState(false)
+  // The spot the owner chose, once the picture's shape is known.
+  const [position, setPosition] = useState<string | undefined>(undefined)
   const logo = Boolean(src && a.fanart?.logo && !noLogo)
   return (
     <>
@@ -257,7 +264,12 @@ function ArtistHead({
           <img
             src={src}
             alt=""
-            onError={() => setSrc(src === background ? null : background)}
+            onError={() => setSrc(src === background ? (chosen ? plex : null) : chosen ? null : background)}
+            onLoad={(e) => {
+              const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+              if (w > 0 && a.fanart?.spot != null) setPosition(`50% ${heroPosition(h / w, 9 / 16, a.fanart.spot)}%`)
+            }}
+            style={position ? { objectPosition: position } : undefined}
             className="size-full object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
           />
           {/* (At the picture's foot, where it fades: the shadow keeps it clear there.) */}
