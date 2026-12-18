@@ -43,6 +43,12 @@ beforeEach(() => {
           art: '/library/metadata/400/art',
           fanart: { background: true, logo: true, version: 2 },
         })
+      if (url.pathname === '/api/libraries/1/library/artists/401')
+        return json({
+          ...artist(401, 'Russian Circles', 'An instrumental trio from Chicago.'),
+          art: '/library/metadata/401/art',
+          fanart: { background: true, background_chosen: true, logo: false, version: 3 },
+        })
       if (url.pathname === '/api/libraries/1/library/search')
         return json({
           artists:
@@ -143,4 +149,20 @@ it('puts the artist’s logo on their picture, in place of their name under the 
   fireEvent.error(img)
   expect(screen.getByRole('heading', { name: 'Portishead' }).className).not.toContain('sr-only')
   expect(screen.getByRole('button', { name: 'Portishead' }).querySelector('img')).toBeNull()
+})
+
+it('shows the picture the owner chose for the artist’s page, before the library’s own', async () => {
+  show(item({ artist: 'Russian Circles', artist_item_key: 401 }))
+  expect(await screen.findByText('An instrumental trio from Chicago.')).toBeTruthy()
+  const picture = document.querySelector('img')!
+  expect(picture.getAttribute('src')).toBe('/api/libraries/1/library/artists/401/fanart/background?v=3')
+  // One that won't load: the library's own.
+  fireEvent.error(picture)
+  expect(document.querySelector('img')!.getAttribute('src')).toContain(encodeURIComponent('/library/metadata/401/art'))
+})
+
+it('shows the library’s own picture when the owner chose none', async () => {
+  show(item({ artist: 'Portishead', artist_item_key: 400 }))
+  expect(await screen.findByText('A trio from Bristol.')).toBeTruthy()
+  expect(document.querySelector('img')!.getAttribute('src')).toContain(encodeURIComponent('/library/metadata/400/art'))
 })
