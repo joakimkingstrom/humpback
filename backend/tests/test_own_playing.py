@@ -249,7 +249,7 @@ async def test_play_queues_are_kept_here(
         },
         headers=HEAD,
     )
-    assert told.status_code == 204, told.text
+    assert told.status_code == 200, told.text
     shuffled = (
         await owner.post(f"{base}/queues/{qid}/shuffle", json={"shuffle": True}, headers=HEAD)
     ).json()
@@ -328,7 +328,7 @@ async def test_plays_and_ratings_are_kept_here(
             json=_at(qid, item, time_ms),
             headers={**HEAD, "User-Agent": firefox},
         )
-        assert told.status_code == 204, told.text
+        assert told.status_code == 200, told.text
 
     # Not a play until it's half heard; then one play, however often the player reports.
     await tell(first, 1000)

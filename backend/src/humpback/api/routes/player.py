@@ -39,20 +39,27 @@ from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
     PLAYER_ID,
     AlbumNeighbourOut,
+    CloseEnoughOut,
     CoverOf,
     HubItemOut,
     LevelsOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
+    MoarOut,
     PlayerSettings,
     QueueAdd,
     QueueCreate,
+    QueueDjIn,
     QueueItemOut,
+    QueueMoarOut,
     QueueMove,
     QueueOut,
     QueueShuffle,
+    QueueStationOut,
+    StationTune,
     TimelineIn,
+    TimelineOut,
 )
 from humpback.config import Settings
 from humpback.db import release
@@ -69,13 +76,14 @@ from humpback.db.models import (
     SharedItem,
     Track,
     TrackLyrics,
+    User,
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import transcode
+from humpback.player import queue_djs, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -187,6 +195,9 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             )
             for i in queue.items
         ],
+        station=QueueStationOut.model_validate(queue.station) if queue.station else None,
+        dj=queue.dj,
+        close=[CloseEnoughOut(after=a, next=b) for a, b in queue.close],
     )
 
 
@@ -675,9 +686,24 @@ async def create_queue(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """Start a play queue (with each track's loudness ramps)."""
+    """Start a play queue (with each track's loudness ramps). A station's goes on as it plays
+    (the server keeps it ten tracks ahead); anything else has the person's DJ on it."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
+    djs = _djs(conn, client, user, settings)
     try:
+        if body.kind == "station":
+            if body.station is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
+            made = await queue_djs.start_station(
+                db, djs, body.station, body.item_keys, conn.server.machine_identifier
+            )
+            if made is None:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"{body.station.name} has nothing to play (is everything left out?)",
+                )
+            container = await client.play_queue(made, player=x_humpback_player)
+            return await _queue_out(db, conn, queue_of(container))
         if body.kind == "collection":
             keys = await own_collections.play_keys(db, conn, body.key or 0)
             if not keys:
@@ -691,6 +717,10 @@ async def create_queue(
             start_key=body.start_item_key,
             player=x_humpback_player,
         )
+        if dj := _prefs(user).guest_dj:
+            queue_id = int(container["playQueueID"])
+            await queue_djs.play_along(db, djs, queue_id, dj)
+            container = await client.play_queue(queue_id, player=x_humpback_player)
         return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
@@ -823,7 +853,7 @@ async def remove_from_queue(
 # --- what's playing -----------------------------------------------------------------------
 
 
-@router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/timeline", response_model=TimelineOut)
 async def timeline(
     library_id: int,
     body: TimelineIn,
@@ -834,13 +864,28 @@ async def timeline(
     cipher: CipherDep,
     request: Request,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
+) -> TimelineOut:
     """What the player is doing (about every 15 s while playing): where plays are counted.
     With history off (the player's settings) nothing is: no play in the history, and nothing
-    scrobbled."""
-    if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
-        return
-    _us, client = await _client(db, user, library_id, settings, http, cipher)
+    scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
+    is the queue's version after, to read it again when it's newer."""
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    if _prefs(user).history:
+        await _count(client, body, request, x_humpback_player)
+    version: int | None = body.queue_version
+    if body.state in ("playing", "buffering"):
+        try:
+            version = await queue_djs.started(
+                db, _djs(conn, client, user, settings), body.queue_id, body.item_id
+            )
+        except Exception:  # (the music plays on without the DJ's tracks)
+            log.exception("The DJs couldn't see to queue %s", body.queue_id)
+            await db.rollback()
+    return TimelineOut(queue_version=version)
+
+
+async def _count(client: LibraryClient, body: TimelineIn, request: Request, player: str) -> None:
+    """Where the play is counted (humpback.own_plays)."""
     client.where = own_plays.Where(  # (kept with the play)
         client=own_plays.player_of(request.headers.get("user-agent")),
         address=request.client.host if request.client else None,
@@ -858,6 +903,115 @@ async def timeline(
         "hasMDE": 1,
     }
     try:
-        await client.timeline(params, player=x_humpback_player)
+        await client.timeline(params, player=player)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+
+
+def _prefs(user: User) -> PlayerSettings:
+    return PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
+
+
+def _djs(
+    conn: LibraryConnection, client: LibraryClient, user: User, settings: Settings
+) -> queue_djs.Djs:
+    prefs = _prefs(user)
+    return queue_djs.Djs(
+        client=client,
+        conn=conn,
+        user_id=user.id,
+        bridge=(prefs.bridge_min, prefs.bridge_max),
+        data_dir=settings.data_dir,
+    )
+
+
+async def _playing(
+    db: AsyncSession, conn: LibraryConnection, client: LibraryClient, queue_id: int, player: str
+) -> QueueOut:
+    """The queue around the playing track."""
+    return await _queue_out(db, conn, queue_of(await client.play_queue(queue_id, player=player)))
+
+
+# --- the DJs ------------------------------------------------------------------------------
+
+
+@router.put("/queues/{queue_id}/dj", response_model=QueueOut)
+async def set_queue_dj(
+    library_id: int,
+    queue_id: int,
+    body: QueueDjIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    """The DJ on what's playing (kept for the person, on every device): it starts with the
+    track playing. A different DJ (or none) first takes out the last one's tracks still to
+    come."""
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    prefs = (user.preferences or {}).get("player") or {}
+    user.preferences = {**(user.preferences or {}), "player": {**prefs, "guest_dj": body.dj}}
+    await db.commit()
+    try:
+        await queue_djs.set_dj(db, _djs(conn, client, user, settings), queue_id, body.dj)
+        return await _playing(db, conn, client, queue_id, x_humpback_player)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+
+
+@router.post("/queues/{queue_id}/station", response_model=QueueOut)
+async def tune_station(
+    library_id: int,
+    queue_id: int,
+    body: StationTune,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    """Turn the playing station's dials or change its DJ (only what's sent changes): the
+    tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
+    queue isn't a station's."""
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    try:
+        if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
+            raise HTTPException(status.HTTP_409_CONFLICT, "No station is playing this queue")
+        return await _playing(db, conn, client, queue_id, x_humpback_player)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+
+
+@router.post("/queues/{queue_id}/moar", response_model=QueueMoarOut)
+async def queue_moar(
+    library_id: int,
+    queue_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueMoarOut:
+    """MOAR!: one more track like the playing one (by the person's MOAR! settings), right
+    after it and MOAR!'s before it. It's remembered, and left out for 30 days. 404: nothing
+    new to add."""
+    conn, client = await _client(db, user, library_id, settings, http, cipher)
+    prefs = _prefs(user)
+    try:
+        found = await queue_djs.add_moar(
+            db, _djs(conn, client, user, settings), queue_id, prefs.moar_mode, prefs.moar_pick
+        )
+        if found is None:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, "MOAR! has nothing new to add for this one"
+            )
+        return QueueMoarOut(
+            queue=await _playing(db, conn, client, queue_id, x_humpback_player),
+            added=MoarOut(item_key=found.item_key, title=found.title, artist=found.artist),
+        )
     except LibraryError as exc:
         raise _library_failed(exc) from exc

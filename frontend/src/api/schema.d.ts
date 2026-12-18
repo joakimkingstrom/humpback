@@ -2903,7 +2903,8 @@ export interface paths {
         put?: never;
         /**
          * Create Queue
-         * @description Start a play queue (with each track's loudness ramps).
+         * @description Start a play queue (with each track's loudness ramps). A station's goes on as it plays
+         *     (the server keeps it ten tracks ahead); anything else has the person's DJ on it.
          */
         post: operations["create_queue_api_libraries__library_id__player_queues_post"];
         delete?: never;
@@ -3019,9 +3020,76 @@ export interface paths {
          * Timeline
          * @description What the player is doing (about every 15 s while playing): where plays are counted.
          *     With history off (the player's settings) nothing is: no play in the history, and nothing
-         *     scrobbled.
+         *     scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
+         *     is the queue's version after, to read it again when it's newer.
          */
         post: operations["timeline_api_libraries__library_id__player_timeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/queues/{queue_id}/dj": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Queue Dj
+         * @description The DJ on what's playing (kept for the person, on every device): it starts with the
+         *     track playing. A different DJ (or none) first takes out the last one's tracks still to
+         *     come.
+         */
+        put: operations["set_queue_dj_api_libraries__library_id__player_queues__queue_id__dj_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/queues/{queue_id}/station": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tune Station
+         * @description Turn the playing station's dials or change its DJ (only what's sent changes): the
+         *     tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
+         *     queue isn't a station's.
+         */
+        post: operations["tune_station_api_libraries__library_id__player_queues__queue_id__station_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/queues/{queue_id}/moar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue Moar
+         * @description MOAR!: one more track like the playing one (by the person's MOAR! settings), right
+         *     after it and MOAR!'s before it. It's remembered, and left out for 30 days. 404: nothing
+         *     new to add.
+         */
+        post: operations["queue_moar_api_libraries__library_id__player_queues__queue_id__moar_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12784,6 +12852,22 @@ export interface components {
             /** Listens */
             listens: number;
         };
+        /**
+         * CloseEnoughOut
+         * @description Two items the bridge put nothing between, because they already sound close enough.
+         */
+        CloseEnoughOut: {
+            /**
+             * After
+             * @description The item that played first.
+             */
+            after: number;
+            /**
+             * Next
+             * @description The one after it.
+             */
+            next: number;
+        };
         /** CollectionAddIn */
         CollectionAddIn: {
             /** Item Keys */
@@ -19782,6 +19866,11 @@ export interface components {
              * @default 5
              */
             bridge_max: number;
+            /**
+             * Guest Dj
+             * @description The DJ on what you play (not a station), on every device: its tracks go in after each of yours as it starts. None: no DJ.
+             */
+            guest_dj?: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
         };
         /** PlaylistAddIn */
         PlaylistAddIn: {
@@ -20663,17 +20752,22 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist or a
-         *     collection.
+         * @description What to play: songs (in this order), an album, a playlist, an artist, a collection
+         *     or a station of Humpback's.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "collection";
-            /** Item Keys */
+            kind: "songs" | "album" | "playlist" | "artist" | "collection" | "station";
+            /**
+             * Item Keys
+             * @description The songs; for a station, the ones it starts with (when it carries on from a saved session), else it picks one.
+             */
             item_keys?: number[];
+            /** @description The station to play. */
+            station?: components["schemas"]["QueueStationIn"] | null;
             /**
              * Key
              * @description The album, playlist, artist or collection.
@@ -20689,6 +20783,14 @@ export interface components {
              * @description Start at this song.
              */
             start_item_key?: number | null;
+        };
+        /**
+         * QueueDjIn
+         * @description The DJ on what's playing (kept for the person, for whatever they play next too).
+         */
+        QueueDjIn: {
+            /** Dj */
+            dj: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
         };
         /**
          * QueueItemOut
@@ -20783,6 +20885,21 @@ export interface components {
              * @description The paired server it plays from, when it's from a friend's library.
              */
             friend?: string | null;
+            /**
+             * Added By
+             * @description Who put it in: you, the station, a DJ (a station's bridge too) or MOAR!.
+             * @default you
+             * @enum {string}
+             */
+            added_by: "you" | "station" | "dj" | "moar";
+        };
+        /**
+         * QueueMoarOut
+         * @description The queue, with MOAR!'s track put in after the playing one (and MOAR!'s before it).
+         */
+        QueueMoarOut: {
+            queue: components["schemas"]["QueueOut"];
+            added: components["schemas"]["MoarOut"];
         };
         /** QueueMove */
         QueueMove: {
@@ -20809,11 +20926,59 @@ export interface components {
              * @description Part of the queue, in order.
              */
             items: components["schemas"]["QueueItemOut"][];
+            /** @description The station of Humpback's playing it, if one is. */
+            station?: components["schemas"]["QueueStationOut"] | null;
+            /**
+             * Dj
+             * @description The DJ on what's playing (with no station): its tracks go in after each of yours as it starts.
+             */
+            dj?: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
+            /** Close */
+            close?: components["schemas"]["CloseEnoughOut"][];
         };
         /** QueueShuffle */
         QueueShuffle: {
             /** Shuffle */
             shuffle: boolean;
+        };
+        /**
+         * QueueStationIn
+         * @description A station of Humpback's to play (sent as it is, so a draft or changed dials play
+         *     too): what it has played and how long it has been on, when it carries on.
+         */
+        QueueStationIn: {
+            /**
+             * Id
+             * @description The saved station, if it's one.
+             */
+            id?: number | null;
+            /** Name */
+            name: string;
+            spec: components["schemas"]["StationSpec"];
+            rules?: components["schemas"]["StationRules"];
+            /** Played */
+            played?: number[];
+            /**
+             * Elapsed S
+             * @description For the energy arc.
+             * @default 0
+             */
+            elapsed_s: number;
+        };
+        /** QueueStationOut */
+        QueueStationOut: {
+            /** Id */
+            id: number | null;
+            /** Name */
+            name: string;
+            spec: components["schemas"]["StationSpec"];
+            rules: components["schemas"]["StationRules"];
+            /**
+             * Started At
+             * Format: date-time
+             * @description When it started (the energy arc's place).
+             */
+            started_at: string;
         };
         /**
          * RadioNextIn
@@ -23535,6 +23700,20 @@ export interface components {
              */
             without?: components["schemas"]["Instrument"][];
         };
+        /**
+         * StationTune
+         * @description The playing station's dials or DJ, turned: only what's sent changes.
+         */
+        StationTune: {
+            dials?: components["schemas"]["Dials"] | null;
+            /** Own Dials */
+            own_dials?: {
+                [key: string]: number;
+            } | null;
+            instrument?: components["schemas"]["Instrument"] | null;
+            /** Dj */
+            dj?: ("none" | "bridge" | "arc" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
+        };
         /** StatsActivityOut */
         StatsActivityOut: {
             /**
@@ -24443,6 +24622,18 @@ export interface components {
             time_ms: number;
             /** Duration Ms */
             duration_ms: number;
+        };
+        /**
+         * TimelineOut
+         * @description The queue's version once the server has seen to what started (a DJ's tracks put in, a
+         *     station kept ten ahead): when it's newer than the player's, the player reads it again.
+         */
+        TimelineOut: {
+            /**
+             * Queue Version
+             * @description None: the queue has gone.
+             */
+            queue_version: number | null;
         };
         /**
          * TodayLibraryOut
@@ -30680,11 +30871,123 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_queue_dj_api_libraries__library_id__player_queues__queue_id__dj_put: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueDjIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tune_station_api_libraries__library_id__player_queues__queue_id__station_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationTune"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_moar_api_libraries__library_id__player_queues__queue_id__moar_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueMoarOut"];
+                };
             };
             /** @description Validation Error */
             422: {
