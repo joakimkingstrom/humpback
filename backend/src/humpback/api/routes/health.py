@@ -1,4 +1,5 @@
-"""Health endpoint used by Docker healthchecks and the UI's status indicator."""
+"""Health endpoint used by Docker healthchecks, the UI's status indicator, and the iPhone app
+(which reads the API level from it before signing in)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from humpback import __commit__, __version__
+from humpback.api.app_api import API_LEVEL, API_OLDEST
 from humpback.api.deps import DbDep
 from humpback.api.schemas import HealthOut, WorkerHealth
 from humpback.db.instance import get_worker_heartbeat
@@ -45,4 +47,6 @@ async def health(db: DbDep, response: Response) -> HealthOut:
         commit=__commit__,
         database=database,
         worker=worker,
+        api_level=API_LEVEL,
+        api_oldest=API_OLDEST,
     )

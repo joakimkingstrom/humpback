@@ -293,6 +293,12 @@ class HealthOut(BaseModel):
     commit: str | None = Field(description="The commit the image was built from, if known.")
     database: bool
     worker: WorkerHealth
+    api_level: int = Field(
+        description="Raised whenever a route the iPhone app uses changes (humpback.api.app_api)."
+    )
+    api_oldest: int = Field(
+        description="The oldest API level an app may be built for and still work with this server."
+    )
 
 
 class ConnectionStatus(BaseModel):
