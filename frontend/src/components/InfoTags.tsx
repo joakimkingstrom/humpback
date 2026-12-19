@@ -6,7 +6,18 @@ import { useEditorSelection } from '../api/editor'
 import { useEditTags, useFilesSummary, useTagHistory } from '../api/files'
 import { useMbCompare, type MbCompare } from '../api/info'
 import { formatCount, formatCountInText } from '../format'
-import { acceptAll, cancelAll, DIFFERS, noChoices, TAG_GROUPS, tagCell, tagWrites, type TagCell, type TagChoices } from '../infoTags'
+import {
+  acceptAll,
+  cancelAll,
+  DIFFERS,
+  noChoices,
+  TAG_GROUPS,
+  tagCell,
+  tagWrites,
+  totals,
+  type TagCell,
+  type TagChoices,
+} from '../infoTags'
 import { noteWritten, rememberSaved, withSaved } from '../savedTags'
 import { fieldLabel, releaseFacts } from '../tags'
 import { fieldFrame } from './looks'
@@ -88,6 +99,7 @@ export function InfoTags({
   const open = [...cells.values()].filter((c) => c.offer !== null && !c.taking && c.typed === undefined).length
   const writes = tagWrites(files, mb, choices)
   const many = !track
+  const of = totals(album.tracks, track)
 
   const save = () =>
     edit.mutate(
@@ -172,9 +184,9 @@ export function InfoTags({
                     <div key={row.join()} className="grid gap-x-2 py-1 sm:grid-cols-[8.5rem_1fr]">
                       <span className="pt-2 text-muted">{label(row[0])}</span>
                       <div className="flex min-w-0 items-start gap-2.5">
-                        <Field cell={cells.get(row[0])!} many={many} short readOnly={!canWrite} onChoose={setChoices} />
+                        <Field cell={cells.get(row[0])!} many={many} short of={of[row[0]]} readOnly={!canWrite} onChoose={setChoices} />
                         <span className="pt-2 text-muted">{label(row[1])}</span>
-                        <Field cell={cells.get(row[1])!} many={many} short readOnly={!canWrite} onChoose={setChoices} />
+                        <Field cell={cells.get(row[1])!} many={many} short of={of[row[1]]} readOnly={!canWrite} onChoose={setChoices} />
                       </div>
                     </div>
                   ) : (
@@ -277,12 +289,15 @@ function Field({
   cell,
   many,
   short = false,
+  of,
   readOnly,
   onChoose,
 }: {
   cell: TagCell
   many: boolean
   short?: boolean
+  /** Out of how many (a track's number, its disc's), shown at the field's end. */
+  of?: number
   readOnly: boolean
   onChoose: (change: (c: TagChoices) => TagChoices) => void
 }) {
@@ -343,11 +358,22 @@ function Field({
           placeholder={placeholder}
           readOnly={readOnly}
           aria-label={label(field)}
+          aria-description={of ? `of ${of}` : undefined}
           onChange={(e) => type(e.target.value)}
-          className={`${fieldFrame} ${short ? 'w-24' : 'w-full'} px-2.5 py-2 pr-8 text-sm placeholder:italic placeholder:text-muted ${
-            cell.changed ? 'border-accent bg-accent/10' : ''
-          }`}
+          className={`${fieldFrame} ${short ? (of ? 'w-28' : 'w-24') : 'w-full'} px-2.5 py-2 ${
+            of ? (cell.changed && !readOnly ? 'pr-[4.5rem]' : 'pr-12') : 'pr-8'
+          } text-sm placeholder:italic placeholder:text-muted ${cell.changed ? 'border-accent bg-accent/10' : ''}`}
         />
+        {of ? (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-sm tabular-nums text-muted ${
+              cell.changed && !readOnly ? 'right-8' : 'right-2.5'
+            }`}
+          >
+            / {of}
+          </span>
+        ) : null}
         {cell.changed && !readOnly && (
           <Tooltip content={keep} className="absolute right-1.5 top-1/2 -translate-y-1/2">
             <button
