@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prepare } from './colours'
-import { SoniverseMap } from './engine'
+import { centreMost, SoniverseMap } from './engine'
 import { fakeCanvas } from './testCanvas'
 
 // Five artists in a row along x (A to E), and one off to the side (F), who sounds like A.
@@ -21,6 +21,15 @@ beforeEach(fakeCanvas)
 afterEach(() => vi.restoreAllMocks())
 
 describe('the soniverse', () => {
+  it('finds the artist most at the centre, of those shown', () => {
+    const { artists } = prepare(DATA)
+    expect(artists[centreMost(artists, new Set(), '3d')].name).toBe('C')
+    expect(artists[centreMost(artists, new Set(), '2d')].name).toBe('C')
+    // (Without jazz, the middle moves towards A: B's nearer.)
+    expect(artists[centreMost(artists, new Set([artists[4].gi]), '3d')].name).toBe('B')
+    expect(centreMost(artists, new Set(artists.map((a) => a.gi)), '3d')).toBe(-1)
+  })
+
   it('takes the server’s artists, their genres and styles, and who they sound like', () => {
     const { artists, genres } = prepare(DATA)
     expect(artists.map((a) => genres[a.gi].key)).toEqual(['rock', 'rock', 'rock', 'pop', 'jazz', 'other'])
