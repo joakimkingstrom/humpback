@@ -22,8 +22,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 7
-API_OLDEST = 1
+API_LEVEL = 8
+API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
 
@@ -59,7 +59,6 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/queues/{{queue_id}}/shuffle"),
     ("delete", f"{L}/player/queues/{{queue_id}}/items/{{item_id}}"),
     ("post", f"{L}/player/timeline"),
-    ("post", f"{L}/player/moar"),
     # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
     ("put", f"{L}/player/queues/{{queue_id}}/dj"),
     ("post", f"{L}/player/queues/{{queue_id}}/station"),
@@ -67,8 +66,6 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # Radios and DJs.
     ("get", f"{L}/radio/stations"),
     ("get", f"{L}/radio/stations/{{station_id}}/picture"),
-    ("post", f"{L}/radio/next"),
-    ("post", f"{L}/radio/dj"),
     # Ratings.
     ("post", f"{L}/ratings"),
     ("get", f"{L}/ratings/{{item_key}}"),

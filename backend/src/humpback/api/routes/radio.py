@@ -7,7 +7,6 @@ import datetime as dt
 import hashlib
 import json
 import time
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
@@ -19,10 +18,6 @@ from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.libraries import connection_client, get_connection
 from humpback.api.routes.playlist_art import artist_mbid, sample_covers
 from humpback.api.schemas import (
-    GuestDjIn,
-    PlayerSettings,
-    RadioNextIn,
-    RadioNextOut,
     RadioStationIn,
     RadioStationOut,
     StationRules,
@@ -31,8 +26,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import LibraryConnection, PlaylistArtPreset, RadioStation, User
 from humpback.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
-from humpback.player import guest_dj, radio
-from humpback.player.own_ears import OwnEars
+from humpback.player import radio
 from humpback.playlists import images
 from humpback.playlists.artwork import ArtStyle
 from humpback.playlists.definition import Dials
@@ -283,79 +277,8 @@ async def delete_station(library_id: int, station_id: int, db: DbDep, user: User
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/next", response_model=RadioNextOut)
-async def next_songs(
-    library_id: int,
-    body: RadioNextIn,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    background: BackgroundTasks,
-) -> RadioNextOut:
-    """The next songs for a station (sent as it is, so a draft or changed dials play too),
-    going on from what it has played."""
-    conn = await get_connection(db, user, library_id)
-    _warm(background, user, conn)
-    client = connection_client(conn, cipher, settings, http)
-    songs = await radio.next_songs(
-        db,
-        client,
-        conn,
-        user.id,
-        body.station,
-        body.history,
-        body.count,
-        body.elapsed_s,
-        bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, conn),
-    )
-    return RadioNextOut(songs=songs)
-
-
-@router.post("/dj", response_model=RadioNextOut)
-async def dj_songs(
-    library_id: int,
-    body: GuestDjIn,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> RadioNextOut:
-    """A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
-    one that just started (none when it has nothing to add there)."""
-    conn = await get_connection(db, user, library_id)
-    client = connection_client(conn, cipher, settings, http)
-    answer = await guest_dj.guest_songs(
-        db,
-        client,
-        conn,
-        user.id,
-        body.dj,
-        body.after,
-        body.next,
-        body.avoid,
-        bridge=_bridge(user),
-        own=_own(user, db, settings.data_dir, conn),
-    )
-    return RadioNextOut(songs=answer.songs, close=answer.close)
-
-
 def _warm(background: BackgroundTasks, user: User, conn: LibraryConnection) -> None:
     """The library's songs made ready (or fresh again) for stations, after the response."""
     background.add_task(
         radio.warm, user.id, conn.id, conn.library_id, list(conn.music_section_keys)
     )
-
-
-def _bridge(user: User) -> tuple[int, int]:
-    """The fewest and most tracks the person has the bridge put in (Settings → Play)."""
-    prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
-    return prefs.bridge_min, prefs.bridge_max
-
-
-def _own(user: User, db: AsyncSession, data_dir: Path, conn: LibraryConnection) -> OwnEars:
-    """Our own analysis for the DJs, answering with what the person can see."""
-    return OwnEars(db, data_dir, conn.library_id, user.id)

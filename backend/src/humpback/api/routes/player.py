@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,7 +83,7 @@ from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import queue_djs, transcode
+from humpback.player import queue_djs, radio, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -711,6 +711,7 @@ async def create_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
+    background: BackgroundTasks,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (with each track's loudness ramps). A station's goes on as it plays
@@ -729,6 +730,7 @@ async def create_queue(
                     status.HTTP_422_UNPROCESSABLE_CONTENT,
                     f"{body.station.name} has nothing to play (is everything left out?)",
                 )
+            _warm(background, user, conn)
             container = await client.play_queue(made, player=x_humpback_player)
             return await _queue_out(db, conn, queue_of(container))
         if body.kind == "collection":
@@ -952,6 +954,14 @@ def _djs(
     )
 
 
+def _warm(background: BackgroundTasks, user: User, conn: LibraryConnection) -> None:
+    """The library's songs made ready again for stations, after the response, when they're
+    getting old (humpback.player.radio.warm), so the station's next tracks don't wait."""
+    background.add_task(
+        radio.warm, user.id, conn.id, conn.library_id, list(conn.music_section_keys)
+    )
+
+
 async def _playing(
     db: AsyncSession, conn: LibraryConnection, client: LibraryClient, queue_id: int, player: str
 ) -> QueueOut:
@@ -998,6 +1008,7 @@ async def tune_station(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
+    background: BackgroundTasks,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Turn the playing station's dials or change its DJ (only what's sent changes): the
@@ -1007,6 +1018,7 @@ async def tune_station(
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
             raise HTTPException(status.HTTP_409_CONFLICT, "No station is playing this queue")
+        _warm(background, user, conn)
         return await _playing(db, conn, client, queue_id, x_humpback_player)
     except LibraryError as exc:
         raise _library_failed(exc) from exc

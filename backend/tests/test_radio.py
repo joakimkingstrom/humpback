@@ -10,12 +10,15 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from pydantic import ValidationError
 
+from humpback.api.schemas import StationSpec
 from humpback.player.guest_dj import evenly
 from humpback.player.radio import _choose, arc_energy, bridge_length
 from humpback.playlists import images
 from humpback.playlists.builder import Song
 from humpback.playlists.definition import Dials
+from tests import pickers
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
@@ -120,32 +123,26 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
 @pytest.mark.db
 async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
-    url = f"/api/libraries/{sid}/radio/next"
     library = {"source": {"kind": "library"}, "dj": "none"}
 
-    got = await owner.post(url, json={"station": library, "count": 3}, headers=CSRF)
-    assert got.status_code == 200, got.text
-    songs = [s["item_key"] for s in got.json()["songs"]]
+    songs = [s["item_key"] for s in await pickers.station(owner, sid, library, count=3)]
     assert len(songs) == 3 and len(set(songs)) == 3
 
     # Never one already played.
-    again = await owner.post(
-        url, json={"station": library, "history": songs, "count": 2}, headers=CSRF
-    )
-    assert not set(songs) & {s["item_key"] for s in again.json()["songs"]}
+    again = await pickers.station(owner, sid, library, history=songs, count=2)
+    assert not set(songs) & {s["item_key"] for s in again}
 
     # What's left out stays out: no Radiohead (artist 100).
     calm = {**library, "left_out": [{"kind": "artist", "key": 100, "name": "Radiohead"}]}
-    left = await owner.post(url, json={"station": calm, "count": 5}, headers=CSRF)
-    artists = {s["artist"] for s in left.json()["songs"]}
+    artists = {s["artist"] for s in await pickers.station(owner, sid, calm, count=5)}
     assert artists and "Radiohead" not in artists
 
     # The server's own dials go along (one that isn't there does nothing), up to eight.
     own = {**library, "own_dials": {"sunny": 2}}
-    leant = await owner.post(url, json={"station": own, "count": 3}, headers=CSRF)
-    assert leant.status_code == 200 and len(leant.json()["songs"]) == 3
+    assert len(await pickers.station(owner, sid, own, count=3)) == 3
     many = {**library, "own_dials": {f"d{i}": 1 for i in range(9)}}
-    assert (await owner.post(url, json={"station": many}, headers=CSRF)).status_code == 422
+    with pytest.raises(ValidationError):
+        StationSpec.model_validate(many)
 
 
 @pytest.mark.db
@@ -161,20 +158,35 @@ async def test_the_librarys_songs_are_ready_before_a_station_starts(
     ((key, (made, songs, _mix)),) = radio._pools.items()
     assert key[2:] == ("library", None) and songs
 
-    # Getting old, they're still used, so the station starts at once, and are made again
-    # after the response.
-    radio._pools[key] = (made - radio.POOL_TTL - 1, [], {})
-    url = f"/api/libraries/{sid}/radio/next"
+    # Getting old, they're still used, so the station starts at once.
     library = {"source": {"kind": "library"}, "dj": "none"}
-    old = await owner.post(url, json={"station": library, "count": 1}, headers=CSRF)
-    assert old.status_code == 200 and old.json()["songs"] == []
-    fresh, again, _mix = radio._pools[key]
-    assert fresh > made and again
-
+    radio._pools[key] = (made - radio.POOL_TTL - 1, [], {})
+    assert await pickers.station(owner, sid, library, count=1) == []
     # Too old: the station waits for them.
-    radio._pools[key] = (fresh - radio.POOL_STALE - 1, [], {})
-    got = await owner.post(url, json={"station": library, "count": 1}, headers=CSRF)
-    assert len(got.json()["songs"]) == 1
+    radio._pools[key] = (made - radio.POOL_STALE - 1, [], {})
+    assert len(await pickers.station(owner, sid, library, count=1)) == 1
+
+    # A station starting, or its dials turning, makes them again after the response.
+    old = made - radio.POOL_TTL - 1
+    radio._pools[key] = (old, *radio._pools[key][1:])
+    head = {**CSRF, "X-Humpback-Player": "player-0001"}
+    playing = {"id": None, "name": "Night drive", "spec": library}
+    made_queue = await owner.post(
+        f"/api/libraries/{sid}/player/queues",
+        json={"kind": "station", "station": playing},
+        headers=head,
+    )
+    assert made_queue.status_code == 200, made_queue.text
+    fresh, again, _mix = radio._pools[key]
+    assert fresh > old and again
+    radio._pools[key] = (old, again, _mix)
+    tuned = await owner.post(
+        f"/api/libraries/{sid}/player/queues/{made_queue.json()['queue_id']}/station",
+        json={"dials": {"energy": 1}},
+        headers=head,
+    )
+    assert tuned.status_code == 200, tuned.text
+    assert radio._pools[key][0] > old
 
 
 @pytest.mark.db
@@ -200,27 +212,17 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex, tmp_path: 
     results_file(tmp_path / "sonic.db", sounds)
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    station = {"source": {"kind": "library"}, "dj": "bridge"}
-    got = await owner.post(
-        f"/api/libraries/{sid}/radio/next",
-        json={"station": station, "history": [300], "count": 1},
-        headers=CSRF,
-    )
-    songs = got.json()["songs"]
-    print("SONGS", [(x["item_key"], x["bridge"]) for x in songs])
+    bridge = {"source": {"kind": "library"}, "dj": "bridge"}
+    songs = await pickers.station(owner, sid, bridge, history=[300], count=1)
     assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
     assert songs[0]["bridge"] is True and len(songs) >= 2
     assert 300 not in {s["item_key"] for s in songs}
 
     # With a DJ that plays along (its tracks are asked for as each of the station's starts),
     # the radio puts in nothing of its own: just its pick.
-    station = {"source": {"kind": "library"}, "dj": "twofer"}
-    got = await owner.post(
-        f"/api/libraries/{sid}/radio/next",
-        json={"station": station, "history": [300], "count": 1},
-        headers=CSRF,
-    )
-    assert [s["bridge"] for s in got.json()["songs"]] == [False]
+    twofer = {"source": {"kind": "library"}, "dj": "twofer"}
+    songs = await pickers.station(owner, sid, twofer, history=[300], count=1)
+    assert [s["bridge"] for s in songs] == [False]
 
 
 @pytest.mark.db
@@ -330,13 +332,8 @@ async def test_not_heard_in_ten_years(
         "Not heard in 10 years",
         "unheard",
     )
-    got = await owner.post(
-        f"/api/libraries/{sid}/radio/next",
-        json={"station": {"source": {"kind": "unheard"}, "dj": "none"}, "count": 2},
-        headers=CSRF,
-    )
-    assert got.status_code == 200, got.text
-    assert sorted(s["item_key"] for s in got.json()["songs"]) == sorted(keys)
+    got = await pickers.station(owner, sid, {"source": {"kind": "unheard"}, "dj": "none"}, count=2)
+    assert sorted(s["item_key"] for s in got) == sorted(keys)
 
     # Deleted, it stays gone.
     await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)
@@ -357,26 +354,18 @@ async def test_without_the_analysis_a_station_plays_without_its_dj(
     owner, sid = await owner_with_own_library(app)
     status = (await owner.get(f"/api/libraries/{sid}/sonic")).json()
     assert (status["available"], status["analysed"]) == (False, False)
-    station = {
+    spec = {
         "source": {"kind": "library"},
         "dj": "bridge",
         "dials": {"heavy": 2},
         "own_dials": {"bright": 2},
         "instrument": {"name": "Saxophone"},
     }
-    got = await owner.post(
-        f"/api/libraries/{sid}/radio/next",
-        json={"station": station, "history": [300], "count": 3},
-        headers=CSRF,
-    )
-    songs = got.json()["songs"]
+    songs = await pickers.station(owner, sid, spec, history=[300], count=3)
     # (No saxophone heard anywhere, yet it plays: three picks, and no bridge.)
     assert len(songs) == 3 and not any(s["bridge"] for s in songs)
     for name in ("bridge", "twofer", "groupie"):
-        dj = await owner.post(
-            f"/api/libraries/{sid}/radio/dj", json={"dj": name, "after": 300}, headers=CSRF
-        )
-        assert dj.json()["songs"] == []
+        assert (await pickers.dj(owner, sid, name, 300)).songs == []
 
     # Analysed: the DJs are back.
     await _folder()
@@ -384,12 +373,8 @@ async def test_without_the_analysis_a_station_plays_without_its_dj(
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
     assert (await owner.get(f"/api/libraries/{sid}/sonic")).json()["analysed"] is True
-    dj = await owner.post(
-        f"/api/libraries/{sid}/radio/dj",
-        json={"dj": "bridge", "after": 300, "next": 303},
-        headers=CSRF,
-    )
-    assert [s["item_key"] for s in dj.json()["songs"]] == [304]
+    after = await pickers.dj(owner, sid, "bridge", 300, next=303)
+    assert [s.item_key for s in after.songs] == [304]
 
 
 async def test_in_dev_mode_a_station_says_why_it_picked_each(
@@ -407,12 +392,8 @@ async def test_in_dev_mode_a_station_says_why_it_picked_each(
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
     monkeypatch.setattr(get_settings(), "mode", "dev")
-    got = await owner.post(
-        f"/api/libraries/{sid}/radio/next",
-        json={"station": {"source": {"kind": "library"}, "dj": "arc"}, "history": [], "count": 2},
-        headers=CSRF,
-    )
-    assert len(got.json()["songs"]) == 2
+    got = await pickers.station(owner, sid, {"source": {"kind": "library"}, "dj": "arc"}, count=2)
+    assert len(got) == 2
     lines = [line["text"] for line in (await owner.get("/api/dev/dj-log")).json()]
     picks = [line for line in lines if line.startswith("Station: ")]
     assert len(picks) == 2

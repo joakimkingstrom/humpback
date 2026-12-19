@@ -12,6 +12,7 @@ from sqlalchemy import text
 from humpback import sonic_file, sonic_instruments
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
+from tests import pickers
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sonic_file import _folder, results_file
@@ -123,19 +124,11 @@ async def test_instruments_are_heard_where_they_stand_out(
 
     # An instrument radio plays nothing else, however long it goes on.
     station = {"source": {"kind": "library"}, "dj": "none", "instrument": {"name": "Saxophone"}}
-    got = await friend.post(
-        f"/api/libraries/{friend_sid}/radio/next",
-        json={"station": station, "count": 5},
-        headers=CSRF,
-    )
-    assert [s["item_key"] for s in got.json()["songs"]] == [301]
+    got = await pickers.station(friend, friend_sid, station, count=5)
+    assert [s["item_key"] for s in got] == [301]
     station["instrument"] = {"name": "Hammond organ", "much": 0}
-    got = await friend.post(
-        f"/api/libraries/{friend_sid}/radio/next",
-        json={"station": station, "count": 5},
-        headers=CSRF,
-    )
-    assert {s["item_key"] for s in got.json()["songs"]} == {303, 304}
+    got = await pickers.station(friend, friend_sid, station, count=5)
+    assert {s["item_key"] for s in got} == {303, 304}
 
     # And any station can leave out what something is heard in, from that much up: Lucky
     # (half of it) goes at "some"; Glory Box (a tenth) only at "a touch".
@@ -145,13 +138,7 @@ async def test_instruments_are_heard_where_they_stand_out(
             "dj": "none",
             "without": [{"name": "Hammond organ", "much": much}, {"name": "Theremin"}],
         }
-        got = await friend.post(
-            f"/api/libraries/{friend_sid}/radio/next",
-            json={"station": station, "count": 9},
-            headers=CSRF,
-        )
-        assert got.status_code == 200, got.text
-        return {s["item_key"] for s in got.json()["songs"]}
+        return {s["item_key"] for s in await pickers.station(friend, friend_sid, station, count=9)}
 
     everything = await without(4)
     assert {303, 304} < everything
