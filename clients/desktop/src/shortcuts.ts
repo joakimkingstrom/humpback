@@ -9,11 +9,12 @@ import { sameKeys } from './keys'
 export const ACTIONS = ['play-pause', 'next', 'previous', 'moar', 'rate-1', 'rate-2', 'rate-3', 'rate-4', 'rate-5'] as const
 export type Action = (typeof ACTIONS)[number]
 
-/** Ctrl+Alt (⌘⌥ on a Mac) with a key: rarely taken by other apps. */
+/** Ctrl+Alt (⌘⌥ on a Mac) with a key: rarely taken by other apps. Play or pause, next and
+ * previous have none at first: most keyboards have keys for them already (the media keys). */
 export const DEFAULT_SHORTCUTS: Record<Action, string | null> = {
-  'play-pause': 'CommandOrControl+Alt+P',
-  next: 'CommandOrControl+Alt+Right',
-  previous: 'CommandOrControl+Alt+Left',
+  'play-pause': null,
+  next: null,
+  previous: null,
   moar: 'CommandOrControl+Alt+M',
   'rate-1': 'CommandOrControl+Alt+1',
   'rate-2': 'CommandOrControl+Alt+2',

@@ -3,14 +3,12 @@
 Your server's Play in an app of its own, for macOS, Windows and Linux. The app adds what a browser tab can't:
 
 - **Shortcuts that work from anywhere**, even when the app isn't in front. Ctrl+Alt (⌘⌥ on a Mac) with:
-  - P: play or pause
-  - → and ←: next and previous
   - M: MOAR!
-  - 1–5: rate the track playing
+  - 1–5: rate the track playing (a notification says so, with Undo)
 
-  The system's media keys work too, through Play.
+  Play or pause, next and previous have no shortcut at first: the system's media keys do them, through Play. You can give them keys in the settings.
 
-- **Notifications** when a track starts (with its cover) and when the music's paused. Each can be turned off in the menu.
+- **Notifications** when a track starts (with its cover), and, if you turn it on, when the music's paused. They clear themselves after a while.
 - **The tray** (the menu bar on a Mac), showing what's playing, with the controls and stars.
 - **Keeps playing** when the window's closed, if you want it to. That's on by default; quit from the tray or the menu.
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that). This works before you've signed in too, on your server's sign-in page and on a sign-in provider's pages.

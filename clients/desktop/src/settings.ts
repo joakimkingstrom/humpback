@@ -25,7 +25,7 @@ export type Settings = {
 export const DEFAULTS: Settings = {
   server: null,
   bounds: { width: 1440, height: 900, maximised: false },
-  notifications: { track: true, paused: true },
+  notifications: { track: true, paused: false },
   shortcuts: DEFAULT_SHORTCUTS,
   keepPlaying: true,
   updates: true,
