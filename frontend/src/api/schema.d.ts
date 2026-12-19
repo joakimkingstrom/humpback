@@ -20031,7 +20031,7 @@ export interface components {
             /**
              * Fade Start Db
              * @description How much quieter than the rest of a song (dB) its intro must be to count as its quiet intro, played under the end of the song before. Lower: less of it is.
-             * @default -20
+             * @default -16
              */
             fade_start_db: number;
             /**

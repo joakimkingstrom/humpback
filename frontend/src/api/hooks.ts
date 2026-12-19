@@ -482,7 +482,7 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   fades: true,
   fade_seconds: 15,
   fade_end_db: -20,
-  fade_start_db: -20,
+  fade_start_db: -16,
   fade_silent_intro: false,
   sound_level_panel: false,
   skip_fade: false,
