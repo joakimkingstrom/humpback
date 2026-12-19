@@ -30,6 +30,9 @@ export type ShortcutId =
   | 'settings'
   | 'stepPrevious'
   | 'stepNext'
+  | 'soniverseNames'
+  | 'soniverseTurn'
+  | 'soniverseWhole'
 
 export type Shortcut = { id: ShortcutId; name: string; group: string; keys: string }
 
@@ -56,7 +59,28 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'settings', name: 'Settings', group: 'Going', keys: 'G S' },
   { id: 'stepPrevious', name: 'Previous artist or album', group: 'Going', keys: ',' },
   { id: 'stepNext', name: 'Next artist or album', group: 'Going', keys: '.' },
+  { id: 'soniverseNames', name: 'Artist names on or off', group: 'Soniverse', keys: 'A' },
+  { id: 'soniverseTurn', name: 'Turn slowly, or stop', group: 'Soniverse', keys: 'T' },
+  { id: 'soniverseWhole', name: 'Show the whole map', group: 'Soniverse', keys: '0' },
 ]
+
+/** The soniverse's shortcuts: heard on every page, done by the soniverse's own (a window
+ * event, `SONIVERSE_KEY`, with the shortcut's id). */
+export const SONIVERSE_KEY = 'humpback:soniverse-key'
+
+/** The key held to drag the soniverse around (instead of turning it), kept with the
+ * shortcuts as `soniverseMove`. ⌘ on a Mac, Ctrl elsewhere, as they come. */
+export type MoveKey = 'Meta' | 'Ctrl' | 'Alt'
+export const MOVE_KEYS: MoveKey[] = ['Meta', 'Ctrl', 'Alt']
+const ON_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+export const MOVE_KEY_AS_IT_COMES: MoveKey = ON_MAC ? 'Meta' : 'Ctrl'
+export function moveKeyOf(changed: Record<string, string> | null | undefined): MoveKey {
+  const k = changed?.soniverseMove
+  return k && (MOVE_KEYS as string[]).includes(k) && (ON_MAC || k !== 'Meta') ? (k as MoveKey) : MOVE_KEY_AS_IT_COMES
+}
+/** The modifier keys as they're shown here: ⌘ and ⌥ on a Mac. */
+export const showModifier = (k: MoveKey) => (ON_MAC ? { Meta: '⌘', Ctrl: 'Ctrl', Alt: '⌥' } : { Meta: 'Win', Ctrl: 'Ctrl', Alt: 'Alt' })[k]
+export const MOVE_KEY_CHOICES: MoveKey[] = ON_MAC ? ['Meta', 'Alt', 'Ctrl'] : ['Ctrl', 'Alt']
 
 /** Keys the site uses elsewhere, which can't be a shortcut (they'd fight). */
 export const TAKEN = new Set(['Escape', 'Enter', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'F'])
@@ -126,6 +150,13 @@ export function useShortcuts() {
   return {
     keys,
     changed,
+    moveKey: moveKeyOf(changed),
+    /** The key held to drag the soniverse around. */
+    setMoveKey: (next: MoveKey) => {
+      const out: Record<string, string> = { ...changed, soniverseMove: next }
+      if (next === MOVE_KEY_AS_IT_COMES) delete out.soniverseMove
+      save.mutate({ shortcuts: out })
+    },
     /** New keys for one; another that had them gets this one's old keys (a swap). */
     set: (id: ShortcutId, next: string) => {
       const other = shortcutFor(keys, next)

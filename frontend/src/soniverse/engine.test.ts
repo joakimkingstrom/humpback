@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { prepare } from './colours'
+import { SoniverseMap } from './engine'
+import { fakeCanvas } from './testCanvas'
+
+// Five artists in a row along x (A to E), and one off to the side (F), who sounds like A.
+const DATA = {
+  state: 'ready' as const,
+  missing: 0,
+  artists: [
+    { key: 10, name: 'A', x: 0, genre: 'rock', style: 'Indie Rock', near: [20, 60] },
+    { key: 20, name: 'B', x: 0.2, genre: 'rock', style: 'Indie Rock', near: [10] },
+    { key: 30, name: 'C', x: 0.4, genre: 'rock', style: 'Punk', near: [20] },
+    { key: 40, name: 'D', x: 0.6, genre: 'pop', style: null, near: [30] },
+    { key: 50, name: 'E', x: 0.8, genre: 'jazz', style: 'Bop', near: [40, 999] },
+    { key: 60, name: 'F', x: 0, genre: 'what', style: null, near: [10], side: 0.7 },
+  ].map((a) => ({ ...a, tracks: 3, p3: [a.x, a.side ?? 0, 0], p2: [a.x, a.side ?? 0], crowd3: 0.5, crowd2: 0.5 })),
+}
+
+beforeEach(fakeCanvas)
+afterEach(() => vi.restoreAllMocks())
+
+describe('the soniverse', () => {
+  it('takes the server’s artists, their genres and styles, and who they sound like', () => {
+    const { artists, genres } = prepare(DATA)
+    expect(artists.map((a) => genres[a.gi].key)).toEqual(['rock', 'rock', 'rock', 'pop', 'jazz', 'other'])
+    // (Styles by how many artists have them: Indie Rock first in Rock.)
+    expect(genres[0].styles).toEqual(['Indie Rock', 'Punk'])
+    expect(artists.map((a) => a.si)).toEqual([0, 0, 1, 0, 0, 0])
+    // Neighbours as places in the list; ones not on the map left out.
+    expect(artists[0].near).toEqual([1, 5])
+    expect(artists[4].near).toEqual([3])
+    expect(genres.map((g) => g.count)).toEqual([3, 1, 0, 0, 0, 1, 0, 0, 1])
+  })
+
+  it('chooses one, several, and the artists on the way', () => {
+    const { artists, genres } = prepare(DATA)
+    const map = new SoniverseMap(document.createElement('canvas'))
+    const said = vi.fn()
+    map.onChoice = said
+    map.setData(artists, genres)
+    map.select(0)
+    expect([map.sel, map.picked]).toEqual([0, [0]])
+    // ⌘-click: another; the ones that sound like them come along, after who brought them.
+    map.toggle(4)
+    expect(map.picked).toEqual([0, 4])
+    expect(map.everyone()).toEqual([0, 1, 5, 4, 3])
+    expect(map.similarCount()).toBe(3)
+    map.setWithSimilar(false)
+    expect(map.everyone()).toEqual([0, 4])
+    map.setWithSimilar(true)
+    // Shift-click: from the first to this one, everyone on the line between, in order.
+    map.select(0)
+    map.between(2)
+    expect(map.picked).toEqual([0, 1, 2])
+    expect(map.paths).toEqual([{ a: 0, b: 2, way: [0, 1, 2] }])
+    // Shift-⌘-click goes on from there.
+    map.between(4, true)
+    expect(map.picked).toEqual([0, 1, 2, 3, 4])
+    expect(map.paths.map((p) => [p.a, p.b])).toEqual([
+      [0, 2],
+      [2, 4],
+    ])
+    // Hiding a genre takes its artists out of the choice.
+    map.setHidden(new Set([5]))
+    expect(map.picked).toEqual([0, 1, 2, 3])
+    map.select(-1)
+    expect(map.picked).toEqual([])
+    expect(said).toHaveBeenCalled()
+    map.destroy()
+  })
+})

@@ -7950,6 +7950,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/soniverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Soniverse
+         * @description Every artist you can see on the map, where they are, their genre and style, and who
+         *     they sound most like.
+         */
+        get: operations["soniverse_api_libraries__library_id__soniverse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/soniverse/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tracks Of
+         * @description The chosen artists' tracks, shuffled (at most 500), for playing them.
+         */
+        post: operations["tracks_of_api_libraries__library_id__soniverse_tracks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -23675,6 +23716,85 @@ export interface components {
             /** Shown */
             shown: boolean;
         };
+        /** SoniverseArtistOut */
+        SoniverseArtistOut: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /**
+             * Tracks
+             * @description How many of their tracks you can see.
+             */
+            tracks: number;
+            /**
+             * Genre
+             * @description One of the eight broad genres, or other.
+             */
+            genre: string;
+            /**
+             * Style
+             * @description Their likeliest style in that genre.
+             */
+            style?: string | null;
+            /**
+             * P3
+             * @description Where they are in 3D: x, y and z, mostly within 1.
+             */
+            p3: number[];
+            /**
+             * P2
+             * @description Where they are in 2D (a layout of its own): x and y.
+             */
+            p2: number[];
+            /**
+             * Crowd3
+             * @description How crowded it is around them in 3D, 0 to 1.
+             */
+            crowd3: number;
+            /**
+             * Crowd2
+             * @description How crowded it is around them in 2D, 0 to 1.
+             */
+            crowd2: number;
+            /**
+             * Near
+             * @description The artists on the map they sound most like.
+             */
+            near?: number[];
+        };
+        /**
+         * SoniverseOut
+         * @description `ready`: here it is. `waiting`: the library's analysis hasn't been worked into a map
+         *     yet. `unavailable`: the library isn't one of Humpback's own, so there's no analysis.
+         */
+        SoniverseOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "waiting" | "unavailable";
+            /** Artists */
+            artists?: components["schemas"]["SoniverseArtistOut"][];
+            /**
+             * Missing
+             * @description Artists not on the map yet: nothing analysed.
+             * @default 0
+             */
+            missing: number;
+            /** Made At */
+            made_at?: string | null;
+        };
+        /** SoniverseTracksIn */
+        SoniverseTracksIn: {
+            /** Artists */
+            artists: number[];
+        };
+        /** SoniverseTracksOut */
+        SoniverseTracksOut: {
+            /** Item Keys */
+            item_keys: number[];
+        };
         /**
          * Sound
          * @description A sound of your own: also the tracks that sound like the chosen artists' (by our own
@@ -23832,7 +23952,8 @@ export interface components {
          * StationSource
          * @description Where a station plays from: the whole library, the songs you've forgotten, the ones you
          *     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
-         *     the DJ goes on from there).
+         *     the DJ goes on from there). An artist's can have more artists with it: it starts with
+         *     any of them, goes on from there and comes back to them.
          */
         StationSource: {
             /**
@@ -23846,6 +23967,11 @@ export interface components {
              * @description The playlist's id, or the artist's, album's or song's key.
              */
             ref?: number | null;
+            /**
+             * Refs
+             * @description For an artist's: more artists, by key (the soniverse's chosen artists).
+             */
+            refs?: number[];
             /**
              * Name
              * @description What it is, in words.
@@ -39642,6 +39768,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    soniverse_api_libraries__library_id__soniverse_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoniverseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tracks_of_api_libraries__library_id__soniverse_tracks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoniverseTracksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoniverseTracksOut"];
+                };
             };
             /** @description Validation Error */
             422: {

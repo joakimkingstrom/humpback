@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { comboOf, showKeys, SHORTCUTS, TAKEN, useShortcuts, type ShortcutId } from '../player/shortcuts'
+import { comboOf, MOVE_KEY_CHOICES, showKeys, showModifier, SHORTCUTS, TAKEN, useShortcuts, type ShortcutId } from '../player/shortcuts'
+import { Segmented } from './Segmented'
 import { Card } from './ui'
 import { Tooltip } from './Tooltip'
 
 /** Settings → Play → Keyboard shortcuts: every shortcut the site has, and changing them (the
  * next keys pressed; two in a row make a pair). Keys another one had are swapped with it. */
 export function ShortcutSettings() {
-  const { keys, changed, set, reset } = useShortcuts()
+  const { keys, changed, set, reset, moveKey, setMoveKey } = useShortcuts()
   const [recording, setRecording] = useState<ShortcutId | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const groups = [...new Set(SHORTCUTS.map((s) => s.group))]
@@ -70,6 +71,18 @@ export function ShortcutSettings() {
                 </span>
               </li>
             ))}
+            {group === 'Soniverse' && (
+              <li className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                <span>Key to hold to drag the map around</span>
+                <Segmented
+                  size="sm"
+                  label="Key to hold to drag the soniverse around"
+                  value={moveKey}
+                  options={MOVE_KEY_CHOICES.map((k) => [k, showModifier(k)])}
+                  onChange={setMoveKey}
+                />
+              </li>
+            )}
           </ul>
         </Card>
       ))}
