@@ -12,7 +12,16 @@ from sqlalchemy import select, update
 
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, User, UserItemState
-from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
+from humpback.player.variety import (
+    along,
+    artist_gap,
+    closest,
+    draw,
+    heard_last,
+    heard_lately,
+    popularity_weight,
+    spaced,
+)
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
 
@@ -45,6 +54,21 @@ def test_along_a_path_and_by_weight() -> None:
     assert popularity_weight(1_000_000) / popularity_weight(1_000) < 40
 
 
+def test_not_by_the_artists_just_heard() -> None:
+    # Twenty tracks' artists in a library with many artists; fewer with few; none under ten.
+    assert artist_gap(5_000) == 20
+    assert artist_gap(120) == 12
+    assert artist_gap(9) == 0
+    by = {1: "a", 2: "b", 3: "c", 4: "d"}
+    # The latest first: none by them while there are others.
+    assert spaced([1, 2, 3, 4], by.get, ["a", "b"]) == ([3, 4], 2)
+    # None left: then by none of the latest half of them, and so on.
+    assert spaced([1, 2], by.get, ["a", "c", "b", "d"]) == ([2], 2)
+    assert spaced([1, 2], by.get, ["b", "a", "c"]) == ([1], 1)
+    assert spaced([1], by.get, ["a", "a"]) == ([1], 0)  # (by the artist after all)
+    assert spaced([1, 2], by.get, []) == ([1, 2], 0)
+
+
 @pytest.mark.db
 async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
     await owner_with_own_library(app)
@@ -71,3 +95,8 @@ async def test_heard_lately(app: FastAPI, plex: FakePlex) -> None:
     assert lately[300] < lately[301] < lately[302] < 1
     assert lately[304] == lately[300]  # (a listen in the history counts too)
     assert 303 not in lately  # (over a fortnight ago)
+    # The last tracks heard, the latest first: only the last day's (300 just within it).
+    async with get_sessionmaker()() as db:
+        assert await heard_last(db, conn, user_id, 5, now=now) == [304, 300]
+        assert await heard_last(db, conn, user_id, 1, now=now) == [304]
+        assert await heard_last(db, conn, user_id, 5, now=now + dt.timedelta(days=2)) == []

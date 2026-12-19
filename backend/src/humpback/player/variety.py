@@ -7,6 +7,8 @@
   each time, so always taking the first would play the same tracks after the same track.
 - Popularity leans, rather than decides: a hit with a million listeners isn't picked a hundred
   times as often as an album track.
+- The artists of the last tracks heard aren't picked again while there's anything else to
+  pick: those of the last twenty, fewer in a library with few artists.
 """
 
 from __future__ import annotations
@@ -25,6 +27,11 @@ RECENT_DAYS = 14
 # How likely a track heard this long ago is, against one not heard lately.
 HEARD = ((2, 0.08), (7, 0.25), (RECENT_DAYS, 0.55))
 CLOSEST = 5  # a "closest" pick is drawn from this many
+# The artists of the last this many tracks heard (the one playing among them) are left out of
+# the DJs' picks; in a library with fewer than ten times as many artists, a tenth of its
+# artists. Only what was heard in the last day counts, besides the queue's own.
+ARTIST_GAP = 20
+HEARD_FOR = dt.timedelta(days=1)
 
 
 async def heard_lately(
@@ -56,6 +63,54 @@ async def heard_lately(
         days = (now - at).total_seconds() / 86400
         out[key] = next((f for most, f in HEARD if days <= most), 1.0)
     return out
+
+
+async def heard_last(
+    db: AsyncSession, conn: LibraryConnection, user_id: int, n: int, now: dt.datetime | None = None
+) -> list[int]:
+    """The last `n` tracks heard in the last day, the latest first."""
+    if n <= 0:
+        return []
+    since = (now or dt.datetime.now(dt.UTC)) - HEARD_FOR
+    epoch = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
+    last = func.greatest(
+        func.coalesce(UserItemState.last_viewed_at, epoch),
+        func.coalesce(UserItemState.last_listened_at, epoch),
+    )
+    rows = await db.scalars(
+        select(UserItemState.item_key)
+        .where(
+            UserItemState.user_id == user_id,
+            UserItemState.library_id == conn.library_id,
+            UserItemState.item_type == "track",
+            last >= since,
+        )
+        .order_by(last.desc())
+        .limit(n)
+    )
+    return list(rows)
+
+
+def artist_gap(artists: int) -> int:
+    """How many of the last tracks heard keep their artists out of the DJs' picks, in a
+    library with this many artists: none with fewer than ten."""
+    return min(ARTIST_GAP, artists // 10)
+
+
+def spaced[T](
+    items: Sequence[T], artist: Callable[[T], object], recent: Sequence[object]
+) -> tuple[list[T], int]:
+    """The items by none of the `recent` artists (those of the last tracks heard, the latest
+    first). When that leaves none: by none of the latest half of them, and so on. Also says
+    how many of the last tracks counted (0: none)."""
+    n = len(recent)
+    while n > 0:
+        out = set(recent[:n])
+        kept = [i for i in items if artist(i) not in out]
+        if kept:
+            return kept, n
+        n //= 2
+    return list(items), 0
 
 
 def popularity_weight(popularity: int | None) -> float:

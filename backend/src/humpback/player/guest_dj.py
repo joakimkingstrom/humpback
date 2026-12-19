@@ -14,7 +14,8 @@
 The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
 own_ears) and the library, only those
 the person can see; spread out (humpback.player.variety): what was heard lately less likely,
-artists already in the queue less likely.
+artists already in the queue less likely, and none by the artists of the last tracks heard
+while there are others to pick (but the Encore's, by the same artist by its nature).
 """
 
 from __future__ import annotations
@@ -41,7 +42,16 @@ from humpback.db.models import (
 from humpback.federation import shared
 from humpback.player import dj_log, no_sound
 from humpback.player.own_ears import OwnEars
-from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
+from humpback.player.variety import (
+    along,
+    artist_gap,
+    closest,
+    draw,
+    heard_last,
+    heard_lately,
+    popularity_weight,
+    spaced,
+)
 from humpback.plex.server import AnyClient
 from humpback.sync.parse import normalise_artist
 
@@ -112,6 +122,38 @@ async def _tracks(
     # (A friend's track only a slow server has could stall the queue: left out.)
     slow = await shared.slow_tracks(db, conn.library_id)
     return {t.item_key: (t, year) for t, year in rows.all() if t.item_key not in slow}
+
+
+def _artist(t: Track) -> str:
+    """A track's artist, as one (as `_who`)."""
+    return t.artist_key or str(t.artist_item_key)
+
+
+async def recent_artists(
+    db: AsyncSession, conn: LibraryConnection, user_id: int, played: Sequence[int]
+) -> list[str]:
+    """The artists of the last tracks heard (as many as the library's artists call for,
+    humpback.player.variety.artist_gap), the latest first: the queue's up to the one playing
+    (`played`, in the queue's order), then the person's last day's."""
+    artists = await db.scalar(
+        select(func.count(func.distinct(Track.artist_item_key))).where(
+            Track.library_id == conn.library_id, Track.section_key.in_(conn.music_section_keys)
+        )
+    )
+    gap = artist_gap(artists or 0)
+    if gap <= 0:
+        return []
+    keys = list(dict.fromkeys(reversed(played)))[:gap]
+    if len(keys) < gap:
+        keys += [k for k in await heard_last(db, conn, user_id, gap) if k not in keys]
+    keys = keys[:gap]
+    rows = await db.execute(
+        select(Track.item_key, Track.artist_key, Track.artist_item_key).where(
+            Track.library_id == conn.library_id, Track.item_key.in_(keys)
+        )
+    )
+    who = {key: a or str(i) for key, a, i in rows.all()}
+    return [who[k] for k in keys if k in who]
 
 
 def _song(t: Track) -> RadioSong:
@@ -287,10 +329,12 @@ async def _guest_songs(
     def fresh(t: Track) -> bool:
         return t.item_key not in skip and (t.artist_item_key, t.title_norm) != same
 
-    # Spread: what was heard lately, and artists already in the queue (or this one's), less
-    # likely; a hit leaning rather than deciding (popular=True).
+    # Spread: what was heard lately, and artists in the queue around this one (or this one's),
+    # less likely; a hit leaning rather than deciding (popular=True).
     lately = await heard_lately(db, conn, user_id)
-    queued = await _tracks(db, conn, user_id, list(avoid)[-40:])
+    order = list(avoid)
+    at = order.index(after) if after in order else len(order)
+    queued = await _tracks(db, conn, user_id, order[max(0, at - 20) : at + 21])
     artists = {t.artist_item_key for t, _ in queued.values()} | {track.artist_item_key}
 
     def weight(t: Track) -> float:
@@ -300,6 +344,21 @@ async def _guest_songs(
     def known_well(t: Track) -> float:
         """For the artist's own: their better-known tracks more likely."""
         return lately.get(t.item_key, 1.0) * popularity_weight(t.popularity)
+
+    # None by the artists of the last tracks heard (the one playing's too), while there are
+    # others: but the Encore's, by the same artist by its nature.
+    recent = [] if dj == "twofer" else await recent_artists(db, conn, user_id, [*order[:at], after])
+    left_out: list[int] = []
+
+    def spread(items: Sequence[Track], strict: bool = False) -> list[Track]:
+        """`strict`: none by any of them, even if that leaves none (there's more to look
+        through after)."""
+        kept, n = spaced(items, _artist, recent)
+        if strict and n < len(recent):
+            kept, n = [t for t in items if _artist(t) not in set(recent)], len(recent)
+        if len(kept) < len(items):
+            left_out.append(n)
+        return kept
 
     near_now: list[int] = []
 
@@ -316,6 +375,8 @@ async def _guest_songs(
         ]
 
     def one(t: Track | None, how: str = "") -> DjAnswer:
+        if left_out:
+            how = f"{how}not by the artists of the last {left_out[-1]} heard, "
         if t is not None and t.item_key in near_now:
             why.append(f"{how}{dj_log.rank_in(t.item_key, near_now)} that sound alike")
         elif t is not None and how:
@@ -325,7 +386,7 @@ async def _guest_songs(
         return DjAnswer([_song(t)] if t is not None else [])
 
     if dj == "freeze":
-        return one(next(iter(closest(await alike(), 1, weight, rng)), None))
+        return one(next(iter(closest(spread(await alike()), 1, weight, rng)), None))
     if dj == "contempo":
         if year is None:
             why.append("its album has no year")
@@ -334,14 +395,14 @@ async def _guest_songs(
         def near_year(t: Track, y: int | None) -> bool:
             return y is not None and abs(y - year) <= YEARS
 
-        if on := await alike(near_year):
+        if on := spread(await alike(near_year), strict=True):
             return one(next(iter(closest(on, 1, weight, rng)), None), f"from {year} ± {YEARS}, ")
         pool = await _sample(
             db, conn, user_id, Album.year.between(year - YEARS, year + YEARS), years=True
         )
         near_now.clear()
         return one(
-            draw([t for t in pool if fresh(t)], weight, rng),
+            draw(spread([t for t in pool if fresh(t)]), weight, rng),
             f"from {year} ± {YEARS}, none of them sounding alike: drawn from {len(pool)}, ",
         )
     if dj == "twofer":
@@ -356,7 +417,7 @@ async def _guest_songs(
         if not circle:
             why.append("the artist has no wider circle here")
             return DjAnswer([])
-        if on := await alike(lambda t, _: t.artist_item_key in circle):
+        if on := spread(await alike(lambda t, _: t.artist_item_key in circle), strict=True):
             return one(
                 next(iter(closest(on, 1, weight, rng)), None),
                 f"by one of {len(circle)} artists in the circle, ",
@@ -364,7 +425,7 @@ async def _guest_songs(
         pool = await _sample(db, conn, user_id, Track.artist_item_key.in_(circle))
         near_now.clear()
         return one(
-            draw([t for t in pool if fresh(t)], known_well, rng),
+            draw(spread([t for t in pool if fresh(t)]), known_well, rng),
             f"by one of {len(circle)} artists in the circle, none sounding alike: "
             f"drawn from {len(pool)}, ",
         )
@@ -376,7 +437,7 @@ async def _guest_songs(
         def theirs(t: Track, _: int | None) -> bool:
             return t.section_key == shared.SECTION
 
-        if on := await alike(theirs, FRIENDS_NEAREST):
+        if on := spread(await alike(theirs, FRIENDS_NEAREST), strict=True):
             return one(next(iter(closest(on, 1, weight, rng)), None), "a friend's, ")
         circle = await wider_circle(db, conn.library_id, track.artist_item_key)
         mine = track.artist_key or str(track.artist_item_key)
@@ -389,7 +450,7 @@ async def _guest_songs(
         )
         near_now.clear()
         return one(
-            draw([t for t in pool if fresh(t)], known_well, rng),
+            draw(spread([t for t in pool if fresh(t)]), known_well, rng),
             f"a friend's by the artist or their circle, none sounding alike: "
             f"drawn from {len(pool)}, ",
         )
@@ -406,13 +467,15 @@ async def _guest_songs(
         )
         return DjAnswer(close=True)  # (close enough: no bridge needed)
     path = await sonic_path(after, next_key, own)
-    found = await _tracks(db, conn, user_id, path)
+    found = await _tracks(db, conn, user_id, [*path, next_key])
+    if recent and next_key in found:  # (nor by the artist it leads to)
+        recent = [_artist(found[next_key][0]), *recent]
     on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
     if dj == "stretch":
         # One from the middle of the way (its middle third; all of a short one).
         third = len(on) // 3
         return one(
-            draw(on[third : len(on) - third], weight, rng),
+            draw(spread(on[third : len(on) - third]), weight, rng),
             f"from the middle third of a sonic path of {len(path)} ({len(on)} to choose from), ",
         )
     n = bridge_length(len(on), *bridge)
@@ -422,4 +485,7 @@ async def _guest_songs(
     )
     if on and n == 0:
         return DjAnswer(close=True)  # (close enough, by the person's range)
+    on = spread(on)
+    if left_out:
+        why.append(f"not by the artists of the last {left_out[-1]} heard ({len(on)} left)")
     return DjAnswer([_song(t) for t in along(on, n, weight, rng)])
