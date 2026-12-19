@@ -131,7 +131,12 @@ def contract(openapi: dict[str, Any]) -> dict[str, Any]:
             "components": {"schemas": {name: schemas[name] for name in sorted(wanted)}},
         }
     )
-    # (OpenAPI needs the document's title: it isn't wording, so it stays.)
+    # (OpenAPI needs the document's title and each answer's description, so they're there,
+    # the descriptions empty: they're wording.)
+    for ops in plain["paths"].values():
+        for op in ops.values():
+            for answer in op.get("responses", {}).values():
+                answer["description"] = ""
     return {
         "info": {"title": "Humpback: the iPhone app's routes", "version": str(API_LEVEL)},
         **plain,

@@ -4790,7 +4790,8 @@
                   "$ref": "#/components/schemas/UserOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -4799,7 +4800,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -4811,7 +4813,9 @@
       "post": {
         "operationId": "logout_api_auth_logout_post",
         "responses": {
-          "204": {}
+          "204": {
+            "description": ""
+          }
         },
         "tags": [
           "auth"
@@ -4829,7 +4833,8 @@
                   "$ref": "#/components/schemas/UserOut"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -4848,7 +4853,8 @@
                   "$ref": "#/components/schemas/HealthOut"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -4870,7 +4876,8 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -4915,7 +4922,8 @@
           "200": {
             "content": {
               "image/jpeg": {}
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -4924,7 +4932,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5040,7 +5049,8 @@
                   "$ref": "#/components/schemas/AlbumListPage"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5049,7 +5059,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5096,7 +5107,8 @@
                   "$ref": "#/components/schemas/AlbumDetail"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5105,7 +5117,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5203,7 +5216,8 @@
                   "$ref": "#/components/schemas/ArtistPage"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5212,7 +5226,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5259,7 +5274,8 @@
                   "$ref": "#/components/schemas/ArtistDetail"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5268,7 +5284,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5322,7 +5339,8 @@
                   "$ref": "#/components/schemas/LibrarySearchOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5331,7 +5349,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5387,7 +5406,8 @@
                   "$ref": "#/components/schemas/AlbumNeighbourOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5396,7 +5416,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5435,7 +5456,8 @@
                   "$ref": "#/components/schemas/MoarOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5444,7 +5466,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5492,7 +5515,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5501,7 +5525,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5573,7 +5598,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5582,7 +5608,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5638,7 +5665,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5647,7 +5675,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5703,7 +5732,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5712,7 +5742,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5759,7 +5790,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": ""
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5767,7 +5800,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5831,7 +5865,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5840,7 +5875,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5886,7 +5922,8 @@
                   "$ref": "#/components/schemas/QueueMoarOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5895,7 +5932,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -5951,7 +5989,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -5960,7 +5999,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6016,7 +6056,8 @@
                   "$ref": "#/components/schemas/QueueOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6025,7 +6066,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6068,7 +6110,8 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6077,7 +6120,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6125,7 +6169,8 @@
                   "$ref": "#/components/schemas/TimelineOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6134,7 +6179,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6171,7 +6217,8 @@
                   "$ref": "#/components/schemas/LevelsOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6180,7 +6227,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6245,7 +6293,9 @@
           }
         ],
         "responses": {
-          "200": {},
+          "200": {
+            "description": ""
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6253,7 +6303,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6285,7 +6336,8 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6294,7 +6346,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6327,9 +6380,12 @@
           "200": {
             "content": {
               "image/jpeg": {}
-            }
+            },
+            "description": ""
           },
-          "404": {},
+          "404": {
+            "description": ""
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6337,7 +6393,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6374,7 +6431,8 @@
                   "$ref": "#/components/schemas/PlaylistSongsOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6383,7 +6441,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6428,7 +6487,8 @@
                   "$ref": "#/components/schemas/PlaylistOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6437,7 +6497,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6476,7 +6537,8 @@
                   "$ref": "#/components/schemas/RadioNextOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6485,7 +6547,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6524,7 +6587,8 @@
                   "$ref": "#/components/schemas/RadioNextOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6533,7 +6597,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6565,7 +6630,8 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6574,7 +6640,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6618,9 +6685,12 @@
           "200": {
             "content": {
               "image/jpeg": {}
-            }
+            },
+            "description": ""
           },
-          "404": {},
+          "404": {
+            "description": ""
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6628,7 +6698,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6667,7 +6738,8 @@
                   "$ref": "#/components/schemas/RatingOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6676,7 +6748,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6713,7 +6786,8 @@
                   "$ref": "#/components/schemas/RatingOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6722,7 +6796,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
@@ -6759,7 +6834,8 @@
                   "$ref": "#/components/schemas/RatingOut"
                 }
               }
-            }
+            },
+            "description": ""
           },
           "422": {
             "content": {
@@ -6768,7 +6844,8 @@
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": ""
           }
         },
         "tags": [
