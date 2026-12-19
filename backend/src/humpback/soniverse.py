@@ -41,13 +41,18 @@ BROAD = {
 # How many artists each one is pulled towards, and pushed away from for each of those.
 NEAR = 15
 PUSHES = 5
-# The curve UMAP fits for a smallest distance of 0.1 between points.
-A, B = 1.577, 0.895
+# The curve UMAP fits for a smallest distance of 0.5 between points: room inside a cluster.
+A, B = 0.58, 1.34
 ROUNDS_NEW = 300
 ROUNDS_AGAIN = 80
-# How much the genre pulls, in 3D and in 2D: part of what decides who's near whom.
+# How much the genre pulls, in 3D and in 2D: part of what decides who's near whom, and how
+# many others of their genre (not Other) each artist is pulled towards a little each round,
+# so a genre stays one cloud with its styles inside.
 PULL_3D = 0.25
-PULL_2D = 0.6
+PULL_2D = 0.3
+GENRE_LINKS_3D = 1
+GENRE_LINKS_2D = 1
+GENRE_WEIGHT = 0.3
 # How far an artist reaches when counting how crowded it is around them (the map's size is 1).
 CROWD_REACH = 0.2
 AT_ONCE = 1000
@@ -163,6 +168,7 @@ def layout(
     pull: float,
     seed: int = 0,
     before: Any | None = None,
+    genre_links: int = 0,
 ) -> Any:
     """Places for the artists (`matrix`: their fingerprints, `genres` their broad genres) in
     `dims` dimensions, the middle at 0 and nearly all of them within 1 of it. With `before`
@@ -185,10 +191,19 @@ def layout(
         places = places / max(float(np.abs(places).max()), 1e-9) * 10.0
     rounds = ROUNDS_AGAIN if again else ROUNDS_NEW
     step0 = 0.3 if again else 1.0
+    named = np.array(genres)
+    groups = [np.flatnonzero(named == g) for g in GENRES if g != "other" and genres.count(g) > 1]
     for done in range(rounds):
         step = step0 * (1.0 - done / rounds)
         on = rng.random(len(weight)) < weight / weight.max()
         i, j = a[on], b[on]
+        if genre_links:  # (a few others of their genre, new ones each round)
+            ours = [np.repeat(g, genre_links) for g in groups]
+            theirs = [rng.choice(g, len(g) * genre_links) for g in groups]
+            if ours:
+                gi, gj = np.concatenate(ours), np.concatenate(theirs)
+                keep = (gi != gj) & (rng.random(len(gi)) < GENRE_WEIGHT)
+                i, j = np.concatenate([i, gi[keep]]), np.concatenate([j, gj[keep]])
         move = np.zeros_like(places)
         count = np.zeros(n)
         apart = places[i] - places[j]
@@ -266,8 +281,8 @@ def place(
         nan = (math.nan,) * 3
         was3 = np.array([(p.x, p.y, p.z) if (p := before.get(k)) else nan for k in keys])
         was2 = np.array([(p.u, p.v) if (p := before.get(k)) else nan[:2] for k in keys])
-    in3 = layout(matrix, genres, 3, PULL_3D, seed, was3)
-    in2 = layout(matrix, genres, 2, PULL_2D, seed + 1, was2)
+    in3 = layout(matrix, genres, 3, PULL_3D, seed, was3, GENRE_LINKS_3D)
+    in2 = layout(matrix, genres, 2, PULL_2D, seed + 1, was2, GENRE_LINKS_2D)
     c3, c2 = crowding(in3), crowding(in2)
     return {
         key: Point(
