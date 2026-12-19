@@ -5,7 +5,7 @@ import { openKaraoke, useKaraoke } from '../player/karaoke'
 import { usePlayMode } from '../player/mode'
 import { closeNowPlaying, openNowPlaying, useNowPlayingView } from '../player/nowPlaying'
 import { pageStep } from '../player/pageSteps'
-import { comboOf, shortcutFor, startsOne, useShortcuts, type ShortcutId } from '../player/shortcuts'
+import { comboOf, shortcutFor, SONIVERSE_KEY, startsOne, useShortcuts, type ShortcutId } from '../player/shortcuts'
 import { getPanels, infoTab, pinQueue, showInfo, showQueue } from '../player/sidePanels'
 
 /** How long a first key (G) waits for its second (H), in ms. */
@@ -90,6 +90,10 @@ export function Shortcuts() {
           return go('/play/radios')
         case 'settings':
           return go(inPlay ? '/settings/play' : '/settings')
+        case 'soniverseNames':
+        case 'soniverseTurn':
+        case 'soniverseWhole':
+          return void window.dispatchEvent(new CustomEvent(SONIVERSE_KEY, { detail: id }))
         case 'stepPrevious':
         case 'stepNext': {
           // (On an artist's or an album's page: as its arrows go.)

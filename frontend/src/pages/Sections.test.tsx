@@ -94,6 +94,7 @@ describe('Library and Gigs', () => {
       'Playlists',
       'Collections',
       'Stats',
+      'Soniverse',
       'Rate',
     ])
     expect(within(pages).getByRole('link', { name: 'Playlists' })).toHaveAttribute('aria-current', 'page')

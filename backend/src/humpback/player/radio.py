@@ -304,6 +304,10 @@ async def next_songs(
                         f"{dj_log.rank_in(pick.item_key, near_keys)} that sound like the last "
                         f"({len(near)} of them to choose from)"
                     )
+        if pick is None and spec.source.refs:  # (back to the chosen artists)
+            pool = [s for s in _seeds(spec, allowed) if fresh(s, recent)]
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            how = how or f"back to the chosen artists, {len(pool)} tracks"
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
@@ -337,10 +341,12 @@ async def next_songs(
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
-    """Where it starts: the artist's, album's or song's songs, else the whole source."""
+    """Where it starts: the artist's, album's or song's songs (or the chosen artists'), else
+    the whole source."""
     ref = spec.source.ref
     if spec.source.kind == "artist":
-        return [s for s in allowed if s.artist_key == ref] or allowed
+        chosen = {ref, *spec.source.refs}
+        return [s for s in allowed if s.artist_key in chosen] or allowed
     if spec.source.kind == "album":
         return [s for s in allowed if s.album_key == ref] or allowed
     if spec.source.kind == "song":
