@@ -90,7 +90,7 @@ it('finds music and requests it, with a note', async () => {
   renderAs({})
   expect(await screen.findByText(/an admin approves or declines it/)).toBeInTheDocument()
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search for music to request' }), { target: { value: 'ok computer' } })
-  const found = await screen.findByRole('list', { name: 'Found' }, { timeout: 2000 })
+  const found = await screen.findByRole('list', { name: 'Found' })
   expect(within(found).getByText('Radiohead · Album · 1997')).toBeInTheDocument()
   fireEvent.click(within(found).getByRole('button', { name: 'Request OK Computer' }))
   fireEvent.change(screen.getByLabelText(/A note/), { target: { value: 'For the car' } })
@@ -105,7 +105,7 @@ it('adds albums straight away for someone allowed to, saying what is left', asyn
   renderAs({ permission: 'add', limits: { albums: 5 } })
   expect(await screen.findByText(/you’ve added 1 of 5 albums this month/)).toBeInTheDocument()
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search for music to request' }), { target: { value: 'ok computer' } })
-  const found = await screen.findByRole('list', { name: 'Found' }, { timeout: 2000 })
+  const found = await screen.findByRole('list', { name: 'Found' })
   // Artists are still requests.
   expect(within(found).getByRole('button', { name: 'Request Muse' })).toBeInTheDocument()
   fireEvent.click(within(found).getByRole('button', { name: 'Add OK Computer' }))

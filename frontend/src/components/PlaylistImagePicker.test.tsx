@@ -83,7 +83,7 @@ function renderPicker(title: string) {
 it('starts on the default preset, and offers its colours and another take', async () => {
   renderPicker('Rock')
   expect(await screen.findByRole('button', { name: 'Amber night' })).toHaveAttribute('aria-pressed', 'true')
-  expect(await screen.findByText('One row, letters 200 px tall of 1000', {}, { timeout: 2000 })).toBeInTheDocument()
+  expect(await screen.findByText('One row, letters 200 px tall of 1000')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Colour 1:/ }))
   fireEvent.click(screen.getByRole('button', { name: '#000000' }))
   expect(changes.at(-1)?.colors?.[0]).toBe('#000000')
@@ -104,7 +104,7 @@ it('chooses an artist photo, or a random one', async () => {
 
 it('warns when the name is too long to read', async () => {
   renderPicker('A very long name that will never fit on one image at all')
-  expect(await screen.findByText(/too long to read on the image.*“A VERY LONG…”/, {}, { timeout: 2000 })).toBeInTheDocument()
+  expect(await screen.findByText(/too long to read on the image.*“A VERY LONG…”/)).toBeInTheDocument()
 })
 
 it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen', async () => {
@@ -138,7 +138,7 @@ it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen',
   renderPicker('Night')
   fireEvent.click(await screen.findByRole('button', { name: 'Unsplash' }))
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search Unsplash' }), { target: { value: 'night road' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'a night road' }, { timeout: 2000 }))
+  fireEvent.click(await screen.findByRole('button', { name: 'a night road' }))
   expect(changes.at(-1)).toMatchObject({ kind: 'photo', unsplash: { id: 'abc', photographer: 'A Photographer' } })
   await vi.waitFor(() => expect(calls('/api/libraries/1/playlist-art/unsplash/chosen')).toHaveLength(1))
   expect(await screen.findByText((_, el) => el?.textContent === 'Photo by A Photographer on Unsplash')).toBeInTheDocument()

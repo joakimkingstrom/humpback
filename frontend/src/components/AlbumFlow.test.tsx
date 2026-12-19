@@ -263,7 +263,7 @@ it('explains the first click: a click opens the album, a double click flips it',
   localStorage.removeItem('humpback.album-flip-hint')
   renderFlow()
   click(front())
-  const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
+  const dialog = await screen.findByRole('dialog')
   expect(dialog).toHaveTextContent(/double click/)
   expect(dialog).toHaveTextContent(
     'A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; a click, F again or Esc flips it back).',
@@ -278,7 +278,7 @@ it('opens the album on a click once that has been explained, after a moment for 
   renderFlow()
   click(front())
   expect(screen.queryByText('the album page')).toBeNull() // waiting to see if it's a double click
-  expect(await screen.findByText('the album page', {}, { timeout: 2000 })).toBeInTheDocument()
+  expect(await screen.findByText('the album page')).toBeInTheDocument()
   localStorage.clear()
 })
 
