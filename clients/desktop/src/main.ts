@@ -26,7 +26,7 @@ import {
 import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
-import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
+import { NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
@@ -398,13 +398,32 @@ ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
   updateTray()
 })
 
-/** Ask Play to do something (a shortcut, the tray, the menu). */
-function send(command: Command) {
-  if (!win || !settings.server || !onServer(win.webContents.getURL(), settings.server)) return
+/** Ask Play to do something (a shortcut, the tray, the menu). False: Play isn't there. */
+function send(command: Command): boolean {
+  if (!win || !settings.server || !onServer(win.webContents.getURL(), settings.server)) return false
   win.webContents.send(CHANNEL.command, command)
+  return true
 }
 
-async function showNotice(notice: Notice) {
+/** The shortcuts' ratings so far, each with its own number (for Undo). */
+let ratings = 0
+/** The latest rating's notification, kept so its Undo still answers. */
+let ratedNote: Notification | null = null
+
+/** A shortcut pressed: ask Play. A rating is said in a notification, with Undo, as keys pressed
+ * for another app rate the track playing too. */
+function shortcut(action: Action) {
+  const command = commandFor(action)
+  if (command.kind !== 'rate') return void send(command)
+  const id = ++ratings
+  const playing = now
+  if (!send({ ...command, id }) || !playing) return
+  const undo = handled.has('undo-rating') ? () => send({ kind: 'undo-rating', id }) : undefined
+  void showNotice(ratedNotice(playing, command.stars), undo)
+}
+
+/** Undo: a button on the notification (macOS and Windows; elsewhere, none). */
+async function showNotice(notice: Notice, undo?: () => void) {
   if (!Notification.isSupported()) return
   let icon: Electron.NativeImage | undefined
   // The cover, fetched as the window would (signed in), when it's from your server.
@@ -416,8 +435,15 @@ async function showNotice(notice: Notice) {
       // (No cover, then.)
     }
   }
-  const note = new Notification({ title: notice.title, body: notice.body, icon, silent: true })
+  const withUndo = undo && (MAC || process.platform === 'win32')
+  const actions = withUndo ? [{ type: 'button' as const, text: 'Undo' }] : undefined
+  const note = new Notification({ title: notice.title, body: notice.body, icon, silent: true, actions })
   note.on('click', show)
+  if (withUndo) note.on('action', () => undo?.())
+  if (notice.kind === 'rated') {
+    ratedNote?.close()
+    ratedNote = note
+  }
   note.show()
 }
 
@@ -431,7 +457,7 @@ function registerShortcuts() {
   for (const [key, action] of toRegister(settings.shortcuts, MAC)) {
     try {
       // (false: another app has it; the others still work.)
-      if (!globalShortcut.register(key, () => send(commandFor(action)))) failed.push(key)
+      if (!globalShortcut.register(key, () => shortcut(action))) failed.push(key)
     } catch {
       // (Not a key the system knows.)
       failed.push(key)
