@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "7"
+    "version": "8"
   },
   "components": {
     "schemas": {
@@ -1114,47 +1114,6 @@
         },
         "type": "object"
       },
-      "GuestDjIn": {
-        "properties": {
-          "after": {
-            "type": "integer"
-          },
-          "avoid": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 2000,
-            "type": "array"
-          },
-          "dj": {
-            "enum": [
-              "bridge",
-              "stretch",
-              "freeze",
-              "contempo",
-              "twofer",
-              "groupie",
-              "friends"
-            ],
-            "type": "string"
-          },
-          "next": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "dj",
-          "after"
-        ],
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1525,24 +1484,6 @@
           "artists",
           "albums",
           "songs"
-        ],
-        "type": "object"
-      },
-      "MoarIn": {
-        "properties": {
-          "exclude": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 500,
-            "type": "array"
-          },
-          "item_key": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "item_key"
         ],
         "type": "object"
       },
@@ -3109,83 +3050,6 @@
           "spec",
           "rules",
           "started_at"
-        ],
-        "type": "object"
-      },
-      "RadioNextIn": {
-        "properties": {
-          "count": {
-            "default": 5,
-            "maximum": 15.0,
-            "minimum": 1.0,
-            "type": "integer"
-          },
-          "elapsed_s": {
-            "default": 0,
-            "minimum": 0.0,
-            "type": "integer"
-          },
-          "history": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 500,
-            "type": "array"
-          },
-          "station": {
-            "$ref": "#/components/schemas/StationSpec"
-          }
-        },
-        "required": [
-          "station"
-        ],
-        "type": "object"
-      },
-      "RadioNextOut": {
-        "properties": {
-          "close": {
-            "default": false,
-            "type": "boolean"
-          },
-          "songs": {
-            "items": {
-              "$ref": "#/components/schemas/RadioSong"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "songs"
-        ],
-        "type": "object"
-      },
-      "RadioSong": {
-        "properties": {
-          "artist": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "bridge": {
-            "default": false,
-            "type": "boolean"
-          },
-          "item_key": {
-            "type": "integer"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "item_key",
-          "title",
-          "artist"
         ],
         "type": "object"
       },
@@ -5425,56 +5289,6 @@
         ]
       }
     },
-    "/api/libraries/{library_id}/player/moar": {
-      "post": {
-        "operationId": "moar_pick_api_libraries__library_id__player_moar_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "library_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoarIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoarOut"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "tags": [
-          "player"
-        ]
-      }
-    },
     "/api/libraries/{library_id}/player/queues": {
       "post": {
         "operationId": "create_queue_api_libraries__library_id__player_queues_post",
@@ -6506,106 +6320,6 @@
         ]
       }
     },
-    "/api/libraries/{library_id}/radio/dj": {
-      "post": {
-        "operationId": "dj_songs_api_libraries__library_id__radio_dj_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "library_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GuestDjIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadioNextOut"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "tags": [
-          "radio"
-        ]
-      }
-    },
-    "/api/libraries/{library_id}/radio/next": {
-      "post": {
-        "operationId": "next_songs_api_libraries__library_id__radio_next_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "library_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RadioNextIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadioNextOut"
-                }
-              }
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "tags": [
-          "radio"
-        ]
-      }
-    },
     "/api/libraries/{library_id}/radio/stations": {
       "get": {
         "operationId": "list_stations_api_libraries__library_id__radio_stations_get",
@@ -6854,6 +6568,6 @@
       }
     }
   },
-  "x-humpback-api-level": 7,
-  "x-humpback-api-oldest": 1
+  "x-humpback-api-level": 8,
+  "x-humpback-api-oldest": 8
 }

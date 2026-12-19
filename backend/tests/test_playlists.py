@@ -28,6 +28,7 @@ from humpback.db.models import (
 from humpback.playlists.service import build
 from humpback.tags.read import LYRICS_READER
 from humpback.worker import schedule_due_playlists
+from tests import pickers
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, kept_playlists, owner_with_own_library, signed_in
 
@@ -265,10 +266,8 @@ async def test_leaving_out_a_music_folder(app: FastAPI, plex: FakePlex) -> None:
 
     async def heard(left_out: list[dict[str, Any]]) -> set[int]:
         # (Fifteen: more than the library has, so it plays everything it may.)
-        body = {"station": {**station, "left_out": left_out}, "count": 15}
-        got = await owner.post(f"/api/libraries/{sid}/radio/next", json=body, headers=CSRF)
-        assert got.status_code == 200, got.text
-        return {s["item_key"] for s in got.json()["songs"]}
+        songs = await pickers.station(owner, sid, {**station, "left_out": left_out}, count=15)
+        return {s["item_key"] for s in songs}
 
     assert {300, 303} <= await heard([])
     played = await heard(station["left_out"])

@@ -7,9 +7,11 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from pydantic import ValidationError
 
-from humpback.api.schemas import StationSpec
+from humpback.api.schemas import GuestDj, QueueDjIn, StationSpec
 from humpback.db import get_sessionmaker
+from tests import pickers
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
 
@@ -31,16 +33,13 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    url = f"/api/libraries/{sid}/radio/dj"
     close: list[bool] = []
 
-    async def dj(name: str, after: int, **more: Any) -> list[int]:
-        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
-        assert got.status_code == 200, got.text
-        songs = got.json()["songs"]
-        assert all(s["bridge"] for s in songs)  # (all put in by the DJ)
-        close.append(got.json()["close"])
-        return [s["item_key"] for s in songs]
+    async def dj(name: GuestDj, after: int, **more: Any) -> list[int]:
+        got = await pickers.dj(owner, sid, name, after, **more)
+        assert all(s.bridge for s in got.songs)  # (all put in by the DJ)
+        close.append(got.close)
+        return [s.item_key for s in got.songs]
 
     # The bridge: only when the next is far.
     assert await dj("bridge", 300, next=301) == []  # (Karma Police sounds like it)
@@ -62,8 +61,8 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     # Not the energy arc (it needs a station), nor one of the DJs there were, nor a track
     # that isn't there.
     for gone in ("arc", "gemini"):
-        bad = await owner.post(url, json={"dj": gone, "after": 300}, headers=CSRF)
-        assert bad.status_code == 422
+        with pytest.raises(ValidationError):
+            QueueDjIn.model_validate({"dj": gone})
     assert await dj("bridge", 999, next=300) == []
 
 
@@ -93,13 +92,11 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
     results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    url = f"/api/libraries/{sid}/radio/dj"
 
-    async def dj(name: str, after: int, **more: Any) -> list[int]:
-        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
-        assert got.status_code == 200, got.text
-        assert got.json()["close"] is False
-        return [s["item_key"] for s in got.json()["songs"]]
+    async def dj(name: GuestDj, after: int, **more: Any) -> list[int]:
+        got = await pickers.dj(owner, sid, name, after, **more)
+        assert got.close is False
+        return [s.item_key for s in got.songs]
 
     # The Stagehand: one from the middle of the way (Glory Box, as the bridge has it).
     assert await dj("stretch", 300, next=303) == [304]
@@ -177,11 +174,9 @@ async def test_in_dev_mode_the_djs_say_why(
     results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
     async with get_sessionmaker()() as db:
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
-    url = f"/api/libraries/{sid}/radio/dj"
 
-    async def dj(name: str, after: int, **more: Any) -> None:
-        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
-        assert got.status_code == 200, got.text
+    async def dj(name: GuestDj, after: int, **more: Any) -> None:
+        await pickers.dj(owner, sid, name, after, **more)
 
     # Outside dev mode: nothing noted, and nothing to ask.
     await dj("bridge", 300, next=303)
