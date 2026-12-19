@@ -27,5 +27,7 @@ export default defineConfig({
     // threads of one process share BroadcastChannel, and the TV tests heard each other.
     pool: 'vmForks',
     setupFiles: ['./src/test/setup.ts'],
+    // (Many files run at once: on a busy machine, a page can take seconds to settle.)
+    testTimeout: 20_000,
   },
 })

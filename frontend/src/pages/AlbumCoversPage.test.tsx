@@ -217,7 +217,7 @@ describe('Album covers', () => {
     // Fine covers: an upgrade, where a bigger one is found.
     jobs = []
     fireEvent.click(screen.getByRole('button', { name: /^Fine/ }))
-    expect(await screen.findByRole('button', { name: 'Upgrade to the biggest found' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Upgrade to the biggest found' })).toBeInTheDocument()
   })
 
   it('opens albums on the source chosen, and remembers the sources for best matches', async () => {

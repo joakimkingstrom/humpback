@@ -97,8 +97,8 @@ it('lists the presets, previews one, and says when a name is too long to read', 
   renderPage()
   expect(await screen.findByRole('button', { name: /Amber night.*Default/ })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: /Artist photo.*Gigs/ })).toBeInTheDocument()
-  expect(await screen.findByText('2 rows, letters 132 px tall of 1000', {}, { timeout: 2000 })).toBeInTheDocument()
-  expect(await screen.findByText(/Too long to fit: the image would show “SONGS ABOUT THE SEA…”/, {}, { timeout: 2000 })).toBeInTheDocument()
+  expect(await screen.findByText('2 rows, letters 132 px tall of 1000')).toBeInTheDocument()
+  expect(await screen.findByText(/Too long to fit: the image would show “SONGS ABOUT THE SEA…”/)).toBeInTheDocument()
 })
 
 it('edits a preset (text size, font) and saves it', async () => {

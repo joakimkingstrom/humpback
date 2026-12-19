@@ -214,6 +214,17 @@ it('filters, searches, and plays from a track', async () => {
   await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', item_keys: [300, 301, 302], start_item_key: 301 }))
 })
 
+it('keeps a filter chosen while the search is still waiting to apply', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  // (The search waits a moment after typing; a filter chosen meanwhile stays.)
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Synced lyrics' }))
+  await waitFor(() => expect(last().get('q')).toBe('tear'))
+  expect(last().get('lyrics')).toBe('synced')
+})
+
 it('lists each song once, and opens one to show its versions under it', async () => {
   const table = await show()
   await within(table).findByText('Angel')

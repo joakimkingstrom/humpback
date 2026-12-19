@@ -47,7 +47,7 @@ it('shows the steps whose things are on screen, back and forth, and ends with Es
   )
   act(() => startTour('play'))
   // Of Play's steps, three have their things here: the widget, a tile in it, the sidebar.
-  const first = await screen.findByRole('dialog', { name: 'Your home' }, { timeout: 3000 })
+  const first = await screen.findByRole('dialog', { name: 'Your home' })
   expect(first.textContent).toContain('1 of 3')
   await waitFor(() => expect(document.activeElement).toBe(first))
   fireEvent.keyDown(document, { key: 'ArrowRight' })
