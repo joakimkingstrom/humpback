@@ -1715,6 +1715,12 @@ export function showNote(text: string, action: { label: string; run: () => void 
   noteTimer = setTimeout(() => set({ note: null, noteAction: null }), action ? 8000 : 4500)
 }
 
+/** The note gone (its action done, say). */
+export function hideNote() {
+  clearTimeout(noteTimer)
+  set({ note: null, noteAction: null })
+}
+
 export function pause() {
   log('Paused')
   if (remote) return remote.pause()
