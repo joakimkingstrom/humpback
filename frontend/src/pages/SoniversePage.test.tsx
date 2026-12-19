@@ -192,7 +192,11 @@ describe('Library → Soniverse', () => {
       media: query,
     })) as typeof window.matchMedia
     try {
-      map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock')], missing: 0 }
+      map = {
+        state: 'ready',
+        artists: [{ ...artist(1, 'Radiohead', 'rock'), near: [2] }, artist(2, 'Portishead', 'electronic')],
+        missing: 0,
+      }
       show()
       const button = await screen.findByRole('button', { name: 'Show the genres' })
       // (Told how to use it with fingers.)
@@ -202,6 +206,13 @@ describe('Library → Soniverse', () => {
       expect(screen.getByRole('button', { name: /Rock/ })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Hide the genres' }))
       expect(screen.queryByRole('button', { name: /Rock/ })).toBeNull()
+      // An artist's card: who they sound like folded away, to open.
+      fireEvent.change(screen.getByRole('combobox', { name: 'Find an artist on the map' }), { target: { value: 'radio' } })
+      fireEvent.click(screen.getByRole('option', { name: /Radiohead/ }).querySelector('button')!)
+      const alike = await screen.findByRole('button', { name: 'Sounds most like' })
+      expect(alike).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(alike)
+      expect(alike).toHaveAttribute('aria-expanded', 'true')
     } finally {
       window.matchMedia = wide
     }

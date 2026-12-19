@@ -707,6 +707,8 @@ function ArtistCard({
 }) {
   const navigate = useNavigate()
   const A = map.artists
+  // Who they sound most like: folded away at first on a phone, where the card has little room.
+  const [alike, setAlike] = useStoredChoice('soniverse:alike', ['open', 'shut'], PHONE() ? 'shut' : 'open')
   const close = (
     <button
       type="button"
@@ -730,8 +732,20 @@ function ArtistCard({
       <p className="mt-0.5 text-sm text-[var(--o-muted)]">{about(g, a, visit)}</p>
       {a.near.length > 0 && visit?.names !== false && (
         <>
-          <h4 className="mb-1 mt-3 text-xs font-semibold text-[var(--o-muted)]">Sounds most like</h4>
-          <ol>
+          <h4 className="mb-1 mt-3 text-xs font-semibold text-[var(--o-muted)]">
+            <button
+              type="button"
+              aria-expanded={alike === 'open'}
+              onClick={() => setAlike(alike === 'open' ? 'shut' : 'open')}
+              className="-mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-[var(--o-hover)]"
+            >
+              Sounds most like
+              <svg className={`size-3 transition-transform ${alike === 'open' ? 'rotate-180' : ''}`} {...iconProps} strokeWidth={2.4}>
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          </h4>
+          <ol hidden={alike !== 'open'}>
             {a.near.slice(0, 5).map((j) => (
               <li key={j}>
                 <button
