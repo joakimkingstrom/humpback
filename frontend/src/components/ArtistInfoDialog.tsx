@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
 import { imageUrl, useActiveLibrary, useArtist } from '../api/library'
-import { formatCount, formatCountInText, formatDate } from '../format'
+import { formatCount, formatCountInText, formatDate, formatYearsActive } from '../format'
 import { INFO_ICON } from '../player/quickMenu'
 import { countryName } from '../places'
 import { ArtistTags } from './ArtistTags'
@@ -17,7 +17,7 @@ import { Notice, Spinner } from './ui'
 type Artist = Schemas['ArtistDetail']
 
 /**
- * Info… in an artist's menu, like an album's: about them and their albums (Info), and the tags about them in their files to edit (Tags: the server's owner).
+ * Info… in an artist's menu, like an album's: the details and their albums (Info), and the tags about them in their files to edit (Tags: the server's owner).
  * Wide, their picture is beside it. Tags not saved yet are asked about before they'd be lost;
  * Save closes it.
  */
@@ -230,47 +230,26 @@ function Facts({ artist }: { artist: Artist }) {
   )
 }
 
-/** The Info tab: about them, where they're from, and their albums. */
+/** The Info tab: where they're from, the years they've been active, and their albums. (What's written about them is on their page.) */
 function About({ artist, open }: { artist: Artist; open: (to: string) => void }) {
-  const about = artist.about
   const albums = [...artist.albums].sort((x, y) => (x.year ?? 9999) - (y.year ?? 9999) || x.title.localeCompare(y.title))
   const styles = artist.tags.filter((t) => t.kind === 'genre' || t.kind === 'style').map((t) => t.name)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-5 text-sm">
       <div className="grid gap-x-7 md:grid-cols-[1.35fr_1fr]">
         <div>
-          <Section title="About">
-            {about ? (
-              <>
-                <div className="space-y-2 leading-relaxed">
-                  {about.text.split(/\n{2,}/).map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs text-muted">
-                  From{' '}
-                  {about.url ? (
-                    <a href={about.url} target="_blank" rel="noreferrer" className={infoLink}>
-                      {about.source}
-                    </a>
-                  ) : (
-                    about.source
-                  )}
-                  {about.licence ? ` · ${about.licence}` : ''}
-                </p>
-              </>
-            ) : artist.about_looking ? (
-              <p className="flex items-center gap-2 text-muted" role="status">
-                <Spinner small /> Looking for a text about them…
-              </p>
-            ) : (
-              <p className="text-muted">{artist.summary || 'Nothing written about them yet.'}</p>
-            )}
-          </Section>
           <Section title="Details">
             <Rows
               rows={[
                 ['From', artist.country ? countryName(artist.country) : null],
+                [
+                  'Active',
+                  artist.years_active?.periods.length ? (
+                    <Tooltip content={`From ${artist.years_active.source}`}>
+                      <span className="tabular-nums">{formatYearsActive(artist.years_active.periods)}</span>
+                    </Tooltip>
+                  ) : null,
+                ],
                 ['Genres', styles.join(', ')],
               ]}
             />

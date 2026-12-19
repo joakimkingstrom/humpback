@@ -11066,6 +11066,16 @@ export interface components {
             /** Source */
             source: ("settings" | "environment") | null;
         };
+        /**
+         * ActivePeriodOut
+         * @description Some years an artist was active: `end` none while they still are.
+         */
+        ActivePeriodOut: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number | null;
+        };
         /** ActivityPoint */
         ActivityPoint: {
             /**
@@ -12160,6 +12170,14 @@ export interface components {
              * @description Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).
              */
             country?: string | null;
+            /** @description The years they've been active, where a source says. */
+            years_active?: components["schemas"]["YearsActiveOut"] | null;
+            /**
+             * Years Looking
+             * @description Their years are being looked up now: ask again in a moment.
+             * @default false
+             */
+            years_looking: boolean;
             /** Tags */
             tags: components["schemas"]["TagOut"][];
             /** @description What fanart.tv has for it (Play's header), as far as is known already (None: not asked yet; nothing at all without a fanart.tv key). */
@@ -25819,6 +25837,24 @@ export interface components {
             year: number;
             /** Listens */
             listens: number;
+        };
+        /**
+         * YearsActiveOut
+         * @description The years an artist has been active, and where that's from.
+         */
+        YearsActiveOut: {
+            /**
+             * Periods
+             * @description In order, with any breaks between.
+             */
+            periods: components["schemas"]["ActivePeriodOut"][];
+            /**
+             * Source
+             * @description The source's name, as shown: "Wikipedia".
+             */
+            source: string;
+            /** Url */
+            url: string | null;
         };
     };
     responses: never;

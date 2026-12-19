@@ -63,7 +63,16 @@ import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Chip, Notice, Spinner } from '../components/ui'
 import { fieldClass, pillClass } from '../components/looks'
-import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative, isVariousArtists } from '../format'
+import {
+  formatCompact,
+  formatCount,
+  formatDate,
+  formatDuration,
+  formatList,
+  formatRelative,
+  formatYearsActive,
+  isVariousArtists,
+} from '../format'
 import { countryFlag, countryName } from '../places'
 import { InfoNote } from '../components/InfoNote'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
@@ -1629,6 +1638,18 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
       </span>
     </Tooltip>
   )
+  // The years they've been active ("1968–75, 1981–"), beside the flag.
+  const years = a.years_active && a.years_active.periods.length > 0 && (
+    <Tooltip content={`Years active, from ${a.years_active.source}`}>
+      <span className={`shrink-0 tabular-nums text-muted ${play ? '' : 'text-base'}`}>{formatYearsActive(a.years_active.periods)}</span>
+    </Tooltip>
+  )
+  const place = (flag || years) && (
+    <span className="flex shrink-0 items-center gap-2">
+      {years}
+      {flag}
+    </span>
+  )
   const releases = (
     <Releases
       libraryId={libraryId}
@@ -1688,10 +1709,10 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
               />
             )}
           </div>
-          {!play && flag}
+          {!play && place}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-          {play && flag}
+          {play && place}
           <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
           <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
             <span>{formatCount(a.plays)} scrobbles</span>

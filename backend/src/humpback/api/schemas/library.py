@@ -1207,6 +1207,21 @@ class AboutTextOut(BaseModel):
     licence: str | None
 
 
+class ActivePeriodOut(BaseModel):
+    """Some years an artist was active: `end` none while they still are."""
+
+    start: int
+    end: int | None
+
+
+class YearsActiveOut(BaseModel):
+    """The years an artist has been active, and where that's from."""
+
+    periods: list[ActivePeriodOut] = Field(description="In order, with any breaks between.")
+    source: str = Field(description='The source\'s name, as shown: "Wikipedia".')
+    url: str | None
+
+
 class AlbumRatingOut(BaseModel):
     """How a source's listeners and reviewers rate an album."""
 
@@ -1236,6 +1251,12 @@ class ArtistDetail(ArtistSummary):
     country: str | None = Field(
         default=None,
         description="Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).",
+    )
+    years_active: YearsActiveOut | None = Field(
+        default=None, description="The years they've been active, where a source says."
+    )
+    years_looking: bool = Field(
+        default=False, description="Their years are being looked up now: ask again in a moment."
     )
     tags: list[TagOut]
     fanart: ArtistFanartOut | None = Field(

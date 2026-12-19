@@ -170,3 +170,19 @@ export function TitleTips() {
       )
     : null
 }
+
+/** Text cut off with "…" when there's no room: then the whole of it in a tooltip. */
+export function CutText({ text, className = '' }: { text: string; className?: string }) {
+  const [cut, setCut] = useState(false)
+  return (
+    <Tooltip content={cut ? text : null} className={`min-w-0 ${className}`}>
+      <span
+        className="min-w-0 truncate"
+        onMouseEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}
+        onFocus={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}
+      >
+        {text}
+      </span>
+    </Tooltip>
+  )
+}

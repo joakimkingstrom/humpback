@@ -279,9 +279,12 @@ export function useArtistNeighbours(libraryId: number, key: number) {
   })
 }
 
-/** Ask again every few seconds while what's written about it is being looked up (ten times at most). */
-function whileLooking(query: { state: { data?: { about_looking?: boolean }; dataUpdateCount: number } }): number | false {
-  return query.state.data?.about_looking && query.state.dataUpdateCount < 10 ? 3000 : false
+/** Ask again every few seconds while what's written about it (or an artist's years) is being looked up (ten times at most). */
+function whileLooking(query: {
+  state: { data?: { about_looking?: boolean; years_looking?: boolean }; dataUpdateCount: number }
+}): number | false {
+  const data = query.state.data
+  return (data?.about_looking || data?.years_looking) && query.state.dataUpdateCount < 10 ? 3000 : false
 }
 
 /** (A key of 0 asks for nothing: for when there's none.) */

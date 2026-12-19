@@ -25,6 +25,21 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+/**
+ * The years an artist has been active, short: "1968–75", "1981–" (still active), "1970–80, 1990–".
+ * The end's century is left out when it's the start's; a single year is just that year.
+ */
+export function formatYearsActive(periods: { start: number; end: number | null }[]): string {
+  return periods
+    .map(({ start, end }) => {
+      if (end === null) return `${start}–`
+      if (end === start) return String(start)
+      const short = Math.floor(end / 100) === Math.floor(start / 100)
+      return `${start}–${short ? String(end % 100).padStart(2, '0') : end}`
+    })
+    .join(', ')
+}
+
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],

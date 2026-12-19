@@ -18,6 +18,15 @@ const artist = {
   about: { text: 'Saxon are an English heavy metal band.', source: 'Wikipedia', url: 'https://example.com', licence: null },
   about_looking: false,
   country: 'GB',
+  years_active: {
+    periods: [
+      { start: 1975, end: 1995 },
+      { start: 2001, end: null },
+    ],
+    source: 'Wikipedia',
+    url: null,
+  },
+  years_looking: false,
   tags: [{ id: 1, kind: 'genre', name: 'Heavy Metal' }],
   fanart: null,
   similar: [
@@ -94,7 +103,11 @@ describe('An artist’s info panel', () => {
   it('says who they are and their albums', async () => {
     open()
     const dialog = await screen.findByRole('dialog', { name: 'Artist info: Saxon' })
-    expect(within(dialog).getByText('Saxon are an English heavy metal band.')).toBeInTheDocument()
+    // (What's written about them is on their page, not here.)
+    expect(within(dialog).queryByText('Saxon are an English heavy metal band.')).not.toBeInTheDocument()
+    const details = within(dialog).getByRole('region', { name: 'Details' })
+    expect(details).toHaveTextContent('United Kingdom')
+    expect(details).toHaveTextContent('Active1975–95, 2001–')
     const albums = within(dialog).getByRole('region', { name: 'Albums' })
     expect(
       within(albums)

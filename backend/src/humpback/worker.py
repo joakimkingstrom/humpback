@@ -1735,6 +1735,26 @@ async def enqueue_about(kind: str, mbid: str) -> None:
         pass
 
 
+@app.task(queue="maintenance")
+async def look_up_active_years(mbid: str) -> None:
+    """When an artist page asks: the years they've been active (see humpback.active_years)."""
+    from humpback import active_years
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        row = await active_years.look_up(db, http, mbid)
+    log.info("Looked up the active years of %s: %s", mbid, row.periods or "none")
+
+
+async def enqueue_active_years(mbid: str) -> None:
+    """Look an artist's active years up, once at a time per artist."""
+    try:
+        await look_up_active_years.configure(queueing_lock=f"active-years:{mbid}").defer_async(
+            mbid=mbid
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 async def enqueue_band_members(mbid: str) -> None:
     """Look a band's members up, once at a time per band."""
     try:

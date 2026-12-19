@@ -126,6 +126,18 @@ const artist = (key: number, title: string) => ({
   summary: null,
   art: null,
   country: { 99: 'GB', 101: 'IS' }[key] ?? null,
+  years_active:
+    key === 99
+      ? {
+          periods: [
+            { start: 1991, end: 1999 },
+            { start: 2005, end: null },
+          ],
+          source: 'Wikipedia',
+          url: null,
+        }
+      : null,
+  years_looking: false,
   tags: [],
   similar: key === 99 || key === 101 ? [{ name: 'Massive Attack', item_key: null }] : [],
   albums: [album(200, 'OK Computer'), album(201, 'Kid A')],
@@ -388,6 +400,12 @@ describe('Artist page', () => {
     expect(screen.getByRole('note')).toHaveTextContent(/less reliable for lesser-known artists.*rather than what they sound like/)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('shows the years they’ve been active beside the flag', async () => {
+    renderArtist(99) // Portishead: 1991–99, and again from 2005
+    const flag = await screen.findByRole('img', { name: 'From United Kingdom' })
+    expect(flag.closest('span.flex')).toHaveTextContent('1991–99, 2005–')
   })
 
   it('steps to the previous and next artist by name', async () => {

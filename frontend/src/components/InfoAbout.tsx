@@ -3,6 +3,7 @@ import type { Schemas } from '../api/client'
 import { useLinerNotes, useMbCredits, type Credit, type LinerFile, type LinerNotes, type MbCredits } from '../api/info'
 import { formatBytes, formatCount, formatCountInText, formatDate, formatDuration } from '../format'
 import { infoLink as link } from './looks'
+import { CutText } from './Tooltip'
 import { TrackSound } from './TrackSound'
 import { Spinner } from './ui'
 
@@ -308,7 +309,7 @@ function AlbumAbout({
           </Section>
         )}
       </div>
-      <Section title="Tracks and who wrote them">
+      <Section title="Track list">
         <ol className="grid">
           {album.tracks.map((t) => {
             const who = writers(t.item_key)
@@ -317,12 +318,15 @@ function AlbumAbout({
                 <button
                   type="button"
                   onClick={() => onTrack(t.item_key)}
-                  className="grid w-full grid-cols-[1.75rem_1fr_auto] items-baseline gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2"
+                  className="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2"
                 >
-                  <span className="text-right tabular-nums text-muted">{t.number ?? ''}</span>
-                  <span className="min-w-0 truncate">{t.title}</span>
-                  <span className="max-w-[16rem] truncate tabular-nums text-muted">
-                    {[who.join(', '), formatDuration(t.duration_ms)].filter(Boolean).join(' · ')}
+                  <span className="w-7 shrink-0 text-right tabular-nums text-muted">{t.number ?? ''}</span>
+                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                  {who.length > 0 && <CutText text={who.join(', ')} className="max-w-[16rem] text-muted" />}
+                  {/* (Always shown: what's cut is the writers.) */}
+                  <span className="shrink-0 tabular-nums text-muted">
+                    {who.length > 0 && t.duration_ms ? '· ' : ''}
+                    {formatDuration(t.duration_ms)}
                   </span>
                 </button>
               </li>

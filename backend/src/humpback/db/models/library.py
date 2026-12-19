@@ -319,6 +319,23 @@ class BandMembers(Base):
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
 
 
+class ArtistYears(Base):
+    """The years an artist has been active (artist pages), by their MusicBrainz ID, for every
+    server: from the "years active" in their English Wikipedia infobox, else Wikidata's work
+    period, else a band's MusicBrainz life span. No periods: none found (kept so it isn't asked
+    again soon). See humpback.active_years."""
+
+    __tablename__ = "artist_years"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # [[start, end], ...] in order; end None: still active.
+    periods: Mapped[list[list[int | None]]] = mapped_column(JSONB, default=list)
+    source: Mapped[str | None] = mapped_column(String(24))  # "wikipedia", "wikidata", ...
+    url: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AlbumRating(Base):
     """How a source's listeners and reviewers rate an album (`mbid`: the album's MusicBrainz
     ID as the library has it; `source`: "critiquebrainz", "discogs"): 0 to 10, with how
