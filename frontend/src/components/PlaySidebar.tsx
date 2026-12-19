@@ -1,13 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveLibrary } from '../api/library'
 import { usePlaylists, useOtherPlaylists, type Playlist } from '../api/playlists'
@@ -23,7 +15,7 @@ import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
 import { MoreButton } from './QuickMenu'
-import { onTouchSwipe, TOUCH_EVENTS } from './swipeAway'
+import { useSwipeAway } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 
@@ -494,8 +486,11 @@ function playlistPicture(libraryId: number, p: Playlist): string | null {
   return covers[0] ?? null
 }
 
-/** How far a swipe goes before it counts (px). */
-const SWIPE = 64
+/** Behind a row swiped: taking it off, unpinning it, pinning it. */
+const TAKE_OFF = 'M6 6l12 12M18 6 6 18'
+// (The pin as the queue's and Info's have it, PinIcon.)
+const UNPIN = 'M12 16v6M8 3h8l-1 6 3 4H6l3-4zM3 3l18 18'
+const PIN = 'M12 16v6M8 3h8l-1 6 3 4H6l3-4z'
 
 function Item({
   entry: e,
@@ -512,106 +507,16 @@ function Item({
 }) {
   const menu = useMenuOpeners(e.menu)
   const player = usePlayer()
-  // A swipe (a finger, or the mouse held down and dragged): right takes it off, left pins it.
-  const [dx, setDx] = useState(0)
-  const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
-  const dragged = useRef(false)
-  const swipes = Boolean(onRemove || onPin)
-  // A trackpad's sideways swipe too: wheel events (not passive, so the browser's back gesture
-  // doesn't take it), let go once they stop.
-  const rowEl = useRef<HTMLDivElement>(null)
-  const ends = useRef({ onRemove, onPin })
-  useEffect(() => {
-    ends.current = { onRemove, onPin }
-  })
-  useEffect(() => {
-    const el = rowEl.current
-    if (!el || !swipes || rail) return
-    let x = 0
-    let timer = 0
-    const wheel = (ev: WheelEvent) => {
-      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY)) return
-      ev.preventDefault()
-      const { onRemove: right, onPin: left } = ends.current
-      x = Math.max(left ? -120 : 0, Math.min(right ? 120 : 0, x - ev.deltaX))
-      setDx(x)
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        if (x > SWIPE) ends.current.onRemove?.()
-        else if (x < -SWIPE) ends.current.onPin?.()
-        x = 0
-        setDx(0)
-      }, 160)
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', wheel)
-      window.clearTimeout(timer)
-    }
-  }, [swipes, rail])
-  // A finger's swipe, by touch events (see `onTouchSwipe`): the mouse's is below.
-  useEffect(() => {
-    const el = rowEl.current
-    if (!el || !swipes || rail || !TOUCH_EVENTS) return
-    return onTouchSwipe(el, {
-      move: (x) => {
-        dragged.current = true
-        setDx(Math.max(ends.current.onPin ? -120 : 0, Math.min(ends.current.onRemove ? 120 : 0, x)))
-      },
-      end: (x) => {
-        if (x > SWIPE) ends.current.onRemove?.()
-        else if (x < -SWIPE) ends.current.onPin?.()
-        setDx(0)
-        // (Not a tap, should one follow at once; often none does after a finger's swipe.)
-        window.setTimeout(() => (dragged.current = false), 400)
-      },
-      cancel: () => {
-        setDx(0)
-        dragged.current = false
-      },
-    })
-  }, [swipes, rail])
-  const down = (ev: ReactPointerEvent) => {
-    if (ev.button !== 0 || (TOUCH_EVENTS && ev.pointerType === 'touch')) return
-    drag.current = { x: ev.clientX, y: ev.clientY, on: false, id: ev.pointerId }
-    dragged.current = false
-  }
-  const move = (ev: ReactPointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    const x = ev.clientX - d.x
-    if (!d.on) {
-      if (Math.abs(ev.clientY - d.y) > 10) return void (drag.current = null) // (scrolling)
-      if (Math.abs(x) < 8) return
-      d.on = true
-      try {
-        ;(ev.currentTarget as HTMLElement).setPointerCapture?.(d.id)
-      } catch {
-        // (a pointer that's gone already: the swipe follows it anyway, while it's on the row)
-      }
-    }
-    dragged.current = true
-    setDx(Math.max(onPin ? -120 : 0, Math.min(onRemove ? 120 : 0, x)))
-  }
-  const up = (ev: ReactPointerEvent) => {
-    if (TOUCH_EVENTS && ev.pointerType === 'touch') return // (its swipe goes by touch events)
-    const d = drag.current
-    drag.current = null
-    if (d?.on) {
-      if (dx > SWIPE) onRemove?.()
-      else if (dx < -SWIPE) onPin?.()
-    }
-    setDx(0)
-  }
+  // A swipe (a finger, the mouse held down and dragged, a trackpad): right takes it off, left
+  // pins it (swipeAway).
+  const swipes = Boolean(onRemove || onPin) && !rail
+  const swipe = useSwipeAway<HTMLDivElement, HTMLDivElement>({ right: onRemove, left: onPin }, { enabled: swipes, list: 'sidebar' })
   // (The click that ends a swipe isn't one.)
   // What a click on it does, for the pointer: a playlist or a radio plays (it has no
   // page of its own here); an album, an artist or your station opens its page.
   const clicks = e.open === e.play ? 'play' : 'open'
   const click = (ev: ReactMouseEvent, then: () => void) => {
-    if (dragged.current) {
-      dragged.current = false
-      return
-    }
+    if (swipe.swiped()) return
     if (!menu.tapped(ev)) then()
   }
   const playing = player.status !== 'idle' && player.label === e.title
@@ -643,35 +548,33 @@ function Item({
   // click away in its menu), and an album or an artist opens. (The same row, wide or narrow, so
   // its picture isn't drawn again as the sidebar settles.)
   const railPlays = e.menu.kind === 'radio' || e.menu.kind === 'playlist'
-  const swiping = swipes && !rail
+  const dx = swipe.offset
   return (
-    <div className={`relative overflow-hidden ${rail ? '' : 'pop-swipe rounded-lg'}`}>
+    <div ref={swipe.slot} style={swipe.slotStyle} className={`relative overflow-hidden ${rail ? '' : 'pop-swipe rounded-lg'}`}>
+      {/* (Behind it as it's swiped: one colour each way, and its icon.) */}
       {dx !== 0 && (
         <span
           aria-hidden
-          className={`absolute inset-0 flex items-center px-3 text-[11px] font-semibold uppercase tracking-wider ${dx > 0 ? 'justify-start bg-surface-2 text-muted' : 'justify-end bg-accent/20 text-accent'} ${Math.abs(dx) > SWIPE ? 'opacity-100' : 'opacity-60'}`}
+          className={`absolute inset-0 flex items-center rounded-lg px-3 ${dx > 0 ? 'justify-start bg-danger/90 text-white' : 'justify-end bg-accent/85 text-bg'}`}
         >
-          {dx > 0 ? removes : 'Pin it'}
+          <Icon d={dx > 0 ? (removes === 'Unpin' ? UNPIN : TAKE_OFF) : PIN} className="size-[18px]" />
         </span>
       )}
       <div
-        ref={rowEl}
-        data-testid={swiping ? 'swipe-row' : undefined}
+        ref={swipe.ref}
+        {...swipe.handlers}
+        data-testid={swipes ? 'swipe-row' : undefined}
         // (Not the browser's own drag of its picture.)
         onDragStart={(ev) => ev.preventDefault()}
         data-playing={playing || undefined}
         className={
           rail
             ? 'flex h-[var(--sb-row,56px)] items-center justify-center'
-            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`
+            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? '' : 'bg-bg'}`
         }
-        style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        style={swipe.rowStyle}
         // (Its own pointer handlers swipe it: only the right click here.)
         onContextMenu={rail ? undefined : menu.props.onContextMenu}
-        onPointerDown={swiping ? down : undefined}
-        onPointerMove={swiping ? move : undefined}
-        onPointerUp={rail ? undefined : up}
-        onPointerCancel={rail ? undefined : up}
       >
         <Tooltip content={rail ? e.title : null} className="shrink-0">
           <span className="relative">

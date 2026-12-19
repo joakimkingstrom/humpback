@@ -252,10 +252,13 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.touchMove(album, finger(60, 13))
   fireEvent.touchEnd(album, { touches: [], changedTouches: [{ identifier: 4, clientX: 60, clientY: 13 }] })
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Mezzanine')).toBeTruthy())
-  // A trackpad’s sideways swipe right unpins Road trip.
+  // A trackpad’s sideways swipe right unpins Road trip: it waits for your next move (no glide
+  // here, and none seen yet, so past its line it goes).
   const pinned = screen.getByRole('region', { name: 'Pinned' })
   const pinnedRow = within(pinned).getByText('Road trip').closest('[data-testid=swipe-row]')!
   for (let i = 0; i < 4; i++) fireEvent.wheel(pinnedRow, { deltaX: -25, deltaY: 0 })
+  expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
+  fireEvent.pointerMove(document, { clientX: 30, clientY: 0 })
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).queryByText('Road trip')).toBeNull())
   // The plus buttons, and the sidebar’s own editor.
   expect(screen.getByRole('button', { name: 'A new station' })).toBeTruthy()
