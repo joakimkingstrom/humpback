@@ -94,7 +94,9 @@ describe('An artist’s info panel', () => {
   it('says who they are and their albums', async () => {
     open()
     const dialog = await screen.findByRole('dialog', { name: 'Artist info: Saxon' })
-    expect(within(dialog).getByText('Saxon are an English heavy metal band.')).toBeInTheDocument()
+    // (What's written about them is on their page, not here.)
+    expect(within(dialog).queryByText('Saxon are an English heavy metal band.')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('region', { name: 'Details' })).toHaveTextContent('United Kingdom')
     const albums = within(dialog).getByRole('region', { name: 'Albums' })
     expect(
       within(albums)
