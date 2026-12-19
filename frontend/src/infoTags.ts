@@ -144,3 +144,17 @@ export function cancelAll(files: EditorFile[], compare: MbCompare | undefined, c
   for (const field of TAG_FIELDS) if (tagCell(field, files, compare, choices).taking) refused.add(field)
   return { typed: new Map(), taken: new Set(), refused }
 }
+
+type Numbered = { disc: number | null; number: number | null }
+
+/** A track's "of how many", from its album as the library has it: the tracks on its disc,
+ * and the discs. (None for an album's tags all at once.) */
+export function totals(tracks: Numbered[], track: Numbered | null): Record<string, number> {
+  if (!track) return {}
+  const disc = (t: Numbered) => t.disc ?? 1
+  const mine = tracks.filter((t) => disc(t) === disc(track))
+  return {
+    tracknumber: Math.max(mine.length, ...mine.map((t) => t.number ?? 0)),
+    discnumber: Math.max(new Set(tracks.map(disc)).size, ...tracks.map(disc)),
+  }
+}

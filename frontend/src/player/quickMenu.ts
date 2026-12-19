@@ -329,9 +329,7 @@ export function menuItems(
     /** Admins, outside Play, in a library of Humpback's own: say an artist or an album is
      * the same as another. */
     merge?: () => void
-    /** Server owners, outside Play: every tag of an artist's, an album's or a track's files. */
-    editTags?: () => void
-    /** An album's or a track's info panel: its liner notes, its sound, its tags. */
+    /** An album's, a track's or an artist's info panel: about it, and its tags. */
     info?: () => void
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
@@ -423,7 +421,6 @@ export function menuItems(
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
-    if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
@@ -432,8 +429,8 @@ export function menuItems(
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+    if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
-    if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
@@ -462,7 +459,6 @@ export function menuItems(
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
   if (ctx.loudness) add('loudness', 'Loudness…', ICONS.loudness, ctx.loudness)
-  if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
   addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`)
     add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
@@ -474,6 +470,9 @@ export function menuItems(
 
 /** A tag: what edits files' tags. */
 export const TAG_ICON = 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01'
+
+/** Info: what opens an info panel. */
+export const INFO_ICON = 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 7.5v.01'
 
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
@@ -498,7 +497,7 @@ const ICONS = {
   merge: 'M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 0 6-6V3M12 15v6M9 18l3 3 3-3',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   tag: TAG_ICON,
-  info: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 7.5v.01',
+  info: INFO_ICON,
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',

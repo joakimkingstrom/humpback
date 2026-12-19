@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { EditorFile } from './api/editor'
 import type { MbCompare } from './api/info'
-import { acceptAll, cancelAll, DIFFERS, noChoices, tagCell, tagWrites } from './infoTags'
+import { acceptAll, cancelAll, DIFFERS, noChoices, tagCell, tagWrites, totals } from './infoTags'
 
 const file = (id: number, known: Record<string, string[]>): EditorFile => ({
   file_id: id,
@@ -114,4 +114,18 @@ it('accepts every offer at once, and cancels back to the files', () => {
   expect(tagWrites([KARMA], compare, back)).toEqual([])
   // The empty field's offer is below it again, to use.
   expect(tagCell('composer', [KARMA], compare, back)).toMatchObject({ taking: false, offer: 'Thom Yorke; Jonny Greenwood' })
+})
+
+describe('totals', () => {
+  const t = (disc: number | null, number: number | null) => ({ disc, number })
+  it('counts the tracks on the track’s disc, and the discs', () => {
+    const album = [t(1, 1), t(1, 2), t(1, 3), t(2, 1), t(2, 2)]
+    expect(totals(album, album[4])).toEqual({ tracknumber: 2, discnumber: 2 })
+    expect(totals(album, album[0])).toEqual({ tracknumber: 3, discnumber: 2 })
+  })
+  it('goes by the highest number when tracks are missing, and has none for the whole album', () => {
+    expect(totals([t(null, 1), t(null, 9)], t(null, 1))).toEqual({ tracknumber: 9, discnumber: 1 })
+    expect(totals([t(1, 1), t(3, 1)], t(1, 1))).toEqual({ tracknumber: 1, discnumber: 3 })
+    expect(totals([t(1, 1)], null)).toEqual({})
+  })
 })

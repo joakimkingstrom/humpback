@@ -54,7 +54,7 @@ function Soniverse({ libraryId }: { libraryId: number }) {
   if (!data || data.artists.length === 0)
     return (
       <Notice>
-        Your soniverse is on its way. It’s worked out once your tracks have been analysed, at most once a day.{' '}
+        Your soniverse is on its way. It’s worked out within an hour of the first tracks being analysed, then once a day as more are.{' '}
         <Link to="/settings/common/sonic/general" className="underline">
           See how far the analysis has got
         </Link>

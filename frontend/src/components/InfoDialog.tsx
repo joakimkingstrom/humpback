@@ -9,7 +9,7 @@ import { Dialog } from './Dialog'
 import { InfoAbout } from './InfoAbout'
 import { InfoTags } from './InfoTags'
 import { Stars } from './library'
-import { pillClass } from './looks'
+import { infoRoundIcon as roundIcon, infoTab as tabClass, pillClass } from './looks'
 import { Tooltip } from './Tooltip'
 import { Notice, Spinner } from './ui'
 
@@ -17,11 +17,6 @@ type Album = Schemas['AlbumDetail']
 
 /** What the panel is opened on: an album, or one of its tracks. */
 export type InfoOf = { libraryId: number; albumKey: number; trackKey: number | null }
-
-const tabClass = (on: boolean) =>
-  `relative -mb-px border-b-2 px-0.5 pb-2.5 pt-2 font-semibold ${on ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'} aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:text-muted`
-
-const roundIcon = 'flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text'
 
 /**
  * Info… in a track's or an album's menu: what the liner notes would say, and the sound

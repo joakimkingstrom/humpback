@@ -55,6 +55,7 @@ import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibrary } from '../components/useLibrary'
 import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
+import { ArtistInfoButton } from '../components/ArtistInfoDialog'
 import { EditTagsButton } from '../components/EditTagsDialog'
 import { ArtistNfo } from '../components/NfoCards'
 import { TagHistory } from '../components/TagEditor'
@@ -1678,11 +1679,11 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}
-            {!play && owner && (
-              <EditTagsButton
+            {!play && (
+              <ArtistInfoButton
                 libraryId={libraryId}
-                title={a.title}
-                selection={{ artist_keys: [a.item_key] }}
+                artistKey={a.item_key}
+                name={a.title}
                 className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               />
             )}
