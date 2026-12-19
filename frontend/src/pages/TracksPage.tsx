@@ -346,16 +346,26 @@ function Tracks({ libraryId }: { libraryId: number }) {
       )
   }
 
+  // The address as it is now. (React Router hands a change the address of the render that made
+  // it: the search, applied a moment after typing, would put back filters chosen meanwhile.)
+  const paramsNow = useRef(params)
+  useLayoutEffect(() => {
+    paramsNow.current = params
+  }, [params])
   // (Each change kept in the browser as it's made: opened again without any, it's as it was.
   // Not a sort the address asked for: that's for this visit.)
-  const setParams: typeof setAddress = (next, options) =>
-    setAddress((p) => {
-      const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
-      const kept = new URLSearchParams(out as ConstructorParameters<typeof URLSearchParams>[0])
-      kept.delete('sort')
-      saveFilters(kept.toString())
-      return out
-    }, options)
+  const setParams: typeof setAddress = (next, options) => {
+    const out = new URLSearchParams(
+      (typeof next === 'function' ? next(new URLSearchParams(paramsNow.current)) : next) as ConstructorParameters<
+        typeof URLSearchParams
+      >[0],
+    )
+    paramsNow.current = out
+    const kept = new URLSearchParams(out)
+    kept.delete('sort')
+    saveFilters(kept.toString())
+    setAddress(out, options)
+  }
   const { decade, ...filters } = filtersOf(params)
   const setParam = (key: string, value: string | number | undefined) =>
     setParams(
