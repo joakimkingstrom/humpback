@@ -79,13 +79,13 @@ export function sendTimeline(
     time_ms: number
     duration_ms: number
   },
-): Promise<void> {
+): Promise<number | null> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/timeline', {
       params: { path: { library_id: libraryId }, header: headers() },
       body,
     }),
-  ).then(() => undefined)
+  ).then((r) => r.queue_version)
 }
 
 /** The artist's album after (or before) this one, by release date (null: none). */
@@ -173,12 +173,34 @@ export function removeFromQueue(libraryId: number, queueId: number, itemId: numb
 
 export type MoarPick = Schemas['MoarOut']
 
-/** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */
-export function fetchMoar(libraryId: number, itemKey: number, exclude: number[]): Promise<MoarPick> {
+/** MOAR!: one more track like the playing one (by the person's MOAR! settings), put in by the
+ * server right after it and MOAR!'s before it. 404: nothing new to add. */
+export function queueMoar(libraryId: number, queueId: number): Promise<{ queue: Queue; added: MoarPick }> {
   return unwrap(
-    api.POST('/api/libraries/{library_id}/player/moar', {
-      params: { path: { library_id: libraryId } },
-      body: { item_key: itemKey, exclude: exclude.slice(0, 500) },
+    api.POST('/api/libraries/{library_id}/player/queues/{queue_id}/moar', {
+      params: { path: { library_id: libraryId, queue_id: queueId }, header: headers() },
+    }),
+  )
+}
+
+/** The DJ on what's playing (kept for the person): the server takes out the last one's tracks
+ * still to come, and puts the new one's in after the playing track. */
+export function setQueueDj(libraryId: number, queueId: number, dj: Schemas['QueueDjIn']['dj']): Promise<Queue> {
+  return unwrap(
+    api.PUT('/api/libraries/{library_id}/player/queues/{queue_id}/dj', {
+      params: { path: { library_id: libraryId, queue_id: queueId }, header: headers() },
+      body: { dj },
+    }),
+  )
+}
+
+/** The playing station's dials or DJ, turned (only what's sent changes; nothing sent: just
+ * more of it). The tracks it picked after the next one go, and new ones come. */
+export function tuneQueueStation(libraryId: number, queueId: number, turned: Schemas['StationTune']): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/queues/{queue_id}/station', {
+      params: { path: { library_id: libraryId, queue_id: queueId }, header: headers() },
+      body: turned,
     }),
   )
 }

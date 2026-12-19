@@ -191,8 +191,19 @@ const queue = {
   shuffled: false,
   items: MUSIC[0].tracks.map((_, k) => ({ ...item(k * N), item_id: 1000 + k })),
 }
-type QueueAsk = { kind: string; key?: number | null; item_keys?: number[] | null; shuffle?: boolean; start_item_key?: number | null }
-let playing = queue
+type QueueAsk = {
+  kind: string
+  key?: number | null
+  item_keys?: number[] | null
+  shuffle?: boolean
+  start_item_key?: number | null
+  station?: { id?: number | null; name: string; spec: Record<string, unknown>; rules?: unknown } | null
+}
+type Playing = typeof queue & {
+  station?: { id: number | null; name: string; spec: Record<string, unknown>; rules: unknown; started_at: string } | null
+  dj?: string | null
+}
+let playing: Playing = queue
 let nextItem = 2000
 const itemOf = (key: number) => ({ ...item(key - 5000), item_id: nextItem++ })
 const shuffled = <T,>(xs: T[]) =>
@@ -201,6 +212,9 @@ const shuffled = <T,>(xs: T[]) =>
     .sort((a, b) => a[0] - b[0])
     .map(([, x]) => x)
 const albumKeys = (a: number) => MUSIC[a].tracks.map((_, k) => 5000 + a + k * N)
+/** A dozen tracks from anywhere, none of those given. */
+const anyDozen = (not: number[] = []) =>
+  shuffled(Array.from({ length: N * 5 }, (_, i) => 5000 + i).filter((k) => !not.includes(k))).slice(0, 12)
 /** A queue as asked for: an album's or an artist's tracks, the tracks given, or (a radio, a
  * station, a mix…) a dozen from anywhere. */
 function newQueue(ask: QueueAsk) {
@@ -209,14 +223,33 @@ function newQueue(ask: QueueAsk) {
       ? albumKeys(Math.min(N - 1, Math.max(0, (ask.key ?? 0) - (ask.kind === 'album' ? 200 : 100))))
       : ask.item_keys?.length
         ? ask.item_keys
-        : shuffled(Array.from({ length: N * 5 }, (_, i) => 5000 + i)).slice(0, 12)
+        : anyDozen()
   const items = (ask.shuffle ? shuffled(keys) : keys).map(itemOf)
   const first = items.find((x) => x.item_key === ask.start_item_key) ?? items[0]
-  playing = { queue_id: 55, version: 1, selected_item_id: first.item_id, total: items.length, shuffled: Boolean(ask.shuffle), items }
+  // (A station's queue says so, as the server's does; anything else has the person's DJ on it.)
+  const st = ask.kind === 'station' && ask.station ? ask.station : null
+  playing = {
+    queue_id: 55,
+    version: 1,
+    selected_item_id: first.item_id,
+    total: items.length,
+    shuffled: Boolean(ask.shuffle),
+    items,
+    station: st
+      ? {
+          id: st.id ?? null,
+          name: st.name,
+          spec: st.spec,
+          rules: st.rules ?? { queue: 'shown', skip: true, back: true },
+          started_at: new Date().toISOString(),
+        }
+      : null,
+    dj: st ? null : (((prefs.player as Record<string, unknown> | undefined)?.guest_dj as string | undefined) ?? null),
+  }
   return playing
 }
 /** The queue changed (in place), one version on. */
-function changed(change: (items: typeof queue.items) => void, shuffle = playing.shuffled) {
+function changed(change: (items: Playing['items']) => void, shuffle = playing.shuffled) {
   const items = [...playing.items]
   change(items)
   playing = { ...playing, version: playing.version + 1, items, total: items.length, shuffled: shuffle }
@@ -412,20 +445,6 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     (_b, u) => ({ item_key: Number(u.pathname.split('/').pop()), item_type: 'album', user_rating: 7 }),
   ],
   [/^\/api\/libraries\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
-  // Your own stations' next tracks: from anywhere in the library, none it has played.
-  [
-    /^\/api\/libraries\/1\/radio\/next$/,
-    'POST',
-    (b) => {
-      const ask = b as { history?: number[]; count?: number }
-      const played = new Set(ask.history ?? [])
-      return {
-        songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.item_key)))
-          .slice(0, ask.count ?? 6)
-          .map((r) => ({ item_key: r.item_key, title: r.title, artist: r.artist, bridge: false })),
-      }
-    },
-  ],
   [/^\/api\/libraries\/1\/player\/queues\/\d+$/, 'GET', () => playing],
   [
     /^\/api\/libraries\/1\/player\/queues\/\d+\/items$/,
@@ -474,7 +493,57 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         )
       }),
   ],
-  [/^\/api\/libraries\/1\/player\/timeline$/, 'POST', () => null],
+  // (What's playing, as the server keeps it: MOAR! and a station's dials go from there.)
+  [
+    /^\/api\/libraries\/1\/player\/timeline$/,
+    'POST',
+    (b) => {
+      const at = (b as { item_id?: number }).item_id
+      if (at !== undefined && playing.items.some((x) => x.item_id === at)) playing = { ...playing, selected_item_id: at }
+      return { queue_version: playing.version }
+    },
+  ],
+  // The DJ on what plays (kept for the person, as the server keeps it).
+  [
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/dj$/,
+    'PUT',
+    (b) => {
+      const dj = (b as { dj: string | null }).dj
+      prefs = { ...prefs, player: { ...(prefs.player as object), guest_dj: dj } }
+      playing = { ...playing, dj }
+      return playing
+    },
+  ],
+  // A station's dials turned: what it picked further ahead goes, and a dozen new come (nothing
+  // turned: just more of it, at the end).
+  [
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/station$/,
+    'POST',
+    (b) => {
+      if (!playing.station) return null
+      const turned = b as Record<string, unknown>
+      const station = { ...playing.station, spec: { ...playing.station.spec, ...turned } }
+      const at = playing.items.findIndex((x) => x.item_id === playing.selected_item_id)
+      const kept = Object.keys(turned).length ? playing.items.slice(0, Math.max(at, 0) + 2) : playing.items
+      playing = { ...playing, station, items: kept }
+      return changed((items) => items.push(...anyDozen(items.map((x) => x.item_key)).map(itemOf)))
+    },
+  ],
+  // MOAR!: one from anywhere, after the playing track and MOAR!'s before it.
+  [
+    /^\/api\/libraries\/1\/player\/queues\/\d+\/moar$/,
+    'POST',
+    () => {
+      const [key] = anyDozen(playing.items.map((x) => x.item_key))
+      const added = { ...itemOf(key), added_by: 'moar' }
+      const queue = changed((items) => {
+        let at = items.findIndex((x) => x.item_id === playing.selected_item_id) + 1
+        while ((items[at] as { added_by?: string } | undefined)?.added_by === 'moar') at += 1
+        items.splice(at, 0, added)
+      })
+      return { queue, added: { item_key: key, title: added.title, artist: added.artist } }
+    },
+  ],
   [
     /^\/api\/libraries\/1\/player\/tracks\/\d+\/lyrics$/,
     'GET',

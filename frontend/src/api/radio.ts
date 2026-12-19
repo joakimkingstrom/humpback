@@ -46,7 +46,6 @@ export function stationPicture(
   const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
   return `/api/libraries/${libraryId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
 }
-export type RadioSong = Schemas['RadioSong']
 
 export const radioKeys = { stations: (libraryId: number) => ['servers', libraryId, 'radio', 'stations'] as const }
 
@@ -83,34 +82,7 @@ export function deleteStation(libraryId: number, id: number): Promise<void> {
   ).then(() => undefined)
 }
 
-export function fetchRadioNext(
-  libraryId: number,
-  station: StationSpec,
-  history: number[],
-  count: number,
-  elapsedS: number,
-): Promise<RadioSong[]> {
-  return unwrap(
-    api.POST('/api/libraries/{library_id}/radio/next', {
-      params: { path: { library_id: libraryId } },
-      body: { station, history: history.slice(-500), count, elapsed_s: Math.max(0, Math.round(elapsedS)) },
-    }),
-  ).then((r) => r.songs)
-}
-
-export type GuestDj = Schemas['GuestDjIn']['dj']
-
-/** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
- * that just started), on the way to `next` (the next of yours). `close`: the bridge put none in
- * because the two already sound close enough (not because it found nothing). */
-export function fetchGuestDj(libraryId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
-  return unwrap(
-    api.POST('/api/libraries/{library_id}/radio/dj', {
-      params: { path: { library_id: libraryId } },
-      body: { ...body, avoid: body.avoid?.slice(-2000) },
-    }),
-  ).then((r) => ({ songs: r.songs, close: r.close ?? false }))
-}
+export type GuestDj = NonNullable<Schemas['QueueDjIn']['dj']>
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */
 export function specOf(s: StationSpec): StationSpec {
