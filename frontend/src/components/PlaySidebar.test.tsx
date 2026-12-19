@@ -237,6 +237,10 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.pointerMove(row, { clientX: 110, clientY: 11, pointerId: 1 })
   fireEvent.pointerUp(row, { clientX: 110, clientY: 11, pointerId: 1 })
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] } | undefined)?.hidden).toEqual(['playlist:4']))
+  // It says so in the bar, with Undo. (The player as the sidebar has it: modules are new each test.)
+  const { getPlayerState } = await import('../player/engine')
+  expect(getPlayerState().note).toBe('Took “Rainy Sunday” off the sidebar')
+  expect(getPlayerState().noteAction?.label).toBe('Undo')
   // A finger’s swipe left pins Mezzanine, though its pointer is cancelled on the way (an
   // iPad, with enough in the sidebar to scroll): it goes by the touch events.
   const recent = screen.getByRole('region', { name: 'Recently played' })

@@ -5,7 +5,7 @@ import { imageUrl, useActiveLibrary } from '../api/library'
 import { usePlaylists, useOtherPlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
-import { showError, start, startStation, usePlayer } from '../player/engine'
+import { hideNote, showError, showNote, start, startStation, usePlayer } from '../player/engine'
 import { pinFor, usePins, type Pin } from '../player/pins'
 import { itemId, SECTION_NAMES, useSidebar, type Layout, type Section, type SectionId } from '../player/sidebar'
 import { Select } from './Select'
@@ -291,11 +291,30 @@ function Sidebar({
   const hidden = new Set(side.layout.hidden)
   // Pinned, a thing leaves its own section; taken off (a swipe right), it's not shown.
   const keep = (e: Entry | null): e is Entry => e !== null && !pinnedIds.has(e.id) && !hidden.has(e.id)
+  // Each with a note in the bar, and Undo there.
+  const undoable = (text: string, undo: () => void) =>
+    showNote(text, {
+      label: 'Undo',
+      run: () => {
+        hideNote()
+        undo()
+      },
+    })
   const swipes = (e: Entry, inPinned: boolean, inRecent: boolean) => {
     const pin = pinFor(e.menu)
+    const flip = pin
+      ? (said: string) => {
+          togglePin(pin)
+          undoable(`${said} “${e.title}”`, () => togglePin(pin))
+        }
+      : null
     return inPinned
-      ? { onRemove: () => pin && togglePin(pin), removes: 'Unpin' }
-      : { onRemove: () => side.takeOff(e.id, inRecent), removes: 'Take it off', onPin: pin ? () => togglePin(pin) : undefined }
+      ? { onRemove: flip ? () => flip('Unpinned') : undefined, removes: 'Unpin' }
+      : {
+          onRemove: () => undoable(`Took “${e.title}” off the sidebar`, side.takeOff(e.id, inRecent)),
+          removes: 'Take it off',
+          onPin: flip ? () => flip('Pinned') : undefined,
+        }
   }
   const row = (e: Entry, inPinned = false, inRecent = false) => (
     <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned, inRecent)} />
