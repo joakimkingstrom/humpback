@@ -324,11 +324,13 @@ export function menuItems(
     showVersions: () => void
     /** Admins: mark a track as a cover (or not one), for everyone. */
     cover?: () => void
+    /** Dev mode (see private/dev-mode.md): a track's loudness as measured. */
+    loudness?: () => void
     /** Admins, outside Play, in a library of Humpback's own: say an artist or an album is
      * the same as another. */
     merge?: () => void
-    /** Server owners, outside Play: every tag of an artist's, an album's or a track's files. */
-    editTags?: () => void
+    /** An album's, a track's or an artist's info panel: about it, and its tags. */
+    info?: () => void
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
     togglePin?: () => void
@@ -413,12 +415,12 @@ export function menuItems(
       )
     }
     add('radio', 'Album radio', ICONS.radio, () => startItemRadio(t.libraryId, 'album', t.key, t.title))
+    if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     addTo()
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
-    if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
@@ -427,8 +429,8 @@ export function menuItems(
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+    if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
-    if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
@@ -453,9 +455,10 @@ export function menuItems(
   add('radio', 'Track radio', ICONS.radio, () => startItemRadio(t.libraryId, 'song', t.key, t.title))
   if (ctx.preview)
     add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
+  if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
-  if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
+  if (ctx.loudness) add('loudness', 'Loudness…', ICONS.loudness, ctx.loudness)
   addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`)
     add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
@@ -468,8 +471,12 @@ export function menuItems(
 /** A tag: what edits files' tags. */
 export const TAG_ICON = 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01'
 
+/** Info: what opens an info panel. */
+export const INFO_ICON = 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 7.5v.01'
+
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
+  loudness: 'M3 12h2M7 8v8M11 4v16M15 9v6M19 11v2',
   // A preview: a note (not a play icon: the song's own play button is beside it).
   note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   stop: 'M6 6h12v12H6z',
@@ -490,6 +497,7 @@ const ICONS = {
   merge: 'M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 0 6-6V3M12 15v6M9 18l3 3 3-3',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   tag: TAG_ICON,
+  info: INFO_ICON,
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',

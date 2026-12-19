@@ -60,8 +60,24 @@ export function stationDjs(friends: boolean, current: StationSpec['dj']): Statio
 /** A station's DJ that plays along as on anything else (its tracks asked for as each of the
  * station's starts); null for none, and for the Roadie and the energy arc, which the radio
  * does itself as it picks. */
-export function playsAlong(dj: StationSpec['dj']): GuestDj | null {
-  return dj === 'none' || dj === 'bridge' || dj === 'arc' ? null : dj
+/** Said as a station starts while the sound analysis isn't available, when it has a DJ or
+ * anything else that goes by the sound. */
+export const NO_ANALYSIS_NOTE = 'Sound analysis isn’t available yet, so this station plays without its DJ and sound dials for now'
+/** Why the DJs and the sound dials are greyed out. */
+export const NO_ANALYSIS_ABOUT =
+  'The DJs and the sound dials need Humpback’s sound analysis, which isn’t available yet. Your choices are kept and used again once it is.'
+
+/** Whether a station goes by the sound analysis: a DJ, Heaviness or the server's own dials
+ * turned, an instrument, or instruments left out. (Energy has the tracks' genres to go on too,
+ * and the other dials don't need the sound.) Without the analysis those are left out. */
+export function usesSound(spec: StationSpec): boolean {
+  return (
+    spec.dj !== 'none' ||
+    (spec.dials.heavy ?? 0) !== 0 ||
+    Object.values(spec.own_dials ?? {}).some((v) => v) ||
+    Boolean(spec.instrument) ||
+    (spec.without ?? []).length > 0
+  )
 }
 
 /** A DJ on what's playing, or null when it isn't one (kept in the browser from before). */

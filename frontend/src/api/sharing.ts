@@ -11,7 +11,13 @@ export type Expiry = Schemas['ShareLinkIn']['expiry']
 export type ShareKind = Schemas['ShareLinkIn']['kind']
 
 /** What a link shares, in words. */
-export const SHARE_KINDS: Record<ShareKind, string> = { album: 'An album', song: 'A track', tape: 'A mix tape', cd: 'A CD' }
+export const SHARE_KINDS: Record<ShareKind, string> = {
+  album: 'An album',
+  song: 'A track',
+  tape: 'A mix tape',
+  cd: 'A CD',
+  soniverse: 'The soniverse',
+}
 
 export const sharingKeys = { settings: ['sharing'] as const, links: (all: boolean) => ['sharing', 'links', all] as const }
 
@@ -52,6 +58,24 @@ export function makeShareLink(
   )
 }
 
+/** What a soniverse's link shows besides the map: artist names, how many tracks each has. */
+export type SoniverseShows = Schemas['SoniverseShareOptions']
+
+/** A link to the library's soniverse, to look around (nothing on it plays). */
+export function makeSoniverseLink(libraryId: number, expiry: NonNullable<Expiry>, shows: SoniverseShows): Promise<ShareLink> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/shares', {
+      params: { path: { library_id: libraryId } },
+      body: { kind: 'soniverse', item_key: 0, expiry, soniverse: shows },
+    }),
+  )
+}
+
+/** What a soniverse's link shows, changed: the same link. */
+export function changeSoniverseLink(id: number, shows: SoniverseShows): Promise<ShareLink> {
+  return unwrap(api.PATCH('/api/shares/{share_id}', { params: { path: { share_id: id } }, body: shows }))
+}
+
 export function revokeShareLink(id: number): Promise<void> {
   return unwrap(api.DELETE('/api/shares/{share_id}', { params: { path: { share_id: id } } })).then(() => undefined)
 }
@@ -80,3 +104,8 @@ export function fetchPublicShare(token: string): Promise<PublicShare> {
 
 export const publicCover = (token: string, size = 800) => `/api/s/${encodeURIComponent(token)}/cover?size=${size}`
 export const publicStream = (token: string, n: number) => `/api/s/${encodeURIComponent(token)}/tracks/${n}/stream`
+
+/** A soniverse's link: the map, with only what the link shows. */
+export function fetchPublicSoniverse(token: string) {
+  return unwrap(api.GET('/api/s/{token}/soniverse', { params: { path: { token } } }))
+}

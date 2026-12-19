@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from humpback.api.schemas.player import GuestDj
 from humpback.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
 from humpback.player.transcode import Quality
 
@@ -201,11 +202,23 @@ class PlayerSettings(BaseModel):
         "as its quiet ending, where the next one comes in. Lower: the next comes in later.",
     )
     fade_start_db: int = Field(
-        default=-20,
+        default=-16,
         ge=-30,
         le=-3,
         description="How much quieter than the rest of a song (dB) its intro must be to count "
         "as its quiet intro, played under the end of the song before. Lower: less of it is.",
+    )
+    fade_silent_intro: bool = Field(
+        default=False,
+        description="Smooth fades: the next song stays silent through the overlap until it "
+        "takes over (when it's the louder of the two). Then it comes in and the one before "
+        "goes out, so only one song is heard at a time.",
+    )
+    sound_level_panel: bool = Field(
+        default=False,
+        description="A panel over the page shows how loud the playing songs are now, in dB "
+        "against the song's own loudness (as the quiet ending and intro are set) and against "
+        "full scale: for setting smooth fades.",
     )
     skip_fade: bool = Field(
         default=False,
@@ -313,6 +326,11 @@ class PlayerSettings(BaseModel):
     bridge_max: int = Field(
         default=5, ge=1, le=7, description="The bridge DJ: the most (for those far apart)."
     )
+    guest_dj: GuestDj | None = Field(
+        default=None,
+        description="The DJ on what you play (not a station), on every device: its tracks go "
+        "in after each of yours as it starts. None: no DJ.",
+    )
 
     @model_validator(mode="after")
     def _bridge_range(self) -> PlayerSettings:
@@ -386,6 +404,9 @@ TrackColumnId = Literal[
     "size",
     "lyrics",
     "cover",
+    "key",
+    "tempo",
+    "sounds",
 ]
 
 

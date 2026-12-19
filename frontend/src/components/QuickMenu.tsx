@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
-import { imageUrl, useActiveLibrary, useSongVersions } from '../api/library'
+import { useDevPart } from '../devOptions'
+import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
@@ -21,8 +22,10 @@ import {
 } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 import { CoverDialog } from './Covers'
+import { LoudnessDialog } from './LoudnessDialog'
 import { MergeDialog } from './MergeDialog'
-import { EditTagsDialog } from './EditTagsDialog'
+import { ArtistInfoDialog } from './ArtistInfoDialog'
+import { InfoDialog, type InfoOf } from './InfoDialog'
 import { LidarrArtistDialog } from './LidarrArtist'
 import { useLidarrAvailable } from '../api/lidarr'
 import { useMyRequests } from '../api/requests'
@@ -85,8 +88,10 @@ export function QuickMenu() {
   const [shareOf, setShareOf] = useState<Shared | null>(null)
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
   const [coverOf, setCoverOf] = useState<{ libraryId: number; key: number } | null>(null)
+  const [loudnessOf, setLoudnessOf] = useState<{ libraryId: number; key: number; title: string } | null>(null)
   const [mergeOf, setMergeOf] = useState<Merging | null>(null)
-  const [tagsOf, setTagsOf] = useState<Tagging | null>(null)
+  const [infoOf, setInfoOf] = useState<InfoOf | null>(null)
+  const [artistOf, setArtistOf] = useState<ArtistOf | null>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   return (
@@ -99,11 +104,23 @@ export function QuickMenu() {
           onShare={setShareOf}
           onLidarr={setLidarrOf}
           onCover={setCoverOf}
+          onLoudness={setLoudnessOf}
           onMerge={setMergeOf}
-          onTags={setTagsOf}
+          onInfo={setInfoOf}
+          onArtistInfo={setArtistOf}
         />
       )}
+      {infoOf && <InfoDialog key={`${infoOf.albumKey}:${infoOf.trackKey}`} of={infoOf} onClose={() => setInfoOf(null)} />}
+      {artistOf && <ArtistInfoDialog libraryId={artistOf.libraryId} artistKey={artistOf.key} onClose={() => setArtistOf(null)} />}
       {coverOf && <CoverDialog libraryId={coverOf.libraryId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
+      {loudnessOf && (
+        <LoudnessDialog
+          libraryId={loudnessOf.libraryId}
+          itemKey={loudnessOf.key}
+          title={loudnessOf.title}
+          onClose={() => setLoudnessOf(null)}
+        />
+      )}
       {mergeOf && (
         <MergeDialog
           libraryId={mergeOf.libraryId}
@@ -116,20 +133,6 @@ export function QuickMenu() {
             const pages = mergeOf.kind === 'artist' ? '/library/artists' : '/library/albums'
             if (pathname === `${pages}/${away}`) void navigate(`${pages}/${kept}`, { replace: true })
           }}
-        />
-      )}
-      {tagsOf && (
-        <EditTagsDialog
-          libraryId={tagsOf.libraryId}
-          title={tagsOf.title}
-          selection={
-            tagsOf.kind === 'artist'
-              ? { artist_keys: [tagsOf.key] }
-              : tagsOf.kind === 'album'
-                ? { album_keys: [tagsOf.key] }
-                : { track_keys: [tagsOf.key] }
-          }
-          onClose={() => setTagsOf(null)}
         />
       )}
       {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
@@ -146,7 +149,7 @@ export function QuickMenu() {
   )
 }
 
-type Tagging = { libraryId: number; kind: 'artist' | 'album' | 'song'; key: number; title: string }
+type ArtistOf = { libraryId: number; key: number }
 type Merging = { libraryId: number; kind: 'artist' | 'album'; key: number; title: string }
 type Shared = { libraryId: number; kind: 'album' | 'song'; itemKey: number; title: string; subtitle?: string | null }
 
@@ -156,16 +159,20 @@ function Menu({
   onShare,
   onLidarr,
   onCover,
+  onLoudness,
   onMerge,
-  onTags,
+  onInfo,
+  onArtistInfo,
 }: {
   at: Open
   onVersions: (v: { libraryId: number; key: number; title: string }) => void
   onShare: (s: Shared) => void
   onLidarr: (name: string) => void
   onCover: (c: { libraryId: number; key: number }) => void
+  onLoudness: (l: { libraryId: number; key: number; title: string }) => void
   onMerge: (m: Merging) => void
-  onTags: (t: Tagging) => void
+  onInfo: (i: InfoOf) => void
+  onArtistInfo: (a: ArtistOf) => void
 }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
@@ -174,13 +181,13 @@ function Menu({
   const player = usePlayer()
   const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
+  const loudness = useDevPart('loudness')
   const requests = useMyRequests()
   const { sidebar } = usePlayerSettings()
   const pins = usePins()
   const pin = pinFor(t)
   const sharing = useSharing()
   const me = useMe()
-  const owner = useActiveLibrary().active?.is_owner === true
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.libraryId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
@@ -222,16 +229,20 @@ function Menu({
     },
     showVersions: () => t.kind === 'song' && onVersions({ libraryId: t.libraryId, key: t.key, title: t.title }),
     cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ libraryId: t.libraryId, key: t.key }) : undefined,
+    loudness: t.kind === 'song' && loudness ? () => onLoudness({ libraryId: t.libraryId, key: t.key, title: t.title }) : undefined,
     // (Not in Play: nothing there edits the library.)
     merge:
       (t.kind === 'artist' || t.kind === 'album') && me.data?.is_admin && !pathname.startsWith('/play')
         ? () => onMerge({ libraryId: t.libraryId, kind: t.kind, key: t.key, title: t.title })
         : undefined,
-    // (Server owners, outside Play.)
-    editTags:
-      (t.kind === 'artist' || t.kind === 'album' || t.kind === 'song') && owner && !play
-        ? () => onTags({ libraryId: t.libraryId, kind: t.kind, key: t.key, title: t.title })
-        : undefined,
+    info:
+      t.kind === 'album'
+        ? () => onInfo({ libraryId: t.libraryId, albumKey: t.key, trackKey: null })
+        : t.kind === 'song' && t.albumKey
+          ? () => onInfo({ libraryId: t.libraryId, albumKey: t.albumKey!, trackKey: t.key })
+          : t.kind === 'artist'
+            ? () => onArtistInfo({ libraryId: t.libraryId, key: t.key })
+            : undefined,
   })
 
   // On screen, near where it was opened; the first item focused (arrow keys move).

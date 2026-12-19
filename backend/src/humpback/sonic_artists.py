@@ -1,6 +1,7 @@
 """Which artists sound like which, from our own analysis: for a library of Humpback's own,
 what Plex's sonic analysis gives a Plex server (humpback.sonic), kept in the same table
-(`sonic_neighbours`) for the artist page's "Sounds like" and Play's Islands and Hubs.
+(`sonic_neighbours`) for the artist page's "Sounds like" and Play's Islands and Hubs. The
+soniverse's places are worked out at the same time (humpback.soniverse).
 
 An artist is the middle of their tracks' numbers (the analyser's one set a track,
 `effnet_track`, each track counting the same). With enough artists, what they all have in
@@ -23,12 +24,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_file
+from humpback import sonic_file, soniverse
 from humpback.db.models import (
     Library,
     SonicImport,
     SonicNeighbour,
     SonicScan,
+    SoniversePoint,
     Track,
     TrackAnalysis,
 )
@@ -41,12 +43,10 @@ CENTRE_FROM = 20
 AT_ONCE = 1000
 
 
-def nearest(
-    data_dir: Path, tracks: dict[int, list[str]], most: int = NEIGHBOURS
-) -> dict[int, list[int]]:
-    """Each artist's nearest artists, the closest first, from their tracks' numbers
-    (`tracks`: artist → the audio of their tracks). An artist with nothing analysed has
-    none, and is nobody's."""
+def fingerprints(data_dir: Path, tracks: dict[int, list[str]]) -> tuple[list[int], Any]:
+    """The artists with something analysed (in key order) and their numbers, one row each:
+    the middle of their tracks' numbers, what they all have in common taken away (with
+    enough of them), each row one long (`tracks`: artist → the audio of their tracks)."""
     wanted = sorted({audio_id for ids in tracks.values() for audio_id in ids})
     numbers = sonic_file.vectors(data_dir, KIND, wanted)
     keys: list[int] = []
@@ -56,12 +56,29 @@ def nearest(
         if mine:
             keys.append(key)
             middles.append(np.mean(np.stack(mine), axis=0))
-    if len(keys) < 2:
-        return {}
+    if not keys:
+        return [], np.zeros((0, 0), dtype=np.float32)
     matrix = np.stack(middles).astype(np.float32)
     if len(keys) >= CENTRE_FROM:
         matrix -= matrix.mean(axis=0)
     matrix /= np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-9)
+    return keys, matrix
+
+
+def nearest(
+    data_dir: Path, tracks: dict[int, list[str]], most: int = NEIGHBOURS
+) -> dict[int, list[int]]:
+    """Each artist's nearest artists, the closest first, from their tracks' numbers
+    (`tracks`: artist → the audio of their tracks). An artist with nothing analysed has
+    none, and is nobody's."""
+    keys, matrix = fingerprints(data_dir, tracks)
+    return nearest_of(keys, matrix, most)
+
+
+def nearest_of(keys: list[int], matrix: Any, most: int = NEIGHBOURS) -> dict[int, list[int]]:
+    """`nearest`, from the artists' `fingerprints`."""
+    if len(keys) < 2:
+        return {}
     most = min(most, len(keys) - 1)
     out: dict[int, list[int]] = {}
     for start in range(0, len(keys), AT_ONCE):
@@ -78,10 +95,10 @@ def nearest(
 
 
 async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
-    """Work out a server's artists' neighbours from our own analysis, and keep them. Returns
-    how many links were found."""
+    """Work out a server's artists' neighbours from our own analysis, and their places on
+    the soniverse, and keep them. Returns how many links were found."""
     rows = await db.execute(
-        select(Track.artist_item_key, TrackAnalysis.audio_id)
+        select(Track.artist_item_key, TrackAnalysis.audio_id, TrackAnalysis.styles)
         .join(
             TrackAnalysis,
             (TrackAnalysis.library_id == Track.library_id)
@@ -90,10 +107,24 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
         .where(Track.library_id == library_id, Track.artist_item_key.is_not(None))
     )
     tracks: dict[int, list[str]] = {}
-    for artist, audio_id in rows:
+    styles: dict[int, list[Any]] = {}
+    for artist, audio_id, heard in rows:
         if artist is not None:
             tracks.setdefault(artist, []).append(audio_id)
-    found = await asyncio.to_thread(nearest, data_dir, tracks) if tracks else {}
+            styles.setdefault(artist, []).extend(heard or [])
+    was = await db.execute(select(SoniversePoint).where(SoniversePoint.library_id == library_id))
+    before = {
+        p.artist_item_key: soniverse.Point(
+            p.x, p.y, p.z, p.u, p.v, p.crowd3, p.crowd2, p.genre, p.style
+        )
+        for p in was.scalars()
+    }
+
+    def work_out() -> tuple[dict[int, list[int]], dict[int, soniverse.Point]]:
+        keys, matrix = fingerprints(data_dir, tracks)
+        return nearest_of(keys, matrix), soniverse.place(keys, matrix, styles, before)
+
+    found, places = await asyncio.to_thread(work_out) if tracks else ({}, {})
     links = [
         {"library_id": library_id, "artist_item_key": a, "neighbour_item_key": b, "rank": rank}
         for a, near in found.items()
@@ -102,6 +133,13 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     await db.execute(delete(SonicNeighbour).where(SonicNeighbour.library_id == library_id))
     for start in range(0, len(links), 5000):
         await db.execute(insert(SonicNeighbour).values(links[start : start + 5000]))
+    points = [
+        {"library_id": library_id, "artist_item_key": key, **vars(point)}
+        for key, point in places.items()
+    ]
+    await db.execute(delete(SoniversePoint).where(SoniversePoint.library_id == library_id))
+    for start in range(0, len(points), 2000):
+        await db.execute(insert(SoniversePoint).values(points[start : start + 2000]))
     now = dt.datetime.now(dt.UTC)
     await db.execute(
         insert(SonicScan)
@@ -119,16 +157,31 @@ async def scan_due(
     db: AsyncSession, data_dir: Path, now: dt.datetime | None = None
 ) -> dict[int, int]:
     """`scan` for each library of our own whose analysis was read since its neighbours were
-    last worked out, a day ago or more (or never). Returns the links found, by server."""
+    last worked out, a day ago or more (or never); or that has no soniverse yet, at the next
+    look (not a day later), when it has artists to place. Returns the links found, by server."""
     now = now or dt.datetime.now(dt.UTC)
+    placed = select(SoniversePoint.library_id).where(
+        SoniversePoint.library_id == SonicImport.library_id
+    )
     rows = await db.execute(
-        select(SonicImport.library_id, SonicImport.imported_at, SonicScan.scanned_at)
+        select(
+            SonicImport.library_id,
+            SonicImport.imported_at,
+            SonicScan.scanned_at,
+            SonicScan.artists,
+            placed.exists().label("placed"),
+        )
         .join(Library, Library.id == SonicImport.library_id)
         .outerjoin(SonicScan, SonicScan.library_id == SonicImport.library_id)
         .where(Library.kind == "own")
     )
     out: dict[int, int] = {}
-    for library_id, imported_at, scanned_at in rows.all():
-        if scanned_at is None or (imported_at > scanned_at and now - scanned_at >= EVERY):
+    for library_id, imported_at, scanned_at, artists, has_map in rows.all():
+        if (
+            scanned_at is None
+            # (Artists found last time but no map: made before the soniverse came along.)
+            or (not has_map and artists > 0)
+            or (imported_at > scanned_at and now - scanned_at >= EVERY)
+        ):
             out[library_id] = await scan(db, data_dir, library_id)
     return out

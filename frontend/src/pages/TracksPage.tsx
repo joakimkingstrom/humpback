@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
@@ -6,7 +6,11 @@ import {
   PAGE,
   useTrackPages,
   useTrackVersions,
+  rangeFilter,
+  valuesFilter,
+  withoutColumn,
   type ColumnId,
+  type FilterColumn,
   type SortKey,
   type TrackFilters,
   type TrackRow,
@@ -19,12 +23,13 @@ import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Notice, Spinner } from '../components/ui'
+import { CheckBox, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
+import { ColumnFilter } from './TrackColumnFilter'
 
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
@@ -57,6 +62,8 @@ type Column = {
   /** Sorted the other way first (most first). */
   most?: boolean
   right?: boolean
+  /** Filtered by its own menu (its header's filter button, or a right-click on it). */
+  filter?: FilterColumn
   cell: (r: TrackRow, libraryId: number) => ReactNode
 }
 
@@ -68,6 +75,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Artist',
     width: 200,
     sort: 'artist',
+    filter: 'artist',
     cell: (r, libraryId) =>
       r.artist_item_key ? (
         <Link
@@ -108,7 +116,7 @@ const COLUMNS: Record<ColumnId, Column> = {
         <span className="truncate">{r.album_title ?? ''}</span>
       ),
   },
-  year: { label: 'Year', width: 72, sort: 'year', right: true, cell: (r) => r.year ?? dash },
+  year: { label: 'Year', width: 72, sort: 'year', right: true, filter: 'year', cell: (r) => r.year ?? dash },
   length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
   plays: { label: 'Scrobbles', width: 88, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
   recent: {
@@ -144,8 +152,13 @@ const COLUMNS: Record<ColumnId, Column> = {
     right: true,
     cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash),
   },
-  genre: { label: 'Genre', width: 160, cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash) },
-  format: { label: 'Format', width: 80, sort: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
+  genre: {
+    label: 'Genre',
+    width: 160,
+    filter: 'genre',
+    cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash),
+  },
+  format: { label: 'Format', width: 80, sort: 'format', filter: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
   lyrics: { label: 'Lyrics', width: 72, cell: (r) => <SongLyricsIcon kind={r.lyrics} /> },
   cover: {
@@ -173,6 +186,24 @@ const COLUMNS: Record<ColumnId, Column> = {
       ) : (
         dash
       ),
+  },
+  // What it sounds like, from Humpback's own analysis (as the track's page has it).
+  key: { label: 'Key', width: 104, sort: 'key', filter: 'key', cell: (r) => r.key ?? dash },
+  tempo: {
+    label: 'Tempo',
+    width: 96,
+    sort: 'tempo',
+    most: true,
+    right: true,
+    filter: 'tempo',
+    cell: (r) => (r.tempo ? `${r.tempo} BPM` : dash),
+  },
+  sounds: {
+    label: 'Sounds like',
+    width: 180,
+    sort: 'sounds',
+    filter: 'sounds',
+    cell: (r) => (r.sounds_like?.length ? <span className="truncate">{r.sounds_like.join(', ')}</span> : dash),
   },
 }
 /** Every column, in the order the column menu lists the hidden ones. */
@@ -289,6 +320,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
     format: params.get('format') || undefined,
     lyrics: (['yes', 'synced', 'word', 'no'] as const).find((k) => k === params.get('lyrics')),
     covers: (['only', 'none', 'originals'] as const).find((k) => k === params.get('covers')),
+    cf: params.getAll('cf'),
   }
 }
 
@@ -314,16 +346,26 @@ function Tracks({ libraryId }: { libraryId: number }) {
       )
   }
 
+  // The address as it is now. (React Router hands a change the address of the render that made
+  // it: the search, applied a moment after typing, would put back filters chosen meanwhile.)
+  const paramsNow = useRef(params)
+  useLayoutEffect(() => {
+    paramsNow.current = params
+  }, [params])
   // (Each change kept in the browser as it's made: opened again without any, it's as it was.
   // Not a sort the address asked for: that's for this visit.)
-  const setParams: typeof setAddress = (next, options) =>
-    setAddress((p) => {
-      const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
-      const kept = new URLSearchParams(out as ConstructorParameters<typeof URLSearchParams>[0])
-      kept.delete('sort')
-      saveFilters(kept.toString())
-      return out
-    }, options)
+  const setParams: typeof setAddress = (next, options) => {
+    const out = new URLSearchParams(
+      (typeof next === 'function' ? next(new URLSearchParams(paramsNow.current)) : next) as ConstructorParameters<
+        typeof URLSearchParams
+      >[0],
+    )
+    paramsNow.current = out
+    const kept = new URLSearchParams(out)
+    kept.delete('sort')
+    saveFilters(kept.toString())
+    setAddress(out, options)
+  }
   const { decade, ...filters } = filtersOf(params)
   const setParam = (key: string, value: string | number | undefined) =>
     setParams(
@@ -335,6 +377,21 @@ function Tracks({ libraryId }: { libraryId: number }) {
       },
       { replace: true },
     )
+  // A column's own filter: what the address has for it, swapped for `entries`.
+  const setCf = (column: FilterColumn, entries: string[]) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p)
+        const kept = withoutColumn(next.getAll('cf'), column)
+        next.delete('cf')
+        for (const e of [...kept, ...entries]) next.append('cf', e)
+        return next
+      },
+      { replace: true },
+    )
+  // The column whose own menu is open (sort and filter), and where its header is.
+  const [menuOf, setMenuOf] = useState<{ id: ColumnId; at: DOMRect } | null>(null)
+  const closeMenu = useCallback(() => setMenuOf(null), [])
   const [typed, setTyped] = useState(filters.q ?? '')
   useEffect(() => {
     const t = window.setTimeout(() => setParam('q', typed.trim() || undefined), 250)
@@ -488,6 +545,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
           decade={decade}
           formats={first?.formats ?? []}
           setParam={setParam}
+          setCf={setCf}
           tags={params.getAll('tag').map(Number)}
           setTags={(tags) =>
             setParams(
@@ -532,7 +590,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
             </div>
           )}
           <div style={{ minWidth: least }} className={reloading ? 'opacity-50 transition-opacity' : 'transition-opacity'}>
-            <Header view={view} template={template} put={put} />
+            <Header view={view} template={template} put={put} cf={filters.cf ?? []} onMenu={(id, at) => setMenuOf({ id, at })} />
             <div role="rowgroup" className="relative" style={{ height: drawn * ROW }}>
               {shown.map((v) => {
                 const { i, version } = slotAt(v)
@@ -586,6 +644,19 @@ function Tracks({ libraryId }: { libraryId: number }) {
             )}
           </div>
         </div>
+      )}
+      {menuOf && (
+        <ColumnFilter
+          libraryId={libraryId}
+          label={COLUMNS[menuOf.id].label}
+          column={COLUMNS[menuOf.id].filter ?? null}
+          filters={filters}
+          at={menuOf.at}
+          sortable={Boolean(COLUMNS[menuOf.id].sort)}
+          onSort={(desc) => put({ ...view, sort: COLUMNS[menuOf.id].sort!, desc, then: [] })}
+          onApply={(entries) => setCf(COLUMNS[menuOf.id].filter!, entries)}
+          onClose={closeMenu}
+        />
       )}
     </div>
   )
@@ -652,7 +723,21 @@ function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => voi
   return { drag, start, wasDragged: () => moving.current }
 }
 
-function Header({ view, template, put }: { view: TracksView; template: string; put: (next: TracksView, save?: boolean) => void }) {
+function Header({
+  view,
+  template,
+  put,
+  cf,
+  onMenu,
+}: {
+  view: TracksView
+  template: string
+  put: (next: TracksView, save?: boolean) => void
+  /** The columns' own filters. */
+  cf: string[]
+  /** Opens a column's own menu (sort and filter), under its header. */
+  onMenu: (id: ColumnId, at: DOMRect) => void
+}) {
   const row = useRef<HTMLDivElement>(null)
   // A header dragged sideways moves its column (dropped between two others); a click sorts by
   // it (alone: the other way round if it already was); a shift-click sorts further by it,
@@ -715,6 +800,11 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
             aria-sort={sorted ? (view.desc ? 'descending' : 'ascending') : undefined}
             title={`${col.label}: ${col.sort ? 'click to sort, shift-click to sort further by it, ' : ''}drag to move`}
             onPointerDown={(e) => order.start(e, c.id, cells, () => row.current)}
+            onContextMenu={(e) => {
+              if (!col.sort && !col.filter) return
+              e.preventDefault()
+              onMenu(c.id, e.currentTarget.getBoundingClientRect())
+            }}
             className={`group/h relative flex min-w-0 cursor-grab items-center touch-none ${order.drag?.id === c.id ? 'opacity-40' : ''}`}
           >
             {col.sort ? (
@@ -749,6 +839,9 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
             ) : (
               <span className={`flex-1 truncate px-3 ${col.right ? 'text-right' : ''}`}>{col.label}</span>
             )}
+            {col.filter && (
+              <FilterButton label={col.label} on={withoutColumn(cf, col.filter).length !== cf.length} onOpen={(at) => onMenu(c.id, at)} />
+            )}
             <Edge label={`${col.label}’s width`} width={c.width} onWidth={(w, save) => widen(c.id, w, save)} />
           </div>
         )
@@ -763,6 +856,35 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
         />
       )}
     </div>
+  )
+}
+
+/** A column's filter button: on the header, as it's hovered (and always, in the accent colour,
+ * while the column's filtered). */
+function FilterButton({ label, on, onOpen }: { label: string; on: boolean; onOpen: (at: DOMRect) => void }) {
+  return (
+    <Tooltip content={on ? `${label}: filtered` : `Filter by ${label.toLowerCase()}`}>
+      <button
+        type="button"
+        aria-label={on ? `${label}: filtered. Change the filter` : `Filter by ${label.toLowerCase()}`}
+        onPointerDown={(e) => e.stopPropagation()} // (not moving the column)
+        onClick={(e) => onOpen((e.currentTarget.closest('[data-col]') ?? e.currentTarget).getBoundingClientRect())}
+        className={`mr-1.5 flex size-6 shrink-0 items-center justify-center rounded hover:bg-surface-2 focus-visible:opacity-100 ${on ? 'text-accent' : 'text-muted opacity-0 hover:text-text group-hover/h:opacity-100'}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3.5"
+          fill={on ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
+        </svg>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -908,24 +1030,7 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
                     onClick={() => toggle(id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                   >
-                    <span
-                      aria-hidden
-                      className={`flex size-4 shrink-0 items-center justify-center rounded border ${on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2'} ${id === 'title' ? 'opacity-50' : ''}`}
-                    >
-                      {on && (
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="size-3"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth={3.5}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="m5 12 5 5 9-10" />
-                        </svg>
-                      )}
-                    </span>
+                    <CheckBox on={on} dim={id === 'title'} />
                     <span className="truncate text-[13px]">{name}</span>
                   </button>
                   {on && (
@@ -1118,6 +1223,7 @@ function Filters({
   decade,
   formats,
   setParam,
+  setCf,
   tags,
   setTags,
   onClear,
@@ -1129,6 +1235,7 @@ function Filters({
   decade: number | undefined
   formats: string[]
   setParam: (key: string, value: string | number | undefined) => void
+  setCf: (column: FilterColumn, entries: string[]) => void
   tags: number[]
   setTags: (tags: number[]) => void
   onClear: (() => void) | null
@@ -1143,6 +1250,39 @@ function Filters({
   ]
   const name = (id: number) => known.find((t) => t.id === id)?.name ?? '…'
   const any = (label: string) => ({ value: '', label })
+  // The columns' own filters, each as a chip (its column may not be shown).
+  const cf = filters.cf ?? []
+  const columnChips: [FilterColumn, string][] = []
+  for (const col of Object.values(COLUMNS)) {
+    if (!col.filter) continue
+    if (col.filter === 'tempo') {
+      const r = rangeFilter(cf)
+      if (r)
+        columnChips.push([
+          'tempo',
+          r.from !== undefined && r.to !== undefined
+            ? `Tempo: ${r.from}–${r.to} BPM`
+            : r.from !== undefined
+              ? `Tempo: ${r.from} BPM or more`
+              : `Tempo: up to ${r.to} BPM`,
+        ])
+      continue
+    }
+    const f = valuesFilter(cf, col.filter)
+    if (!f) continue
+    const shown = (v: string) =>
+      v === ''
+        ? 'none'
+        : col.filter === 'sounds'
+          ? (v.split('---').at(-1) ?? v)
+          : col.filter === 'genre'
+            ? name(Number(v))
+            : col.filter === 'format'
+              ? v.toUpperCase()
+              : v
+    const list = f.values.slice(0, 3).map(shown).join(', ') + (f.values.length > 3 ? ` and ${f.values.length - 3} more` : '')
+    columnChips.push([col.filter, `${col.label}: ${f.mode === 'not' ? `not ${list}` : list}`])
+  }
   return (
     <div className="mb-3 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -1242,8 +1382,34 @@ function Filters({
           </button>
         )}
       </div>
-      {tags.length > 0 && (
+      {(tags.length > 0 || columnChips.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
+          {columnChips.map(([column, text]) => (
+            <span
+              key={column}
+              className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-3 pr-1 text-xs font-medium text-accent"
+            >
+              {text}
+              <button
+                type="button"
+                aria-label={`Clear the filter: ${text}`}
+                onClick={() => setCf(column, [])}
+                className="flex size-5 items-center justify-center rounded-full hover:bg-accent/20"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </span>
+          ))}
           {tags.map((id) => (
             <span
               key={id}

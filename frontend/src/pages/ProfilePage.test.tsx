@@ -7,6 +7,7 @@ import { ProfilePage } from './ProfilePage'
 import { Appearance, Fades, Playing, PlayLayout } from './SettingsTabs'
 
 let saved: unknown = null
+let dev = true
 
 beforeEach(() => {
   saved = null
@@ -17,6 +18,7 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }))
+  dev = true
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -41,6 +43,7 @@ beforeEach(() => {
         saved = await input.json()
         return json({ ...me, preferences: saved })
       }
+      if (url.pathname === '/api/dev') return json({ dev })
       if (url.pathname === '/api/auth/me') return json(me)
       if (url.pathname.startsWith('/api/libraries') || url.pathname === '/api/auth/passkeys') return json([])
       if (url.pathname === '/api/sharing' || url.pathname === '/api/cast') return new Response(null, { status: 404 })
@@ -155,6 +158,20 @@ describe('Profile', () => {
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { skip_fade: true, hold_fade: true } }))
   })
 
+  it('shows Between tracks’ advanced settings only in dev mode', async () => {
+    dev = false
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Fades />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('Smooth fades')).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByRole('button', { name: 'Advanced' })).not.toBeInTheDocument()
+  })
+
   it('sets how quiet a track’s ending and intro are, for smooth fades', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -167,7 +184,8 @@ describe('Profile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Advanced' }))
     const ending = screen.getByRole('slider', { name: 'Quiet ending below' })
     expect(ending).toHaveValue('-20')
-    expect(screen.getAllByText('\u221220 dB')).toHaveLength(2)
+    expect(screen.getByText('\u221220 dB')).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Quiet intro below' })).toHaveValue('-16')
     fireEvent.change(ending, { target: { value: '-15' } })
     fireEvent.pointerUp(ending)
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { fade_end_db: -15 } }))

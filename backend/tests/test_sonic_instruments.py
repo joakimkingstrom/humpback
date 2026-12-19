@@ -12,9 +12,11 @@ from sqlalchemy import text
 from humpback import sonic_file, sonic_instruments
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
+from tests import pickers
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sonic_file import _folder, results_file
+from tests.test_sonic_hear import taught
 from tests.test_sync import run_queued_syncs
 
 WORDS = """
@@ -122,19 +124,11 @@ async def test_instruments_are_heard_where_they_stand_out(
 
     # An instrument radio plays nothing else, however long it goes on.
     station = {"source": {"kind": "library"}, "dj": "none", "instrument": {"name": "Saxophone"}}
-    got = await friend.post(
-        f"/api/libraries/{friend_sid}/radio/next",
-        json={"station": station, "count": 5},
-        headers=CSRF,
-    )
-    assert [s["item_key"] for s in got.json()["songs"]] == [301]
+    got = await pickers.station(friend, friend_sid, station, count=5)
+    assert [s["item_key"] for s in got] == [301]
     station["instrument"] = {"name": "Hammond organ", "much": 0}
-    got = await friend.post(
-        f"/api/libraries/{friend_sid}/radio/next",
-        json={"station": station, "count": 5},
-        headers=CSRF,
-    )
-    assert {s["item_key"] for s in got.json()["songs"]} == {303, 304}
+    got = await pickers.station(friend, friend_sid, station, count=5)
+    assert {s["item_key"] for s in got} == {303, 304}
 
     # And any station can leave out what something is heard in, from that much up: Lucky
     # (half of it) goes at "some"; Glory Box (a tenth) only at "a touch".
@@ -144,15 +138,22 @@ async def test_instruments_are_heard_where_they_stand_out(
             "dj": "none",
             "without": [{"name": "Hammond organ", "much": much}, {"name": "Theremin"}],
         }
-        got = await friend.post(
-            f"/api/libraries/{friend_sid}/radio/next",
-            json={"station": station, "count": 9},
-            headers=CSRF,
-        )
-        assert got.status_code == 200, got.text
-        return {s["item_key"] for s in got.json()["songs"]}
+        return {s["item_key"] for s in await pickers.station(friend, friend_sid, station, count=9)}
 
     everything = await without(4)
     assert {303, 304} < everything
     assert await without(1) == everything - {303}
     assert await without(0) == everything - {303, 304}
+
+    # Taught that a Hammond plays from a 6 up, it's heard again by that line: not in Lucky's
+    # 5s, nor in Glory Box's one stretch, so in no track at all. The saxophone stays.
+    assert along == "0000055555"
+    await taught(library_id, "Hammond organ", [(6, True)] * 15 + [(5, False)] * 15)
+    async with get_sessionmaker()() as db:
+        assert await sonic_instruments.hear(db, path, library_id) == 1
+        assert await sonic_instruments.hear(db, path, library_id) is None  # (nothing new)
+    assert (await owner.get(url)).json() == [
+        {"name": "Hammond organ", "tracks": 0},
+        {"name": "Saxophone", "tracks": 1},
+    ]
+    assert await preview(name="Hammond organ", much=0) == set()

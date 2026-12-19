@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from humpback import sonic_artists
 from humpback.config import get_settings
@@ -18,8 +18,9 @@ from humpback.db.models import (
     SonicImport,
     SonicNeighbour,
     SonicScan,
+    SoniversePoint,
 )
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_sonic_file import _folder, _read, results_file
 from tests.test_sonic_region import numbers
 from tests.test_sync import owner_with_library
@@ -58,6 +59,9 @@ async def test_sounds_like_on_a_library_of_our_own(
     assert await _read(path) == {library_id: 4}
     numbers(data_dir, {f"flac-md5:{key:032x}": vector for key, vector in vectors.items()})
     url = f"/api/libraries/{sid}/library/artists/100/sounds-like"
+    soniverse = f"/api/libraries/{sid}/soniverse"
+    # A Plex server has no analysis of ours to place its artists by.
+    assert (await owner.get(soniverse)).json()["state"] == "unavailable"
     async with get_sessionmaker()() as db:
         # A Plex server's are Plex's to say: nothing is worked out for it.
         assert await sonic_artists.scan_due(db, data_dir) == {}
@@ -79,6 +83,12 @@ async def test_sounds_like_on_a_library_of_our_own(
         ]  # fmt: skip
         # Not again until the analysis has been read since, and a day has gone by.
         assert await sonic_artists.scan_due(db, data_dir) == {}
+        # A library with no soniverse yet (worked out before there was one) gets one at the
+        # next look, not a day later; then that's that.
+        await db.execute(delete(SoniversePoint))
+        await db.commit()
+        assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
+        assert await sonic_artists.scan_due(db, data_dir) == {}
         later = dt.datetime.now(dt.UTC) + dt.timedelta(days=2)
         assert await sonic_artists.scan_due(db, data_dir, later) == {}
         await db.execute(update(SonicImport).values(imported_at=later))
@@ -89,3 +99,14 @@ async def test_sounds_like_on_a_library_of_our_own(
     near = (await owner.get(url)).json()
     assert [a["item_key"] for a in near] == [101, 102]
     assert near[0]["name"] == "Portishead"
+    # The soniverse is worked out with them: everybody placed, with who they sound like.
+    found = (await owner.get(soniverse)).json()
+    assert found["state"] == "ready" and found["made_at"]
+    by_key = {a["key"]: a for a in found["artists"]}
+    assert set(by_key) == {100, 101, 102}
+    assert by_key[101]["name"] == "Portishead" and by_key[101]["tracks"] == 1
+    assert by_key[100]["near"] == [101, 102]
+    assert len(by_key[100]["p3"]) == 3 and len(by_key[100]["p2"]) == 2
+    # Playing them: their tracks.
+    played = await owner.post(f"{soniverse}/tracks", json={"artists": [101]}, headers=CSRF)
+    assert played.json() == {"item_keys": [304]}

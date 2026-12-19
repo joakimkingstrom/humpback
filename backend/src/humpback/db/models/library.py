@@ -319,6 +319,23 @@ class BandMembers(Base):
     peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
 
 
+class ArtistYears(Base):
+    """The years an artist has been active (artist pages), by their MusicBrainz ID, for every
+    server: from the "years active" in their English Wikipedia infobox, else Wikidata's work
+    period, else a band's MusicBrainz life span. No periods: none found (kept so it isn't asked
+    again soon). See humpback.active_years."""
+
+    __tablename__ = "artist_years"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # [[start, end], ...] in order; end None: still active.
+    periods: Mapped[list[list[int | None]]] = mapped_column(JSONB, default=list)
+    source: Mapped[str | None] = mapped_column(String(24))  # "wikipedia", "wikidata", ...
+    url: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AlbumRating(Base):
     """How a source's listeners and reviewers rate an album (`mbid`: the album's MusicBrainz
     ID as the library has it; `source`: "critiquebrainz", "discogs"): 0 to 10, with how
@@ -328,7 +345,8 @@ class AlbumRating(Base):
     __tablename__ = "album_ratings"
 
     mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
-    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    # (Up to 48: a plugin's is "plugin:<id>".)
+    source: Mapped[str] = mapped_column(String(48), primary_key=True)
     rating: Mapped[float | None] = mapped_column(Float)
     votes: Mapped[int | None]
     url: Mapped[str | None] = mapped_column(Text)
@@ -542,6 +560,29 @@ class SonicScan(Base):
     scanned_at: Mapped[dt.datetime]
     artists: Mapped[int] = mapped_column(default=0)
     links: Mapped[int] = mapped_column(default=0)
+
+
+class SoniversePoint(Base):
+    """Where an artist sits on a server's soniverse (humpback.soniverse): a place in 3D and
+    one in 2D (each its own layout), their broad genre and likeliest style, and how crowded
+    it is around them in each (0 spread out, 1 the most crowded). Worked out with the
+    artists' sonic neighbours, for a library of our own."""
+
+    __tablename__ = "soniverse_points"
+    __table_args__ = (PrimaryKeyConstraint("library_id", "artist_item_key"),)
+
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    artist_item_key: Mapped[int] = mapped_column(BigInteger)
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    z: Mapped[float] = mapped_column(Float)
+    u: Mapped[float] = mapped_column(Float)
+    v: Mapped[float] = mapped_column(Float)
+    crowd3: Mapped[float] = mapped_column(Float, default=0.0)
+    crowd2: Mapped[float] = mapped_column(Float, default=0.0)
+    # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
+    genre: Mapped[str] = mapped_column(String(20))
+    style: Mapped[str | None] = mapped_column(String(100))
 
 
 class TrackAnalysis(Base):

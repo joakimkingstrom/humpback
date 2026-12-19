@@ -15,6 +15,8 @@ export function Dialog({
   panelClassName = 'max-h-[90dvh] w-full max-w-2xl',
   fill = false,
   actions,
+  bare = false,
+  blurPage = false,
 }: {
   title: string
   subtitle?: ReactNode
@@ -30,6 +32,12 @@ export function Dialog({
   fill?: boolean
   /** Controls of its own in the header, left of the close button. */
   actions?: ReactNode
+  /** No header: the contents are the whole panel (with a close button of their own); the
+   * title names it for screen readers. */
+  bare?: boolean
+  /** The page's content is blurred behind it, not the app's background (which may be
+   * blurred already). */
+  blurPage?: boolean
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -68,53 +76,68 @@ export function Dialog({
     }
   }, [previous])
 
+  useEffect(() => {
+    if (!blurPage) return
+    document.body.dataset.blurPage = ''
+    return () => {
+      delete document.body.dataset.blurPage
+    }
+  }, [blurPage])
+
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${blurPage ? 'bg-black/40' : 'bg-black/60 backdrop-blur-sm'}`}
       onMouseDown={(e) => e.target === e.currentTarget && away()}
     >
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={`${id}-title`}
+        aria-labelledby={bare ? undefined : `${id}-title`}
+        aria-label={bare ? title : undefined}
         className={`flex ${panelClassName} flex-col rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl`}
       >
-        <header className="flex items-start gap-3 border-b border-border px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <h2 id={`${id}-title`} className="text-base font-semibold">
-              {title}
-            </h2>
-            {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
-          </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-          {onMinimise && (
-            <Tooltip content="Minimise: keeps playing">
+        {bare ? (
+          children
+        ) : (
+          <>
+            <header className="flex items-start gap-3 border-b border-border px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <h2 id={`${id}-title`} className="text-base font-semibold">
+                  {title}
+                </h2>
+                {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+              </div>
+              {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+              {onMinimise && (
+                <Tooltip content="Minimise: keeps playing">
+                  <button
+                    type="button"
+                    onClick={onMinimise}
+                    aria-label="Minimise"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    –
+                  </button>
+                </Tooltip>
+              )}
               <button
                 type="button"
-                onClick={onMinimise}
-                aria-label="Minimise"
+                autoFocus
+                onClick={onClose}
+                aria-label="Close"
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
               >
-                –
+                ×
               </button>
-            </Tooltip>
-          )}
-          <button
-            type="button"
-            autoFocus
-            onClick={onClose}
-            aria-label="Close"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
-          >
-            ×
-          </button>
-        </header>
-        <div
-          className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'overflow-y-auto'} px-5 py-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:pb-4`}
-        >
-          {children}
-        </div>
+            </header>
+            <div
+              className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'overflow-y-auto'} px-5 py-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:pb-4`}
+            >
+              {children}
+            </div>
+          </>
+        )}
       </div>
     </div>,
     document.body,

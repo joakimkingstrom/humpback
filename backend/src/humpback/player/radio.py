@@ -42,6 +42,7 @@ from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
+from humpback.player import dj_log, no_sound
 from humpback.player.guest_dj import (
     bridge_length,
     nearest,
@@ -209,6 +210,10 @@ async def next_songs(
     """The next `count` songs for the station (more when the DJ adds songs to lead the way;
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
+    why: list[str] = []  # (in dev mode, each pick's reason: humpback.player.dj_log)
+    if not await no_sound.analysed(db, conn.library_id):
+        spec = no_sound.without_sound(spec)
+        why.append("Station: no sound analysis, so no DJ and no sound dials")
     songs, mix = await _pool(db, conn, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:
@@ -234,6 +239,10 @@ async def next_songs(
         and (s.album_key is None or s.album_key not in tagged)
     ]
     by_key = {s.item_key: s for s in allowed}
+    if dj_log.on() and len(allowed) < len(songs):
+        why.append(
+            f"Station: {len(allowed)} of {len(songs)} tracks to choose from, after what's left out"
+        )
     played = list(history)
     taken = set(played)
     # Versions of a song played count as played (by artist and title).
@@ -270,50 +279,74 @@ async def next_songs(
     picks = 0
     while picks < count:
         dials = spec.dials
+        lean = ""
         if spec.dj == "arc":
             at = elapsed_s + len(out) * SONG_S
             dials = dials.model_copy(update={"energy": arc_energy(at)})
+            lean = f", the energy arc at {arc_energy(at)} ({at // 60} minutes in)"
         recent = {by_key[k].artist_key for k in played[-ARTIST_GAP:] if k in by_key}
         prev = played[-1] if played else None
         last = mix.get(prev) if prev is not None else None
         pick: Song | None = None
         near_keys: list[int] = []
+        how = ""
         if prev is None:
-            pick = _choose(
-                [s for s in _seeds(spec, allowed) if fresh(s, set())],
-                dials,
-                rng,
-                lately,
-                own=turned,
-            )
+            seeds = [s for s in _seeds(spec, allowed) if fresh(s, set())]
+            pick = _choose(seeds, dials, rng, lately, own=turned)
+            how = f"to start, from {len(seeds)} seeds"
         else:
             near_keys = await nearest(prev, own)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
                 pick = _choose(near, dials, rng, lately, last, mix, own=turned)
+                if pick is not None:
+                    how = (
+                        f"{dj_log.rank_in(pick.item_key, near_keys)} that sound like the last "
+                        f"({len(near)} of them to choose from)"
+                    )
+        if pick is None and spec.source.refs:  # (back to the chosen artists)
+            pool = [s for s in _seeds(spec, allowed) if fresh(s, recent)]
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            how = how or f"back to the chosen artists, {len(pool)} tracks"
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
             ]
             pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            how = how or f"from the whole station, {len(pool)} tracks"
         if pick is None:
+            why.append("Station: nothing left to play")
             break  # (nothing left to play)
         far = pick.item_key not in near_keys
         if prev is not None and spec.dj == "bridge" and far:
             path = await sonic_path(prev, pick.item_key, own)
             on = [by_key[k] for k in path if k in by_key]
-            for song in along(on, bridge_length(len(on), *bridge), heard, rng):
+            bridged = along(on, bridge_length(len(on), *bridge), heard, rng)
+            for song in bridged:
                 extra(song)
+            if dj_log.on():
+                lead = ", ".join(dj_log.named(b.artist, b.title) for b in bridged) or "none"
+                why.append(
+                    f"The Roadie, before {dj_log.named(pick.artist, pick.title)}: {lead} "
+                    f"(a sonic path of {len(path)}, {len(on)} on the station; "
+                    f"the setting {bridge[0]} to {bridge[1]})"
+                )
+        if dj_log.on():
+            why.append(f"Station: {dj_log.named(pick.artist, pick.title)} ({how}{lean})")
         take(pick)
         picks += 1
+    for line in why:
+        dj_log.note(user_id, line)
     return out
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
-    """Where it starts: the artist's, album's or song's songs, else the whole source."""
+    """Where it starts: the artist's, album's or song's songs (or the chosen artists'), else
+    the whole source."""
     ref = spec.source.ref
     if spec.source.kind == "artist":
-        return [s for s in allowed if s.artist_key == ref] or allowed
+        chosen = {ref, *spec.source.refs}
+        return [s for s in allowed if s.artist_key in chosen] or allowed
     if spec.source.kind == "album":
         return [s for s in allowed if s.album_key == ref] or allowed
     if spec.source.kind == "song":

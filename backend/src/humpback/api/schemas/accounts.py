@@ -127,6 +127,14 @@ class PasskeyOut(BaseModel):
     last_used_at: dt.datetime | None
 
 
+class SignedInOut(BaseModel):
+    key: str = Field(description="Names the session, to sign it out.")
+    device: str = Field(description='From its user agent: "The iPhone app", "Safari on Mac".')
+    signed_in_at: dt.datetime
+    last_used_at: dt.datetime = Field(description="Kept to the hour.")
+    current: bool = Field(description="The session this request came with.")
+
+
 class AppPasswordIn(BaseModel):
     name: str = Field(min_length=1, max_length=80, description="Which app it's for.")
 
@@ -285,6 +293,12 @@ class HealthOut(BaseModel):
     commit: str | None = Field(description="The commit the image was built from, if known.")
     database: bool
     worker: WorkerHealth
+    api_level: int = Field(
+        description="Raised whenever a route the iPhone app uses changes (humpback.api.app_api)."
+    )
+    api_oldest: int = Field(
+        description="The oldest API level an app may be built for and still work with this server."
+    )
 
 
 class ConnectionStatus(BaseModel):
@@ -371,3 +385,27 @@ class TailscaleOut(BaseModel):
 class TailscaleIn(BaseModel):
     serve: bool
     funnel: bool = False
+
+
+class ApiTokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80, description="What it's for.")
+    areas: dict[str, Literal["read", "write"]] = Field(
+        description="Each area it may use (humpback.api_tokens.AREAS): to read, or to change "
+        "too. An area left out can't be used."
+    )
+    expires_in_days: Literal[30, 90, 365] | None = Field(
+        default=90, description="When it stops working; null: never."
+    )
+
+
+class ApiTokenOut(BaseModel):
+    id: int
+    name: str
+    shown: str = Field(description="Its start, to tell tokens apart.")
+    areas: dict[str, Literal["read", "write"]]
+    created_at: dt.datetime
+    expires_at: dt.datetime | None
+    last_used_at: dt.datetime | None
+    token: str | None = Field(
+        default=None, description="Only when it's just been made: shown once."
+    )

@@ -102,6 +102,24 @@ export const inviteLink = (token: string) => `${window.location.origin}/invite/$
 
 // --- passkeys ---------------------------------------------------------------------------
 
+const signedInWhere = ['auth', 'sessions'] as const
+
+export type SignedInWhere = Schemas['SignedInOut']
+
+/** Where this account is signed in: every browser and app, the one in use first. */
+export function useSignedInWhere() {
+  return useQuery({ queryKey: signedInWhere, queryFn: () => unwrap(api.GET('/api/auth/sessions')) })
+}
+
+/** Sign one of the other browsers or apps out. */
+export function useSignOutThere() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => unwrap(api.DELETE('/api/auth/sessions/{key}', { params: { path: { key } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: signedInWhere }),
+  })
+}
+
 const passkeys = ['auth', 'passkeys'] as const
 
 type Json = Record<string, unknown>
@@ -344,5 +362,33 @@ export function useSetOidcSettings() {
       void qc.invalidateQueries({ queryKey: ['auth', 'oidc'], exact: true })
       void qc.invalidateQueries({ queryKey: identities })
     },
+  })
+}
+
+// --- API tokens: for a person's own scripts and tools (humpback.api_tokens) -----------------
+
+const apiTokens = ['auth', 'api-tokens'] as const
+
+export type ApiTokenIn = Schemas['ApiTokenIn']
+
+/** The person's API tokens (not the tokens themselves). */
+export function useApiTokens() {
+  return useQuery({ queryKey: apiTokens, queryFn: () => unwrap(api.GET('/api/api-tokens')) })
+}
+
+/** A new one: the token itself is in the answer, and nowhere after. */
+export function useAddApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ApiTokenIn) => unwrap(api.POST('/api/api-tokens', { body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokens }),
+  })
+}
+
+export function useRemoveApiToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/api-tokens/{token_id}', { params: { path: { token_id: id } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokens }),
   })
 }

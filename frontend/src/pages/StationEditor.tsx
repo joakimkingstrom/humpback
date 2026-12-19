@@ -5,7 +5,7 @@ import { errorMessage } from '../api/client'
 import { useActiveLibrary, useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { useHasFolders, usePlaylists, usePlaylistSearch } from '../api/playlists'
-import { useInstruments } from '../api/sonic'
+import { useAnalysed, useInstruments } from '../api/sonic'
 import {
   createStation,
   deleteStation,
@@ -28,7 +28,7 @@ import { fieldClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { startStation } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText, stationDjs } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, NO_ANALYSIS_ABOUT, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText, stationDjs } from '../player/stations'
 
 /**
  * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
@@ -92,6 +92,8 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
   const ownDials = useOwnDials(libraryId)
   const own = d.own_dials ?? {}
   const instruments = useHasInstruments(libraryId, instrumentOf(d.instrument))
+  // Without the sound analysis: the DJ and the sound dials greyed out, as they're kept.
+  const analysed = useAnalysed(libraryId)
   const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
 
   const save = async () => {
@@ -166,23 +168,26 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               label="DJ"
               value={d.dj}
               options={stationDjs(friends, d.dj).map((k) => ({ value: k, label: DJ_NAMES[k] }))}
+              disabled={!analysed}
               onChange={(dj) => put({ dj })}
             />
-            <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
+            <p className="text-xs text-muted">{analysed ? DJ_ABOUT[d.dj] : NO_ANALYSIS_ABOUT}</p>
           </Field>
           {instruments && (
             <Field
               title="Instrument (beta)"
               about="Only tracks where Humpback’s analysis detects the instrument. Tracks with more of it play more often. Beta: it finds where an instrument stands out most, for example a saxophone solo in a track that otherwise has no saxophone."
             >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <fieldset disabled={!analysed} className="flex flex-wrap items-center gap-x-3 gap-y-2 disabled:opacity-50">
                 <InstrumentPick libraryId={libraryId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
-              </div>
+              </fieldset>
             </Field>
           )}
           <Field title="Leave out" about="These are never played.">
             <LeaveOut libraryId={libraryId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
-            <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
+            <fieldset disabled={!analysed} className="disabled:opacity-50">
+              <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
+            </fieldset>
           </Field>
           <Field title="Dials" about="What the station leans towards. You can also adjust them while it plays.">
             <div className={dialGrid(dials.length + ownDials.length)}>
@@ -192,7 +197,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
                   label={x.label}
                   positions={x.positions}
                   value={d.dials[x.name] ?? 0}
-                  disabled={d.dj === 'arc' && x.name === 'energy'}
+                  disabled={(d.dj === 'arc' && analysed && x.name === 'energy') || (!analysed && x.name === 'heavy')}
                   onChange={(v) => put({ dials: { ...d.dials, [x.name]: v } })}
                 />
               ))}
@@ -202,12 +207,12 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
                   label={x.label}
                   positions={x.positions}
                   value={own[x.slug] ?? 0}
-                  disabled={false}
+                  disabled={!analysed}
                   onChange={(v) => put({ own_dials: turnedOwnDials({ ...own, [x.slug]: v }) })}
                 />
               ))}
             </div>
-            {d.dj === 'arc' && <p className="text-xs text-muted">With the energy arc, the arc controls the Energy dial.</p>}
+            {d.dj === 'arc' && analysed && <p className="text-xs text-muted">With the energy arc, the arc controls the Energy dial.</p>}
           </Field>
           <Field title="Like a real radio" about="Leave these on for a radio you can steer. Turn them off for one that just plays.">
             <Segmented

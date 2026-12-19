@@ -119,7 +119,11 @@ async def share(db: AsyncSession, user_id: int, show_ids: list[int], shared: boo
         raise NotTheirs
     allowed = [row for row in rows if row.source in MAY_SHARE]
     if shared and not allowed:
-        raise MayNotShare(BY_NAME[rows[0].source].why if rows[0].source in BY_NAME else "")
+        raise MayNotShare(
+            BY_NAME[rows[0].source].why
+            if rows[0].source in BY_NAME
+            else "Gigs from plugins stay on this server: they aren't passed on."
+        )
     for row in allowed:
         row.shared = shared
 

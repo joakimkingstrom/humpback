@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { describeCover, formatDuration, formatList, formatRelative, formatShare } from './format'
+import { describeCover, formatDuration, formatList, formatRelative, formatShare, formatYearsActive } from './format'
 
 describe('format', () => {
   it('formats track durations', () => {
     expect(formatDuration(383_000)).toBe('6:23')
     expect(formatDuration(61_000)).toBe('1:01')
     expect(formatDuration(null)).toBe('')
+  })
+
+  it('formats the years an artist has been active', () => {
+    expect(formatYearsActive([{ start: 1968, end: 1975 }])).toBe('1968–75')
+    expect(formatYearsActive([{ start: 1981, end: null }])).toBe('1981–')
+    expect(
+      formatYearsActive([
+        { start: 1970, end: 1980 },
+        { start: 1990, end: null },
+      ]),
+    ).toBe('1970–80, 1990–')
+    expect(formatYearsActive([{ start: 1999, end: 2003 }])).toBe('1999–2003')
+    expect(formatYearsActive([{ start: 2000, end: 2005 }])).toBe('2000–05')
+    expect(formatYearsActive([{ start: 2007, end: 2007 }])).toBe('2007')
+    expect(formatYearsActive([])).toBe('')
   })
 
   it('formats relative times', () => {

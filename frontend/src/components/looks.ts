@@ -86,3 +86,11 @@ export function choiceTile(picked: boolean): string {
     picked ? 'border-accent bg-accent/10' : 'border-border hover:bg-surface-2'
   }`
 }
+
+/** The info panels (Info… of an album, a track or an artist): a tab, and a round icon button
+ * (close, back). */
+export const infoTab = (on: boolean) =>
+  `relative -mb-px border-b-2 px-0.5 pb-2.5 pt-2 font-semibold ${on ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'} aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:text-muted`
+export const infoRoundIcon = 'flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text'
+/** A name in an info panel that opens what it names. */
+export const infoLink = 'rounded-sm text-left underline decoration-border underline-offset-2 hover:decoration-accent'

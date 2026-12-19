@@ -6,8 +6,8 @@ import { reloadPlay, useReloading } from '../reload'
 import { iconButton } from './looks'
 import { Tooltip } from './Tooltip'
 
-/** The desktop app's back, forward and reload, at the header's left as in a browser (a browser
- * has its own, so they're only in the app). */
+/** The desktop app's back, forward and reload, left of the search (a browser has its own, so
+ * they're only in the app). */
 export function AppNavButtons() {
   const native = nativeBridge()
   const history = useAppHistory()
@@ -17,7 +17,7 @@ export function AppNavButtons() {
   const mac = native.platform === 'darwin'
   const key = (k: string) => (mac ? `⌘${k}` : `Ctrl+${k}`)
   return (
-    <div className="-ml-1 flex shrink-0 items-center gap-0.5">
+    <div className="flex shrink-0 items-center gap-0.5">
       <NavButton label="Back" keys={key('[')} disabled={!history.back} onClick={() => go('back')}>
         <path d="m15 18-6-6 6-6" />
       </NavButton>

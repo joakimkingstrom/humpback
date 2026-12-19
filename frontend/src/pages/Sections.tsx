@@ -28,6 +28,11 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
         help: 'Albums, artists or tracks picked by hand, in an order. Everyone using the library sees them; whoever created one can change it.',
       },
       { to: '/library/stats', label: 'Stats' },
+      {
+        to: '/library/soniverse',
+        label: 'Soniverse',
+        help: 'Your artists placed by what they sound like, in 3D or 2D: the ones that sound alike sit together.',
+      },
       { to: '/library/rate', label: 'Rate' },
     ],
   },

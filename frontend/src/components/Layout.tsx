@@ -1,14 +1,18 @@
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
+import { DEFAULT_PLAYER, useDevMode, useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { goBack, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
+import { DevMenu } from './DevMenu'
+import { SoundLevelPanel } from './SoundLevelPanel'
+import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
+import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
+import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
@@ -181,23 +185,31 @@ export function Layout() {
   const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
   const { active } = useActiveLibrary()
+  // The engine knows whether the sound analysis is there (a station says so as it starts).
+  const analysed = useAnalysed(active?.id)
+  useEffect(() => setAnalysed(analysed), [analysed])
+  const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(
     () =>
       setFades({
         on: playerSettings.fades,
-        seconds: playerSettings.fade_seconds,
-        quietEnd: playerSettings.fade_end_db,
-        quietStart: playerSettings.fade_start_db,
+        // (Outside dev mode, the advanced ones as they're set by default: theirs are kept.)
+        seconds: dev ? playerSettings.fade_seconds : DEFAULT_PLAYER.fade_seconds,
+        quietEnd: dev ? playerSettings.fade_end_db : DEFAULT_PLAYER.fade_end_db,
+        quietStart: dev ? playerSettings.fade_start_db : DEFAULT_PLAYER.fade_start_db,
+        silentIntro: dev ? playerSettings.fade_silent_intro : DEFAULT_PLAYER.fade_silent_intro,
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
       }),
     [
+      dev,
       playerSettings.fades,
       playerSettings.fade_seconds,
       playerSettings.fade_end_db,
       playerSettings.fade_start_db,
+      playerSettings.fade_silent_intro,
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
@@ -231,6 +243,8 @@ export function Layout() {
       }),
     [playerSettings.autoplay, playerSettings.autoplay_albums],
   )
+  // The engine follows the DJ chosen for what plays (kept for the person).
+  useGuestDjSetting()
   // Casting (in Chrome): ready once we know whose receiver it is.
   const cast = useCastSettings(Boolean(me))
   const appId = cast.data?.app_id ?? null
@@ -344,8 +358,6 @@ export function Layout() {
       >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
-          {/* (In the desktop app: back, forward and reload, as a browser has them.) */}
-          <AppNavButtons />
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Humpback home'} onClick={(e) => waveFin(e.currentTarget)}>
             <Wordmark />
@@ -377,8 +389,12 @@ export function Layout() {
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
+            {/* (In the desktop app: back, forward and reload, as a browser has them; by the search.) */}
+            <AppNavButtons />
             <HeaderSearch />
             <ModeSwitch play={play} />
+            {/* (Only in dev mode: see private/dev-mode.md.) */}
+            <DevMenu />
             <ThemeMenu />
             <NotificationBell isAdmin={me.is_admin} />
             {/* (The demo has no one to be, nor to sign out.) */}
@@ -473,6 +489,7 @@ export function Layout() {
         {active && <RememberPlays libraryId={active.id} />}
         <LookUpLyrics />
         <NowPlayingBar />
+        <SoundLevelPanel />
         <QuickMenu />
         <GetStarted />
         <ImportWizard />

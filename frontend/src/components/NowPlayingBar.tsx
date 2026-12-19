@@ -349,7 +349,7 @@ function Frame({
           style={colourLine ? { stroke: `url(#${lineColours})` } : undefined}
         />
       </svg>
-      {curvable && curve && <BarCurve key={item.item_id} curve={curve} bars={bars} done={frac} hot={hot} />}
+      {curvable && curve && <BarCurve key={item.item_id} curve={curve} bars={bars} stops={stops} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? (
         <ErrorLine text={player.error} mini={Boolean(mini)} />
@@ -792,7 +792,19 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
  * played in the accent colour. It grows out of the line as the pointer comes onto it, and
  * sinks back into it the same way as the pointer leaves. With the sound curve (beta) on and
  * the track analysed, its bars in place of the plain curve, as in now playing. */
-export function BarCurve({ curve, bars = [], done, hot }: { curve: string; bars?: SoundBar[]; done: number; hot: boolean }) {
+export function BarCurve({
+  curve,
+  bars = [],
+  stops = [],
+  done,
+  hot,
+}: {
+  curve: string
+  bars?: SoundBar[]
+  stops?: { offset: number; colour: string }[]
+  done: number
+  hot: boolean
+}) {
   const clip = useId()
   return (
     <svg
@@ -809,7 +821,7 @@ export function BarCurve({ curve, bars = [], done, hot }: { curve: string; bars?
         </clipPath>
       </defs>
       {bars.length > 0 ? (
-        <SoundBars bars={bars} done={done} />
+        <SoundBars bars={bars} done={done} curve={curve} stops={stops} />
       ) : (
         <>
           <path d={curve} className="fill-text/25" />

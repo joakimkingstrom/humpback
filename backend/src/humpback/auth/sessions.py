@@ -21,6 +21,60 @@ PIN_COOKIE = "humpback_pin"
 SIGNED_OUT = "humpback_signed_out"
 # Only extend a session's expiry when it's been at least this long since the last extension.
 RENEW_AFTER = dt.timedelta(hours=1)
+# How much of a session's id (itself a hash of its token) names it in Settings: enough to
+# tell sessions apart, and no use for signing in.
+KEY_LENGTH = 16
+# What Humpback's own apps add to their user agent.
+DESKTOP_APP = "HumpbackDesktop/"
+IPHONE_APP = "HumpbackiPhone/"
+
+
+def session_key(session_id: str) -> str:
+    """The name a session goes by in "Where you're signed in"."""
+    return session_id[:KEY_LENGTH]
+
+
+def _system(agent: str) -> str | None:
+    if "iPhone" in agent:
+        return "iPhone"
+    if "iPad" in agent:
+        return "iPad"
+    if "Android" in agent:
+        return "Android"
+    if "Macintosh" in agent or "Mac OS X" in agent:
+        return "Mac"
+    if "Windows" in agent:
+        return "Windows"
+    if "Linux" in agent or "X11" in agent:
+        return "Linux"
+    return None
+
+
+def _browser(agent: str) -> str | None:
+    if "Edg/" in agent:
+        return "Edge"
+    if "Firefox/" in agent or "FxiOS/" in agent:
+        return "Firefox"
+    if "Chrome/" in agent or "CriOS/" in agent:
+        return "Chrome"
+    if "Safari/" in agent:
+        return "Safari"
+    return None
+
+
+def device_name(user_agent: str | None) -> str:
+    """What a session's user agent says it is, in a few words: "The iPhone app", "The
+    desktop app on Mac", "Firefox on Windows"."""
+    agent = user_agent or ""
+    if IPHONE_APP in agent:
+        return "The iPhone app"
+    system = _system(agent)
+    if DESKTOP_APP in agent:
+        return f"The desktop app on {system}" if system else "The desktop app"
+    browser = _browser(agent)
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or (f"A browser on {system}" if system else "Unknown device")
 
 
 async def create_session(

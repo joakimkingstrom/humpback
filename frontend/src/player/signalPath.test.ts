@@ -22,6 +22,7 @@ const flac = {
   peak: null,
   start_ramp: [],
   end_ramp: [],
+  added_by: 'you',
 } as QueueItem
 const out = { sampleRate: 44100, channels: 2, volume: 1, muted: false }
 

@@ -7,7 +7,9 @@ import { useListenBrainz } from '../api/listens'
 import { useActiveLibrary, usePlexConnected } from '../api/library'
 import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
+import { ApiTokensCard } from '../components/ApiTokensCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
+import { PluginsPage } from '../components/PluginsPage'
 import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
@@ -29,6 +31,7 @@ import { NewsAdminCard, YourNewsFeedsCard } from '../components/News'
 import { PasskeysCard } from '../components/PasskeysCard'
 import { LinkedSignInsCard, SignInProviders } from '../components/AccessCards'
 import { PasswordCard } from '../components/PasswordCard'
+import { SignedInCard } from '../components/SignedInCard'
 import { AddScrobbleServiceCard, ScrobbleTargetsCard, type ScrobbleAgain } from '../components/ScrobbleServicesCard'
 import { Select } from '../components/Select'
 import { SetlistFmKeyCard } from '../components/SetlistFmKeyCard'
@@ -341,6 +344,7 @@ const VIEWS: Record<string, () => ReactNode> = {
       ]}
     />
   ),
+  'common/services/plugins': () => <PluginsPage />,
   'common/services/other': () => <OtherServices />,
   'common/tailscale': () => <TailscalePage />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,
@@ -363,7 +367,12 @@ const VIEWS: Record<string, () => ReactNode> = {
   'you/appearance': () => <Appearance />,
   'you/account/general': () => (
     <Columns
-      left={<PasswordCard />}
+      left={
+        <>
+          <PasswordCard />
+          <SignedInCard />
+        </>
+      }
       right={
         <>
           <PasskeysCard />
@@ -373,7 +382,7 @@ const VIEWS: Record<string, () => ReactNode> = {
     />
   ),
   'you/account/scrobbling': () => <Scrobbling />,
-  'you/account/tokens': () => <Columns left={<AppPasswordsCard />} right={null} />,
+  'you/account/tokens': () => <Columns left={<AppPasswordsCard />} right={<ApiTokensCard />} />,
   'you/account/news': () => <YourNewsFeedsCard />,
   'you/data/scrobbles': () => <Scrobbles />,
   'you/data/gigs': () => <Columns left={<GigImportCard />} right={<GigExportCard />} />,

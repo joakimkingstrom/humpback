@@ -5,13 +5,15 @@ import {
   addToQueue,
   createQueue,
   fetchAlbumNeighbour,
-  fetchMoar,
   fetchQueue,
   fetchRamps,
   moveInQueue,
+  queueMoar,
   removeFromQueue,
   sendTimeline,
+  setQueueDj,
   shuffleQueue,
+  tuneQueueStation,
   airplayBase,
   streamUrl,
   type Queue,
@@ -19,13 +21,25 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
-import { fadeIn, fadeOut, fadePlan, handoverAfter, skipFade, type FadeOptions, type Press } from './fades'
+import { log, named, secs } from './devLog'
+import {
+  fadeIn,
+  fadeOut,
+  fadePlan,
+  gapless,
+  handoverAfter,
+  quietSpan,
+  skipFade,
+  type FadeOptions,
+  type FadePlan,
+  type Press,
+} from './fades'
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { NO_DIALS } from '../dials'
-import { guestDjOf, playsAlong } from './stations'
-import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
+import { NO_ANALYSIS_NOTE, usesSound } from './stations'
+import { specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
  * The player's engine: a plain module, made once, outside React, so navigating, re-rendering
@@ -36,6 +50,11 @@ import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, 
  * it); the engine holds the part around the playing song and reads more as it goes. The
  * server is told what's playing (timelines, which is where plays are counted), and the queue
  * and the place in it are remembered, so a reload comes back where it was (paused).
+ *
+ * The DJs are the server's too (humpback.player.queue_djs): as a timeline says a track
+ * started, it puts the DJ's tracks in after it and keeps a station ten ahead, and the
+ * timeline's answer says the queue changed, so it's read again. Who put each track in, and
+ * where two were already close enough, come with the queue.
  */
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -68,8 +87,8 @@ export type PlayerState = {
   radio: boolean
   /** Queue items a DJ put in (a station's, or the one on what's playing; marked in the queue). */
   dj: number[]
-  /** The DJ on what's playing (not a station: it has its own), kept in this browser; null:
-   * none. Its tracks go in after each of yours as it starts. */
+  /** The DJ on what's playing (not a station: it has its own), kept for the person; null:
+   * none. Its tracks go in after each of yours as it starts (the server puts them in). */
   guestDj: GuestDj | null
   /** A passing word ("MOAR! … plays next"), gone after a few seconds. */
   note: string | null
@@ -119,7 +138,6 @@ type Saved = {
   label: string | null
   source: QueueSource | null
   station?: PlayingStation | null
-  radio?: { played: number[]; ids: number[] }
 }
 
 const SOURCES: string[] = ['songs', 'album', 'playlist', 'artist']
@@ -135,15 +153,6 @@ function loadSaved(): Partial<Saved> {
 }
 
 const saved = loadSaved()
-
-const GUEST_DJ_KEY = 'humpback-guest-dj'
-function loadGuestDj(): GuestDj | null {
-  try {
-    return guestDjOf(localStorage.getItem(GUEST_DJ_KEY))
-  } catch {
-    return null
-  }
-}
 
 let state: PlayerState = {
   libraryId: null,
@@ -164,7 +173,7 @@ let state: PlayerState = {
   station: null,
   radio: false,
   dj: [],
-  guestDj: loadGuestDj(),
+  guestDj: null,
   note: null,
   noteAction: null,
   moar: [],
@@ -173,11 +182,6 @@ let state: PlayerState = {
   previous: null,
 }
 let source: QueueSource | null = saved.source ?? null
-// A station: the songs it has queued (its history, to go on from) and their items (the ones a
-// turn of a dial can replace).
-let radioPlayed: number[] = saved.radio?.played ?? []
-let radioIds: number[] = saved.radio?.ids ?? []
-const AHEAD = 10 // songs a station keeps ahead (the queue shows twelve)
 const listeners = new Set<() => void>()
 
 function set(next: Partial<PlayerState>) {
@@ -212,7 +216,8 @@ export function current(): QueueItem | null {
 // --- the decks ----------------------------------------------------------------------------
 
 // `gain` is the deck's fade (0 to 1), under the volume.
-type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number }
+/** `item`: the track last loaded on it (what it plays while it's still `itemId`). */
+type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number; item?: QueueItem }
 let decks: [Deck, Deck] | null = null
 let live = 0 // which deck is playing
 
@@ -269,7 +274,7 @@ function wire(deck: Deck, n: number) {
     if (handover && Date.now() >= handover.at) settleHandover()
     if (!mine()) return
     set({ position: el.currentTime })
-    if (Number.isFinite(el.duration) && el.duration - el.currentTime < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
+    if (Number.isFinite(el.duration) && el.duration - el.currentTime < preloadLead()) preloadNext()
     maybeFade(el)
     positionToMediaSession()
   })
@@ -279,14 +284,21 @@ function wire(deck: Deck, n: number) {
   el.addEventListener('playing', () => {
     // (The Web Audio chain, made before anything was clicked, waits to be let go: as soon as
     // something plays, or nothing's heard.)
-    if (chain?.ctx.state === 'suspended') void chain.ctx.resume()
+    wakeChain()
     if (!mine()) return
+    clearTimeout(stuckTimer)
+    pausedSince = null
     failures = 0
     set({ status: 'playing' })
     timeline('playing')
   })
   el.addEventListener('waiting', () => {
-    if (mine() && state.status === 'playing') timeline('buffering')
+    if (!mine()) return
+    if (state.status === 'playing') timeline('buffering')
+    watchStuck(deck)
+  })
+  el.addEventListener('stalled', () => {
+    if (mine() && !el.paused) watchStuck(deck)
   })
   el.addEventListener('pause', () => {
     if (ownPause && mine()) {
@@ -294,6 +306,8 @@ function wire(deck: Deck, n: number) {
       return
     }
     if (!mine() || el.ended) return
+    clearTimeout(stuckTimer)
+    pausedSince = Date.now()
     set({ status: 'paused' })
     timeline('paused')
     remember()
@@ -335,6 +349,9 @@ type Chain = {
   fades: GainNode[]
   levels: GainNode[]
   cuts: GainNode[]
+  meters: AnalyserNode[]
+  /** What goes out, each channel (left, right), after the limiter: the live meter. */
+  outs: AnalyserNode[]
   limiter: DynamicsCompressorNode
   pre: GainNode
   bands: BiquadFilterNode[]
@@ -350,6 +367,15 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    // (Listened to only: what goes out, for the sound level panel's live meter.)
+    const outSplit = ctx.createChannelSplitter(2)
+    limiter.connect(outSplit)
+    const outs = [0, 1].map((channel) => {
+      const out = ctx.createAnalyser()
+      out.fftSize = OUT_SAMPLES
+      outSplit.connect(out, channel)
+      return out
+    })
     const pre = ctx.createGain()
     const bands = BANDS.map((hz, i) => {
       const band = ctx.createBiquadFilter()
@@ -362,8 +388,17 @@ function makeChain(): Chain | null {
     const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
+    const meters: AnalyserNode[] = []
     for (const d of getDecks()) {
       const source = ctx.createMediaElementSource(d.el)
+      // (How loud its track is, for the sound level panel: before the fades and levelling, in
+      // one channel, as the server measures it.)
+      const meter = ctx.createAnalyser()
+      meter.fftSize = METER_SAMPLES
+      meter.channelCount = 1
+      meter.channelCountMode = 'explicit'
+      source.connect(meter)
+      meters.push(meter)
       // (Its fades: drawn by the audio thread, smoothly, whatever the page is doing.)
       const fade = ctx.createGain()
       fade.gain.value = d.gain
@@ -393,7 +428,7 @@ function makeChain(): Chain | null {
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, fades, levels, cuts, limiter, pre, bands }
+    chain = { ctx, fades, levels, cuts, meters, outs, limiter, pre, bands }
     tuneChain()
     return chain
   } catch {
@@ -423,6 +458,84 @@ function tuneChain() {
 }
 
 const safari = () => typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
+
+// --- the sound level panel -------------------------------------------------------------------
+
+/** Samples each level is taken over: about two thirds of a second (the server's ramps take
+ * half a second each). */
+const METER_SAMPLES = 32768
+let meterBuffer: Float32Array<ArrayBuffer> | null = null
+
+/** A deck playing, for the sound level panel. `role`: the track playing, the one ending under
+ * the next, or the one coming in. `db`: how loud it is now (dB, full scale), heard as it
+ * plays; null where the sound can't be heard here (Safari, a browser without Web Audio). */
+export type DeckLevel = {
+  item: QueueItem
+  role: 'playing' | 'outgoing' | 'incoming'
+  db: number | null
+  at: number
+  length: number
+}
+
+/** The sound level panel's on: the sound chain is made, so the decks can be heard (not in
+ * Safari: see above). */
+export function setMetering(on: boolean) {
+  if (on && !safari()) makeChain()
+}
+
+/** The decks playing now, the one playing first. None while casting. */
+export function deckLevels(): DeckLevel[] {
+  if (!decks || remote) return []
+  const out: DeckLevel[] = []
+  for (const k of [live, 1 - live]) {
+    const d = decks[k]
+    if (d.el.paused || !d.item || d.item.item_id !== d.itemId) continue
+    const role = k === live ? (handover?.from === d ? 'outgoing' : 'playing') : handover?.to === d ? 'incoming' : 'outgoing'
+    out.push({ item: d.item, role, db: heardDb(k), at: d.el.currentTime, length: d.el.duration })
+  }
+  return out
+}
+
+function heardDb(k: number): number | null {
+  const meter = chain?.meters[k]
+  if (!meter) return null
+  if (meterBuffer?.length !== meter.fftSize) meterBuffer = new Float32Array(meter.fftSize)
+  meter.getFloatTimeDomainData(meterBuffer)
+  let sum = 0
+  for (const v of meterBuffer) sum += v * v
+  const power = sum / meterBuffer.length
+  return power > 0 ? Math.max(-90, 10 * Math.log10(power)) : -90
+}
+
+/** Samples the live meter reads at a time: about 46 ms at 44.1 kHz. */
+const OUT_SAMPLES = 2048
+let outBuffer: Float32Array<ArrayBuffer> | null = null
+
+/** One channel of what goes out now: its peak and its RMS (dB, full scale; −90 for silence). */
+export type OutputLevel = { peak: number; rms: number }
+
+/** What goes out now, left and right, after the fades, levelling, equaliser and limiter (the
+ * sound level panel's live meter). None where it can't be heard here: casting, Safari, a
+ * browser without Web Audio, or before anything has played. */
+export function outputLevels(): OutputLevel[] | null {
+  if (!chain || remote) return null
+  return chain.outs.map((out) => {
+    if (outBuffer?.length !== out.fftSize) outBuffer = new Float32Array(out.fftSize)
+    out.getFloatTimeDomainData(outBuffer)
+    let sum = 0
+    let peak = 0
+    for (const v of outBuffer) {
+      sum += v * v
+      const a = Math.abs(v)
+      if (a > peak) peak = a
+    }
+    const power = sum / outBuffer.length
+    return {
+      peak: peak > 0 ? Math.max(-90, 20 * Math.log10(peak)) : -90,
+      rms: power > 0 ? Math.max(-90, 10 * Math.log10(power)) : -90,
+    }
+  })
+}
 
 /** Whether the equaliser can work here: it needs the sound chain, which Safari doesn't get
  * (see above), nor a browser without Web Audio. */
@@ -659,14 +772,94 @@ function maybeFade(el: HTMLAudioElement) {
   const [from, to] = [withRamps(now), withRamps(next)]
   const plan = fadePlan(from, to, fades)
   if (!plan || el.duration - el.currentTime > plan.start) return
-  void playIndex(state.index + 1, { overlap: { shownAfter: handoverAfter(plan, from, to) } })
+  const shownAfter = handoverAfter(plan, from, to)
+  log(
+    `In the quiet ending of ${named(now)}: ${named(next)} starts ${secs(plan.start)} before the end ` +
+      `(quiet ending ${secs(quietSpan(from.end_ramp, fades.quietEnd) ?? 0)}, quiet intro ${secs(quietSpan(to.start_ramp, fades.quietStart) ?? 0)}), ` +
+      `shown after ${secs(shownAfter)}` +
+      (plan.cut ? `; the ending fades out over ${secs(plan.cut.seconds)} from ${secs(plan.cut.after)} in` : ''),
+  )
+  void playIndex(state.index + 1, { overlap: { shownAfter, cut: plan.cut } })
+}
+
+/** What the next fade will be, for dev mode's panel: the playing track's quiet ending, the
+ * next one's quiet intro, the plan, and how long till the next starts (seconds). `why`: why
+ * there's no plan. */
+export type FadeOutlook = {
+  next: QueueItem | null
+  tail: number | null
+  intro: number | null
+  plan: FadePlan | null
+  startsIn: number | null
+  why: string | null
+}
+
+export function fadeOutlook(): FadeOutlook {
+  const now = current()
+  const next = state.items[state.index + 1] ?? null
+  const none = (why: string): FadeOutlook => ({ next, tail: null, intro: null, plan: null, startsIn: null, why })
+  if (!now) return none('Nothing’s playing.')
+  if (!next) return none('Nothing’s next in the queue.')
+  if (!fades.on) return none('Smooth fades are off: the next starts as this one ends.')
+  if (gapless(now, next)) return none('From the same album: gapless, no fade.')
+  if (state.repeat === 'one') return none('Repeating this track.')
+  const [from, to] = [withRamps(now), withRamps(next)]
+  const tail = quietSpan(from.end_ramp, fades.quietEnd)
+  const intro = quietSpan(to.start_ramp, fades.quietStart)
+  const plan = fadePlan(from, to, fades)
+  const el = decks ? playing().el : null
+  const left = el && Number.isFinite(el.duration) ? el.duration - el.currentTime : null
+  return {
+    next,
+    tail,
+    intro,
+    plan,
+    startsIn: plan && left !== null ? Math.max(0, left - plan.start) : null,
+    why:
+      tail === null
+        ? 'This track’s loudness isn’t measured yet: the next starts as it ends.'
+        : plan
+          ? null
+          : 'No quiet ending to overlap: the next starts as this one ends.',
+  }
+}
+
+/** How long before the playing track ends the next is loaded (seconds): in time for its fade,
+ * a long quiet ending's too. */
+function preloadLead(): number {
+  const now = current()
+  const tail = now && fades.on ? (quietSpan(withRamps(now).end_ramp, fades.quietEnd) ?? 0) : 0
+  return Math.max(PRELOAD_LEFT_S, fades.seconds + 20, tail + fades.seconds + 20)
+}
+
+/** A long quiet ending (on `deck`) going out under the next track (on `next`; see fadePlan):
+ * from `after` seconds on, over `seconds`, then let go. Not if the next one isn't playing. */
+let cutting: ReturnType<typeof setTimeout> | undefined
+function cutEnding(deck: Deck, next: Deck, cut: NonNullable<FadePlan['cut']>) {
+  clearTimeout(cutting)
+  const itemId = deck.itemId
+  cutting = setTimeout(() => {
+    if (deck.itemId !== itemId || deck.el.paused || next.el.paused) return
+    log(`The long quiet ending of ${named(deck.item)} fades out over ${secs(cut.seconds)}`)
+    const was = deck.gain
+    ramp(
+      deck,
+      cut.seconds,
+      (p) => was * fadeOut(p),
+      () => deck !== playing() && release(deck),
+    )
+  }, cut.after * 1000)
 }
 
 // --- what's shown while the next track starts ----------------------------------------------
 
 /** Two tracks overlapping: the incoming one (`item`, on `to`) plays, but the outgoing one (on
  * `from`, still the playing deck) is shown until `at`, when the incoming one is the louder. */
-let handover: { from: Deck; to: Deck; item: QueueItem; at: number } | null = null
+let handover: { from: Deck; to: Deck; item: QueueItem; at: number; silent: boolean } | null = null
+/** With a silent intro: how long the incoming track takes to come in, and the outgoing one to
+ * go out, as it takes over (seconds; short, but not a click). */
+const TAKE_OVER_IN_S = 0.3
+const TAKE_OVER_OUT_S = 1
 
 /** The incoming song shown now (its time, or anything done to what's playing, has come). */
 function settleHandover() {
@@ -674,9 +867,23 @@ function settleHandover() {
   if (!h || !decks) return
   handover = null
   // (It couldn't be loaded: the outgoing one plays out, and the next is tried as it ends.)
-  if (h.to.itemId !== h.item.item_id) return
+  if (h.to.itemId !== h.item.item_id) return log(`${named(h.item)} couldn’t be loaded: the one before plays out`)
+  log(`Shown: ${named(h.item)}${h.silent ? ' (silent until now: it comes in, the one before goes out)' : ''}`)
   timeline('stopped')
   live = decks.indexOf(h.to)
+  if (h.silent) {
+    // (Silent till now: it comes in, and the one before goes out.)
+    ramp(h.to, TAKE_OVER_IN_S, fadeIn)
+    if (!h.from.el.paused) {
+      const was = h.from.gain
+      ramp(
+        h.from,
+        TAKE_OVER_OUT_S,
+        (p) => was * fadeOut(p),
+        () => h.from !== playing() && release(h.from),
+      )
+    }
+  }
   const index = state.items.findIndex((x) => x.item_id === h.item.item_id)
   const length = Number.isFinite(h.to.el.duration) ? h.to.el.duration : (h.item.duration_ms ?? 0) / 1000
   set({
@@ -689,10 +896,7 @@ function settleHandover() {
   remember()
   measureAhead()
   if (!h.to.el.paused) timeline('playing')
-  void windowAround(h.item.item_id).then(() => {
-    void topUp()
-    void djAfter(h.item)
-  })
+  void windowAround(h.item.item_id)
 }
 
 /** The fade undone (a seek in the song still shown): it plays on as it was; the incoming song
@@ -701,6 +905,7 @@ function cancelHandover() {
   const h = handover
   if (!h) return
   handover = null
+  clearTimeout(cutting)
   stopRamp(h.from)
   h.from.gain = 1
   release(h.to)
@@ -713,6 +918,11 @@ let lateSeek: number | null = null
 // --- each song's ramps (how its intro and ending go), measured with its levels ---------------
 
 const measured = new Map<number, { start: number[][]; end: number[][] }>()
+
+/** A track's ramps as measured, let go (they were measured again): asked for afresh. */
+export function forgetRamps(itemKey: number) {
+  measured.delete(itemKey)
+}
 
 /** A song with its ramps: its own (Plex gave them), else as measured, when they've come. */
 function withRamps(item: QueueItem): QueueItem {
@@ -821,12 +1031,50 @@ export async function setAirPlayScreen(on: boolean): Promise<void> {
 
 // --- playing ------------------------------------------------------------------------------
 
+/** After a pause this long, the stream's connection is likely gone (a proxy or the server
+ * closes one that's idle): resuming asks for the track again, from where it was. */
+const STALE_AFTER_MS = 60_000
+/** Playing, but not moving on for this long: the stream's asked for again. */
+const STUCK_AFTER_MS = 15_000
+// When the music was paused (null while it plays).
+let pausedSince: number | null = null
+
+/** The deck's track asked for again, from where it is (a new connection: the old one's gone). */
+function reconnect(deck: Deck, item: QueueItem) {
+  log(`${named(item)} asked for again: its sound had stopped coming`)
+  const at = deck.el.currentTime || state.position
+  deck.el.src = sourceFor(item)
+  if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+}
+
+/** The Web Audio chain, let go again if it was stopped: before anything was clicked, or by the
+ * computer sleeping (nothing's heard through it till then, and the music doesn't move). */
+function wakeChain() {
+  const now = chain?.ctx.state as string | undefined
+  if (chain && (now === 'suspended' || now === 'interrupted')) void chain.ctx.resume().catch(() => undefined)
+}
+
+// The playing deck, waiting for its stream: asked for again if it hasn't moved on in a while.
+let stuckTimer: ReturnType<typeof setTimeout> | undefined
+function watchStuck(deck: Deck) {
+  clearTimeout(stuckTimer)
+  const [at, itemId] = [deck.el.currentTime, deck.itemId]
+  stuckTimer = setTimeout(() => {
+    const item = current()
+    if (deck !== playing() || deck.el.paused || !item || deck.itemId !== itemId || itemId !== item.item_id) return
+    if (deck.el.currentTime !== at) return
+    reconnect(deck, item)
+    void deck.el.play().catch(() => undefined)
+  }, STUCK_AFTER_MS)
+}
+
 // A pause the engine makes itself (handing over to the next song) isn't the listener pausing.
 let ownPause = false
 
 function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
+    deck.item = item
     deck.el.src = sourceFor(item)
     applyVolume() // (its own level)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
@@ -844,7 +1092,12 @@ async function playIndex(
     autoplay = true,
     fade,
     overlap,
-  }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number }; overlap?: { shownAfter: number } } = {},
+  }: {
+    at?: number
+    autoplay?: boolean
+    fade?: { out: number; in: number }
+    overlap?: { shownAfter: number; cut?: FadePlan['cut'] }
+  } = {},
 ): Promise<void> {
   const item = state.items[index]
   if (!item) return
@@ -867,8 +1120,6 @@ async function playIndex(
     mediaSession(item)
     remember()
     await windowAround(item.item_id)
-    void topUp()
-    void djAfter(item)
     try {
       await remote.load(item, at, autoplay)
     } catch (error) {
@@ -877,13 +1128,16 @@ async function playIndex(
     return
   }
   if (deferring) {
-    // (Both at full volume: the outgoing one plays out, and is let go as it ends.)
+    // (Both at full volume: the outgoing one plays out, and is let go as it ends. With a silent
+    // intro, the incoming one is silent until it takes over.)
     const [old, incoming] = [playing(), spare()]
+    const silent = Boolean(fades.silentIntro)
     stopRamp(incoming)
-    incoming.gain = 1
+    incoming.gain = silent ? 0 : 1
     load(incoming, item, at)
     applyVolume()
-    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000 }
+    handover = { from: old, to: incoming, item, at: Date.now() + overlap!.shownAfter * 1000, silent }
+    if (overlap!.cut) cutEnding(old, incoming, overlap!.cut)
     stopAudio() // (a preview playing stops)
     try {
       await incoming.el.play()
@@ -912,6 +1166,11 @@ async function playIndex(
     }
     if (deck !== old) release(old)
   }
+  log(
+    crossing
+      ? `Fading into ${named(item)} (out over ${secs(fade!.out)}, in over ${secs(fade!.in)})`
+      : `Playing ${named(item)}${at > 0 ? ` from ${secs(at)}` : ''}`,
+  )
   stopRamp(deck)
   deck.gain = crossing ? 0 : 1
   applyVolume()
@@ -920,12 +1179,9 @@ async function playIndex(
   measureAhead()
   mediaSession(item)
   remember()
-  // (The music starts first: what's around it in the queue, a station's next songs and the
-  // DJ's come while it does.)
-  const around = windowAround(item.item_id).then(() => {
-    void topUp()
-    void djAfter(item)
-  })
+  // (The music starts first: what's around it in the queue comes while it does; a station's
+  // next tracks and the DJ's, once the server hears it started.)
+  const around = windowAround(item.item_id)
   if (autoplay) {
     stopAudio() // (a preview playing stops)
     if (crossing) ramp(deck, fade!.in, fadeIn)
@@ -947,6 +1203,8 @@ function preloadNext() {
 }
 
 async function songEnded(): Promise<void> {
+  const [now, next] = [current(), state.items[state.index + 1]]
+  log(`${named(now)} ended${now && next && gapless(now, next) ? ': the next from the same album follows gapless' : ''}`)
   timeline('stopped', state.duration)
   if (state.repeat === 'one') return playIndex(state.index)
   return advance(1)
@@ -965,6 +1223,7 @@ async function cantPlay(): Promise<void> {
   const deck = playing()
   if (item && state.libraryId !== null && !retried.has(item.item_id)) {
     retried.add(item.item_id)
+    log(`${named(item)} couldn’t be played: tried again`)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
     deck.el.src = sourceFor(item)
@@ -978,8 +1237,10 @@ async function cantPlay(): Promise<void> {
     failures = 0
     playing().el.pause()
     set({ status: 'paused', error: 'Tracks can’t be played right now: Humpback may be down. Try again in a while.' })
+    log(`${MAX_FAILURES} tracks in a row couldn’t be played: stopped`)
     return
   }
+  log(`${named(item)} couldn’t be played: skipped`)
   set({ error: item ? `${item.title} couldn’t be played: skipped.` : null })
   return advance(1)
 }
@@ -993,7 +1254,7 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
     await windowAround(current()!.item_id, true)
     if (state.items[state.index + 1]) return playIndex(state.index + 1, { fade })
     if (state.station) {
-      await topUp(true)
+      await moreOfStation()
       if (state.items[state.index + 1]) return playIndex(state.index + 1, { fade })
     }
     if (state.repeat === 'all' && source && state.libraryId !== null) return start(state.libraryId, source, state.label)
@@ -1039,9 +1300,16 @@ async function windowAround(itemId: number, force = false) {
   const near = i < 3 || i > state.items.length - 6
   if (!force && !near) return
   if (state.libraryId === null || state.queueId === null) return
+  const queueId = state.queueId
   try {
-    const q = await fetchQueue(state.libraryId, state.queueId, itemId, WINDOW)
-    take(q, itemId)
+    const q = await fetchQueue(state.libraryId, queueId, itemId, WINDOW)
+    // (The answer can come after the music's moved on, on a slow network say: then it's the
+    // track playing now that's shown as playing, not the one it was asked for; and nothing
+    // of a queue that's been replaced since.)
+    if (state.queueId !== queueId) return
+    const now = current()?.item_id ?? itemId
+    if (now !== itemId && !q.items.some((x) => x.item_id === now)) return
+    take(q, now)
   } catch {
     // (not fatal: the songs already known still play)
   }
@@ -1056,8 +1324,43 @@ function take(q: Queue, itemId: number | null) {
     index: at < 0 ? 0 : at,
     total: q.total,
     shuffled: q.shuffled,
+    ...whatPlaysIt(q),
   })
   measureAhead()
+}
+
+/** What the server says plays the queue: a station (its dials as turned here while a turn is
+ * on its way), or the DJ on anything; and who put each track in. */
+function whatPlaysIt(q: Queue): Partial<PlayerState> {
+  const st = q.station
+  const station: PlayingStation | null = st
+    ? {
+        id: st.id,
+        name: st.name,
+        // (The server sends it whole: as saved, with its defaults.)
+        spec: turning && state.station ? state.station.spec : specOf(st.spec as StationSpec),
+        rules: st.rules,
+        startedAt: Date.parse(st.started_at),
+      }
+    : null
+  return {
+    station,
+    radio: station !== null,
+    guestDj: station ? state.guestDj : (q.dj ?? null),
+    dj: q.items.filter((x) => x.added_by === 'dj').map((x) => x.item_id),
+    moar: q.items.filter((x) => x.added_by === 'moar').map((x) => x.item_id),
+    close: q.close ?? [],
+  }
+}
+
+/** The queue read again (the server changed it: a DJ's tracks, a station's next ones). */
+async function readAgain(): Promise<void> {
+  const item = current()
+  if (!item) return
+  await windowAround(item.item_id, true)
+  // (What's next may have changed: the spare deck loads it again, unless it's playing out.)
+  if (decks && spare().el.paused && spare().itemId !== state.items[state.index + 1]?.item_id) spare().itemId = null
+  remember()
 }
 
 // --- what the app calls -------------------------------------------------------------------
@@ -1077,7 +1380,6 @@ export async function start(libraryId: number, what: QueueSource, label: string 
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = what
-  djDone.clear()
   const radio = false
   set({
     libraryId,
@@ -1118,7 +1420,9 @@ export type StationSnapshot = {
   elapsed_s: number
 }
 
-/** The station playing, as a saved session keeps it (null: none). */
+/** The station playing, as a saved session keeps it (null: none). What it has played is what
+ * this player has of its queue (the server keeps the rest with the queue, for as long as it's
+ * kept). */
 export function playingStation(): StationSnapshot | null {
   const st = state.station
   if (!st) return null
@@ -1127,7 +1431,7 @@ export function playingStation(): StationSnapshot | null {
     name: st.name,
     spec: st.spec,
     rules: st.rules,
-    played: radioPlayed.slice(-500),
+    played: state.items.map((x) => x.item_key).slice(-500),
     elapsed_s: Math.max(0, Math.round((Date.now() - st.startedAt) / 1000)),
   }
 }
@@ -1150,8 +1454,6 @@ export async function resumeSession(libraryId: number, s: Resumable): Promise<vo
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = s.station ? null : s.source
   const st = s.station
-  radioPlayed = st ? [...st.played] : []
-  radioIds = []
   const radio = Boolean(st)
   set({
     libraryId,
@@ -1169,22 +1471,21 @@ export async function resumeSession(libraryId: number, s: Resumable): Promise<vo
   try {
     const q = await fetchQueue(libraryId, s.queueId, s.itemId, WINDOW)
     if (!q.items.some((x) => x.item_id === s.itemId)) throw new Error('gone')
+    // (A station's queue from before the server kept its stations: started again, below.)
+    if (st && !q.station) throw new Error('not kept')
     take(q, s.itemId)
   } catch {
     try {
       const songs: QueueSource = { kind: 'songs', item_keys: s.songs }
-      if (!st) {
-        source = songs
-        set({ radio: false })
-      }
-      take(await createQueue(libraryId, songs), null)
+      if (!st) source = songs
+      // (A station goes on from the track that was playing, with what it had played.)
+      const made = st ? { kind: 'station' as const, item_keys: s.songs, station: { ...st, spec: specOf(st.spec) } } : songs
+      take(await createQueue(libraryId, made), null)
     } catch (error) {
       set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
       return
     }
   }
-  // (The station's songs ahead are its own: turning its dials replaces them.)
-  if (st) radioIds = state.items.slice(state.index).map((x) => x.item_id)
   await playIndex(state.index, { at: s.position })
 }
 
@@ -1223,6 +1524,13 @@ export async function goBack(): Promise<void> {
 
 // --- stations (Humpback's own radio) ---------------------------------------------------
 
+/** Whether the library's tracks have their sound analysed (kept up to date by the app): without
+ * it the server plays a station without its DJ and sound dials, and the DJs put nothing in. */
+let analysed = true
+export function setAnalysed(next: boolean) {
+  analysed = next
+}
+
 /** Start one of Humpback's stations (or a draft of one): its first song, and it keeps a few
  * ahead as it plays. */
 export async function startStation(
@@ -1233,8 +1541,6 @@ export async function startStation(
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = null
-  radioPlayed = []
-  radioIds = []
   const playing: PlayingStation = { ...station, spec: specOf(station.spec), startedAt: Date.now() }
   set({
     libraryId,
@@ -1249,16 +1555,15 @@ export async function startStation(
     autoplayed,
   })
   try {
-    // (Only the first song, so it plays sooner: the rest come once it does, as it goes on.)
-    const songs = await fetchRadioNext(libraryId, playing.spec, [], 1, 0)
-    if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
-    const keys = songs.map((x) => x.item_key)
-    const q = await createQueue(libraryId, { kind: 'songs', item_keys: keys })
-    radioPlayed = keys
-    radioIds = q.items.map((x) => x.item_id)
-    const bridges = new Set(songs.filter((x) => x.bridge).map((x) => x.item_key))
+    // (Without the analysis it plays on without its DJ and sound dials: said, unless it has
+    // none, or it started by itself.)
+    if (!analysed && !autoplayed && usesSound(playing.spec)) showNote(NO_ANALYSIS_NOTE)
+    // (The server picks only the first track, so it plays sooner: the rest come once it does.)
+    const q = await createQueue(libraryId, {
+      kind: 'station',
+      station: { id: station.id, name: station.name, spec: playing.spec, rules: station.rules, played: [], elapsed_s: 0 },
+    })
     take(q, null)
-    set({ dj: q.items.filter((x) => bridges.has(x.item_key)).map((x) => x.item_id) })
     await playIndex(state.index)
   } catch (error) {
     set({
@@ -1298,174 +1603,73 @@ export function startItemRadio(
   return startStation(libraryId, { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }, autoplayed)
 }
 
-let topping: Promise<void> | null = null
-/** A station keeps a few songs ahead: more from the radio, at the end of the queue. */
-function topUp(force = false): Promise<void> {
-  if (topping) return topping
-  const st = state.station
-  if (!st || state.libraryId === null || state.queueId === null || !current()) return Promise.resolve()
-  const ahead = state.items.length - state.index - 1
-  if (ahead >= AHEAD && !force) return Promise.resolve()
-  const [libraryId, queueId, playingId] = [state.libraryId, state.queueId, current()!.item_id]
-  topping = (async () => {
-    try {
-      // What it has played and what's in the queue (MOAR!'s and yours too), the last the
-      // song to go on from.
-      const inQueue = state.items.map((x) => x.item_key)
-      const history = [...radioPlayed.filter((k) => !inQueue.includes(k)), ...inQueue]
-      const elapsed = (Date.now() - st.startedAt) / 1000 + Math.max(0, ahead) * 240
-      const songs = await fetchRadioNext(libraryId, st.spec, history, Math.max(1, AHEAD - Math.max(0, ahead)), elapsed)
-      if (!songs.length || state.queueId !== queueId) return
-      const had = new Set(state.items.map((x) => x.item_id))
-      const keys = songs.map((x) => x.item_key)
-      const q = await addToQueue(libraryId, queueId, keys, null)
-      const added = q.items.filter((x) => !had.has(x.item_id) && keys.includes(x.item_key))
-      const bridges = new Set(songs.filter((x) => x.bridge).map((x) => x.item_key))
-      radioPlayed.push(...keys)
-      radioIds.push(...added.map((x) => x.item_id))
-      set({
-        version: q.version,
-        total: q.total,
-        dj: [...state.dj, ...added.filter((x) => bridges.has(x.item_key)).map((x) => x.item_id)],
-      })
-      await windowAround(playingId, true)
-      if (decks) spare().itemId = null // (what's next may have changed)
-      remember()
-    } catch {
-      // (it tries again with the next song)
-    } finally {
-      topping = null
-    }
-  })()
-  return topping
+/** The station's next tracks, now (the queue ran out before the server put more in). */
+async function moreOfStation(): Promise<void> {
+  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
+  if (libraryId === null || queueId === null || !item) return
+  try {
+    await tuneQueueStation(libraryId, queueId, {}) // (nothing turned: just more of it)
+    if (state.queueId === queueId) await windowAround(item.item_id, true)
+  } catch {
+    // (it tries again with the next track)
+  }
 }
 
+// Turns of the station's dials on their way to the server (its answers keep them as turned).
+let turning = 0
 let tuning: Promise<void> = Promise.resolve()
 /** Turn the playing station's dials, or change its DJ: the songs it picked further ahead go
  * (the next one stays, already on its way; so do MOAR!'s and yours), and new ones come,
  * leaning the new way. A new DJ first takes out the last one's tracks that haven't played,
- * and starts with what's playing now. */
+ * and starts with what's playing now. (The server does it.) */
 export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument' | 'dj'>>): Promise<void> {
   const st = state.station
   if (!st) return Promise.resolve()
-  const newDj = turned.dj !== undefined && turned.dj !== st.spec.dj
   set({ station: { ...st, spec: { ...st.spec, ...turned } } })
-  if (newDj) {
-    djDone.clear()
-    set({ close: [] }) // (the last DJ's word on it)
-  }
+  turning += 1
   tuning = tuning.then(async () => {
-    if (newDj) {
-      await dropDjTracks()
-      const playing = current()
-      if (playing) await djAfter(playing)
-    }
-    const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
-    if (libraryId === null || queueId === null || !item) return
-    const drop = state.items.slice(state.index + 2).filter((x) => radioIds.includes(x.item_id))
+    const [libraryId, queueId] = [state.libraryId, state.queueId]
     try {
-      for (const x of drop) await removeFromQueue(libraryId, queueId, x.item_id)
-    } catch {
-      // (what couldn't be taken out stays)
+      if (libraryId === null || queueId === null || !state.station) return
+      await tuneQueueStation(libraryId, queueId, turned)
+      if (state.queueId === queueId) await readAgain()
+    } catch (error) {
+      showError(errorMessage(error))
+    } finally {
+      turning -= 1
     }
-    const gone = new Set(drop.map((x) => x.item_id))
-    radioIds = radioIds.filter((id) => !gone.has(id))
-    radioPlayed = radioPlayed.filter((k) => !drop.some((x) => x.item_key === k))
-    set({ dj: state.dj.filter((id) => !gone.has(id)) })
-    await windowAround(item.item_id, true)
-    await topUp(true)
   })
   return tuning
 }
 
-// The items the DJ on what's playing has seen to (its tracks went in after them, or it had none).
-const djDone = new Set<number>()
-
-/** The DJ that plays along: a station's own, when it's one of those (the radio does the
- * Roadie and the energy arc itself), else the one on what's playing. */
-function playingDj(): GuestDj | null {
-  return state.station ? playsAlong(state.station.spec.dj) : state.guestDj
-}
-
-/** The DJ that plays along: as one of yours (or the station's) starts (not one a DJ or MOAR!
- * put in), its tracks go in right after it, on the way to the next of yours. */
-async function djAfter(item: QueueItem): Promise<void> {
-  const dj = playingDj()
-  if (!dj || state.libraryId === null || state.queueId === null) return
-  if (djDone.has(item.item_id) || state.dj.includes(item.item_id) || state.moar.includes(item.item_id)) return
-  djDone.add(item.item_id)
-  const [libraryId, queueId] = [state.libraryId, state.queueId]
-  const at = state.items.findIndex((x) => x.item_id === item.item_id)
-  const next = state.items.slice(at + 1).find((x) => !state.dj.includes(x.item_id) && !state.moar.includes(x.item_id))
-  try {
-    const { songs, close } = await fetchGuestDj(libraryId, {
-      dj,
-      after: item.item_key,
-      next: next?.item_key ?? null,
-      avoid: state.items.map((x) => x.item_key),
-    })
-    if (state.queueId !== queueId || playingDj() !== dj) return
-    if (close && next) set({ close: [...state.close, { after: item.item_id, next: next.item_id }] })
-    if (!songs.length) return
-    const had = new Set(state.items.map((x) => x.item_id))
-    const keys = songs.map((x) => x.item_key)
-    const q = await addToQueue(libraryId, queueId, keys, item.item_id)
-    const added = q.items.filter((x) => !had.has(x.item_id) && keys.includes(x.item_key)).map((x) => x.item_id)
-    set({ version: q.version, total: q.total, dj: [...state.dj, ...added] })
-    await windowAround(current()?.item_id ?? item.item_id, true)
-    if (decks) spare().itemId = null // (what's next has changed)
-    remember()
-  } catch {
-    // (No DJ this time: the queue plays on as it was. Said, so it isn't a mystery.)
-    if (playingDj() === dj) showNote('The DJ couldn’t add its tracks this time')
-  }
-}
-
-/** The DJ on what's playing (kept in this browser): it starts with what's playing now. A
+/** The DJ on what's playing (kept for the person): it starts with what's playing now. A
  * different DJ (or none) first takes out the tracks the last one put in that haven't played
- * yet; the one playing stays. */
+ * yet; the one playing stays. (The server does it, and keeps the choice for what's next.) */
 export function setGuestDj(dj: GuestDj | null): Promise<void> {
-  const was = state.guestDj
   set({ guestDj: dj })
-  try {
-    if (dj) localStorage.setItem(GUEST_DJ_KEY, dj)
-    else localStorage.removeItem(GUEST_DJ_KEY)
-  } catch {
-    // private browsing: just for now
-  }
-  djDone.clear()
-  if (was !== dj) set({ close: [] }) // (the last DJ's word on it)
+  preferredDj = dj
   djChange = djChange.then(async () => {
-    if (was && was !== dj) await dropDjTracks()
-    const item = current()
-    if (dj && item && state.guestDj === dj) await djAfter(item)
+    const [libraryId, queueId] = [state.libraryId, state.queueId]
+    if (libraryId === null || queueId === null) return
+    try {
+      await setQueueDj(libraryId, queueId, dj)
+      if (state.queueId === queueId) await readAgain()
+    } catch (error) {
+      showError(errorMessage(error))
+    }
   })
   return djChange
 }
 
-// DJ changes, one after another (the old DJ's tracks go before the new one's come).
+// DJ changes, one after another.
 let djChange: Promise<void> = Promise.resolve()
 
-/** Takes the DJ's tracks after the playing one out of the queue. */
-async function dropDjTracks(): Promise<void> {
-  const [libraryId, queueId, item] = [state.libraryId, state.queueId, current()]
-  if (libraryId === null || queueId === null || !item) return
-  const drop = state.items.slice(state.index + 1).filter((x) => state.dj.includes(x.item_id))
-  if (!drop.length) return
-  const gone = new Set<number>()
-  try {
-    for (const x of drop) {
-      await removeFromQueue(libraryId, queueId, x.item_id)
-      gone.add(x.item_id)
-    }
-  } catch {
-    // (what couldn't be taken out stays)
-  }
-  if (state.queueId !== queueId) return
-  set({ dj: state.dj.filter((id) => !gone.has(id)) })
-  await windowAround(item.item_id, true)
-  if (decks) spare().itemId = null // (what's next has changed)
-  remember()
+/** The DJ the person has chosen for what plays (Settings → Play keeps it, on every device):
+ * shown while nothing plays, and the server puts it on what's started next. */
+let preferredDj: GuestDj | null = null
+export function setPreferredDj(dj: GuestDj | null) {
+  preferredDj = dj
+  if (state.queueId === null || state.station) set({ guestDj: dj })
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with
@@ -1486,27 +1690,18 @@ export async function queueSongs(libraryId: number, itemKeys: number[], where: '
 }
 
 /** MOAR!: one more song like this one (by the person's MOAR! settings), right after the
- * playing song and any MOAR! added before it, in that order. */
+ * playing song and any MOAR! added before it, in that order (the server picks it and puts it
+ * in). */
 export async function moar(): Promise<void> {
   const item = current()
   if (!item || state.libraryId === null || state.queueId === null) return
   const [libraryId, queueId] = [state.libraryId, state.queueId]
-  let after = item.item_id
-  for (let i = state.index + 1; i < state.items.length && state.moar.includes(state.items[i].item_id); i++) after = state.items[i].item_id
+  const others = state.moar.includes(state.items[state.index + 1]?.item_id ?? -1)
   try {
-    const pick = await fetchMoar(
-      libraryId,
-      item.item_key,
-      state.items.map((x) => x.item_key),
-    )
-    const had = new Set(state.items.map((x) => x.item_id))
-    const q = await addToQueue(libraryId, queueId, [pick.item_key], after)
-    const added = q.items.find((x) => x.item_key === pick.item_key && !had.has(x.item_id))
-    set({ version: q.version, total: q.total, moar: added ? [...state.moar, added.item_id] : state.moar })
-    await windowAround(item.item_id, true)
-    if (decks) spare().itemId = null // (what's next has changed)
-    const what = [pick.artist, `“${pick.title}”`].filter(Boolean).join(' · ')
-    showNote(after === item.item_id ? `MOAR! ${what} plays next` : `MOAR! ${what} plays after the other MOAR! tracks`)
+    const { added } = await queueMoar(libraryId, queueId)
+    if (state.queueId === queueId) await readAgain()
+    const what = [added.artist, `“${added.title}”`].filter(Boolean).join(' · ')
+    showNote(others ? `MOAR! ${what} plays after the other MOAR! tracks` : `MOAR! ${what} plays next`)
   } catch (error) {
     set({ error: error instanceof ApiError && error.status === 404 ? 'MOAR! has nothing new to add for this one.' : errorMessage(error) })
   }
@@ -1521,6 +1716,7 @@ export function showNote(text: string, action: { label: string; run: () => void 
 }
 
 export function pause() {
+  log('Paused')
   if (remote) return remote.pause()
   dropFading()
   playing().el.pause()
@@ -1528,10 +1724,15 @@ export function pause() {
 
 export function resume() {
   if (!current()) return
+  log('Resumed')
   if (remote) return remote.play()
   stopAudio()
+  wakeChain()
   const deck = playing()
-  if (deck.itemId !== current()!.item_id) return void playIndex(state.index, { at: state.position })
+  const item = current()!
+  if (deck.itemId !== item.item_id) return void playIndex(state.index, { at: state.position })
+  if (pausedSince !== null && Date.now() - pausedSince > STALE_AFTER_MS) reconnect(deck, item)
+  pausedSince = null
   void deck.el.play().catch(() => set({ status: 'paused' }))
 }
 
@@ -1553,12 +1754,15 @@ export function canGoBack(): boolean {
 /** The next song: a click skips or fades into it, and so does a long press, as the settings say. */
 export function next(press: Press = 'click') {
   if (!canSkip()) return
-  void advance(1, skipping(state.index + 1, press))
+  const fade = skipping(state.index + 1, press)
+  log(`Next ${press === 'hold' ? 'held down' : 'clicked'}: ${fade ? 'fades' : 'skips at once'}`)
+  void advance(1, fade)
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */
 export function previous() {
   if (!canGoBack()) return
+  log('Previous clicked')
   if (state.position > 3 || state.index <= 0) return seek(0)
   void playIndex(state.index - 1, { fade: skipping(state.index - 1) })
 }
@@ -1668,6 +1872,7 @@ export function seek(seconds: number) {
   const next = state.items[state.index + 1]
   const plan = now && next ? fadePlan(withRamps(now), withRamps(next), fades) : null
   lateSeek = now && plan && state.duration - to <= plan.start + 1 ? now.item_id : null
+  log(`Moved to ${secs(to)}${lateSeek !== null ? ': near the end, so it plays out with no fade' : ''}`)
   if (remote) {
     remote.seek(to)
     heard = { t: to, at: performance.now() }
@@ -1726,8 +1931,6 @@ export function stop() {
   if (current()) timeline('stopped')
   if (decks) for (const d of decks) release(d)
   source = null
-  radioPlayed = []
-  radioIds = []
   set({
     libraryId: null,
     queueId: null,
@@ -1741,6 +1944,7 @@ export function stop() {
     error: null,
     station: null,
     radio: false,
+    guestDj: preferredDj,
     dj: [],
     close: [],
     moar: [],
@@ -1833,7 +2037,6 @@ function remember() {
     label: state.label,
     source,
     station: state.station,
-    radio: state.station ? { played: radioPlayed.slice(-500), ids: radioIds.slice(-200) } : undefined,
   }
   localStorage.setItem(STORE_KEY, JSON.stringify(s))
 }
@@ -1843,15 +2046,21 @@ function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: num
   const item = current()
   if (!item || state.libraryId === null || state.queueId === null) return
   lastTimeline = Date.now()
+  const queueId = state.queueId
   void sendTimeline(state.libraryId, {
-    queue_id: state.queueId,
+    queue_id: queueId,
     item_id: item.item_id,
     item_key: item.item_key,
     queue_version: state.version,
     state: kind,
     time_ms: Math.round((at ?? state.position) * 1000),
     duration_ms: item.duration_ms ?? Math.round(state.duration * 1000),
-  }).catch(() => undefined)
+  })
+    .then((version) => {
+      // (The server changed the queue as the track started: the DJ's tracks, a station's next.)
+      if (version !== null && version > state.version && state.queueId === queueId) return readAgain()
+    })
+    .catch(() => undefined)
 }
 
 // While playing: the server hears every 15 seconds, and the place is remembered.

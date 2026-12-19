@@ -16,4 +16,5 @@ from humpback.db.models.metadata import *  # noqa: F403
 from humpback.db.models.news import *  # noqa: F403
 from humpback.db.models.player import *  # noqa: F403
 from humpback.db.models.playlists import *  # noqa: F403
+from humpback.db.models.plugins import *  # noqa: F403
 from humpback.db.models.sharing import *  # noqa: F403

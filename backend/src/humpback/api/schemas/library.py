@@ -273,6 +273,29 @@ class TrackRow(BaseModel):
         description="A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked "
         "up when an admin turned cover songs on); None: not known as one.",
     )
+    key: str | None = Field(
+        default=None, description='Its key ("C major"), when the analysis is sure of it.'
+    )
+    tempo: int | None = Field(
+        default=None, description="Its tempo in beats a minute, when the analysis is sure of it."
+    )
+    sounds_like: list[str] = Field(
+        default_factory=list,
+        description="The styles it sounds like, likeliest first (at most 3; their own names: "
+        '"Doom Metal"), from the analysis.',
+    )
+
+
+class TrackValue(BaseModel):
+    """One of the values in a column of the Tracks page, for its filter."""
+
+    value: str = Field(description="As `cf` takes it; empty: a row without one.")
+    label: str
+
+
+class TrackValues(BaseModel):
+    values: list[TrackValue]
+    more: bool = Field(description="There are more than these: search for the rest.")
 
 
 class TrackListPage(BaseModel):
@@ -395,6 +418,9 @@ class SonicStatusOut(BaseModel):
 
     # The worker has found a results file and read it for this server.
     available: bool
+    # ...and some of the library's tracks are in it: what the DJs and the sound dials go by.
+    # Without it they're left out (humpback.player.no_sound).
+    analysed: bool = False
     imported_at: dt.datetime | None = None
     tracks: int = 0  # the library's tracks
     matched: int = 0  # ...of which analysed
@@ -595,6 +621,15 @@ class SonicHearResultOut(BaseModel):
     right_yes: int  # ...where you heard it too
     said_no: int  # stretches it said it doesn't
     missed: int  # ...where you heard it
+    answers: int = Field(default=0, description="Answers about it from everyone here.")
+    needed: int = Field(default=0, description="Answers before they teach the analysis.")
+    taught: Literal["stricter", "looser", "same"] | None = Field(
+        default=None,
+        description=(
+            "What the answers taught it, against where it started: to need the instrument "
+            "clearer before it says yes, less clear, or that it was right. None: not yet."
+        ),
+    )
 
 
 class SonicHeavierPickIn(BaseModel):
@@ -1172,6 +1207,21 @@ class AboutTextOut(BaseModel):
     licence: str | None
 
 
+class ActivePeriodOut(BaseModel):
+    """Some years an artist was active: `end` none while they still are."""
+
+    start: int
+    end: int | None
+
+
+class YearsActiveOut(BaseModel):
+    """The years an artist has been active, and where that's from."""
+
+    periods: list[ActivePeriodOut] = Field(description="In order, with any breaks between.")
+    source: str = Field(description='The source\'s name, as shown: "Wikipedia".')
+    url: str | None
+
+
 class AlbumRatingOut(BaseModel):
     """How a source's listeners and reviewers rate an album."""
 
@@ -1201,6 +1251,12 @@ class ArtistDetail(ArtistSummary):
     country: str | None = Field(
         default=None,
         description="Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).",
+    )
+    years_active: YearsActiveOut | None = Field(
+        default=None, description="The years they've been active, where a source says."
+    )
+    years_looking: bool = Field(
+        default=False, description="Their years are being looked up now: ask again in a moment."
     )
     tags: list[TagOut]
     fanart: ArtistFanartOut | None = Field(

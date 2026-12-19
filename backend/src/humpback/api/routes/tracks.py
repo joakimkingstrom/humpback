@@ -6,14 +6,17 @@ chose."""
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import re
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, cast, get_args
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import (
     ColumnElement,
+    Float,
+    Integer,
     Text,
     and_,
     case,
@@ -23,6 +26,7 @@ from sqlalchemy import (
     or_,
     select,
     true,
+    union,
 )
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
@@ -30,7 +34,7 @@ from sqlalchemy.orm import aliased
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
-from humpback.api.schemas import TrackCover, TrackListPage, TrackRow
+from humpback.api.schemas import TrackCover, TrackListPage, TrackRow, TrackValue, TrackValues
 from humpback.db.models import (
     Album,
     Artist,
@@ -41,6 +45,7 @@ from humpback.db.models import (
     SongCover,
     Tag,
     Track,
+    TrackAnalysis,
 )
 from humpback.library.queries import VARIOUS, artist_sort_name, like_pattern, plays_of, visible
 from humpback.tags.lyrics_kinds import Kind, best
@@ -62,6 +67,9 @@ TrackSort = Literal[
     "format",
     "size",
     "recent",
+    "key",
+    "tempo",
+    "sounds",
 ]
 # A further sort (`then`): a column, ":desc" for most first.
 THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
@@ -71,6 +79,36 @@ RECENT_DAYS = 30
 
 # How many genres a row shows.
 GENRES = 3
+
+# What Humpback's own analysis must be sure of for a row to show a key, a tempo or a style it
+# sounds like (as the track's own page shows them: the frontend's TrackSound), and how many of
+# its likeliest styles a row shows.
+KEY_SURE = 0.5
+TEMPO_SURE = 0.2
+STYLE_SURE = 0.15
+STYLES = 3
+
+# A column's filter (`cf`), as Excel has them: "column:only:value" (only those with that value;
+# several: any of them) or "column:not:value" (leave those out). An empty value is a row
+# without one. The tempo goes by a range instead: "tempo:from:90", "tempo:to:120".
+ValueColumn = Literal["artist", "year", "genre", "format", "key", "sounds"]
+VALUE_COLUMNS: tuple[str, ...] = get_args(ValueColumn)
+CF = re.compile(
+    rf"^(?:({'|'.join(VALUE_COLUMNS)}):(only|not):(.*)|tempo:(from|to):(\d{{1,3}}))$", re.S
+)
+# The most values a column's list gives (the rest are found by searching it).
+MOST_VALUES = 1000
+# What a row without a value is called in a column's list.
+NONE_LABEL = {
+    "artist": "No artist",
+    "year": "No year",
+    "genre": "No genre",
+    "format": "No file type",
+    "key": "Not known",
+    "sounds": "Not known",
+}
+# The keys in order round the octave, majors before minors (for a column's list).
+PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
 # The lyrics a "with" filter takes: any words (not an instrumental's), synced (by the line or
@@ -124,6 +162,33 @@ def _recent_plays(user_id: int, library_id: int, keys: Sequence[int] | None = No
     return found if keys is None else found.where(track.item_key.in_(keys))
 
 
+def _number(value: Any) -> float | None:
+    try:
+        return float(value)
+    except TypeError, ValueError:
+        return None
+
+
+def _sound_row(measures: dict[str, Any], styles: list[Any]) -> dict[str, Any]:
+    """A row's key, tempo and the styles it sounds like (their own names), as sure as
+    `_key_of`, `_tempo_of` and `_style_at` ask."""
+    out: dict[str, Any] = {}
+    if (
+        isinstance(measures.get("key"), str)
+        and (_number(measures.get("key_strength")) or 0) >= KEY_SURE
+    ):
+        out["key"] = f"{measures['key']} {measures.get('mode') or ''}".strip()
+    bpm = _number(measures.get("tempo_bpm"))
+    if bpm is not None and (_number(measures.get("tempo_strength")) or 0) >= TEMPO_SURE:
+        out["tempo"] = round(bpm)
+    out["sounds_like"] = [
+        str(style[0]).split("---")[-1]
+        for style in styles[:STYLES]
+        if isinstance(style, list) and len(style) >= 2 and (_number(style[1]) or 0) >= STYLE_SURE
+    ]
+    return out
+
+
 def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
     """Its files (read for lyrics) have lyrics of one of these kinds."""
     return exists().where(
@@ -161,11 +226,24 @@ def _covers_filter(which: str, library_id: int) -> ColumnElement[bool]:
     )
 
 
-@router.get("/library/tracks", response_model=TrackListPage)
-async def list_tracks(
-    library_id: int,
-    db: DbDep,
-    user: UserDep,
+@dataclasses.dataclass(frozen=True)
+class Asked:
+    """What the list is narrowed to (the query's filters)."""
+
+    q: str | None
+    tag: list[int]
+    year_from: int | None
+    year_to: int | None
+    rating: int | None
+    played: str | None
+    added_days: int | None
+    format: str | None
+    lyrics: str | None
+    covers: str | None
+    cf: list[str]
+
+
+def _asked(
     q: str | None = Query(default=None, max_length=200),
     tag: Annotated[list[int], Query(max_length=10)] = [],  # noqa: B006 (FastAPI copies it)
     year_from: int | None = Query(default=None, ge=0, le=3000),
@@ -186,44 +264,114 @@ async def list_tracks(
         description="Covers (as the covers lookup found them): only covers; none (everything "
         "else, not looked up yet too); originals (the tracks a cover in the library is of).",
     ),
-    versions: Literal["one", "all"] = Query(
-        default="one",
-        description="one: each song once (its oldest release, with how many versions it has); "
-        "all: every version as a row of its own.",
-    ),
-    versions_of: int | None = Query(
-        default=None,
-        description="Only this track's versions (the same artist and title without its "
-        "bracketed or dashed suffix), oldest first, the track itself among them.",
-    ),
-    sort: TrackSort = "artist",
-    desc: bool = False,
-    then: Annotated[
+    cf: Annotated[
         list[str],
         Query(
-            max_length=2,
-            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
-            'for most first ("year", "plays:desc").',
+            max_length=200,
+            description='Column filters, as in a spreadsheet: "column:only:value" (only rows '
+            'with that value; several for one column: any of them) or "column:not:value" '
+            "(leave those out), for the artist, year, genre (a tag's id), format, key "
+            '("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value '
+            'is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120".',
         ),
     ] = [],  # noqa: B006 (FastAPI copies it)
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=200),
-) -> TrackListPage:
-    """Every track: searched (by title, artist or album); filtered by genre, style or mood (the
-    track's, its album's or its artist's; all of those asked for), by year, your rating,
-    played or not, added lately, file type, and lyrics; sorted by any column. By default each
-    song is listed once, as its oldest release, with how many versions there are of it
-    (`versions_of` lists them)."""
-    further: list[tuple[str, bool]] = []
-    for asked in then:
-        if not re.match(THEN, asked):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked!r}")
-        column, _, how = asked.partition(":")
-        further.append((column, how == "desc"))
+) -> Asked:
+    for one in cf:
+        if not CF.match(one):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't filter by {one!r}")
+    return Asked(q, tag, year_from, year_to, rating, played, added_days, format, lyrics, covers, cf)
+
+
+AskedDep = Annotated[Asked, Depends(_asked)]
+
+
+@dataclasses.dataclass
+class _Scope:
+    """The tracks a person can see, with what's joined to them (each album and artist, worked
+    out once; the analysis, when it's needed), and the filters asked for."""
+
+    conn: Any
+    state: Any
+    cond: Any
+    where: list[Any]
+    al: Any
+    ar: Any
+    ta: Any
+    artist: Any
+    filters: list[Any]
+
+    def listing(self, *columns: Any) -> Any:
+        found = (
+            select(*columns)
+            .select_from(Track)
+            .join(self.state, self.cond)
+            .outerjoin(self.al, self.al.c.item_key == Track.album_item_key)
+            .outerjoin(self.ar, self.ar.c.item_key == Track.artist_item_key)
+        )
+        if self.ta is not None:
+            found = found.outerjoin(
+                self.ta,
+                and_(self.ta.library_id == Track.library_id, self.ta.item_key == Track.item_key),
+            )
+        return found
+
+
+def _key_of(ta: Any) -> Any:
+    """Its key ("C major"), when the analysis is sure of it."""
+    m = ta.measures
+    return case(
+        (
+            m["key_strength"].astext.cast(Float) >= KEY_SURE,
+            func.nullif(func.concat_ws(" ", m["key"].astext, m["mode"].astext), ""),
+        )
+    )
+
+
+def _tempo_of(ta: Any) -> Any:
+    """Its tempo (beats a minute, whole), when the analysis is sure of it."""
+    m = ta.measures
+    return case(
+        (
+            m["tempo_strength"].astext.cast(Float) >= TEMPO_SURE,
+            func.round(m["tempo_bpm"].astext.cast(Float)).cast(Integer),
+        )
+    )
+
+
+def _style_at(ta: Any, n: int) -> Any:
+    """Its nth likeliest style ("Rock---Doom Metal"), if the analysis is sure enough of it.
+    (Kept likeliest first.)"""
+    return case((ta.styles[(n, 1)].astext.cast(Float) >= STYLE_SURE, ta.styles[(n, 0)].astext))
+
+
+def _genre_owner(library_id: int) -> Any:
+    """Whose genres a row shows: its album's, else (an album without any) its artist's."""
+    # (Its own name: inside a check on the tags, it mustn't be taken for that one's.)
+    its = aliased(ItemTag)
+    album_has = exists().where(
+        its.library_id == library_id,
+        its.item_key == Track.album_item_key,
+        its.tag_id.in_(select(Tag.id).where(Tag.kind == "genre")),
+    )
+    return case((album_has, Track.album_item_key), else_=Track.artist_item_key)
+
+
+def _sound_needed(asked: Asked, *columns: str) -> bool:
+    """Whether the analysis is needed: to filter by it, or to sort by it."""
+    return any(c in ("key", "tempo", "sounds") for c in columns) or any(
+        one.split(":", 1)[0] in ("key", "tempo", "sounds") for one in asked.cf
+    )
+
+
+async def _scope(
+    db: Any, user: Any, library_id: int, asked: Asked, *, sound: bool, skip: str | None = None
+) -> _Scope:
+    """What `asked` lets through, of the tracks the person can see. `sound`: with the analysis
+    joined; `skip`: leave out this column's own filter (its list of values is shown with
+    every other filter, as in a spreadsheet)."""
     conn = await get_connection(db, user, library_id)
     state, cond, where = visible(Track, user.id, conn)
     plays = plays_of(state)
-    last_played = func.greatest(state.last_viewed_at, state.last_listened_at)
 
     # Which tracks, in which order, is worked out from as little as it takes, for every track
     # the filters let through; the page's rows are then read in full (below). What comes from
@@ -261,29 +409,11 @@ async def list_tracks(
         .prefix_with("MATERIALIZED")
     )
     artist = func.coalesce(Track.original_title, ar.c.title)
-
-    # (Only worked out for the whole library when that's what it's sorted by.)
-    recent = (
-        _recent_plays(user.id, conn.library_id).cte("recent").prefix_with("MATERIALIZED")
-        if sort == "recent" or any(column == "recent" for column, _ in further)
-        else None
-    )
-
-    def listing(*columns: Any) -> Any:
-        found = (
-            select(*columns)
-            .select_from(Track)
-            .join(state, cond)
-            .outerjoin(al, al.c.item_key == Track.album_item_key)
-            .outerjoin(ar, ar.c.item_key == Track.artist_item_key)
-        )
-        if recent is not None:
-            found = found.outerjoin(recent, recent.c.item_key == Track.item_key)
-        return found
+    ta = aliased(TrackAnalysis) if sound else None
 
     filters: list[Any] = list(where)
-    if q:
-        like = like_pattern(q)
+    if asked.q:
+        like = like_pattern(asked.q)
         filters.append(
             or_(
                 Track.title.ilike(like, escape="\\"),
@@ -291,7 +421,7 @@ async def list_tracks(
                 al.c.title.ilike(like, escape="\\"),
             )
         )
-    for tag_id in tag:
+    for tag_id in asked.tag:
         tagged = select(ItemTag.item_key).where(
             ItemTag.library_id == conn.library_id, ItemTag.tag_id == tag_id
         )
@@ -302,28 +432,181 @@ async def list_tracks(
                 Track.artist_item_key.in_(tagged),
             )
         )
-    if year_from is not None:
-        filters.append(al.c.year >= year_from)
-    if year_to is not None:
-        filters.append(al.c.year <= year_to)
-    if rating == 0:
+    if asked.year_from is not None:
+        filters.append(al.c.year >= asked.year_from)
+    if asked.year_to is not None:
+        filters.append(al.c.year <= asked.year_to)
+    if asked.rating == 0:
         filters.append(or_(state.user_rating.is_(None), state.user_rating == 0))
-    elif rating is not None:
-        filters.append(state.user_rating >= rating * 2)
-    if played == "yes":
+    elif asked.rating is not None:
+        filters.append(state.user_rating >= asked.rating * 2)
+    if asked.played == "yes":
         filters.append(plays > 0)
-    elif played == "no":
+    elif asked.played == "no":
         filters.append(plays == 0)
-    if added_days is not None:
-        filters.append(Track.added_at >= dt.datetime.now(dt.UTC) - dt.timedelta(days=added_days))
-    if format:
-        filters.append(Track.file_format == format)
-    if lyrics == "no":
+    if asked.added_days is not None:
+        filters.append(
+            Track.added_at >= dt.datetime.now(dt.UTC) - dt.timedelta(days=asked.added_days)
+        )
+    if asked.format:
+        filters.append(Track.file_format == asked.format)
+    if asked.lyrics == "no":
         filters.append(~_has_lyrics(LYRICS_OF["yes"]))
-    elif lyrics is not None:
-        filters.append(_has_lyrics(LYRICS_OF[lyrics]))
-    if covers is not None:
-        filters.append(_covers_filter(covers, conn.library_id))
+    elif asked.lyrics is not None:
+        filters.append(_has_lyrics(LYRICS_OF[asked.lyrics]))
+    if asked.covers is not None:
+        filters.append(_covers_filter(asked.covers, conn.library_id))
+    scope = _Scope(conn, state, cond, where, al, ar, ta, artist, filters)
+    filters.extend(_column_filters(scope, asked.cf, skip))
+    return scope
+
+
+def _column_filters(scope: _Scope, cf: list[str], skip: str | None) -> list[Any]:
+    """The columns' own filters (`cf`), but `skip`'s."""
+    only: dict[str, list[str]] = {}
+    out: dict[str, list[str]] = {}
+    tempo: dict[str, int] = {}
+    for one in cf:
+        found = CF.match(one)
+        if not found:
+            continue
+        column, how, value, way, bpm = found.groups()
+        if (column or "tempo") == skip:
+            continue
+        if bpm is not None:
+            tempo[way] = int(bpm)
+        else:
+            (only if how == "only" else out).setdefault(column, []).append(value)
+    library_id = scope.conn.library_id
+    owner = _genre_owner(library_id)
+
+    def has(column: str, values: list[str]) -> Any:
+        """Rows with one of `values` (not the empty one) in `column`."""
+        if column == "artist":
+            return scope.artist.in_(values)
+        if column == "year":
+            return scope.al.c.year.in_([int(v) for v in values if v.isdigit()])
+        if column == "format":
+            return Track.file_format.in_(values)
+        if column == "genre":
+            return exists().where(
+                ItemTag.library_id == library_id,
+                ItemTag.item_key == owner,
+                ItemTag.tag_id.in_([int(v) for v in values if v.isdigit()]),
+            )
+        if column == "key":
+            return _key_of(scope.ta).in_(values)
+        # (A style that isn't there isn't one of them: false, not unknown, so "not" keeps it.)
+        styles = (_style_at(scope.ta, n) for n in range(STYLES))
+        return or_(*(and_(style.is_not(None), style.in_(values)) for style in styles))
+
+    def blank(column: str) -> Any:
+        """Rows without a value in `column`."""
+        if column == "artist":
+            return scope.artist.is_(None)
+        if column == "year":
+            return scope.al.c.year.is_(None)
+        if column == "format":
+            return Track.file_format.is_(None)
+        if column == "genre":
+            return ~exists().where(
+                ItemTag.library_id == library_id,
+                ItemTag.item_key == owner,
+                ItemTag.tag_id.in_(select(Tag.id).where(Tag.kind == "genre")),
+            )
+        if column == "key":
+            return _key_of(scope.ta).is_(None)
+        return _style_at(scope.ta, 0).is_(None)
+
+    filters: list[Any] = []
+    for column, values in only.items():
+        some = [v for v in values if v]
+        either = [has(column, some)] if some else []
+        if "" in values:
+            either.append(blank(column))
+        filters.append(or_(*either))
+    for column, values in out.items():
+        some = [v for v in values if v]
+        if some:
+            # (A row without a value isn't one of them: it stays, unless that's left out too.)
+            filters.append(or_(blank(column), ~has(column, some)))
+        if "" in values:
+            filters.append(~blank(column))
+    if tempo and scope.ta is not None:
+        bpm = _tempo_of(scope.ta)
+        if "from" in tempo:
+            filters.append(bpm >= tempo["from"])
+        if "to" in tempo:
+            filters.append(bpm <= tempo["to"])
+    return filters
+
+
+@router.get("/library/tracks", response_model=TrackListPage)
+async def list_tracks(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    asked: AskedDep,
+    versions: Literal["one", "all"] = Query(
+        default="one",
+        description="one: each song once (its oldest release, with how many versions it has); "
+        "all: every version as a row of its own.",
+    ),
+    versions_of: int | None = Query(
+        default=None,
+        description="Only this track's versions (the same artist and title without its "
+        "bracketed or dashed suffix), oldest first, the track itself among them.",
+    ),
+    sort: TrackSort = "artist",
+    desc: bool = False,
+    then: Annotated[
+        list[str],
+        Query(
+            max_length=2,
+            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
+            'for most first ("year", "plays:desc").',
+        ),
+    ] = [],  # noqa: B006 (FastAPI copies it)
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> TrackListPage:
+    """Every track: searched (by title, artist or album); filtered by genre, style or mood (the
+    track's, its album's or its artist's; all of those asked for), by year, your rating,
+    played or not, added lately, file type, and lyrics, and by the columns' own filters
+    (`cf`); sorted by any column. By default each song is listed once, as its oldest release,
+    with how many versions there are of it (`versions_of` lists them)."""
+    further: list[tuple[str, bool]] = []
+    for asked_sort in then:
+        if not re.match(THEN, asked_sort):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked_sort!r}"
+            )
+        column, _, how = asked_sort.partition(":")
+        further.append((column, how == "desc"))
+    scope = await _scope(
+        db,
+        user,
+        library_id,
+        asked,
+        sound=_sound_needed(asked, sort, *(column for column, _ in further)),
+    )
+    conn, state, cond, where = scope.conn, scope.state, scope.cond, scope.where
+    al, ar, ta, filters = scope.al, scope.ar, scope.ta, scope.filters
+    plays = plays_of(state)
+    last_played = func.greatest(state.last_viewed_at, state.last_listened_at)
+
+    # (Only worked out for the whole library when that's what it's sorted by.)
+    recent = (
+        _recent_plays(user.id, conn.library_id).cte("recent").prefix_with("MATERIALIZED")
+        if sort == "recent" or any(column == "recent" for column, _ in further)
+        else None
+    )
+
+    def listing(*columns: Any) -> Any:
+        found = scope.listing(*columns)
+        if recent is not None:
+            found = found.outerjoin(recent, recent.c.item_key == Track.item_key)
+        return found
 
     # A song: its artist and its title without any suffix (each track on its own without one).
     # (Only told apart, never put in order, so compared as bytes: quicker to sort by.)
@@ -369,6 +652,11 @@ async def list_tracks(
         "size": Track.file_size,
         "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
     }
+    if ta is not None:
+        primary["key"] = _key_of(ta)
+        primary["tempo"] = _tempo_of(ta)
+        # (By the likeliest style's own name: "Doom Metal" of "Rock---Doom Metal".)
+        primary["sounds"] = func.lower(func.split_part(_style_at(ta, 0), "---", 2))
     # What the list is put in order by: the column asked for, those asked for after it, then
     # as an album's tracks are, within each artist.
     order_by = (
@@ -548,6 +836,18 @@ async def list_tracks(
     )
     cover_ofs = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}
 
+    # What they sound like, from Humpback's own analysis.
+    sounds = {
+        key: _sound_row(measures or {}, styles or [])
+        for key, measures, styles in (
+            await db.execute(
+                select(TrackAnalysis.item_key, TrackAnalysis.measures, TrackAnalysis.styles).where(
+                    TrackAnalysis.library_id == conn.library_id, TrackAnalysis.item_key.in_(keys)
+                )
+            )
+        ).all()
+    }
+
     formats: list[str] = []
     if offset == 0:
         # The file types among their tracks: each type the server has (few, from an index),
@@ -607,8 +907,101 @@ async def list_tracks(
                 lyrics=((found[track.item_key] or "none") if track.item_key in found else None),
                 versions=count_of.get(track.item_key, 1),
                 cover_of=cover_ofs.get(track.item_key),
+                **sounds.get(track.item_key, {}),
             )
         )
     return TrackListPage(
         items=items, total=total, every=every, offset=offset, limit=limit, formats=formats
+    )
+
+
+@router.get("/library/tracks/values", response_model=TrackValues)
+async def track_values(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    asked: AskedDep,
+    column: ValueColumn,
+    find: str | None = Query(default=None, max_length=100, description="Only values with this."),
+) -> TrackValues:
+    """The values in one of the Tracks page's columns, for its filter: those of the tracks
+    every other filter lets through (as a spreadsheet lists them), and first, when there are
+    rows without one, the empty value. At most MOST_VALUES of them."""
+    scope = await _scope(
+        db, user, library_id, asked, sound=column in ("key", "sounds"), skip=column
+    )
+    lib = scope.conn.library_id
+    like = like_pattern(find) if find else None
+    values: list[TrackValue] = []
+    if column == "genre":
+        owners = (
+            scope.listing(_genre_owner(lib).label("o")).where(*scope.filters).distinct().subquery()
+        )
+        tags = (
+            select(Tag.id, Tag.name)
+            .join(ItemTag, ItemTag.tag_id == Tag.id)
+            .where(
+                Tag.kind == "genre",
+                ItemTag.library_id == lib,
+                ItemTag.item_key.in_(select(owners.c.o)),
+            )
+            .group_by(Tag.id, Tag.name)
+            .order_by(func.lower(Tag.name))
+            .limit(MOST_VALUES + 1)
+        )
+        if like:
+            tags = tags.where(Tag.name.ilike(like, escape="\\"))
+        values = [
+            TrackValue(value=str(i), label=name) for i, name in (await db.execute(tags)).all()
+        ]
+    else:
+        exprs = {
+            "artist": [scope.artist],
+            "year": [scope.al.c.year],
+            "format": [Track.file_format],
+            "key": [_key_of(scope.ta)] if scope.ta is not None else [],
+            "sounds": [_style_at(scope.ta, n) for n in range(STYLES)]
+            if scope.ta is not None
+            else [],
+        }[column]
+        parts: list[Any] = [
+            scope.listing(e.label("v")).where(*scope.filters, e.is_not(None)) for e in exprs
+        ]
+        unite: Any = union  # (its generic types stump mypy)
+        found = (unite(*parts) if len(parts) > 1 else parts[0].distinct()).subquery()
+        shown = func.split_part(found.c.v, "---", 2) if column == "sounds" else found.c.v
+        listed = select(found.c.v)
+        if like:
+            listed = listed.where(sql_cast(shown, Text).ilike(like, escape="\\"))
+        listed = listed.order_by(
+            found.c.v if column == "year" else func.lower(sql_cast(shown, Text))
+        )
+        raw = list(await db.scalars(listed.limit(MOST_VALUES + 1)))
+        if column == "key":
+            raw.sort(key=_key_order)
+        names = [str(v).split("---")[-1] for v in raw]
+        for v, name in zip(raw, names, strict=True):
+            label = {"format": str(v).upper(), "sounds": name}.get(column, str(v))
+            if column == "sounds" and names.count(name) > 1:
+                label = f"{name} ({str(v).split('---')[0]})"
+            values.append(TrackValue(value=str(v), label=label))
+    more = len(values) > MOST_VALUES
+    values = values[:MOST_VALUES]
+    # Rows without one (unless the search is for something).
+    if not find:
+        without = _column_filters(scope, [f"{column}:only:"], None)
+        if await db.scalar(
+            select(scope.listing(literal(1)).where(*scope.filters, *without).exists())
+        ):
+            values.insert(0, TrackValue(value="", label=NONE_LABEL[column]))
+    return TrackValues(values=values, more=more)
+
+
+def _key_order(key: str) -> tuple[int, int, str]:
+    """A key's place round the octave, majors first."""
+    note, _, mode = key.partition(" ")
+    return (
+        PITCHES.index(note) if note in PITCHES else len(PITCHES),
+        0 if mode == "major" else 1,
+        key,
     )

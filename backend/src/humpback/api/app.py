@@ -25,6 +25,7 @@ from humpback.api.routes import (
     achievements,
     admin,
     album_covers,
+    api_tokens,
     app_passwords,
     artist_art,
     artwork,
@@ -63,6 +64,7 @@ from humpback.api.routes import (
     player,
     playlist_art,
     playlists,
+    plugins,
     previews,
     radio,
     ratings,
@@ -74,6 +76,7 @@ from humpback.api.routes import (
     shared_libraries,
     sharing,
     sonic,
+    soniverse,
     stats,
     statuses,
     subsonic,
@@ -247,6 +250,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         news,
         own_library,
         app_passwords,
+        api_tokens,
         subsonic,
         passkeys,
         identities,
@@ -254,6 +258,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         notifications,
         today,
         sonic,
+        soniverse,
         job_stops,
         achievements,
         new_music,
@@ -285,6 +290,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(metadata.serve)
     app.include_router(metadata.router)
     app.include_router(merges.router)
+    app.include_router(plugins.router)
+    app.include_router(plugins.in_use_router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)

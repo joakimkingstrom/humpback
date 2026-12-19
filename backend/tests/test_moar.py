@@ -4,14 +4,14 @@ never one already in the queue or added in the last 30 days, and one of each son
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi import FastAPI
 
-from humpback.player.moar import nearest_the_spot
+from humpback.player.moar import Pick, nearest_the_spot
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library
+from tests.pickers import moar_pick
 
 
 def test_deep_cuts_to_favourites() -> None:
@@ -31,24 +31,24 @@ async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     url = f"/api/libraries/{sid}/player/moar"
 
-    async def moar(exclude: list[int] | None = None) -> Any:
-        return await owner.post(url, json={"item_key": 300, "exclude": exclude or []}, headers=CSRF)
+    async def moar(exclude: list[int] | None = None) -> Pick | None:
+        return await moar_pick(owner, sid, 300, exclude or [])
 
     # Paranoid Android: Radiohead's other songs (Karma Police once, whichever version).
     first = await moar()
-    assert first.status_code == 200, first.text
-    second = (await moar()).json()
-    picked = {first.json()["title"].split(" (")[0], second["title"].split(" (")[0]}
+    second = await moar()
+    assert first is not None and second is not None
+    picked = {first.title.split(" (")[0], second.title.split(" (")[0]}
     assert picked == {"Karma Police", "Lucky"}
-    assert second["artist"] == "Radiohead"
+    assert second.artist == "Radiohead"
     # Both added lately: nothing new.
-    assert (await moar()).status_code == 404
+    assert await moar() is None
     assert (await owner.get(f"{url}/seen")).json() == {"count": 2}
     assert (await owner.delete(f"{url}/seen", headers=CSRF)).status_code == 204
     assert (await owner.get(f"{url}/seen")).json() == {"count": 0}
     # What's in the queue already isn't picked (nor another version of it).
-    only = (await moar([301])).json()
-    assert only["title"] == "Lucky"
+    only = await moar([301])
+    assert only is not None and only.title == "Lucky"
 
 
 @pytest.mark.db
@@ -69,10 +69,9 @@ async def test_moar_that_sounds_alike(app: FastAPI, plex: FakePlex, tmp_path: Pa
     assert (
         await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
     ).status_code == 200
-    url = f"/api/libraries/{sid}/player/moar"
     # Only Karma Police sounds like Paranoid Android.
-    got = await owner.post(url, json={"item_key": 300}, headers=CSRF)
-    assert got.status_code == 200 and got.json()["title"].startswith("Karma Police"), got.text
+    got = await moar_pick(owner, sid, 300)
+    assert got is not None and got.title.startswith("Karma Police"), got
     # A track that hasn't been analysed: by the artist instead.
-    got = await owner.post(url, json={"item_key": 302}, headers=CSRF)
-    assert got.status_code == 200 and got.json()["artist"] == "Radiohead", got.text
+    got = await moar_pick(owner, sid, 302)
+    assert got is not None and got.artist == "Radiohead", got

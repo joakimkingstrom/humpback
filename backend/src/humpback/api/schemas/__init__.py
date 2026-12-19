@@ -12,14 +12,17 @@ from humpback.api.schemas.jobs import *  # noqa: F403
 from humpback.api.schemas.library import *  # noqa: F403
 from humpback.api.schemas.library_stats import *  # noqa: F403
 from humpback.api.schemas.lidarr import *  # noqa: F403
+from humpback.api.schemas.liner import *  # noqa: F403
 from humpback.api.schemas.listening import *  # noqa: F403
 from humpback.api.schemas.live import *  # noqa: F403
 from humpback.api.schemas.metadata import *  # noqa: F403
 from humpback.api.schemas.player import *  # noqa: F403
 from humpback.api.schemas.playlists import *  # noqa: F403
+from humpback.api.schemas.plugins import *  # noqa: F403
 from humpback.api.schemas.ratings import *  # noqa: F403
 from humpback.api.schemas.releases import *  # noqa: F403
 from humpback.api.schemas.settings import *  # noqa: F403
 from humpback.api.schemas.sharing import *  # noqa: F403
+from humpback.api.schemas.soniverse import *  # noqa: F403
 from humpback.api.schemas.sync import *  # noqa: F403
 from humpback.api.schemas.themes import *  # noqa: F403

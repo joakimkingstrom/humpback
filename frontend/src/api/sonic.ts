@@ -6,6 +6,7 @@ export type SonicKind = 'effnet_track' | 'effnet' | 'clap'
 export type SonicTrack = Schemas['SonicRoundTrackOut']
 export type HeavierRound = Schemas['SonicHeavierRoundOut']
 export type HearRound = Schemas['SonicHearRoundOut']
+export type HearResults = Schemas['SonicHearResultOut']
 
 /** How much of the library our own sonic analysis covers. */
 export function useSonicStatus(libraryId: number | undefined) {
@@ -14,6 +15,13 @@ export function useSonicStatus(libraryId: number | undefined) {
     queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/sonic', { params: { path: { library_id: libraryId! } } })),
     enabled: libraryId !== undefined,
   })
+}
+
+/** Whether the library's tracks have their sound analysed: what the DJs and the sound dials
+ * go by. Without it the server leaves them out (a station plays on without them); while it's
+ * not known yet, taken as there. */
+export function useAnalysed(libraryId: number | null | undefined): boolean {
+  return useSonicStatus(libraryId ?? undefined).data?.analysed ?? true
 }
 
 /** Whether a dial shows on the DJ button (a playing station's dials), for everyone here

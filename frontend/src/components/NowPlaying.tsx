@@ -25,10 +25,11 @@ import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
-import { soundBars } from '../player/soundCurve'
+import { lineStops, soundBars } from '../player/soundCurve'
 import { useSoundCurves } from '../api/sonic'
 import { SoundBars } from './SoundBars'
-import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { closeNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
+import { QueueList } from './QueuePanel'
 import { useWidth } from '../player/sidePanels'
 import { nowPlayingLayout, useWindowSize } from '../player/nowPlayingLayout'
 import { About, LyricsView, useLyrics } from './AboutLyrics'
@@ -51,9 +52,9 @@ import { roundButton } from './looks'
  * cover grows into the big one (and back down, the cover shrinking back into the bar). The big
  * cover on a blurred copy of itself; a click turns it over (or fades, a setting) to the track
  * list: the album's songs, or a radio's or playlist's queue; a click on a song plays it, off
- * one turns it back. The cover on the left or the right; the browser's full screen. About and
- * Lyrics in a panel from the right edge: lyrics follow the song by the line (or the word), and a
- * click on a line goes there.
+ * one turns it back. The cover on the left or the right; the browser's full screen. About,
+ * Lyrics and the queue in a panel from the right edge: lyrics follow the song by the line (or
+ * the word), and a click on a line goes there; the queue shows beside the cover, not instead.
  */
 
 const MS = 560
@@ -95,7 +96,7 @@ function View({
   libraryId: number
   open: boolean
   from: DOMRect | null
-  panel: 'about' | 'lyrics' | null
+  panel: NowPlayingPanel | null
   onGone: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -266,10 +267,10 @@ function View({
         className="side-panel absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
         style={{ right: panel ? pw : 0 }}
       >
-        <Tooltip content={panel ? 'Close the panel' : 'About and lyrics'}>
+        <Tooltip content={panel ? 'Close the panel' : 'About, lyrics, and the queue'}>
           <button
             type="button"
-            aria-label={panel ? 'Close the panel' : 'About and lyrics'}
+            aria-label={panel ? 'Close the panel' : 'About, lyrics, and the queue'}
             onClick={() => setPanel(panel ? null : 'about')}
             className="pop-tab flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
           >
@@ -807,7 +808,7 @@ function Info({
   libraryId: number
   item: QueueItem
   player: PlayerState
-  panel: 'about' | 'lyrics' | null
+  panel: NowPlayingPanel | null
 }) {
   const navigate = useNavigate()
   const settings = usePlayerSettings()
@@ -1169,6 +1170,7 @@ function Progress({ player }: { player: PlayerState }) {
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
   const sound = useSoundCurves(player.libraryId, item?.item_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
+  const stops = useMemo(() => lineStops(sound), [sound])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
     const r = line.current!.getBoundingClientRect()
@@ -1234,7 +1236,7 @@ function Progress({ player }: { player: PlayerState }) {
               </clipPath>
             </defs>
             {bars.length > 0 ? (
-              <SoundBars bars={bars} done={done} mirrored />
+              <SoundBars bars={bars} done={done} mirrored curve={curve} stops={stops} />
             ) : (
               <>
                 <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
@@ -1262,7 +1264,13 @@ function Progress({ player }: { player: PlayerState }) {
   )
 }
 
-// --- About and Lyrics ------------------------------------------------------------------------
+// --- About, Lyrics and the queue ---------------------------------------------------------------
+
+const TABS: [NowPlayingPanel, string][] = [
+  ['about', 'About'],
+  ['lyrics', 'Lyrics'],
+  ['queue', 'Queue'],
+]
 
 function Panel({
   libraryId,
@@ -1274,7 +1282,7 @@ function Panel({
   libraryId: number
   item: QueueItem
   player: PlayerState
-  tab: 'about' | 'lyrics'
+  tab: NowPlayingPanel
   open: boolean
 }) {
   const pw = useWidth('np')
@@ -1282,14 +1290,14 @@ function Panel({
     <aside
       className={`side-panel absolute inset-y-0 right-0 z-10 flex flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
       style={{ width: pw }}
-      aria-label="About and lyrics"
+      aria-label="About, lyrics, and the queue"
       aria-hidden={!open}
       inert={!open}
     >
-      {open && <Sizer which="np" label="The width of About and lyrics" />}
+      {open && <Sizer which="np" label="The panel’s width" />}
       <FlagArea>
         <div role="tablist" className="flex gap-1 p-3 pr-12">
-          {(['about', 'lyrics'] as const).map((t) => (
+          {TABS.map(([t, label]) => (
             <button
               key={t}
               type="button"
@@ -1298,12 +1306,19 @@ function Panel({
               onClick={() => setPanel(t)}
               className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
             >
-              {t === 'about' ? 'About' : 'Lyrics'}
+              {label}
             </button>
           ))}
         </div>
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-          {tab === 'about' ? <About libraryId={libraryId} item={item} /> : <LyricsView libraryId={libraryId} item={item} player={player} />}
+        <div className={`relative min-h-0 flex-1 overflow-y-auto pb-6 ${tab === 'queue' ? 'px-2' : 'px-5'}`}>
+          {tab === 'about' ? (
+            <About libraryId={libraryId} item={item} />
+          ) : tab === 'lyrics' ? (
+            <LyricsView libraryId={libraryId} item={item} player={player} />
+          ) : (
+            // (The tab names it: no heading, and no pinning beside the page from here.)
+            <QueueList player={player} pinned heading={false} />
+          )}
         </div>
       </FlagArea>
     </aside>

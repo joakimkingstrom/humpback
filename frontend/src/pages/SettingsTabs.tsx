@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
-import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
+import { useDevMode, useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 import { EqualiserCard } from '../components/EqualiserCard'
@@ -378,6 +378,8 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 export function Fades() {
   const [settings, put] = usePut()
   const [advanced, setAdvanced] = useState(false)
+  // (Between tracks' advanced settings: only in dev mode, see private/dev-mode.md.)
+  const dev = useDevMode()
   const ways: ['skip' | 'fade', string][] = [
     ['skip', 'Skips at once'],
     ['fade', 'Fades'],
@@ -392,20 +394,22 @@ export function Fades() {
                 <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
                 <span>
                   <span className="font-medium">
-                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
+                    <Help text="The next track starts in the quiet ending of the one before, timed by its own quiet intro, so the gap is as small as it can be. Both play at full volume. A quiet ending longer than the most they may overlap (rain, a hum) fades out over that time once the next track’s music comes in. Without the loudness analysis, the next track starts when the last one ends. Tracks in a row from one album stay gapless.">
                       Smooth fades
                     </Help>
                   </span>
                 </span>
               </label>
-              <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
-                <FoldChevron open={advanced} />
-                Advanced
-              </Button>
-              {advanced && (
+              {dev && (
+                <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
+                  <FoldChevron open={advanced} />
+                  Advanced
+                </Button>
+              )}
+              {dev && advanced && (
                 <Unfold className="space-y-4">
-                  <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                    <span className="font-medium">At most</span>
+                  <div className={`flex items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="shrink-0 font-medium">At most</span>
                     <FadeLength
                       value={settings.fade_seconds}
                       min={5}
@@ -429,8 +433,8 @@ export function Fades() {
                       ],
                     ] as const
                   ).map(([key, name, about]) => (
-                    <div key={key} className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
-                      <span className="font-medium">
+                    <div key={key} className={`flex items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                      <span className="shrink-0 font-medium">
                         <Help text={about}>{name}</Help>
                       </span>
                       <FadeLength
@@ -444,6 +448,31 @@ export function Fades() {
                       />
                     </div>
                   ))}
+                  <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+                    <span className="font-medium">
+                      <Help text="The next track stays silent while the two overlap. When it gets louder than the ending of the track before, it comes in and that track fades out, so you only hear one at a time. Its quiet intro is skipped.">
+                        Silent until it takes over
+                      </Help>
+                    </span>
+                    <Switch
+                      on={settings.fade_silent_intro ?? false}
+                      onChange={(fade_silent_intro) => put({ fade_silent_intro })}
+                      label="Silent until it takes over"
+                      disabled={!settings.fades}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-medium">
+                      <Help text="A panel over the page shows how loud the tracks playing are now, against the track’s own loudness (the scale the quiet ending and intro are set on) and against full scale. It also says when the next track starts and why, and keeps a log of what the player did, to copy into a bug report.">
+                        Show the sound level
+                      </Help>
+                    </span>
+                    <Switch
+                      on={settings.sound_level_panel ?? false}
+                      onChange={(sound_level_panel) => put({ sound_level_panel })}
+                      label="Show the sound level"
+                    />
+                  </div>
                 </Unfold>
               )}
             </div>
@@ -470,8 +499,8 @@ export function Fades() {
                   />
                 </div>
               ))}
-              <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
-                <span className="font-medium">
+              <div className={`flex items-center justify-between gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
+                <span className="shrink-0 font-medium">
                   <Help text="The current track fades out over this time, and the next one fades in.">Fade length</Help>
                 </span>
                 <FadeLength
@@ -715,8 +744,10 @@ function FadeLength({
     if (moving !== null && moving !== value) onSave(moving)
     setMoving(null)
   }
+  // (On the row's right, as its switches and menus are; the value a set width beside it, so the
+  // sliders of a card end in line. In a narrow card the slider gives way: the row stays one line.)
   return (
-    <>
+    <span className="flex min-w-0 items-center gap-2">
       <input
         type="range"
         min={min}
@@ -729,11 +760,11 @@ function FadeLength({
         onPointerUp={done}
         onKeyUp={done}
         onBlur={done}
-        className="w-40"
+        className="w-40 min-w-0 shrink"
         style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
       />
-      <span className="tabular-nums text-muted">{unit(shown)}</span>
-    </>
+      <span className="w-20 shrink-0 tabular-nums text-muted">{unit(shown)}</span>
+    </span>
   )
 }
 

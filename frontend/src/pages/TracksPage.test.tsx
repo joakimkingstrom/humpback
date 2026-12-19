@@ -36,6 +36,7 @@ const versionsOf = [
 ]
 let prefs: Record<string, unknown>
 let asked: URL[]
+let valuesAsked: URL[]
 let saved: Record<string, unknown>[]
 let hold: Promise<void> | null = null
 let queued: unknown[]
@@ -47,6 +48,7 @@ beforeEach(() => {
   localStorage.clear()
   prefs = {}
   asked = []
+  valuesAsked = []
   saved = []
   queued = []
   hold = null
@@ -81,6 +83,18 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/libraries/1/library/tags')
         return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
+      if (url.pathname === '/api/libraries/1/library/tracks/values') {
+        valuesAsked.push(url)
+        const keys = url.searchParams.get('column') === 'key'
+        return json({
+          values: [
+            { value: '', label: 'Not known' },
+            keys ? { value: 'C major', label: 'C major' } : { value: 'Folk, World, & Country---Folk', label: 'Folk' },
+            keys ? { value: 'A minor', label: 'A minor' } : { value: 'Electronic---Trip Hop', label: 'Trip Hop' },
+          ],
+          more: false,
+        })
+      }
       if (url.pathname === '/api/libraries/1/library/tracks' && hold) await hold
       if (url.pathname === '/api/libraries/1/library/tracks' && url.searchParams.get('versions_of'))
         return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
@@ -198,6 +212,17 @@ it('filters, searches, and plays from a track', async () => {
 
   fireEvent.click(within(table).getByRole('button', { name: 'Play Risingson' }))
   await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', item_keys: [300, 301, 302], start_item_key: 301 }))
+})
+
+it('keeps a filter chosen while the search is still waiting to apply', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  // (The search waits a moment after typing; a filter chosen meanwhile stays.)
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Synced lyrics' }))
+  await waitFor(() => expect(last().get('q')).toBe('tear'))
+  expect(last().get('lyrics')).toBe('synced')
 })
 
 it('lists each song once, and opens one to show its versions under it', async () => {
@@ -362,4 +387,68 @@ it('comes back to where it was in the list', async () => {
   fireEvent.click(within(table).getByRole('button', { name: 'Year' }))
   await waitFor(() => expect(last().get('sort')).toBe('year'))
   await waitFor(() => expect(table.scrollTop).toBe(0))
+})
+
+it('shows what tracks sound like, and filters a column by its values, as a spreadsheet does', async () => {
+  rows[0] = { ...rows[0], key: 'C major', tempo: 75, sounds_like: ['Folk', 'Pop Rock'] } as (typeof rows)[0]
+  prefs = {
+    tracks_view: {
+      sort: 'artist',
+      desc: false,
+      then: [],
+      columns: [
+        { id: 'title', width: 300 },
+        { id: 'key', width: 104 },
+        { id: 'tempo', width: 96 },
+        { id: 'sounds', width: 180 },
+      ],
+    },
+  }
+  try {
+    const table = await show()
+    expect(await within(table).findByText('C major')).toBeTruthy()
+    expect(within(table).getByText('75 BPM')).toBeTruthy()
+    expect(within(table).getByText('Folk, Pop Rock')).toBeTruthy()
+
+    // Its filter button: the values, each ticked; untick one to leave it out.
+    fireEvent.click(within(table).getByRole('button', { name: 'Filter by sounds like' }))
+    const menu = await screen.findByRole('dialog', { name: 'Sounds like: sort and filter' })
+    expect(await within(menu).findByRole('checkbox', { name: 'Folk' })).toHaveAttribute('aria-checked', 'true')
+    expect(valuesAsked.at(-1)!.searchParams.get('column')).toBe('sounds')
+    fireEvent.click(within(menu).getByRole('checkbox', { name: 'Folk' }))
+    expect(within(menu).getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-checked', 'mixed')
+    fireEvent.click(within(menu).getByRole('button', { name: 'Filter' }))
+    await waitFor(() => expect(last().getAll('cf')).toEqual(['sounds:not:Folk, World, & Country---Folk']))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Sounds like: not Folk')).toBeTruthy()
+    expect(within(table).getByRole('button', { name: 'Sounds like: filtered. Change the filter' })).toBeTruthy()
+
+    // A right-click on a header: none ticked but those wanted.
+    fireEvent.contextMenu(within(table).getByRole('columnheader', { name: /^Key/ }))
+    const keys = await screen.findByRole('dialog', { name: 'Key: sort and filter' })
+    // (Its values among the tracks every other filter lets through.)
+    await waitFor(() => expect(valuesAsked.at(-1)!.searchParams.getAll('cf')).toEqual(['sounds:not:Folk, World, & Country---Folk']))
+    fireEvent.click(await within(keys).findByRole('checkbox', { name: 'Select all' }))
+    expect(within(keys).getByRole('button', { name: 'Filter' })).toBeDisabled()
+    fireEvent.click(within(keys).getByRole('checkbox', { name: 'C major' }))
+    fireEvent.click(within(keys).getByRole('button', { name: 'Filter' }))
+    await waitFor(() => expect(last().getAll('cf')).toEqual(['sounds:not:Folk, World, & Country---Folk', 'key:only:C major']))
+
+    // The tempo by a range; and sorted from the menu.
+    fireEvent.click(within(table).getByRole('button', { name: 'Filter by tempo' }))
+    const tempo = await screen.findByRole('dialog', { name: 'Tempo: sort and filter' })
+    fireEvent.change(within(tempo).getByRole('textbox', { name: 'Tempo from (BPM)' }), { target: { value: '90' } })
+    fireEvent.click(within(tempo).getByRole('button', { name: 'Filter' }))
+    await waitFor(() => expect(last().getAll('cf')).toContain('tempo:from:90'))
+    expect(screen.getByText('Tempo: 90 BPM or more')).toBeTruthy()
+    fireEvent.contextMenu(within(table).getByRole('columnheader', { name: /^Tempo/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sort descending' }))
+    await waitFor(() => expect([last().get('sort'), last().get('desc')]).toEqual(['tempo', 'true']))
+
+    // A chip clears its column's filter.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the filter: Sounds like: not Folk' }))
+    await waitFor(() => expect(last().getAll('cf')).toEqual(['key:only:C major', 'tempo:from:90']))
+  } finally {
+    rows[0] = track(0, 'Angel')
+  }
 })

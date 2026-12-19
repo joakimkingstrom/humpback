@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tuple_
 
-from humpback import band_members, musicbrainz
+from humpback import active_years, band_members, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
@@ -36,6 +36,7 @@ from humpback.api.routes.library.parts import (
     about_for,
 )
 from humpback.api.schemas import (
+    ActivePeriodOut,
     AlbumIndexEntry,
     AppearsOnAlbum,
     AppearsOnOut,
@@ -52,6 +53,7 @@ from humpback.api.schemas import (
     BandMembersOut,
     CoveredSong,
     SimilarArtistOut,
+    YearsActiveOut,
 )
 from humpback.appears_on import credits
 from humpback.artist_countries import ArtistKey, artist_country, countries_for
@@ -62,6 +64,7 @@ from humpback.db.models import (
     Album,
     Artist,
     ArtistArtwork,
+    ArtistYears,
     BandMembers,
     LibraryConnection,
     SimilarArtist,
@@ -79,7 +82,7 @@ from humpback.library.queries import (
     visible,
 )
 from humpback.sync.parse import normalise_artist
-from humpback.worker import enqueue_band_members
+from humpback.worker import enqueue_active_years, enqueue_band_members
 
 
 @router.get("/library/artists", response_model=ArtistPage)
@@ -517,6 +520,31 @@ async def get_artist_covers(
     return ArtistCoversOut(covers=out_mine, covered=out_covered)
 
 
+_YEARS_SOURCES = {"wikipedia": "Wikipedia", "wikidata": "Wikidata", "musicbrainz": "MusicBrainz"}
+
+
+async def _years_active(db: DbDep, mbid: str | None) -> tuple[YearsActiveOut | None, bool]:
+    """The years an artist has been active, as far as is known, and whether they're being
+    looked up now (the worker is asked when nothing is kept, or it's a month old)."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid):
+        return None, False
+    row = await db.get(ArtistYears, mbid)
+    if active_years.due(row, dt.datetime.now(dt.UTC)):
+        await enqueue_active_years(mbid)
+    if row is None:
+        return None, True
+    if not row.periods or not row.source:
+        return None, False
+    return (
+        YearsActiveOut(
+            periods=[ActivePeriodOut(start=int(p[0] or 0), end=p[1]) for p in row.periods],
+            source=_YEARS_SOURCES.get(row.source, row.source),
+            url=row.url,
+        ),
+        False,
+    )
+
+
 @router.get("/library/artists/{item_key}/members", response_model=BandMembersOut)
 async def get_artist_members(
     library_id: int, item_key: int, db: DbDep, user: UserDep
@@ -679,6 +707,7 @@ async def get_artist(
     about, about_looking = await about_for(
         db, "artist", mbid, artist.summary, (artist.library_id, artist.item_key)
     )
+    years, years_looking = await _years_active(db, mbid if real else None)
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
@@ -691,6 +720,8 @@ async def get_artist(
             conn.library_id,
             ArtistKey(artist.item_key, artist.title, artist.mbid, artist.name_key),
         ),
+        years_active=years,
+        years_looking=years_looking,
         tags=await _tags_for(db, conn.library_id, item_key),
         similar=[SimilarArtistOut(name=n, item_key=in_library.get(n.lower())) for n in names],
         albums=await _albums_with_lyrics(

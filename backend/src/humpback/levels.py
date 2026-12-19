@@ -38,6 +38,12 @@ RATE = 4000  # samples a second read: plenty for how loud it is
 MOST_SECONDS = 3 * 3600  # a longer file isn't read
 LIMIT_S = 90.0
 QUIETEST = -90.0
+# The loosest quiet ending that can be set (Settings → Play): an ending quieter than this all
+# through its last EDGE_S is followed further back, as far as it stays this quiet (at most half
+# the track), so a long quiet ending (rain, a hum) is known whole.
+LONG_QUIET_DB = -3.0
+# (Kept levels from before long endings were, with an ending quiet all through: read again.)
+KEPT_VERSION = 2
 _at_once = asyncio.Semaphore(2)  # files decoded at a time, in each web process
 
 
@@ -74,7 +80,8 @@ def measure(samples: bytes, points: int = POINTS) -> list[float]:
 def edges(samples: bytes) -> tuple[list[list[float]], list[list[float]]]:
     """How the intro rises and the ending falls: each half second of the first and last 30
     (half the track each, when it's shorter), in dB against the whole track's level, at the
-    half second's middle. Nothing for silence or too little sound."""
+    half second's middle. An ending quieter than LONG_QUIET_DB all through: as far back as it
+    stays that quiet, and the half second that isn't. Nothing for silence or too little sound."""
     sound = np.frombuffer(samples[: len(samples) // 2 * 2], dtype="<i2").astype(np.float64)
     step = int(RATE * STEP_S)
     if len(sound) < 2 * step:
@@ -84,17 +91,28 @@ def edges(samples: bytes) -> tuple[list[list[float]], list[list[float]]]:
     if whole <= 0:
         return [], []
     level = 10.0 * np.log10(whole)
-    span = min(len(sound) // 2, int(RATE * EDGE_S)) // step * step
+    half = len(sound) // 2 // step * step
+    span = min(half, int(RATE * EDGE_S) // step * step)
 
-    def ramp(part: np.ndarray) -> list[list[float]]:
-        power = np.mean(part[:span].reshape(-1, step) ** 2, axis=1)
+    def ramp(part: np.ndarray, length: int, until: float | None = None) -> list[list[float]]:
+        power = np.mean(part[:length].reshape(-1, step) ** 2, axis=1)
         out = []
         for k, p in enumerate(power):
-            db = 10.0 * np.log10(p) - level if p > 0 else QUIETEST
-            out.append([round(max(QUIETEST, float(db)), 1), round((k + 0.5) * STEP_S, 2)])
+            db = round(max(QUIETEST, float(10.0 * np.log10(p) - level)) if p > 0 else QUIETEST, 1)
+            out.append([db, round((k + 0.5) * STEP_S, 2)])
+            if until is not None and db >= until:
+                break
         return out
 
-    return ramp(sound), ramp(sound[::-1])
+    end = ramp(sound[::-1], span)
+    if half > span and all(db < LONG_QUIET_DB for db, _ in end):
+        end = ramp(sound[::-1], half, LONG_QUIET_DB)
+    return ramp(sound, span), end
+
+
+def _long_quiet(end: list[list[float]]) -> bool:
+    """An ending as kept before long endings were followed back: quiet all through."""
+    return bool(end) and all(p[0] < LONG_QUIET_DB for p in end if p)
 
 
 def _command(exe: str, source: str, out: Path) -> list[str]:
@@ -104,13 +122,22 @@ def _command(exe: str, source: str, out: Path) -> list[str]:
     ]  # fmt: skip
 
 
-async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> Measured | None:
+async def of_file(
+    settings: Settings, client: LibraryClient, part_key: str, *, again: bool = False
+) -> Measured | None:
     """The levels and ramps of the file `client` gives for `part_key`, kept under it. None
-    when the file can't be read. (Kept levels from before the ramps: read again.)"""
+    when the file can't be read. (Kept levels from before the ramps: read again. `again`:
+    read again whatever's kept.)"""
     kept = kept_at(settings, part_key)
     try:
+        if again:
+            raise ValueError("read again")
         found = json.loads(await asyncio.to_thread(kept.read_text))
-        if isinstance(found, dict) and len(found.get("levels") or []) == POINTS:
+        if (
+            isinstance(found, dict)
+            and len(found.get("levels") or []) == POINTS
+            and (found.get("version", 1) >= KEPT_VERSION or not _long_quiet(found.get("end") or []))
+        ):
             return Measured(
                 levels=[float(v) for v in found["levels"]],
                 start=found.get("start") or [],
@@ -136,7 +163,8 @@ async def of_file(settings: Settings, client: LibraryClient, part_key: str) -> M
             return None
         start, end = await asyncio.to_thread(edges, samples)
         measured = Measured(levels=levels, start=start, end=end)
-        await asyncio.to_thread(kept.write_text, json.dumps(dataclasses.asdict(measured)))
+        kept_text = json.dumps({**dataclasses.asdict(measured), "version": KEPT_VERSION})
+        await asyncio.to_thread(kept.write_text, kept_text)
         return measured
     except (PreviewError, OSError) as exc:
         log.info("levels: the file couldn't be read: %s", exc)

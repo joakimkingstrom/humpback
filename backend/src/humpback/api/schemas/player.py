@@ -60,6 +60,21 @@ class QueueItemOut(BaseModel):
         default=None,
         description="The paired server it plays from, when it's from a friend's library.",
     )
+    added_by: AddedBy = Field(
+        default="you",
+        description="Who put it in: you, the station, a DJ (a station's bridge too) or MOAR!.",
+    )
+
+
+# Who put a track in the queue.
+AddedBy = Literal["you", "station", "dj", "moar"]
+
+
+class CloseEnoughOut(BaseModel):
+    """Two items the bridge put nothing between, because they already sound close enough."""
+
+    after: int = Field(description="The item that played first.")
+    next: int = Field(description="The one after it.")
 
 
 class QueueOut(BaseModel):
@@ -69,6 +84,15 @@ class QueueOut(BaseModel):
     total: int
     shuffled: bool
     items: list[QueueItemOut] = Field(description="Part of the queue, in order.")
+    station: QueueStationOut | None = Field(
+        default=None, description="The station of Humpback's playing it, if one is."
+    )
+    dj: GuestDj | None = Field(
+        default=None,
+        description="The DJ on what's playing (with no station): its tracks go in after each "
+        "of yours as it starts.",
+    )
+    close: list[CloseEnoughOut] = Field(default_factory=list)
 
 
 PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
@@ -133,11 +157,17 @@ class HubItemOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist or a
-    collection."""
+    """What to play: songs (in this order), an album, a playlist, an artist, a collection
+    or a station of Humpback's."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "collection"]
-    item_keys: list[int] = Field(default_factory=list, max_length=500)
+    kind: Literal["songs", "album", "playlist", "artist", "collection", "station"]
+    item_keys: list[int] = Field(
+        default_factory=list,
+        max_length=500,
+        description="The songs; for a station, the ones it starts with (when it carries on "
+        "from a saved session), else it picks one.",
+    )
+    station: QueueStationIn | None = Field(default=None, description="The station to play.")
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     shuffle: bool = False
     start_item_key: int | None = Field(default=None, description="Start at this song.")
@@ -209,6 +239,13 @@ class TimelineIn(BaseModel):
     duration_ms: int = Field(ge=0)
 
 
+class TimelineOut(BaseModel):
+    """The queue's version once the server has seen to what started (a DJ's tracks put in, a
+    station kept ten ahead): when it's newer than the player's, the player reads it again."""
+
+    queue_version: int | None = Field(description="None: the queue has gone.")
+
+
 GameMode = Literal["track", "album", "artist"]
 
 
@@ -272,13 +309,19 @@ class GameStatsOut(BaseModel):
 class StationSource(BaseModel):
     """Where a station plays from: the whole library, the songs you've forgotten, the ones you
     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
-    the DJ goes on from there)."""
+    the DJ goes on from there). An artist's can have more artists with it: it starts with
+    any of them, goes on from there and comes back to them."""
 
     kind: Literal["library", "rediscover", "unheard", "playlist", "artist", "album", "song"] = (
         "library"
     )
     ref: int | None = Field(
         default=None, description="The playlist's id, or the artist's, album's or song's key."
+    )
+    refs: list[int] = Field(
+        default_factory=list,
+        max_length=500,
+        description="For an artist's: more artists, by key (the soniverse's chosen artists).",
     )
     name: str | None = Field(default=None, max_length=300, description="What it is, in words.")
 
@@ -383,48 +426,11 @@ class RadioStationOut(RadioStationIn):
     )
 
 
-class RadioNextIn(BaseModel):
-    """The next songs for a station: what it is, what it has played (oldest first, so the
-    last is the song to go on from), and how long it has been on."""
-
-    station: StationSpec
-    history: list[int] = Field(default_factory=list, max_length=500)
-    count: int = Field(default=5, ge=1, le=15)
-    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
-
-
-class GuestDjIn(BaseModel):
-    """A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
-    right after it), the next of yours after it (for the sonic paths), and what's in the queue
-    (not played again)."""
-
-    dj: GuestDj
-    after: int
-    next: int | None = None
-    avoid: list[int] = Field(default_factory=list, max_length=2000)
-
-
 class RadioSong(BaseModel):
     item_key: int
     title: str
     artist: str | None
     bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
-
-
-class RadioNextOut(BaseModel):
-    songs: list[RadioSong]
-    close: bool = Field(
-        default=False,
-        description="The bridge DJ put nothing in because the two already sound close enough "
-        "(rather than finding nothing).",
-    )
-
-
-class MoarIn(BaseModel):
-    """The song playing, and the songs already in the queue around it (not picked again)."""
-
-    item_key: int
-    exclude: list[int] = Field(default_factory=list, max_length=500)
 
 
 class MoarOut(BaseModel):
@@ -433,5 +439,51 @@ class MoarOut(BaseModel):
     artist: str | None
 
 
+class QueueMoarOut(BaseModel):
+    """The queue, with MOAR!'s track put in after the playing one (and MOAR!'s before it)."""
+
+    queue: QueueOut
+    added: MoarOut
+
+
 class MoarSeenOut(BaseModel):
     count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")
+
+
+class QueueStationIn(BaseModel):
+    """A station of Humpback's to play (sent as it is, so a draft or changed dials play
+    too): what it has played and how long it has been on, when it carries on."""
+
+    id: int | None = Field(default=None, description="The saved station, if it's one.")
+    name: str = Field(min_length=1, max_length=300)
+    spec: StationSpec
+    rules: StationRules = Field(default_factory=StationRules)
+    played: list[int] = Field(default_factory=list, max_length=500)
+    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
+
+
+class QueueStationOut(BaseModel):
+    id: int | None
+    name: str
+    spec: StationSpec
+    rules: StationRules
+    started_at: dt.datetime = Field(description="When it started (the energy arc's place).")
+
+
+class StationTune(BaseModel):
+    """The playing station's dials or DJ, turned: only what's sent changes."""
+
+    dials: Dials | None = None
+    own_dials: dict[str, Dial] | None = Field(default=None, max_length=8)
+    instrument: Instrument | None = None
+    dj: StationDj | None = None
+
+
+class QueueDjIn(BaseModel):
+    """The DJ on what's playing (kept for the person, for whatever they play next too)."""
+
+    dj: GuestDj | None
+
+
+QueueOut.model_rebuild()
+QueueCreate.model_rebuild()

@@ -120,11 +120,18 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   ).toHaveClass('opacity-55')
 
   // About, and the lyrics.
-  fireEvent.click(within(dialog).getByRole('button', { name: 'About and lyrics' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'About, lyrics, and the queue' }))
   expect(await screen.findByText('An English band.')).toBeInTheDocument()
   expect(screen.getByText('The third album.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Lyrics' }))
   expect(await screen.findByRole('button', { name: 'In a jackknifed juggernaut' })).toBeInTheDocument()
+  // And the queue, beside the cover (not instead of it): no heading or pin there.
+  fireEvent.click(screen.getByRole('tab', { name: 'Queue' }))
+  const side = document.querySelector<HTMLElement>('aside[aria-label="About, lyrics, and the queue"]')!
+  expect(within(side).getByText('Karma Police')).toBeInTheDocument()
+  expect(within(side).queryByRole('button', { name: 'Pin the queue to the side' })).not.toBeInTheDocument()
+  expect(within(side).queryByRole('button', { name: 'Unpin the queue' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Lyrics' }))
 
   // Esc: the panel first, then the view.
   fireEvent.keyDown(document, { key: 'Escape' })
@@ -265,7 +272,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1400 })
   fireEvent.pointerDown(dialog, { button: 0, clientX: 1390, clientY: 300 })
   fireEvent.pointerUp(dialog, { clientX: 1250, clientY: 305 })
-  const panel = document.querySelector<HTMLElement>('aside[aria-label="About and lyrics"]')!
+  const panel = document.querySelector<HTMLElement>('aside[aria-label="About, lyrics, and the queue"]')!
   expect(panel).not.toHaveAttribute('aria-hidden', 'true')
   expect(await within(panel).findByText('Thom Yorke')).toBeTruthy()
   expect(within(panel).getByText('1985')).toBeTruthy() // formed
@@ -276,7 +283,7 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
   // A swipe right on it closes it.
   fireEvent.pointerDown(dialog, { button: 0, clientX: 1200, clientY: 300 })
   fireEvent.pointerUp(dialog, { clientX: 1320, clientY: 302 })
-  expect(document.querySelector('aside[aria-label="About and lyrics"]')).toHaveAttribute('aria-hidden', 'true')
+  expect(document.querySelector('aside[aria-label="About, lyrics, and the queue"]')).toHaveAttribute('aria-hidden', 'true')
 })
 
 function Where() {

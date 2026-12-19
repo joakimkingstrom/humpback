@@ -57,6 +57,9 @@ from humpback.live import datathistle, feeds, jambase, ticketmaster
 from humpback.live.events import Event, Performer
 from humpback.live.geocode import distance_km
 from humpback.notifications import notify_new_gigs
+from humpback.plugins import asking as plugin_asking
+from humpback.plugins import run as plugin_run
+from humpback.plugins import store as plugin_store
 from humpback.security.crypto import DecryptionError, token_cipher
 from humpback.sync.parse import normalise_artist
 
@@ -302,6 +305,7 @@ async def refresh_user(
         jambase_key, _ = await get_jambase_api_key(db, settings)
         tm_key, _ = await get_ticketmaster_api_key(db, settings)
         dt_tokens = await get_datathistle_tokens(db, settings)
+        plugins = [] if only_dt else await plugin_store.active(db, settings, "gigs")
         if datathistle == "starred" and dt_tokens:
             starred_dt = await db.scalar(
                 select(func.count())
@@ -336,6 +340,8 @@ async def refresh_user(
             runs["ticketmaster"] = await _run(partial(_ticketmaster, ctx, tm_key))
         if feed_ids:
             runs["calendar"] = await _run(partial(_calendars, ctx, feed_ids, everyone))
+        for plugin in plugins:
+            runs[plugin.manifest.source] = await _run(partial(_plugin, ctx, plugin))
     if use_dt and dt_tokens:
         runs["datathistle"] = await _run(partial(_datathistle, ctx, dt_tokens, everyone))
     errors = [run.error for run in runs.values() if run.error]
@@ -640,6 +646,51 @@ async def _calendars(
                 if error is None:
                     feed.fetched_at, feed.show_count = ctx.now(), len(found)
                 await db.commit()
+
+
+async def _plugin(ctx: Context, plugin: plugin_store.Active, run: SourceRun) -> None:
+    """A plugin's gigs (humpback.plugins): asked for each followed artist, or once for the
+    place, then kept like JamBase's. Asked by artist, a gig with no coordinates is left out
+    (there's no saying how far it is); asked by place, the source has seen to that."""
+    end = ctx.today + dt.timedelta(days=jambase.DAYS_AHEAD)
+    place = plugin_run.place_values(ctx.latitude, ctx.longitude, ctx.radius_km, ctx.today, end)
+    by_artist = plugin.manifest.ask.by == "artist"
+    asked = (
+        [
+            ({**place, "artist.name": a.name, "artist.mbid": a.mbid or ""}, a.name)
+            for a in ctx.artists
+        ]
+        if by_artist
+        else [(place, None)]
+    )
+
+    async def reserve() -> bool:
+        run.requests += 1
+        async with ctx.sessions() as db:
+            return await plugin_store.reserve(db, plugin, ctx.today)
+
+    try:
+        events = await plugin_run.gigs(plugin, asked, reserve)
+        error = None
+    except plugin_asking.AskError as exc:
+        events, error = [], str(exc)
+    async with ctx.sessions() as db:
+        await plugin_store.answered(db, plugin.row.id, error)
+    if error:
+        raise Stop(error)
+    match = Matcher(ctx.artists, fuzzy=False)
+    for event in events:
+        if event.start_date < ctx.today or (event.end_date or event.start_date) > end:
+            continue
+        if event.latitude is None or event.longitude is None:
+            if by_artist:
+                continue
+        elif (
+            distance_km(ctx.latitude, ctx.longitude, event.latitude, event.longitude)
+            > ctx.radius_km
+        ):
+            continue
+        _collect(run.found, event, match)
 
 
 async def _shared_gigs(db: AsyncSession, now: dt.datetime) -> list[Event]:

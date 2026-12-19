@@ -50,7 +50,7 @@ describe('Renaming files', () => {
     fireEvent.change(field, { target: { value: '{albumartist}/{album}/{title}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Preview where everything goes' }))
 
-    expect(await screen.findByText('1 track moves', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('1 track moves')).toBeInTheDocument()
     const body = await fetch.mock.calls
       .find(([r]) => r.method === 'POST')![0]
       .clone()
