@@ -9467,7 +9467,7 @@ export interface paths {
         put?: never;
         /**
          * Make Share
-         * @description A public link to an album or a song of the user's.
+         * @description A public link to an album, a song, a mix or the soniverse of the user's.
          */
         post: operations["make_share_api_libraries__library_id__shares_post"];
         delete?: never;
@@ -9513,7 +9513,11 @@ export interface paths {
         delete: operations["revoke_share_api_shares__share_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change Share
+         * @description What a soniverse's link shows, changed (its maker's): the same link, at once.
+         */
+        patch: operations["change_share_api_shares__share_id__patch"];
         trace?: never;
     };
     "/api/s/{token}": {
@@ -9563,6 +9567,27 @@ export interface paths {
         };
         /** Public Cover */
         get: operations["public_cover_api_s__token__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/soniverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Soniverse
+         * @description A soniverse's link: its maker's map, with only what the link shows (no names: empty;
+         *     no tracks: 0), and the artists numbered 0 up instead of by their keys.
+         */
+        get: operations["public_soniverse_api_s__token__soniverse_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20988,6 +21013,8 @@ export interface components {
              * @default false
              */
             picture: boolean;
+            /** @description A soniverse's: what it shows (the map itself at /soniverse). */
+            soniverse?: components["schemas"]["SoniverseShareOptions"] | null;
         };
         /** PublicTrack */
         PublicTrack: {
@@ -22605,18 +22632,18 @@ export interface components {
         };
         /**
          * ShareLinkIn
-         * @description An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
-         *     with its songs (in order) and its look.
+         * @description An album or a song (by its key); a mix tape or a CD: made from a playlist (its id),
+         *     with its songs (in order) and its look; or the library's soniverse.
          */
         ShareLinkIn: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "album" | "song" | "tape" | "cd";
+            kind: "album" | "song" | "tape" | "cd" | "soniverse";
             /**
              * Item Key
-             * @description The album or song; a mix's playlist (its id), or 0 for one made from scratch.
+             * @description The album or song; a mix's playlist (its id), or 0 for one made from scratch; 0 for the soniverse.
              */
             item_key: number;
             /**
@@ -22633,6 +22660,8 @@ export interface components {
              * @description A mix's picture (a playlist image, as a data: URL, from its preview).
              */
             picture?: string | null;
+            /** @description The soniverse's: what it shows (None: names, no tracks). */
+            soniverse?: components["schemas"]["SoniverseShareOptions"] | null;
         };
         /** ShareLinkOut */
         ShareLinkOut: {
@@ -22645,6 +22674,12 @@ export interface components {
             token: string;
             /** Kind */
             kind: string;
+            /**
+             * Item Key
+             * @description The album, song or playlist; the library, for a soniverse.
+             * @default 0
+             */
+            item_key: number;
             /** Title */
             title: string;
             /** Subtitle */
@@ -22696,6 +22731,8 @@ export interface components {
              * @description Where it was opened, by country (most first).
              */
             countries?: components["schemas"]["ShareCountry"][];
+            /** @description A soniverse's: what it shows. */
+            soniverse?: components["schemas"]["SoniverseShareOptions"] | null;
         };
         /** ShareOut */
         ShareOut: {
@@ -23784,6 +23821,24 @@ export interface components {
             missing: number;
             /** Made At */
             made_at?: string | null;
+        };
+        /**
+         * SoniverseShareOptions
+         * @description What a soniverse's link shows besides where the artists are and their genres.
+         */
+        SoniverseShareOptions: {
+            /**
+             * Names
+             * @description The artists' names (off: just the dots).
+             * @default true
+             */
+            names: boolean;
+            /**
+             * Tracks
+             * @description How many tracks each artist has.
+             * @default false
+             */
+            tracks: boolean;
         };
         /** SoniverseTracksIn */
         SoniverseTracksIn: {
@@ -42708,6 +42763,41 @@ export interface operations {
             };
         };
     };
+    change_share_api_shares__share_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoniverseShareOptions"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     public_share_api_s__token__get: {
         parameters: {
             query?: never;
@@ -42805,6 +42895,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_soniverse_api_s__token__soniverse_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoniverseOut"];
+                };
             };
             /** @description Validation Error */
             422: {
