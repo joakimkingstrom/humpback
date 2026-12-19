@@ -49,6 +49,19 @@ function rng(seed: number) {
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 /** The key that adds an artist to the choice: ⌘ on a Mac, Ctrl elsewhere. */
+/**
+ * The artist most at the centre of the map: the nearest to the middle of every artist shown
+ * (in the view's own places, 2D or 3D). -1 with none shown.
+ */
+export function centreMost(artists: MapArtist[], hidden: Set<number>, view: View): number {
+  const shown = artists.flatMap((a, i) => (hidden.has(a.gi) ? [] : [i]))
+  if (!shown.length) return -1
+  const at = (i: number): number[] => (view === '3d' ? artists[i].p3 : artists[i].p2)
+  const middle = at(shown[0]).map((_, d) => shown.reduce((sum, i) => sum + at(i)[d], 0) / shown.length)
+  const away = (i: number) => at(i).reduce((sum, v, d) => sum + (v - middle[d]) ** 2, 0)
+  return shown.reduce((best, i) => (away(i) < away(best) ? i : best))
+}
+
 export const pickOn = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey)
 
 export class SoniverseMap {

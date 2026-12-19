@@ -25,7 +25,7 @@ import {
   type ShortcutId,
 } from '../player/shortcuts'
 import { css, densColour, prepare, styleColour, type Genre, type MapArtist } from '../soniverse/colours'
-import { IS_MAC, SoniverseMap, type Colouring, type View } from '../soniverse/engine'
+import { centreMost, IS_MAC, SoniverseMap, type Colouring, type View } from '../soniverse/engine'
 import { ShareSoniverse } from '../soniverse/ShareSoniverse'
 import { NO_DIALS } from '../dials'
 import { useStoredChoice } from '../storedChoice'
@@ -331,6 +331,21 @@ function MapView({
             <svg className={ICON} {...iconProps}>
               <circle cx="12" cy="12" r="3" />
               <circle cx="12" cy="12" r="8.5" />
+            </svg>
+          </ToolButton>
+          <ToolButton
+            tip="Go to the artist at the centre"
+            onClick={() => {
+              const i = centreMost(artists, hidden, view)
+              if (i >= 0 && m) {
+                m.select(i)
+                m.flyTo(i)
+              }
+            }}
+          >
+            <svg className={ICON} {...iconProps}>
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+              <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
             </svg>
           </ToolButton>
           {!nameless && (

@@ -173,6 +173,18 @@ describe('Library → Soniverse', () => {
     expect(screen.getByRole('button', { name: 'Fullscreen (F)' }).closest('.fixed.inset-0')).toBeNull()
   })
 
+  it('goes to the artist at the centre', async () => {
+    map = {
+      state: 'ready',
+      artists: [artist(1, 'Radiohead', 'rock'), artist(2, 'Portishead', 'electronic'), artist(3, 'Muse', 'rock')],
+      missing: 0,
+    }
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to the artist at the centre' }))
+    // (In a row: Radiohead, Portishead, Muse. Portishead's in the middle.)
+    expect(await screen.findByRole('heading', { name: 'Portishead' })).toBeInTheDocument()
+  })
+
   it('hides the genres on a phone, with a button to show them', async () => {
     const wide = window.matchMedia
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as typeof window.matchMedia
