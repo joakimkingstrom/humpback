@@ -125,11 +125,12 @@ export function SoundLevelPanel() {
   if (!on) return null
   const heard = decks.some((d) => d.db !== null)
   return (
+    // (Above now playing's screen, z-40, as above the rest of the app; under dialogs, z-50.)
     <section
       ref={panel}
       aria-label="Sound level"
       style={spot ? { left: spot.x, top: spot.y } : undefined}
-      className={`pop-card fixed z-30 max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur ${spot ? '' : 'bottom-24 right-4 max-md:bottom-36'}`}
+      className={`pop-card fixed z-[45] max-h-[70vh] w-80 overflow-y-auto rounded-2xl border border-border bg-surface/95 p-4 text-sm shadow-lg backdrop-blur ${spot ? '' : 'bottom-24 right-4 max-md:bottom-36'}`}
     >
       <header
         className="-mx-4 -mt-4 mb-3 flex cursor-grab touch-none select-none items-center justify-between gap-2 px-4 pt-4 active:cursor-grabbing"
