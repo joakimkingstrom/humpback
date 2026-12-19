@@ -17,8 +17,7 @@ import { Notice, Spinner } from './ui'
 type Artist = Schemas['ArtistDetail']
 
 /**
- * Info… in an artist's menu, like an album's: about them, their albums and who they sound
- * like (Info), and the tags about them in their files to edit (Tags: the server's owner).
+ * Info… in an artist's menu, like an album's: about them and their albums (Info), and the tags about them in their files to edit (Tags: the server's owner).
  * Wide, their picture is beside it. Tags not saved yet are asked about before they'd be lost;
  * Save closes it.
  */
@@ -231,11 +230,10 @@ function Facts({ artist }: { artist: Artist }) {
   )
 }
 
-/** The Info tab: about them, where they're from, their albums, and who they sound like. */
+/** The Info tab: about them, where they're from, and their albums. */
 function About({ artist, open }: { artist: Artist; open: (to: string) => void }) {
   const about = artist.about
   const albums = [...artist.albums].sort((x, y) => (x.year ?? 9999) - (y.year ?? 9999) || x.title.localeCompare(y.title))
-  const similar = artist.similar.slice(0, 12)
   const styles = artist.tags.filter((t) => t.kind === 'genre' || t.kind === 'style').map((t) => t.name)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-5 text-sm">
@@ -291,23 +289,6 @@ function About({ artist, open }: { artist: Artist; open: (to: string) => void })
                   </li>
                 ))}
               </ol>
-            </Section>
-          )}
-          {similar.length > 0 && (
-            <Section title="Sounds like">
-              <ul className="grid gap-1">
-                {similar.map((s) => (
-                  <li key={s.name}>
-                    {s.item_key ? (
-                      <button type="button" onClick={() => open(`/library/artists/${s.item_key}`)} className={infoLink}>
-                        {s.name}
-                      </button>
-                    ) : (
-                      <span className="text-muted">{s.name}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </Section>
           )}
         </div>

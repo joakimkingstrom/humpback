@@ -91,7 +91,7 @@ const open = () =>
   )
 
 describe('An artist’s info panel', () => {
-  it('says who they are, their albums, and who they sound like', async () => {
+  it('says who they are and their albums', async () => {
     open()
     const dialog = await screen.findByRole('dialog', { name: 'Artist info: Saxon' })
     expect(within(dialog).getByText('Saxon are an English heavy metal band.')).toBeInTheDocument()
@@ -101,9 +101,7 @@ describe('An artist’s info panel', () => {
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['Wheels of Steel', 'Denim and Leather'])
-    const similar = within(dialog).getByRole('region', { name: 'Sounds like' })
-    expect(within(similar).getByRole('button', { name: 'Iron Maiden' })).toBeInTheDocument()
-    expect(within(similar).queryByRole('button', { name: 'Diamond Head' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('region', { name: 'Sounds like' })).not.toBeInTheDocument()
   })
 
   it('edits only the tags about the artist, and leaves a guest’s track as it is', async () => {
