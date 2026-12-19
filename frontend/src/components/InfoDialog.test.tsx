@@ -201,7 +201,7 @@ describe('The info panel', () => {
     await screen.findByRole('dialog', { name: 'Track info: Airbag' })
     fireEvent.click(screen.getAllByRole('button', { name: 'Open the album OK Computer' })[0])
     const dialog = screen.getByRole('dialog', { name: 'Album info: OK Computer' })
-    const list = within(dialog).getByRole('region', { name: 'Tracks and who wrote them' })
+    const list = within(dialog).getByRole('region', { name: 'Track list' })
     expect(within(list).getAllByRole('button')).toHaveLength(2)
     fireEvent.click(within(list).getByRole('button', { name: /Paranoid Android/ }))
     expect(screen.getByRole('dialog', { name: 'Track info: Paranoid Android' })).toBeInTheDocument()
@@ -306,7 +306,7 @@ describe('The info panel', () => {
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('OK Computer OKNOTOK')
     // Opening a track asks too; leaving drops the change.
     fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
-    const list = screen.getByRole('region', { name: 'Tracks and who wrote them' })
+    const list = screen.getByRole('region', { name: 'Track list' })
     fireEvent.click(within(list).getByRole('button', { name: /Airbag/ }))
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Leave without saving' }),
