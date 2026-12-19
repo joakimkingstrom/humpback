@@ -26,7 +26,7 @@ import {
 import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
-import { NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
+import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
@@ -102,7 +102,11 @@ app.on('before-quit', () => {
   quitting = true
   rememberBounds()
 })
-app.on('will-quit', () => globalShortcut.unregisterAll())
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll()
+  // (Nothing left behind in the notification centre.)
+  for (const note of showing) note.close()
+})
 app.on('window-all-closed', () => {
   if (!MAC) app.quit()
 })
@@ -407,7 +411,9 @@ function send(command: Command): boolean {
 
 /** The shortcuts' ratings so far, each with its own number (for Undo). */
 let ratings = 0
-/** The latest rating's notification, kept so its Undo still answers. */
+/** The notifications showing, kept until they're cleared (so their clicks and Undo still
+ * answer); the latest rating's too, as a new rating replaces it. */
+const showing = new Set<Notification>()
 let ratedNote: Notification | null = null
 
 /** A shortcut pressed: ask Play. A rating is said in a notification, with Undo, as keys pressed
@@ -444,6 +450,17 @@ async function showNotice(notice: Notice, undo?: () => void) {
     ratedNote?.close()
     ratedNote = note
   }
+  // Cleared by itself, from the notification centre too, rather than piling up there.
+  showing.add(note)
+  const clear = () => {
+    showing.delete(note)
+    note.close()
+  }
+  const timer = setTimeout(clear, CLEAR_AFTER[notice.kind])
+  note.on('close', () => {
+    clearTimeout(timer)
+    showing.delete(note)
+  })
   note.show()
 }
 

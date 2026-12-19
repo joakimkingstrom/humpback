@@ -30,6 +30,10 @@ export function noticeStep(state: NoticeState, now: NowPlaying | null, on: Setti
   return [{ now, shown: state.shown }, notice]
 }
 
+/** How long a notification stays, in the notification centre too: what's playing is soon old
+ * news, and a rating keeps its Undo for a minute. */
+export const CLEAR_AFTER: Record<Notice['kind'], number> = { track: 10_000, paused: 10_000, rated: 60_000 }
+
 /** "★★★½" for a rating of 7 (0 to 10), or null for none. */
 export function starsFor(rating: number | null): string | null {
   if (!rating) return null
