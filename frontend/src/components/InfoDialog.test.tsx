@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetSaved } from '../savedTags'
 import { InfoDialog } from './InfoDialog'
 
 const track = (key: number, title: string, number: number) => ({
@@ -124,6 +125,7 @@ const compare = {
 
 let owner = true
 let editFails = false
+let history: unknown[] = []
 const closed = vi.fn()
 let edits: unknown[] = []
 const fetchMock = vi.fn(async (input: Request) => {
@@ -141,7 +143,7 @@ const fetchMock = vi.fn(async (input: Request) => {
   if (p === '/api/libraries/1/files/editor/selection')
     return json({ files: [editorFile(11, 300, 'Airbag', 1), editorFile(12, 301, 'Paranoid Android', 2)], more: false, unread: 0 })
   if (p === '/api/libraries/1/files/albums/200/musicbrainz/compare') return json(compare)
-  if (p === '/api/libraries/1/files/changes') return json([])
+  if (p === '/api/libraries/1/files/changes') return json(history)
   if (p === '/api/libraries/1/files/edits') {
     if (editFails) return json({ detail: 'Writing to the files is off.' }, 409)
     edits.push(await input.json())
@@ -153,6 +155,8 @@ const fetchMock = vi.fn(async (input: Request) => {
 beforeEach(() => {
   owner = true
   editFails = false
+  history = []
+  forgetSaved()
   closed.mockClear()
   localStorage.clear()
   edits = []
@@ -244,6 +248,23 @@ describe('The info panel', () => {
     })
     // Saved: the panel closes, without asking.
     await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull()
+  })
+
+  it('shows what was saved as saved, while the files are still being written', async () => {
+    open(null)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Label' }), { target: { value: 'Parlophone' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    cleanup()
+    // Opened again: the worker hasn't written them yet, and the files still say what they did.
+    history = [{ id: 9, status: 'queued', total: 2, counts: {}, changes: [], created_at: new Date().toISOString() }]
+    open(null)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    expect(await screen.findByRole('textbox', { name: 'Label' })).toHaveValue('Parlophone')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull()
   })
 
