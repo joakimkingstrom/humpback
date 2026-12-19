@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from humpback import sonic_artists
 from humpback.config import get_settings
@@ -18,6 +18,7 @@ from humpback.db.models import (
     SonicImport,
     SonicNeighbour,
     SonicScan,
+    SoniversePoint,
 )
 from tests.fakes import CSRF, FakePlex
 from tests.test_sonic_file import _folder, _read, results_file
@@ -81,6 +82,12 @@ async def test_sounds_like_on_a_library_of_our_own(
             (102, 100, 1),
         ]  # fmt: skip
         # Not again until the analysis has been read since, and a day has gone by.
+        assert await sonic_artists.scan_due(db, data_dir) == {}
+        # A library with no soniverse yet (worked out before there was one) gets one at the
+        # next look, not a day later; then that's that.
+        await db.execute(delete(SoniversePoint))
+        await db.commit()
+        assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         assert await sonic_artists.scan_due(db, data_dir) == {}
         later = dt.datetime.now(dt.UTC) + dt.timedelta(days=2)
         assert await sonic_artists.scan_due(db, data_dir, later) == {}

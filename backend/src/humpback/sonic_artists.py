@@ -157,16 +157,31 @@ async def scan_due(
     db: AsyncSession, data_dir: Path, now: dt.datetime | None = None
 ) -> dict[int, int]:
     """`scan` for each library of our own whose analysis was read since its neighbours were
-    last worked out, a day ago or more (or never). Returns the links found, by server."""
+    last worked out, a day ago or more (or never); or that has no soniverse yet, at the next
+    look (not a day later), when it has artists to place. Returns the links found, by server."""
     now = now or dt.datetime.now(dt.UTC)
+    placed = select(SoniversePoint.library_id).where(
+        SoniversePoint.library_id == SonicImport.library_id
+    )
     rows = await db.execute(
-        select(SonicImport.library_id, SonicImport.imported_at, SonicScan.scanned_at)
+        select(
+            SonicImport.library_id,
+            SonicImport.imported_at,
+            SonicScan.scanned_at,
+            SonicScan.artists,
+            placed.exists().label("placed"),
+        )
         .join(Library, Library.id == SonicImport.library_id)
         .outerjoin(SonicScan, SonicScan.library_id == SonicImport.library_id)
         .where(Library.kind == "own")
     )
     out: dict[int, int] = {}
-    for library_id, imported_at, scanned_at in rows.all():
-        if scanned_at is None or (imported_at > scanned_at and now - scanned_at >= EVERY):
+    for library_id, imported_at, scanned_at, artists, has_map in rows.all():
+        if (
+            scanned_at is None
+            # (Artists found last time but no map: made before the soniverse came along.)
+            or (not has_map and artists > 0)
+            or (imported_at > scanned_at and now - scanned_at >= EVERY)
+        ):
             out[library_id] = await scan(db, data_dir, library_id)
     return out
