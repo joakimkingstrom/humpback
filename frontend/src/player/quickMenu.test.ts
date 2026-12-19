@@ -45,16 +45,17 @@ it('lets an admin mark a song as a cover', () => {
   expect(cover).toHaveBeenCalled()
 })
 
-it('lets an owner edit an artist’s tags (an album’s and a track’s are in Info…)', () => {
-  const editTags = vi.fn()
+it('has Info… for an album, a track and an artist, and no Edit tags', () => {
+  const info = vi.fn()
   const artist = { kind: 'artist', libraryId: 5, key: 100, title: 'Radiohead' } as const
-  expect(ids(album, ctx({ editTags }))).not.toContain('tags')
-  expect(ids(song, ctx({ editTags }))).not.toContain('tags')
-  expect(ids(artist, ctx({ editTags }))).toContain('tags')
-  menuItems(artist, ctx({ editTags }))
-    .find((i) => i.id === 'tags')!
+  for (const t of [album, song, artist]) {
+    expect(ids(t, ctx({ info }))).toContain('info')
+    expect(ids(t, ctx({ info }))).not.toContain('tags')
+  }
+  menuItems(artist, ctx({ info }))
+    .find((i) => i.id === 'info')!
     .action()
-  expect(editTags).toHaveBeenCalled()
+  expect(info).toHaveBeenCalled()
 })
 
 it('has an artist’s', () => {

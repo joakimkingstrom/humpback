@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Schemas } from '../api/client'
 import { useLinerNotes, useMbCredits, type Credit, type LinerFile, type LinerNotes, type MbCredits } from '../api/info'
 import { formatBytes, formatCount, formatCountInText, formatDate, formatDuration } from '../format'
+import { infoLink as link } from './looks'
 import { TrackSound } from './TrackSound'
 import { Spinner } from './ui'
 
@@ -9,7 +10,6 @@ type Album = Schemas['AlbumDetail']
 type Track = Album['tracks'][number]
 
 const heading = 'mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted'
-const link = 'rounded-sm text-left underline decoration-border underline-offset-2 hover:decoration-accent'
 
 /**
  * The Info tab: what the liner notes would say (credits, who played what, the release), the
@@ -61,7 +61,7 @@ function merged(...lists: Credit[][]): Credit[] {
   return out
 }
 
-function Rows({ rows }: { rows: [string, ReactNode][] }) {
+export function Rows({ rows }: { rows: [string, ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false)
   if (!shown.length) return null
   return (
@@ -76,7 +76,7 @@ function Rows({ rows }: { rows: [string, ReactNode][] }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mb-6">
       <h3 className={heading}>{title}</h3>
