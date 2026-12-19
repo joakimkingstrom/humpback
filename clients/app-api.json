@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "6"
+    "version": "7"
   },
   "components": {
     "schemas": {
@@ -1706,7 +1706,7 @@
             "type": "boolean"
           },
           "fade_start_db": {
-            "default": -20,
+            "default": -16,
             "maximum": -3.0,
             "minimum": -30.0,
             "type": "integer"
@@ -6854,6 +6854,6 @@
       }
     }
   },
-  "x-humpback-api-level": 6,
+  "x-humpback-api-level": 7,
   "x-humpback-api-oldest": 1
 }

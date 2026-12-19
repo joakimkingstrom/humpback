@@ -12,6 +12,7 @@ import { SoundLevelPanel } from './SoundLevelPanel'
 import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
 import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
+import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
@@ -242,6 +243,8 @@ export function Layout() {
       }),
     [playerSettings.autoplay, playerSettings.autoplay_albums],
   )
+  // The engine follows the DJ chosen for what plays (kept for the person).
+  useGuestDjSetting()
   // Casting (in Chrome): ready once we know whose receiver it is.
   const cast = useCastSettings(Boolean(me))
   const appId = cast.data?.app_id ?? null

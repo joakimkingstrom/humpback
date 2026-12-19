@@ -202,7 +202,7 @@ class PlayerSettings(BaseModel):
         "as its quiet ending, where the next one comes in. Lower: the next comes in later.",
     )
     fade_start_db: int = Field(
-        default=-20,
+        default=-16,
         ge=-30,
         le=-3,
         description="How much quieter than the rest of a song (dB) its intro must be to count "
