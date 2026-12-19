@@ -80,10 +80,6 @@ export function usesSound(spec: StationSpec): boolean {
   )
 }
 
-export function playsAlong(dj: StationSpec['dj']): GuestDj | null {
-  return dj === 'none' || dj === 'bridge' || dj === 'arc' ? null : dj
-}
-
 /** A DJ on what's playing, or null when it isn't one (kept in the browser from before). */
 export function guestDjOf(value: string | null): GuestDj | null {
   return GUEST_DJS.find((dj) => dj === value) ?? null
