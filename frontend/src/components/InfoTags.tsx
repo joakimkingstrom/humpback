@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { Schemas } from '../api/client'
 import { errorMessage } from '../api/client'
@@ -6,6 +7,7 @@ import { useEditTags, useFilesSummary, useTagHistory } from '../api/files'
 import { useMbCompare, type MbCompare } from '../api/info'
 import { formatCount, formatCountInText } from '../format'
 import { acceptAll, cancelAll, DIFFERS, noChoices, TAG_GROUPS, tagCell, tagWrites, type TagCell, type TagChoices } from '../infoTags'
+import { noteWritten, rememberSaved, withSaved } from '../savedTags'
 import { fieldLabel, releaseFacts } from '../tags'
 import { fieldFrame } from './looks'
 import { Cover, ReleaseSearch } from './MusicBrainzLookup'
@@ -36,12 +38,15 @@ export function InfoTags({
   album,
   track,
   onUnsaved,
+  onSaved,
 }: {
   libraryId: number
   album: Album
   track: Track | null
   /** How many fields are changed and not saved (0 once saved, and when it goes away). */
   onUnsaved?: (fields: number) => void
+  /** Saved: the server has taken the changes, to write to the files. */
+  onSaved?: () => void
 }) {
   const albumKey = album.item_key
   const selection = useEditorSelection(libraryId, { album_keys: [albumKey] })
@@ -54,10 +59,11 @@ export function InfoTags({
   const edit = useEditTags(libraryId)
   const history = useTagHistory(libraryId, { album: albumKey })
   const [setId, setSetId] = useState<number | null>(null)
-  // (The choices as they were saved: changes until the files are read again, but sent.)
+  // (The choices as they were saved: they're saved, whether or not the worker has written them.)
   const [sent, setSent] = useState<TagChoices | null>(null)
   const written = setId === null ? undefined : history.data?.find((s) => s.id === setId)
-  const saving = edit.isPending || written?.status === 'queued' || written?.status === 'running'
+  // (Only while the server takes it: once it has, it's saved, however long the files take.)
+  const saving = edit.isPending
 
   // Written: compared again, as the files now say what was picked.
   const status = written?.status
@@ -67,13 +73,18 @@ export function InfoTags({
     if (asked && (status === 'applied' || status === 'partial')) void refetch()
   }, [asked, status, refetch])
 
-  const all = selection.data?.files ?? []
+  // Saved is saved: what was saved shows until the files are read again after it's written.
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (noteWritten(history.data)) void qc.invalidateQueries({ queryKey: ['servers', libraryId, 'files', 'editor'] })
+  }, [history.data, qc, libraryId])
+  const all = selection.data ? withSaved(selection.data.files, selection.dataUpdatedAt) : []
   const files = track ? all.filter((f) => f.item_key === track.item_key) : all
   const canWrite = (summary.data?.tag_editing ?? false) && files.some((f) => !f.read_only)
   const mb = compare.data
   const cells = new Map(TAG_GROUPS.flatMap((g) => g.rows.flat()).map((f) => [f, tagCell(f, files, mb, choices)]))
   const changed = [...cells.values()].filter((c) => c.changed).length
-  const changes = sent === choices && (saving || status === 'applied') ? 0 : changed
+  const changes = sent === choices && status !== 'partial' && status !== 'failed' ? 0 : changed
   const open = [...cells.values()].filter((c) => c.offer !== null && !c.taking && c.typed === undefined).length
   const writes = tagWrites(files, mb, choices)
   const many = !track
@@ -83,8 +94,10 @@ export function InfoTags({
       { description: `${track ? track.title : album.title}: tags from the info panel`, changes: writes },
       {
         onSuccess: (set) => {
+          rememberSaved(set.id, writes)
           setSetId(set.id)
           setSent(choices)
+          onSaved?.()
         },
       },
     )
@@ -93,11 +106,11 @@ export function InfoTags({
   useEffect(() => () => onUnsaved?.(0), [onUnsaved])
 
   const said = (() => {
-    if (changes) return `${formatCount(changes)} ${changes === 1 ? 'change' : 'changes'}`
     if (edit.isError) return `Not saved: ${errorMessage(edit.error)}`
-    if (!written) return ''
+    if (changes) return `${formatCount(changes)} ${changes === 1 ? 'change' : 'changes'}`
     if (saving) return 'Saving…'
-    if (written.status === 'applied') return 'Saved'
+    if (setId === null) return ''
+    if (!written || (written.status !== 'partial' && written.status !== 'failed')) return 'Saved'
     if (written.status === 'partial') return 'Partly saved: see Edit → Tags → Changes'
     return `Not saved${written.error ? `: ${written.error}` : ''}`
   })()
