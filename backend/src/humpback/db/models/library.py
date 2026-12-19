@@ -545,6 +545,29 @@ class SonicScan(Base):
     links: Mapped[int] = mapped_column(default=0)
 
 
+class SoniversePoint(Base):
+    """Where an artist sits on a server's soniverse (humpback.soniverse): a place in 3D and
+    one in 2D (each its own layout), their broad genre and likeliest style, and how crowded
+    it is around them in each (0 spread out, 1 the most crowded). Worked out with the
+    artists' sonic neighbours, for a library of our own."""
+
+    __tablename__ = "soniverse_points"
+    __table_args__ = (PrimaryKeyConstraint("library_id", "artist_item_key"),)
+
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    artist_item_key: Mapped[int] = mapped_column(BigInteger)
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    z: Mapped[float] = mapped_column(Float)
+    u: Mapped[float] = mapped_column(Float)
+    v: Mapped[float] = mapped_column(Float)
+    crowd3: Mapped[float] = mapped_column(Float, default=0.0)
+    crowd2: Mapped[float] = mapped_column(Float, default=0.0)
+    # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
+    genre: Mapped[str] = mapped_column(String(20))
+    style: Mapped[str | None] = mapped_column(String(100))
+
+
 class TrackAnalysis(Base):
     """What humpback-sonic (analyser/) worked out about a track's sound, copied from its results
     file by the worker (humpback.sonic_file): which audio the track is, its measurements
