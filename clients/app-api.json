@@ -2611,6 +2611,33 @@
         ],
         "type": "object"
       },
+      "QueueDjIn": {
+        "properties": {
+          "dj": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bridge",
+                  "stretch",
+                  "freeze",
+                  "contempo",
+                  "twofer",
+                  "groupie",
+                  "friends"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dj"
+        ],
+        "type": "object"
+      },
       "QueueItemOut": {
         "properties": {
           "added_by": {
@@ -2881,6 +2908,21 @@
           "peak",
           "start_ramp",
           "end_ramp"
+        ],
+        "type": "object"
+      },
+      "QueueMoarOut": {
+        "properties": {
+          "added": {
+            "$ref": "#/components/schemas/MoarOut"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueOut"
+          }
+        },
+        "required": [
+          "queue",
+          "added"
         ],
         "type": "object"
       },
@@ -3699,6 +3741,68 @@
             },
             "maxItems": 10,
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "StationTune": {
+        "properties": {
+          "dials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dials"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dj": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "bridge",
+                  "arc",
+                  "stretch",
+                  "freeze",
+                  "contempo",
+                  "twofer",
+                  "groupie",
+                  "friends"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_dials": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 2.0,
+                  "minimum": -2.0,
+                  "type": "integer"
+                },
+                "maxProperties": 8,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object"
@@ -4660,7 +4764,7 @@
     }
   },
   "info": {
-    "version": "5"
+    "version": "6"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5485,6 +5589,71 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/player/queues/{queue_id}/dj": {
+      "put": {
+        "operationId": "set_queue_dj_api_libraries__library_id__player_queues__queue_id__dj_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueDjIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/queues/{queue_id}/items": {
       "post": {
         "operationId": "add_to_queue_api_libraries__library_id__player_queues__queue_id__items_post",
@@ -5678,6 +5847,61 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/player/queues/{queue_id}/moar": {
+      "post": {
+        "operationId": "queue_moar_api_libraries__library_id__player_queues__queue_id__moar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueMoarOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/queues/{queue_id}/shuffle": {
       "post": {
         "operationId": "shuffle_queue_api_libraries__library_id__player_queues__queue_id__shuffle_post",
@@ -5713,6 +5937,71 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/QueueShuffle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/player/queues/{queue_id}/station": {
+      "post": {
+        "operationId": "tune_station_api_libraries__library_id__player_queues__queue_id__station_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationTune"
               }
             }
           },
@@ -6487,6 +6776,6 @@
       }
     }
   },
-  "x-humpback-api-level": 5,
+  "x-humpback-api-level": 6,
   "x-humpback-api-oldest": 1
 }
