@@ -430,9 +430,13 @@ function MapView({
           className="absolute inset-0 size-full cursor-grab touch-none outline-none data-[dragging]:cursor-grabbing data-[over]:cursor-pointer"
         />
         <p ref={hint} className={`${glass} left-3 top-3 rounded-lg px-2.5 py-1 text-xs text-[var(--o-muted)]`}>
-          {view === '3d'
-            ? `Drag to turn · ${moveName}-drag to move · scroll to zoom, and keep going to fly through`
-            : 'Drag to move · scroll to zoom · double-click an artist to zoom in'}
+          {TOUCH()
+            ? view === '3d'
+              ? 'Drag to turn · pinch to zoom, and keep going to fly through · two fingers to move'
+              : 'Drag to move · pinch to zoom · double-tap to zoom in'
+            : view === '3d'
+              ? `Drag to turn · ${moveName}-drag to move · scroll to zoom, and keep going to fly through`
+              : 'Drag to move · scroll to zoom · double-click an artist to zoom in'}
         </p>
         {said && (
           <p role="status" className={`${glass} bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 text-sm`}>
@@ -468,6 +472,9 @@ function MapView({
     </div>
   )
 }
+
+/** A screen worked with fingers, not a mouse. */
+const TOUCH = () => window.matchMedia?.('(pointer: coarse)').matches === true
 
 /** A phone-sized screen (as the app's layout has it). */
 const PHONE = () => window.matchMedia?.('(max-width: 767px)').matches === true

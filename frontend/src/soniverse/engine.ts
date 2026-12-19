@@ -341,6 +341,27 @@ export class SoniverseMap {
   }
 
   /** Zoom by a step (the keys): in or out, about the middle. */
+  /** Zooming by `z` (under 1: in) about a point on the canvas: the wheel's and a pinch's. */
+  private zoomAt(x: number, y: number, z: number) {
+    if (this.view === '2d') {
+      const cam = this.cam2
+      const wx = cam.x + (x - this.W / 2) / cam.s
+      const wy = cam.y - (y - this.H / 2) / cam.s
+      cam.s = clamp(cam.s / z, this.fit2 * 0.4, this.fit2 * 200)
+      cam.x = wx - (x - this.W / 2) / cam.s
+      cam.y = wy + (y - this.H / 2) / cam.s
+    } else this.zoom3(x, y, z)
+    this.dirty = true
+  }
+
+  /** Moving the map by a drag's (or two fingers') steps on the canvas. */
+  private pan(dx: number, dy: number) {
+    if (this.view === '2d') {
+      this.cam2.x -= dx / this.cam2.s
+      this.cam2.y += dy / this.cam2.s
+    } else this.move3(dx, dy)
+  }
+
   zoomStep(inwards: boolean) {
     const z = inwards ? 0.8 : 1.25
     if (this.view === '2d') this.cam2.s = clamp(this.cam2.s / z, this.fit2 * 0.4, this.fit2 * 200)
@@ -463,13 +484,14 @@ export class SoniverseMap {
     return this.moveKey === 'Meta' ? e.metaKey : this.moveKey === 'Ctrl' ? e.ctrlKey : e.altKey
   }
 
-  private hit(x: number, y: number): number {
+  /** The artist at a point (`slack`: how far off it may be, more for a finger than a mouse). */
+  private hit(x: number, y: number, slack = 5): number {
     let best = -1
     let bd = Infinity
     for (let i = 0; i < this.artists.length; i++) {
       if (!this.vis[i] || (this.focusGenre !== null && this.artists[i].gi !== this.focusGenre)) continue
       const d = Math.hypot(this.sx[i] - x, this.sy[i] - y)
-      if (d > Math.max(this.sr[i], 3) + 5) continue
+      if (d > Math.max(this.sr[i], 3) + slack) continue
       const score = this.view === '3d' ? this.sd[i] + d * 0.002 : d
       if (score < bd) {
         bd = score
@@ -490,15 +512,44 @@ export class SoniverseMap {
       this.off.push(() => c.removeEventListener(type, fn, opts))
     }
     on('contextmenu', (e) => e.preventDefault())
+    // Fingers on the map: one turns it (moves it, in 2D), two pinch to zoom and move it
+    // together, a double tap zooms in (on an artist: flies to them).
+    const fingers = new Map<number, [number, number]>()
+    let pinch: { d: number; x: number; y: number } | null = null
+    let lastTap: { t: number; x: number; y: number } | null = null
+    let touched = 0 // (when a finger was last lifted: the browser's own double click after it is left alone)
+    const between = () => {
+      const [a, b] = [...fingers.values()]
+      return { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }
+    }
     on('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId)
       const [x, y] = local(e)
+      if (e.pointerType === 'touch') {
+        fingers.set(e.pointerId, [x, y])
+        if (fingers.size > 1) {
+          if (fingers.size === 2) pinch = between()
+          this.dragging = null
+          delete c.dataset.dragging
+          this.held()
+          return
+        }
+      }
       this.dragging = { x, y, x0: x, y0: y, pan: e.button === 2 || this.moveOn(e) || this.view === '2d', moved: false }
       this.anim = null
       this.pauseTurn = performance.now() + PAUSE_MS
     })
     on('pointermove', (e) => {
       const [x, y] = local(e)
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [x, y])
+      if (pinch && fingers.size >= 2) {
+        const now = between()
+        if (performance.now() >= this.turningRound) this.zoomAt(now.x, now.y, pinch.d / now.d)
+        this.pan(now.x - pinch.x, now.y - pinch.y)
+        pinch = now
+        this.held()
+        return
+      }
       const d = this.dragging
       if (d) {
         const dx = x - d.x
@@ -511,10 +562,7 @@ export class SoniverseMap {
           this.onHover(-1, 0, 0)
         }
         if (!d.moved) return
-        if (this.view === '2d') {
-          this.cam2.x -= dx / this.cam2.s
-          this.cam2.y += dy / this.cam2.s
-        } else if (d.pan || this.moveOn(e)) this.move3(dx, dy)
+        if (this.view === '2d' || d.pan || this.moveOn(e)) this.pan(dx, dy)
         else this.turn3(dx * 0.006, dy * 0.006)
         this.pauseTurn = performance.now() + PAUSE_MS
         this.dirty = true
@@ -536,19 +584,53 @@ export class SoniverseMap {
       }
       this.onHover(-1, 0, 0)
     })
+    const lift = (e: PointerEvent) => {
+      if (!fingers.delete(e.pointerId)) return false
+      touched = performance.now()
+      if (!pinch) return false
+      // The pinch is over: a finger left on goes on turning (or moving), from where it is.
+      if (fingers.size < 2) pinch = null
+      const [rest] = [...fingers.values()]
+      if (rest) this.dragging = { x: rest[0], y: rest[1], x0: rest[0], y0: rest[1], pan: this.view === '2d', moved: true }
+      return true
+    }
+    on('pointercancel', (e) => {
+      lift(e)
+      if (!fingers.size) {
+        this.dragging = null
+        delete c.dataset.dragging
+      }
+    })
     on('pointerup', (e) => {
+      if (lift(e)) return
       const d = this.dragging
       this.dragging = null
       delete c.dataset.dragging
       if (!d || d.moved || e.button !== 0) return
       const [x, y] = local(e)
-      const i = this.hit(x, y)
+      const touch = e.pointerType === 'touch'
+      const i = this.hit(x, y, touch ? 16 : 5)
+      if (touch) {
+        const now = performance.now()
+        const again = lastTap && now - lastTap.t < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30
+        lastTap = again ? null : { t: now, x, y }
+        if (again) {
+          if (i >= 0) {
+            this.select(i)
+            this.flyTo(i)
+          } else {
+            this.zoomAt(x, y, 0.5)
+            this.held()
+          }
+          return
+        }
+      }
       if (e.shiftKey && i >= 0) this.between(i, pickOn(e))
       else if (pickOn(e) && i >= 0) this.toggle(i)
       else if (!this.moveOn(e) || i >= 0) this.select(i)
     })
     on('dblclick', (e) => {
-      if (e.shiftKey || pickOn(e)) return
+      if (e.shiftKey || pickOn(e) || performance.now() - touched < 600) return
       const [x, y] = local(e)
       const i = this.hit(x, y)
       if (i >= 0) {
@@ -564,16 +646,7 @@ export class SoniverseMap {
         this.anim = null
         this.pauseTurn = performance.now() + PAUSE_MS
         const [x, y] = local(e)
-        const z = Math.exp(clamp(e.deltaY, -300, 300) * 0.0013)
-        if (this.view === '2d') {
-          const cam = this.cam2
-          const wx = cam.x + (x - this.W / 2) / cam.s
-          const wy = cam.y - (y - this.H / 2) / cam.s
-          cam.s = clamp(cam.s / z, this.fit2 * 0.4, this.fit2 * 200)
-          cam.x = wx - (x - this.W / 2) / cam.s
-          cam.y = wy + (y - this.H / 2) / cam.s
-        } else this.zoom3(x, y, z)
-        this.dirty = true
+        this.zoomAt(x, y, Math.exp(clamp(e.deltaY, -300, 300) * 0.0013))
       },
       { passive: false },
     )
