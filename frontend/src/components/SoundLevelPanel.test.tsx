@@ -104,6 +104,11 @@ it('goes by the loudness analysis where the sound can’t be heard', async () =>
   expect(screen.getByText(/From the loudness analysis/)).toBeInTheDocument()
 })
 
+it('sits above now playing’s screen, under dialogs', () => {
+  show()
+  expect(screen.getByRole('region', { name: 'Sound level' })).toHaveClass('z-[45]')
+})
+
 it('is switched off by its close button', () => {
   show()
   expect(screen.getByText('Nothing’s playing here.')).toBeInTheDocument()
