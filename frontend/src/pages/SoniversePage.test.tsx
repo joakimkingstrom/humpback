@@ -162,6 +162,23 @@ describe('Library → Soniverse', () => {
     fireEvent.click(screen.getByRole('option', { name: /Portishead/ }).querySelector('button')!)
     expect(await screen.findByRole('heading', { name: 'Portishead' })).toBeInTheDocument()
   })
+
+  it('hides the genres on a phone, with a button to show them', async () => {
+    const wide = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as typeof window.matchMedia
+    try {
+      map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock')], missing: 0 }
+      show()
+      const button = await screen.findByRole('button', { name: 'Show the genres' })
+      expect(screen.queryByRole('button', { name: /Rock/ })).toBeNull()
+      fireEvent.click(button)
+      expect(screen.getByRole('button', { name: /Rock/ })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Hide the genres' }))
+      expect(screen.queryByRole('button', { name: /Rock/ })).toBeNull()
+    } finally {
+      window.matchMedia = wide
+    }
+  })
 })
 
 describe('Sharing the soniverse', () => {

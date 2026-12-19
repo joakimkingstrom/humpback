@@ -149,6 +149,8 @@ function MapView({
   const [colour, setColour] = useStoredChoice<Colouring>('soniverse:colour', ['genre', 'density'], 'genre')
   const [bg, setBg] = useStoredChoice('soniverse:bg', ['black', 'white'], 'black')
   const [names, setNames] = useStoredChoice('soniverse:names', ['on', 'off'], 'on')
+  // The genres panel: shown unless the screen's a phone's (it'd cover most of the map there).
+  const [genresShown, setGenresShown] = useStoredChoice('soniverse:genres', ['on', 'off'], PHONE() ? 'off' : 'on')
   const [turning, setTurning] = useState(true)
   const [hidden, setHidden] = useState<Set<number>>(new Set())
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null)
@@ -320,6 +322,17 @@ function MapView({
               </svg>
             </ToolButton>
           )}
+          <ToolButton
+            tip={genresShown === 'on' ? 'Hide the genres' : 'Show the genres'}
+            pressed={genresShown === 'on'}
+            onClick={() => setGenresShown(genresShown === 'on' ? 'off' : 'on')}
+          >
+            <svg className={ICON} {...iconProps}>
+              <rect x="3.5" y="5" width="4" height="4" rx="1" />
+              <rect x="3.5" y="15" width="4" height="4" rx="1" />
+              <path d="M11 7h9.5M11 17h9.5" />
+            </svg>
+          </ToolButton>
           <ToolButton tip={black ? 'White background' : 'Black background'} onClick={() => setBg(black ? 'white' : 'black')}>
             <svg className={ICON} {...iconProps}>
               <circle cx="12" cy="12" r="8.5" />
@@ -383,23 +396,25 @@ function MapView({
             {said}
           </p>
         )}
-        <div ref={legend} className={`${glass} bottom-3 right-3 min-w-[210px] p-2`}>
-          <Legend
-            genres={genres}
-            colour={colour}
-            black={black}
-            hidden={hidden}
-            onToggle={(gi) => {
-              const next = new Set(hidden)
-              if (next.has(gi)) next.delete(gi)
-              else next.add(gi)
-              setHidden(next)
-            }}
-            onFocus={(gi) => {
-              m?.setFocus(gi)
-            }}
-          />
-        </div>
+        {genresShown === 'on' && (
+          <div ref={legend} className={`${glass} bottom-3 right-3 min-w-[210px] p-2`}>
+            <Legend
+              genres={genres}
+              colour={colour}
+              black={black}
+              hidden={hidden}
+              onToggle={(gi) => {
+                const next = new Set(hidden)
+                if (next.has(gi)) next.delete(gi)
+                else next.add(gi)
+                setHidden(next)
+              }}
+              onFocus={(gi) => {
+                m?.setFocus(gi)
+              }}
+            />
+          </div>
+        )}
         {m && (m.sel >= 0 || m.picked.length > 1) && (
           <div ref={card} className={`${glass} bottom-3 left-3 w-[280px] px-3.5 py-3`}>
             <ArtistCard map={m} libraryId={libraryId} visit={visit} say={say} />
@@ -410,6 +425,9 @@ function MapView({
     </div>
   )
 }
+
+/** A phone-sized screen (as the app's layout has it). */
+const PHONE = () => window.matchMedia?.('(max-width: 767px)').matches === true
 
 /** An artist's name, or (a link without names) just "An artist". */
 const nameOf = (a: MapArtist, visit?: Visit) => (visit?.names === false ? 'An artist' : a.name)
