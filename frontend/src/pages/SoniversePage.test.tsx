@@ -185,13 +185,18 @@ describe('Library → Soniverse', () => {
     expect(await screen.findByRole('heading', { name: 'Portishead' })).toBeInTheDocument()
   })
 
-  it('hides the genres on a phone, with a button to show them', async () => {
+  it('on a phone: hides the genres, with a button to show them, and says how to use fingers', async () => {
     const wide = window.matchMedia
-    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as typeof window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width') || query.includes('coarse'),
+      media: query,
+    })) as typeof window.matchMedia
     try {
       map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock')], missing: 0 }
       show()
       const button = await screen.findByRole('button', { name: 'Show the genres' })
+      // (Told how to use it with fingers.)
+      expect(screen.getByText(/pinch to zoom/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Rock/ })).toBeNull()
       fireEvent.click(button)
       expect(screen.getByRole('button', { name: /Rock/ })).toBeInTheDocument()

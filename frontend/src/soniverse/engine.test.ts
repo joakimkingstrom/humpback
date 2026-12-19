@@ -78,4 +78,40 @@ describe('the soniverse', () => {
     expect(said).toHaveBeenCalled()
     map.destroy()
   })
+
+  it('zooms with two fingers, moves with them, and zooms in on a double tap', () => {
+    const { artists, genres } = prepare(DATA)
+    const canvas = document.createElement('canvas')
+    const map = new SoniverseMap(canvas)
+    map.setData(artists, genres)
+    map.setView('2d')
+    const cam = () => ({ ...(map as unknown as { cam2: { x: number; y: number; s: number } }).cam2 })
+    const finger = (type: string, id: number, x: number, y: number) =>
+      canvas.dispatchEvent(
+        Object.assign(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }), { pointerId: id, pointerType: 'touch' }),
+      )
+    const start = cam()
+    // Spread apart: twice as far, twice as close in.
+    finger('pointerdown', 1, 100, 100)
+    finger('pointerdown', 2, 200, 100)
+    finger('pointermove', 2, 300, 100)
+    expect(cam().s).toBeCloseTo(start.s * 2)
+    // Moved together: the map moves with them, as close in as it was.
+    const before = cam()
+    finger('pointermove', 1, 150, 150)
+    finger('pointermove', 2, 350, 150)
+    expect(cam().s).toBeCloseTo(before.s)
+    expect(cam().y).not.toBeCloseTo(before.y)
+    finger('pointerup', 1, 150, 150)
+    finger('pointerup', 2, 350, 150)
+    // (Lifting them chose nothing.)
+    expect(map.sel).toBe(-1)
+    // Two taps, quickly, where there's no artist: twice as close in.
+    const zoomed = cam().s
+    for (let tap = 0; tap < 2; tap++) {
+      finger('pointerdown', 3, 600, 600)
+      finger('pointerup', 3, 600, 600)
+    }
+    expect(cam().s).toBeCloseTo(zoomed * 2)
+  })
 })
