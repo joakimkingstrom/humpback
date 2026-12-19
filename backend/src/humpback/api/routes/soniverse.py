@@ -7,6 +7,7 @@ import random
 
 from fastapi import APIRouter
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.ratelimit import rate_limit
@@ -17,7 +18,15 @@ from humpback.api.schemas import (
     SoniverseTracksIn,
     SoniverseTracksOut,
 )
-from humpback.db.models import Artist, Library, SonicNeighbour, SonicScan, SoniversePoint, Track
+from humpback.db.models import (
+    Artist,
+    Library,
+    LibraryConnection,
+    SonicNeighbour,
+    SonicScan,
+    SoniversePoint,
+    Track,
+)
 from humpback.library.queries import visible
 from humpback.playlists.definition import Definition
 from humpback.playlists.service import select_songs
@@ -34,10 +43,16 @@ async def soniverse(library_id: int, db: DbDep, user: UserDep) -> SoniverseOut:
     """Every artist you can see on the map, where they are, their genre and style, and who
     they sound most like."""
     conn = await get_connection(db, user, library_id)
+    return await soniverse_of(db, user.id, conn)
+
+
+async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) -> SoniverseOut:
+    """The soniverse as the person sees it (their own artists only): for them, or for a
+    link of theirs."""
     kind = await db.scalar(select(Library.kind).where(Library.id == conn.library_id))
     if kind != "own":
         return SoniverseOut(state="unavailable")
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user_id, conn)
     counts = dict(
         (
             await db.execute(
@@ -48,7 +63,7 @@ async def soniverse(library_id: int, db: DbDep, user: UserDep) -> SoniverseOut:
             )
         ).all()
     )
-    a_state, a_cond, a_where = visible(Artist, user.id, conn)
+    a_state, a_cond, a_where = visible(Artist, user_id, conn)
     names = dict(
         (
             await db.execute(

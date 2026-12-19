@@ -1,6 +1,6 @@
 """Public links (humpback.sharing): the admin's settings, making, listing and revoking links
-(to an album, a song, a mix tape or a CD), and the routes a link's page uses without logging
-in (the only ones that work without)."""
+(to an album, a song, a mix tape, a CD or the soniverse), and the routes a link's page uses
+without logging in (the only ones that work without)."""
 
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import connection_client, get_connection, playing_client
 from humpback.api.routes.player import stream_converted, stream_file
 from humpback.api.routes.previews import visible_track
+from humpback.api.routes.soniverse import soniverse_of
 from humpback.api.schemas import (
     ListenedIn,
     MixLook,
@@ -43,6 +44,9 @@ from humpback.api.schemas import (
     ShareLinkOut,
     SharingAddress,
     SharingOut,
+    SoniverseArtistOut,
+    SoniverseOut,
+    SoniverseShareOptions,
 )
 from humpback.artwork.images import ImageError, open_image, to_jpeg
 from humpback.artwork.text import FontError, font_path
@@ -52,6 +56,7 @@ from humpback.db.instance import get_fonts
 from humpback.db.models import (
     Album,
     Artist,
+    Library,
     LibraryConnection,
     Playlist,
     ShareLink,
@@ -127,6 +132,7 @@ def _share_out(
         id=link.id,
         token=token,
         kind=link.kind,
+        item_key=link.item_key,
         title=link.title,
         subtitle=link.subtitle,
         created_at=link.created_at,
@@ -134,7 +140,15 @@ def _share_out(
         revoked_at=link.revoked_at,
         plays=link.plays,
         by=by,
+        soniverse=_options(link),
     )
+
+
+def _options(link: ShareLink) -> SoniverseShareOptions | None:
+    """What a soniverse's link shows (None: it's another kind of link)."""
+    if link.kind != "soniverse":
+        return None
+    return SoniverseShareOptions.model_validate(link.look or {})
 
 
 @router.post(
@@ -150,10 +164,31 @@ async def make_share(
     settings: SettingsDep,
     cipher: CipherDep,
 ) -> ShareLinkOut:
-    """A public link to an album or a song of the user's."""
+    """A public link to an album, a song, a mix or the soniverse of the user's."""
     if not _out(settings, await sharing.get_settings(db)).enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Public links are off")
     conn = await get_connection(db, user, library_id)
+    if body.kind == "soniverse":
+        if await db.scalar(select(Library.kind).where(Library.id == conn.library_id)) != "own":
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Only Humpback's own libraries have one"
+            )
+        token = sharing.new_token()
+        link = ShareLink(
+            token_hash=sharing.token_hash(token),
+            token_enc=sharing.seal_token(cipher, token),
+            user_id=user.id,
+            connection_id=conn.id,
+            kind="soniverse",
+            item_key=conn.library_id,
+            title="Soniverse",
+            subtitle=None,
+            expires_at=sharing.expires_at(body.expiry),
+            look=(body.soniverse or SoniverseShareOptions()).model_dump(),
+        )
+        db.add(link)
+        await db.commit()
+        return _share_out(link, user.username, cipher)
     songs: list[int] | None = None
     picture: bytes | None = None
     if body.kind in ("tape", "cd"):
@@ -343,6 +378,21 @@ async def list_shares(
     return [_share_out(link, by, cipher, countries.get(link.id)) for link, by in rows]
 
 
+@router.patch("/shares/{share_id}", response_model=ShareLinkOut)
+async def change_share(
+    share_id: int, body: SoniverseShareOptions, db: DbDep, user: UserDep, cipher: CipherDep
+) -> ShareLinkOut:
+    """What a soniverse's link shows, changed (its maker's): the same link, at once."""
+    link = await db.get(ShareLink, share_id)
+    if link is None or link.user_id != user.id or link.revoked_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such link")
+    if link.kind != "soniverse":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only a soniverse's changes")
+    link.look = body.model_dump()
+    await db.commit()
+    return _share_out(link, user.username, cipher)
+
+
 @router.delete("/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_share(share_id: int, db: DbDep, user: UserDep) -> Response:
     """Revoke a link (its maker's, or anyone's for an admin): it stops working at once."""
@@ -378,7 +428,10 @@ async def _live(
 
 
 async def shared_tracks(db: AsyncSession, link: ShareLink, conn: LibraryConnection) -> list[Track]:
-    """Its songs, as its maker can see them (an album's in order, a mix's as it was made)."""
+    """Its songs, as its maker can see them (an album's in order, a mix's as it was made). A
+    soniverse has none: nothing on it plays."""
+    if link.kind == "soniverse":
+        return []
     state, cond, where = visible(Track, link.user_id, conn)
     if link.songs is not None:
         rows = await db.scalars(
@@ -402,7 +455,7 @@ async def public_share(
 ) -> PublicShareOut:
     link, conn = await _live(db, settings, token)
     tracks = await shared_tracks(db, link, conn)
-    if not tracks:
+    if not tracks and link.kind != "soniverse":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     # Opened: for its maker's numbers (who by country, not by address).
     visitor = await sharing.seen(db, settings, link.id, _address(request))
@@ -410,6 +463,19 @@ async def public_share(
         link.opens += 1
         link.last_opened_at = dt.datetime.now(dt.UTC)
     await db.commit()
+    if link.kind == "soniverse":
+        by = await db.get(User, link.user_id)
+        response.headers.update(PUBLIC)
+        return PublicShareOut(
+            kind=link.kind,
+            title=link.title,
+            artist=None,
+            year=None,
+            by=by.username if by else "Someone",
+            expires_at=link.expires_at,
+            tracks=[],
+            soniverse=_options(link),
+        )
     year = None
     album_key = link.item_key if link.kind == "album" else tracks[0].album_item_key
     if album_key is not None and link.songs is None:
@@ -514,6 +580,8 @@ async def public_cover(
     size: Annotated[int, Query(ge=64, le=1600)] = 800,
 ) -> RawResponse:
     link, conn = await _live(db, settings, token)
+    if link.kind == "soniverse":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
     if link.songs is not None:  # a mix: its own picture, if it has one
         picture = await db.scalar(
             select(ShareLink).options(undefer(ShareLink.picture)).where(ShareLink.id == link.id)
@@ -539,6 +607,39 @@ async def public_cover(
     except LibraryError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
     return RawResponse(body, media_type=media_type, headers=PUBLIC)
+
+
+@public_router.get("/{token}/soniverse", response_model=SoniverseOut)
+async def public_soniverse(
+    token: str, response: Response, db: DbDep, settings: SettingsDep
+) -> SoniverseOut:
+    """A soniverse's link: its maker's map, with only what the link shows (no names: empty;
+    no tracks: 0), and the artists numbered 0 up instead of by their keys."""
+    link, conn = await _live(db, settings, token)
+    if link.kind != "soniverse":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a soniverse")
+    shows = _options(link) or SoniverseShareOptions()
+    whole = await soniverse_of(db, link.user_id, conn)
+    number = {a.key: i for i, a in enumerate(whole.artists)}
+    response.headers.update(PUBLIC)
+    return SoniverseOut(
+        state=whole.state,
+        artists=[
+            SoniverseArtistOut(
+                key=number[a.key],
+                name=a.name if shows.names else "",
+                tracks=a.tracks if shows.tracks else 0,
+                genre=a.genre,
+                style=a.style,
+                p3=a.p3,
+                p2=a.p2,
+                crowd3=a.crowd3,
+                crowd2=a.crowd2,
+                near=[number[k] for k in a.near if k in number],
+            )
+            for a in whole.artists
+        ],
+    )
 
 
 @public_router.get("/{token}/tracks/{n}/stream", response_class=StreamingResponse)

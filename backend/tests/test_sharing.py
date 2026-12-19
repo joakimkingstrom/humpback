@@ -1,7 +1,7 @@
 """Public links: an admin setting (only with an https address), a link to an album or a song
 (or a mix tape or a CD, made from a playlist) that anyone can listen to without logging in,
-within its plays an hour, until it's revoked or it expires; and nothing else works without
-logging in."""
+within its plays an hour, until it's revoked or it expires; a soniverse to look around (nothing
+on it plays); and nothing else works without logging in."""
 
 from __future__ import annotations
 
@@ -17,7 +17,15 @@ from sqlalchemy import select, update
 
 from humpback import origins, sharing
 from humpback.db import get_sessionmaker
-from humpback.db.models import LibraryConnection, Playlist, ShareLink, ShareVisitor, User
+from humpback.db.models import (
+    LibraryConnection,
+    Playlist,
+    ShareLink,
+    ShareVisitor,
+    SonicNeighbour,
+    SoniversePoint,
+    User,
+)
 from tests.fakes import CSRF, FakePlex, client_for, sample_image
 from tests.own import connection, owner_with_own_library, signed_in
 from tests.test_sync import run_queued_syncs
@@ -369,4 +377,77 @@ async def test_a_links_numbers(
     await owner.delete(f"/api/shares/{link['id']}", headers=CSRF)
     assert (
         await norway.post(f"{page}/listened", json={"seconds": 5}, headers=CSRF)
+    ).status_code == 404
+
+
+async def test_a_soniverse_link(app: FastAPI) -> None:
+    owner, sid = await owner_with_own_library(app)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        library_id = await db.scalar(select(LibraryConnection.library_id).limit(1))
+        assert library_id is not None
+        for key, x in ((100, 0.1), (101, -0.4), (102, 0.7)):
+            db.add(
+                SoniversePoint(
+                    library_id=library_id,
+                    artist_item_key=key,
+                    x=x, y=0, z=0, u=x, v=0, crowd3=0.5, crowd2=0.5,
+                    genre="rock",
+                    style="Alternative Rock",
+                )
+            )  # fmt: skip
+        db.add(SonicNeighbour(library_id=library_id, artist_item_key=100, neighbour_item_key=101))
+        await db.commit()
+
+    # Made with what it shows: names, and no track counts unless asked.
+    url = f"/api/libraries/{sid}/shares"
+    made = await owner.post(url, json={"kind": "soniverse", "item_key": 0}, headers=CSRF)
+    assert made.status_code == 201, made.text
+    link = made.json()
+    assert (link["kind"], link["item_key"], link["title"]) == ("soniverse", library_id, "Soniverse")
+    assert link["soniverse"] == {"names": True, "tracks": False}
+    token = link["token"]
+
+    anyone = client_for(app)
+    page = await anyone.get(f"/api/s/{token}")
+    assert page.status_code == 200, page.text
+    shared = page.json()
+    assert (shared["kind"], shared["by"], shared["tracks"]) == ("soniverse", "owner", [])
+    assert shared["soniverse"] == {"names": True, "tracks": False}
+    assert page.headers["x-robots-tag"] == "noindex, nofollow"
+    found = (await anyone.get(f"/api/s/{token}/soniverse")).json()
+    assert found["state"] == "ready"
+    # Numbered 0 up, not by their keys; who they sound like, the same way.
+    names = {a["key"]: a["name"] for a in found["artists"]}
+    assert set(names) == {0, 1, 2}
+    radiohead = next(a for a in found["artists"] if a["name"] == "Radiohead")
+    assert names[radiohead["near"][0]] == "Portishead"
+    assert all(a["tracks"] == 0 for a in found["artists"])
+    assert (found["missing"], found["made_at"]) == (0, None)
+
+    # Changed: the same link shows the counts and no names.
+    shows = {"names": False, "tracks": True}
+    changed = await owner.patch(f"/api/shares/{link['id']}", json=shows, headers=CSRF)
+    assert changed.json()["soniverse"] == shows
+    found = (await anyone.get(f"/api/s/{token}/soniverse")).json()
+    assert {a["name"] for a in found["artists"]} == {""}
+    assert sorted(a["tracks"] for a in found["artists"]) == [1, 1, 4]
+
+    # Nothing on it plays, and it has no cover.
+    assert (await anyone.get(f"/api/s/{token}/tracks/0/stream")).status_code == 404
+    assert (await anyone.get(f"/api/s/{token}/cover")).status_code == 404
+    # Only a soniverse's link has one; and only its maker changes it.
+    album = await owner.post(url, json={"kind": "album", "item_key": 200}, headers=CSRF)
+    assert (await anyone.get(f"/api/s/{album.json()['token']}/soniverse")).status_code == 404
+    other = f"/api/shares/{album.json()['id']}"
+    assert (await owner.patch(other, json=shows, headers=CSRF)).status_code == 422
+    assert (await anyone.patch(f"/api/shares/{link['id']}", json=shows)).status_code in (401, 403)
+
+    # Stopped: gone at once.
+    await owner.delete(f"/api/shares/{link['id']}", headers=CSRF)
+    assert (await anyone.get(f"/api/s/{token}/soniverse")).status_code == 404
+    assert (
+        await owner.patch(f"/api/shares/{link['id']}", json=shows, headers=CSRF)
     ).status_code == 404

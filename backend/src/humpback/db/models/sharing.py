@@ -39,7 +39,7 @@ class ShareLink(Base):
     connection_id: Mapped[int] = mapped_column(
         ForeignKey("library_connections.id", ondelete="CASCADE")
     )
-    kind: Mapped[str] = mapped_column(String(8))  # album | song
+    kind: Mapped[str] = mapped_column(String(16))  # album | song | tape | cd | soniverse
     item_key: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(Text)
     subtitle: Mapped[str | None] = mapped_column(Text)

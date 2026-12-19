@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
 import { fetchPublicShare, publicCover, publicStream, reportListened, type PublicShare } from '../api/sharing'
 import { formatDate } from '../format'
 import { Wordmark } from '../components/Mark'
 import { MixPlayer } from '../components/mixtape/MixPlayer'
 import { loadHand, OWN_HAND } from '../player/mixtape'
+import { Tooltip } from '../components/Tooltip'
+
+// (The soniverse's map only when the link is one.)
+const SoniverseVisit = lazy(() => import('./SoniversePage').then((m) => ({ default: m.SoniverseVisit })))
 
 /**
  * A public link's page (/s/{token}), outside the app and without logging in (as in the Play
  * mockup): like now playing, for an album (its cover turns over to its songs) or a song; or a
  * mix tape or a CD, shut in its case until it's opened. Listening only: songs come in ranges
- * from the link, with nothing to download.
+ * from the link, with nothing to download. Or a soniverse, to look around.
  */
 export function SharePage() {
   const token = useParams().token ?? ''
@@ -35,6 +39,29 @@ export function SharePage() {
       </div>
     )
   const mix = share.data
+  if (mix.kind === 'soniverse')
+    return (
+      <div className="flex min-h-dvh flex-col gap-3 bg-bg p-4 text-text">
+        <header className="flex flex-wrap items-end justify-between gap-3 px-1">
+          <div>
+            <h1 className="font-display text-2xl font-bold">{mix.by}’s soniverse</h1>
+            <p className="text-sm text-muted">Artists placed by what they sound like</p>
+          </div>
+          <Tooltip content="Humpback is a music server you run yourself">
+            <a href="https://gethumpback.app" target="_blank" rel="noreferrer" className="text-sm text-muted hover:text-text">
+              Made with Humpback
+            </a>
+          </Tooltip>
+        </header>
+        <Suspense fallback={<div className="flex-1" />}>
+          <SoniverseVisit token={token} by={mix.by} shows={mix.soniverse ?? { names: true, tracks: false }} />
+        </Suspense>
+        <footer className="text-center text-xs text-muted">
+          Look around only: nothing on it plays · the link works{' '}
+          {mix.expires_at ? `until ${formatDate(mix.expires_at)}` : 'until it’s revoked'}
+        </footer>
+      </div>
+    )
   if ((mix.kind === 'tape' || mix.kind === 'cd') && mix.look)
     return (
       <MixPlayer

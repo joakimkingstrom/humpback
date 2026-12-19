@@ -115,13 +115,21 @@ class MixDetail(MixOut):
     songs: list[MixSongOut] = Field(description="In order; ones that are gone are left out.")
 
 
-class ShareLinkIn(BaseModel):
-    """An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
-    with its songs (in order) and its look."""
+class SoniverseShareOptions(BaseModel):
+    """What a soniverse's link shows besides where the artists are and their genres."""
 
-    kind: Literal["album", "song", "tape", "cd"]
+    names: bool = Field(default=True, description="The artists' names (off: just the dots).")
+    tracks: bool = Field(default=False, description="How many tracks each artist has.")
+
+
+class ShareLinkIn(BaseModel):
+    """An album or a song (by its key); a mix tape or a CD: made from a playlist (its id),
+    with its songs (in order) and its look; or the library's soniverse."""
+
+    kind: Literal["album", "song", "tape", "cd", "soniverse"]
     item_key: int = Field(
-        description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
+        description="The album or song; a mix's playlist (its id), or 0 for one made from "
+        "scratch; 0 for the soniverse."
     )
     expiry: Literal["never", "1", "7", "30"] = "never"
     songs: list[int] | None = Field(default=None, min_length=1, max_length=500)
@@ -130,6 +138,9 @@ class ShareLinkIn(BaseModel):
         default=None,
         max_length=MIX_PICTURE_MAX,
         description="A mix's picture (a playlist image, as a data: URL, from its preview).",
+    )
+    soniverse: SoniverseShareOptions | None = Field(
+        default=None, description="The soniverse's: what it shows (None: names, no tracks)."
     )
 
 
@@ -149,6 +160,9 @@ class ShareLinkOut(BaseModel):
         "app's secret key has changed since it was made); the link can still be revoked."
     )
     kind: str
+    item_key: int = Field(
+        default=0, description="The album, song or playlist; the library, for a soniverse."
+    )
     title: str
     subtitle: str | None
     created_at: dt.datetime
@@ -165,6 +179,9 @@ class ShareLinkOut(BaseModel):
     visitors: int = Field(default=0, description="Different addresses it was opened from.")
     countries: list[ShareCountry] = Field(
         default_factory=list, description="Where it was opened, by country (most first)."
+    )
+    soniverse: SoniverseShareOptions | None = Field(
+        default=None, description="A soniverse's: what it shows."
     )
 
 
@@ -187,3 +204,6 @@ class PublicShareOut(BaseModel):
     tracks: list[PublicTrack]
     look: MixLook | None = Field(default=None, description="A mix tape's or a CD's.")
     picture: bool = Field(default=False, description="A mix with a picture (at /cover).")
+    soniverse: SoniverseShareOptions | None = Field(
+        default=None, description="A soniverse's: what it shows (the map itself at /soniverse)."
+    )

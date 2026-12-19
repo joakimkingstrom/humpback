@@ -181,7 +181,7 @@ export class SoniverseMap {
   }
 
   /** How the page wants it drawn. */
-  setOptions(o: { colour: Colouring; black: boolean; names: boolean; turning: boolean; moveKey: MoveKey }) {
+  setOptions(o: { colour: Colouring; black: boolean; names: boolean; turning: boolean; moveKey: MoveKey; nameless?: boolean }) {
     Object.assign(this, o)
     this.dirty = true
   }
