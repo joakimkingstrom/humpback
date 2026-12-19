@@ -423,7 +423,6 @@ export function menuItems(
       add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
-    if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
     return pin()
   }
@@ -462,7 +461,6 @@ export function menuItems(
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
   if (ctx.loudness) add('loudness', 'Loudness…', ICONS.loudness, ctx.loudness)
-  if (ctx.editTags) add('tags', 'Edit tags', ICONS.tag, ctx.editTags)
   addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`)
     add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))

@@ -255,9 +255,9 @@ function Menu({
         : t.kind === 'song' && t.albumKey
           ? () => onInfo({ libraryId: t.libraryId, albumKey: t.albumKey!, trackKey: t.key })
           : undefined,
-    // (Server owners, outside Play.)
+    // (Server owners, outside Play; an album's and a track's are in Info…, on its Tags tab.)
     editTags:
-      (t.kind === 'artist' || t.kind === 'album' || t.kind === 'song') && owner && !play
+      t.kind === 'artist' && owner && !play
         ? () => onTags({ libraryId: t.libraryId, kind: t.kind, key: t.key, title: t.title })
         : undefined,
   })
