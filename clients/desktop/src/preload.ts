@@ -7,7 +7,7 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BrowserSignIn, Command, History, NativeBridge, NowPlaying } from './bridge'
+import type { BrowserSignIn, Command, Handled, History, NativeBridge, NowPlaying } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -28,7 +28,7 @@ const CHANNEL = {
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 }
-const BRIDGE_VERSION = 4
+const BRIDGE_VERSION = 5
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
@@ -108,7 +108,7 @@ if (location.protocol === 'file:') {
         ipcRenderer.removeListener(CHANNEL.history, handler)
       }
     },
-    handles(what: ('reload' | 'titlebar')[]) {
+    handles(what: Handled[]) {
       if (titleBar && Array.isArray(what) && what.includes('titlebar')) {
         playBar = true
         document.getElementById('humpback-title-bar')?.remove()

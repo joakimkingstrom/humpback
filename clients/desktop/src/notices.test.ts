@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NowPlaying } from './bridge'
-import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor } from './notices'
+import { NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, starsFor, titleFor } from './notices'
 
 const track = (key: string, playing: boolean): NowPlaying => ({
   key,
@@ -54,5 +54,26 @@ describe('notifications', () => {
       playing: false,
       rating: null,
     })
+  })
+})
+
+describe('a shortcut’s rating', () => {
+  it('says what it rated, and what it had before', () => {
+    const now = { ...track('1', true), rating: 9 }
+    expect(ratedNotice(now, 1)).toEqual({
+      kind: 'rated',
+      title: 'Rated ★',
+      body: 'Satin Tube · Track 1\nWas ★★★★½',
+      cover: 'https://m.example/cover.jpg',
+    })
+    expect(ratedNotice({ ...now, rating: 2 }, 1).body).toBe('Satin Tube · Track 1\nAlready ★')
+    expect(ratedNotice({ ...now, rating: null, artist: null }, 3).body).toBe('Track 1\nNo rating before')
+  })
+
+  it('writes ratings as stars', () => {
+    expect(starsFor(null)).toBeNull()
+    expect(starsFor(0)).toBeNull()
+    expect(starsFor(1)).toBe('½')
+    expect(starsFor(10)).toBe('★★★★★')
   })
 })

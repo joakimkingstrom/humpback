@@ -1,8 +1,9 @@
 import type { NowPlaying } from './bridge'
 import type { Settings } from './settings'
 
-/** A notification to show: a track starting (with its cover), or the music paused. */
-export type Notice = { kind: 'track' | 'paused'; title: string; body: string; cover: string | null }
+/** A notification to show: a track starting (with its cover), the music paused, or a shortcut's
+ * rating. */
+export type Notice = { kind: 'track' | 'paused' | 'rated'; title: string; body: string; cover: string | null }
 
 /** What was playing, and the last track a notification was shown for. */
 export type NoticeState = { now: NowPlaying | null; shown: string | null }
@@ -27,6 +28,25 @@ export function noticeStep(state: NoticeState, now: NowPlaying | null, on: Setti
       ? { kind: 'paused', title: 'Paused', body: [now.title, now.artist].filter(Boolean).join(' · '), cover: now.cover }
       : null
   return [{ now, shown: state.shown }, notice]
+}
+
+/** How long a notification stays, in the notification centre too: what's playing is soon old
+ * news, and a rating keeps its Undo for a minute. */
+export const CLEAR_AFTER: Record<Notice['kind'], number> = { track: 10_000, paused: 10_000, rated: 60_000 }
+
+/** "★★★½" for a rating of 7 (0 to 10), or null for none. */
+export function starsFor(rating: number | null): string | null {
+  if (!rating) return null
+  return '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '')
+}
+
+/** A shortcut rated the track playing. Always said, whatever the other notifications are set to:
+ * the keys rate it even when they were pressed for another app. With the rating it had before. */
+export function ratedNotice(now: NowPlaying, stars: 1 | 2 | 3 | 4 | 5): Notice {
+  const before = starsFor(now.rating)
+  const was = now.rating === stars * 2 ? `Already ${before}` : before ? `Was ${before}` : 'No rating before'
+  const track = [now.artist, now.title].filter(Boolean).join(' · ')
+  return { kind: 'rated', title: `Rated ${'★'.repeat(stars)}`, body: `${track}\n${was}`, cover: now.cover }
 }
 
 /** The window's title and the tray's tooltip: "Title · Artist", or the app's name. */
