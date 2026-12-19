@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "11"
+    "version": "12"
   },
   "components": {
     "schemas": {
@@ -2940,6 +2940,174 @@
         ],
         "type": "object"
       },
+      "LidarrArtistAddedOut": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LidarrArtistIn": {
+        "properties": {
+          "mbid": {
+            "pattern": "^[0-9a-f-]{36}$",
+            "type": "string"
+          },
+          "monitor": {
+            "default": "future",
+            "enum": [
+              "none",
+              "future",
+              "latest",
+              "all"
+            ],
+            "type": "string"
+          },
+          "search": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mbid"
+        ],
+        "type": "object"
+      },
+      "LidarrArtistOut": {
+        "properties": {
+          "disambiguation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_lidarr": {
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mbid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mbid",
+          "name",
+          "disambiguation",
+          "kind",
+          "overview",
+          "in_lidarr"
+        ],
+        "type": "object"
+      },
+      "LidarrStatusOut": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "type": "object"
+      },
+      "Limits": {
+        "properties": {
+          "albums": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gigabytes": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "album",
+                "ep",
+                "single",
+                "live",
+                "compilation",
+                "soundtrack",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "period": {
+            "default": "month",
+            "enum": [
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "LinerFileOut": {
         "properties": {
           "bitrate": {
@@ -4117,6 +4285,53 @@
           "item_key",
           "title",
           "artist"
+        ],
+        "type": "object"
+      },
+      "MusicPermission": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "permission": {
+            "default": "request",
+            "enum": [
+              "none",
+              "request",
+              "add"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MyRequestsOut": {
+        "properties": {
+          "admin": {
+            "type": "boolean"
+          },
+          "lidarr": {
+            "type": "boolean"
+          },
+          "permission": {
+            "$ref": "#/components/schemas/MusicPermission"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "required": [
+          "permission",
+          "usage",
+          "lidarr",
+          "admin",
+          "requests"
         ],
         "type": "object"
       },
@@ -6354,6 +6569,152 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direct": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "mbid": {
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "downloaded",
+              "declined",
+              "failed",
+              "done"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "mbid",
+          "title",
+          "artist",
+          "release_kind",
+          "tracks",
+          "note",
+          "status",
+          "reply",
+          "direct",
+          "size_bytes",
+          "created_at",
+          "decided_at"
+        ],
         "type": "object"
       },
       "SavedSessionIn": {
@@ -8853,6 +9214,33 @@
         ],
         "type": "object"
       },
+      "UsageOut": {
+        "properties": {
+          "albums": {
+            "type": "integer"
+          },
+          "gigabytes": {
+            "type": "number"
+          },
+          "period": {
+            "enum": [
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "albums",
+          "tracks",
+          "gigabytes"
+        ],
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -9889,6 +10277,69 @@
                 }
               }
             },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/{kind}": {
+      "get": {
+        "operationId": "artist_fanart_api_libraries__library_id__library_artists__item_key__fanart__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "background",
+                "logo"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {},
+              "image/png": {}
+            },
+            "description": ""
+          },
+          "304": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           },
           "422": {
@@ -12407,6 +12858,111 @@
         ]
       }
     },
+    "/api/lidarr": {
+      "get": {
+        "operationId": "lidarr_status_api_lidarr_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LidarrStatusOut"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "lidarr"
+        ]
+      }
+    },
+    "/api/lidarr/artists": {
+      "post": {
+        "operationId": "add_artist_api_lidarr_artists_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LidarrArtistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LidarrArtistAddedOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "lidarr"
+        ]
+      }
+    },
+    "/api/lidarr/artists/lookup": {
+      "get": {
+        "operationId": "lookup_artists_api_lidarr_artists_lookup_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LidarrArtistOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "lidarr"
+        ]
+      }
+    },
     "/api/live/artists/{library_id}/{item_key}/gigs": {
       "get": {
         "operationId": "artist_gigs_api_live_artists__library_id___item_key__gigs_get",
@@ -12662,6 +13218,26 @@
         },
         "tags": [
           "news"
+        ]
+      }
+    },
+    "/api/requests/me": {
+      "get": {
+        "operationId": "my_requests_api_requests_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRequestsOut"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "requests"
         ]
       }
     },
@@ -13060,6 +13636,6 @@
       }
     }
   },
-  "x-humpback-api-level": 11,
+  "x-humpback-api-level": 12,
   "x-humpback-api-oldest": 8
 }
