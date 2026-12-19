@@ -1,4 +1,8 @@
 {
+  "info": {
+    "title": "Humpback: the iPhone app's routes",
+    "version": "6"
+  },
   "components": {
     "schemas": {
       "AboutTextOut": {
@@ -4762,9 +4766,6 @@
         "type": "object"
       }
     }
-  },
-  "info": {
-    "version": "6"
   },
   "openapi": "3.1.0",
   "paths": {

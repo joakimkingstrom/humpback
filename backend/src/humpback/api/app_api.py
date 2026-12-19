@@ -125,14 +125,17 @@ def contract(openapi: dict[str, Any]) -> dict[str, Any]:
     plain: dict[str, Any] = _plain(
         {
             "openapi": openapi["openapi"],
-            "info": {"title": "Humpback: the iPhone app's routes", "version": str(API_LEVEL)},
             "x-humpback-api-level": API_LEVEL,
             "x-humpback-api-oldest": API_OLDEST,
             "paths": paths,
             "components": {"schemas": {name: schemas[name] for name in sorted(wanted)}},
         }
     )
-    return plain
+    # (OpenAPI needs the document's title: it isn't wording, so it stays.)
+    return {
+        "info": {"title": "Humpback: the iPhone app's routes", "version": str(API_LEVEL)},
+        **plain,
+    }
 
 
 # --- What would break an older app -------------------------------------------------------
