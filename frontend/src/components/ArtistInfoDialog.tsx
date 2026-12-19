@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
 import { imageUrl, useActiveLibrary, useArtist } from '../api/library'
-import { formatCount, formatCountInText, formatDate } from '../format'
+import { formatCount, formatCountInText, formatDate, formatYearsActive } from '../format'
 import { INFO_ICON } from '../player/quickMenu'
 import { countryName } from '../places'
 import { ArtistTags } from './ArtistTags'
@@ -230,7 +230,7 @@ function Facts({ artist }: { artist: Artist }) {
   )
 }
 
-/** The Info tab: where they're from, and their albums. (What's written about them is on their page.) */
+/** The Info tab: where they're from, the years they've been active, and their albums. (What's written about them is on their page.) */
 function About({ artist, open }: { artist: Artist; open: (to: string) => void }) {
   const albums = [...artist.albums].sort((x, y) => (x.year ?? 9999) - (y.year ?? 9999) || x.title.localeCompare(y.title))
   const styles = artist.tags.filter((t) => t.kind === 'genre' || t.kind === 'style').map((t) => t.name)
@@ -242,6 +242,14 @@ function About({ artist, open }: { artist: Artist; open: (to: string) => void })
             <Rows
               rows={[
                 ['From', artist.country ? countryName(artist.country) : null],
+                [
+                  'Active',
+                  artist.years_active?.periods.length ? (
+                    <Tooltip content={`From ${artist.years_active.source}`}>
+                      <span className="tabular-nums">{formatYearsActive(artist.years_active.periods)}</span>
+                    </Tooltip>
+                  ) : null,
+                ],
                 ['Genres', styles.join(', ')],
               ]}
             />

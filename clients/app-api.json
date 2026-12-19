@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "9"
+    "version": "10"
   },
   "components": {
     "schemas": {
@@ -39,6 +39,28 @@
           "source",
           "url",
           "licence"
+        ],
+        "type": "object"
+      },
+      "ActivePeriodOut": {
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
         ],
         "type": "object"
       },
@@ -657,6 +679,20 @@
                 "type": "null"
               }
             ]
+          },
+          "years_active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearsActiveOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "years_looking": {
+            "default": false,
+            "type": "boolean"
           },
           "your_listens": {
             "$ref": "#/components/schemas/ItemListensOut"
@@ -4635,6 +4671,35 @@
           "listens"
         ],
         "type": "object"
+      },
+      "YearsActiveOut": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ActivePeriodOut"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "periods",
+          "source",
+          "url"
+        ],
+        "type": "object"
       }
     }
   },
@@ -6575,6 +6640,6 @@
       }
     }
   },
-  "x-humpback-api-level": 9,
+  "x-humpback-api-level": 10,
   "x-humpback-api-oldest": 8
 }
