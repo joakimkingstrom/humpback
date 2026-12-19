@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 6
+API_LEVEL = 7
 API_OLDEST = 1
 
 L = "/api/libraries/{library_id}"
@@ -60,6 +60,10 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("delete", f"{L}/player/queues/{{queue_id}}/items/{{item_id}}"),
     ("post", f"{L}/player/timeline"),
     ("post", f"{L}/player/moar"),
+    # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
+    ("put", f"{L}/player/queues/{{queue_id}}/dj"),
+    ("post", f"{L}/player/queues/{{queue_id}}/station"),
+    ("post", f"{L}/player/queues/{{queue_id}}/moar"),
     # Radios and DJs.
     ("get", f"{L}/radio/stations"),
     ("get", f"{L}/radio/stations/{{station_id}}/picture"),
@@ -121,14 +125,22 @@ def contract(openapi: dict[str, Any]) -> dict[str, Any]:
     plain: dict[str, Any] = _plain(
         {
             "openapi": openapi["openapi"],
-            "info": {"title": "Humpback: the iPhone app's routes", "version": str(API_LEVEL)},
             "x-humpback-api-level": API_LEVEL,
             "x-humpback-api-oldest": API_OLDEST,
             "paths": paths,
             "components": {"schemas": {name: schemas[name] for name in sorted(wanted)}},
         }
     )
-    return plain
+    # (OpenAPI needs the document's title and each answer's description, so they're there,
+    # the descriptions empty: they're wording.)
+    for ops in plain["paths"].values():
+        for op in ops.values():
+            for answer in op.get("responses", {}).values():
+                answer["description"] = ""
+    return {
+        "info": {"title": "Humpback: the iPhone app's routes", "version": str(API_LEVEL)},
+        **plain,
+    }
 
 
 # --- What would break an older app -------------------------------------------------------
