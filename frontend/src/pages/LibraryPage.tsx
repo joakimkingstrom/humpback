@@ -1711,8 +1711,8 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
           </div>
           {!play && place}
         </div>
+        {/* (Play: the years and the flag at the row's right end, as Explore has them by the name.) */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-          {play && place}
           <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
           <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
             <span>{formatCount(a.plays)} scrobbles</span>
@@ -1722,6 +1722,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
               <span>Popularity {formatCompact(a.popularity)}</span>
             </Tooltip>
           )}
+          {play && place && <span className="ml-auto">{place}</span>}
         </div>
         <TagChips tags={a.tags} />
         <Summary text={aboutText(a)} />
