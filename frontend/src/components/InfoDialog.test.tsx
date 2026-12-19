@@ -123,6 +123,7 @@ const compare = {
 }
 
 let owner = true
+let editFails = false
 const closed = vi.fn()
 let edits: unknown[] = []
 const fetchMock = vi.fn(async (input: Request) => {
@@ -142,6 +143,7 @@ const fetchMock = vi.fn(async (input: Request) => {
   if (p === '/api/libraries/1/files/albums/200/musicbrainz/compare') return json(compare)
   if (p === '/api/libraries/1/files/changes') return json([])
   if (p === '/api/libraries/1/files/edits') {
+    if (editFails) return json({ detail: 'Writing to the files is off.' }, 409)
     edits.push(await input.json())
     return json({ id: 9, status: 'queued', total: 2 }, 202)
   }
@@ -150,6 +152,7 @@ const fetchMock = vi.fn(async (input: Request) => {
 
 beforeEach(() => {
   owner = true
+  editFails = false
   closed.mockClear()
   localStorage.clear()
   edits = []
@@ -239,6 +242,19 @@ describe('The info panel', () => {
         { file_id: 12, field: 'label', value: 'Parlophone' },
       ],
     })
+    // Saved: the panel closes, without asking.
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull()
+  })
+
+  it('stays open when the save doesn’t go through', async () => {
+    editFails = true
+    open(null)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'OK Computer OKNOTOK' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Not saved/)).toBeInTheDocument()
+    expect(closed).not.toHaveBeenCalled()
   })
 
   it('keeps what the files have when told to', async () => {

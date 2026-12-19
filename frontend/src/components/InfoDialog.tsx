@@ -29,7 +29,7 @@ const roundIcon = 'flex size-8 items-center justify-center rounded-full text-mut
  * server's owner). Wide, the sleeve is beside it with its record slid out; a track in the
  * album's list opens that track, and the album's name or sleeve the album. One size whichever
  * tab is open; the page's content is blurred behind it. Tags not saved yet are asked about
- * before they'd be lost (closing, or opening another track or the album).
+ * before they'd be lost (closing, or opening another track or the album); Save closes it.
  */
 export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void }) {
   const { libraryId, albumKey } = of
@@ -188,7 +188,14 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
             )}
             {owner && tagsOpened && (
               <div className={tab === 'tags' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-                <InfoTags key={trackKey ?? 'album'} libraryId={libraryId} album={a} track={track} onUnsaved={setUnsaved} />
+                <InfoTags
+                  key={trackKey ?? 'album'}
+                  libraryId={libraryId}
+                  album={a}
+                  track={track}
+                  onUnsaved={setUnsaved}
+                  onSaved={onClose}
+                />
               </div>
             )}
           </div>

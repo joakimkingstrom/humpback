@@ -36,12 +36,15 @@ export function InfoTags({
   album,
   track,
   onUnsaved,
+  onSaved,
 }: {
   libraryId: number
   album: Album
   track: Track | null
   /** How many fields are changed and not saved (0 once saved, and when it goes away). */
   onUnsaved?: (fields: number) => void
+  /** Saved: the server has taken the changes, to write to the files. */
+  onSaved?: () => void
 }) {
   const albumKey = album.item_key
   const selection = useEditorSelection(libraryId, { album_keys: [albumKey] })
@@ -85,6 +88,7 @@ export function InfoTags({
         onSuccess: (set) => {
           setSetId(set.id)
           setSent(choices)
+          onSaved?.()
         },
       },
     )
@@ -93,8 +97,8 @@ export function InfoTags({
   useEffect(() => () => onUnsaved?.(0), [onUnsaved])
 
   const said = (() => {
-    if (changes) return `${formatCount(changes)} ${changes === 1 ? 'change' : 'changes'}`
     if (edit.isError) return `Not saved: ${errorMessage(edit.error)}`
+    if (changes) return `${formatCount(changes)} ${changes === 1 ? 'change' : 'changes'}`
     if (!written) return ''
     if (saving) return 'Saving…'
     if (written.status === 'applied') return 'Saved'
