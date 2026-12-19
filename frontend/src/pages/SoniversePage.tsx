@@ -194,10 +194,30 @@ function MapView({
     window.clearTimeout(sayTimer.current)
     sayTimer.current = window.setTimeout(() => setSaid(null), 6000)
   }, [])
+  // (A phone's browser may have no fullscreen for a page, an iPhone's among them: the map fills
+  // the window instead.)
+  const [filling, setFilling] = useState(false)
   const toggleFull = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen?.()
-    else void page.current?.requestFullscreen?.().catch(() => say('Fullscreen isn’t allowed here.'))
-  }, [say])
+    else if (filling) setFilling(false)
+    else if (page.current?.requestFullscreen) void page.current.requestFullscreen().catch(() => setFilling(true))
+    else setFilling(true)
+  }, [filling])
+  const whole = full || filling
+  useEffect(() => {
+    if (!filling) return
+    const leave = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]')) setFilling(false)
+    }
+    // (The page under it stays put.)
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', leave)
+    return () => {
+      document.body.style.overflow = before
+      window.removeEventListener('keydown', leave)
+    }
+  }, [filling])
 
   // Keys: the soniverse's shortcuts (Settings → Play → Keyboard shortcuts), and F.
   useEffect(() => {
@@ -248,7 +268,15 @@ function MapView({
   return (
     <div
       ref={page}
-      className={`flex flex-col gap-3 ${full ? 'h-screen bg-bg p-3' : visit ? 'min-h-[480px] flex-1' : 'h-[calc(100dvh-12rem)] min-h-[480px]'}`}
+      className={`flex flex-col gap-3 ${
+        filling
+          ? 'fixed inset-0 z-50 bg-bg p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]'
+          : full
+            ? 'h-screen bg-bg p-3'
+            : visit
+              ? 'min-h-[480px] flex-1'
+              : 'h-[calc(100dvh-12rem)] min-h-[480px]'
+      }`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
@@ -358,9 +386,9 @@ function MapView({
               />
             )}
           </div>
-          <ToolButton tip={full ? 'Leave fullscreen (F)' : 'Fullscreen (F)'} onClick={toggleFull}>
+          <ToolButton tip={whole ? 'Leave fullscreen (F)' : 'Fullscreen (F)'} onClick={toggleFull}>
             <svg className={ICON} {...iconProps}>
-              <path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+              <path d={whole ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
             </svg>
           </ToolButton>
           {linksOn && (

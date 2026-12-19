@@ -163,6 +163,16 @@ describe('Library → Soniverse', () => {
     expect(await screen.findByRole('heading', { name: 'Portishead' })).toBeInTheDocument()
   })
 
+  it('fills the window where the browser has no fullscreen for it (an iPhone’s)', async () => {
+    map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock')], missing: 0 }
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fullscreen (F)' }))
+    const leave = screen.getByRole('button', { name: 'Leave fullscreen (F)' })
+    expect(leave.closest('.fixed.inset-0')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Fullscreen (F)' }).closest('.fixed.inset-0')).toBeNull()
+  })
+
   it('hides the genres on a phone, with a button to show them', async () => {
     const wide = window.matchMedia
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as typeof window.matchMedia
