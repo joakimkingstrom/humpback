@@ -137,6 +137,11 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     artists = {s["artist"] for s in await pickers.station(owner, sid, calm, count=5)}
     assert artists and "Radiohead" not in artists
 
+    # Several artists: it starts with theirs (Portishead's only track), then goes on.
+    chosen = {"source": {"kind": "artist", "ref": 101, "refs": [101]}, "dj": "none"}
+    picked = await pickers.station(owner, sid, chosen, count=3)
+    assert picked[0]["artist"] == "Portishead" and len({s["item_key"] for s in picked}) == 3
+
     # The server's own dials go along (one that isn't there does nothing), up to eight.
     own = {**library, "own_dials": {"sunny": 2}}
     assert len(await pickers.station(owner, sid, own, count=3)) == 3

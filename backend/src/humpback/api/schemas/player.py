@@ -309,13 +309,19 @@ class GameStatsOut(BaseModel):
 class StationSource(BaseModel):
     """Where a station plays from: the whole library, the songs you've forgotten, the ones you
     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
-    the DJ goes on from there)."""
+    the DJ goes on from there). An artist's can have more artists with it: it starts with
+    any of them, goes on from there and comes back to them."""
 
     kind: Literal["library", "rediscover", "unheard", "playlist", "artist", "album", "song"] = (
         "library"
     )
     ref: int | None = Field(
         default=None, description="The playlist's id, or the artist's, album's or song's key."
+    )
+    refs: list[int] = Field(
+        default_factory=list,
+        max_length=500,
+        description="For an artist's: more artists, by key (the soniverse's chosen artists).",
     )
     name: str | None = Field(default=None, max_length=300, description="What it is, in words.")
 
