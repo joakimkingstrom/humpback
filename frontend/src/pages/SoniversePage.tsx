@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
+import { fetchPublicSoniverse, useSharing, type SoniverseShows } from '../api/sharing'
 import { newArtistsPlaylist, soniverseTracks, useSoniverse } from '../api/soniverse'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
@@ -9,9 +11,22 @@ import { Help, Notice, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount } from '../format'
 import { showError, start, startItemRadio, startStation } from '../player/engine'
-import { MOVE_KEY_CHOICES, showModifier, SONIVERSE_KEY, useShortcuts, showKeys, type ShortcutId } from '../player/shortcuts'
+import {
+  comboOf,
+  keysOf,
+  MOVE_KEY_AS_IT_COMES,
+  MOVE_KEY_CHOICES,
+  shortcutFor,
+  showModifier,
+  SONIVERSE_KEY,
+  useShortcuts,
+  showKeys,
+  type MoveKey,
+  type ShortcutId,
+} from '../player/shortcuts'
 import { css, densColour, prepare, styleColour, type Genre, type MapArtist } from '../soniverse/colours'
 import { IS_MAC, SoniverseMap, type Colouring, type View } from '../soniverse/engine'
+import { ShareSoniverse } from '../soniverse/ShareSoniverse'
 import { NO_DIALS } from '../dials'
 import { useStoredChoice } from '../storedChoice'
 
@@ -46,8 +61,51 @@ function Soniverse({ libraryId }: { libraryId: number }) {
         .
       </Notice>
     )
-  return <MapView libraryId={libraryId} artists={data.artists} genres={data.genres} missing={map.data.missing ?? 0} />
+  return <Owners libraryId={libraryId} artists={data.artists} genres={data.genres} missing={map.data.missing ?? 0} />
 }
+
+/** The owner's: their shortcuts, and the key they move with, from their settings. */
+function Owners(props: { libraryId: number; artists: MapArtist[]; genres: Genre[]; missing: number }) {
+  const { keys, moveKey, setMoveKey } = useShortcuts()
+  const linksOn = useSharing().data?.enabled === true
+  return <MapView {...props} keys={keys} moveKey={moveKey} setMoveKey={setMoveKey} linksOn={linksOn} />
+}
+
+/**
+ * A soniverse's link (/s/{token}), for anyone without signing in: the maker's map, with only
+ * what the link shows. Looking around only: no playing, no playlists, and no names to find
+ * when they're left out.
+ */
+export function SoniverseVisit({ token, by, shows }: { token: string; by: string; shows: SoniverseShows }) {
+  const map = useQuery({
+    queryKey: ['public-soniverse', token],
+    queryFn: () => fetchPublicSoniverse(token),
+    retry: false,
+    staleTime: Infinity,
+  })
+  const data = useMemo(() => (map.data?.state === 'ready' ? prepare(map.data) : null), [map.data])
+  const [moveKey, setMoveKey] = useStoredChoice<MoveKey>('soniverse:move', MOVE_KEY_CHOICES, MOVE_KEY_AS_IT_COMES)
+  const keys = useMemo(() => keysOf({}), [])
+  if (map.isPending) return <Spinner />
+  if (map.isError) return <Notice tone="error">{errorMessage(map.error)}</Notice>
+  if (!data || data.artists.length === 0) return <Notice>There’s nothing on this soniverse right now. Try again later.</Notice>
+  return (
+    <MapView
+      libraryId={null}
+      artists={data.artists}
+      genres={data.genres}
+      missing={0}
+      keys={keys}
+      moveKey={moveKey}
+      setMoveKey={setMoveKey}
+      visit={{ ...shows, by }}
+    />
+  )
+}
+
+type Keys = ReturnType<typeof useShortcuts>['keys']
+/** A visitor's view: what the link shows, and whose it is. */
+type Visit = SoniverseShows & { by: string }
 
 const ICON = 'size-[17px]'
 const iconProps = {
@@ -59,7 +117,28 @@ const iconProps = {
   strokeLinejoin: 'round',
 } as const
 
-function MapView({ libraryId, artists, genres, missing }: { libraryId: number; artists: MapArtist[]; genres: Genre[]; missing: number }) {
+function MapView({
+  libraryId,
+  artists,
+  genres,
+  missing,
+  keys,
+  moveKey,
+  setMoveKey,
+  linksOn = false,
+  visit,
+}: {
+  libraryId: number | null
+  artists: MapArtist[]
+  genres: Genre[]
+  missing: number
+  keys: Keys
+  moveKey: MoveKey
+  setMoveKey: (k: MoveKey) => void
+  /** Public links are on: the owner can share it. */
+  linksOn?: boolean
+  visit?: Visit
+}) {
   const page = useRef<HTMLDivElement>(null)
   const legend = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -76,8 +155,9 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
   const [full, setFull] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
   const [said, setSaid] = useState<ReactNode>(null)
-  const { keys, moveKey, setMoveKey } = useShortcuts()
+  const [sharing, setSharing] = useState(false)
   const black = bg === 'black'
+  const nameless = visit?.names === false
 
   // The map itself, made with its canvas; what the page chooses goes to it.
   const canvas = useCallback((el: HTMLCanvasElement | null) => {
@@ -96,9 +176,9 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
   useEffect(() => {
     if (!m) return
     m.setView(view)
-    m.setOptions({ colour, black, names: names === 'on', turning, moveKey })
+    m.setOptions({ colour, black, names: names === 'on', turning, moveKey, nameless })
     m.setHidden(hidden)
-  }, [m, view, colour, black, names, turning, moveKey, hidden])
+  }, [m, view, colour, black, names, turning, moveKey, hidden, nameless])
 
   // Fullscreen: the map and everything on it.
   useEffect(() => {
@@ -119,12 +199,14 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
 
   // Keys: the soniverse's shortcuts (Settings → Play → Keyboard shortcuts), and F.
   useEffect(() => {
-    const onShortcut = (e: Event) => {
-      const id = (e as CustomEvent<ShortcutId>).detail
-      if (id === 'soniverseNames') setNames(names === 'on' ? 'off' : 'on')
+    const act = (id: ShortcutId | null) => {
+      if (id === 'soniverseNames' && !nameless) setNames(names === 'on' ? 'off' : 'on')
       else if (id === 'soniverseTurn') setTurning(!turning)
       else if (id === 'soniverseWhole') m?.resetView()
+      else return false
+      return true
     }
+    const onShortcut = (e: Event) => void act((e as CustomEvent<ShortcutId>).detail)
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (
@@ -140,6 +222,10 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault()
         toggleFull()
+      } else if (visit) {
+        // (The app's own shortcuts aren't on a link's page: the soniverse's, as they come.)
+        const combo = comboOf(e)
+        if (combo && act(shortcutFor(keys, combo))) e.preventDefault()
       }
     }
     window.addEventListener(SONIVERSE_KEY, onShortcut)
@@ -148,7 +234,7 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
       window.removeEventListener(SONIVERSE_KEY, onShortcut)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [m, names, turning, setNames, toggleFull])
+  }, [m, names, turning, setNames, toggleFull, visit, keys, nameless])
 
   const shown = artists.filter((a) => !hidden.has(a.gi)).length
   const overlay = black
@@ -158,7 +244,10 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
   const moveName = showModifier(moveKey)
 
   return (
-    <div ref={page} className={`flex flex-col gap-3 ${full ? 'h-screen bg-bg p-3' : 'h-[calc(100dvh-12rem)] min-h-[480px]'}`}>
+    <div
+      ref={page}
+      className={`flex flex-col gap-3 ${full ? 'h-screen bg-bg p-3' : visit ? 'min-h-[480px] flex-1' : 'h-[calc(100dvh-12rem)] min-h-[480px]'}`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="View"
@@ -179,7 +268,9 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
             ['density', 'Density'],
           ]}
         />
-        <FindArtist artists={artists} hidden={hidden} onPick={(i) => (m?.select(i), m?.flyTo(i))} />
+        {!nameless && (
+          <FindArtist artists={artists} hidden={hidden} counts={!visit || visit.tracks} onPick={(i) => (m?.select(i), m?.flyTo(i))} />
+        )}
         <span className="ml-auto flex items-center gap-1.5 text-sm text-muted">
           <span>
             {formatCount(shown)} {shown === 1 ? 'artist' : 'artists'}
@@ -212,21 +303,23 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
               <circle cx="12" cy="12" r="8.5" />
             </svg>
           </ToolButton>
-          <ToolButton
-            tip={
-              names === 'on'
-                ? `Hide artist names (${showKeys(keys.soniverseNames)})`
-                : `Show artist names (${showKeys(keys.soniverseNames)})`
-            }
-            pressed={names === 'on'}
-            onClick={() => setNames(names === 'on' ? 'off' : 'on')}
-          >
-            <svg className="size-[18px]" {...iconProps}>
-              <path d="M3.5 18 8 6l4.5 12M5.2 13.5h5.6" />
-              <path d="M14.5 10.5a3 3 0 0 1 5.5 1.6V18M20 14.2c-4.2-.4-6 .6-6 2.1 0 2.2 4.6 2.4 6-.6" />
-              {names === 'off' && <path d="M3 3l18 18" />}
-            </svg>
-          </ToolButton>
+          {!nameless && (
+            <ToolButton
+              tip={
+                names === 'on'
+                  ? `Hide artist names (${showKeys(keys.soniverseNames)})`
+                  : `Show artist names (${showKeys(keys.soniverseNames)})`
+              }
+              pressed={names === 'on'}
+              onClick={() => setNames(names === 'on' ? 'off' : 'on')}
+            >
+              <svg className="size-[18px]" {...iconProps}>
+                <path d="M3.5 18 8 6l4.5 12M5.2 13.5h5.6" />
+                <path d="M14.5 10.5a3 3 0 0 1 5.5 1.6V18M20 14.2c-4.2-.4-6 .6-6 2.1 0 2.2 4.6 2.4 6-.6" />
+                {names === 'off' && <path d="M3 3l18 18" />}
+              </svg>
+            </ToolButton>
+          )}
           <ToolButton tip={black ? 'White background' : 'Black background'} onClick={() => setBg(black ? 'white' : 'black')}>
             <svg className={ICON} {...iconProps}>
               <circle cx="12" cy="12" r="8.5" />
@@ -241,7 +334,15 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
               </svg>
             </ToolButton>
             {keysOpen && (
-              <KeysPanel moveName={moveName} moveKey={moveKey} setMoveKey={setMoveKey} keys={keys} onClose={() => setKeysOpen(false)} />
+              <KeysPanel
+                moveName={moveName}
+                moveKey={moveKey}
+                setMoveKey={setMoveKey}
+                keys={keys}
+                visiting={!!visit}
+                nameless={nameless}
+                onClose={() => setKeysOpen(false)}
+              />
             )}
           </div>
           <ToolButton tip={full ? 'Leave fullscreen (F)' : 'Fullscreen (F)'} onClick={toggleFull}>
@@ -249,8 +350,19 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
               <path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
             </svg>
           </ToolButton>
+          {linksOn && (
+            <ToolButton tip="Share your soniverse" pressed={sharing} onClick={() => setSharing(true)}>
+              <svg className={ICON} {...iconProps}>
+                <circle cx="6" cy="12" r="2.5" />
+                <circle cx="18" cy="6" r="2.5" />
+                <circle cx="18" cy="18" r="2.5" />
+                <path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6" />
+              </svg>
+            </ToolButton>
+          )}
         </div>
       </div>
+      {sharing && libraryId !== null && <ShareSoniverse libraryId={libraryId} onClose={() => setSharing(false)} />}
 
       <div
         className={`relative flex-1 overflow-hidden rounded-2xl border ${black ? 'border-border bg-black' : 'border-[#c9d3db] bg-white'}`}
@@ -258,7 +370,7 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Your soniverse: artists placed by what they sound like"
+          aria-label={`${visit ? `${visit.by}’s` : 'Your'} soniverse: artists placed by what they sound like`}
           className="absolute inset-0 size-full cursor-grab touch-none outline-none data-[dragging]:cursor-grabbing data-[over]:cursor-pointer"
         />
         <p ref={hint} className={`${glass} left-3 top-3 rounded-lg px-2.5 py-1 text-xs text-[var(--o-muted)]`}>
@@ -290,13 +402,22 @@ function MapView({ libraryId, artists, genres, missing }: { libraryId: number; a
         </div>
         {m && (m.sel >= 0 || m.picked.length > 1) && (
           <div ref={card} className={`${glass} bottom-3 left-3 w-[280px] px-3.5 py-3`}>
-            <ArtistCard map={m} libraryId={libraryId} say={say} />
+            <ArtistCard map={m} libraryId={libraryId} visit={visit} say={say} />
           </div>
         )}
-        {hover && m && m.artists[hover.i] && <HoverTip map={m} i={hover.i} x={hover.x} y={hover.y} colour={colour} />}
+        {hover && m && m.artists[hover.i] && <HoverTip map={m} i={hover.i} x={hover.x} y={hover.y} colour={colour} visit={visit} />}
       </div>
     </div>
   )
+}
+
+/** An artist's name, or (a link without names) just "An artist". */
+const nameOf = (a: MapArtist, visit?: Visit) => (visit?.names === false ? 'An artist' : a.name)
+
+/** Their genre, style and (unless a link leaves them out) how many tracks they have. */
+function about(g: Genre, a: MapArtist, visit?: Visit): string {
+  const tracks = !visit || visit.tracks ? `${formatCount(a.tracks)} ${a.tracks === 1 ? 'track' : 'tracks'}` : null
+  return [g.name, a.style, tracks].filter(Boolean).join(' · ')
 }
 
 /** An icon button of the toolbar, with its tooltip. */
@@ -317,7 +438,17 @@ function ToolButton({ tip, pressed, onClick, children }: { tip: string; pressed?
 }
 
 /** Finding an artist on the map: their name, then fly there. */
-function FindArtist({ artists, hidden, onPick }: { artists: MapArtist[]; hidden: Set<number>; onPick: (i: number) => void }) {
+function FindArtist({
+  artists,
+  hidden,
+  counts,
+  onPick,
+}: {
+  artists: MapArtist[]
+  hidden: Set<number>
+  counts: boolean
+  onPick: (i: number) => void
+}) {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   const found = useMemo(() => {
@@ -376,7 +507,7 @@ function FindArtist({ artists, hidden, onPick }: { artists: MapArtist[]; hidden:
                 className={`flex w-full items-baseline justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm ${k === at ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
               >
                 <span className="truncate">{artists[i].name}</span>
-                <span className="shrink-0 text-xs text-muted">{formatCount(artists[i].tracks)} tracks</span>
+                {counts && <span className="shrink-0 text-xs text-muted">{formatCount(artists[i].tracks)} tracks</span>}
               </button>
             </li>
           ))}
@@ -454,7 +585,21 @@ function Legend({
   )
 }
 
-function HoverTip({ map, i, x, y, colour }: { map: SoniverseMap; i: number; x: number; y: number; colour: Colouring }) {
+function HoverTip({
+  map,
+  i,
+  x,
+  y,
+  colour,
+  visit,
+}: {
+  map: SoniverseMap
+  i: number
+  x: number
+  y: number
+  colour: Colouring
+  visit?: Visit
+}) {
   const a = map.artists[i]
   const g = map.genres[a.gi]
   const t = map.view === '3d' ? a.t3 : a.t2
@@ -465,11 +610,9 @@ function HoverTip({ map, i, x, y, colour }: { map: SoniverseMap; i: number; x: n
       style={{ position: 'fixed', left: Math.min(x + 14, window.innerWidth - 260), top: Math.min(y + 16, window.innerHeight - 80) }}
       className="pointer-events-none z-50 max-w-[250px] rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
     >
-      <b className="text-sm">{a.name}</b>
+      <b className="text-sm">{nameOf(a, visit)}</b>
       <br />
-      <span className="text-muted">
-        {[g.name, a.style, `${formatCount(a.tracks)} ${a.tracks === 1 ? 'track' : 'tracks'}`].filter(Boolean).join(' · ')}
-      </span>
+      <span className="text-muted">{about(g, a, visit)}</span>
       {crowd && (
         <>
           <br />
@@ -483,7 +626,17 @@ function HoverTip({ map, i, x, y, colour }: { map: SoniverseMap; i: number; x: n
 const roundButton = 'grid size-8 place-items-center rounded-full border border-[var(--o-border)] hover:bg-[var(--o-hover)]'
 
 /** The chosen artist (who they sound most like, and what to do with them), or several. */
-function ArtistCard({ map, libraryId, say }: { map: SoniverseMap; libraryId: number; say: (text: ReactNode) => void }) {
+function ArtistCard({
+  map,
+  libraryId,
+  visit,
+  say,
+}: {
+  map: SoniverseMap
+  libraryId: number | null
+  visit?: Visit
+  say: (text: ReactNode) => void
+}) {
   const navigate = useNavigate()
   const A = map.artists
   const close = (
@@ -498,18 +651,16 @@ function ArtistCard({ map, libraryId, say }: { map: SoniverseMap; libraryId: num
       </svg>
     </button>
   )
-  if (map.picked.length > 1) return <ManyCard map={map} libraryId={libraryId} say={say} close={close} />
+  if (map.picked.length > 1) return <ManyCard map={map} libraryId={libraryId} visit={visit} say={say} close={close} />
   const a = A[map.sel]
   if (!a) return null
   const g = map.genres[a.gi]
   return (
     <>
       {close}
-      <h2 className="pr-8 font-display text-lg font-bold leading-tight">{a.name}</h2>
-      <p className="mt-0.5 text-sm text-[var(--o-muted)]">
-        {[g.name, a.style, `${formatCount(a.tracks)} ${a.tracks === 1 ? 'track' : 'tracks'}`].filter(Boolean).join(' · ')}
-      </p>
-      {a.near.length > 0 && (
+      <h2 className="pr-8 font-display text-lg font-bold leading-tight">{nameOf(a, visit)}</h2>
+      <p className="mt-0.5 text-sm text-[var(--o-muted)]">{about(g, a, visit)}</p>
+      {a.near.length > 0 && visit?.names !== false && (
         <>
           <h4 className="mb-1 mt-3 text-xs font-semibold text-[var(--o-muted)]">Sounds most like</h4>
           <ol>
@@ -532,18 +683,22 @@ function ArtistCard({ map, libraryId, say }: { map: SoniverseMap; libraryId: num
         </>
       )}
       <div className="mt-3 flex gap-1.5">
-        <CardButton tip="Open the artist" onClick={() => navigate(`/library/artists/${a.key}`)}>
-          <svg className="size-4" {...iconProps}>
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-          </svg>
-        </CardButton>
-        <CardButton tip="Play the artist" onClick={() => void start(libraryId, { kind: 'artist', key: a.key }, a.name)}>
-          <PlayIcon />
-        </CardButton>
-        <CardButton tip="Start a radio from the artist" onClick={() => void startItemRadio(libraryId, 'artist', a.key, a.name)}>
-          <RadioIcon />
-        </CardButton>
+        {libraryId !== null && (
+          <>
+            <CardButton tip="Open the artist" onClick={() => navigate(`/library/artists/${a.key}`)}>
+              <svg className="size-4" {...iconProps}>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+              </svg>
+            </CardButton>
+            <CardButton tip="Play the artist" onClick={() => void start(libraryId, { kind: 'artist', key: a.key }, a.name)}>
+              <PlayIcon />
+            </CardButton>
+            <CardButton tip="Start a radio from the artist" onClick={() => void startItemRadio(libraryId, 'artist', a.key, a.name)}>
+              <RadioIcon />
+            </CardButton>
+          </>
+        )}
         <CardButton tip="Fly there" onClick={() => map.flyTo(map.sel)}>
           <svg className="size-4" {...iconProps}>
             <circle cx="12" cy="12" r="7" />
@@ -558,11 +713,13 @@ function ArtistCard({ map, libraryId, say }: { map: SoniverseMap; libraryId: num
 function ManyCard({
   map,
   libraryId,
+  visit,
   say,
   close,
 }: {
   map: SoniverseMap
-  libraryId: number
+  libraryId: number | null
+  visit?: Visit
   say: (text: ReactNode) => void
   close: ReactNode
 }) {
@@ -570,6 +727,7 @@ function ManyCard({
   const [making, setMaking] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const A = map.artists
+  const nameless = visit?.names === false
   const ids = map.picked
   const ways = map.paths
   const all = map.everyone()
@@ -598,6 +756,7 @@ function ManyCard({
   const label = suggested.length > 60 ? `${suggested.slice(0, 57)}…` : suggested
 
   const make = async (name: string) => {
+    if (libraryId === null) return
     setBusy(true)
     try {
       const made = await newArtistsPlaylist(libraryId, name.trim().slice(0, 200) || 'Soniverse', keys)
@@ -617,6 +776,7 @@ function ManyCard({
     }
   }
   const play = async () => {
+    if (libraryId === null) return
     try {
       const tracks = await soniverseTracks(libraryId, keys)
       if (!tracks.length) return say('None of their tracks can be played.')
@@ -626,6 +786,7 @@ function ManyCard({
     }
   }
   const radio = () =>
+    libraryId !== null &&
     void startStation(libraryId, {
       id: null,
       name: `${label} radio`.slice(0, 60),
@@ -649,10 +810,12 @@ function ManyCard({
         {extras.length > 0 && <span className="text-base font-medium text-[var(--o-muted)]"> + {formatCount(extras.length)}</span>}
       </h2>
       <p className="mt-0.5 text-sm text-[var(--o-muted)]">
-        {chained
+        {chained && !nameless
           ? `From ${stops.map((j) => A[j].name).join(' to ')}, and the artists on the way`
           : ways.length
-            ? `${ways.length === 2 ? 'Two' : ways.length} ways, and the artists on them`
+            ? ways.length === 1
+              ? 'A way, and the artists on it'
+              : `${ways.length === 2 ? 'Two' : ways.length} ways, and the artists on them`
             : byGenre.map(([g, c]) => `${g} ${c}`).join(' · ')}
       </p>
       <div className="mt-2.5 max-h-[230px] overflow-auto">
@@ -665,12 +828,12 @@ function ManyCard({
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 py-[3px] text-left text-sm hover:bg-[var(--o-hover)]"
               >
                 <Dot />
-                <span className="truncate">{A[j].name}</span>
+                <span className="truncate">{nameOf(A[j], visit)}</span>
               </button>
               <Tooltip content="Take them out">
                 <button
                   type="button"
-                  aria-label={`Take ${A[j].name} out`}
+                  aria-label={`Take ${nameOf(A[j], visit)} out`}
                   onClick={() => map.toggle(j)}
                   className="grid size-6 shrink-0 place-items-center rounded-full text-[var(--o-muted)] hover:bg-[var(--o-hover)]"
                 >
@@ -694,7 +857,7 @@ function ManyCard({
                     className="flex w-full items-center gap-2.5 rounded-md px-1 py-[3px] text-left text-sm hover:bg-[var(--o-hover)]"
                   >
                     <Dot small />
-                    <span className="truncate">{A[k].name}</span>
+                    <span className="truncate">{nameOf(A[k], visit)}</span>
                   </button>
                 </li>
               ))}
@@ -709,7 +872,7 @@ function ManyCard({
         </span>
         <Switch on={map.withSimilar} onChange={(on) => map.setWithSimilar(on)} labelledBy="soniverse-similar" />
       </div>
-      {making !== null ? (
+      {libraryId === null ? null : making !== null ? (
         <form
           className="mt-3 flex flex-wrap gap-1.5"
           onSubmit={(e) => {
@@ -800,12 +963,16 @@ function KeysPanel({
   moveKey,
   setMoveKey,
   keys,
+  visiting,
+  nameless,
   onClose,
 }: {
   moveName: string
-  moveKey: ReturnType<typeof useShortcuts>['moveKey']
-  setMoveKey: ReturnType<typeof useShortcuts>['setMoveKey']
-  keys: ReturnType<typeof useShortcuts>['keys']
+  moveKey: MoveKey
+  setMoveKey: (k: MoveKey) => void
+  keys: Keys
+  visiting: boolean
+  nameless: boolean
   onClose: () => void
 }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -855,7 +1022,7 @@ function KeysPanel({
     ],
     ['Fly to an artist', 'Double-click'],
     ['Show the whole map', <Kbd key="w">{showKeys(keys.soniverseWhole)}</Kbd>],
-    ['Show or hide artist names', <Kbd key="n">{showKeys(keys.soniverseNames)}</Kbd>],
+    ...(nameless ? [] : [['Show or hide artist names', <Kbd key="n">{showKeys(keys.soniverseNames)}</Kbd>] as [string, ReactNode]]),
     ['Fullscreen', <Kbd key="f">F</Kbd>],
   ]
   return (
@@ -884,13 +1051,15 @@ function KeysPanel({
           />
         </dd>
       </dl>
-      <p className="mt-3 text-xs text-muted">
-        Change these with the other keyboard shortcuts, in{' '}
-        <Link to="/settings/play/shortcuts" className="underline">
-          Settings
-        </Link>
-        .
-      </p>
+      {!visiting && (
+        <p className="mt-3 text-xs text-muted">
+          Change these with the other keyboard shortcuts, in{' '}
+          <Link to="/settings/play/shortcuts" className="underline">
+            Settings
+          </Link>
+          .
+        </p>
+      )}
     </div>
   )
 }

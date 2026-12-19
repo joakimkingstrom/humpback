@@ -1,22 +1,71 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SONIVERSE_KEY } from '../player/shortcuts'
 import { fakeCanvas } from '../soniverse/testCanvas'
+import { SharePage } from './SharePage'
 import { SoniversePage } from './SoniversePage'
 
 let map: unknown = null
+let linksOn = false
+const asked: { method: string; path: string; body: unknown }[] = []
+const LINK = {
+  id: 7,
+  token: 'tok',
+  kind: 'soniverse',
+  item_key: 1,
+  title: 'Soniverse',
+  subtitle: null,
+  created_at: '2026-12-19T12:00:00Z',
+  expires_at: null,
+  revoked_at: null,
+  plays: 0,
+  by: 'me',
+  soniverse: { names: true, tracks: true },
+}
 
 beforeEach(() => {
   localStorage.clear()
+  linksOn = false
+  asked.length = 0
   fakeCanvas()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
+      const method = typeof input === 'string' ? 'GET' : input.method
+      const sent = typeof input !== 'string' && method !== 'GET' ? await input.clone().json() : null
+      asked.push({ method, path: url.pathname, body: sent })
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       switch (url.pathname) {
+        case '/api/sharing':
+          return json({
+            enabled: linksOn,
+            can_enable: true,
+            addresses: [{ url: 'https://music.example.com', source: 'APP_URL', https: true }],
+            address: 'https://music.example.com',
+            expiry: 'never',
+            bandwidth_mb: null,
+            quality: 'original',
+          })
+        case '/api/shares':
+          return json([])
+        case '/api/libraries/1/shares':
+          return json(LINK)
+        case '/api/s/tok':
+          return json({
+            kind: 'soniverse',
+            title: 'Soniverse',
+            artist: null,
+            year: null,
+            by: 'alex',
+            expires_at: null,
+            tracks: [],
+            soniverse: { names: false, tracks: false },
+          })
+        case '/api/s/tok/soniverse':
+          return json(map)
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false, preferences: {} })
         case '/api/libraries':
@@ -112,5 +161,49 @@ describe('Library → Soniverse', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Find an artist on the map' }), { target: { value: 'port' } })
     fireEvent.click(screen.getByRole('option', { name: /Portishead/ }).querySelector('button')!)
     expect(await screen.findByRole('heading', { name: 'Portishead' })).toBeInTheDocument()
+  })
+})
+
+describe('Sharing the soniverse', () => {
+  it('makes a link with what it shows', async () => {
+    map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock'), artist(2, 'Portishead', 'electronic')], missing: 0 }
+    linksOn = true
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share your soniverse' }))
+    expect(await screen.findByRole('dialog', { name: /Share your soniverse/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Show how many tracks each artist has' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a link' }))
+    expect(await screen.findByRole('textbox', { name: 'The link' })).toHaveValue('https://music.example.com/s/tok')
+    const made = asked.find((a) => a.method === 'POST' && a.path === '/api/libraries/1/shares')
+    expect(made?.body).toEqual({ kind: 'soniverse', item_key: 0, expiry: 'never', soniverse: { names: true, tracks: true } })
+    expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeInTheDocument()
+  })
+
+  it('has no share button while public links are off', async () => {
+    map = { state: 'ready', artists: [artist(1, 'Radiohead', 'rock')], missing: 0 }
+    show()
+    expect(await screen.findByText('1 artist')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share your soniverse' })).not.toBeInTheDocument()
+  })
+
+  it('shows a visitor the map without what the link leaves out', async () => {
+    map = { state: 'ready', artists: [artist(0, '', 'rock'), artist(1, '', 'electronic')], missing: 0 }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/s/tok']}>
+          <Routes>
+            <Route path="/s/:token" element={<SharePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'alex’s soniverse' })).toBeInTheDocument()
+    expect(await screen.findByText('2 artists')).toBeInTheDocument()
+    // No names: nothing to find them by, and no switch for them.
+    expect(screen.queryByRole('combobox', { name: 'Find an artist on the map' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /artist names/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share your soniverse' })).not.toBeInTheDocument()
+    // Nothing that needs signing in.
+    expect(asked.map((a) => a.path).filter((p) => !p.startsWith('/api/s/'))).toEqual([])
   })
 })
