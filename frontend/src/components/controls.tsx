@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
 import { heights, rise } from '../player/levels'
-import { soundBars, type SoundCurves } from '../player/soundCurve'
+import { lineStops, soundBars, type SoundCurves } from '../player/soundCurve'
 import { SoundBars } from './SoundBars'
 import { Button } from './ui'
 
@@ -69,6 +69,7 @@ export function SeekBar({
   const clip = useId()
   const curve = useMemo(() => rise(heights(levels ?? []), 1000), [levels])
   const bars = useMemo(() => soundBars(levels ?? [], sound), [levels, sound])
+  const stops = useMemo(() => lineStops(sound), [sound])
   // While the bar is held: where it's been dragged to.
   const [held, setHeld] = useState<number | null>(null)
   const at = Math.min(held ?? seconds, length)
@@ -97,7 +98,7 @@ export function SeekBar({
               </clipPath>
             </defs>
             {bars.length > 0 ? (
-              <SoundBars bars={bars} done={length ? at / length : 0} />
+              <SoundBars bars={bars} done={length ? at / length : 0} curve={curve} stops={stops} />
             ) : (
               <>
                 <path d={curve} className="fill-text/25" />

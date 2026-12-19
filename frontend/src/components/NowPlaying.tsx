@@ -25,7 +25,7 @@ import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
-import { soundBars } from '../player/soundCurve'
+import { lineStops, soundBars } from '../player/soundCurve'
 import { useSoundCurves } from '../api/sonic'
 import { SoundBars } from './SoundBars'
 import { closeNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
@@ -1170,6 +1170,7 @@ function Progress({ player }: { player: PlayerState }) {
   // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
   const sound = useSoundCurves(player.libraryId, item?.item_key)
   const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
+  const stops = useMemo(() => lineStops(sound), [sound])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
     const r = line.current!.getBoundingClientRect()
@@ -1235,7 +1236,7 @@ function Progress({ player }: { player: PlayerState }) {
               </clipPath>
             </defs>
             {bars.length > 0 ? (
-              <SoundBars bars={bars} done={done} mirrored />
+              <SoundBars bars={bars} done={done} mirrored curve={curve} stops={stops} />
             ) : (
               <>
                 <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
