@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "10"
+    "version": "11"
   },
   "components": {
     "schemas": {
@@ -739,6 +739,204 @@
           "item_key",
           "title"
         ],
+        "type": "object"
+      },
+      "ArtPreviewIn": {
+        "properties": {
+          "artist_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name_on_image": {
+            "default": true,
+            "type": "boolean"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "default": 0,
+            "type": "integer"
+          },
+          "size": {
+            "default": 500,
+            "maximum": 1000.0,
+            "minimum": 120.0,
+            "type": "integer"
+          },
+          "songs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "$ref": "#/components/schemas/ArtStyle"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "unsplash_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "style",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ArtPreviewOut": {
+        "properties": {
+          "fits": {
+            "type": "boolean"
+          },
+          "font_px": {
+            "type": "integer"
+          },
+          "image": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "shown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "fits",
+          "shown",
+          "rows",
+          "font_px",
+          "photos"
+        ],
+        "type": "object"
+      },
+      "ArtStyle": {
+        "properties": {
+          "background": {
+            "default": "gradient",
+            "enum": [
+              "solid",
+              "gradient",
+              "radial",
+              "pattern",
+              "covers",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "font": {
+            "default": "Anton",
+            "type": "string"
+          },
+          "panel": {
+            "default": false,
+            "type": "boolean"
+          },
+          "pattern": {
+            "default": "stripes",
+            "enum": [
+              "stripes",
+              "dots",
+              "grid",
+              "rings"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "default": "bottomleft",
+            "enum": [
+              "center",
+              "bottomleft",
+              "topleft"
+            ],
+            "type": "string"
+          },
+          "shadow": {
+            "default": true,
+            "type": "boolean"
+          },
+          "tag": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "text_case": {
+            "default": "upper",
+            "enum": [
+              "none",
+              "upper",
+              "lower"
+            ],
+            "type": "string"
+          },
+          "text_color": {
+            "default": "#ffffff",
+            "type": "string"
+          },
+          "text_size": {
+            "default": "normal",
+            "enum": [
+              "smaller",
+              "normal",
+              "larger"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ArtistCover": {
@@ -1904,6 +2102,31 @@
           "album_item_key",
           "album_thumb"
         ],
+        "type": "object"
+      },
+      "DialWordsOut": {
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "Dials": {
@@ -4436,6 +4659,33 @@
         },
         "type": "object"
       },
+      "PlaylistArtPresetOut": {
+        "properties": {
+          "for_gigs": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/ArtStyle"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "style",
+          "is_default",
+          "for_gigs"
+        ],
+        "type": "object"
+      },
       "PlaylistOut": {
         "properties": {
           "art": {
@@ -6861,6 +7111,44 @@
         ],
         "type": "object"
       },
+      "SonicInstrumentOut": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "SonicOwnDialNameOut": {
+        "properties": {
+          "high": {
+            "type": "string"
+          },
+          "low": {
+            "type": "string"
+          },
+          "preset": {
+            "default": false,
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "low",
+          "high"
+        ],
+        "type": "object"
+      },
       "SonicOwnDialOut": {
         "properties": {
           "agreement": {
@@ -6922,6 +7210,90 @@
           "placed",
           "agreement",
           "guess"
+        ],
+        "type": "object"
+      },
+      "SonicStatusOut": {
+        "properties": {
+          "analysed": {
+            "default": false,
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "dial_words": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DialWordsOut"
+            },
+            "default": {},
+            "type": "object"
+          },
+          "dials": {
+            "default": [],
+            "items": {
+              "enum": [
+                "heavy",
+                "energy"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_file": {
+            "default": 0,
+            "type": "integer"
+          },
+          "matched": {
+            "default": 0,
+            "type": "integer"
+          },
+          "own_dials": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SonicOwnDialNameOut"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracks": {
+            "default": 0,
+            "type": "integer"
+          },
+          "tuner_hidden": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "default": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available"
         ],
         "type": "object"
       },
@@ -11051,6 +11423,99 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/playlist-art/presets": {
+      "get": {
+        "operationId": "list_presets_api_libraries__library_id__playlist_art_presets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaylistArtPresetOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/playlist-art/preview": {
+      "post": {
+        "operationId": "preview_api_libraries__library_id__playlist_art_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtPreviewOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/playlists": {
       "get": {
         "operationId": "list_playlists_api_libraries__library_id__playlists_get",
@@ -11816,6 +12281,46 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/sonic": {
+      "get": {
+        "operationId": "sonic_status_api_libraries__library_id__sonic_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SonicStatusOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sonic"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/sonic/dials": {
       "get": {
         "operationId": "own_dials_api_libraries__library_id__sonic_dials_get",
@@ -11836,6 +12341,49 @@
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/SonicOwnDialOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sonic"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/sonic/instruments": {
+      "get": {
+        "operationId": "instruments_api_libraries__library_id__sonic_instruments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SonicInstrumentOut"
                   },
                   "type": "array"
                 }
@@ -12512,6 +13060,6 @@
       }
     }
   },
-  "x-humpback-api-level": 10,
+  "x-humpback-api-level": 11,
   "x-humpback-api-oldest": 8
 }
