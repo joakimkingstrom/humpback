@@ -70,6 +70,54 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/ratings"),
     ("get", f"{L}/ratings/{{item_key}}"),
     ("post", f"{L}/ratings/{{item_key}}/undo"),
+    ("get", f"{L}/ratings"),
+    # About and lyrics.
+    ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
+    ("post", f"{L}/player/tracks/{{item_key}}/lyrics/search"),
+    ("get", f"{L}/library/artists/{{item_key}}/members"),
+    ("get", f"{L}/library/albums/{{item_key}}/credits"),
+    ("get", f"{L}/library/albums/{{item_key}}/liner-notes"),
+    # Saved sessions, and the person's preferences (pins among them).
+    ("get", f"{L}/player/sessions"),
+    ("post", f"{L}/player/sessions"),
+    ("delete", f"{L}/player/sessions/{{session_id}}"),
+    ("put", "/api/auth/me/preferences"),
+    # The station editor.
+    ("post", f"{L}/radio/stations"),
+    ("put", f"{L}/radio/stations/{{station_id}}"),
+    ("delete", f"{L}/radio/stations/{{station_id}}"),
+    ("get", f"{L}/sonic/dials"),
+    # Artist pages in full.
+    ("get", f"{L}/library/artists/{{item_key}}/appears-on"),
+    ("get", f"{L}/library/artists/{{item_key}}/covers"),
+    ("get", f"{L}/library/artists/{{item_key}}/neighbours"),
+    ("get", f"{L}/library/artists/{{item_key}}/sounds-like"),
+    ("get", "/api/live/artists/{library_id}/{item_key}/gigs"),
+    ("get", "/api/gigs/artist/{library_id}/{item_key}"),
+    # Collections and tags.
+    ("get", f"{L}/collections"),
+    ("get", f"{L}/collections/{{collection_id}}"),
+    ("get", f"{L}/library/tags"),
+    ("get", f"{L}/library/tags/{{tag_id}}"),
+    # Rediscover.
+    ("get", "/api/stats/rediscover"),
+    ("put", "/api/stats/rediscover/hidden/{item_key}"),
+    ("delete", "/api/stats/rediscover/hidden/{item_key}"),
+    # Home's widgets.
+    ("get", "/api/stats/overview"),
+    ("get", "/api/stats/activity"),
+    ("get", "/api/stats/on-this-day"),
+    ("get", "/api/today"),
+    ("get", "/api/news"),
+    ("get", f"{L}/library/heard"),
+    ("get", "/api/live/shows"),
+    ("get", "/api/live/settings"),
+    # Friends: their libraries, and whose music the library shows (everything, only the
+    # person's own, or one friend's: a friend's music is in the person's own library).
+    ("get", "/api/shared-libraries"),
+    ("put", f"{L}/shared"),
+    # Share links.
+    ("post", f"{L}/shares"),
 )
 
 # Words for people, not shapes: left out of the contract, so rewording a docstring isn't a change.
