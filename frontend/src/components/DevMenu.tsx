@@ -35,7 +35,8 @@ export function DevMenu() {
   if (!dev) return null
 
   return (
-    <div ref={root} className={POPOVER_ROOT}>
+    // (Flex: the tooltip's inline box would sit on the text's baseline, the button raised.)
+    <div ref={root} className={`${POPOVER_ROOT} flex`}>
       <Tooltip content="Dev mode">
         <button
           type="button"
