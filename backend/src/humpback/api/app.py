@@ -53,6 +53,7 @@ from humpback.api.routes import (
     lyrics,
     merges,
     metadata,
+    metrics,
     mixes,
     moar,
     music_requests,
@@ -96,6 +97,7 @@ from humpback.db import get_engine, get_sessionmaker, limit_statements, share_po
 from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
+from humpback.metrics import RequestMetrics
 from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
 
@@ -210,6 +212,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         compresslevel=5,
         exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream"),
     )
+    # (Last, so it runs first: it counts every request, refused ones too.)
+    app.add_middleware(RequestMetrics)
 
     for module in (
         health,
@@ -269,6 +273,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         new_music,
         admin,
         server_stats,
+        metrics,
     ):
         app.include_router(module.router)
     app.include_router(discover.art_router)

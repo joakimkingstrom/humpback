@@ -32,6 +32,7 @@ from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import metrics
 from humpback.server_stats import machine
 
 log = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ def sent(user_id: int | None, size: int) -> None:
     """Audio sent: `size` bytes, to this person (None: a public link's listener)."""
     global _sent
     _sent += size
+    metrics.SENT.inc(size)
     if user_id is not None:
         key = (_now().date(), user_id)
         _by_person[key] = _by_person.get(key, 0) + size

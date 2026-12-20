@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
+import tempfile
 import urllib.request
 
 from humpback.config import get_settings
@@ -22,6 +24,10 @@ def cmd_web(_: argparse.Namespace) -> int:
     import uvicorn
 
     settings = get_settings()
+    if settings.web_workers > 1:
+        # Each web process counts its requests in files here, added together at /metrics
+        # (humpback.metrics). A new folder each start: counts begin again with the processes.
+        os.environ["PROMETHEUS_MULTIPROC_DIR"] = tempfile.mkdtemp(prefix="humpback-metrics-")
     # Proxy headers are honoured for addresses in FORWARDED_ALLOW_IPS (uvicorn reads the env).
     uvicorn.run(
         "humpback.api.app:create_app",
