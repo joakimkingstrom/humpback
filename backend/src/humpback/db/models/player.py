@@ -1,4 +1,4 @@
-"""Play: track intros, the intro game, saved sessions, radio stations, MOAR!"""
+"""Play: track intros, the intro game, the quiz, saved sessions, radio stations, MOAR!"""
 
 from __future__ import annotations
 
@@ -62,6 +62,28 @@ class GameRound(Base):
     points: Mapped[int]
     streak: Mapped[int]
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class QuizGame(Base):
+    """A game of the quiz (Play → Games): its questions with their answers (kept here, so the
+    player's browser never has them), the answers given, and the score. A finished game
+    counts on the leaderboard."""
+
+    __tablename__ = "quiz_games"
+    __table_args__ = (Index("ix_quiz_games_user_time", "user_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
+    level: Mapped[str] = mapped_column(String(8))  # easy | medium | hard
+    # [{kind, prompt, quote, picture, choices: [...], answer, subject}]
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # [{choice (None: time ran out), ms, correct, points}], one per question answered, in order.
+    answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    score: Mapped[int] = mapped_column(default=0)
+    correct: Mapped[int] = mapped_column(default=0)
+    started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[dt.datetime | None]
 
 
 class SavedSession(Base):

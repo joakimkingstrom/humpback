@@ -306,6 +306,71 @@ class GameStatsOut(BaseModel):
     best_streak: int
 
 
+QuizLevel = Literal["easy", "medium", "hard"]
+QuizKind = Literal["members", "album_year", "lyrics", "country", "started"]
+
+
+class QuizKindOut(BaseModel):
+    kind: QuizKind
+    have: int = Field(description="What there is to ask about: bands, albums, tracks...")
+    need: int = Field(description="What it needs before it's asked.")
+
+
+class QuizIn(BaseModel):
+    level: QuizLevel = "medium"
+
+
+class QuizChoiceOut(BaseModel):
+    label: str
+    sub: str | None = Field(default=None, description="The artist, for a track.")
+    picture: str | None = Field(default=None, description="A library picture's path.")
+    photo: str | None = Field(default=None, description="A band member's photo, its address.")
+    country: str | None = Field(default=None, description="An ISO country code.")
+
+
+class QuizQuestionOut(BaseModel):
+    kind: QuizKind
+    prompt: str
+    quote: str | None = Field(description="A lyric line, for 'Which track has this line?'.")
+    picture: str | None = Field(description="The artist's picture or the album's cover (path).")
+    choices: list[QuizChoiceOut]
+
+
+class QuizOut(BaseModel):
+    id: int
+    level: QuizLevel
+    seconds: int = Field(description="The time for each question.")
+    questions: list[QuizQuestionOut]
+
+
+class QuizAnswerIn(BaseModel):
+    question: int = Field(ge=0, description="Which question, from 0: answered in order.")
+    choice: int | None = Field(ge=0, le=3, description="None: the time ran out.")
+    ms: int = Field(ge=0, le=600_000, description="How long it took.")
+
+
+class QuizAnswerOut(BaseModel):
+    correct: bool
+    answer: int = Field(description="The right choice.")
+    points: int
+    score: int = Field(description="The game's score so far.")
+    finished: bool
+
+
+class QuizLeaderboardRow(BaseModel):
+    user_id: int
+    username: str
+    thumb_url: str | None
+    you: bool
+    points: int = Field(description="All finished games' points.")
+    games: int
+    correct: int = Field(description="Questions answered right, in all.")
+    questions: int
+    best_score: int
+    last_score: int | None
+    last_played_at: dt.datetime | None
+
+
 class StationSource(BaseModel):
     """Where a station plays from: the whole library, the songs you've forgotten, the ones you
     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and

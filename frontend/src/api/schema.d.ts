@@ -3430,6 +3430,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/quiz/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiz Kinds
+         * @description Each kind of question: what there is to ask about, and what it needs first.
+         */
+        get: operations["quiz_kinds_api_libraries__library_id__quiz_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Quiz
+         * @description A new game: ten questions at the level asked for, without their answers.
+         */
+        post: operations["start_quiz_api_libraries__library_id__quiz_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/gigs": {
         parameters: {
             query?: never;
@@ -9280,6 +9320,47 @@ export interface paths {
          *     starts), or one of an album's or artist's most popular songs without a silent intro.
          */
         get: operations["rate_sample_api_libraries__library_id__rate_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/{game_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description One answer, in order: whether it's right, the right choice, and the points.
+         */
+        post: operations["answer_api_quiz__game_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiz Leaderboard
+         * @description Everyone's finished games on this server (at one level, or all): the most points
+         *     first, with their best and latest game.
+         */
+        get: operations["quiz_leaderboard_api_quiz_leaderboard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21478,6 +21559,165 @@ export interface components {
              */
             started_at: string;
         };
+        /** QuizAnswerIn */
+        QuizAnswerIn: {
+            /**
+             * Question
+             * @description Which question, from 0: answered in order.
+             */
+            question: number;
+            /**
+             * Choice
+             * @description None: the time ran out.
+             */
+            choice: number | null;
+            /**
+             * Ms
+             * @description How long it took.
+             */
+            ms: number;
+        };
+        /** QuizAnswerOut */
+        QuizAnswerOut: {
+            /** Correct */
+            correct: boolean;
+            /**
+             * Answer
+             * @description The right choice.
+             */
+            answer: number;
+            /** Points */
+            points: number;
+            /**
+             * Score
+             * @description The game's score so far.
+             */
+            score: number;
+            /** Finished */
+            finished: boolean;
+        };
+        /** QuizChoiceOut */
+        QuizChoiceOut: {
+            /** Label */
+            label: string;
+            /**
+             * Sub
+             * @description The artist, for a track.
+             */
+            sub?: string | null;
+            /**
+             * Picture
+             * @description A library picture's path.
+             */
+            picture?: string | null;
+            /**
+             * Photo
+             * @description A band member's photo, its address.
+             */
+            photo?: string | null;
+            /**
+             * Country
+             * @description An ISO country code.
+             */
+            country?: string | null;
+        };
+        /** QuizIn */
+        QuizIn: {
+            /**
+             * Level
+             * @default medium
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
+        };
+        /** QuizKindOut */
+        QuizKindOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "members" | "album_year" | "lyrics" | "country" | "started";
+            /**
+             * Have
+             * @description What there is to ask about: bands, albums, tracks...
+             */
+            have: number;
+            /**
+             * Need
+             * @description What it needs before it's asked.
+             */
+            need: number;
+        };
+        /** QuizLeaderboardRow */
+        QuizLeaderboardRow: {
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** You */
+            you: boolean;
+            /**
+             * Points
+             * @description All finished games' points.
+             */
+            points: number;
+            /** Games */
+            games: number;
+            /**
+             * Correct
+             * @description Questions answered right, in all.
+             */
+            correct: number;
+            /** Questions */
+            questions: number;
+            /** Best Score */
+            best_score: number;
+            /** Last Score */
+            last_score: number | null;
+            /** Last Played At */
+            last_played_at: string | null;
+        };
+        /** QuizOut */
+        QuizOut: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
+            /**
+             * Seconds
+             * @description The time for each question.
+             */
+            seconds: number;
+            /** Questions */
+            questions: components["schemas"]["QuizQuestionOut"][];
+        };
+        /** QuizQuestionOut */
+        QuizQuestionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "members" | "album_year" | "lyrics" | "country" | "started";
+            /** Prompt */
+            prompt: string;
+            /**
+             * Quote
+             * @description A lyric line, for 'Which track has this line?'.
+             */
+            quote: string | null;
+            /**
+             * Picture
+             * @description The artist's picture or the album's cover (path).
+             */
+            picture: string | null;
+            /** Choices */
+            choices: components["schemas"]["QuizChoiceOut"][];
+        };
         /** RadioStationIn */
         RadioStationIn: {
             source?: components["schemas"]["StationSource"];
@@ -32507,6 +32747,72 @@ export interface operations {
             };
         };
     };
+    quiz_kinds_api_libraries__library_id__quiz_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizKindOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_quiz_api_libraries__library_id__quiz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_gigs_api_gigs_get: {
         parameters: {
             query?: {
@@ -42758,6 +43064,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameRoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_quiz__game_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quiz_leaderboard_api_quiz_leaderboard_get: {
+        parameters: {
+            query?: {
+                level?: ("easy" | "medium" | "hard") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizLeaderboardRow"][];
                 };
             };
             /** @description Validation Error */

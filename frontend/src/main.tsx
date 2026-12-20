@@ -32,6 +32,7 @@ const { HistoryLayout, ListensPage } = pages(() => import('./pages/HistoryPage')
 const { TracksPage } = pages(() => import('./pages/TracksPage'), 'TracksPage')
 const { ShareMixesPage } = pages(() => import('./pages/ShareMixesPage'), 'ShareMixesPage')
 const { PlayRadiosPage } = pages(() => import('./pages/PlayPages'), 'PlayRadiosPage')
+const { GamesPage } = pages(() => import('./pages/GamesPage'), 'GamesPage')
 const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } = pages(
   () => import('./pages/LibraryPage'),
   'AlbumPage',
@@ -141,6 +142,7 @@ const router = createBrowserRouter([
       { path: 'play/share', element: <ShareMixesPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'play/rediscover', element: <PlayRediscoverPage /> },
+      { path: 'play/games', element: <GamesPage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
       { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },
