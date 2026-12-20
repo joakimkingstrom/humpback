@@ -152,8 +152,10 @@ export interface paths {
         put?: never;
         /**
          * Sign The App In
-         * @description Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
-         *     the app that sent this challenge (humpback.auth.app_sign_in).
+         * @description Yes, in a browser, to signing an app in as whoever's signed in here: a code for the app
+         *     that sent this challenge (humpback.auth.app_sign_in). Behind Cloudflare Access, the iPhone
+         *     app also asks for Access's token, since it can't use the browser's cookie: the one this
+         *     browser came with, so the app gets through Access as the same person.
          */
         post: operations["sign_the_app_in_api_auth_app_sign_in_post"];
         delete?: never;
@@ -11922,6 +11924,11 @@ export interface components {
         AppSignInCodeOut: {
             /** Code */
             code: string;
+            /**
+             * Access
+             * @description When asked for: Cloudflare Access's token for this server, as the browser came with it. None when it didn't come through Access.
+             */
+            access?: string | null;
         };
         /**
          * AppSignInIn
@@ -11930,6 +11937,12 @@ export interface components {
         AppSignInIn: {
             /** Challenge */
             challenge: string;
+            /**
+             * Access
+             * @description Also give the app the Cloudflare Access token this browser came through with (the iPhone app: it can't use Safari's cookies, so it sends the token itself).
+             * @default false
+             */
+            access: boolean;
         };
         /**
          * AppSignInRedeemIn

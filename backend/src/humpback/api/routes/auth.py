@@ -41,7 +41,7 @@ from humpback.api.schemas import (
     UserOut,
 )
 from humpback.artwork.images import ImageError
-from humpback.auth import app_sign_in, invites, passwords, setup
+from humpback.auth import access, app_sign_in, invites, passwords, setup
 from humpback.auth.sessions import (
     KEY_LENGTH,
     PIN_COOKIE,
@@ -261,10 +261,15 @@ async def login(
     response_model=AppSignInCodeOut,
     dependencies=[rate_limit("app-sign-in", 10, 60)],
 )
-async def sign_the_app_in(body: AppSignInIn, db: DbDep, user: UserDep) -> AppSignInCodeOut:
-    """Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
-    the app that sent this challenge (humpback.auth.app_sign_in)."""
-    return AppSignInCodeOut(code=await app_sign_in.issue(db, user, body.challenge))
+async def sign_the_app_in(
+    body: AppSignInIn, request: Request, db: DbDep, user: UserDep
+) -> AppSignInCodeOut:
+    """Yes, in a browser, to signing an app in as whoever's signed in here: a code for the app
+    that sent this challenge (humpback.auth.app_sign_in). Behind Cloudflare Access, the iPhone
+    app also asks for Access's token, since it can't use the browser's cookie: the one this
+    browser came with, so the app gets through Access as the same person."""
+    code = await app_sign_in.issue(db, user, body.challenge)
+    return AppSignInCodeOut(code=code, access=access.token_of(request) if body.access else None)
 
 
 @router.post(

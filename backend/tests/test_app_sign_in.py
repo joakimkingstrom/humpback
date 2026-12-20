@@ -102,3 +102,22 @@ def test_the_challenge_is_pkces_s256() -> None:
     # (As openssl makes it: sha256, base64url, no padding.)
     secret = "dBjftJeZ4CVP-mJ0r0xR6c7EqCcPmrebKkh7a3k-gFk"
     assert challenge_for(secret) == "lOTDQhUyOJd46iaj98Fn_xiJYJ1mbH82TlfQaukEbLc"
+
+
+async def test_the_iphone_app_gets_the_access_token_the_browser_came_with(app: FastAPI) -> None:
+    """Behind Cloudflare Access, the iPhone app can't use Safari's cookie: asked for, the
+    token this browser came through Access with goes back with the code. Only when asked."""
+    browser = await signed_in(app)
+    secret = a_secret()
+    through = {**CSRF, "cf-access-jwt-assertion": "the.access.token"}
+    asked = await browser.post(
+        URL, json={"challenge": challenge_for(secret), "access": True}, headers=through
+    )
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["access"] == "the.access.token"
+    not_asked = await browser.post(URL, json={"challenge": challenge_for(secret)}, headers=through)
+    assert not_asked.json()["access"] is None
+    around = await browser.post(
+        URL, json={"challenge": challenge_for(secret), "access": True}, headers=CSRF
+    )
+    assert around.json()["access"] is None

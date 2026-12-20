@@ -10,19 +10,24 @@ import { LoginShell } from './LoginPage'
 /** Signing the desktop or iPhone app in from a browser, where passkeys and sign-in providers
  * work (backend humpback.auth.app_sign_in). Signed out, it's the usual sign-in first, back here
  * after. Signed in, the person says yes, and the code goes back to the app: the desktop app
- * listens on this computer only; the iPhone app's sign-in sheet takes it and closes. On the
- * iPhone, Not now closes the sheet too (`error=declined`), with no code. */
+ * listens on this computer only; the iPhone app's sign-in sheet takes it and closes, with
+ * Cloudflare Access's token too when the page came through Access. On the iPhone, Not now
+ * closes the sheet too (`error=declined`), with no code. */
 export function AppSignInPage({ leave = (url: string) => window.location.replace(url) }: { leave?: (url: string) => void }) {
   const location = useLocation()
   const me = useMe()
   const request = appSignInRequest(location.search)
   const [gone, setGone] = useState<'app' | 'no' | null>(null)
   const yes = useMutation({
-    mutationFn: (challenge: string) => unwrap(api.POST('/api/auth/app-sign-in', { body: { challenge } })),
-    onSuccess: ({ code }) => {
+    // (The iPhone app can't use Safari's cookies, so behind Cloudflare Access it also takes
+    // Access's token, to send itself.)
+    mutationFn: (challenge: string) =>
+      unwrap(api.POST('/api/auth/app-sign-in', { body: { challenge, access: request?.app === 'iphone' } })),
+    onSuccess: ({ code, access }) => {
       if (!request) return
       setGone('app')
       const back = new URLSearchParams({ code, state: request.state })
+      if (access) back.set('access', access)
       leave(`${request.back}?${back}`)
     },
   })
