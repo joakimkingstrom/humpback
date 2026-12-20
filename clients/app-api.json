@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "14"
+    "version": "15"
   },
   "components": {
     "schemas": {
@@ -2124,6 +2124,108 @@
         ],
         "type": "object"
       },
+      "Definition": {
+        "properties": {
+          "all_covers": {
+            "default": false,
+            "type": "boolean"
+          },
+          "artists": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "dials": {
+            "$ref": "#/components/schemas/Dials"
+          },
+          "forgotten": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 500
+          },
+          "long_unheard": {
+            "default": false,
+            "type": "boolean"
+          },
+          "new_albums": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewAlbums"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "default": "random",
+            "enum": [
+              "random",
+              "popular",
+              "listed"
+            ],
+            "type": "string"
+          },
+          "own_dials": {
+            "additionalProperties": {
+              "maximum": 2.0,
+              "minimum": -2.0,
+              "type": "integer"
+            },
+            "maxProperties": 8,
+            "type": "object"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "sound": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sound"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title_words": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 2,
+              "pattern": "^[^\\s%_\\\\]+$",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "tracks": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "whole_library": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "DialWordsOut": {
         "properties": {
           "high": {
@@ -2214,6 +2316,49 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "GameRoundOut": {
+        "properties": {
+          "playable": {
+            "type": "boolean"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "song_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "playable",
+          "reason",
+          "preview"
+        ],
         "type": "object"
       },
       "GameSettings": {
@@ -4355,6 +4500,23 @@
         ],
         "type": "object"
       },
+      "NewAlbums": {
+        "properties": {
+          "days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          "per_album": {
+            "default": 3,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "NewsArtistOut": {
         "properties": {
           "item_key": {
@@ -4921,6 +5083,51 @@
         ],
         "type": "object"
       },
+      "PlaylistIn": {
+        "properties": {
+          "art": {
+            "$ref": "#/components/schemas/PlaylistArt"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/Definition"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "schedule": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "type": "object"
+      },
       "PlaylistOut": {
         "properties": {
           "art": {
@@ -5151,6 +5358,22 @@
         "required": [
           "songs",
           "built"
+        ],
+        "type": "object"
+      },
+      "PlaylistTracksIn": {
+        "properties": {
+          "item_keys": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_keys"
         ],
         "type": "object"
       },
@@ -5443,6 +5666,29 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "item_key": {
+            "type": "integer"
+          },
+          "quiet_intro": {
+            "type": "boolean"
+          },
+          "start_ms": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "url",
+          "start_ms",
+          "quiet_intro"
+        ],
         "type": "object"
       },
       "QueueAdd": {
@@ -6246,6 +6492,213 @@
         ],
         "type": "object"
       },
+      "RateItemOut": {
+        "properties": {
+          "album_item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "critic_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "item_key",
+          "kind",
+          "title",
+          "subtitle",
+          "album_title",
+          "album_item_key",
+          "thumb",
+          "year",
+          "duration_ms",
+          "popularity",
+          "summary",
+          "critic_rating",
+          "user_rating",
+          "plays"
+        ],
+        "type": "object"
+      },
+      "RateQueueIn": {
+        "properties": {
+          "exclude": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          "order": {
+            "default": "weighted",
+            "enum": [
+              "weighted",
+              "plays",
+              "popular",
+              "known",
+              "obscure"
+            ],
+            "type": "string"
+          },
+          "pool": {
+            "default": "listened",
+            "enum": [
+              "listened",
+              "unrated",
+              "all"
+            ],
+            "type": "string"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
       "RatedItemOut": {
         "properties": {
           "item_key": {
@@ -6739,6 +7192,90 @@
           "created_at",
           "decided_at"
         ],
+        "type": "object"
+      },
+      "Rules": {
+        "properties": {
+          "covers": {
+            "default": "any",
+            "enum": [
+              "any",
+              "only",
+              "none"
+            ],
+            "type": "string"
+          },
+          "include_unrated": {
+            "default": true,
+            "type": "boolean"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lyrics": {
+            "default": "any",
+            "enum": [
+              "any",
+              "with",
+              "synced",
+              "word"
+            ],
+            "type": "string"
+          },
+          "min_rating": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_folders": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "op": {
+            "default": "AND",
+            "enum": [
+              "AND",
+              "OR"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "top_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "SavedSessionIn": {
@@ -7691,6 +8228,24 @@
           "tracks": {
             "default": false,
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Sound": {
+        "properties": {
+          "astray": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "not_artists": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "type": "array"
           }
         },
         "type": "object"
@@ -8956,6 +9511,71 @@
         ],
         "type": "object"
       },
+      "TrackCover": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "artist",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TrackListPage": {
+        "properties": {
+          "every": {
+            "default": 0,
+            "type": "integer"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRow"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "type": "object"
+      },
       "TrackOut": {
         "properties": {
           "album_item_key": {
@@ -9116,6 +9736,261 @@
           "album_item_key",
           "album_title",
           "album_thumb"
+        ],
+        "type": "object"
+      },
+      "TrackRow": {
+        "properties": {
+          "added_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist_item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackCover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disc": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_played": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lyrics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "word",
+                  "synced",
+                  "plain",
+                  "instrumental",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recent_plays": {
+            "default": 0,
+            "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sounds_like": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tempo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "user_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "default": 1,
+            "type": "integer"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "item_key",
+          "title",
+          "artist",
+          "artist_item_key",
+          "album_title",
+          "album_item_key",
+          "album_thumb",
+          "year",
+          "disc",
+          "number",
+          "duration_ms",
+          "plays",
+          "last_played",
+          "user_rating",
+          "added_at",
+          "popularity",
+          "genres",
+          "format",
+          "size",
+          "lyrics"
         ],
         "type": "object"
       },
@@ -10766,6 +11641,330 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/library/tracks": {
+      "get": {
+        "operationId": "list_tracks_api_libraries__library_id__library_tracks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "versions",
+            "required": false,
+            "schema": {
+              "default": "one",
+              "enum": [
+                "one",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "versions_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "artist",
+              "enum": [
+                "title",
+                "artist",
+                "album",
+                "year",
+                "length",
+                "plays",
+                "last_played",
+                "rating",
+                "added",
+                "popularity",
+                "format",
+                "size",
+                "recent",
+                "key",
+                "tempo",
+                "sounds"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "desc",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "then",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 10,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "played",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "added_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 36500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9]{1,10}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "lyrics",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "synced",
+                    "word",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "covers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "only",
+                    "none",
+                    "originals"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cf",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackListPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/albums/{item_key}/neighbour": {
       "get": {
         "operationId": "album_neighbour_api_libraries__library_id__player_albums__item_key__neighbour_get",
@@ -12032,6 +13231,160 @@
         "tags": [
           "playlists"
         ]
+      },
+      "post": {
+        "operationId": "create_playlist_api_libraries__library_id__playlists_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/playlists/{playlist_id}": {
+      "delete": {
+        "operationId": "delete_playlist_api_libraries__library_id__playlists__playlist_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "built_too",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
+      },
+      "put": {
+        "operationId": "update_playlist_api_libraries__library_id__playlists__playlist_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
       }
     },
     "/api/libraries/{library_id}/playlists/{playlist_id}/image": {
@@ -12153,6 +13506,62 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlaylistAddIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "playlists"
+        ]
+      },
+      "put": {
+        "operationId": "set_songs_api_libraries__library_id__playlists__playlist_id__songs_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistTracksIn"
               }
             }
           },
@@ -12431,6 +13840,120 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/rate/queue": {
+      "post": {
+        "operationId": "rate_queue_api_libraries__library_id__rate_queue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateQueueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RateItemOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/rate/sample": {
+      "get": {
+        "operationId": "rate_sample_api_libraries__library_id__rate_sample_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "enum": [
+                "track",
+                "album",
+                "artist"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRoundOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/ratings": {
       "get": {
         "operationId": "rated_api_libraries__library_id__ratings_get",
@@ -12533,6 +14056,46 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/ratings/undo": {
+      "post": {
+        "operationId": "undo_api_libraries__library_id__ratings_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12879,6 +14442,50 @@
         },
         "tags": [
           "sonic"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/tracks/{item_key}/preview.m4a": {
+      "get": {
+        "operationId": "preview_file_api_libraries__library_id__tracks__item_key__preview_m4a_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mp4": {}
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "previews"
         ]
       }
     },
@@ -13660,6 +15267,6 @@
       }
     }
   },
-  "x-humpback-api-level": 14,
+  "x-humpback-api-level": 15,
   "x-humpback-api-oldest": 8
 }

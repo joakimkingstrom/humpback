@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 14
+API_LEVEL = 15
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -42,10 +42,15 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/library/albums/{{item_key}}"),
     ("get", f"{L}/library/search"),
     ("get", f"{L}/image"),
-    # Playlists.
+    ("get", f"{L}/library/tracks"),
+    # Playlists: made by hand in the app (named, tracks taken out and moved), or deleted.
     ("get", f"{L}/playlists"),
+    ("post", f"{L}/playlists"),
+    ("put", f"{L}/playlists/{{playlist_id}}"),
+    ("delete", f"{L}/playlists/{{playlist_id}}"),
     ("get", f"{L}/playlists/{{playlist_id}}/songs"),
     ("post", f"{L}/playlists/{{playlist_id}}/songs"),
+    ("put", f"{L}/playlists/{{playlist_id}}/songs"),
     ("get", f"{L}/playlists/{{playlist_id}}/image"),
     # Playing, and the queue.
     ("get", f"{L}/player/tracks/{{item_key}}/stream"),
@@ -71,6 +76,11 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/ratings/{{item_key}}"),
     ("post", f"{L}/ratings/{{item_key}}/undo"),
     ("get", f"{L}/ratings"),
+    # Rate: its cards, a clip of each to listen to, and Undo going further back each time.
+    ("post", f"{L}/rate/queue"),
+    ("get", f"{L}/rate/sample"),
+    ("get", f"{L}/tracks/{{item_key}}/preview.m4a"),
+    ("post", f"{L}/ratings/undo"),
     # About and lyrics.
     ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
     ("post", f"{L}/player/tracks/{{item_key}}/lyrics/search"),
