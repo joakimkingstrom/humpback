@@ -24,6 +24,7 @@ def test_the_player_is_named_from_the_browser() -> None:
         "HumpbackDesktop/1.0.0"
     )
     assert player_of(desktop) == "Humpback · macOS"
+    assert player_of("HumpbackiOS/0.1 (iPhone; iOS 26.2)") == "Humpback iOS v. 0.1"
     assert player_of("python-httpx/0.28") is None
     assert player_of(None) is None
 

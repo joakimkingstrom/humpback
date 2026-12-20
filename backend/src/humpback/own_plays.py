@@ -68,10 +68,16 @@ _SYSTEMS = (
 )
 
 
+_IOS_APP = re.compile(r"HumpbackiOS/([0-9][0-9A-Za-z.]{0,19})")
+
+
 def player_of(user_agent: str | None) -> str | None:
     """ "Firefox · macOS": the browser (or the desktop app) and the system, as far as the
-    browser's own description says. None when it says neither."""
+    browser's own description says; "Humpback iOS v. 0.1" for the iPhone app. None when it
+    says neither."""
     said = user_agent or ""
+    if app := _IOS_APP.search(said):
+        return f"Humpback iOS v. {app.group(1)}"
     parts = [
         next((name for mark, name in _BROWSERS if mark in said), None),
         next((name for mark, name in _SYSTEMS if mark in said), None),
