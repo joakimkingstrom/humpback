@@ -17,6 +17,7 @@ from humpback.auth import setup
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, SETUP_CODE, client_for
+from tests.own import signed_in
 
 ACCOUNT = {"username": "owner", "password": "correct horse battery"}
 
@@ -169,3 +170,12 @@ async def test_the_api_docs_load_from_the_app(built: bool, tmp_path: Path) -> No
     else:
         assert resp.status_code == 307
         assert resp.headers["location"] == "/api-docs.html"
+
+
+@pytest.mark.db
+async def test_the_api_description_is_for_people_signed_in(app: FastAPI) -> None:
+    """It lists every route the server has: nobody signed out reads it."""
+    assert (await client_for(app).get("/api/openapi.json")).status_code == 401
+    owner = await signed_in(app)
+    schema = await owner.get("/api/openapi.json")
+    assert schema.status_code == 200 and schema.json()["info"]["title"] == "Humpback"
