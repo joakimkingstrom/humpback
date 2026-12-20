@@ -26,7 +26,7 @@ from humpback.db.models import (
     User,
 )
 from humpback.server_stats import counting, machine, overview, playing
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.own import signed_in
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import HEAD, PLAYER, _keys, _library
@@ -226,6 +226,63 @@ async def test_admins_see_what_each_player_is_playing(
     friend = await signed_in(app, "friend", admin=owner)
     for path in ("", "/streams", "/history", "/top"):
         assert (await friend.get(f"/api/server-stats{path}")).status_code == 403
+
+
+@pytest.mark.db
+async def test_another_player_can_carry_on_where_one_is(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/libraries/{mine}/player"
+    made = await owner.post(
+        f"{base}/queues",
+        json={"kind": "songs", "item_keys": [keys["Karma Police"], keys["Paranoid Android"]]},
+        headers=HEAD,
+    )
+    assert made.status_code == 200, made.text
+    queue = made.json()
+    second = queue["items"][1]
+    phone = {**CSRF, "X-Humpback-Player": "phone-0001"}
+
+    # Nothing anywhere else yet.
+    assert (await owner.get(f"{base}/elsewhere", headers=phone)).json() == []
+
+    told = await owner.post(
+        f"{base}/timeline",
+        json={
+            "queue_id": queue["queue_id"],
+            "item_id": second["item_id"],
+            "item_key": keys["Paranoid Android"],
+            "state": "paused",
+            "time_ms": 61000,
+            "duration_ms": 284000,
+        },
+        headers=HEAD,
+    )
+    assert told.status_code == 200, told.text
+
+    # The phone sees the browser's place; the browser doesn't see itself.
+    [there] = (await owner.get(f"{base}/elsewhere", headers=phone)).json()
+    assert (there["player"], there["queue_id"], there["item_id"]) == (
+        PLAYER,
+        queue["queue_id"],
+        second["item_id"],
+    )
+    assert (there["title"], there["artist"], there["album"]) == (
+        "Paranoid Android",
+        "Radiohead",
+        "OK Computer",
+    )
+    assert (there["position_ms"], there["playing"]) == (61000, False)
+    assert (await owner.get(f"{base}/elsewhere", headers=HEAD)).json() == []
+
+    # Someone else's players aren't yours.
+    friend = await signed_in(app, "friend", admin=owner)
+    theirs = await friend.get(f"{base}/elsewhere", headers=phone)
+    assert theirs.status_code in (403, 404) or theirs.json() == []
 
 
 @pytest.mark.db

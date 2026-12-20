@@ -239,6 +239,24 @@ class TimelineIn(BaseModel):
     duration_ms: int = Field(ge=0)
 
 
+class ElsewhereOut(BaseModel):
+    """Another of the person's players and where it is, to carry on from here."""
+
+    player: str
+    client: str | None = Field(description="What it is, for example Firefox · macOS.")
+    playing: bool = Field(description="Still playing there now.")
+    queue_id: int
+    item_id: int
+    item_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    position_ms: int
+    duration_ms: int | None
+    reported_at: dt.datetime
+
+
 class TimelineOut(BaseModel):
     """The queue's version once the server has seen to what started (a DJ's tracks put in, a
     station kept ten ahead): when it's newer than the player's, the player reads it again."""
