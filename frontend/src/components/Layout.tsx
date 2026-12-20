@@ -78,6 +78,7 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
       { to: '/play/share', label: 'Share' },
     ],
   },
+  { to: '/play/games', label: 'Games' },
   { to: '/settings/play', label: 'Settings', match: '/settings' },
 ]
 

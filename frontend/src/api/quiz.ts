@@ -1,0 +1,57 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, unwrap, type Schemas } from './client'
+
+export type QuizLevel = Schemas['QuizIn']['level']
+export type QuizKind = Schemas['QuizKindOut']['kind']
+export type Quiz = Schemas['QuizOut']
+export type QuizQuestion = Schemas['QuizQuestionOut']
+export type QuizChoice = Schemas['QuizChoiceOut']
+export type QuizAnswer = Schemas['QuizAnswerOut']
+export type QuizLeaderboardRow = Schemas['QuizLeaderboardRow']
+
+export const LEVELS: [QuizLevel, string][] = [
+  ['easy', 'Easy'],
+  ['medium', 'Medium'],
+  ['hard', 'Hard'],
+]
+
+export function levelName(level: QuizLevel): string {
+  return LEVELS.find(([l]) => l === level)?.[1] ?? level
+}
+
+/** Each kind of question: what there is to ask about, and what it needs first. */
+export function useQuizKinds(libraryId: number) {
+  return useQuery({
+    queryKey: ['quiz', libraryId, 'kinds'],
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/quiz/kinds', { params: { path: { library_id: libraryId } } })),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** A new game: ten questions at the level chosen (their answers stay on the server). */
+export function useStartQuiz(libraryId: number) {
+  return useMutation({
+    mutationFn: (level: QuizLevel) =>
+      unwrap(api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level } })),
+  })
+}
+
+/** One answer (None: the time ran out): whether it was right, and the right one. */
+export function useAnswerQuiz() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ game, ...body }: { game: number; question: number; choice: number | null; ms: number }) =>
+      unwrap(api.POST('/api/quiz/{game_id}/answers', { params: { path: { game_id: game } }, body })),
+    onSuccess: (out) => {
+      if (out.finished) void qc.invalidateQueries({ queryKey: ['quiz', 'leaderboard'] })
+    },
+  })
+}
+
+export function useQuizLeaderboard(level: QuizLevel | null) {
+  return useQuery({
+    queryKey: ['quiz', 'leaderboard', level],
+    queryFn: () => unwrap(api.GET('/api/quiz/leaderboard', { params: { query: { level: level ?? undefined } } })),
+    placeholderData: keepPreviousData,
+  })
+}

@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useState } from 'react'
+import { errorMessage } from '../api/client'
+import { imageUrl } from '../api/library'
+import { levelName, useAnswerQuiz, type Quiz, type QuizAnswer, type QuizChoice, type QuizQuestion } from '../api/quiz'
+import { formatCount } from '../format'
+import { countryFlag, countryName } from '../places'
+import { RoundClock } from './IntroGame'
+import { Button, Notice } from './ui'
+
+/** How long the right answer shows before the next question (ms). */
+const REVEAL_MS = 2200
+
+/**
+ * A game of the quiz: one question at a time with its countdown, the right answer shown
+ * after each (from the server, which keeps them), and the score at the end.
+ */
+export function QuizGame({
+  libraryId,
+  quiz,
+  onAgain,
+  onClose,
+}: {
+  libraryId: number
+  quiz: Quiz
+  onAgain: () => void
+  onClose: () => void
+}) {
+  const [index, setIndex] = useState(0)
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined) // undefined: not yet; null: out of time
+  const [result, setResult] = useState<QuizAnswer | null>(null)
+  const [results, setResults] = useState<QuizAnswer[]>([])
+  const [shownAt, setShownAt] = useState(() => performance.now())
+  const [now, setNow] = useState(() => performance.now())
+  const answer = useAnswerQuiz()
+  const limit = quiz.seconds * 1000
+  const question = quiz.questions[index]
+  const finished = results.length === quiz.questions.length
+  const waiting = chosen === undefined && !finished
+
+  const send = useCallback(
+    (choice: number | null) => {
+      if (chosen !== undefined) return
+      const ms = Math.min(limit, Math.round(performance.now() - shownAt))
+      setChosen(choice)
+      answer.mutate(
+        { game: quiz.id, question: index, choice, ms },
+        {
+          onSuccess: (out) => {
+            setResult(out)
+            setResults((done) => [...done, out])
+          },
+        },
+      )
+    },
+    [answer, chosen, index, limit, quiz.id, shownAt],
+  )
+
+  // The countdown: out of time is an answer too.
+  useEffect(() => {
+    if (!waiting) return
+    const tick = setInterval(() => {
+      const at = performance.now()
+      if (at - shownAt >= limit) send(null)
+      else setNow(at)
+    }, 100)
+    return () => clearInterval(tick)
+  }, [limit, send, shownAt, waiting])
+
+  const next = useCallback(() => {
+    if (!result || result.finished) return
+    setIndex((i) => i + 1)
+    setChosen(undefined)
+    setResult(null)
+    const at = performance.now()
+    setShownAt(at)
+    setNow(at)
+  }, [result])
+
+  // After the answer shows a moment, on to the next question.
+  useEffect(() => {
+    if (!result || result.finished) return
+    const later = setTimeout(next, REVEAL_MS)
+    return () => clearTimeout(later)
+  }, [next, result])
+
+  // Keys 1 to 4 choose.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
+      const n = Number(e.key)
+      if (waiting && n >= 1 && n <= question.choices.length) send(n - 1)
+      else if (e.key === 'Enter' && result && !result.finished) next()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [next, question, result, send, waiting])
+
+  if (finished) {
+    const score = results.at(-1)?.score ?? 0
+    const right = results.filter((r) => r.correct).length
+    return (
+      <section aria-label="Your score" className="mx-auto max-w-xl space-y-6 text-center">
+        <p className="text-sm uppercase tracking-wider text-muted">The quiz · {levelName(quiz.level)}</p>
+        <p className="font-display text-6xl font-bold tabular-nums">{formatCount(score)}</p>
+        <p className="text-lg">
+          {right} of {quiz.questions.length} right
+        </p>
+        <ol className="flex justify-center gap-1.5" aria-label="Each question">
+          {results.map((r, i) => (
+            <li
+              key={i}
+              className={`size-3 rounded-full ${r.correct ? 'bg-ok' : 'bg-danger'}`}
+              aria-label={`Question ${i + 1}: ${r.correct ? `right, ${r.points} points` : 'wrong'}`}
+            />
+          ))}
+        </ol>
+        <div className="flex justify-center gap-3">
+          <Button variant="primary" onClick={onAgain}>
+            Play again
+          </Button>
+          <Button onClick={onClose}>Back to Games</Button>
+        </div>
+      </section>
+    )
+  }
+
+  const elapsed = waiting ? (now - shownAt) / 1000 : 0
+  const score = results.at(-1)?.score ?? 0
+  const picture = question.picture ? imageUrl(libraryId, question.picture, 512) : null
+  return (
+    <section aria-label={`Question ${index + 1} of ${quiz.questions.length}`} className="mx-auto max-w-2xl space-y-5">
+      <div className="flex items-center justify-between text-sm text-muted">
+        <span className="tabular-nums">
+          Question {index + 1} of {quiz.questions.length}
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-text">{formatCount(score)}</span> points
+        </span>
+      </div>
+      {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
+      <div className="flex flex-col items-center gap-4 text-center">
+        {picture && <img src={picture} alt="" className="pop-art size-40 rounded-2xl bg-surface-2 object-cover shadow-lg sm:size-48" />}
+        <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
+        {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {question.choices.map((choice, i) => (
+          <li key={i}>
+            <ChoiceButton
+              libraryId={libraryId}
+              question={question}
+              choice={choice}
+              number={i + 1}
+              state={
+                result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other'
+              }
+              disabled={!waiting}
+              onChoose={() => send(i)}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="flex min-h-10 items-center justify-center gap-3" aria-live="polite">
+        {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
+        {result && (
+          <>
+            <p className={`font-semibold ${result.correct ? 'text-ok' : 'text-danger'}`}>
+              {result.correct ? `Right: ${result.points} points` : chosen === null ? 'Out of time' : 'Not that one'}
+            </p>
+            {!result.finished && (
+              <Button size="sm" onClick={next}>
+                Next
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
+
+const STATE_LOOKS: Record<ChoiceState, string> = {
+  open: 'border-border bg-surface hover:border-accent hover:bg-accent/5',
+  chosen: 'border-accent bg-accent/10',
+  right: 'border-ok bg-ok/15',
+  wrong: 'border-danger bg-danger/15',
+  other: 'border-border bg-surface opacity-60',
+}
+
+function ChoiceButton({
+  libraryId,
+  question,
+  choice,
+  number,
+  state,
+  disabled,
+  onChoose,
+}: {
+  libraryId: number
+  question: QuizQuestion
+  choice: QuizChoice
+  number: number
+  state: ChoiceState
+  disabled: boolean
+  onChoose: () => void
+}) {
+  const picture = choice.photo ?? (choice.picture ? imageUrl(libraryId, choice.picture, 128) : null)
+  const label = choice.country ? countryName(choice.country) : choice.label
+  const round = question.kind === 'members'
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      disabled={disabled}
+      className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+    >
+      <span className="w-4 shrink-0 text-center text-xs text-muted tabular-nums" aria-hidden>
+        {number}
+      </span>
+      {choice.country ? (
+        <span className="text-3xl leading-none" aria-hidden>
+          {countryFlag(choice.country)}
+        </span>
+      ) : picture ? (
+        <img src={picture} alt="" className={`size-12 shrink-0 bg-surface-2 object-cover ${round ? 'rounded-full' : 'rounded-lg'}`} />
+      ) : null}
+      <span className="min-w-0">
+        <span className="block truncate text-base font-semibold">{label}</span>
+        {choice.sub && <span className="block truncate text-sm text-muted">{choice.sub}</span>}
+      </span>
+    </button>
+  )
+}

@@ -1,0 +1,161 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
+
+const QUIZ = {
+  id: 7,
+  level: 'hard',
+  seconds: 20,
+  questions: [
+    {
+      kind: 'members',
+      prompt: 'Who has been a member of Portishead?',
+      quote: null,
+      picture: '/thumb/101',
+      choices: [
+        { label: 'Thom Yorke', photo: '/api/band-member-photos/a' },
+        { label: 'Beth Gibbons', photo: null },
+        { label: 'Liam Gallagher', photo: null },
+        { label: 'Jarvis Cocker', photo: null },
+      ],
+    },
+    {
+      kind: 'country',
+      prompt: 'Where are Radiohead from?',
+      quote: null,
+      picture: null,
+      choices: [
+        { label: 'SE', country: 'SE' },
+        { label: 'GB', country: 'GB' },
+        { label: 'US', country: 'US' },
+        { label: 'NO', country: 'NO' },
+      ],
+    },
+  ],
+}
+const ANSWERS = [1, 1]
+let started: unknown[]
+let answered: { question: number; choice: number | null; ms: number }[]
+let board: unknown[]
+
+beforeEach(() => {
+  vi.resetModules()
+  localStorage.clear()
+  started = []
+  answered = []
+  board = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/libraries')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            kind: 'own',
+            music_section_keys: ['3'],
+          },
+        ])
+      if (url.pathname === '/api/libraries/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', preferences: {} })
+      if (url.pathname === '/api/libraries/1/quiz/kinds')
+        return json([
+          { kind: 'members', have: 2, need: 4 },
+          { kind: 'album_year', have: 120, need: 8 },
+          { kind: 'lyrics', have: 0, need: 8 },
+          { kind: 'country', have: 14, need: 4 },
+          { kind: 'started', have: 30, need: 4 },
+        ])
+      if (url.pathname === '/api/libraries/1/quiz' && input.method === 'POST') {
+        started.push(await input.json())
+        return json(QUIZ, 201)
+      }
+      if (url.pathname === '/api/quiz/7/answers') {
+        const body = await input.json()
+        answered.push(body)
+        const correct = body.choice === ANSWERS[body.question]
+        const points = correct ? 190 : 0
+        const score = answered.reduce((sum, a) => sum + (a.choice === ANSWERS[a.question] ? 190 : 0), 0)
+        const finished = answered.length === QUIZ.questions.length
+        if (finished)
+          board = [
+            {
+              user_id: 1,
+              username: 'me',
+              thumb_url: null,
+              you: true,
+              points: score,
+              games: 1,
+              correct: 1,
+              questions: 2,
+              best_score: score,
+              last_score: score,
+              last_played_at: new Date().toISOString(),
+            },
+          ]
+        return json({ correct, answer: ANSWERS[body.question], points, score, finished })
+      }
+      if (url.pathname === '/api/quiz/leaderboard') return json(board)
+      return json({ detail: 'no' }, 404)
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+it('plays a game of the quiz at the level chosen, and shows the score', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  // What it asks about: lyrics and band members wait for more.
+  const kinds = await screen.findByRole('list', { name: 'What it asks about' })
+  expect(
+    within(kinds)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['Band members', 'Albums and years', 'Lyrics', 'Where artists are from', 'Years active'])
+  expect(await screen.findByText('No scores yet.')).toBeTruthy()
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Hard' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'hard' }]))
+  expect(localStorage.getItem('quiz-level')).toContain('hard')
+
+  // The first question: right.
+  await screen.findByRole('region', { name: 'Question 1 of 2' })
+  expect(screen.getByRole('heading', { name: 'Who has been a member of Portishead?' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Beth Gibbons/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  expect(answered[0]).toMatchObject({ question: 0, choice: 1 })
+
+  // The second, by key: wrong, and the right one shows.
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await screen.findByRole('region', { name: 'Question 2 of 2' })
+  expect(screen.getByRole('button', { name: /United Kingdom/ })).toBeTruthy()
+  fireEvent.keyDown(window, { key: '3' })
+  await waitFor(() => expect(answered[1]).toMatchObject({ question: 1, choice: 2 }))
+
+  // The score at the end, and on the scores after.
+  const end = await screen.findByRole('region', { name: 'Your score' })
+  expect(within(end).getByText('190')).toBeTruthy()
+  expect(within(end).getByText('1 of 2 right')).toBeTruthy()
+  fireEvent.click(within(end).getByRole('button', { name: 'Back to Games' }))
+  const scores = await screen.findByRole('region', { name: 'The quiz’s scores' })
+  await waitFor(() => expect(within(scores).getByText('me')).toBeTruthy())
+  expect(within(scores).getByText('50% of 2')).toBeTruthy()
+})

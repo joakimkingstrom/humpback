@@ -99,11 +99,13 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/libraries/{}/ratings", "history"),
     ("/api/libraries/{}/rate", "history"),
     ("/api/libraries/{}/game", "history"),
+    ("/api/libraries/{}/quiz", "history"),
     ("/api/listens", "history"),
     ("/api/stats", "history"),
     ("/api/rewind", "history"),
     ("/api/achievements", "history"),
     ("/api/game", "history"),
+    ("/api/quiz", "history"),
     # Tags and files.
     ("/api/libraries/{}/files", "files"),
     ("/api/merges", "files"),

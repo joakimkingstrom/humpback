@@ -1,0 +1,416 @@
+"""The quiz (Play → Games): the kinds of question there's enough for, a game of ten
+questions, its answers one at a time, and everyone's scores. The questions are made by
+`humpback.quiz` from what's loaded here; the answers stay on the server."""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+from collections import defaultdict
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback import quiz
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.libraries import get_connection
+from humpback.api.schemas import (
+    QuizAnswerIn,
+    QuizAnswerOut,
+    QuizIn,
+    QuizKindOut,
+    QuizLeaderboardRow,
+    QuizLevel,
+    QuizOut,
+    QuizQuestionOut,
+)
+from humpback.artist_countries import ArtistKey, countries_for
+from humpback.db.models import (
+    Album,
+    Artist,
+    ArtistYears,
+    BandMembers,
+    LibraryConnection,
+    Listen,
+    MediaFile,
+    QuizGame,
+    Track,
+    TrackLyrics,
+    User,
+)
+from humpback.library.queries import visible
+from humpback.player.lyrics import parse as parse_lyrics
+
+router = APIRouter(prefix="/api/libraries/{library_id}/quiz", tags=["quiz"])
+games_router = APIRouter(prefix="/api/quiz", tags=["quiz"])
+
+VARIOUS = {"various artists", "various", "va"}
+# Lyrics read for a game: the level's tracks to ask about, and others for wrong choices.
+LYRIC_SUBJECTS = 40
+LYRIC_OTHERS = 120
+# A game not finished in this long is let go (it never counts).
+UNFINISHED = dt.timedelta(days=1)
+
+
+async def _scrobbles(db: AsyncSession, user_id: int, *columns: Any) -> dict[Any, int]:
+    """The player's scrobbles, counted by the listens' columns given (one: by that value;
+    more: by a tuple of them)."""
+    rows = await db.execute(
+        select(*columns, func.count())
+        .where(Listen.user_id == user_id, Listen.duplicate_of.is_(None))
+        .group_by(*columns)
+    )
+    if len(columns) == 1:
+        return {row[0]: int(row[1]) for row in rows.all()}
+    return {tuple(row[:-1]): int(row[-1]) for row in rows.all()}
+
+
+def _lyrics_text(row: Any) -> str:
+    """A track's lyrics as plain lines: its own files' first, else what LRCLIB had."""
+    for text in (row.existing_txt, row.existing_lrc, row.existing_embedded, row.plain, row.synced):
+        if text:
+            kind, lines = parse_lyrics(text)
+            if kind != "none":
+                return "\n".join(line.text for line in lines)
+    return ""
+
+
+async def load(
+    db: AsyncSession,
+    user: User,
+    conn: LibraryConnection,
+    level: QuizLevel | None,
+    rng: random.Random,
+) -> quiz.QuizData:
+    """What the quiz can ask about in this library. `level`: read the lyrics for a game at
+    that level (None: only count them)."""
+    library_id = conn.library_id
+    data = quiz.QuizData()
+
+    # Artists, how familiar each is, and their facts.
+    state, cond, where = visible(Artist, user.id, conn)
+    artists = [
+        a
+        for a in (
+            await db.execute(
+                select(
+                    Artist.item_key,
+                    Artist.title,
+                    Artist.thumb,
+                    Artist.mbid,
+                    Artist.name_key,
+                    Artist.popularity,
+                )
+                .join(state, cond)
+                .where(*where)
+            )
+        ).all()
+        if a.title.strip().casefold() not in VARIOUS
+    ]
+    by_artist = await _scrobbles(db, user.id, Listen.artist_key)
+    countries, _ = await countries_for(
+        db, library_id, [ArtistKey(a.item_key, a.title, a.mbid, a.name_key) for a in artists]
+    )
+    mbids = sorted({a.mbid for a in artists if a.mbid})
+    members: dict[str, tuple[tuple[str, str, str | None], ...]] = {}
+    started: dict[str, int] = {}
+    for start in range(0, len(mbids), 5000):
+        chunk = mbids[start : start + 5000]
+        for band in await db.scalars(
+            select(BandMembers).where(BandMembers.mbid.in_(chunk), BandMembers.is_group)
+        ):
+            listed = tuple(
+                (
+                    str(m["mbid"]),
+                    str(m["name"]),
+                    f"/api/band-member-photos/{m['mbid']}" if m.get("photo") else None,
+                )
+                for m in band.members
+                if m.get("mbid") and m.get("name")
+            )
+            if listed:
+                members[band.mbid] = listed
+        for years in await db.scalars(select(ArtistYears).where(ArtistYears.mbid.in_(chunk))):
+            if years.periods and years.periods[0] and years.periods[0][0]:
+                started[years.mbid] = int(years.periods[0][0])
+    for a in artists:
+        data.artists[a.item_key] = quiz.ArtistFacts(
+            key=a.item_key,
+            title=a.title,
+            thumb=a.thumb,
+            familiar=quiz.Familiar(by_artist.get(a.name_key, 0), a.popularity or 0),
+            country=countries.get(a.item_key),
+            started=started.get(a.mbid) if a.mbid else None,
+            members=members.get(a.mbid, ()) if a.mbid else (),
+        )
+    name_keys = {a.item_key: a.name_key for a in artists}
+
+    # Studio albums with a year: an album whose title the artist has with another year too
+    # (a reissue, say) isn't asked about.
+    state, cond, where = visible(Album, user.id, conn)
+    albums = (
+        await db.execute(
+            select(
+                Album.item_key,
+                Album.title,
+                Album.title_norm,
+                Album.thumb,
+                Album.artist_item_key,
+                Album.year,
+                Album.popularity,
+            )
+            .join(state, cond)
+            .where(*where, Album.release_type == "Album", Album.year.is_not(None))
+        )
+    ).all()
+    years_of: dict[tuple[int | None, str | None], set[int]] = defaultdict(set)
+    for al in albums:
+        years_of[al.artist_item_key, al.title_norm].add(al.year)
+    by_album = await _scrobbles(db, user.id, Listen.artist_key, Listen.album_key)
+    for al in albums:
+        if (
+            al.artist_item_key not in data.artists
+            or len(years_of[al.artist_item_key, al.title_norm]) > 1
+        ):
+            continue
+        plays = by_album.get((name_keys.get(al.artist_item_key), al.title_norm), 0)
+        data.albums.append(
+            quiz.AlbumFacts(
+                key=al.item_key,
+                title=al.title,
+                thumb=al.thumb,
+                artist=al.artist_item_key,
+                year=al.year,
+                familiar=quiz.Familiar(plays, al.popularity or 0),
+            )
+        )
+
+    # Tracks with lyrics: all of them counted, some of them read.
+    state, cond, where = visible(Track, user.id, conn)
+    has_text = func.coalesce(
+        TrackLyrics.existing_txt,
+        TrackLyrics.existing_lrc,
+        TrackLyrics.existing_embedded,
+        TrackLyrics.plain,
+        TrackLyrics.synced,
+    ).is_not(None)
+    lyric_tracks = (
+        await db.execute(
+            select(
+                Track.item_key,
+                Track.title,
+                Track.artist_item_key,
+                Track.artist_key,
+                Track.title_norm,
+                Track.popularity,
+                TrackLyrics.media_file_id,
+            )
+            .join(state, cond)
+            .join(
+                MediaFile,
+                (MediaFile.library_id == Track.library_id) & (MediaFile.item_key == Track.item_key),
+            )
+            .join(TrackLyrics, TrackLyrics.media_file_id == MediaFile.id)
+            .where(*where, has_text, TrackLyrics.status != "instrumental")
+        )
+    ).all()
+    lyric_tracks = [t for t in lyric_tracks if t.artist_item_key in data.artists]
+    data.lyrics_count = len(lyric_tracks)
+    if level is None or data.lyrics_count < quiz.NEEDS["lyrics"]:
+        return data
+    by_track = await _scrobbles(db, user.id, Listen.artist_key, Listen.track_key)
+    levelled, rest = quiz.by_level(
+        lyric_tracks,
+        lambda t: quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.popularity or 0),
+        level,
+    )
+    rng.shuffle(levelled)
+    subjects = levelled[:LYRIC_SUBJECTS]
+    # Wrong choices: the same artists' other tracks first, then any.
+    artists_asked = {t.artist_item_key for t in subjects}
+    same = [t for t in lyric_tracks if t.artist_item_key in artists_asked and t not in subjects]
+    others = [t for t in rest + levelled[LYRIC_SUBJECTS:] if t.artist_item_key not in artists_asked]
+    rng.shuffle(others)
+    chosen = {t.media_file_id: t for t in subjects + same[:LYRIC_OTHERS] + others[:LYRIC_OTHERS]}
+    thumbs = dict(
+        (
+            await db.execute(
+                select(Track.item_key, Track.thumb).where(
+                    Track.library_id == library_id,
+                    Track.item_key.in_([t.item_key for t in chosen.values()]),
+                )
+            )
+        ).all()
+    )
+    texts = await db.execute(
+        select(
+            TrackLyrics.media_file_id,
+            TrackLyrics.existing_txt,
+            TrackLyrics.existing_lrc,
+            TrackLyrics.existing_embedded,
+            TrackLyrics.plain,
+            TrackLyrics.synced,
+        ).where(TrackLyrics.media_file_id.in_(list(chosen)))
+    )
+    for row in texts.all():
+        t = chosen[row.media_file_id]
+        if lyrics := _lyrics_text(row):
+            data.tracks.append(
+                quiz.TrackFacts(
+                    key=t.item_key,
+                    title=t.title,
+                    artist=t.artist_item_key,
+                    thumb=thumbs.get(t.item_key),
+                    lyrics=lyrics,
+                )
+            )
+    data.lyric_subjects = {t.item_key for t in subjects}
+    return data
+
+
+@router.get("/kinds", response_model=list[QuizKindOut])
+async def quiz_kinds(library_id: int, db: DbDep, user: UserDep) -> list[QuizKindOut]:
+    """Each kind of question: what there is to ask about, and what it needs first."""
+    conn = await get_connection(db, user, library_id)
+    data = await load(db, user, conn, None, random.Random())  # noqa: S311 - a game
+    return [QuizKindOut(kind=k, have=data.have(k), need=quiz.NEEDS[k]) for k in quiz.KINDS]
+
+
+@router.post(
+    "",
+    response_model=QuizOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("quiz", limit=30, window=60)],
+)
+async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) -> QuizOut:
+    """A new game: ten questions at the level asked for, without their answers."""
+    conn = await get_connection(db, user, library_id)
+    rng = random.Random()  # noqa: S311 - a game, not a secret
+    data = await load(db, user, conn, body.level, rng)
+    questions = quiz.make_quiz(data, body.level, rng)
+    if len(questions) < quiz.QUESTIONS:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "There isn't enough to ask about in this library yet."
+        )
+    await db.execute(
+        delete(QuizGame).where(
+            QuizGame.user_id == user.id,
+            QuizGame.finished_at.is_(None),
+            QuizGame.started_at < func.now() - UNFINISHED,
+        )
+    )
+    game = QuizGame(
+        user_id=user.id,
+        library_id=conn.library_id,
+        level=body.level,
+        questions=[{**q.public(), "answer": q.answer, "subject": q.subject} for q in questions],
+        answers=[],
+        score=0,
+        correct=0,
+    )
+    db.add(game)
+    await db.commit()
+    return QuizOut(
+        id=game.id,
+        level=body.level,
+        seconds=quiz.SECONDS,
+        questions=[QuizQuestionOut.model_validate(q.public()) for q in questions],
+    )
+
+
+@games_router.post("/{game_id}/answers", response_model=QuizAnswerOut)
+async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> QuizAnswerOut:
+    """One answer, in order: whether it's right, the right choice, and the points."""
+    game = await db.get(QuizGame, game_id, with_for_update=True)
+    if game is None or game.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game")
+    if game.finished_at is not None or body.question != len(game.answers):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That question has been answered.")
+    question = game.questions[body.question]
+    correct = body.choice is not None and body.choice == question["answer"]
+    ms = min(body.ms, quiz.SECONDS * 1000)
+    got = quiz.points(correct, ms)
+    game.answers = [
+        *game.answers,
+        {"choice": body.choice, "ms": ms, "correct": correct, "points": got},
+    ]
+    game.score += got
+    game.correct += int(correct)
+    finished = len(game.answers) == len(game.questions)
+    if finished:
+        game.finished_at = dt.datetime.now(dt.UTC)
+    await db.commit()
+    return QuizAnswerOut(
+        correct=correct, answer=question["answer"], points=got, score=game.score, finished=finished
+    )
+
+
+@games_router.get("/leaderboard", response_model=list[QuizLeaderboardRow])
+async def quiz_leaderboard(
+    db: DbDep, user: UserDep, level: QuizLevel | None = None
+) -> list[QuizLeaderboardRow]:
+    """Everyone's finished games on this server (at one level, or all): the most points
+    first, with their best and latest game."""
+    filters: list[ColumnElement[bool]] = [QuizGame.finished_at.is_not(None)]
+    if level:
+        filters.append(QuizGame.level == level)
+    totals = await db.execute(
+        select(
+            User.id,
+            User.username,
+            User.thumb_url,
+            func.sum(QuizGame.score),
+            func.count(),
+            func.sum(QuizGame.correct),
+            func.sum(func.jsonb_array_length(QuizGame.questions)),
+            func.max(QuizGame.score),
+        )
+        .join(QuizGame, QuizGame.user_id == User.id)
+        .where(*filters)
+        .group_by(User.id)
+    )
+    newest = (
+        select(
+            QuizGame.user_id,
+            QuizGame.score,
+            QuizGame.finished_at,
+            func.row_number()
+            .over(partition_by=QuizGame.user_id, order_by=QuizGame.finished_at.desc())
+            .label("n"),
+        )
+        .where(*filters)
+        .subquery()
+    )
+    latest = {
+        row.user_id: row
+        for row in (
+            await db.execute(
+                select(newest.c.user_id, newest.c.score, newest.c.finished_at).where(
+                    newest.c.n == 1
+                )
+            )
+        ).all()
+    }
+    rows = []
+    for user_id, name, thumb, points, games, correct, questions, best in totals.all():
+        last = latest.get(user_id)
+        rows.append(
+            QuizLeaderboardRow(
+                user_id=user_id,
+                username=name,
+                thumb_url=thumb,
+                you=user_id == user.id,
+                points=int(points or 0),
+                games=int(games or 0),
+                correct=int(correct or 0),
+                questions=int(questions or 0),
+                best_score=int(best or 0),
+                last_score=int(last.score) if last else None,
+                last_played_at=last.finished_at if last else None,
+            )
+        )
+    rows.sort(key=lambda r: (-r.points, -r.best_score, r.username.lower()))
+    return rows

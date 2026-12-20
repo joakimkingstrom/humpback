@@ -597,4 +597,52 @@ exploreRoutes.push(
   [/^\/api\/server-stats\/streams$/, 'GET', () => ({ streams: 5 })],
   [/^\/api\/server-stats\/history$/, 'GET', (_b, url) => serverHistory(url.searchParams.get('span'))],
   [/^\/api\/server-stats\/top$/, 'GET', (_b, url) => topListeners(url.searchParams.get('period'))],
+  [
+    /^\/api\/libraries\/1\/quiz\/kinds$/,
+    'GET',
+    () => [
+      { kind: 'members', have: 41, need: 4 },
+      { kind: 'album_year', have: N, need: 8 },
+      { kind: 'lyrics', have: 3, need: 8 },
+      { kind: 'country', have: 8, need: 4 },
+      { kind: 'started', have: 36, need: 4 },
+    ],
+  ],
+  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: 'easy' | 'medium' | 'hard' }).level)],
+  [/^\/api\/quiz\/\d+\/answers$/, 'POST', (body) => quizAnswer(body as { question: number; choice: number | null; ms: number })],
+  [/^\/api\/quiz\/leaderboard$/, 'GET', () => quizScores],
 )
+
+// The quiz: a game of album years (the made-up library's), each right answer kept here.
+let quizAnswers: number[] = []
+let quizScore = 0
+const quizScores = [
+  { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 4210, games: 3, correct: 24, questions: 30, best_score: 1690 },
+  { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 2980, games: 2, correct: 16, questions: 20, best_score: 1550 },
+].map((r, i) => ({ ...r, last_score: r.best_score - 200, last_played_at: new Date(Date.now() - (i + 1) * 3 * DAY).toISOString() }))
+
+function quizGame(level: 'easy' | 'medium' | 'hard') {
+  const step = { easy: 6, medium: 3, hard: 1 }[level]
+  quizAnswers = []
+  quizScore = 0
+  const questions = MUSIC.slice(0, 10).map((a, i) => {
+    const place = (i * 7) % 4
+    quizAnswers.push(place)
+    return {
+      kind: 'album_year',
+      prompt: `When did ${a.title} by ${a.artist} come out?`,
+      quote: null,
+      picture: `/cover/${a.title}`,
+      choices: [0, 1, 2, 3].map((n) => ({ label: String(a.year + (n - place) * step) })),
+    }
+  })
+  return { id: 1, level, seconds: 20, questions }
+}
+
+function quizAnswer(body: { question: number; choice: number | null; ms: number }) {
+  const answer = quizAnswers[body.question] ?? 0
+  const correct = body.choice === answer
+  const points = correct ? 100 + Math.round(100 * Math.max(0, 1 - body.ms / 20_000)) : 0
+  quizScore += points
+  return { correct, answer, points, score: quizScore, finished: body.question === quizAnswers.length - 1 }
+}

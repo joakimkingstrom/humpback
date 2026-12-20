@@ -143,6 +143,7 @@ describe('Layout', () => {
       'Home',
       'Library',
       'Mixes',
+      'Games',
       'Settings',
     ])
     expect(
