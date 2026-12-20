@@ -319,7 +319,7 @@ async def test_public_links_being_played(
 
 
 @pytest.mark.db
-async def test_the_last_24_hours_five_minutes_a_point(app: FastAPI) -> None:
+async def test_the_machine_over_each_span(app: FastAPI) -> None:
     owner = await signed_in(app)
     now = dt.datetime(2026, 12, 20, 12, 7, tzinfo=dt.UTC)
     async with get_sessionmaker()() as db:
@@ -332,13 +332,31 @@ async def test_the_last_24_hours_five_minutes_a_point(app: FastAPI) -> None:
             )
         db.add(ServerSample(at=now.replace(minute=1), part="web", sent=7_500_000))
         await db.commit()
-        got = await overview.history(db, now)
-    assert len(got.at) == overview.POINTS and got.at[-1] == now.replace(minute=5).isoformat()
+        got = await overview.history(db, now=now)
+    assert len(got.at) == 288 and got.at[-1] == now.replace(minute=5).isoformat()
     assert got.cpu[-2:] == [20.0, 50.0] and got.memory[-2:] == [200, 500]
     assert got.cpu[0] is None and got.memory_total == 1000
     # 7.5 MB in five minutes: 0.2 Mbit a second.
     assert got.mbps[-2:] == [0.2, 0.0] and got.mbps[0] is None
     assert (await owner.get("/api/server-stats/history")).status_code == 200
+
+    # The last five minutes: a minute a point.
+    async with get_sessionmaker()() as db:
+        got = await overview.history(db, "5m", now)
+    assert got.at[0] == now.replace(minute=3).isoformat()
+    assert got.at[-1] == now.isoformat()
+    assert got.cpu == [None, None, None, 50.0, None]
+    assert got.mbps == [None, None, None, 0.0, None]
+    # Seven days: an hour a point, this hour's minutes in its last.
+    async with get_sessionmaker()() as db:
+        got = await overview.history(db, "7d", now)
+    assert len(got.at) == 168 and got.at[-1] == now.replace(minute=0).isoformat()
+    assert got.cpu[-1] == 30.0 and got.cpu[-2] is None
+    # 7.5 MB in an hour.
+    assert got.mbps[-1] == round(7_500_000 * 8 / 3600 / 1e6, 2)
+    week = await owner.get("/api/server-stats/history", params={"span": "7d"})
+    assert len(week.json()["at"]) == 168
+    assert (await owner.get("/api/server-stats/history", params={"span": "2d"})).status_code == 422
 
 
 @pytest.mark.db

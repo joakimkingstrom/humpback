@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
 export type ServerStats = Schemas['ServerStatsOut']
@@ -7,11 +7,12 @@ export type PublicLinkPlaying = Schemas['PublicLinkPlayingOut']
 export type ServerPart = Schemas['ServerPartOut']
 export type TopListener = Schemas['TopListenerOut']
 export type TopPeriod = 'today' | '7' | '30' | 'all'
+export type HistorySpan = '5m' | '1h' | '8h' | '24h' | '7d'
 
 const keys = {
   stats: ['server-stats'] as const,
   streams: ['server-stats', 'streams'] as const,
-  history: ['server-stats', 'history'] as const,
+  history: (span: HistorySpan) => ['server-stats', 'history', span] as const,
   top: (period: TopPeriod) => ['server-stats', 'top', period] as const,
 }
 
@@ -35,12 +36,15 @@ export function useStreamCount(enabled: boolean) {
   })
 }
 
-/** The last 24 hours, five minutes a point (the samples are written each minute). */
-export function useServerHistory(live: boolean) {
+/** The machine over the span: a minute a point (five minutes, an hour), five minutes (eight and
+ * 24 hours) or an hour (seven days). The samples are written each minute. */
+export function useServerHistory(live: boolean, span: HistorySpan) {
   return useQuery({
-    queryKey: keys.history,
-    queryFn: () => unwrap(api.GET('/api/server-stats/history')),
-    refetchInterval: live ? 60_000 : false,
+    queryKey: keys.history(span),
+    queryFn: () => unwrap(api.GET('/api/server-stats/history', { params: { query: { span } } })),
+    // (The last span's charts stay until the new one's come.)
+    placeholderData: keepPreviousData,
+    refetchInterval: live ? (span === '7d' ? 300_000 : 60_000) : false,
   })
 }
 

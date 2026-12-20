@@ -37,7 +37,7 @@ from humpback.server_stats import machine
 log = logging.getLogger(__name__)
 
 EVERY = 60.0  # seconds between writes
-KEEP = dt.timedelta(days=3)  # samples kept
+KEEP = dt.timedelta(days=8)  # samples kept (Server stats shows up to seven days)
 NOW_PLAYING_KEEP = dt.timedelta(days=1)
 TIMINGS = 5000  # the most timings kept between two writes
 ANALYSER_FRESH = dt.timedelta(minutes=3)  # an older usage.json: the analyser isn't running

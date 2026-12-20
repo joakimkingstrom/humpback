@@ -9,6 +9,7 @@ let admin = true
 let counted = true
 let links = true
 let saved: unknown[] = []
+let spans: (string | null)[] = []
 
 const PLAYING = [
   {
@@ -104,6 +105,8 @@ beforeEach(() => {
   counted = true
   links = true
   saved = []
+  spans = []
+  localStorage.removeItem('server-stats-span')
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
@@ -126,7 +129,8 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries') return json([{ id: 5, name: 'Home', kind: 'own', is_owner: true, music_section_keys: [] }])
       if (url.pathname === '/api/server-stats') return json(stats())
       if (url.pathname === '/api/server-stats/streams') return json({ streams: 3 })
-      if (url.pathname === '/api/server-stats/history')
+      if (url.pathname === '/api/server-stats/history') {
+        spans.push(url.searchParams.get('span'))
         return json({
           at: ['2026-12-20T11:55:00+00:00', '2026-12-20T12:00:00+00:00'],
           cpu: [null, 12],
@@ -134,6 +138,7 @@ beforeEach(() => {
           memory_total: 16e9,
           mbps: [null, 0.8],
         })
+      }
       if (url.pathname === '/api/server-stats/top') {
         const week = url.searchParams.get('period') === '7'
         return json(
@@ -220,6 +225,17 @@ describe('Server stats', () => {
     expect(screen.getByText('1.3 GB')).toBeTruthy()
     // (No reading from the worker: no row for it.)
     expect(screen.queryByText('Worker')).toBeNull()
+  })
+
+  it('shows the host machine over the time span chosen, and keeps the choice', async () => {
+    renderAt('/server')
+    expect(await screen.findByText('Host machine')).toBeTruthy()
+    await waitFor(() => expect(spans).toEqual(['24h']))
+    expect(await screen.findByText(/Peak 12% in 24 hours/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '1 hour' }))
+    await waitFor(() => expect(spans.at(-1)).toBe('1h'))
+    expect(await screen.findByText(/Peak 12% in an hour/)).toBeTruthy()
+    expect(localStorage.getItem('server-stats-span')).toBe('1h')
   })
 
   it('ranks the top listeners by what’s chosen', async () => {

@@ -516,16 +516,17 @@ function playingNow() {
   })
 }
 
-/** 24 hours, five minutes a point: busier in the evening. */
-function serverHistory() {
-  const end = new Date()
-  end.setSeconds(0, 0)
-  end.setMinutes(end.getMinutes() - (end.getMinutes() % 5))
-  const at = Array.from({ length: 288 }, (_, i) => new Date(end.getTime() - (287 - i) * 300_000))
+/** The span asked for (as the server makes it: its step, its points): busier in the evening. */
+const HISTORY_SPANS: Record<string, [number, number]> = { '5m': [1, 5], '1h': [1, 60], '8h': [5, 96], '24h': [5, 288], '7d': [60, 168] }
+function serverHistory(span: string | null) {
+  const [minutes, count] = HISTORY_SPANS[span ?? '24h'] ?? HISTORY_SPANS['24h']
+  const step = minutes * 60_000
+  const end = new Date(Math.floor(Date.now() / step) * step)
+  const at = Array.from({ length: count }, (_, i) => new Date(end.getTime() - (count - 1 - i) * step))
   const evening = (d: Date) => Math.max(0, Math.sin(((d.getHours() + d.getMinutes() / 60 - 14) / 24) * Math.PI * 2))
   return {
     at: at.map(iso),
-    cpu: at.map((d, i) => Math.round((8 + evening(d) * 18 + noise(i) * 7 + (i % 72 === 30 ? 40 : 0)) * 10) / 10),
+    cpu: at.map((d, i) => Math.round((8 + evening(d) * 18 + noise(i) * 7 + (i % 72 === 30 && minutes === 5 ? 40 : 0)) * 10) / 10),
     memory: at.map((d, i) => Math.round((6.0 + evening(d) * 0.9 + noise(i + 500) * 0.15) * 1e9)),
     memory_total: 16e9,
     mbps: at.map((d, i) => Math.round((0.6 + evening(d) * 8 + noise(i + 900) * 1.4) * 100) / 100),
@@ -594,6 +595,6 @@ exploreRoutes.push(
     },
   ],
   [/^\/api\/server-stats\/streams$/, 'GET', () => ({ streams: 5 })],
-  [/^\/api\/server-stats\/history$/, 'GET', () => serverHistory()],
+  [/^\/api\/server-stats\/history$/, 'GET', (_b, url) => serverHistory(url.searchParams.get('span'))],
   [/^\/api\/server-stats\/top$/, 'GET', (_b, url) => topListeners(url.searchParams.get('period'))],
 )
