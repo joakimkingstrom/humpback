@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,6 +21,7 @@ from humpback.api.middleware import (
     CSRFMiddleware,
     RateLimiter,
     SecurityHeadersMiddleware,
+    SharedRateLimiter,
 )
 from humpback.api.routes import (
     about,
@@ -186,7 +188,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
-    app.state.rate_limiter = RateLimiter()
+    # With more than one web process, the limits are counted together (in a file every
+    # process opens), so they mean the same however many there are.
+    app.state.rate_limiter = (
+        SharedRateLimiter(Path(tempfile.gettempdir()) / "humpback-rate-limits.sqlite")
+        if settings.web_workers > 1
+        else RateLimiter()
+    )
 
     # The API's interactive description: Swagger UI built into the frontend (api-docs.html),
     # so it loads from here. In development Vite serves that page itself.
