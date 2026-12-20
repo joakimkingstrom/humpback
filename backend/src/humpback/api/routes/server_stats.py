@@ -1,5 +1,5 @@
 """Server stats, for admins: what's playing now and how it's sent, the public links being
-played, the machine and Humpback's containers, the last 24 hours, and the top listeners
+played, the machine and Humpback's containers, up to the last seven days, and the top listeners
 (humpback.server_stats)."""
 
 from __future__ import annotations
@@ -33,9 +33,14 @@ async def stream_count(db: DbDep, _: AdminDep) -> StreamCountOut:
 
 
 @router.get("/history", response_model=ServerHistoryOut)
-async def server_history(db: DbDep, _: AdminDep) -> ServerHistoryOut:
-    """The last 24 hours: the machine's CPU and memory, and the audio sent."""
-    return await overview.history(db)
+async def server_history(
+    db: DbDep,
+    _: AdminDep,
+    span: Annotated[overview.Span, Query()] = "24h",
+) -> ServerHistoryOut:
+    """The machine's CPU and memory, and the audio sent: the last five minutes, hour, eight
+    hours, 24 hours or seven days."""
+    return await overview.history(db, span)
 
 
 @router.get("/top", response_model=list[TopListenerOut])

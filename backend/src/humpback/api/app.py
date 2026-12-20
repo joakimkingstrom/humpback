@@ -4,22 +4,25 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, status
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from humpback import __version__, origins, service_use, shared, tailscale
+from humpback.api.deps import UserDep
 from humpback.api.middleware import (
     BodyLimitMiddleware,
     CloudflareCounter,
     CSRFMiddleware,
     RateLimiter,
     SecurityHeadersMiddleware,
+    SharedRateLimiter,
 )
 from humpback.api.routes import (
     about,
@@ -53,6 +56,7 @@ from humpback.api.routes import (
     lyrics,
     merges,
     metadata,
+    metrics,
     mixes,
     moar,
     music_requests,
@@ -97,6 +101,7 @@ from humpback.db import get_engine, get_sessionmaker, limit_statements, share_po
 from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
+from humpback.metrics import RequestMetrics
 from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
 
@@ -183,12 +188,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Our own (below): FastAPI's loads Swagger UI from a CDN, which the CSP blocks.
         docs_url=None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url=None,  # (our own, below: for people signed in only)
     )
-    app.state.rate_limiter = RateLimiter()
+    # With more than one web process, the limits are counted together (in a file every
+    # process opens), so they mean the same however many there are.
+    app.state.rate_limiter = (
+        SharedRateLimiter(Path(tempfile.gettempdir()) / "humpback-rate-limits.sqlite")
+        if settings.web_workers > 1
+        else RateLimiter()
+    )
+
+    # The API's description, for people signed in only: it lists every route the server has.
+    @app.get("/api/openapi.json", include_in_schema=False)
+    async def openapi(_: UserDep) -> JSONResponse:
+        return JSONResponse(app.openapi())
 
     # The API's interactive description: Swagger UI built into the frontend (api-docs.html),
-    # so it loads from here. In development Vite serves that page itself.
+    # so it loads from here. In development Vite serves that page itself. The page holds
+    # nothing of the API: signed out, it says to sign in.
     @app.get("/api/docs", include_in_schema=False)
     async def api_docs() -> Response:
         page = settings.static_dir / "api-docs.html" if settings.static_dir else None
@@ -211,6 +228,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         compresslevel=5,
         exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream"),
     )
+    # (Last, so it runs first: it counts every request, refused ones too.)
+    app.add_middleware(RequestMetrics)
 
     for module in (
         health,
@@ -271,6 +290,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         new_music,
         admin,
         server_stats,
+        metrics,
     ):
         app.include_router(module.router)
     app.include_router(discover.art_router)

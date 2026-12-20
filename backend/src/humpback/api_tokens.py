@@ -70,6 +70,8 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/health", None),
     ("/api/docs", None),
     ("/api/openapi.json", None),
+    # Prometheus's numbers (humpback.metrics).
+    ("/metrics", "admin"),
     # The server's settings.
     ("/api/admin", "admin"),
     ("/api/own-library", "admin"),

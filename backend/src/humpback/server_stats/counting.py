@@ -32,12 +32,13 @@ from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import metrics
 from humpback.server_stats import machine
 
 log = logging.getLogger(__name__)
 
 EVERY = 60.0  # seconds between writes
-KEEP = dt.timedelta(days=3)  # samples kept
+KEEP = dt.timedelta(days=8)  # samples kept (Server stats shows up to seven days)
 NOW_PLAYING_KEEP = dt.timedelta(days=1)
 TIMINGS = 5000  # the most timings kept between two writes
 ANALYSER_FRESH = dt.timedelta(minutes=3)  # an older usage.json: the analyser isn't running
@@ -64,6 +65,7 @@ def sent(user_id: int | None, size: int) -> None:
     """Audio sent: `size` bytes, to this person (None: a public link's listener)."""
     global _sent
     _sent += size
+    metrics.SENT.inc(size)
     if user_id is not None:
         key = (_now().date(), user_id)
         _by_person[key] = _by_person.get(key, 0) + size

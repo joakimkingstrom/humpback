@@ -68,6 +68,7 @@ Forgetting them is the admin's own choice (`forget`).
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import logging
 import random
@@ -78,13 +79,14 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__
 from humpback.artwork import fetch
 from humpback.config import Settings, get_settings
 from humpback.db.instance import get_instance_value, put_instance_value
-from humpback.db.models import OpenServer, Peer
+from humpback.db.models import NetworkSeen, OpenServer, Peer
 from humpback.db.models.base import utcnow
 from humpback.federation import buoy, keys, pairing, rounds, signing
 from humpback.federation.keys import OurKey
@@ -598,11 +600,20 @@ class Busy(Exception):
         self.again_in = again_in
 
 
-def asker(
-    me: OurKey, *, method: str, path: str, query: str, body: bytes, headers: dict[str, str]
+async def asker(
+    db: AsyncSession,
+    me: OurKey,
+    *,
+    method: str,
+    path: str,
+    query: str,
+    body: bytes,
+    headers: dict[str, str],
 ) -> tuple[str, dict[str, Any]]:
     """Who asks, for a request a server of the open network signed with the key it sends
-    along: its key id, and what it said. BadSignature when it isn't signed as it should be."""
+    along: its key id, and what it said. BadSignature when it isn't signed as it should be,
+    or was answered before: the signature's digest is kept with the answer, for as long as
+    its time is accepted (the caller commits). Nothing of the asker is kept."""
     signed = signing.read(
         method=method, path=path, query=query, body=body, headers=headers, me=me.id
     )
@@ -614,6 +625,20 @@ def asker(
     if len(public) != 32 or signed.signer != signing.key_id(public) or public == me.public:
         raise BadSignature("signed with another key than the one sent")
     signed.check(public)
+    now = utcnow()
+    await db.execute(
+        delete(NetworkSeen).where(
+            NetworkSeen.seen_at < now - dt.timedelta(seconds=4 * signing.WINDOW)
+        )
+    )
+    new = await db.execute(
+        insert(NetworkSeen)
+        .values(digest=hashlib.sha256(signed.signature).hexdigest())
+        .on_conflict_do_nothing()
+        .returning(NetworkSeen.digest)
+    )
+    if new.first() is None:
+        raise BadSignature("seen before")
     return signed.signer, said
 
 
@@ -638,7 +663,9 @@ async def meet(
     from humpback.federation import proofs, standing  # (built on this)
 
     rng = rng or random.Random()  # noqa: S311 (which neighbours to name, not a secret)
-    signer, _ = asker(me, method=method, path=path, query=query, body=body, headers=headers)
+    signer, _ = await asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
+    )
     row = await db.get(OpenServer, signer)
     if row is not None and row.stopped_at is not None:
         raise standing.Stopped

@@ -394,6 +394,9 @@ async def test_a_server_never_met_is_answered_by_its_key_alone(
     assert got.json()["key_id"] == me.id and got.json()["servers"] == [reached.told()]
     assert got.json()["you"] == "new"  # (how this server sees the asker)
     assert set(await _known()) == {"Reached", "Unreached"}
+    # The same signed request sent again (caught on its way, say) isn't answered twice.
+    replayed = await owner.post(MEET, content=body, headers=headers)
+    assert replayed.status_code == 401
     # Once a round each.
     body, headers = _ask(asker, me.id)
     again = await owner.post(MEET, content=body, headers=headers)

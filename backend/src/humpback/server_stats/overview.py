@@ -1,6 +1,6 @@
 """Server stats, read for the page: what's playing now and how it's sent, the public links being
 played, the machine and Humpback's containers (as they last reported: humpback.server_stats.
-counting), the last 24 hours, and the top listeners."""
+counting), up to the last seven days, and the top listeners."""
 
 from __future__ import annotations
 
@@ -45,8 +45,15 @@ log = logging.getLogger(__name__)
 
 LISTENING_FOR = dt.timedelta(minutes=10)  # a link's listener: started a track this lately
 FRESH = dt.timedelta(minutes=3)  # a part's last report, if it's still running
-STEP = dt.timedelta(minutes=5)  # the history's points
-POINTS = 288  # 24 hours of them
+Span = Literal["5m", "1h", "8h", "24h", "7d"]
+# Each span's step between points, and its points (the samples are written each minute).
+SPANS: dict[str, tuple[dt.timedelta, int]] = {
+    "5m": (dt.timedelta(minutes=1), 5),
+    "1h": (dt.timedelta(minutes=1), 60),
+    "8h": (dt.timedelta(minutes=5), 96),
+    "24h": (dt.timedelta(minutes=5), 288),
+    "7d": (dt.timedelta(hours=1), 168),
+}
 # What a stream takes when nothing better is known (kbit a second): CD quality's FLAC.
 LOSSLESS_KBPS = 900
 
@@ -393,14 +400,18 @@ async def stream_count(db: AsyncSession) -> int:
     return players + int(listeners or 0)
 
 
-async def history(db: AsyncSession, now: dt.datetime | None = None) -> ServerHistoryOut:
-    """The last 24 hours, five minutes a point."""
+async def history(
+    db: AsyncSession, span: Span = "24h", now: dt.datetime | None = None
+) -> ServerHistoryOut:
+    """The span up to now: from a minute a point (five minutes, an hour) to an hour a point
+    (seven days)."""
+    step, count = SPANS[span]
     now = now or utcnow()
-    end = now.replace(second=0, microsecond=0)
-    end -= dt.timedelta(minutes=end.minute % 5)
-    start = end - STEP * (POINTS - 1)
     origin = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
-    bucket = func.date_bin(text("interval '5 minutes'"), ServerSample.at, origin)
+    end = origin + (now - origin) // step * step
+    start = end - step * (count - 1)
+    seconds = int(step.total_seconds())
+    bucket = func.date_bin(text(f"interval '{seconds} seconds'"), ServerSample.at, origin)
     machine_rows = {
         at: (cpu, memory, total)
         for at, cpu, memory, total in await db.execute(
@@ -423,7 +434,7 @@ async def history(db: AsyncSession, now: dt.datetime | None = None) -> ServerHis
             )
         ).all()
     )
-    points = [start + STEP * i for i in range(POINTS)]
+    points = [start + step * i for i in range(count)]
     seen = set(machine_rows) | set(sent_rows)
     total = max((t for _, _, t in machine_rows.values() if t), default=None)
 
@@ -437,9 +448,7 @@ async def history(db: AsyncSession, now: dt.datetime | None = None) -> ServerHis
         memory=[int(v) if (v := of(p, 1)) is not None else None for p in points],
         memory_total=int(total) if total else None,
         mbps=[
-            round(int(sent_rows.get(p) or 0) * 8 / STEP.total_seconds() / 1e6, 2)
-            if p in seen
-            else None
+            round(int(sent_rows.get(p) or 0) * 8 / seconds / 1e6, 2) if p in seen else None
             for p in points
         ],
     )

@@ -11,6 +11,7 @@ import {
   type ServerPart,
   type ServerStats,
   type TopListener,
+  type HistorySpan,
   type TopPeriod,
 } from '../api/serverStats'
 import { AreaChart, type AreaPoint } from '../components/charts'
@@ -30,6 +31,23 @@ const PERIODS: [TopPeriod, string][] = [
   ['30', '30 days'],
   ['all', 'All time'],
 ]
+const SPANS = ['5m', '1h', '8h', '24h', '7d'] as const
+const SPAN_NAMES: [HistorySpan, string][] = [
+  ['5m', '5 min'],
+  ['1h', '1 hour'],
+  ['8h', '8 hours'],
+  ['24h', '24 hours'],
+  ['7d', '7 days'],
+]
+/** Each span: its words ("the last hour"), the minutes between its points, and between the
+ * times on its charts' axis. */
+const SPAN_SHOWN: Record<HistorySpan, { last: string; within: string; step: number; axis: number }> = {
+  '5m': { last: 'the last five minutes', within: 'five minutes', step: 1, axis: 1 },
+  '1h': { last: 'the last hour', within: 'an hour', step: 1, axis: 15 },
+  '8h': { last: 'the last eight hours', within: 'eight hours', step: 5, axis: 120 },
+  '24h': { last: 'the last 24 hours', within: '24 hours', step: 5, axis: 360 },
+  '7d': { last: 'the last seven days', within: 'seven days', step: 60, axis: 1440 },
+}
 const SORTS = ['scrobbles', 'hours', 'sent'] as const
 type Sort = (typeof SORTS)[number]
 
@@ -518,15 +536,20 @@ function LinksSection({ links }: { links: PublicLinkPlaying[] }) {
   )
 }
 
-// --- The server ----------------------------------------------------------------------------
+// --- The host machine ----------------------------------------------------------------------
 
-function chartPoints(at: string[], values: (number | null)[], scale = 1): AreaPoint[] {
+function chartPoints(at: string[], values: (number | null)[], span: HistorySpan, scale = 1): AreaPoint[] {
+  const { step, axis } = SPAN_SHOWN[span]
   return at.map((iso, i) => {
     const time = new Date(iso)
     const hhmm = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const day = time.toLocaleDateString([], { weekday: 'short' })
+    // (Within a step of the time: a time zone half an hour off still gets its labels. None at
+    // the right end: it would be cut off.)
+    const onAxis = (time.getHours() * 60 + time.getMinutes()) % axis < step && i < at.length - 1
     return {
-      label: hhmm,
-      axis: time.getMinutes() < 5 && time.getHours() % 6 === 0 ? hhmm : '',
+      label: span === '7d' ? `${day} ${hhmm}` : hhmm,
+      axis: onAxis ? (span === '7d' ? day : hhmm) : '',
       value: values[i] === null || values[i] === undefined ? null : values[i]! / scale,
     }
   })
@@ -565,18 +588,23 @@ function Tile({
   )
 }
 
-function Peak({ values, show }: { values: (number | null)[]; show: (n: number) => string }) {
+function Peak({ values, show, span }: { values: (number | null)[]; show: (n: number) => string; span: HistorySpan }) {
   const known = values.filter((v): v is number => v !== null)
-  return known.length ? <>Peak {show(Math.max(...known))} in 24 hours</> : null
+  return known.length ? (
+    <>
+      Peak {show(Math.max(...known))} in {SPAN_SHOWN[span].within}
+    </>
+  ) : null
 }
 
-function ServerTiles({ stats, live }: { stats: ServerStats; live: boolean }) {
-  const history = useServerHistory(live).data
+function ServerTiles({ stats, live, span }: { stats: ServerStats; live: boolean; span: HistorySpan }) {
+  const history = useServerHistory(live, span).data
   const at = history?.at ?? []
   const total = stats.memory_total ?? history?.memory_total ?? null
-  const cpuPoints = chartPoints(at, history?.cpu ?? [])
-  const memoryPoints = chartPoints(at, history?.memory ?? [], 1e9)
-  const ratePoints = chartPoints(at, history?.mbps ?? [])
+  const cpuPoints = chartPoints(at, history?.cpu ?? [], span)
+  const memoryPoints = chartPoints(at, history?.memory ?? [], span, 1e9)
+  const ratePoints = chartPoints(at, history?.mbps ?? [], span)
+  const last = SPAN_SHOWN[span].last
   const mbps = stats.kbps / 1000
   return (
     <div className="grid gap-3 lg:grid-cols-3">
@@ -590,17 +618,11 @@ function ServerTiles({ stats, live }: { stats: ServerStats; live: boolean }) {
           <>
             {formatCount(stats.cores)} cores
             <br />
-            <Peak values={history?.cpu ?? []} show={(n) => `${Math.round(n)}%`} />
+            <Peak values={history?.cpu ?? []} show={(n) => `${Math.round(n)}%`} span={span} />
           </>
         }
       >
-        <AreaChart
-          points={cpuPoints}
-          top={100}
-          height={110}
-          unit={(n) => `${Math.round(n)}%`}
-          caption="The machine’s CPU, the last 24 hours"
-        />
+        <AreaChart points={cpuPoints} top={100} height={110} unit={(n) => `${Math.round(n)}%`} caption={`The machine’s CPU, ${last}`} />
       </Tile>
       <Tile
         title="Memory"
@@ -612,7 +634,7 @@ function ServerTiles({ stats, live }: { stats: ServerStats; live: boolean }) {
           <>
             {stats.memory !== null && total ? `${Math.round((stats.memory / total) * 100)}% in use` : ''}
             <br />
-            <Peak values={history?.memory ?? []} show={gigabytes} />
+            <Peak values={history?.memory ?? []} show={gigabytes} span={span} />
           </>
         }
       >
@@ -621,7 +643,7 @@ function ServerTiles({ stats, live }: { stats: ServerStats; live: boolean }) {
           top={total ? Math.ceil(total / 1e9) : undefined}
           height={110}
           unit={(n) => `${n.toFixed(1)} GB`}
-          caption="The machine’s memory in use, the last 24 hours"
+          caption={`The machine’s memory in use, ${last}`}
         />
       </Tile>
       <Tile
@@ -637,7 +659,7 @@ function ServerTiles({ stats, live }: { stats: ServerStats; live: boolean }) {
           </>
         }
       >
-        <AreaChart points={ratePoints} height={110} unit={(n) => `${n.toFixed(1)} Mbit/s`} caption="The audio sent, the last 24 hours" />
+        <AreaChart points={ratePoints} height={110} unit={(n) => `${n.toFixed(1)} Mbit/s`} caption={`The audio sent, ${last}`} />
       </Tile>
     </div>
   )
@@ -837,6 +859,24 @@ function Containers({ stats }: { stats: ServerStats }) {
   )
 }
 
+function HostMachine({ stats, live }: { stats: ServerStats; live: boolean }) {
+  const [span, setSpan] = useStoredChoice('server-stats-span', SPANS, '24h')
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">
+          <Help text="CPU and memory are the whole machine’s: Humpback’s and anything else running on it. The containers below are Humpback’s own.">
+            Host machine
+          </Help>
+        </h2>
+        <Segmented className="ml-auto" size="sm" label="Time span" value={span} onChange={setSpan} options={SPAN_NAMES} />
+      </div>
+      <ServerTiles stats={stats} live={live} span={span} />
+      <Containers stats={stats} />
+    </section>
+  )
+}
+
 // --- Top listeners -------------------------------------------------------------------------
 
 const SORT_NAMES: Record<Sort, string> = { scrobbles: 'Scrobbles', hours: 'Hours', sent: 'Data' }
@@ -925,7 +965,7 @@ function TopListeners({ playingNow }: { playingNow: Set<number> }) {
 // --- The page ------------------------------------------------------------------------------
 
 /** Server stats, for admins: what's playing now and how, the public links being played, the
- * machine and Humpback's containers, the last 24 hours, and the top listeners. */
+ * machine and Humpback's containers, up to the last seven days, and the top listeners. */
 export function ServerStatsPage() {
   const me = useMe().data
   const admin = Boolean(me?.is_admin)
@@ -970,18 +1010,7 @@ export function ServerStatsPage() {
         <>
           <PlayingNowSection stats={data} updatedAt={stats.dataUpdatedAt} libraryId={active?.id ?? null} />
           {data.links.length > 0 && <LinksSection links={data.links} />}
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold">The server</h2>
-              <span className="text-sm text-muted">
-                <Help text="CPU and memory are the whole machine’s: Humpback’s and anything else running on it. The containers below are Humpback’s own.">
-                  The whole machine, the last 24 hours
-                </Help>
-              </span>
-            </div>
-            <ServerTiles stats={data} live={admin} />
-            <Containers stats={data} />
-          </section>
+          <HostMachine stats={data} live={admin} />
           <TopListeners playingNow={new Set(data.playing.filter((p) => p.state !== 'paused').map((p) => p.user_id))} />
         </>
       )}

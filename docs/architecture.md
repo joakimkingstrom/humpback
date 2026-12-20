@@ -53,7 +53,7 @@ humpback/                         # repo
 │       ├── config.py                # pydantic-settings
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions
-│       ├── worker.py                # procrastinate app + periodic tasks
+│       ├── worker/                  # procrastinate app + periodic tasks, a module per area (tasks keep the name humpback.worker.<function>)
 │       ├── api/                     # FastAPI app, middleware, routes and schemas (packages by area where they grew)
 │       ├── auth/                    # access policy, sessions, the setup code
 │       ├── db/                      # SQLAlchemy 2.0 models (a package by area), instance settings
