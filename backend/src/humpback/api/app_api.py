@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 16
+API_LEVEL = 17
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -43,6 +43,10 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/library/search"),
     ("get", f"{L}/image"),
     ("get", f"{L}/library/tracks"),
+    # Where each letter starts in Artists, Albums and Tracks (the A to Z down their side).
+    ("get", f"{L}/library/artists/index"),
+    ("get", f"{L}/library/albums/index"),
+    ("get", f"{L}/library/tracks/index"),
     # Playlists: made by hand in the app (named, tracks taken out and moved), or deleted.
     ("get", f"{L}/playlists"),
     ("post", f"{L}/playlists"),
