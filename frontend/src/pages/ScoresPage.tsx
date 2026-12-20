@@ -24,11 +24,10 @@ export function ScoresPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented label="Mode" value={mode} options={MODES} onChange={setMode} />
         <p className="text-sm text-muted">
-          Guess the intro, on{' '}
-          <Link to="/library/rate" className="text-accent underline">
-            Rate
-          </Link>{' '}
-          (card view).
+          <Link to="/play/games/intro" className="text-accent underline">
+            Guess the intro
+          </Link>
+          , one of Play’s Games.
         </p>
       </div>
       {board.isPending ? (
@@ -38,8 +37,10 @@ export function ScoresPage() {
       ) : board.data.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            No scores yet{mode === 'all' ? '' : ' in this mode'}. Turn on Guess the intro under Options on the Rate page (card view) to
-            play.
+            No scores yet{mode === 'all' ? '' : ' in this mode'}.{' '}
+            <Link to="/play/games/intro" className="text-accent underline">
+              Play Guess the intro
+            </Link>
           </p>
         </Card>
       ) : (

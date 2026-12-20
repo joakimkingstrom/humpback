@@ -104,6 +104,8 @@ beforeEach(() => {
         return json({ correct, answer: ANSWERS[body.question], points, score, finished })
       }
       if (url.pathname === '/api/quiz/leaderboard') return json(board)
+      if (url.pathname === '/api/game/stats')
+        return json([{ mode: 'album', rounds: 12, correct: 9, points: 1234, best_streak: 5, streak: 0 }])
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -158,4 +160,18 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   const scores = await screen.findByRole('region', { name: 'The quiz’s scores' })
   await waitFor(() => expect(within(scores).getByText('me')).toBeTruthy())
   expect(within(scores).getByText('50% of 2')).toBeTruthy()
+})
+
+it('opens Guess the intro from its card, with your points in each mode', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const points = await screen.findByRole('list', { name: 'Your points' })
+  expect(points.textContent).toBe('Albums1,234 points · best streak 5')
+  expect(screen.getByRole('link', { name: 'Play Guess the intro' }).getAttribute('href')).toBe('/play/games/intro')
 })
