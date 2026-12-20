@@ -9,6 +9,7 @@ const QUIZ = {
   id: 7,
   level: 'hard',
   seconds: 20,
+  count: 2,
   questions: [
     {
       kind: 'members',
@@ -37,6 +38,34 @@ const QUIZ = {
   ],
 }
 const ANSWERS = [1, 1]
+const NUMBER_ONE = {
+  kind: 'number_one',
+  prompt: 'Which track was number one on the UK singles chart on 4 July 1976?',
+  quote: null,
+  picture: null,
+  choices: [
+    { label: 'Young Hearts Run Free', sub: 'Candi Staton' },
+    { label: 'Bohemian Rhapsody', sub: 'Queen' },
+    { label: 'Heart of Glass', sub: 'Blondie' },
+    { label: 'Don’t Go Breaking My Heart', sub: 'Elton John & Kiki Dee' },
+  ],
+}
+const ADAPTIVE = {
+  id: 8,
+  level: 'adaptive',
+  seconds: 20,
+  count: 2,
+  skill: 0.4,
+  questions: [
+    {
+      kind: 'cover',
+      prompt: 'Whose album is this?',
+      quote: null,
+      picture: '/thumb/200',
+      choices: [{ label: 'Blur' }, { label: 'Pulp' }, { label: 'Radiohead' }, { label: 'Suede' }],
+    },
+  ],
+}
 let started: unknown[]
 let answered: { question: number; choice: number | null; ms: number }[]
 let board: unknown[]
@@ -75,8 +104,18 @@ beforeEach(() => {
           { kind: 'started', have: 30, need: 4 },
         ])
       if (url.pathname === '/api/libraries/1/quiz' && input.method === 'POST') {
-        started.push(await input.json())
-        return json(QUIZ, 201)
+        const body = await input.json()
+        started.push(body)
+        return json(body.level === 'adaptive' ? ADAPTIVE : QUIZ, 201)
+      }
+      if (url.pathname === '/api/quiz/8/answers') {
+        const body = await input.json()
+        answered.push(body)
+        return json(
+          body.question === 0
+            ? { correct: true, answer: 2, points: 190, score: 190, finished: false, next: NUMBER_ONE, skill: 0.45 }
+            : { correct: true, answer: 0, points: 180, score: 370, finished: true, next: null, skill: 0.5 },
+        )
       }
       if (url.pathname === '/api/quiz/7/answers') {
         const body = await input.json()
@@ -84,7 +123,7 @@ beforeEach(() => {
         const correct = body.choice === ANSWERS[body.question]
         const points = correct ? 190 : 0
         const score = answered.reduce((sum, a) => sum + (a.choice === ANSWERS[a.question] ? 190 : 0), 0)
-        const finished = answered.length === QUIZ.questions.length
+        const finished = body.question === QUIZ.questions.length - 1
         if (finished)
           board = [
             {
@@ -152,7 +191,8 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   fireEvent.keyDown(window, { key: '3' })
   await waitFor(() => expect(answered[1]).toMatchObject({ question: 1, choice: 2 }))
 
-  // The score at the end, and on the scores after.
+  // The last answer shows too; then the score, and on the scores after.
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
   const end = await screen.findByRole('region', { name: 'Your score' })
   expect(within(end).getByText('190')).toBeTruthy()
   expect(within(end).getByText('1 of 2 right')).toBeTruthy()
@@ -161,6 +201,74 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   await waitFor(() => expect(within(scores).getByText('me')).toBeTruthy())
   expect(within(scores).getByText('50% of 2')).toBeTruthy()
 })
+
+it('plays an adaptive game: a question at a time, the cover clearing, and the level', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Adaptive' }))[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'adaptive' }]))
+
+  const first = await screen.findByRole('region', { name: 'Question 1 of 2' })
+  expect(within(first).getByText(/Level 40/)).toBeTruthy()
+  const cover = within(first).getByRole('img', { name: 'An album cover' })
+  expect(cover.style.filter).toMatch(/^blur\(2\d(\.\d)?px\)$/) // blurred as it starts
+  fireEvent.click(within(first).getByRole('button', { name: /Radiohead/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  expect(cover.style.filter).toBe('') // whole once answered
+
+  // The next question came with the answer.
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  const second = await screen.findByRole('region', { name: 'Question 2 of 2' })
+  expect(within(second).getByText(/Level 45/)).toBeTruthy()
+  expect(within(second).getByRole('heading', { name: NUMBER_ONE.prompt })).toBeTruthy()
+  fireEvent.click(within(second).getByRole('button', { name: /Young Hearts Run Free/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
+
+  const end = await screen.findByRole('region', { name: 'Your score' })
+  expect(within(end).getByText('370')).toBeTruthy()
+  expect(end.textContent).toContain('Your level: 50, from 40')
+})
+
+it('skips a question: the answer shows, and the next waits for Next unless it moves on by itself', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Start the quiz' }))
+  const first = await screen.findByRole('region', { name: 'Question 1 of 2' })
+  fireEvent.click(within(first).getByRole('button', { name: 'Skip' }))
+  expect(await within(first).findByText('Skipped')).toBeTruthy()
+  expect(answered[0]).toMatchObject({ question: 0, choice: null })
+  expect(within(first).getByRole('button', { name: /Beth Gibbons/ }).className).toContain('border-ok') // the answer
+  expect(within(first).queryByRole('button', { name: 'Skip' })).toBeNull()
+  // It waits for Next.
+  await new Promise((r) => setTimeout(r, 2600))
+  expect(screen.getByRole('region', { name: 'Question 1 of 2' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(await screen.findByRole('region', { name: 'Question 2 of 2' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /United Kingdom/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
+  expect(await screen.findByRole('region', { name: 'Your score' })).toBeTruthy()
+
+  // Moving on by itself, chosen on the Games page.
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Move on by itself' }))
+  expect(localStorage.getItem('quiz-move-on')).toBe('on')
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Question 1 of 2' })).getByRole('button', { name: /Beth Gibbons/ }))
+  expect(await screen.findByRole('region', { name: 'Question 2 of 2' }, { timeout: 4000 })).toBeTruthy()
+}, 15_000)
 
 it('opens Guess the intro from its card, with your points in each mode', async () => {
   const { GamesPage } = await import('./GamesPage')

@@ -14,7 +14,14 @@ from sqlalchemy import text
 from humpback import quiz
 from humpback.db import get_sessionmaker
 from humpback.db.models import ArtistYears, BandMembers, QuizGame, TrackLyrics
-from humpback.quiz import AlbumFacts, ArtistFacts, Familiar, QuizData, TrackFacts
+from humpback.quiz import (
+    AlbumFacts,
+    ArtistFacts,
+    Familiar,
+    NumberOneFacts,
+    QuizData,
+    TrackFacts,
+)
 from tests.fakes import CSRF
 from tests.own import change, owner_with_own_library, signed_in
 
@@ -90,7 +97,7 @@ def test_year_choices_are_apart_by_level_and_never_ahead() -> None:
     for seed in range(50):
         rng = seeded(seed)
         for level, (low, high) in quiz.YEAR_STEPS.items():
-            years, place = quiz._years(2024, level, rng, 2026)
+            years, place = quiz._years(2024, quiz.HARDNESS[level], rng, 2026)
             assert years[place] == 2024
             assert max(years) <= 2026
             steps = {b - a for a, b in itertools.pairwise(years)}
@@ -121,11 +128,198 @@ def test_a_quiz_uses_only_kinds_with_enough_data() -> None:
     assert len({q.subject for q in questions}) == 5
 
 
+def test_where_from_is_worded_for_a_band_or_a_person() -> None:
+    countries = ["GB", "US", "SE", "NO"]
+    data = QuizData(
+        artists={
+            k: ArtistFacts(k, f"Artist {k}", None, country=c, group=g)
+            for k, c, g in zip(range(1, 5), countries, [True, False, None, None], strict=True)
+        }
+    )
+    prompts = [
+        q.prompt
+        for k in range(1, 4)
+        if (q := quiz.country_question(data, data.artists[k], seeded(1), 0.5))
+    ]
+    assert prompts == [
+        "Where are Artist 1 from?",
+        "Where is Artist 2 from?",
+        "Where did Artist 3 start out?",
+    ]
+
+
 def test_points_for_right_and_quick() -> None:
     assert quiz.points(False, 0) == 0
     assert quiz.points(True, 0) == 200
     assert quiz.points(True, 10_000) == 150
     assert quiz.points(True, 60_000) == 100
+
+
+# --- album covers ------------------------------------------------------------------------
+
+
+def _covers() -> QuizData:
+    """Six artists, the first with five albums, the rest with one each."""
+    artists = {k: ArtistFacts(k, f"Artist {k}", None) for k in range(1, 7)}
+    albums = [AlbumFacts(10 + n, f"First {n}", f"/c/1{n}", 1, None) for n in range(5)]
+    albums += [AlbumFacts(20 + k, f"Other {k}", f"/c/2{k}", k, None) for k in range(2, 7)]
+    return QuizData(artists=artists, covers=albums)
+
+
+def test_cover_questions_by_level_and_proven() -> None:
+    data = _covers()
+    album = data.covers[0]
+    prompts: dict[str, set[str]] = {}
+    for level in ("easy", "medium", "hard"):
+        for seed in range(60):
+            q = quiz.cover_question(data, album, seeded(seed), quiz.HARDNESS[level])
+            assert q is not None and q.picture == album.thumb and q.subject == "album:10"
+            prompts.setdefault(level, set()).add(q.prompt)
+            right = q.choices[q.answer]
+            wrong = [c for i, c in enumerate(q.choices) if i != q.answer]
+            if q.prompt == "Whose album is this?":
+                assert right.label == "Artist 1"
+                assert all(c.label != "Artist 1" for c in wrong)
+            elif q.prompt == "Which album is this?":
+                assert (right.label, right.sub) == ("First 0", "Artist 1")
+                assert all(c.sub != "Artist 1" for c in wrong)  # other artists' albums
+            else:
+                assert q.prompt == "Which album by Artist 1 is this?"
+                assert right.label == "First 0"
+                assert {c.label for c in wrong} <= {"First 1", "First 2", "First 3", "First 4"}
+            assert all(c.picture is None for c in q.choices)  # a cover would give it away
+    # Easy: mostly whose; hard: never whose, sometimes which of the artist's.
+    assert prompts["easy"] >= {"Whose album is this?", "Which album is this?"}
+    assert "Whose album is this?" not in prompts["hard"]
+    assert "Which album by Artist 1 is this?" in prompts["hard"]
+
+
+def test_editions_are_not_wrong_choices() -> None:
+    data = _covers()
+    data.covers.append(AlbumFacts(30, "First 0 (Deluxe Edition)", "/c/30", 1, None))
+    for seed in range(40):
+        q = quiz.cover_question(data, data.covers[0], seeded(seed), quiz.HARDNESS["hard"])
+        assert q is not None
+        assert all("Deluxe" not in c.label for c in q.choices)
+
+
+# --- number ones -------------------------------------------------------------------------
+
+
+def _charts() -> QuizData:
+    """Forty weekly number ones from 1975, a different act each (the 21st's again the 1st's)."""
+    start = dt.date(1975, 1, 6)
+    runs = []
+    for i in range(40):
+        act = 0 if i == 20 else i
+        runs.append(
+            NumberOneFacts(
+                chart="billboard",
+                starts=start + dt.timedelta(weeks=4 * i),
+                ends=start + dt.timedelta(weeks=4 * i + 4),
+                title=f"Hit {i}",
+                artist=f"Act {act}",
+                names=frozenset({f"act {act}"}),
+            )
+        )
+    return QuizData(number_ones=runs)
+
+
+def test_number_one_questions_are_proven() -> None:
+    data = _charts()
+    asked = set()
+    for seed in range(80):
+        no1 = data.number_ones[seed % 39]
+        q = quiz.number_one_question(data, no1, seeded(seed), quiz.HARDNESS["medium"])
+        assert q is not None and q.kind == "number_one"
+        asked.add(q.prompt.split(" on the Billboard")[0])
+        right = q.choices[q.answer]
+        if q.prompt.startswith("Which track"):
+            day = dt.datetime.strptime(
+                q.prompt.removeprefix("Which track was number one on the Billboard Hot 100 on ")[
+                    :-1
+                ],
+                "%d %B %Y",
+            ).date()
+            on_day = [n for n in data.number_ones if n.starts <= day < n.ends]
+            assert [(n.title, n.artist) for n in on_day] == [(right.label, right.sub)]
+            assert len({c.label for c in q.choices}) == 4
+        else:
+            months = q.prompt.removeprefix("Who had a number one on the Billboard Hot 100 between ")
+            first_text, last_text = months[:-1].split(" and ")
+            first = dt.datetime.strptime(first_text, "%B %Y").date()
+            last = dt.datetime.strptime(last_text, "%B %Y").date()
+            after = quiz._add_months(last, 1)
+            had = {n.artist for n in data.number_ones if n.starts < after and n.ends > first}
+            assert right.label in had
+            assert all(c.label not in had for i, c in enumerate(q.choices) if i != q.answer)
+    assert asked == {"Which track was number one", "Who had a number one"}
+
+
+def test_a_number_one_not_asked_about_still_counts() -> None:
+    """The latest number one isn't asked about (it may not have ended), but its act had one
+    then: never a wrong choice for those months."""
+    data = _charts()
+    last = data.number_ones[-1]
+    data.number_ones[-1] = NumberOneFacts(**{**last.__dict__, "asked": False})
+    assert data.have("number_one") == 39
+    overlapping = 0
+    for seed in range(200):
+        q = quiz.number_one_question(data, data.number_ones[-2], seeded(seed), 0.9)
+        assert q is not None
+        if q.prompt.startswith("Who had"):
+            first_text, last_text = q.prompt.split(" between ")[1][:-1].split(" and ")
+            first = dt.datetime.strptime(first_text, "%B %Y").date()
+            after = quiz._add_months(dt.datetime.strptime(last_text, "%B %Y").date(), 1)
+            if last.starts < after and last.ends > first:
+                wrong = [c.label for i, c in enumerate(q.choices) if i != q.answer]
+                assert last.artist not in wrong
+                overlapping += 1
+    assert overlapping
+
+
+# --- the adaptive level ------------------------------------------------------------------
+
+
+def test_the_adaptive_level_settles_at_four_in_five() -> None:
+    level = 0.5
+    for _ in range(4):
+        level = quiz.next_level(level, True, 15_000)  # right, not quick
+    assert quiz.next_level(level, False, 5_000) == pytest.approx(0.5)
+    assert quiz.next_level(0.5, True, 1_000) > quiz.next_level(0.5, True, 15_000)
+    assert quiz.next_level(0.05, False, 0) == 0.0
+    assert quiz.next_level(0.99, True, 0) == 1.0
+
+
+def test_the_next_question_is_near_the_level_and_mixes_kinds() -> None:
+    bank = [
+        {"kind": "cover", "hardness": 0.1},
+        {"kind": "cover", "hardness": 0.5},
+        {"kind": "lyrics", "hardness": 0.55},
+        {"kind": "lyrics", "hardness": 0.9},
+    ]
+    assert quiz.pick_next(bank, 0.52, []) == 1
+    assert quiz.pick_next(bank, 0.52, ["cover"]) == 2  # not the same kind twice in a row
+    assert quiz.pick_next(bank, 0.95, ["cover"]) == 3
+    assert quiz.pick_next([], 0.5, []) is None
+
+
+def test_an_adaptive_bank_spreads_over_how_familiar() -> None:
+    data = QuizData(
+        artists={
+            k: ArtistFacts(
+                k, f"Artist {k}", None, Familiar(scrobbles=k, popularity=k), started=1960 + k
+            )
+            for k in range(1, 41)
+        }
+    )
+    bank = quiz.make_bank(data, seeded(3))
+    assert len(bank) == quiz.BANK_EACH and {q.kind for q in bank} == {"started"}
+    hardness = sorted(q.hardness for q in bank)
+    assert hardness[0] < 0.1 and hardness[-1] > 0.9
+    # The most played are the easiest.
+    easiest = min(bank, key=lambda q: q.hardness)
+    assert int(easiest.subject.split(":")[1]) > 36
 
 
 # --- a game ------------------------------------------------------------------------------
@@ -187,6 +381,7 @@ async def _facts(sid: int) -> None:
                     is_group=True,
                     members=[{"mbid": f"m-{i}-{n}", "name": f"Player {i}-{n}"} for n in range(3)],
                     checked_at=now,
+                    error=None,
                 )
             )
             await db.merge(ArtistYears(mbid=mbid, periods=[[1975 + i * 3, None]], checked_at=now))
@@ -233,7 +428,7 @@ async def test_a_game_of_the_quiz(app: FastAPI) -> None:
     assert kinds["members"]["have"] == 0 and kinds["members"]["need"] == 4
     resp = await owner.post(f"/api/libraries/{sid}/quiz", json={"level": "easy"}, headers=CSRF)
     assert resp.status_code == 201, resp.text
-    assert {q["kind"] for q in resp.json()["questions"]} == {"album_year"}
+    assert {q["kind"] for q in resp.json()["questions"]} <= {"album_year", "cover"}
 
     await _facts(sid)
     kinds = {k["kind"]: k for k in (await owner.get(f"/api/libraries/{sid}/quiz/kinds")).json()}
@@ -294,7 +489,12 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
     """Every question in a few games: its right answer is the data's."""
     owner, sid = await owner_with_own_library(app, _more(), BANDS | ALBUMS)
     await _facts(sid)
-    for level in ("easy", "medium", "hard"):
+    await _number_ones()
+    kinds = {k["kind"]: k for k in (await owner.get(f"/api/libraries/{sid}/quiz/kinds")).json()}
+    assert kinds["number_one"]["have"] == 23  # the latest is left out, and the gap's
+    assert kinds["cover"]["have"] >= 8
+    seen: set[str] = set()
+    for level in ("easy", "medium", "hard", "adaptive", "easy", "hard"):
         resp = await owner.post(f"/api/libraries/{sid}/quiz", json={"level": level}, headers=CSRF)
         assert resp.status_code == 201, resp.text
         async with get_sessionmaker()() as db:
@@ -313,6 +513,8 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                     assert right["label"] == str(1975 + i * 3)
                 elif q["kind"] == "country":
                     i = int(key) - 1100
+                    if int(key) in BANDS.values():
+                        assert q["prompt"].startswith("Where are "), q["prompt"]
                     assert right["country"] == ["GB", "US", "SE", "NO"][i % 4]
                 elif q["kind"] == "members":
                     i = int(key) - 1100
@@ -325,3 +527,105 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                         text("SELECT title FROM tracks WHERE item_key = :k"), {"k": int(key)}
                     )
                     assert right["label"] == title
+                elif q["kind"] == "cover":
+                    album, artist = (
+                        await db.execute(
+                            text(
+                                "SELECT al.title, ar.title FROM albums al JOIN artists ar"
+                                " ON ar.item_key = al.artist_item_key WHERE al.item_key = :k"
+                            ),
+                            {"k": int(key)},
+                        )
+                    ).one()
+                    if q["prompt"] == "Whose album is this?":
+                        assert right["label"] == artist
+                    else:
+                        assert right["label"] == album
+                elif q["kind"] == "number_one":
+                    asked = await _number_ones_asked(q["prompt"])
+                    assert (right["label"], right["sub"]) in asked
+                    for c in q["choices"]:
+                        if c is not right:
+                            assert (c["label"], c["sub"]) not in asked
+                seen.add(q["kind"])
+    assert {"cover", "number_one"} <= seen
+
+
+async def _number_ones() -> None:
+    """Billboard's number ones, four weeks each from January 1980, a different act each; the
+    run before a two-year gap isn't asked about (it may not have lasted that long)."""
+    async with get_sessionmaker()() as db:
+        start = dt.date(1980, 1, 7)
+        for i in range(25):
+            starts = start + dt.timedelta(weeks=4 * i + (104 if i >= 20 else 0))
+            await db.execute(
+                text(
+                    "INSERT INTO number_ones (chart, starts, title, artist, page)"
+                    " VALUES ('billboard', :starts, :title, :artist, 'test')"
+                ),
+                {"starts": starts, "title": f"Hit {i}", "artist": f"Chart Act {i}"},
+            )
+        await db.commit()
+
+
+async def _number_ones_asked(prompt: str) -> set[tuple[str, str | None]]:
+    """The right choices for a number one question, from the chart: the track on the day
+    asked about (title, artist), or each act at number one in the months asked about."""
+    async with get_sessionmaker()() as db:
+        rows = (
+            await db.execute(
+                text(
+                    "SELECT starts, title, artist, lead(starts) OVER (ORDER BY starts) AS ends"
+                    " FROM number_ones WHERE chart = 'billboard'"
+                )
+            )
+        ).all()
+    if prompt.startswith("Which track"):
+        day = dt.datetime.strptime(prompt.split(" on ")[-1][:-1], "%d %B %Y").date()
+        return {(r.title, r.artist) for r in rows if r.starts <= day < r.ends}
+    first_text, last_text = prompt.split(" between ")[1][:-1].split(" and ")
+    first = dt.datetime.strptime(first_text, "%B %Y").date()
+    after = quiz._add_months(dt.datetime.strptime(last_text, "%B %Y").date(), 1)
+    return {(r.artist, None) for r in rows if r.ends and r.starts < after and r.ends > first}
+
+
+@pytest.mark.db
+async def test_an_adaptive_game(app: FastAPI) -> None:
+    """One question at a time, each by how it's going; the level carries on to the next game."""
+    owner, sid = await owner_with_own_library(app, _more(), BANDS | ALBUMS)
+    await _facts(sid)
+    resp = await owner.post(f"/api/libraries/{sid}/quiz", json={"level": "adaptive"}, headers=CSRF)
+    assert resp.status_code == 201, resp.text
+    game = resp.json()
+    assert game["count"] == 10 and len(game["questions"]) == 1
+    assert game["skill"] == quiz.ADAPTIVE_START
+    url = f"/api/quiz/{game['id']}/answers"
+    level = quiz.ADAPTIVE_START
+    kinds = [game["questions"][0]["kind"]]
+    for i in range(10):
+        async with get_sessionmaker()() as db:
+            stored = await db.get(QuizGame, game["id"])
+            assert stored is not None and len(stored.questions) == i + 1
+            right = stored.questions[i]["answer"]
+        # Right and quick, but every fifth wrong.
+        choice = (right + 1) % 4 if i % 5 == 4 else right
+        resp = await owner.post(
+            url, json={"question": i, "choice": choice, "ms": 1000}, headers=CSRF
+        )
+        out = resp.json()
+        level = quiz.next_level(level, choice == right, 1000)
+        assert out["skill"] == pytest.approx(level)
+        assert out["finished"] == (i == 9)
+        assert (out["next"] is None) == (i == 9)
+        if out["next"]:
+            assert "answer" not in out["next"]
+            kinds.append(out["next"]["kind"])
+    assert all(a != b for a, b in itertools.pairwise(kinds))  # never one kind twice in a row
+    async with get_sessionmaker()() as db:
+        stored = await db.get(QuizGame, game["id"])
+        assert stored is not None and stored.bank is None and stored.finished_at is not None
+    board = (await owner.get("/api/quiz/leaderboard?level=adaptive")).json()
+    assert board[0]["questions"] == 10 and board[0]["correct"] == 8
+
+    again = await owner.post(f"/api/libraries/{sid}/quiz", json={"level": "adaptive"}, headers=CSRF)
+    assert again.json()["skill"] == pytest.approx(level)

@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import {
   LEVELS,
+  MOVE_ON,
+  MOVE_ON_KEY,
   useQuizKinds,
   useQuizLeaderboard,
   useStartQuiz,
@@ -15,6 +17,7 @@ import { useGameStats, type GameMode } from '../api/game'
 import { unlockAudio } from '../audio'
 import { buttonClass } from '../components/looks'
 import { QuizGame } from '../components/QuizGame'
+import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
 import { Avatar, Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
@@ -27,15 +30,24 @@ const LEVEL_HELP: Record<QuizLevel, string> = {
   easy: 'What you play most, and what’s best known.',
   medium: 'A mix of what you know and what you don’t play much.',
   hard: 'What you hardly play, and what’s less known.',
+  adaptive:
+    'Follows how you do: harder after quick right answers, easier after wrong ones, so about four in five are right. It carries on from your last game.',
 }
 
-/** Each kind of question: its name, and what it needs (one, and more). */
-const KINDS: Record<QuizKind, { name: string; one: string; more: string }> = {
+/** Each kind of question: its name, what it needs (one, and more), and where that comes from. */
+const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: string }> = {
   members: { name: 'Band members', one: 'band with its members listed', more: 'bands with their members listed' },
   album_year: { name: 'Albums and years', one: 'studio album with a year', more: 'studio albums with a year' },
   lyrics: { name: 'Lyrics', one: 'track with lyrics', more: 'tracks with lyrics' },
   country: { name: 'Where artists are from', one: 'country', more: 'countries' },
   started: { name: 'Years active', one: 'artist with their years active', more: 'artists with their years active' },
+  cover: { name: 'Album covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  number_one: {
+    name: 'Number ones',
+    one: 'chart number one',
+    more: 'chart number ones',
+    from: 'From the charts you have in Today in music, on Play’s home.',
+  },
 }
 
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -49,6 +61,7 @@ export function GamesPage() {
 
 function Games({ libraryId }: { libraryId: number }) {
   const [level, setLevel] = useStoredChoice<QuizLevel>('quiz-level', LEVEL_KEYS, 'medium')
+  const [moveOn, setMoveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [game, setGame] = useState<Quiz | null>(null)
   const start = useStartQuiz(libraryId)
   const play = () => start.mutate(level, { onSuccess: setGame })
@@ -79,9 +92,18 @@ function Games({ libraryId }: { libraryId: number }) {
             <Segmented label="Level" value={level} options={LEVELS} onChange={setLevel} tips={LEVEL_HELP} />
             <QuizKinds libraryId={libraryId} />
             {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
-            <Button variant="primary" busy={start.isPending} onClick={play}>
-              Start the quiz
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Button variant="primary" busy={start.isPending} onClick={play}>
+                Start the quiz
+              </Button>
+              <SwitchRow
+                label="Move on by itself"
+                help="After each answer, the next question comes up by itself after two seconds, instead of when you choose Next."
+                on={moveOn === 'on'}
+                onChange={(on) => setMoveOn(on ? 'on' : 'off')}
+                className="text-sm"
+              />
+            </div>
           </div>
         </Card>
         <Card
@@ -147,9 +169,10 @@ function QuizKinds({ libraryId }: { libraryId: number }) {
         const tip = ready
           ? `Asked about ${what(k.have)}.`
           : `Asked once there are ${what(k.need)}. ${k.have === 0 ? 'None so far.' : `There ${k.have === 1 ? 'is' : 'are'} ${what(k.have)} so far.`}`
+        const tipFrom = about.from ? `${tip} ${about.from}` : tip
         return (
           <li key={k.kind}>
-            <Tooltip content={tip}>
+            <Tooltip content={tipFrom}>
               <span
                 className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${ready ? 'bg-accent/15 text-accent' : 'border border-dashed border-border text-muted'}`}
               >

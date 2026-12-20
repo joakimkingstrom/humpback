@@ -75,9 +75,14 @@ class QuizGame(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
-    level: Mapped[str] = mapped_column(String(8))  # easy | medium | hard
-    # [{kind, prompt, quote, picture, choices: [...], answer, subject}]
+    level: Mapped[str] = mapped_column(String(8))  # easy | medium | hard | adaptive
+    # [{kind, prompt, quote, picture, choices: [...], answer, subject, hardness}]: an adaptive
+    # game's are added one at a time, as they're asked.
     questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # An adaptive game's questions still to choose from (the same shape); None once it's over.
+    bank: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # An adaptive game: the player's level (0 to 1) after the latest answer.
+    skill: Mapped[float | None] = mapped_column(Float)
     # [{choice (None: time ran out), ms, correct, points}], one per question answered, in order.
     answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     score: Mapped[int] = mapped_column(default=0)

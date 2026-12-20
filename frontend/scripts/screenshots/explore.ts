@@ -606,28 +606,46 @@ exploreRoutes.push(
       { kind: 'lyrics', have: 3, need: 8 },
       { kind: 'country', have: 8, need: 4 },
       { kind: 'started', have: 36, need: 4 },
+      { kind: 'cover', have: N, need: 8 },
+      { kind: 'number_one', have: 0, need: 12 },
     ],
   ],
-  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: 'easy' | 'medium' | 'hard' }).level)],
+  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: QuizLevel }).level)],
   [/^\/api\/quiz\/\d+\/answers$/, 'POST', (body) => quizAnswer(body as { question: number; choice: number | null; ms: number })],
   [/^\/api\/quiz\/leaderboard$/, 'GET', () => quizScores],
 )
 
-// The quiz: a game of album years (the made-up library's), each right answer kept here.
+// The quiz: album years and covers (the made-up library's), each right answer kept here; an
+// adaptive game's questions handed out one at a time.
+type QuizLevel = 'easy' | 'medium' | 'hard' | 'adaptive'
 let quizAnswers: number[] = []
 let quizScore = 0
+let quizLater: unknown[] = []
+let quizSkill: number | null = null
 const quizScores = [
   { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 4210, games: 3, correct: 24, questions: 30, best_score: 1690 },
   { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 2980, games: 2, correct: 16, questions: 20, best_score: 1550 },
 ].map((r, i) => ({ ...r, last_score: r.best_score - 200, last_played_at: new Date(Date.now() - (i + 1) * 3 * DAY).toISOString() }))
 
-function quizGame(level: 'easy' | 'medium' | 'hard') {
-  const step = { easy: 6, medium: 3, hard: 1 }[level]
+function quizGame(level: QuizLevel) {
+  const step = { easy: 6, medium: 3, hard: 1, adaptive: 3 }[level]
+  const artists = [...new Set(MUSIC.map((a) => a.artist))]
   quizAnswers = []
   quizScore = 0
   const questions = MUSIC.slice(0, 10).map((a, i) => {
     const place = (i * 7) % 4
     quizAnswers.push(place)
+    if (i % 2 === 1) {
+      const others = artists.filter((name) => name !== a.artist).slice(i % 3, (i % 3) + 3)
+      others.splice(place, 0, a.artist)
+      return {
+        kind: 'cover',
+        prompt: 'Whose album is this?',
+        quote: null,
+        picture: `/cover/${a.title}`,
+        choices: others.map((label) => ({ label })),
+      }
+    }
     return {
       kind: 'album_year',
       prompt: `When did ${a.title} by ${a.artist} come out?`,
@@ -636,7 +654,16 @@ function quizGame(level: 'easy' | 'medium' | 'hard') {
       choices: [0, 1, 2, 3].map((n) => ({ label: String(a.year + (n - place) * step) })),
     }
   })
-  return { id: 1, level, seconds: 20, questions }
+  quizSkill = level === 'adaptive' ? 0.4 : null
+  quizLater = level === 'adaptive' ? questions.slice(1) : []
+  return {
+    id: 1,
+    level,
+    seconds: 20,
+    count: questions.length,
+    skill: quizSkill,
+    questions: level === 'adaptive' ? questions.slice(0, 1) : questions,
+  }
 }
 
 function quizAnswer(body: { question: number; choice: number | null; ms: number }) {
@@ -644,5 +671,7 @@ function quizAnswer(body: { question: number; choice: number | null; ms: number 
   const correct = body.choice === answer
   const points = correct ? 100 + Math.round(100 * Math.max(0, 1 - body.ms / 20_000)) : 0
   quizScore += points
-  return { correct, answer, points, score: quizScore, finished: body.question === quizAnswers.length - 1 }
+  const finished = body.question === quizAnswers.length - 1
+  if (quizSkill !== null) quizSkill = Math.min(1, Math.max(0, quizSkill + (correct ? 0.05 : -0.2)))
+  return { correct, answer, points, score: quizScore, finished, next: quizLater.shift() ?? null, skill: quizSkill }
 }
