@@ -441,6 +441,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   ignore_articles: false,
   search_shared: false,
   instance_notifications: true,
+  server_stats_count: true,
   cover_source: 'deezer',
   cover_tabs: [],
   square_covers: false,

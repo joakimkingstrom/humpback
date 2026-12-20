@@ -19,6 +19,7 @@ import { setOwnThemes } from '../themes/styles'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
+import { ServerStatsButton } from './ServerStatsButton'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
@@ -391,6 +392,7 @@ export function Layout() {
             {/* (Only in dev mode: see private/dev-mode.md.) */}
             <DevMenu />
             <ThemeMenu />
+            <ServerStatsButton />
             <NotificationBell isAdmin={me.is_admin} />
             {/* (The demo has no one to be, nor to sign out.) */}
             {import.meta.env.MODE !== 'demo' && (
