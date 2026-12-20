@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "12"
+    "version": "13"
   },
   "components": {
     "schemas": {
@@ -5331,6 +5331,10 @@
           },
           "search_shared": {
             "default": false,
+            "type": "boolean"
+          },
+          "server_stats_count": {
+            "default": true,
             "type": "boolean"
           },
           "shortcuts": {
@@ -13636,6 +13640,6 @@
       }
     }
   },
-  "x-humpback-api-level": 12,
+  "x-humpback-api-level": 13,
   "x-humpback-api-oldest": 8
 }

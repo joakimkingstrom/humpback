@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from typing import Any
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -42,7 +45,7 @@ def get_engine() -> AsyncEngine:
     options = "-c jit=off"
     if _statement_timeout_s:
         options += f" -c statement_timeout={_statement_timeout_s * 1000}"
-    return create_async_engine(
+    engine = create_async_engine(
         settings.sqlalchemy_url,
         pool_pre_ping=True,
         # (Its share: all the web app's processes together stay within the two settings,
@@ -51,6 +54,24 @@ def get_engine() -> AsyncEngine:
         max_overflow=max(1, -(-settings.db_pool_overflow // _processes)),
         connect_args={"options": options},
     )
+    _time_statements(engine)
+    return engine
+
+
+def _time_statements(engine: AsyncEngine) -> None:
+    """Each statement timed, for Server stats: how fast the database answers
+    (humpback.server_stats.counting, which keeps only the web app's)."""
+    from humpback.server_stats import counting
+
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def started(conn: Any, *_: Any) -> None:
+        conn.info.setdefault("humpback_started", []).append(time.perf_counter())
+
+    @event.listens_for(engine.sync_engine, "after_cursor_execute")
+    def answered(conn: Any, *_: Any) -> None:
+        started = conn.info.get("humpback_started")
+        if started:
+            counting.took("database", (time.perf_counter() - started.pop()) * 1000)
 
 
 @lru_cache

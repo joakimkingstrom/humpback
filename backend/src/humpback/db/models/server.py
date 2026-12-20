@@ -1,0 +1,76 @@
+"""Server stats (humpback.server_stats): what the machine and Humpback's containers use, minute
+by minute; the audio each person was sent, day by day; and what's playing now."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from sqlalchemy import BigInteger, Date, Float, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from humpback.db.models.base import Base
+
+__all__ = ["NowPlaying", "ServerSample", "StreamUse"]
+
+
+class ServerSample(Base):
+    """One minute of one part: "machine" (the whole machine's CPU and memory), a container
+    of Humpback's ("web", "worker", "analyser": its own CPU, as a share of the machine, and
+    memory), "database" and "media" (how fast they answered), or "cloudflare" (requests
+    that came through it, and where). `sent`: the audio sent that minute (bytes). Several
+    processes add to the same minute: the counts are summed, the rest is the highest. Kept
+    for three days."""
+
+    __tablename__ = "server_samples"
+
+    at: Mapped[dt.datetime] = mapped_column(primary_key=True)  # the minute it started
+    part: Mapped[str] = mapped_column(String(16), primary_key=True)
+    cpu: Mapped[float | None] = mapped_column(Float)  # percent of the whole machine
+    memory: Mapped[int | None] = mapped_column(BigInteger)  # bytes in use
+    memory_total: Mapped[int | None] = mapped_column(BigInteger)
+    sent: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    requests: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    typical_ms: Mapped[float | None] = mapped_column(Float)  # the median
+    slow_ms: Mapped[float | None] = mapped_column(Float)  # the 95th percentile
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class StreamUse(Base):
+    """The audio a person was sent in a day (bytes): for Top listeners. Kept for good."""
+
+    __tablename__ = "stream_use"
+
+    day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class NowPlaying(Base):
+    """What one of a person's players is doing, as it last said (the player's timeline, about
+    every 15 seconds while it plays) or, for a Subsonic app, as it last asked for a track.
+    `streams`: the quality each of its last few tracks was sent in ({item key: target, null
+    for the original}). Gone a day after it last said anything."""
+
+    __tablename__ = "now_playing"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    player: Mapped[str] = mapped_column(String(80), primary_key=True)
+    library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    item_key: Mapped[int | None] = mapped_column(BigInteger)
+    state: Mapped[str] = mapped_column(String(12))  # playing | paused | buffering | stopped
+    position_ms: Mapped[int] = mapped_column(BigInteger, default=0)
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger)
+    reported_at: Mapped[dt.datetime]
+    streams: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    client: Mapped[str | None] = mapped_column(Text)
+    subsonic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    address: Mapped[str | None] = mapped_column(String(64))
+    network: Mapped[str | None] = mapped_column(String(8))  # lan | wan
+    location: Mapped[str | None] = mapped_column(Text)
+    country_code: Mapped[str | None] = mapped_column(String(2))

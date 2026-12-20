@@ -127,7 +127,7 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
                 " peer_invites, open_servers, open_claims, agreed_claims, census_records,"
                 " open_proofs, census_heard, census_vouches, map_records, gig_records,"
                 " about_texts, album_ratings, artist_picture_counts, service_use, plugins,"
-                " image_search_cache"
+                " image_search_cache, server_samples"
                 " CASCADE"
             )
         )

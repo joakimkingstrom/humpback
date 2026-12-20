@@ -14,6 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from humpback import origins
 from humpback.config import Settings
+from humpback.server_stats import counting
 
 log = logging.getLogger(__name__)
 
@@ -201,6 +202,22 @@ class BodyLimitMiddleware:
         except _TooBig:
             if not started:
                 await _reject(send, 413, "Too big")
+
+
+class CloudflareCounter:
+    """Counts the requests that came through Cloudflare, for Server stats (by the CF-Ray header
+    Cloudflare adds: humpback.server_stats.counting)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            for name, value in scope.get("headers") or ():
+                if name == b"cf-ray":
+                    counting.through_cloudflare(value.decode("latin-1"))
+                    break
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:
