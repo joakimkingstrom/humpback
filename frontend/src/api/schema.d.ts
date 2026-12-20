@@ -3461,7 +3461,9 @@ export interface paths {
         put?: never;
         /**
          * Start Quiz
-         * @description A new game: ten questions at the level asked for, without their answers.
+         * @description A new game: ten questions at the level asked for, without their answers. An adaptive
+         *     game starts with one, at the player's level from their last adaptive game; each answer
+         *     brings the next.
          */
         post: operations["start_quiz_api_libraries__library_id__quiz_post"];
         delete?: never;
@@ -21596,6 +21598,13 @@ export interface components {
             score: number;
             /** Finished */
             finished: boolean;
+            /** @description An adaptive game: the next question, chosen by how it's going. */
+            next?: components["schemas"]["QuizQuestionOut"] | null;
+            /**
+             * Skill
+             * @description An adaptive game: the player's level now (0 to 1).
+             */
+            skill?: number | null;
         };
         /** QuizChoiceOut */
         QuizChoiceOut: {
@@ -21629,7 +21638,7 @@ export interface components {
              * @default medium
              * @enum {string}
              */
-            level: "easy" | "medium" | "hard";
+            level: "easy" | "medium" | "hard" | "adaptive";
         };
         /** QuizKindOut */
         QuizKindOut: {
@@ -21637,7 +21646,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
             /**
              * Have
              * @description What there is to ask about: bands, albums, tracks...
@@ -21688,14 +21697,27 @@ export interface components {
              * Level
              * @enum {string}
              */
-            level: "easy" | "medium" | "hard";
+            level: "easy" | "medium" | "hard" | "adaptive";
             /**
              * Seconds
              * @description The time for each question.
              */
             seconds: number;
-            /** Questions */
+            /**
+             * Count
+             * @description How many questions the game has.
+             */
+            count: number;
+            /**
+             * Questions
+             * @description The questions: an adaptive game's first only (each answer brings the next).
+             */
             questions: components["schemas"]["QuizQuestionOut"][];
+            /**
+             * Skill
+             * @description An adaptive game: the player's level as it starts (0 to 1).
+             */
+            skill?: number | null;
         };
         /** QuizQuestionOut */
         QuizQuestionOut: {
@@ -21703,7 +21725,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
             /** Prompt */
             prompt: string;
             /**
@@ -21713,7 +21735,7 @@ export interface components {
             quote: string | null;
             /**
              * Picture
-             * @description The artist's picture or the album's cover (path).
+             * @description The artist's picture or the album's cover (path). A cover question's is shown blurred, clearing as the time runs out.
              */
             picture: string | null;
             /** Choices */
@@ -43126,7 +43148,7 @@ export interface operations {
     quiz_leaderboard_api_quiz_leaderboard_get: {
         parameters: {
             query?: {
-                level?: ("easy" | "medium" | "hard") | null;
+                level?: ("easy" | "medium" | "hard" | "adaptive") | null;
             };
             header?: never;
             path?: never;

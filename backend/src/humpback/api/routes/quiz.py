@@ -18,6 +18,7 @@ from humpback.api.deps import DbDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
+    Preferences,
     QuizAnswerIn,
     QuizAnswerOut,
     QuizIn,
@@ -36,6 +37,7 @@ from humpback.db.models import (
     LibraryConnection,
     Listen,
     MediaFile,
+    NumberOne,
     QuizGame,
     Track,
     TrackLyrics,
@@ -43,6 +45,8 @@ from humpback.db.models import (
 )
 from humpback.library.queries import visible
 from humpback.player.lyrics import parse as parse_lyrics
+from humpback.playlists.imports import split_artists
+from humpback.sync.parse import normalise_artist
 
 router = APIRouter(prefix="/api/libraries/{library_id}/quiz", tags=["quiz"])
 games_router = APIRouter(prefix="/api/quiz", tags=["quiz"])
@@ -53,6 +57,8 @@ LYRIC_SUBJECTS = 40
 LYRIC_OTHERS = 120
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
+# A number one this long (or longer) is more likely a gap in Wikipedia's list: not asked about.
+LONGEST_RUN = dt.timedelta(days=365)
 
 
 async def _scrobbles(db: AsyncSession, user_id: int, *columns: Any) -> dict[Any, int]:
@@ -86,7 +92,7 @@ async def load(
     rng: random.Random,
 ) -> quiz.QuizData:
     """What the quiz can ask about in this library. `level`: read the lyrics for a game at
-    that level (None: only count them)."""
+    that level (adaptive: spread over all of them; None: only count them)."""
     library_id = conn.library_id
     data = quiz.QuizData()
 
@@ -148,8 +154,8 @@ async def load(
         )
     name_keys = {a.item_key: a.name_key for a in artists}
 
-    # Studio albums with a year: an album whose title the artist has with another year too
-    # (a reissue, say) isn't asked about.
+    # Studio albums: with a year (an album whose title the artist has with another year too, a
+    # reissue say, isn't asked about), and with a cover.
     state, cond, where = visible(Album, user.id, conn)
     albums = (
         await db.execute(
@@ -163,30 +169,36 @@ async def load(
                 Album.popularity,
             )
             .join(state, cond)
-            .where(*where, Album.release_type == "Album", Album.year.is_not(None))
+            .where(
+                *where,
+                Album.release_type == "Album",
+                Album.year.is_not(None) | Album.thumb.is_not(None),
+            )
         )
     ).all()
     years_of: dict[tuple[int | None, str | None], set[int]] = defaultdict(set)
     for al in albums:
-        years_of[al.artist_item_key, al.title_norm].add(al.year)
+        if al.year is not None:
+            years_of[al.artist_item_key, al.title_norm].add(al.year)
     by_album = await _scrobbles(db, user.id, Listen.artist_key, Listen.album_key)
     for al in albums:
-        if (
-            al.artist_item_key not in data.artists
-            or len(years_of[al.artist_item_key, al.title_norm]) > 1
-        ):
+        if al.artist_item_key not in data.artists:
             continue
         plays = by_album.get((name_keys.get(al.artist_item_key), al.title_norm), 0)
-        data.albums.append(
-            quiz.AlbumFacts(
-                key=al.item_key,
-                title=al.title,
-                thumb=al.thumb,
-                artist=al.artist_item_key,
-                year=al.year,
-                familiar=quiz.Familiar(plays, al.popularity or 0),
-            )
+        facts = quiz.AlbumFacts(
+            key=al.item_key,
+            title=al.title,
+            thumb=al.thumb,
+            artist=al.artist_item_key,
+            year=al.year,
+            familiar=quiz.Familiar(plays, al.popularity or 0),
         )
+        if al.year is not None and len(years_of[al.artist_item_key, al.title_norm]) == 1:
+            data.albums.append(facts)
+        if al.thumb:
+            data.covers.append(facts)
+
+    await _number_ones(db, user, data, by_artist)
 
     # Tracks with lyrics: all of them counted, some of them read.
     state, cond, where = visible(Track, user.id, conn)
@@ -222,12 +234,21 @@ async def load(
     if level is None or data.lyrics_count < quiz.NEEDS["lyrics"]:
         return data
     by_track = await _scrobbles(db, user.id, Listen.artist_key, Listen.track_key)
-    levelled, rest = quiz.by_level(
-        lyric_tracks,
-        lambda t: quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.popularity or 0),
-        level,
-    )
-    rng.shuffle(levelled)
+
+    def familiar(t: Any) -> quiz.Familiar:
+        return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.popularity or 0)
+
+    if level == "adaptive":
+        # Evenly from the most familiar to the least, so there's some at every level.
+        hardness = quiz.unfamiliarity(lyric_tracks, familiar)
+        ranked = sorted(range(len(lyric_tracks)), key=lambda i: hardness[i])
+        every = max(1, len(ranked) // LYRIC_SUBJECTS)
+        picked = set(ranked[rng.randrange(every) :: every][:LYRIC_SUBJECTS])
+        levelled = [lyric_tracks[i] for i in sorted(picked, key=lambda i: hardness[i])]
+        rest = [t for i, t in enumerate(lyric_tracks) if i not in picked]
+    else:
+        levelled, rest = quiz.by_level(lyric_tracks, familiar, level)
+        rng.shuffle(levelled)
     subjects = levelled[:LYRIC_SUBJECTS]
     # Wrong choices: the same artists' other tracks first, then any.
     artists_asked = {t.artist_item_key for t in subjects}
@@ -265,10 +286,56 @@ async def load(
                     artist=t.artist_item_key,
                     thumb=thumbs.get(t.item_key),
                     lyrics=lyrics,
+                    familiar=familiar(t),
                 )
             )
     data.lyric_subjects = {t.item_key for t in subjects}
     return data
+
+
+async def _number_ones(
+    db: AsyncSession, user: User, data: quiz.QuizData, by_artist: dict[Any, int]
+) -> None:
+    """The number ones of the charts the player has in Today in music (Play's widget, which
+    has them read from Wikipedia's lists), with where each run ends: the next one's week. The
+    latest of each chart isn't asked about (it may not have ended), and nor is a run of a year
+    or more (more likely a gap in the list); they still count for what was at number one when.
+    How familiar: the player's scrobbles of its artists, and its weeks at number one."""
+    charts = Preferences.model_validate(user.preferences or {}).today_charts
+    if not charts:
+        return
+    rows = (
+        await db.scalars(
+            select(NumberOne)
+            .where(NumberOne.chart.in_(charts))
+            .order_by(NumberOne.chart, NumberOne.starts)
+        )
+    ).all()
+    today = dt.datetime.now(dt.UTC).date()
+    for i, row in enumerate(rows):
+        after = rows[i + 1] if i + 1 < len(rows) else None
+        names = frozenset(k for n in split_artists(row.artist) if (k := normalise_artist(n)))
+        if not names or not row.title.strip():
+            continue
+        latest = after is None or after.chart != row.chart
+        if after is None or latest:
+            ends = max(today, row.starts + dt.timedelta(days=1))
+        else:
+            ends = after.starts
+        data.number_ones.append(
+            quiz.NumberOneFacts(
+                chart=row.chart,
+                starts=row.starts,
+                ends=ends,
+                title=row.title,
+                artist=row.artist,
+                names=names,
+                familiar=quiz.Familiar(
+                    max(by_artist.get(n, 0) for n in names), (ends - row.starts).days // 7
+                ),
+                asked=not latest and ends - row.starts < LONGEST_RUN,
+            )
+        )
 
 
 @router.get("/kinds", response_model=list[QuizKindOut])
@@ -286,12 +353,34 @@ async def quiz_kinds(library_id: int, db: DbDep, user: UserDep) -> list[QuizKind
     dependencies=[rate_limit("quiz", limit=30, window=60)],
 )
 async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) -> QuizOut:
-    """A new game: ten questions at the level asked for, without their answers."""
+    """A new game: ten questions at the level asked for, without their answers. An adaptive
+    game starts with one, at the player's level from their last adaptive game; each answer
+    brings the next."""
     conn = await get_connection(db, user, library_id)
     rng = random.Random()  # noqa: S311 - a game, not a secret
     data = await load(db, user, conn, body.level, rng)
-    questions = quiz.make_quiz(data, body.level, rng)
-    if len(questions) < quiz.QUESTIONS:
+    bank: list[dict[str, Any]] | None = None
+    skill: float | None = None
+    if body.level == "adaptive":
+        bank = [_stored(q) for q in quiz.make_bank(data, rng)]
+        enough = len(bank) >= quiz.QUESTIONS
+        skill = await db.scalar(
+            select(QuizGame.skill)
+            .where(
+                QuizGame.user_id == user.id,
+                QuizGame.level == "adaptive",
+                QuizGame.skill.is_not(None),
+            )
+            .order_by(QuizGame.started_at.desc())
+            .limit(1)
+        )
+        skill = quiz.ADAPTIVE_START if skill is None else skill
+        first = quiz.pick_next(bank, skill, []) if enough else None
+        stored = [bank.pop(first)] if first is not None else []
+    else:
+        stored = [_stored(q) for q in quiz.make_quiz(data, body.level, rng)]
+        enough = len(stored) >= quiz.QUESTIONS
+    if not enough:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "There isn't enough to ask about in this library yet."
         )
@@ -306,10 +395,12 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         user_id=user.id,
         library_id=conn.library_id,
         level=body.level,
-        questions=[{**q.public(), "answer": q.answer, "subject": q.subject} for q in questions],
+        questions=stored,
         answers=[],
         score=0,
         correct=0,
+        bank=bank,
+        skill=skill,
     )
     db.add(game)
     await db.commit()
@@ -317,7 +408,21 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         id=game.id,
         level=body.level,
         seconds=quiz.SECONDS,
-        questions=[QuizQuestionOut.model_validate(q.public()) for q in questions],
+        count=quiz.QUESTIONS,
+        questions=[_public(q) for q in stored],
+        skill=skill,
+    )
+
+
+def _stored(q: quiz.Question) -> dict[str, Any]:
+    """A question as a game keeps it: with its answer, subject, and how hard it is."""
+    return {**q.public(), "answer": q.answer, "subject": q.subject, "hardness": q.hardness}
+
+
+def _public(stored: dict[str, Any]) -> QuizQuestionOut:
+    """A kept question as the player sees it: without the answer."""
+    return QuizQuestionOut.model_validate(
+        {k: stored[k] for k in ("kind", "prompt", "quote", "picture", "choices")}
     )
 
 
@@ -339,12 +444,31 @@ async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> 
     ]
     game.score += got
     game.correct += int(correct)
+    following: dict[str, Any] | None = None
+    if game.level == "adaptive":
+        level = quiz.ADAPTIVE_START if game.skill is None else game.skill
+        game.skill = quiz.next_level(level, correct, ms)
+        bank = list(game.bank or [])
+        pick = None
+        if len(game.answers) < quiz.QUESTIONS:
+            pick = quiz.pick_next(bank, game.skill, [q["kind"] for q in game.questions])
+        if pick is not None:
+            following = bank.pop(pick)
+            game.questions = [*game.questions, following]
+        game.bank = bank
     finished = len(game.answers) == len(game.questions)
     if finished:
         game.finished_at = dt.datetime.now(dt.UTC)
+        game.bank = None
     await db.commit()
     return QuizAnswerOut(
-        correct=correct, answer=question["answer"], points=got, score=game.score, finished=finished
+        correct=correct,
+        answer=question["answer"],
+        points=got,
+        score=game.score,
+        finished=finished,
+        next=_public(following) if following else None,
+        skill=game.skill,
     )
 
 

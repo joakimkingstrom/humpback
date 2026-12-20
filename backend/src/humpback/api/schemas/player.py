@@ -306,8 +306,8 @@ class GameStatsOut(BaseModel):
     best_streak: int
 
 
-QuizLevel = Literal["easy", "medium", "hard"]
-QuizKind = Literal["members", "album_year", "lyrics", "country", "started"]
+QuizLevel = Literal["easy", "medium", "hard", "adaptive"]
+QuizKind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
 
 
 class QuizKindOut(BaseModel):
@@ -332,7 +332,10 @@ class QuizQuestionOut(BaseModel):
     kind: QuizKind
     prompt: str
     quote: str | None = Field(description="A lyric line, for 'Which track has this line?'.")
-    picture: str | None = Field(description="The artist's picture or the album's cover (path).")
+    picture: str | None = Field(
+        description="The artist's picture or the album's cover (path). A cover question's is "
+        "shown blurred, clearing as the time runs out."
+    )
     choices: list[QuizChoiceOut]
 
 
@@ -340,7 +343,13 @@ class QuizOut(BaseModel):
     id: int
     level: QuizLevel
     seconds: int = Field(description="The time for each question.")
-    questions: list[QuizQuestionOut]
+    count: int = Field(description="How many questions the game has.")
+    questions: list[QuizQuestionOut] = Field(
+        description="The questions: an adaptive game's first only (each answer brings the next)."
+    )
+    skill: float | None = Field(
+        default=None, description="An adaptive game: the player's level as it starts (0 to 1)."
+    )
 
 
 class QuizAnswerIn(BaseModel):
@@ -355,6 +364,12 @@ class QuizAnswerOut(BaseModel):
     points: int
     score: int = Field(description="The game's score so far.")
     finished: bool
+    next: QuizQuestionOut | None = Field(
+        default=None, description="An adaptive game: the next question, chosen by how it's going."
+    )
+    skill: float | None = Field(
+        default=None, description="An adaptive game: the player's level now (0 to 1)."
+    )
 
 
 class QuizLeaderboardRow(BaseModel):

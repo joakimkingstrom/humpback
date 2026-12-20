@@ -9,6 +9,7 @@ const QUIZ = {
   id: 7,
   level: 'hard',
   seconds: 20,
+  count: 2,
   questions: [
     {
       kind: 'members',
@@ -37,6 +38,34 @@ const QUIZ = {
   ],
 }
 const ANSWERS = [1, 1]
+const NUMBER_ONE = {
+  kind: 'number_one',
+  prompt: 'Which track was number one on the UK singles chart on 4 July 1976?',
+  quote: null,
+  picture: null,
+  choices: [
+    { label: 'Young Hearts Run Free', sub: 'Candi Staton' },
+    { label: 'Bohemian Rhapsody', sub: 'Queen' },
+    { label: 'Heart of Glass', sub: 'Blondie' },
+    { label: 'Don’t Go Breaking My Heart', sub: 'Elton John & Kiki Dee' },
+  ],
+}
+const ADAPTIVE = {
+  id: 8,
+  level: 'adaptive',
+  seconds: 20,
+  count: 2,
+  skill: 0.4,
+  questions: [
+    {
+      kind: 'cover',
+      prompt: 'Whose album is this?',
+      quote: null,
+      picture: '/thumb/200',
+      choices: [{ label: 'Blur' }, { label: 'Pulp' }, { label: 'Radiohead' }, { label: 'Suede' }],
+    },
+  ],
+}
 let started: unknown[]
 let answered: { question: number; choice: number | null; ms: number }[]
 let board: unknown[]
@@ -75,8 +104,18 @@ beforeEach(() => {
           { kind: 'started', have: 30, need: 4 },
         ])
       if (url.pathname === '/api/libraries/1/quiz' && input.method === 'POST') {
-        started.push(await input.json())
-        return json(QUIZ, 201)
+        const body = await input.json()
+        started.push(body)
+        return json(body.level === 'adaptive' ? ADAPTIVE : QUIZ, 201)
+      }
+      if (url.pathname === '/api/quiz/8/answers') {
+        const body = await input.json()
+        answered.push(body)
+        return json(
+          body.question === 0
+            ? { correct: true, answer: 2, points: 190, score: 190, finished: false, next: NUMBER_ONE, skill: 0.45 }
+            : { correct: true, answer: 0, points: 180, score: 370, finished: true, next: null, skill: 0.5 },
+        )
       }
       if (url.pathname === '/api/quiz/7/answers') {
         const body = await input.json()
@@ -158,4 +197,37 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   const scores = await screen.findByRole('region', { name: 'The quiz’s scores' })
   await waitFor(() => expect(within(scores).getByText('me')).toBeTruthy())
   expect(within(scores).getByText('50% of 2')).toBeTruthy()
+})
+
+it('plays an adaptive game: a question at a time, the cover clearing, and the level', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Adaptive' }))[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'adaptive' }]))
+
+  const first = await screen.findByRole('region', { name: 'Question 1 of 2' })
+  expect(within(first).getByText(/Level 40/)).toBeTruthy()
+  const cover = within(first).getByRole('img', { name: 'An album cover' })
+  expect(cover.style.filter).toMatch(/^blur\(2\d(\.\d)?px\)$/) // blurred as it starts
+  fireEvent.click(within(first).getByRole('button', { name: /Radiohead/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  expect(cover.style.filter).toBe('') // whole once answered
+
+  // The next question came with the answer.
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  const second = await screen.findByRole('region', { name: 'Question 2 of 2' })
+  expect(within(second).getByText(/Level 45/)).toBeTruthy()
+  expect(within(second).getByRole('heading', { name: NUMBER_ONE.prompt })).toBeTruthy()
+  fireEvent.click(within(second).getByRole('button', { name: /Young Hearts Run Free/ }))
+
+  const end = await screen.findByRole('region', { name: 'Your score' })
+  expect(within(end).getByText('370')).toBeTruthy()
+  expect(end.textContent).toContain('Your level: 50, from 40')
 })

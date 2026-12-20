@@ -24,15 +24,24 @@ const LEVEL_HELP: Record<QuizLevel, string> = {
   easy: 'What you play most, and what’s best known.',
   medium: 'A mix of what you know and what you don’t play much.',
   hard: 'What you hardly play, and what’s less known.',
+  adaptive:
+    'Follows how you do: harder after quick right answers, easier after wrong ones, so about four in five are right. It carries on from your last game.',
 }
 
-/** Each kind of question: its name, and what it needs (one, and more). */
-const KINDS: Record<QuizKind, { name: string; one: string; more: string }> = {
+/** Each kind of question: its name, what it needs (one, and more), and where that comes from. */
+const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: string }> = {
   members: { name: 'Band members', one: 'band with its members listed', more: 'bands with their members listed' },
   album_year: { name: 'Albums and years', one: 'studio album with a year', more: 'studio albums with a year' },
   lyrics: { name: 'Lyrics', one: 'track with lyrics', more: 'tracks with lyrics' },
   country: { name: 'Where artists are from', one: 'country', more: 'countries' },
   started: { name: 'Years active', one: 'artist with their years active', more: 'artists with their years active' },
+  cover: { name: 'Album covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  number_one: {
+    name: 'Number ones',
+    one: 'chart number one',
+    more: 'chart number ones',
+    from: 'From the charts you have in Today in music, on Play’s home.',
+  },
 }
 
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -117,9 +126,10 @@ function QuizKinds({ libraryId }: { libraryId: number }) {
         const tip = ready
           ? `Asked about ${what(k.have)}.`
           : `Asked once there are ${what(k.need)}. ${k.have === 0 ? 'None so far.' : `There ${k.have === 1 ? 'is' : 'are'} ${what(k.have)} so far.`}`
+        const tipFrom = about.from ? `${tip} ${about.from}` : tip
         return (
           <li key={k.kind}>
-            <Tooltip content={tip}>
+            <Tooltip content={tipFrom}>
               <span
                 className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${ready ? 'bg-accent/15 text-accent' : 'border border-dashed border-border text-muted'}`}
               >

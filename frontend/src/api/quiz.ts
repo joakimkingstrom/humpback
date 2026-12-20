@@ -13,6 +13,7 @@ export const LEVELS: [QuizLevel, string][] = [
   ['easy', 'Easy'],
   ['medium', 'Medium'],
   ['hard', 'Hard'],
+  ['adaptive', 'Adaptive'],
 ]
 
 export function levelName(level: QuizLevel): string {
@@ -28,7 +29,8 @@ export function useQuizKinds(libraryId: number) {
   })
 }
 
-/** A new game: ten questions at the level chosen (their answers stay on the server). */
+/** A new game: ten questions at the level chosen (their answers stay on the server). An
+ * adaptive game comes with its first question; each answer brings the next. */
 export function useStartQuiz(libraryId: number) {
   return useMutation({
     mutationFn: (level: QuizLevel) =>

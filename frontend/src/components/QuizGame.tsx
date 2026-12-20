@@ -9,10 +9,14 @@ import { Button, Notice } from './ui'
 
 /** How long the right answer shows before the next question (ms). */
 const REVEAL_MS = 2200
+/** An album cover's blur as the question starts (px): clear by the last tenth of the time. */
+const COVER_BLUR = 28
+const CLEAR_BY = 0.9
 
 /**
  * A game of the quiz: one question at a time with its countdown, the right answer shown
- * after each (from the server, which keeps them), and the score at the end.
+ * after each (from the server, which keeps them), and the score at the end. An adaptive
+ * game's questions come one at a time, each with the answer before it.
  */
 export function QuizGame({
   libraryId,
@@ -29,12 +33,13 @@ export function QuizGame({
   const [chosen, setChosen] = useState<number | null | undefined>(undefined) // undefined: not yet; null: out of time
   const [result, setResult] = useState<QuizAnswer | null>(null)
   const [results, setResults] = useState<QuizAnswer[]>([])
+  const [questions, setQuestions] = useState<QuizQuestion[]>(quiz.questions)
   const [shownAt, setShownAt] = useState(() => performance.now())
   const [now, setNow] = useState(() => performance.now())
   const answer = useAnswerQuiz()
   const limit = quiz.seconds * 1000
-  const question = quiz.questions[index]
-  const finished = results.length === quiz.questions.length
+  const question = questions[index]
+  const finished = results.at(-1)?.finished ?? false
   const waiting = chosen === undefined && !finished
 
   const send = useCallback(
@@ -48,6 +53,8 @@ export function QuizGame({
           onSuccess: (out) => {
             setResult(out)
             setResults((done) => [...done, out])
+            const following = out.next
+            if (following) setQuestions((asked) => [...asked, following])
           },
         },
       )
@@ -103,8 +110,14 @@ export function QuizGame({
         <p className="text-sm uppercase tracking-wider text-muted">The quiz · {levelName(quiz.level)}</p>
         <p className="font-display text-6xl font-bold tabular-nums">{formatCount(score)}</p>
         <p className="text-lg">
-          {right} of {quiz.questions.length} right
+          {right} of {quiz.count} right
         </p>
+        {quiz.skill != null && results.at(-1)?.skill != null && (
+          <p className="text-sm text-muted">
+            Your level: <span className="font-semibold text-text tabular-nums">{levelNumber(results.at(-1)!.skill!)}</span>, from{' '}
+            <span className="tabular-nums">{levelNumber(quiz.skill)}</span>
+          </p>
+        )}
         <ol className="flex justify-center gap-1.5" aria-label="Each question">
           {results.map((r, i) => (
             <li
@@ -127,11 +140,16 @@ export function QuizGame({
   const elapsed = waiting ? (now - shownAt) / 1000 : 0
   const score = results.at(-1)?.score ?? 0
   const picture = question.picture ? imageUrl(libraryId, question.picture, 512) : null
+  const cover = question.kind === 'cover'
+  // A cover clears as the time runs down, and shows whole once answered.
+  const blur = cover && waiting ? COVER_BLUR * Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
+  const skill = results.at(-1)?.skill ?? quiz.skill
   return (
-    <section aria-label={`Question ${index + 1} of ${quiz.questions.length}`} className="mx-auto max-w-2xl space-y-5">
+    <section aria-label={`Question ${index + 1} of ${quiz.count}`} className="mx-auto max-w-2xl space-y-5">
       <div className="flex items-center justify-between text-sm text-muted">
         <span className="tabular-nums">
-          Question {index + 1} of {quiz.questions.length}
+          Question {index + 1} of {quiz.count}
+          {skill != null && <> · Level {levelNumber(skill)}</>}
         </span>
         <span className="tabular-nums">
           <span className="font-semibold text-text">{formatCount(score)}</span> points
@@ -139,7 +157,19 @@ export function QuizGame({
       </div>
       {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
       <div className="flex flex-col items-center gap-4 text-center">
-        {picture && <img src={picture} alt="" className="pop-art size-40 rounded-2xl bg-surface-2 object-cover shadow-lg sm:size-48" />}
+        {picture &&
+          (cover ? (
+            <div className="pop-art size-56 overflow-hidden rounded-2xl bg-surface-2 shadow-lg sm:size-72">
+              <img
+                src={picture}
+                alt="An album cover"
+                className="size-full object-cover"
+                style={{ filter: blur > 0 ? `blur(${blur.toFixed(1)}px)` : undefined, transform: blur > 0 ? 'scale(1.1)' : undefined }}
+              />
+            </div>
+          ) : (
+            <img src={picture} alt="" className="pop-art size-40 rounded-2xl bg-surface-2 object-cover shadow-lg sm:size-48" />
+          ))}
         <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
         {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
       </div>
@@ -177,6 +207,11 @@ export function QuizGame({
       </div>
     </section>
   )
+}
+
+/** The adaptive level as players see it: 0 to 100. */
+function levelNumber(skill: number): number {
+  return Math.round(skill * 100)
 }
 
 type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
