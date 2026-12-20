@@ -191,11 +191,11 @@ it('colours the line along the bar’s top as the sound curve is, with it turned
     </QueryClientProvider>,
   )
   await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
-  // From calm blue to energetic red, faded: the part to come faint.
+  // From calm green to energetic red, faded: the part to come faint.
   await vi.waitFor(() => expect(container.querySelector('.np-track')).toHaveAttribute('data-colours'))
   const gradient = container.querySelector('linearGradient')!
   expect(gradient.querySelectorAll('stop').length).toBeGreaterThan(10)
-  expect(gradient.querySelector('stop')).toHaveAttribute('stop-color', 'rgb(74,156,240)')
+  expect(gradient.querySelector('stop')).toHaveAttribute('stop-color', 'rgb(76,187,108)')
   const id = gradient.id
   expect((container.querySelector('.np-played') as SVGElement).style.stroke).toBe(`url("#${id}")`)
   expect((container.querySelector('.np-track') as SVGElement).style.strokeOpacity).toBe('0.38')
