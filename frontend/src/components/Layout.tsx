@@ -357,7 +357,13 @@ export function Layout() {
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
-          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Humpback home'} onClick={(e) => waveFin(e.currentTarget)}>
+          {/* (2px down, so the word sits on the same line as the nav's text.) */}
+          <NavLink
+            to={play ? '/play' : '/'}
+            aria-label={play ? 'Play: home' : 'Humpback home'}
+            className="translate-y-0.5"
+            onClick={(e) => waveFin(e.currentTarget)}
+          >
             <Wordmark />
           </NavLink>
           <nav
