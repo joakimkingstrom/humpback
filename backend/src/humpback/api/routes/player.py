@@ -42,6 +42,7 @@ from humpback.api.schemas import (
     AlbumNeighbourOut,
     CloseEnoughOut,
     CoverOf,
+    ElsewhereOut,
     HubItemOut,
     LevelsOut,
     LyricLineOut,
@@ -926,6 +927,8 @@ async def timeline(
             client=own_plays.player_of(request.headers.get("user-agent")),
             address=request.client.host if request.client else None,
         ),
+        queue_id=body.queue_id,
+        item_id=body.item_id,
     )
     await db.commit()
     if _prefs(user).history:
@@ -940,6 +943,61 @@ async def timeline(
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
             await db.rollback()
     return TimelineOut(queue_version=version)
+
+
+@router.get("/elsewhere", response_model=list[ElsewhereOut])
+async def elsewhere(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    x_humpback_player: Annotated[str | None, Header(pattern=PLAYER_ID)] = None,
+) -> list[ElsewhereOut]:
+    """What your other players are playing, or were last (for a day), the latest first: to
+    carry on here from where one is, in the same queue."""
+    conn = await get_connection(db, user, library_id)
+    rows = await now_playing.elsewhere(db, user.id, conn.library_id, x_humpback_player)
+    if not rows:
+        return []
+    found = await db.execute(
+        select(Track, Album, Artist.title)
+        .outerjoin(
+            Album,
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
+        )
+        .outerjoin(
+            Artist,
+            and_(Artist.library_id == Track.library_id, Artist.item_key == Track.artist_item_key),
+        )
+        .where(
+            Track.library_id == conn.library_id,
+            Track.item_key.in_({r.item_key for r in rows}),
+        )
+    )
+    tracks = {t.item_key: (t, album, artist) for t, album, artist in found.all()}
+    now = dt.datetime.now(dt.UTC)
+    out: list[ElsewhereOut] = []
+    for row in rows:
+        if row.item_key not in tracks or row.queue_id is None or row.item_id is None:
+            continue
+        track, album, artist = tracks[row.item_key]
+        out.append(
+            ElsewhereOut(
+                player=row.player,
+                client=row.client,
+                playing=row.state in ("playing", "buffering") and now_playing.still(row, now),
+                queue_id=row.queue_id,
+                item_id=row.item_id,
+                item_key=track.item_key,
+                title=track.title,
+                artist=track.original_title or artist,
+                album=album.title if album else None,
+                thumb=(album.thumb if album else None) or track.thumb,
+                position_ms=now_playing.left_at(row, now),
+                duration_ms=row.duration_ms or track.duration_ms,
+                reported_at=row.reported_at,
+            )
+        )
+    return out
 
 
 async def _count(client: LibraryClient, body: TimelineIn, request: Request, player: str) -> None:

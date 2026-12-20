@@ -3097,6 +3097,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/player/elsewhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elsewhere
+         * @description What your other players are playing, or were last (for a day), the latest first: to
+         *     carry on here from where one is, in the same queue.
+         */
+        get: operations["elsewhere_api_libraries__library_id__player_elsewhere_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/player/queues/{queue_id}/dj": {
         parameters: {
             query?: never;
@@ -14260,6 +14281,47 @@ export interface components {
              * @description Files whose every tag hasn't been read yet.
              */
             unread: number;
+        };
+        /**
+         * ElsewhereOut
+         * @description Another of the person's players and where it is, to carry on from here.
+         */
+        ElsewhereOut: {
+            /** Player */
+            player: string;
+            /**
+             * Client
+             * @description What it is, for example Firefox · macOS.
+             */
+            client: string | null;
+            /**
+             * Playing
+             * @description Still playing there now.
+             */
+            playing: boolean;
+            /** Queue Id */
+            queue_id: number;
+            /** Item Id */
+            item_id: number;
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Position Ms */
+            position_ms: number;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
         };
         /** EmbedCoverIn */
         EmbedCoverIn: {
@@ -32105,6 +32167,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    elsewhere_api_libraries__library_id__player_elsewhere_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-humpback-player"?: string | null;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElsewhereOut"][];
                 };
             };
             /** @description Validation Error */

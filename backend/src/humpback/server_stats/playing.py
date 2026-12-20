@@ -55,12 +55,16 @@ async def told(
     position_ms: int,
     duration_ms: int | None,
     where: Where | None = None,
+    queue_id: int | None = None,
+    item_id: int | None = None,
 ) -> None:
-    """A player said what it's doing (its timeline)."""
+    """A player said what it's doing (its timeline), and in which queue."""
     row = await db.get(NowPlaying, (user_id, player))
     values: dict[str, Any] = {
         "library_id": library_id,
         "item_key": item_key,
+        "queue_id": queue_id,
+        "item_id": item_id,
         "state": state,
         "position_ms": max(0, position_ms),
         "duration_ms": duration_ms or None,
@@ -165,6 +169,41 @@ async def live(db: AsyncSession, now: dt.datetime | None = None) -> list[NowPlay
         elif since <= PLAYING_FOR:
             out.append(row)
     return sorted(out, key=lambda r: (r.state == "paused", r.user_id, r.player))
+
+
+async def elsewhere(
+    db: AsyncSession, user_id: int, library_id: int, player: str | None
+) -> list[NowPlaying]:
+    """The person's other players of this library that said which queue they play (Humpback's
+    own), the latest first: what can be carried on here. Each is kept a day."""
+    rows = await db.scalars(
+        select(NowPlaying)
+        .where(
+            NowPlaying.user_id == user_id,
+            NowPlaying.library_id == library_id,
+            NowPlaying.player != (player or ""),
+            NowPlaying.queue_id.is_not(None),
+            NowPlaying.item_key.is_not(None),
+            NowPlaying.subsonic.is_(False),
+        )
+        .order_by(NowPlaying.reported_at.desc())
+    )
+    return list(rows)
+
+
+def still(row: NowPlaying, now: dt.datetime | None = None) -> bool:
+    """Still playing there (it's said so lately), or paused a little while."""
+    since = (now or utcnow()) - row.reported_at
+    if row.state == "paused":
+        return since <= PAUSED_FOR
+    return row.state != "stopped" and since <= PLAYING_FOR
+
+
+def left_at(row: NowPlaying, now: dt.datetime | None = None) -> int:
+    """Where to carry on from (ms): where it is now while it plays, else where it last said."""
+    if row.state in ("playing", "buffering") and still(row, now):
+        return position(row, now)
+    return min(row.position_ms, row.duration_ms) if row.duration_ms else row.position_ms
 
 
 def position(row: NowPlaying, now: dt.datetime | None = None) -> int:

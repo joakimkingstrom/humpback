@@ -68,6 +68,9 @@ class NowPlaying(Base):
     player: Mapped[str] = mapped_column(String(80), primary_key=True)
     library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     item_key: Mapped[int | None] = mapped_column(BigInteger)
+    # The queue it's playing and its place there (Humpback's own players), to carry on elsewhere.
+    queue_id: Mapped[int | None] = mapped_column(BigInteger)
+    item_id: Mapped[int | None] = mapped_column(BigInteger)
     state: Mapped[str] = mapped_column(String(12))  # playing | paused | buffering | stopped
     position_ms: Mapped[int] = mapped_column(BigInteger, default=0)
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
