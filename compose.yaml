@@ -341,7 +341,9 @@ services:
     image: cloudflare/cloudflared:${CLOUDFLARE_VERSION:-2026.12.0}
     profiles: ["cloudflared"]
     restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
+    # Its metrics on Humpback's network only (not published): Server stats asks /ready whether
+    # the tunnel is up (CLOUDFLARED_METRICS_URL, http://cloudflared:2000 by default).
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
     environment:
       # Not required here, as with SearXNG's secret: without it, cloudflared says so and stops.
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
