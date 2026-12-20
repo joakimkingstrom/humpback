@@ -14,7 +14,7 @@ import { connectNative } from './player/native'
 import { followOutput } from './player/output'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
-import { RatePage } from './pages/RatePage'
+import { IntroGamePage, RatePage } from './pages/RatePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
 import { PairLinkPage } from './pages/PairLinkPage'
 import { AppSignInPage } from './pages/AppSignInPage'
@@ -143,6 +143,7 @@ const router = createBrowserRouter([
       { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'play/rediscover', element: <PlayRediscoverPage /> },
       { path: 'play/games', element: <GamesPage /> },
+      { path: 'play/games/intro', element: <IntroGamePage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
       { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },

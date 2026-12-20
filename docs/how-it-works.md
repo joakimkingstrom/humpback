@@ -219,8 +219,8 @@ Requests after using Phases 1–4 on the real library. Notes in italics are how 
 - Play buttons: playlist builder preview list, Rate cards and the Lists layout.
 - "Play songs" while rating cards: each card's song plays as it comes up (albums and artists: one of their top 3 songs, preferring ones without a silent intro); silence at the start is skipped. The next card's song is prepared ahead.
 
-**Guess the intro** (a mode of the card view in Rate)
-- Toggle "Guess the intro" on the card view. The card's artwork, artist and title are hidden and the song starts playing: the song itself, an album's or artist's popular songs (one of the top 3 by popularity, at random).
+**Guess the intro** (one of Play's Games, at /play/games/intro; Rate's card view with the game always on, and its own choices in `humpback.intro`; until 20 Dec it was a toggle on Rate)
+- Start it from Play → Games. The card's artwork, artist and title are hidden and the song starts playing: the song itself, an album's or artist's popular songs (one of the top 3 by popularity, at random).
 - 30 seconds per round. The artwork unblurs gradually over the round; then the artist is revealed (at 18 s), and finally the song's or album's title (at 26 s; not in artist mode, where the artist is the answer).
 - Guessing: a search field. Artists (and albums in album mode) are suggested from 3 letters. Songs: either pick the artist first and then search their songs, or search songs directly, shown from 5 letters (or 80% of the title for short titles).
 - Right answer or time up: everything is revealed, and the card can be rated as usual (swipe or stars). A wrong pick costs 3 seconds.
