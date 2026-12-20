@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, Float, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Date, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,9 +18,11 @@ __all__ = ["NowPlaying", "ServerSample", "StreamUse"]
 class ServerSample(Base):
     """One minute of one part: "machine" (the whole machine's CPU and memory), a container
     of Humpback's ("web", "worker", "analyser": its own CPU, as a share of the machine, and
-    memory), "database" and "media" (how fast they answered), or "cloudflare" (requests
-    that came through it, and where). `sent`: the audio sent that minute (bytes). Several
-    processes add to the same minute: the counts are summed, the rest is the highest. Kept
+    memory), "database" and "media" (how fast they answered; the media service's files
+    open), "cloudflare" (requests that came through it, and where), "cloudflared" (its
+    tunnel's connections) or "tailscale" (the bytes it has sent since it started, as a
+    running `total`). `sent`: the audio sent that minute (bytes). Several processes add to
+    the same minute: the counts (and files open) are summed, the rest is the highest. Kept
     for three days."""
 
     __tablename__ = "server_samples"
@@ -34,6 +36,9 @@ class ServerSample(Base):
     requests: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     typical_ms: Mapped[float | None] = mapped_column(Float)  # the median
     slow_ms: Mapped[float | None] = mapped_column(Float)  # the 95th percentile
+    open: Mapped[int | None] = mapped_column(Integer)  # files open now
+    connections: Mapped[int | None] = mapped_column(Integer)  # the tunnel's
+    total: Mapped[int | None] = mapped_column(BigInteger)  # a running counter, as it was
     note: Mapped[str | None] = mapped_column(Text)
 
 

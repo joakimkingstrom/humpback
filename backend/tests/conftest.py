@@ -39,6 +39,8 @@ os.environ["MUSICBRAINZ_CONTACT"] = "tests@example.org"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql://unused@localhost:1/unused"
 os.environ.pop("INITIAL_ADMIN", None)
 os.environ.pop("STATIC_DIR", None)
+# (No cloudflared here to ask: Server stats tests give one of their own.)
+os.environ["CLOUDFLARED_METRICS_URL"] = ""
 # Uploads, fonts and exports go to a throwaway folder, not the working tree.
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="humpback-test-")
 

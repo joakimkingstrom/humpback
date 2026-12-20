@@ -5,6 +5,7 @@ counting), the last 24 hours, and the top listeners."""
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import logging
 from typing import Any, Literal
 
@@ -250,7 +251,31 @@ async def links_playing(db: AsyncSession) -> list[PublicLinkPlayingOut]:
     return out
 
 
-async def _tailscale(settings: Settings) -> TailscaleStatsOut | None:
+async def tailscale_today(db: AsyncSession, since: dt.datetime) -> int | None:
+    """What Tailscale has sent since `since`, from the running totals the web app writes each
+    minute (each the bytes sent since Tailscale started: one lower than the last means it
+    started again, and counts from nothing)."""
+    found = (
+        await db.scalars(
+            select(ServerSample.total)
+            .where(
+                ServerSample.part == "tailscale",
+                ServerSample.at >= since - dt.timedelta(minutes=10),
+                ServerSample.total.is_not(None),
+            )
+            .order_by(ServerSample.at)
+        )
+    ).all()
+    totals = [t for t in found if t is not None]
+    if len(totals) < 2:
+        return None
+    sent = 0
+    for before, after in itertools.pairwise(totals):
+        sent += after - before if after >= before else after
+    return sent
+
+
+async def _tailscale(settings: Settings, db: AsyncSession) -> TailscaleStatsOut | None:
     """Tailscale as it says it is (None: its container isn't there)."""
     if not tailscale.available(settings):
         return None
@@ -269,6 +294,7 @@ async def _tailscale(settings: Settings) -> TailscaleStatsOut | None:
         relay=str(me.get("Relay") or "") or None,
         funnel=tailscale.read_serve(settings)[1],
         sent=sum(int(p.get("TxBytes") or 0) for p in peers),
+        sent_today=await tailscale_today(db, _local_midnight()),
     )
 
 
@@ -311,6 +337,7 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
             part="media",
             typical_ms=media.typical_ms if media else None,
             slow_ms=media.slow_ms if media else None,
+            files_open=media.open if media else None,
         )
     )
     cloudflare = (
@@ -320,9 +347,16 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
             )
         )
     ).one()
-    if cloudflare[0]:
+    tunnel = latest.get("cloudflared")
+    if cloudflare[0] or tunnel is not None:
         parts.append(
-            ServerPartOut(part="cloudflare", requests=int(cloudflare[0]), note=cloudflare[1])
+            ServerPartOut(
+                part="cloudflare",
+                requests=int(cloudflare[0] or 0),
+                note=cloudflare[1],
+                tunnel=bool(tunnel.connections) if tunnel is not None else None,
+                connections=tunnel.connections if tunnel is not None else None,
+            )
         )
     sent_today = await db.scalar(
         select(func.coalesce(func.sum(ServerSample.sent), 0)).where(
@@ -344,7 +378,7 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
         kbps=kbps,
         sent_today=int(sent_today or 0),
         parts=parts,
-        tailscale=await _tailscale(settings),
+        tailscale=await _tailscale(settings, db),
     )
 
 

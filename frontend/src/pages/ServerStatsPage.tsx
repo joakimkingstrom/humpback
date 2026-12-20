@@ -761,6 +761,15 @@ function Containers({ stats }: { stats: ServerStats }) {
                 ms(byName.get('media')!.slow_ms),
                 'Slow starts often mean the music is on a disk that had gone to sleep, or over the network.',
               ],
+              ...(byName.get('media')!.files_open !== null && byName.get('media')!.files_open !== undefined
+                ? [
+                    [
+                      'Files open',
+                      formatCount(byName.get('media')!.files_open!),
+                      'Files the media service is reading now: tracks being sent, and tracks being converted.',
+                    ] as [string, string, string],
+                  ]
+                : []),
             ]}
           />
         </div>
@@ -784,17 +793,39 @@ function Containers({ stats }: { stats: ServerStats }) {
                   ]
                 : []),
               ['Funnel', ts.funnel ? 'On' : 'Off', 'Funnel lets people outside your tailnet reach Humpback, for public links.'],
-              ['Sent', formatBytes(ts.sent), 'Sent to the tailnet’s devices since Tailscale started.'],
+              ts.sent_today !== null && ts.sent_today !== undefined
+                ? ['Sent today', formatBytes(ts.sent_today), 'Sent to the tailnet’s devices since midnight.']
+                : ['Sent', formatBytes(ts.sent), 'Sent to the tailnet’s devices since Tailscale started.'],
             ]}
           />
         </div>
       )}
       {cloudflare && (
         <div className={row}>
-          <PartName part="cloudflare" />
+          <PartName
+            part="cloudflare"
+            pill={
+              cloudflare.tunnel === null || cloudflare.tunnel === undefined ? undefined : cloudflare.tunnel ? (
+                <Pill tone="good">Tunnel connected</Pill>
+              ) : (
+                <Pill tone="converted" tip="cloudflared is running, but has no connection to Cloudflare.">
+                  Tunnel down
+                </Pill>
+              )
+            }
+          />
           <Stats
             items={[
               ['Through Cloudflare', `${formatCount(cloudflare.requests ?? 0)} requests in the last hour`],
+              ...(cloudflare.connections !== null && cloudflare.connections !== undefined
+                ? [
+                    [
+                      'Tunnel connections',
+                      formatCount(cloudflare.connections),
+                      'cloudflared keeps several connections to nearby Cloudflare data centres, in case one goes.',
+                    ] as [string, string, string],
+                  ]
+                : []),
               ...(cloudflare.note
                 ? [['Edge', cloudflare.note, 'The Cloudflare data centre the latest requests came through.'] as [string, string, string]]
                 : []),

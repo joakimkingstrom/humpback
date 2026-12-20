@@ -5,6 +5,9 @@ stops), as humpback.service_use does:
 - how long the database's answers take, and the media service's first bytes (`took`);
 - the requests that came through Cloudflare, and the data centre they came through
   (`through_cloudflare`);
+- the media service's files open now (`file_open`);
+- in the web app (which can reach them): the bytes Tailscale has sent since it started, and
+  how many connections cloudflared's tunnel has;
 - its container's CPU and memory; the worker also the whole machine's, and the analyser's
   (from the file the analyser keeps beside its results: humpback_sonic's usage.json).
 
@@ -22,7 +25,7 @@ import logging
 import statistics
 import time
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 from sqlalchemy import delete, func
@@ -48,6 +51,7 @@ _timings: dict[str, deque[float]] = {
 }
 _cloudflare = 0
 _edge: str | None = None
+_open = 0
 _machine_before: tuple[int, int] | None = None
 _own_before: tuple[int, float] | None = None
 
@@ -80,6 +84,17 @@ def through_cloudflare(ray: str) -> None:
     _, _, edge = ray.rpartition("-")
     if edge.isalpha() and len(edge) == 3:
         _edge = edge.upper()
+
+
+@contextlib.contextmanager
+def file_open() -> Iterator[None]:
+    """While a file is read from the media service (streamed, or converted)."""
+    global _open
+    _open += 1
+    try:
+        yield
+    finally:
+        _open -= 1
 
 
 def _percentiles(values: list[float]) -> tuple[float | None, float | None]:
@@ -143,14 +158,51 @@ def _readings() -> list[dict[str, Any]]:
                 }
             )
     for part, timings in _timings.items():
-        if timings:
-            typical, slow = _percentiles(list(timings))
-            timings.clear()
-            rows.append({"part": part, "typical_ms": typical, "slow_ms": slow, "requests": 0})
+        typical, slow = _percentiles(list(timings))
+        timings.clear()
+        row: dict[str, Any] = {"part": part, "typical_ms": typical, "slow_ms": slow}
+        if part == "media" and _part == "web":
+            row["open"] = _open
+        if typical is not None or "open" in row:
+            rows.append(row)
     if _cloudflare:
         rows.append({"part": "cloudflare", "requests": _cloudflare, "note": _edge})
         _cloudflare = 0
     return [r for r in rows if r["part"]]
+
+
+async def _tailscale() -> dict[str, Any] | None:
+    """What Tailscale has sent since it started (its peers' TxBytes), if it's there."""
+    from humpback import tailscale
+    from humpback.config import get_settings
+
+    settings = get_settings()
+    if not tailscale.available(settings):
+        return None
+    try:
+        data = await tailscale.raw_status(settings)
+    except Exception:  # (not up just now: nothing this minute)
+        return None
+    peers = (data.get("Peer") or {}).values()
+    return {"part": "tailscale", "total": sum(int(p.get("TxBytes") or 0) for p in peers)}
+
+
+async def _cloudflared() -> dict[str, Any] | None:
+    """How many connections cloudflared's tunnel has (its /ready), if it's there."""
+    import httpx
+
+    from humpback.config import get_settings
+
+    url = get_settings().cloudflared_metrics_url.rstrip("/")
+    if not url:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=3) as http:
+            got = await http.get(f"{url}/ready")
+        ready = int(got.json().get("readyConnections") or 0)
+    except Exception:  # (not running: Cloudflare isn't in use, or not this way)
+        return None
+    return {"part": "cloudflared", "connections": ready}
 
 
 async def write(db: AsyncSession, now: dt.datetime | None = None) -> None:
@@ -159,7 +211,12 @@ async def write(db: AsyncSession, now: dt.datetime | None = None) -> None:
 
     now = now or _now()
     minute = now.replace(second=0, microsecond=0)
-    for row in _readings():
+    rows = _readings()
+    if _part == "web":
+        for outside in (await _tailscale(), await _cloudflared()):
+            if outside is not None:
+                rows.append(outside)
+    for row in rows:
         stmt = insert(ServerSample).values(at=minute, **row)
         t = ServerSample
         x = stmt.excluded
@@ -174,6 +231,9 @@ async def write(db: AsyncSession, now: dt.datetime | None = None) -> None:
                     "memory_total": func.greatest(t.memory_total, x.memory_total),
                     "typical_ms": func.greatest(t.typical_ms, x.typical_ms),
                     "slow_ms": func.greatest(t.slow_ms, x.slow_ms),
+                    "open": func.coalesce(t.open, 0) + func.coalesce(x.open, 0),
+                    "connections": func.greatest(t.connections, x.connections),
+                    "total": func.greatest(t.total, x.total),
                     "note": func.coalesce(x.note, t.note),
                 },
             )

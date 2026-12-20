@@ -7,6 +7,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
@@ -389,3 +390,81 @@ async def test_the_top_listeners(app: FastAPI) -> None:
         ("owner", 2, 9001),
     ]
     assert (await owner.get("/api/server-stats/top", params={"period": "year"})).status_code == 422
+
+
+# --- what's outside: Tailscale, cloudflared, and the media service's files open ------------
+
+
+@pytest.mark.db
+async def test_files_open_tailscale_and_the_tunnel_are_written_by_the_web_app(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from humpback import tailscale
+    from humpback.config import get_settings
+
+    monkeypatch.setattr(counting, "_part", "web")
+    monkeypatch.setattr(tailscale, "available", lambda _settings: True)
+    sent = {"Peer": {"a": {"TxBytes": 5000}, "b": {"TxBytes": 2000}, "c": {}}}
+
+    async def status(_settings: object) -> dict[str, object]:
+        return sent
+
+    monkeypatch.setattr(tailscale, "raw_status", status)
+    monkeypatch.setattr(get_settings(), "cloudflared_metrics_url", "http://cloudflared.test:2000")
+    ready = plex.router.get("http://cloudflared.test:2000/ready")
+    ready.mock(return_value=httpx.Response(200, json={"status": 200, "readyConnections": 4}))
+
+    now = dt.datetime.now(dt.UTC).replace(second=30, microsecond=0)
+    async with get_sessionmaker()() as db:
+        with counting.file_open(), counting.file_open():
+            await counting.write(db, now)
+        rows = {s.part: s for s in await db.scalars(select(ServerSample))}
+        assert rows["media"].open == 2
+        assert rows["tailscale"].total == 7000
+        assert rows["cloudflared"].connections == 4
+        # Closed again; the tunnel down (cloudflared says so with a 503); Tailscale not there.
+        ready.mock(return_value=httpx.Response(503, json={"status": 503, "readyConnections": 0}))
+        monkeypatch.setattr(tailscale, "available", lambda _settings: False)
+        later = now + dt.timedelta(minutes=1)
+        await counting.write(db, later)
+        rows = {
+            s.part: s
+            for s in await db.scalars(
+                select(ServerSample).where(ServerSample.at == later.replace(second=0))
+            )
+        }
+    assert rows["media"].open == 0 and rows["cloudflared"].connections == 0
+    assert "tailscale" not in rows
+    # Not running at all: no row.
+    ready.mock(side_effect=httpx.ConnectError("no cloudflared"))
+    assert await counting._cloudflared() is None
+
+
+@pytest.mark.db
+async def test_what_tailscale_sent_today(app: FastAPI) -> None:
+    await signed_in(app)
+    midnight = dt.datetime(2026, 12, 20, tzinfo=dt.UTC)
+    async with get_sessionmaker()() as db:
+        assert await overview.tailscale_today(db, midnight) is None
+        # Before midnight (the start of today's count), then on; it started again at 00:03.
+        for minute, total in ((-1, 900), (1, 1000), (2, 1500), (3, 200), (4, 700)):
+            at = midnight + dt.timedelta(minutes=minute)
+            db.add(ServerSample(at=at, part="tailscale", total=total))
+        db.add(ServerSample(at=midnight - dt.timedelta(hours=2), part="tailscale", total=10))
+        await db.commit()
+        assert await overview.tailscale_today(db, midnight) == 100 + 500 + 200 + 500
+
+
+@pytest.mark.db
+async def test_the_page_shows_files_open_and_the_tunnel(app: FastAPI) -> None:
+    owner = await signed_in(app)
+    now = dt.datetime.now(dt.UTC).replace(second=0, microsecond=0)
+    async with get_sessionmaker()() as db:
+        db.add(ServerSample(at=now, part="media", typical_ms=12.0, open=3))
+        db.add(ServerSample(at=now, part="cloudflared", connections=4))
+        await db.commit()
+    parts = {p["part"]: p for p in (await owner.get("/api/server-stats")).json()["parts"]}
+    assert parts["media"]["files_open"] == 3
+    # The tunnel's up, though nothing has come through it yet.
+    assert (parts["cloudflare"]["tunnel"], parts["cloudflare"]["connections"]) == (True, 4)
+    assert parts["cloudflare"]["requests"] == 0

@@ -82,8 +82,14 @@ class ServerPartOut(BaseModel):
         default=None,
         description="The analyser: tracks left. Cloudflare: the data centre's code.",
     )
-    connections: int | None = Field(default=None, description="The database's, in use.")
+    connections: int | None = Field(
+        default=None, description="The database's in use; cloudflared: its tunnel's."
+    )
     connections_max: int | None = None
+    files_open: int | None = Field(default=None, description="The media service's, now.")
+    tunnel: bool | None = Field(
+        default=None, description="Cloudflare: its tunnel connected (None: not known)."
+    )
 
 
 class TailscaleStatsOut(BaseModel):
@@ -93,6 +99,9 @@ class TailscaleStatsOut(BaseModel):
     relay: str | None = Field(description="The nearest relay's region code (DERP).")
     funnel: bool
     sent: int = Field(description="Bytes sent to the other devices since Tailscale started.")
+    sent_today: int | None = Field(
+        default=None, description="Of those, today's (None: not counted yet today)."
+    )
 
 
 class ServerStatsOut(BaseModel):

@@ -22746,11 +22746,21 @@ export interface components {
             note?: string | null;
             /**
              * Connections
-             * @description The database's, in use.
+             * @description The database's in use; cloudflared: its tunnel's.
              */
             connections?: number | null;
             /** Connections Max */
             connections_max?: number | null;
+            /**
+             * Files Open
+             * @description The media service's, now.
+             */
+            files_open?: number | null;
+            /**
+             * Tunnel
+             * @description Cloudflare: its tunnel connected (None: not known).
+             */
+            tunnel?: boolean | null;
         };
         /** ServerStatsOut */
         ServerStatsOut: {
@@ -24973,6 +24983,11 @@ export interface components {
              * @description Bytes sent to the other devices since Tailscale started.
              */
             sent: number;
+            /**
+             * Sent Today
+             * @description Of those, today's (None: not counted yet today).
+             */
+            sent_today?: number | null;
         };
         /** TasteOut */
         TasteOut: {

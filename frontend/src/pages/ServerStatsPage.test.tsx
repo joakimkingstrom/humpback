@@ -92,10 +92,10 @@ function stats() {
       { part: 'web', cpu: 3.2, memory: 620_000_000 },
       { part: 'analyser', cpu: 40, memory: 1_900_000_000, note: '412' },
       { part: 'database', typical_ms: 1.4, slow_ms: 5.8, connections: 7, connections_max: 100 },
-      { part: 'media', typical_ms: 12, slow_ms: 70 },
-      { part: 'cloudflare', requests: 1204, note: 'ARN' },
+      { part: 'media', typical_ms: 12, slow_ms: 70, files_open: 2 },
+      { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4 },
     ],
-    tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 1_300_000_000 },
+    tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 9_800_000_000, sent_today: 1_300_000_000 },
   }
 }
 
@@ -213,6 +213,11 @@ describe('Server stats', () => {
     expect(screen.getByText('7 of 100')).toBeTruthy()
     expect(screen.getByText('Connected')).toBeTruthy()
     expect(screen.getByText('1,204 requests in the last hour')).toBeTruthy()
+    expect(screen.getByText('Tunnel connected')).toBeTruthy()
+    expect(screen.getByText('Tunnel connections')).toBeTruthy()
+    expect(screen.getByText('Files open')).toBeTruthy()
+    expect(screen.getByText('Sent today')).toBeTruthy()
+    expect(screen.getByText('1.3 GB')).toBeTruthy()
     // (No reading from the worker: no row for it.)
     expect(screen.queryByText('Worker')).toBeNull()
   })

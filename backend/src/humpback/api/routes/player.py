@@ -345,6 +345,8 @@ async def stream_file(
             asked = time.perf_counter()
             resp: httpx.Response = await cm.__aenter__()
             counting.took("media", (time.perf_counter() - asked) * 1000)
+            reading = counting.file_open()
+            reading.__enter__()
             break
         except httpx.HTTPError as exc:
             log.warning("Streaming song %s: %s (try %s)", item_key, type(exc).__name__, attempt)
@@ -359,6 +361,7 @@ async def stream_file(
         nonlocal closed
         if not closed:
             closed = True
+            reading.__exit__(None, None, None)
             await cm.__aexit__(None, None, None)
 
     if resp.status_code not in (200, 206):

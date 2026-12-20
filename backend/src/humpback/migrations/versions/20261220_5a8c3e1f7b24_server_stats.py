@@ -28,6 +28,9 @@ def upgrade() -> None:
         sa.Column("requests", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("typical_ms", sa.Float()),
         sa.Column("slow_ms", sa.Float()),
+        sa.Column("open", sa.Integer()),
+        sa.Column("connections", sa.Integer()),
+        sa.Column("total", sa.BigInteger()),
         sa.Column("note", sa.Text()),
     )
     op.create_table(
