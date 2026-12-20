@@ -330,7 +330,8 @@ function QueueRow({
       {dropBefore && <span aria-hidden className="absolute inset-x-2 -top-px z-[1] h-0.5 rounded bg-accent" />}
       {dropAfter && <span aria-hidden className="absolute inset-x-2 -bottom-px z-[1] h-0.5 rounded bg-accent" />}
       {grip && (
-        <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here">
+        // (Its wrapper out of the flow too: in the list item it would take a line above the row.)
+        <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here" className="absolute inset-y-0 left-0 z-[1]">
           <button
             type="button"
             aria-label={`Move ${item.title}`}
