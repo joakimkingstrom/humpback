@@ -119,8 +119,7 @@ class ServerStatsOut(BaseModel):
 
 
 class ServerHistoryOut(BaseModel):
-    """The last 24 hours, five minutes a point, the oldest first; None where nothing was
-    measured."""
+    """The span asked for, the oldest point first; None where nothing was measured."""
 
     at: list[str] = Field(description="Each point's start (ISO).")
     cpu: list[float | None]

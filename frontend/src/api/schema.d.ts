@@ -8827,7 +8827,8 @@ export interface paths {
         };
         /**
          * Server History
-         * @description The last 24 hours: the machine's CPU and memory, and the audio sent.
+         * @description The machine's CPU and memory, and the audio sent: the last five minutes, hour, eight
+         *     hours, 24 hours or seven days.
          */
         get: operations["server_history_api_server_stats_history_get"];
         put?: never;
@@ -22680,8 +22681,7 @@ export interface components {
         };
         /**
          * ServerHistoryOut
-         * @description The last 24 hours, five minutes a point, the oldest first; None where nothing was
-         *     measured.
+         * @description The span asked for, the oldest point first; None where nothing was measured.
          */
         ServerHistoryOut: {
             /**
@@ -41995,7 +41995,9 @@ export interface operations {
     };
     server_history_api_server_stats_history_get: {
         parameters: {
-            query?: never;
+            query?: {
+                span?: "5m" | "1h" | "8h" | "24h" | "7d";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -42009,6 +42011,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
