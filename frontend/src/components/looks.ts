@@ -46,6 +46,12 @@ export const navClass = ({ isActive }: { isActive: boolean }) =>
 export const navOutlinePill = (on = false) =>
   `pop-btn items-center gap-1.5 h-8.5 rounded-full border border-border px-3 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
+/** Two places side by side in one pill, the one you're in filled (the header's Explore and
+ * Play): its frame, and each side. Without `inline-flex`, for the one that's hidden on a phone. */
+export const switchFrame = 'pop-outline items-center h-8.5 rounded-full border border-border bg-surface p-0.5'
+export const switchSide = (on: boolean) =>
+  `pop-btn flex h-full items-center rounded-full px-3 text-sm font-medium transition-colors ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
 export const navMenuItem = (on: boolean) =>

@@ -22,7 +22,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, navClass, navMenuItem, navMenuPanel, navOutlinePill } from './looks'
+import { iconButton, navClass, navMenuItem, navMenuPanel, switchFrame, switchSide } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -131,50 +131,36 @@ function GoBack() {
 }
 
 /** Shell for signed-in pages; redirects to /login when signed out. */
-/** The way into Play mode (desktop only, as it is), and in it the way back to Explore. */
+/** Explore and Play side by side, where you are filled (desktop only, as Play is): a click on
+ * the other switches. */
 function ModeSwitch({ play }: { play: boolean }) {
   const navigate = useNavigate()
-  if (play) {
-    return (
-      <>
-        <Tooltip content="Back to Explore: the rest of the app">
-          <button
-            type="button"
-            onClick={() =>
-              switchMode(() => {
-                leavePlay()
-                navigate(explorePath())
-              })
-            }
-            data-tour="mode"
-            className={`hidden md:inline-flex ${navOutlinePill()}`}
-          >
-            <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-              <g fill="none" stroke="currentColor" strokeWidth={1.4}>
-                <circle cx="8" cy="8" r="6" />
-                <path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14M8 2C6.2 3.7 5.3 5.7 5.3 8S6.2 12.3 8 14" />
-              </g>
-            </svg>
-            Explore
-          </button>
-        </Tooltip>
-      </>
-    )
-  }
-  return (
-    <Tooltip content="Play: the player">
+  const toExplore = () =>
+    switchMode(() => {
+      leavePlay()
+      navigate(explorePath())
+    })
+  const toPlay = () => switchMode(() => navigate(enterPlay()))
+  const side = (name: 'Explore' | 'Play', on: boolean, go: () => void, tip: string) => {
+    const button = (
       <button
         type="button"
-        onClick={() => switchMode(() => navigate(enterPlay()))}
-        data-tour="mode"
-        className="pop-btn hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
+        aria-pressed={on}
+        onClick={on ? undefined : go}
+        // (The tour points at the way to the other.)
+        data-tour={on ? undefined : 'mode'}
+        className={switchSide(on)}
       >
-        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
-          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-        </svg>
-        Play
+        {name}
       </button>
-    </Tooltip>
+    )
+    return on ? button : <Tooltip content={tip}>{button}</Tooltip>
+  }
+  return (
+    <div role="group" aria-label="Explore or Play" className={`hidden md:inline-flex ${switchFrame}`}>
+      {side('Explore', !play, toExplore, 'Explore: the rest of the app')}
+      {side('Play', play, toPlay, 'Play: the player')}
+    </div>
   )
 }
 
