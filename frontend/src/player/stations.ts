@@ -20,12 +20,12 @@ export const GUEST_DJ_NAMES: Record<GuestDj, string> = {
 
 /** What each does, in the DJ menu (on what's playing: there's no "as that" before it). */
 export const GUEST_DJ_ABOUT: Record<GuestDj, string> = {
-  bridge: 'Between tracks that are far apart, adds one to five that bridge the gap.',
-  stretch: 'Between tracks that are far apart, adds one from halfway between them.',
+  bridge: 'When two tracks are far apart, adds one to five that bridge the gap.',
+  stretch: 'When two tracks are far apart, adds one from halfway between them.',
   freeze: 'After each of your tracks, adds one that sounds like it.',
   contempo: 'After each of your tracks, adds one from the same few years.',
   twofer: 'After each of your tracks, adds another by the same artist.',
-  groupie: 'After each of your tracks, adds one by an artist in their circle: similar artists, band members, and members’ other bands.',
+  groupie: 'After each of your tracks, adds one by an artist in their circle: similar artists, band members, and their other bands.',
   friends: 'After each of your tracks, adds one from your friends’ libraries.',
 }
 
@@ -36,16 +36,15 @@ export const DJ_NAMES: Record<StationSpec['dj'], string> = {
 }
 
 export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
-  none: 'Each track usually sounds like the one before, with the occasional surprise from anywhere in the library.',
-  bridge: 'As above, and between tracks that are very different it adds one to five tracks to bridge the gap.',
-  stretch: 'As above, and between tracks that are very different it adds one from halfway between them.',
-  freeze: 'As above, and after each track it adds one that sounds like it.',
-  contempo: 'As above, and after each track it adds one from the same few years.',
-  twofer: 'As above, and after each track it adds another by the same artist.',
-  groupie:
-    'As above, and after each track it adds one by an artist in their circle: similar artists, band members, and members’ other bands.',
-  friends: 'As above, and after each track it adds one from your friends’ libraries.',
-  arc: 'The energy builds for 30 minutes, then winds down for 15, and repeats.',
+  none: 'Each track sounds like the one before, with a surprise now and then from anywhere in the library.',
+  bridge: 'When two tracks are far apart, adds one to five that bridge the gap.',
+  stretch: 'When two tracks are far apart, adds one from halfway between them.',
+  freeze: 'After each track, adds one that sounds like it.',
+  contempo: 'After each track, adds one from the same few years.',
+  twofer: 'After each track, adds another by the same artist.',
+  groupie: 'After each track, adds one by an artist in their circle: similar artists, band members, and their other bands.',
+  friends: 'After each track, adds one from your friends’ libraries.',
+  arc: 'The energy builds for 30 minutes, winds down for 15, then starts again.',
 }
 
 /** A station's DJs: any of them. */
@@ -65,7 +64,7 @@ export function stationDjs(friends: boolean, current: StationSpec['dj']): Statio
 export const NO_ANALYSIS_NOTE = 'Sound analysis isn’t available yet, so this station plays without its DJ and sound dials for now'
 /** Why the DJs and the sound dials are greyed out. */
 export const NO_ANALYSIS_ABOUT =
-  'The DJs and the sound dials need Humpback’s sound analysis, which isn’t available yet. Your choices are kept and used again once it is.'
+  'The DJs and sound dials need Humpback’s sound analysis, which isn’t ready yet. Your choices are kept until it is.'
 
 /** Whether a station goes by the sound analysis: a DJ, Heaviness or the server's own dials
  * turned, an instrument, or instruments left out. (Energy has the tracks' genres to go on too,
