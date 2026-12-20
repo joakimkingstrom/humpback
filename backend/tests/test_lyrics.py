@@ -413,7 +413,7 @@ async def test_jobs_of_a_stopped_worker_are_closed(monkeypatch: pytest.MonkeyPat
         return []
 
     monkeypatch.setattr(worker.app.job_manager, "finish_job", finish_job)
-    monkeypatch.setattr(worker, "close_abandoned", close_abandoned)
+    monkeypatch.setattr("humpback.worker.housekeeping.close_abandoned", close_abandoned)
     await worker.close_stalled_jobs.func(timestamp=0)
     assert closed == [(7, Status.FAILED)]
 
