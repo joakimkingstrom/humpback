@@ -16,6 +16,11 @@ export const LEVELS: [QuizLevel, string][] = [
   ['adaptive', 'Adaptive'],
 ]
 
+/** Moving on to the next question by itself (after the answer shows), or on Next: a choice
+ * kept in this browser. */
+export const MOVE_ON_KEY = 'quiz-move-on'
+export const MOVE_ON = ['off', 'on'] as const
+
 export function levelName(level: QuizLevel): string {
   return LEVELS.find(([l]) => l === level)?.[1] ?? level
 }

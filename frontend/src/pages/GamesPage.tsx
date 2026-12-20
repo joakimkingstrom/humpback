@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import {
   LEVELS,
+  MOVE_ON,
+  MOVE_ON_KEY,
   useQuizKinds,
   useQuizLeaderboard,
   useStartQuiz,
@@ -12,6 +14,7 @@ import {
   type QuizLevel,
 } from '../api/quiz'
 import { QuizGame } from '../components/QuizGame'
+import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
 import { Avatar, Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
@@ -55,6 +58,7 @@ export function GamesPage() {
 
 function Games({ libraryId }: { libraryId: number }) {
   const [level, setLevel] = useStoredChoice<QuizLevel>('quiz-level', LEVEL_KEYS, 'medium')
+  const [moveOn, setMoveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [game, setGame] = useState<Quiz | null>(null)
   const start = useStartQuiz(libraryId)
   const play = () => start.mutate(level, { onSuccess: setGame })
@@ -85,9 +89,18 @@ function Games({ libraryId }: { libraryId: number }) {
             <Segmented label="Level" value={level} options={LEVELS} onChange={setLevel} tips={LEVEL_HELP} />
             <QuizKinds libraryId={libraryId} />
             {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
-            <Button variant="primary" busy={start.isPending} onClick={play}>
-              Start the quiz
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Button variant="primary" busy={start.isPending} onClick={play}>
+                Start the quiz
+              </Button>
+              <SwitchRow
+                label="Move on by itself"
+                help="After each answer, the next question comes up by itself after two seconds, instead of when you choose Next."
+                on={moveOn === 'on'}
+                onChange={(on) => setMoveOn(on ? 'on' : 'off')}
+                className="text-sm"
+              />
+            </div>
           </div>
         </Card>
         <Card

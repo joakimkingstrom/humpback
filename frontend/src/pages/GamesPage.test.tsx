@@ -123,7 +123,7 @@ beforeEach(() => {
         const correct = body.choice === ANSWERS[body.question]
         const points = correct ? 190 : 0
         const score = answered.reduce((sum, a) => sum + (a.choice === ANSWERS[a.question] ? 190 : 0), 0)
-        const finished = answered.length === QUIZ.questions.length
+        const finished = body.question === QUIZ.questions.length - 1
         if (finished)
           board = [
             {
@@ -189,7 +189,8 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   fireEvent.keyDown(window, { key: '3' })
   await waitFor(() => expect(answered[1]).toMatchObject({ question: 1, choice: 2 }))
 
-  // The score at the end, and on the scores after.
+  // The last answer shows too; then the score, and on the scores after.
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
   const end = await screen.findByRole('region', { name: 'Your score' })
   expect(within(end).getByText('190')).toBeTruthy()
   expect(within(end).getByText('1 of 2 right')).toBeTruthy()
@@ -226,8 +227,43 @@ it('plays an adaptive game: a question at a time, the cover clearing, and the le
   expect(within(second).getByText(/Level 45/)).toBeTruthy()
   expect(within(second).getByRole('heading', { name: NUMBER_ONE.prompt })).toBeTruthy()
   fireEvent.click(within(second).getByRole('button', { name: /Young Hearts Run Free/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
 
   const end = await screen.findByRole('region', { name: 'Your score' })
   expect(within(end).getByText('370')).toBeTruthy()
   expect(end.textContent).toContain('Your level: 50, from 40')
 })
+
+it('skips a question: the answer shows, and the next waits for Next unless it moves on by itself', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Start the quiz' }))
+  const first = await screen.findByRole('region', { name: 'Question 1 of 2' })
+  fireEvent.click(within(first).getByRole('button', { name: 'Skip' }))
+  expect(await within(first).findByText('Skipped')).toBeTruthy()
+  expect(answered[0]).toMatchObject({ question: 0, choice: null })
+  expect(within(first).getByRole('button', { name: /Beth Gibbons/ }).className).toContain('border-ok') // the answer
+  expect(within(first).queryByRole('button', { name: 'Skip' })).toBeNull()
+  // It waits for Next.
+  await new Promise((r) => setTimeout(r, 2600))
+  expect(screen.getByRole('region', { name: 'Question 1 of 2' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(await screen.findByRole('region', { name: 'Question 2 of 2' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /United Kingdom/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Your score' }))
+  expect(await screen.findByRole('region', { name: 'Your score' })).toBeTruthy()
+
+  // Moving on by itself, chosen on the Games page.
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Move on by itself' }))
+  expect(localStorage.getItem('quiz-move-on')).toBe('on')
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Question 1 of 2' })).getByRole('button', { name: /Beth Gibbons/ }))
+  expect(await screen.findByRole('region', { name: 'Question 2 of 2' }, { timeout: 4000 })).toBeTruthy()
+}, 15_000)

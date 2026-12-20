@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { imageUrl } from '../api/library'
-import { levelName, useAnswerQuiz, type Quiz, type QuizAnswer, type QuizChoice, type QuizQuestion } from '../api/quiz'
+import { MOVE_ON, MOVE_ON_KEY, levelName, useAnswerQuiz, type Quiz, type QuizAnswer, type QuizChoice, type QuizQuestion } from '../api/quiz'
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
 import { RoundClock } from './IntroGame'
+import { useStoredChoice } from '../storedChoice'
+import { Tooltip } from './Tooltip'
 import { Button, Notice } from './ui'
 
-/** How long the right answer shows before the next question (ms). */
+/** Moving on by itself (a choice on the Games page): how long the answer shows first (ms). */
 const REVEAL_MS = 2200
 /** An album cover's blur as the question starts (px): clear by the last tenth of the time. */
 const COVER_BLUR = 28
@@ -18,8 +20,9 @@ const PICTURE_SIZE = 'size-[clamp(9rem,calc(100dvh-40rem),28rem)] sm:size-[clamp
 
 /**
  * A game of the quiz: one question at a time with its countdown, the right answer shown
- * after each (from the server, which keeps them), and the score at the end. An adaptive
- * game's questions come one at a time, each with the answer before it.
+ * after each (from the server, which keeps them; a skip shows it too), and the score at the
+ * end. Next moves on (or it moves on by itself, if chosen). An adaptive game's questions come
+ * one at a time, each with the answer before it.
  */
 export function QuizGame({
   libraryId,
@@ -33,7 +36,10 @@ export function QuizGame({
   onClose: () => void
 }) {
   const [index, setIndex] = useState(0)
-  const [chosen, setChosen] = useState<number | null | undefined>(undefined) // undefined: not yet; null: out of time
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined) // undefined: not yet; null: skipped or out of time
+  const [skipped, setSkipped] = useState(false)
+  const [over, setOver] = useState(false) // the score shows
+  const [moveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [result, setResult] = useState<QuizAnswer | null>(null)
   const [results, setResults] = useState<QuizAnswer[]>([])
   const [questions, setQuestions] = useState<QuizQuestion[]>(quiz.questions)
@@ -42,14 +48,15 @@ export function QuizGame({
   const answer = useAnswerQuiz()
   const limit = quiz.seconds * 1000
   const question = questions[index]
-  const finished = results.at(-1)?.finished ?? false
-  const waiting = chosen === undefined && !finished
+  const finished = over
+  const waiting = chosen === undefined && !over
 
   const send = useCallback(
-    (choice: number | null) => {
+    (choice: number | null, skip = false) => {
       if (chosen !== undefined) return
       const ms = Math.min(limit, Math.round(performance.now() - shownAt))
       setChosen(choice)
+      setSkipped(skip)
       answer.mutate(
         { game: quiz.id, question: index, choice, ms },
         {
@@ -77,21 +84,26 @@ export function QuizGame({
   }, [limit, send, shownAt, waiting])
 
   const next = useCallback(() => {
-    if (!result || result.finished) return
+    if (!result) return
+    if (result.finished) {
+      setOver(true)
+      return
+    }
     setIndex((i) => i + 1)
     setChosen(undefined)
+    setSkipped(false)
     setResult(null)
     const at = performance.now()
     setShownAt(at)
     setNow(at)
   }, [result])
 
-  // After the answer shows a moment, on to the next question.
+  // Moving on by itself: after the answer shows a moment, on to the next question.
   useEffect(() => {
-    if (!result || result.finished) return
+    if (!result || moveOn !== 'on') return
     const later = setTimeout(next, REVEAL_MS)
     return () => clearTimeout(later)
-  }, [next, result])
+  }, [moveOn, next, result])
 
   // Keys 1 to 4 choose.
   useEffect(() => {
@@ -99,7 +111,8 @@ export function QuizGame({
       if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
       const n = Number(e.key)
       if (waiting && n >= 1 && n <= question.choices.length) send(n - 1)
-      else if (e.key === 'Enter' && result && !result.finished) next()
+      else if (waiting && e.key.toLowerCase() === 's') send(null, true)
+      else if (e.key === 'Enter' && result) next()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -195,16 +208,21 @@ export function QuizGame({
       </ul>
       <div className="flex min-h-10 items-center justify-center gap-3" aria-live="polite">
         {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
+        {waiting && (
+          <Tooltip content="Shows the answer, without points (S)">
+            <Button variant="ghost" onClick={() => send(null, true)}>
+              Skip
+            </Button>
+          </Tooltip>
+        )}
         {result && (
           <>
-            <p className={`font-semibold ${result.correct ? 'text-ok' : 'text-danger'}`}>
-              {result.correct ? `Right: ${result.points} points` : chosen === null ? 'Out of time' : 'Not that one'}
+            <p className={`font-semibold ${result.correct ? 'text-ok' : skipped ? 'text-muted' : 'text-danger'}`}>
+              {result.correct ? `Right: ${result.points} points` : skipped ? 'Skipped' : chosen === null ? 'Out of time' : 'Not that one'}
             </p>
-            {!result.finished && (
-              <Button size="sm" onClick={next}>
-                Next
-              </Button>
-            )}
+            <Button variant="primary" onClick={next}>
+              {result.finished ? 'Your score' : 'Next'}
+            </Button>
           </>
         )}
       </div>

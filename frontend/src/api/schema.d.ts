@@ -21571,7 +21571,7 @@ export interface components {
             question: number;
             /**
              * Choice
-             * @description None: the time ran out.
+             * @description None: skipped, or the time ran out.
              */
             choice: number | null;
             /**

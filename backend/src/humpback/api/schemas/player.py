@@ -354,7 +354,7 @@ class QuizOut(BaseModel):
 
 class QuizAnswerIn(BaseModel):
     question: int = Field(ge=0, description="Which question, from 0: answered in order.")
-    choice: int | None = Field(ge=0, le=3, description="None: the time ran out.")
+    choice: int | None = Field(ge=0, le=3, description="None: skipped, or the time ran out.")
     ms: int = Field(ge=0, le=600_000, description="How long it took.")
 
 
