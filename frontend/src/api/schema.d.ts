@@ -1500,6 +1500,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/tracks/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track Index
+         * @description Where each letter (by title, artist or album) or decade (by year) starts in Tracks, for
+         *     the same search, filters and sort: its position in the list, and how many tracks are under
+         *     it; a letter with many, the narrower jumps under it. Nothing for the other sorts.
+         */
+        get: operations["track_index_api_libraries__library_id__library_tracks_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/tracks/values": {
         parameters: {
             query?: never;
@@ -29091,6 +29113,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_index_api_libraries__library_id__library_tracks_index_get: {
+        parameters: {
+            query?: {
+                versions?: "one" | "all";
+                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+                desc?: boolean;
+                then?: string[];
+                q?: string | null;
+                tag?: number[];
+                year_from?: number | null;
+                year_to?: number | null;
+                /** @description At least this many stars; 0: not rated. */
+                rating?: number | null;
+                played?: ("yes" | "no") | null;
+                added_days?: number | null;
+                format?: string | null;
+                /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
+                lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
+                covers?: ("only" | "none" | "originals") | null;
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                cf?: string[];
+            };
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumIndexEntry"][];
                 };
             };
             /** @description Validation Error */

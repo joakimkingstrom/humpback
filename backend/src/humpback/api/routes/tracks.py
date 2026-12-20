@@ -34,7 +34,15 @@ from sqlalchemy.orm import aliased
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
-from humpback.api.schemas import TrackCover, TrackListPage, TrackRow, TrackValue, TrackValues
+from humpback.api.routes.library.albums import index_entries
+from humpback.api.schemas import (
+    AlbumIndexEntry,
+    TrackCover,
+    TrackListPage,
+    TrackRow,
+    TrackValue,
+    TrackValues,
+)
 from humpback.db.models import (
     Album,
     Artist,
@@ -541,40 +549,31 @@ def _column_filters(scope: _Scope, cf: list[str], skip: str | None) -> list[Any]
     return filters
 
 
-@router.get("/library/tracks", response_model=TrackListPage)
-async def list_tracks(
+@dataclasses.dataclass
+class _Listed:
+    """The tracks a list asks for, each song once or every version: `listed` (a CTE, with
+    their sort columns: `first` is the one asked for), in `order`."""
+
+    scope: _Scope
+    listed: Any
+    order: list[Any]
+    plays: Any
+    last_played: Any
+
+
+async def _listing(
+    db: Any,
+    user: Any,
     library_id: int,
-    db: DbDep,
-    user: UserDep,
-    asked: AskedDep,
-    versions: Literal["one", "all"] = Query(
-        default="one",
-        description="one: each song once (its oldest release, with how many versions it has); "
-        "all: every version as a row of its own.",
-    ),
-    versions_of: int | None = Query(
-        default=None,
-        description="Only this track's versions (the same artist and title without its "
-        "bracketed or dashed suffix), oldest first, the track itself among them.",
-    ),
-    sort: TrackSort = "artist",
-    desc: bool = False,
-    then: Annotated[
-        list[str],
-        Query(
-            max_length=2,
-            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
-            'for most first ("year", "plays:desc").',
-        ),
-    ] = [],  # noqa: B006 (FastAPI copies it)
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=200),
-) -> TrackListPage:
-    """Every track: searched (by title, artist or album); filtered by genre, style or mood (the
-    track's, its album's or its artist's; all of those asked for), by year, your rating,
-    played or not, added lately, file type, and lyrics, and by the columns' own filters
-    (`cf`); sorted by any column. By default each song is listed once, as its oldest release,
-    with how many versions there are of it (`versions_of` lists them)."""
+    asked: Asked,
+    versions: str,
+    versions_of: int | None,
+    sort: str,
+    desc: bool,
+    then: list[str],
+) -> _Listed | None:
+    """The tracks a list asks for and their order, for the list and its index alike (so the
+    index's positions are the list's). None when `versions_of` isn't a track there."""
     further: list[tuple[str, bool]] = []
     for asked_sort in then:
         if not re.match(THEN, asked_sort):
@@ -625,7 +624,7 @@ async def list_tracks(
             )
         ).first()
         if its is None:
-            return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
+            return None
         filters = [*filters, song_artist == its[0], song_title == its[1]]
         sort, desc, versions = "year", False, "all"
         further = []
@@ -708,12 +707,64 @@ async def list_tracks(
     else:
         listed_rows = listing(*order_by, literal(1).label("versions")).where(*filters)
     listed = listed_rows.cte("listed").prefix_with("MATERIALIZED")
-    total_of = select(func.count()).select_from(listed)
-    every_of = select(func.coalesce(func.sum(listed.c.versions), 0)).select_from(listed)
 
     def way(column: Any, most_first: bool) -> Any:
         return (column.desc() if most_first else column.asc()).nulls_last()
 
+    order = [
+        way(listed.c.first, desc),
+        *(way(listed.c[f"then{n}"], most) for n, (_, most) in enumerate(further)),
+        listed.c.by_artist,
+        listed.c.year.nulls_last(),
+        listed.c.by_album,
+        listed.c.disc.nulls_last(),
+        listed.c.number.nulls_last(),
+        listed.c.rk,
+    ]
+    return _Listed(scope, listed, order, plays, last_played)
+
+
+@router.get("/library/tracks", response_model=TrackListPage)
+async def list_tracks(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    asked: AskedDep,
+    versions: Literal["one", "all"] = Query(
+        default="one",
+        description="one: each song once (its oldest release, with how many versions it has); "
+        "all: every version as a row of its own.",
+    ),
+    versions_of: int | None = Query(
+        default=None,
+        description="Only this track's versions (the same artist and title without its "
+        "bracketed or dashed suffix), oldest first, the track itself among them.",
+    ),
+    sort: TrackSort = "artist",
+    desc: bool = False,
+    then: Annotated[
+        list[str],
+        Query(
+            max_length=2,
+            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
+            'for most first ("year", "plays:desc").',
+        ),
+    ] = [],  # noqa: B006 (FastAPI copies it)
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> TrackListPage:
+    """Every track: searched (by title, artist or album); filtered by genre, style or mood (the
+    track's, its album's or its artist's; all of those asked for), by year, your rating,
+    played or not, added lately, file type, and lyrics, and by the columns' own filters
+    (`cf`); sorted by any column. By default each song is listed once, as its oldest release,
+    with how many versions there are of it (`versions_of` lists them)."""
+    made = await _listing(db, user, library_id, asked, versions, versions_of, sort, desc, then)
+    if made is None:
+        return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
+    scope, listed, plays, last_played = made.scope, made.listed, made.plays, made.last_played
+    conn, state, cond, where = scope.conn, scope.state, scope.cond, scope.where
+    total_of = select(func.count()).select_from(listed)
+    every_of = select(func.coalesce(func.sum(listed.c.versions), 0)).select_from(listed)
     found_rows = (
         await db.execute(
             select(
@@ -722,16 +773,7 @@ async def list_tracks(
                 total_of.scalar_subquery(),
                 every_of.scalar_subquery(),
             )
-            .order_by(
-                way(listed.c.first, desc),
-                *(way(listed.c[f"then{n}"], most) for n, (_, most) in enumerate(further)),
-                listed.c.by_artist,
-                listed.c.year.nulls_last(),
-                listed.c.by_album,
-                listed.c.disc.nulls_last(),
-                listed.c.number.nulls_last(),
-                listed.c.rk,
-            )
+            .order_by(*made.order)
             .offset(offset)
             .limit(limit)
         )
@@ -913,6 +955,29 @@ async def list_tracks(
     return TrackListPage(
         items=items, total=total, every=every, offset=offset, limit=limit, formats=formats
     )
+
+
+@router.get("/library/tracks/index", response_model=list[AlbumIndexEntry])
+async def track_index(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    asked: AskedDep,
+    versions: Literal["one", "all"] = "one",
+    sort: TrackSort = "artist",
+    desc: bool = False,
+    then: Annotated[list[str], Query(max_length=2)] = [],  # noqa: B006 (FastAPI copies it)
+) -> list[AlbumIndexEntry]:
+    """Where each letter (by title, artist or album) or decade (by year) starts in Tracks, for
+    the same search, filters and sort: its position in the list, and how many tracks are under
+    it; a letter with many, the narrower jumps under it. Nothing for the other sorts."""
+    if sort not in ("title", "artist", "album", "year"):
+        return []
+    made = await _listing(db, user, library_id, asked, versions, None, sort, desc, then)
+    if made is None:
+        return []
+    firsts = await db.scalars(select(made.listed.c.first).order_by(*made.order))
+    return index_entries(list(firsts), letters=sort != "year")
 
 
 @router.get("/library/tracks/values", response_model=TrackValues)
