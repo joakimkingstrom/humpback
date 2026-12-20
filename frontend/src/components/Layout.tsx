@@ -342,8 +342,9 @@ export function Layout() {
 
   const nav = play ? PLAY_NAV : NAV
 
-  // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
-  const focus = location.pathname === '/library/rate'
+  // On a phone, Rate and Guess the intro take the whole screen (no header or tab bar); they
+  // have their own close button.
+  const focus = location.pathname === '/library/rate' || location.pathname === '/play/games/intro'
   // Play: every page the whole width, but Settings (at the left, as wide as in Explore).
   const settingsPage = location.pathname.startsWith('/settings')
   const phoneHidden = focus ? 'max-md:hidden' : ''

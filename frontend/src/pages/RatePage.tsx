@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useAlbum, useArtist, useTags } from '../api/library'
 import { useRate, useRateQueue, useUndoRating, type RateItem, type RateKind, type RateOrder, type RatePool } from '../api/ratings'
@@ -14,7 +14,7 @@ import { useGameSettings, useIntroRound } from '../game'
 import { fetchSample, useAddToGamePlaylist, useGameStats } from '../api/game'
 import { playSample, stopAudio, unlockAudio } from '../audio'
 import { StarRating } from '../components/StarRating'
-import { Badge, Button, Card, Notice, Spinner, UndoIcon } from '../components/ui'
+import { Badge, Button, Card, Notice, PageTitle, Spinner, UndoIcon } from '../components/ui'
 import { formatCompact, formatCount, formatDuration } from '../format'
 import { starsText, swipeResult } from '../swipe'
 import { useLibrary } from '../components/useLibrary'
@@ -23,6 +23,8 @@ type Layout = 'swipe' | 'desktop'
 type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layout; tag: number | null; game: boolean; autoplay: boolean }
 
 const STORAGE_KEY = 'humpback.rate'
+/** Guess the intro keeps its own choices (what to guess, genre, which ones). */
+const GAME_KEY = 'humpback.intro'
 const KINDS: [RateKind, string][] = [
   ['track', 'Tracks'],
   ['album', 'Albums'],
@@ -43,7 +45,8 @@ const ORDERS: [RateOrder, string][] = [
   ['popular', 'Most popular first'],
 ]
 
-function loadSettings(): Settings {
+/** Rate never plays the game; Guess the intro always does, on cards. */
+function loadSettings(game: boolean): Settings {
   const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches
   const defaults: Settings = {
     kind: 'track',
@@ -54,10 +57,11 @@ function loadSettings(): Settings {
     game: false,
     autoplay: false,
   }
+  const fixed: Partial<Settings> = game ? { layout: 'swipe', game: true, autoplay: false } : { game: false }
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') }
+    return { ...defaults, ...JSON.parse(localStorage.getItem(game ? GAME_KEY : STORAGE_KEY) ?? '{}'), ...fixed }
   } catch {
-    return defaults
+    return { ...defaults, ...fixed }
   }
 }
 
@@ -70,21 +74,7 @@ export function RatePage() {
   const { active, blocker } = useLibrary()
   return (
     <>
-      {/* On a phone Rate fills the screen (the app's header and tab bar are hidden): a slim
-          title bar with a close button back to the rest of the app. */}
-      <div className="mb-3 flex items-center justify-between md:hidden">
-        <span className="flex items-center gap-2 font-display text-lg font-bold">
-          <Mark className="size-5" />
-          Rate
-        </span>
-        <Link
-          to="/"
-          aria-label="Close Rate"
-          className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-lg text-muted hover:text-text"
-        >
-          ✕
-        </Link>
-      </div>
+      <PhoneBar title="Rate" closeTo="/" />
       <div className="hidden md:block">
         <p className="mb-4 text-sm text-muted">
           Ratings are saved under your own account.{' '}
@@ -93,13 +83,64 @@ export function RatePage() {
           </Link>
         </p>
       </div>
-      {blocker ?? <Rater libraryId={active!.id} />}
+      {blocker ?? <Rater libraryId={active!.id} game={false} />}
     </>
   )
 }
 
-function Rater({ libraryId }: { libraryId: number }) {
-  const [settings, setSettings] = useState<Settings>(loadSettings)
+/** Guess the intro, one of Play's Games: Rate's cards with the game on. */
+export function IntroGamePage() {
+  const { active, blocker } = useLibrary()
+  return (
+    <>
+      <PhoneBar title="Guess the intro" closeTo="/play/games" />
+      <div className="hidden md:block">
+        <PageTitle
+          help="A track starts playing with its card hidden: guess it before the time runs out, then rate it."
+          action={
+            <div className="flex gap-3 text-sm">
+              <Link to="/history/scores" className="text-accent underline">
+                Scores
+              </Link>
+              <Link to="/settings/explore/games/intro" className="text-accent underline">
+                Settings
+              </Link>
+            </div>
+          }
+        >
+          Guess the intro
+        </PageTitle>
+      </div>
+      {blocker ?? <Rater libraryId={active!.id} game />}
+    </>
+  )
+}
+
+/**
+ * On a phone Rate and Guess the intro fill the screen (the app's header and tab bar are
+ * hidden): a slim title bar with a close button back to the rest of the app.
+ */
+function PhoneBar({ title, closeTo }: { title: string; closeTo: string }) {
+  return (
+    <div className="mb-3 flex items-center justify-between md:hidden">
+      <span className="flex items-center gap-2 font-display text-lg font-bold">
+        <Mark className="size-5" />
+        {title}
+      </span>
+      <Link
+        to={closeTo}
+        aria-label={`Close ${title}`}
+        className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-lg text-muted hover:text-text"
+      >
+        ✕
+      </Link>
+    </div>
+  )
+}
+
+function Rater({ libraryId, game }: { libraryId: number; game: boolean }) {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(game))
+  const navigate = useNavigate()
   // On a phone the game opens with how it works and a Start tap (which also lets iPhones
   // play the music); elsewhere it starts straight away.
   const [gameStarted, setGameStarted] = useState(false)
@@ -108,7 +149,7 @@ function Rater({ libraryId }: { libraryId: number }) {
     const next = { ...settings, ...patch }
     setSettings(next)
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      localStorage.setItem(game ? GAME_KEY : STORAGE_KEY, JSON.stringify(next))
     } catch {
       // storage unavailable: the choice lasts for this visit
     }
@@ -188,7 +229,7 @@ function Rater({ libraryId }: { libraryId: number }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
-          label="What to rate"
+          label={game ? 'What to guess' : 'What to rate'}
           value={settings.kind}
           options={KINDS}
           onChange={(kind) => update({ kind })}
@@ -225,15 +266,20 @@ function Rater({ libraryId }: { libraryId: number }) {
             onChange={(pool) => update({ pool })}
             options={POOLS.map(([value, label]) => ({ value, label }))}
           />
-          <Select
-            label="Order"
-            value={settings.order}
-            onChange={(order) => update({ order })}
-            options={ORDERS.map(([value, label]) => ({ value, label }))}
-          />
-          <div className="md:hidden">
-            <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
-          </div>
+          {/* (In the game, the popularity setting picks the order, unless it's "mixed".) */}
+          {(!game || gameSettings.popularity === 'mixed') && (
+            <Select
+              label="Order"
+              value={settings.order}
+              onChange={(order) => update({ order })}
+              options={ORDERS.map(([value, label]) => ({ value, label }))}
+            />
+          )}
+          {!game && (
+            <div className="md:hidden">
+              <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
+            </div>
+          )}
           {settings.layout === 'swipe' && !settings.game && (
             <Tooltip content="Play each card’s track as it comes up (for albums and artists, one of their most popular tracks).">
               <button
@@ -252,24 +298,6 @@ function Rater({ libraryId }: { libraryId: number }) {
               </button>
             </Tooltip>
           )}
-          {settings.layout === 'swipe' && (
-            <Tooltip content="A track plays with the card hidden: guess it within 30 seconds, then rate it.">
-              <button
-                type="button"
-                aria-pressed={settings.game}
-                onClick={() => {
-                  unlockAudio() // a tap: lets the game play sound on iPhones
-                  setGameStarted(false)
-                  update({ game: !settings.game })
-                }}
-                className={`rounded-lg border px-3 py-[7px] text-sm font-medium ${
-                  settings.game ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface-2 text-muted hover:text-text'
-                }`}
-              >
-                ♪ Guess the intro
-              </button>
-            </Tooltip>
-          )}
         </div>
         <div className="flex items-center gap-2 md:ml-auto">
           <Tooltip content="Undo your last rating (repeat to go further back)">
@@ -278,9 +306,11 @@ function Rater({ libraryId }: { libraryId: number }) {
               <span className="max-md:hidden">Undo</span>
             </Button>
           </Tooltip>
-          <div className="hidden md:block">
-            <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
-          </div>
+          {!game && (
+            <div className="hidden md:block">
+              <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
+            </div>
+          )}
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
@@ -316,7 +346,7 @@ function Rater({ libraryId }: { libraryId: number }) {
             unlockAudio()
             setGameStarted(true)
           }}
-          onCancel={() => update({ game: false })}
+          onCancel={() => void navigate('/play/games')}
         />
       ) : settings.layout === 'swipe' ? (
         <SwipeView {...props} onSwiped={(item) => swiped.current.push(item)} setAutoplay={(autoplay) => update({ autoplay })} />

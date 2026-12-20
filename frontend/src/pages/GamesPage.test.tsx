@@ -143,6 +143,8 @@ beforeEach(() => {
         return json({ correct, answer: ANSWERS[body.question], points, score, finished })
       }
       if (url.pathname === '/api/quiz/leaderboard') return json(board)
+      if (url.pathname === '/api/game/stats')
+        return json([{ mode: 'album', rounds: 12, correct: 9, points: 1234, best_streak: 5, streak: 0 }])
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -267,3 +269,17 @@ it('skips a question: the answer shows, and the next waits for Next unless it mo
   fireEvent.click(within(await screen.findByRole('region', { name: 'Question 1 of 2' })).getByRole('button', { name: /Beth Gibbons/ }))
   expect(await screen.findByRole('region', { name: 'Question 2 of 2' }, { timeout: 4000 })).toBeTruthy()
 }, 15_000)
+
+it('opens Guess the intro from its card, with your points in each mode', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const points = await screen.findByRole('list', { name: 'Your points' })
+  expect(points.textContent).toBe('Albums1,234 points · best streak 5')
+  expect(screen.getByRole('link', { name: 'Play Guess the intro' }).getAttribute('href')).toBe('/play/games/intro')
+})

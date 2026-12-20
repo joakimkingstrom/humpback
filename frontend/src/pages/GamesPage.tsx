@@ -13,6 +13,9 @@ import {
   type QuizLeaderboardRow,
   type QuizLevel,
 } from '../api/quiz'
+import { useGameStats, type GameMode } from '../api/game'
+import { unlockAudio } from '../audio'
+import { buttonClass } from '../components/looks'
 import { QuizGame } from '../components/QuizGame'
 import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
@@ -108,13 +111,14 @@ function Games({ libraryId }: { libraryId: number }) {
           help="A track starts playing with its card hidden: guess the track, album, or artist before the time runs out."
         >
           <div className="space-y-4">
-            <p className="text-sm text-muted">Played on Rate’s cards: turn it on under Options, in card view.</p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/library/rate" className="text-sm font-medium text-accent underline">
-                Rate
+            <IntroBest />
+            <div className="flex flex-wrap items-center gap-3">
+              {/* (The tap also lets iPhones play the music.) */}
+              <Link to="/play/games/intro" className={buttonClass('primary')} onClick={unlockAudio}>
+                Play Guess the intro
               </Link>
               <Link to="/history/scores" className="text-sm font-medium text-accent underline">
-                Its scores
+                Scores
               </Link>
             </div>
           </div>
@@ -122,6 +126,32 @@ function Games({ libraryId }: { libraryId: number }) {
       </div>
       <Scores />
     </div>
+  )
+}
+
+const MODE_NAMES: Record<GameMode, string> = { track: 'Tracks', album: 'Albums', artist: 'Artists' }
+
+/** Your own points and best streak in each mode of Guess the intro you've played. */
+function IntroBest() {
+  const stats = useGameStats()
+  const played = (stats.data ?? []).filter((s) => s.rounds > 0)
+  if (played.length === 0)
+    return <p className="text-sm text-muted">Guess the track, the album, or the artist. Then rate it and swipe on.</p>
+  return (
+    <ul className="space-y-1 text-sm" aria-label="Your points">
+      {(['track', 'album', 'artist'] as const).map((mode) => {
+        const s = played.find((p) => p.mode === mode)
+        if (!s) return null
+        return (
+          <li key={mode} className="flex justify-between gap-3">
+            <span className="text-muted">{MODE_NAMES[mode]}</span>
+            <span className="tabular-nums">
+              {formatCount(s.points)} points · best streak {formatCount(s.best_streak)}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
