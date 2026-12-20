@@ -119,6 +119,11 @@ describe('Layout', () => {
       await waitFor(() => expect(screen.getByText('Home page')).toBeInTheDocument())
       expect(logos()).toBe(1)
       fireEvent.click(screen.getByRole('button', { name: /Play/ }))
+      // (The switch moves at once; the page follows once it has faded.)
+      expect(within(screen.getByRole('group', { name: 'Explore or Play' })).getByRole('button', { name: 'Play' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
       await waitFor(() => expect(screen.getByText('Play home')).toBeInTheDocument())
       expect(logos()).toBe(1)
     }

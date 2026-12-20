@@ -46,11 +46,15 @@ export const navClass = ({ isActive }: { isActive: boolean }) =>
 export const navOutlinePill = (on = false) =>
   `pop-btn items-center gap-1.5 h-8.5 rounded-full border border-border px-3 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
-/** Two places side by side in one pill, the one you're in filled (the header's Explore and
- * Play): its frame, and each side. Without `inline-flex`, for the one that's hidden on a phone. */
-export const switchFrame = 'pop-outline items-center h-8.5 rounded-full border border-border bg-surface p-0.5'
+/** Two places side by side in one pill, the one you're in in the accent colour (the header's
+ * Explore and Play): its frame (each side the same width), the accent sliding between them
+ * (`second`: under the second), and each side. Without `grid`, for the one that's hidden on a
+ * phone. */
+export const switchFrame = 'pop-outline relative grid-cols-2 items-center h-8.5 rounded-full border border-border bg-surface p-0.5'
+export const switchThumb = (second: boolean) =>
+  `pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-full bg-accent transition-transform duration-300 ease-out motion-reduce:transition-none ${second ? 'translate-x-full' : 'translate-x-0'}`
 export const switchSide = (on: boolean) =>
-  `pop-btn flex h-full items-center rounded-full px-3 text-sm font-medium transition-colors ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+  `pop-btn relative flex h-full w-full items-center justify-center rounded-full px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${on ? 'text-on-accent' : 'text-muted hover:text-text'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
