@@ -133,8 +133,8 @@ async def give(
 ) -> dict[str, Any]:
     """A server of the open network asks what this one's listeners taught the dials.
     BadSignature, Busy, Stopped or open_analysis.NotGiven. The caller commits."""
-    signer, _ = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, _ = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     row = await db.get(OpenServer, signer)
     if row is not None and row.stopped_at is not None:
