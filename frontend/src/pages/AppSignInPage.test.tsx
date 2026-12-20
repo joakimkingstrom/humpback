@@ -19,7 +19,7 @@ function LoginSpy() {
   return <p>Sign in, then back to {(location.state as { from: string }).from}</p>
 }
 
-function show(signedIn: boolean, leave = vi.fn(), link = LINK) {
+function show(signedIn: boolean, leave = vi.fn(), link = LINK, access: string | null = null) {
   const posted: unknown[] = []
   vi.stubGlobal(
     'fetch',
@@ -31,7 +31,7 @@ function show(signedIn: boolean, leave = vi.fn(), link = LINK) {
         return signedIn ? json({ id: 1, username: 'joakim', preferences: {} }) : json({ detail: 'Not signed in' }, 401)
       if (path === '/api/auth/app-sign-in' && input.method === 'POST') {
         posted.push(await input.json())
-        return json({ code: 'the-code' })
+        return json({ code: 'the-code', access })
       }
       return json({ detail: 'Not found' }, 404)
     }),
@@ -58,7 +58,7 @@ it('sends the code back to the app once the person says yes', async () => {
   const { leave, posted } = show(true)
   fireEvent.click(await screen.findByRole('button', { name: 'Continue as joakim' }))
   expect(await screen.findByText('You’re signed in to the app. You can close this tab.')).toBeInTheDocument()
-  expect(posted).toEqual([{ challenge: CHALLENGE }])
+  expect(posted).toEqual([{ challenge: CHALLENGE, access: false }])
   expect(leave).toHaveBeenCalledWith('http://127.0.0.1:51234/signed-in?code=the-code&state=abcdefghijklmnop')
 })
 
@@ -97,8 +97,15 @@ it('sends the iPhone app its code at its own address', async () => {
   expect(await screen.findByText('Sign in to the iPhone app?')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Continue as joakim' }))
   expect(await screen.findByText('You’re signed in to the app. You can close this tab.')).toBeInTheDocument()
-  expect(posted).toEqual([{ challenge: CHALLENGE }])
+  expect(posted).toEqual([{ challenge: CHALLENGE, access: true }])
   expect(leave).toHaveBeenCalledWith('humpback://signed-in?code=the-code&state=abcdefghijklmnop')
+})
+
+it('gives the iPhone app Cloudflare Access’s token too, behind Access', async () => {
+  const { leave } = show(true, vi.fn(), IPHONE_LINK, 'the.access.token')
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue as joakim' }))
+  expect(await screen.findByText('You’re signed in to the app. You can close this tab.')).toBeInTheDocument()
+  expect(leave).toHaveBeenCalledWith('humpback://signed-in?code=the-code&state=abcdefghijklmnop&access=the.access.token')
 })
 
 it('closes the iPhone’s sheet with no code when the person says no', async () => {

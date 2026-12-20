@@ -161,6 +161,38 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
     assert await dj("friends", 301, avoid=[303, 305]) == []
 
 
+async def test_not_by_the_artists_just_heard(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The DJs leave out the artists of the last tracks heard (the one playing's too), while
+    there's anything else to pick: in a library with as many artists as call for it."""
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.player import guest_dj
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+
+    async def dj(name: GuestDj, after: int, **more: Any) -> list[int]:
+        got = await pickers.dj(owner, sid, name, after, **more)
+        return [s.item_key for s in got.songs]
+
+    # Three artists: too few to leave any out (Paranoid Android or Glory Box after Karma Police).
+    assert {(await dj("freeze", 301, avoid=[301]))[0] for _ in range(30)} == {300, 304}
+    monkeypatch.setattr(guest_dj, "artist_gap", lambda _: 20)
+    # Not Radiohead again after Karma Police.
+    assert {(await dj("freeze", 301, avoid=[301]))[0] for _ in range(10)} == {304}
+    # Unless there's nothing else: Glory Box already in the queue, Paranoid Android after all.
+    assert await dj("freeze", 301, avoid=[304, 301]) == [300]
+    assert await dj("contempo", 303, avoid=[303]) == [302]  # (OKNOTOK's years: Radiohead's)
+    # The Encore is the same artist's by its nature.
+    assert await dj("twofer", 300, avoid=[300]) in ([301], [302], [303])
+
+
 async def test_in_dev_mode_the_djs_say_why(
     app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RatePage } from './RatePage'
+import { IntroGamePage, RatePage } from './RatePage'
 
 /** jsdom can't play audio: a stand-in that "loads" and "plays" at once. */
 class FakeAudio extends EventTarget {
@@ -49,7 +49,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   game = {}
-  localStorage.setItem('humpback.rate', JSON.stringify({ layout: 'swipe', game: true, kind: 'track' }))
+  localStorage.setItem('humpback.intro', JSON.stringify({ kind: 'track' }))
   localStorage.setItem('humpback.rate.swiped', '1')
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
@@ -138,7 +138,7 @@ describe('Guess the intro', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <RatePage />
+          <IntroGamePage />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -199,7 +199,7 @@ describe('Guess the intro on an iPhone', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <RatePage />
+          <IntroGamePage />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -219,7 +219,7 @@ describe('Guess the intro settings', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
-          <RatePage />
+          <IntroGamePage />
         </MemoryRouter>
       </QueryClientProvider>,
     )

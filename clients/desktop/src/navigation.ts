@@ -4,6 +4,8 @@
  * out of the window's history.
  */
 
+import type { Handled } from './bridge'
+
 /** What Reload does: ask Play (it reloads keeping the music going), or reload the page as a
  * browser would (the connect screen, or a Play from before it could). */
 export function reloadAction(playHandlesIt: boolean, fully: boolean): 'play' | 'reload' | 'reload-ignoring-cache' {
@@ -35,10 +37,10 @@ export function shouldClearHistory(entries: string[], current: string, onServer:
 }
 
 /** What Play does itself: Reload, and (3) drawing the title bar. */
-export type Handled = 'reload' | 'titlebar'
+export type { Handled }
 
 /** What Play hears it handles: only what the app knows of. */
 export function handledFrom(sent: unknown): Set<Handled> {
-  const known: Handled[] = ['reload', 'titlebar']
+  const known: Handled[] = ['reload', 'titlebar', 'undo-rating']
   return new Set(Array.isArray(sent) ? known.filter((what) => sent.includes(what)) : [])
 }

@@ -209,8 +209,8 @@ async def give(
 ) -> dict[str, Any]:
     """A server of the open network asks for a bucket of what this one says. BadSignature,
     Busy, Stopped, NotGiven, or ValueError (not a bucket). The caller commits."""
-    signer, said = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, said = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     try:
         asks = _Asks.model_validate(said)

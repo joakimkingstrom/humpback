@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from humpback import maintenance
+from humpback import maintenance, worker
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
     FileScan,
@@ -132,3 +132,13 @@ async def test_edits_leave_tag_history_after_90_days(app: FastAPI, plex: FakePle
         changes = list(await db.scalars(select(TagChange.change_set_id)))
         assert len(changes) == 2
         assert await maintenance.prune_undo_history(db) == 0
+
+
+def test_every_task_keeps_its_name() -> None:
+    """Jobs waiting in the queue are found by their task's name: each is
+    `humpback.worker.<function>` wherever in humpback.worker it lives, as when they all lived
+    in one file."""
+    ours = {name: task for name, task in worker.app.tasks.items() if "procrastinate" not in name}
+    assert len(ours) > 70
+    for name, task in ours.items():
+        assert name == f"humpback.worker.{task.func.__name__}"

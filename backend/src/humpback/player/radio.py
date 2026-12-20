@@ -50,13 +50,15 @@ from humpback.player.guest_dj import (
 )
 from humpback.player.mixing import Mix, follows, mixes
 from humpback.player.own_ears import OwnEars
-from humpback.player.variety import along, heard_lately
+from humpback.player.variety import along, artist_gap, heard_lately, spaced
 from humpback.playlists.builder import Song, add_sound, matching_songs, weights
 from humpback.playlists.definition import Definition, Dials
 from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
-ARTIST_GAP = 5  # an artist doesn't come back within this many songs (when there's a choice)
+# An artist doesn't come back within this many songs, when there's a choice: more in a library
+# with many artists (humpback.player.variety.artist_gap).
+ARTIST_GAP = 5
 POOL_TTL = 600.0  # seconds a source's songs are kept (the library doesn't change that fast)
 # How long an older one is still used, so a station starts at once: it's made again
 # meanwhile, after the response (warm). Older than this, a station waits for it.
@@ -245,6 +247,7 @@ async def next_songs(
         )
     played = list(history)
     taken = set(played)
+    gap = max(ARTIST_GAP, artist_gap(len({s.artist_key for s in allowed})))
     # Versions of a song played count as played (by artist and title).
     seen_titles = {(by_key[k].artist_key, by_key[k].title.lower()) for k in played if k in by_key}
     out: list[RadioSong] = []
@@ -284,7 +287,8 @@ async def next_songs(
             at = elapsed_s + len(out) * SONG_S
             dials = dials.model_copy(update={"energy": arc_energy(at)})
             lean = f", the energy arc at {arc_energy(at)} ({at // 60} minutes in)"
-        recent = {by_key[k].artist_key for k in played[-ARTIST_GAP:] if k in by_key}
+        latest = [by_key[k].artist_key for k in reversed(played[-gap:]) if k in by_key]
+        recent = set(latest)
         prev = played[-1] if played else None
         last = mix.get(prev) if prev is not None else None
         pick: Song | None = None
@@ -321,7 +325,10 @@ async def next_songs(
         if prev is not None and spec.dj == "bridge" and far:
             path = await sonic_path(prev, pick.item_key, own)
             on = [by_key[k] for k in path if k in by_key]
-            bridged = along(on, bridge_length(len(on), *bridge), heard, rng)
+            n = bridge_length(len(on), *bridge)
+            # (Nor by the artist it leads to, nor those just played, while there are others.)
+            on, _ = spaced(on, lambda s: s.artist_key, [pick.artist_key, *latest])
+            bridged = along(on, n, heard, rng)
             for song in bridged:
                 extra(song)
             if dj_log.on():

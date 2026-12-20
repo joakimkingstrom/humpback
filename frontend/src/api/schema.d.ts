@@ -152,8 +152,10 @@ export interface paths {
         put?: never;
         /**
          * Sign The App In
-         * @description Yes, in a browser, to signing the desktop app in as whoever's signed in here: a code for
-         *     the app that sent this challenge (humpback.auth.app_sign_in).
+         * @description Yes, in a browser, to signing an app in as whoever's signed in here: a code for the app
+         *     that sent this challenge (humpback.auth.app_sign_in). Behind Cloudflare Access, the iPhone
+         *     app also asks for Access's token, since it can't use the browser's cookie: the one this
+         *     browser came with, so the app gets through Access as the same person.
          */
         post: operations["sign_the_app_in_api_auth_app_sign_in_post"];
         delete?: never;
@@ -3424,6 +3426,48 @@ export interface paths {
          *     when it doesn't exist yet). Songs already in it are left out.
          */
         post: operations["add_to_game_playlist_api_libraries__library_id__game_playlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/quiz/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiz Kinds
+         * @description Each kind of question: what there is to ask about, and what it needs first.
+         */
+        get: operations["quiz_kinds_api_libraries__library_id__quiz_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Quiz
+         * @description A new game: ten questions at the level asked for, without their answers. An adaptive
+         *     game starts with one, at the player's level from their last adaptive game; each answer
+         *     brings the next.
+         */
+        post: operations["start_quiz_api_libraries__library_id__quiz_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8778,6 +8822,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/server-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server Stats
+         * @description Now: what's playing, the links being played, the machine and the containers.
+         */
+        get: operations["server_stats_api_server_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server-stats/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Count
+         * @description How many streams are playing now (for the header's icon).
+         */
+        get: operations["stream_count_api_server_stats_streams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server-stats/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server History
+         * @description The machine's CPU and memory, and the audio sent: the last five minutes, hour, eight
+         *     hours, 24 hours or seven days.
+         */
+        get: operations["server_history_api_server_stats_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server-stats/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Top Listeners
+         * @description The top listeners in the period: today, the last 7 or 30 days, or all time.
+         */
+        get: operations["top_listeners_api_server_stats_top_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discover-art/{mbid}/{kind}": {
         parameters: {
             query?: never;
@@ -9200,6 +9325,47 @@ export interface paths {
          *     starts), or one of an album's or artist's most popular songs without a silent intro.
          */
         get: operations["rate_sample_api_libraries__library_id__rate_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/{game_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description One answer, in order: whether it's right, the right choice, and the points.
+         */
+        post: operations["answer_api_quiz__game_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiz Leaderboard
+         * @description Everyone's finished games on this server (at one level, or all): the most points
+         *     first, with their best and latest game.
+         */
+        get: operations["quiz_leaderboard_api_quiz_leaderboard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11758,6 +11924,11 @@ export interface components {
         AppSignInCodeOut: {
             /** Code */
             code: string;
+            /**
+             * Access
+             * @description When asked for: Cloudflare Access's token for this server, as the browser came with it. None when it didn't come through Access.
+             */
+            access?: string | null;
         };
         /**
          * AppSignInIn
@@ -11766,6 +11937,12 @@ export interface components {
         AppSignInIn: {
             /** Challenge */
             challenge: string;
+            /**
+             * Access
+             * @description Also give the app the Cloudflare Access token this browser came through with (the iPhone app: it can't use Safari's cookies, so it sends the token itself).
+             * @default false
+             */
+            access: boolean;
         };
         /**
          * AppSignInRedeemIn
@@ -12153,6 +12330,11 @@ export interface components {
              * @description Where they're from (ISO code), when sorted by country.
              */
             country_code?: string | null;
+            /**
+             * Genre
+             * @description Their main genre, in Library → Artists: of their own genres, the one most of their albums have too; with none of their own, the one most of their albums have.
+             */
+            genre?: string | null;
             /** Summary */
             summary: string | null;
             /** @description What a source has written, for one with no text of its own (`summary`). */
@@ -12333,6 +12515,11 @@ export interface components {
              * @description Where they're from (ISO code), when sorted by country.
              */
             country_code?: string | null;
+            /**
+             * Genre
+             * @description Their main genre, in Library → Artists: of their own genres, the one most of their albums have too; with none of their own, the one most of their albums have.
+             */
+            genre?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {
@@ -20181,6 +20368,60 @@ export interface components {
              */
             guest_dj?: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
         };
+        /** PlayingNowOut */
+        PlayingNowOut: {
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Player */
+            player: string;
+            /** Library Id */
+            library_id: number;
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Year */
+            year: number | null;
+            /**
+             * Thumb
+             * @description The cover, as the library's pictures are asked for.
+             */
+            thumb: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "playing" | "paused" | "buffering";
+            /** Position Ms */
+            position_ms: number;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** @description None: not known (nothing was sent). */
+            quality: components["schemas"]["TrackQualityOut"] | null;
+            /**
+             * Client
+             * @description The player: "Safari · macOS", an app's name.
+             */
+            client: string | null;
+            /** Subsonic */
+            subsonic: boolean;
+            /** Address */
+            address: string | null;
+            /** Network */
+            network: ("lan" | "wan") | null;
+            /** Location */
+            location: string | null;
+            /** Country Code */
+            country_code: string | null;
+        };
         /** PlaylistAddIn */
         PlaylistAddIn: {
             /**
@@ -20830,6 +21071,12 @@ export interface components {
              */
             instance_notifications: boolean;
             /**
+             * Server Stats Count
+             * @description Admins: how many streams are playing, on the header's Server stats icon.
+             * @default true
+             */
+            server_stats_count: boolean;
+            /**
              * Cover Source
              * @description Album covers: the source an album opens on.
              * @default deezer
@@ -21003,6 +21250,53 @@ export interface components {
             rated_artists: number;
             /** Gigs */
             gigs: number;
+        };
+        /** PublicLinkPlayingOut */
+        PublicLinkPlayingOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @description album | song | tape | cd | soniverse
+             */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Maker Id */
+            maker_id: number;
+            /** Maker */
+            maker: string;
+            /** Maker Thumb Url */
+            maker_thumb_url: string | null;
+            /**
+             * Listening
+             * @description Listeners who started a track in the last 10 minutes.
+             */
+            listening: number;
+            /**
+             * Countries
+             * @description Their countries (ISO codes), from their addresses.
+             */
+            countries: string[];
+            /**
+             * Quality
+             * @description The most a link sends: original, cd or a bitrate.
+             */
+            quality: string;
+            /**
+             * Sent Today
+             * @description Bytes sent today.
+             */
+            sent_today: number;
+            /**
+             * Bandwidth Mb
+             * @description What a link may send in a day (MB); None: no limit.
+             */
+            bandwidth_mb: number | null;
+            /** Plays */
+            plays: number;
         };
         /**
          * PublicShareOut
@@ -21290,6 +21584,185 @@ export interface components {
              * @description When it started (the energy arc's place).
              */
             started_at: string;
+        };
+        /** QuizAnswerIn */
+        QuizAnswerIn: {
+            /**
+             * Question
+             * @description Which question, from 0: answered in order.
+             */
+            question: number;
+            /**
+             * Choice
+             * @description None: skipped, or the time ran out.
+             */
+            choice: number | null;
+            /**
+             * Ms
+             * @description How long it took.
+             */
+            ms: number;
+        };
+        /** QuizAnswerOut */
+        QuizAnswerOut: {
+            /** Correct */
+            correct: boolean;
+            /**
+             * Answer
+             * @description The right choice.
+             */
+            answer: number;
+            /** Points */
+            points: number;
+            /**
+             * Score
+             * @description The game's score so far.
+             */
+            score: number;
+            /** Finished */
+            finished: boolean;
+            /** @description An adaptive game: the next question, chosen by how it's going. */
+            next?: components["schemas"]["QuizQuestionOut"] | null;
+            /**
+             * Skill
+             * @description An adaptive game: the player's level now (0 to 1).
+             */
+            skill?: number | null;
+        };
+        /** QuizChoiceOut */
+        QuizChoiceOut: {
+            /** Label */
+            label: string;
+            /**
+             * Sub
+             * @description The artist, for a track.
+             */
+            sub?: string | null;
+            /**
+             * Picture
+             * @description A library picture's path.
+             */
+            picture?: string | null;
+            /**
+             * Photo
+             * @description A band member's photo, its address.
+             */
+            photo?: string | null;
+            /**
+             * Country
+             * @description An ISO country code.
+             */
+            country?: string | null;
+        };
+        /** QuizIn */
+        QuizIn: {
+            /**
+             * Level
+             * @default medium
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "adaptive";
+        };
+        /** QuizKindOut */
+        QuizKindOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            /**
+             * Have
+             * @description What there is to ask about: bands, albums, tracks...
+             */
+            have: number;
+            /**
+             * Need
+             * @description What it needs before it's asked.
+             */
+            need: number;
+        };
+        /** QuizLeaderboardRow */
+        QuizLeaderboardRow: {
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** You */
+            you: boolean;
+            /**
+             * Points
+             * @description All finished games' points.
+             */
+            points: number;
+            /** Games */
+            games: number;
+            /**
+             * Correct
+             * @description Questions answered right, in all.
+             */
+            correct: number;
+            /** Questions */
+            questions: number;
+            /** Best Score */
+            best_score: number;
+            /** Last Score */
+            last_score: number | null;
+            /** Last Played At */
+            last_played_at: string | null;
+        };
+        /** QuizOut */
+        QuizOut: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "adaptive";
+            /**
+             * Seconds
+             * @description The time for each question.
+             */
+            seconds: number;
+            /**
+             * Count
+             * @description How many questions the game has.
+             */
+            count: number;
+            /**
+             * Questions
+             * @description The questions: an adaptive game's first only (each answer brings the next).
+             */
+            questions: components["schemas"]["QuizQuestionOut"][];
+            /**
+             * Skill
+             * @description An adaptive game: the player's level as it starts (0 to 1).
+             */
+            skill?: number | null;
+        };
+        /** QuizQuestionOut */
+        QuizQuestionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            /** Prompt */
+            prompt: string;
+            /**
+             * Quote
+             * @description A lyric line, for 'Which track has this line?'.
+             */
+            quote: string | null;
+            /**
+             * Picture
+             * @description The artist's picture or the album's cover (path). A cover question's is shown blurred, clearing as the time runs out.
+             */
+            picture: string | null;
+            /** Choices */
+            choices: components["schemas"]["QuizChoiceOut"][];
         };
         /** RadioStationIn */
         RadioStationIn: {
@@ -22491,10 +22964,128 @@ export interface components {
             /** Keys */
             keys: string[];
         };
+        /**
+         * ServerHistoryOut
+         * @description The span asked for, the oldest point first; None where nothing was measured.
+         */
+        ServerHistoryOut: {
+            /**
+             * At
+             * @description Each point's start (ISO).
+             */
+            at: string[];
+            /** Cpu */
+            cpu: (number | null)[];
+            /** Memory */
+            memory: (number | null)[];
+            /** Memory Total */
+            memory_total: number | null;
+            /**
+             * Mbps
+             * @description Audio sent, Mbit/s on average.
+             */
+            mbps: (number | null)[];
+        };
         /** ServerNameIn */
         ServerNameIn: {
             /** Name */
             name: string;
+        };
+        /**
+         * ServerPartOut
+         * @description One of Humpback's containers, or Cloudflare, as it last reported (in the last few
+         *     minutes); None where it isn't measured.
+         */
+        ServerPartOut: {
+            /** Part */
+            part: string;
+            /**
+             * Cpu
+             * @description Percent of the whole machine.
+             */
+            cpu?: number | null;
+            /**
+             * Memory
+             * @description Bytes in use.
+             */
+            memory?: number | null;
+            /**
+             * Typical Ms
+             * @description The median answer's time.
+             */
+            typical_ms?: number | null;
+            /**
+             * Slow Ms
+             * @description The 95th percentile's.
+             */
+            slow_ms?: number | null;
+            /**
+             * Requests
+             * @description Cloudflare: in the last hour.
+             */
+            requests?: number | null;
+            /**
+             * Note
+             * @description The analyser: tracks left. Cloudflare: the data centre's code.
+             */
+            note?: string | null;
+            /**
+             * Connections
+             * @description The database's in use; cloudflared: its tunnel's.
+             */
+            connections?: number | null;
+            /** Connections Max */
+            connections_max?: number | null;
+            /**
+             * Files Open
+             * @description The media service's, now.
+             */
+            files_open?: number | null;
+            /**
+             * Tunnel
+             * @description Cloudflare: its tunnel connected (None: not known).
+             */
+            tunnel?: boolean | null;
+        };
+        /** ServerStatsOut */
+        ServerStatsOut: {
+            /** Playing */
+            playing: components["schemas"]["PlayingNowOut"][];
+            /** Links */
+            links: components["schemas"]["PublicLinkPlayingOut"][];
+            /** Cores */
+            cores: number;
+            /**
+             * Cpu
+             * @description The whole machine's, percent (the last minute).
+             */
+            cpu: number | null;
+            /**
+             * Memory
+             * @description The whole machine's in use (bytes).
+             */
+            memory: number | null;
+            /** Memory Total */
+            memory_total: number | null;
+            /**
+             * Streams
+             * @description Playing now: people's players and links' listeners.
+             */
+            streams: number;
+            /**
+             * Kbps
+             * @description About what the streams playing now take.
+             */
+            kbps: number;
+            /**
+             * Sent Today
+             * @description Audio sent today (bytes).
+             */
+            sent_today: number;
+            /** Parts */
+            parts: components["schemas"]["ServerPartOut"][];
+            /** @description None: not in use. */
+            tailscale: components["schemas"]["TailscaleStatsOut"] | null;
         };
         /** ServiceEnabledIn */
         ServiceEnabledIn: {
@@ -24168,6 +24759,11 @@ export interface components {
             /** Tracks */
             tracks: number;
         };
+        /** StreamCountOut */
+        StreamCountOut: {
+            /** Streams */
+            streams: number;
+        };
         /**
          * SuggestionArtOut
          * @description fanart.tv artwork of a top suggestion (kept by Humpback): where to load each.
@@ -24642,6 +25238,41 @@ export interface components {
             disconnected: boolean;
             /** Error */
             error?: string | null;
+        };
+        /** TailscaleStatsOut */
+        TailscaleStatsOut: {
+            /**
+             * State
+             * @description Running, NeedsLogin, Stopped, …
+             */
+            state: string;
+            /**
+             * Online
+             * @description The tailnet's other devices online now.
+             */
+            online: number;
+            /**
+             * Devices
+             * @description The tailnet's other devices.
+             */
+            devices: number;
+            /**
+             * Relay
+             * @description The nearest relay's region code (DERP).
+             */
+            relay: string | null;
+            /** Funnel */
+            funnel: boolean;
+            /**
+             * Sent
+             * @description Bytes sent to the other devices since Tailscale started.
+             */
+            sent: number;
+            /**
+             * Sent Today
+             * @description Of those, today's (None: not counted yet today).
+             */
+            sent_today?: number | null;
         };
         /** TasteOut */
         TasteOut: {
@@ -25162,6 +25793,26 @@ export interface components {
              */
             artist_item_key?: number | null;
         };
+        /** TopListenerOut */
+        TopListenerOut: {
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Scrobbles */
+            scrobbles: number;
+            /** Hours */
+            hours: number;
+            /**
+             * Sent
+             * @description Audio sent (bytes).
+             */
+            sent: number;
+            /** Top Artist */
+            top_artist: string | null;
+        };
         /** TrackCover */
         TrackCover: {
             /** Artist */
@@ -25296,6 +25947,29 @@ export interface components {
              * @description The best lyrics its files have (word-synced, synced, plain, instrumental or none); None: the lyrics icons preference is off, or its files haven't been read.
              */
             lyrics?: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
+        };
+        /** TrackQualityOut */
+        TrackQualityOut: {
+            /**
+             * Original
+             * @description Sent as the file is.
+             */
+            original: boolean;
+            /**
+             * Text
+             * @description What was sent: "FLAC 24-bit/96 kHz", "AAC 256 kbps".
+             */
+            text: string;
+            /**
+             * Source
+             * @description The file it was converted from.
+             */
+            source?: string | null;
+            /**
+             * Kbps
+             * @description About how many kbit a second it takes.
+             */
+            kbps?: number | null;
         };
         /**
          * TrackRow
@@ -32105,6 +32779,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GamePlaylistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quiz_kinds_api_libraries__library_id__quiz_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizKindOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_quiz_api_libraries__library_id__quiz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizOut"];
                 };
             };
             /** @description Validation Error */
@@ -41564,6 +42304,108 @@ export interface operations {
             };
         };
     };
+    server_stats_api_server_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatsOut"];
+                };
+            };
+        };
+    };
+    stream_count_api_server_stats_streams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamCountOut"];
+                };
+            };
+        };
+    };
+    server_history_api_server_stats_history_get: {
+        parameters: {
+            query?: {
+                span?: "5m" | "1h" | "8h" | "24h" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    top_listeners_api_server_stats_top_get: {
+        parameters: {
+            query?: {
+                period?: "today" | "7" | "30" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopListenerOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     discover_artwork_api_discover_art__mbid___kind__get: {
         parameters: {
             query?: never;
@@ -42278,6 +43120,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameRoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_quiz__game_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quiz_leaderboard_api_quiz_leaderboard_get: {
+        parameters: {
+            query?: {
+                level?: ("easy" | "medium" | "hard" | "adaptive") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizLeaderboardRow"][];
                 };
             };
             /** @description Validation Error */

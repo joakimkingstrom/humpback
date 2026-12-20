@@ -14,7 +14,7 @@ import { connectNative } from './player/native'
 import { followOutput } from './player/output'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
-import { RatePage } from './pages/RatePage'
+import { IntroGamePage, RatePage } from './pages/RatePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
 import { PairLinkPage } from './pages/PairLinkPage'
 import { AppSignInPage } from './pages/AppSignInPage'
@@ -32,6 +32,7 @@ const { HistoryLayout, ListensPage } = pages(() => import('./pages/HistoryPage')
 const { TracksPage } = pages(() => import('./pages/TracksPage'), 'TracksPage')
 const { ShareMixesPage } = pages(() => import('./pages/ShareMixesPage'), 'ShareMixesPage')
 const { PlayRadiosPage } = pages(() => import('./pages/PlayPages'), 'PlayRadiosPage')
+const { GamesPage } = pages(() => import('./pages/GamesPage'), 'GamesPage')
 const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } = pages(
   () => import('./pages/LibraryPage'),
   'AlbumPage',
@@ -41,6 +42,7 @@ const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPag
   'LibraryPage',
 )
 const { LibraryStatsPage } = pages(() => import('./pages/LibraryStatsPage'), 'LibraryStatsPage')
+const { ServerStatsPage } = pages(() => import('./pages/ServerStatsPage'), 'ServerStatsPage')
 const { SoniversePage } = pages(() => import('./pages/SoniversePage'), 'SoniversePage')
 const { RequestsPage } = pages(() => import('./pages/RequestsPage'), 'RequestsPage')
 const { LyricsPage } = pages(() => import('./pages/LyricsPage'), 'LyricsPage')
@@ -140,12 +142,15 @@ const router = createBrowserRouter([
       { path: 'play/share', element: <ShareMixesPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'play/rediscover', element: <PlayRediscoverPage /> },
+      { path: 'play/games', element: <GamesPage /> },
+      { path: 'play/games/intro', element: <IntroGamePage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
       { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },
       { path: 'library/artists/:key', element: <ArtistPage /> },
       { path: 'library/albums/:key', element: <AlbumPage /> },
       { path: 'library/tags/:id', element: <TagPage /> },
+      { path: 'server', element: <ServerStatsPage /> },
       {
         path: 'gigs',
         element: <GigsLayout />,

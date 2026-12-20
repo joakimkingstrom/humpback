@@ -27,6 +27,11 @@ class ArtistSummary(BaseModel):
     country_code: str | None = Field(
         default=None, description="Where they're from (ISO code), when sorted by country."
     )
+    genre: str | None = Field(
+        default=None,
+        description="Their main genre, in Library → Artists: of their own genres, the one most "
+        "of their albums have too; with none of their own, the one most of their albums have.",
+    )
 
 
 class CoverStatArtist(BaseModel):

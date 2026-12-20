@@ -32,6 +32,7 @@ server = [
     "numpy>=2.4",
     "pillow>=13.0.0",
     "procrastinate>=3.11.0,<4",
+    "prometheus-client>=0.27.0",
     "psycopg[binary,pool]>=3.3.9",
     "pyjwt[crypto]>=2.10",
     "pyyaml>=6.0.3",

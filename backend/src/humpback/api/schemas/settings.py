@@ -535,6 +535,10 @@ class Preferences(BaseModel):
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Humpback's services."
     )
+    server_stats_count: bool = Field(
+        default=True,
+        description="Admins: how many streams are playing, on the header's Server stats icon.",
+    )
     cover_source: Literal[
         "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "servers"
     ] = Field(default="deezer", description="Album covers: the source an album opens on.")

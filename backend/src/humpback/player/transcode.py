@@ -27,6 +27,7 @@ from humpback.config import Settings
 from humpback.db.models import Track
 from humpback.library_client import LibraryClient
 from humpback.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
+from humpback.server_stats import counting
 
 log = logging.getLogger(__name__)
 
@@ -117,12 +118,15 @@ async def transcoded(
             async with _semaphore, shared.lock(f"file:{path}"):
                 if await asyncio.to_thread(path.exists):
                     return path
-                code, text = await _run_piped(exe, client, track.part_key, partial, make, TIMEOUT)
-                if code != 0 or not partial.exists() or partial.stat().st_size == 0:
-                    log.debug("piped transcode failed (%s), downloading: %s", code, text[-500:])
-                    code, text = await _run_downloaded(
+                with counting.file_open():
+                    code, text = await _run_piped(
                         exe, client, track.part_key, partial, make, TIMEOUT
                     )
+                    if code != 0 or not partial.exists() or partial.stat().st_size == 0:
+                        log.debug("piped transcode failed (%s), downloading: %s", code, text[-500:])
+                        code, text = await _run_downloaded(
+                            exe, client, track.part_key, partial, make, TIMEOUT
+                        )
         except (PreviewError, OSError) as exc:
             partial.unlink(missing_ok=True)
             log.warning("transcoding %s to %s failed: %s", track.item_key, target, exc)

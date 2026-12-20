@@ -70,6 +70,8 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/health", None),
     ("/api/docs", None),
     ("/api/openapi.json", None),
+    # Prometheus's numbers (humpback.metrics).
+    ("/metrics", "admin"),
     # The server's settings.
     ("/api/admin", "admin"),
     ("/api/own-library", "admin"),
@@ -78,6 +80,7 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/shared-libraries", "admin"),
     ("/api/sharing", "admin"),
     ("/api/status", "admin"),
+    ("/api/server-stats", "admin"),
     ("/api/news/admin", "admin"),
     ("/api/libraries/{}/sync", "admin"),
     ("/api/libraries/{}/shared", "admin"),
@@ -96,11 +99,13 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/libraries/{}/ratings", "history"),
     ("/api/libraries/{}/rate", "history"),
     ("/api/libraries/{}/game", "history"),
+    ("/api/libraries/{}/quiz", "history"),
     ("/api/listens", "history"),
     ("/api/stats", "history"),
     ("/api/rewind", "history"),
     ("/api/achievements", "history"),
     ("/api/game", "history"),
+    ("/api/quiz", "history"),
     # Tags and files.
     ("/api/libraries/{}/files", "files"),
     ("/api/merges", "files"),

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
+import threading
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -14,6 +17,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from humpback import origins
 from humpback.config import Settings
+from humpback.server_stats import counting
 
 log = logging.getLogger(__name__)
 
@@ -203,6 +207,22 @@ class BodyLimitMiddleware:
                 await _reject(send, 413, "Too big")
 
 
+class CloudflareCounter:
+    """Counts the requests that came through Cloudflare, for Server stats (by the CF-Ray header
+    Cloudflare adds: humpback.server_stats.counting)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            for name, value in scope.get("headers") or ():
+                if name == b"cf-ray":
+                    counting.through_cloudflare(value.decode("latin-1"))
+                    break
+        await self.app(scope, receive, send)
+
+
 class SecurityHeadersMiddleware:
     """`hsts`: served over https (APP_URL), so browsers are told to keep to https."""
 
@@ -235,9 +255,8 @@ class SecurityHeadersMiddleware:
 
 
 class RateLimiter:
-    """In-memory sliding-window limiter, keyed by client IP and bucket name.
-
-    Good enough for a single web process; per-route limits are applied with `hit()`.
+    """In-memory sliding-window limiter, keyed by client IP and bucket name: for one web
+    process (SharedRateLimiter for more). Per-route limits are applied with `hit()`.
     """
 
     def __init__(self) -> None:
@@ -266,3 +285,64 @@ class RateLimiter:
         if len(self._hits) > 50_000:  # crude memory bound
             self._hits.clear()
         return True
+
+
+class SharedRateLimiter(RateLimiter):
+    """The same limits, counted together by every web process (WEB_WORKERS above one): the
+    hits are kept in a small SQLite file in the container's /tmp, which each process opens.
+    Each check is one short transaction on a local file, so it stays as quick as the counts
+    in memory, and a limit means the same however many processes there are."""
+
+    KEEP = 86_400.0  # seconds: older hits are cleared now and then (no window is longer)
+    CLEAR_EVERY = 1000  # hits
+
+    def __init__(self, path: Path) -> None:
+        super().__init__()
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, timeout=5, isolation_level=None, check_same_thread=False)
+        with self._lock:
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=OFF")  # (in /tmp: gone with the container)
+            self._db.execute("CREATE TABLE IF NOT EXISTS hits (bucket TEXT, key TEXT, at REAL)")
+            self._db.execute("CREATE INDEX IF NOT EXISTS hits_by_key ON hits (bucket, key, at)")
+        self._since_clear = 0
+
+    def full(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
+        with self._lock:
+            (count,) = self._db.execute(
+                "SELECT count(*) FROM hits WHERE bucket = ? AND key = ? AND at >= ?",
+                (bucket, key, time.time() - window),
+            ).fetchone()
+        return bool(count >= limit)
+
+    def again_in(self, bucket: str, key: str, *, window: float) -> float:
+        with self._lock:
+            (oldest,) = self._db.execute(
+                "SELECT min(at) FROM hits WHERE bucket = ? AND key = ?", (bucket, key)
+            ).fetchone()
+        return max(0.0, window - (time.time() - oldest)) if oldest is not None else 0.0
+
+    def hit(self, bucket: str, key: str, *, limit: int, window: float) -> bool:
+        now = time.time()
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")  # (no other process between count and add)
+            try:
+                self._db.execute(
+                    "DELETE FROM hits WHERE bucket = ? AND key = ? AND at < ?",
+                    (bucket, key, now - window),
+                )
+                (count,) = self._db.execute(
+                    "SELECT count(*) FROM hits WHERE bucket = ? AND key = ?", (bucket, key)
+                ).fetchone()
+                allowed = bool(count < limit)
+                if allowed:
+                    self._db.execute("INSERT INTO hits VALUES (?, ?, ?)", (bucket, key, now))
+                self._since_clear += 1
+                if self._since_clear >= self.CLEAR_EVERY:
+                    self._since_clear = 0
+                    self._db.execute("DELETE FROM hits WHERE at < ?", (now - self.KEEP,))
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        return allowed

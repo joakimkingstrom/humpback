@@ -57,6 +57,7 @@ describe('what Play handles', () => {
   it('keeps only what the app knows', () => {
     expect([...handledFrom(['reload', 'dance'])]).toEqual(['reload'])
     expect([...handledFrom(['titlebar', 'reload'])]).toEqual(['reload', 'titlebar'])
+    expect([...handledFrom(['undo-rating'])]).toEqual(['undo-rating'])
     expect(handledFrom('reload').size).toBe(0)
     expect(handledFrom(null).size).toBe(0)
   })

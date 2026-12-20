@@ -236,8 +236,8 @@ async def give(
     """A server of the open network asks which recordings of a bucket this one has analysed,
     or for the analysis of some. BadSignature, Busy, Stopped, NotGiven, or ValueError (not
     such a request). The caller commits (what was given, against the budget)."""
-    signer, said = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, said = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     try:
         asks = _Asks.model_validate(said)

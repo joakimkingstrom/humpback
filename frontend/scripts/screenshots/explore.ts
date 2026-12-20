@@ -464,3 +464,214 @@ exploreRoutes.push(
   [/^\/api\/live\/feeds$/, 'GET', () => []],
   [/^\/api\/libraries\/1\/playlists\/other$/, 'GET', () => []],
 )
+
+// --- Server stats: made-up people playing the made-up library, on documentation addresses ---
+
+const LISTENERS = ['alex', 'robin', 'kim', 'sasha', 'jo', 'ellis']
+/** Who plays what (an album of the library, its first track), how, and from where. */
+const PLAYERS: [number, number, string, boolean, string | null, string | null, string, string | null, string | null][] = [
+  // [who, album, player, paused, target, codec of the file, address, place, country]
+  [0, 0, 'Humpback for desktop · macOS', false, null, 'FLAC 24-bit/96 kHz', '192.168.1.24', null, null],
+  [1, 3, 'Humpback for iPhone', false, 'AAC 256 kbps', 'FLAC 16-bit/44.1 kHz', '203.0.113.7', 'Gothenburg, Sweden', 'SE'],
+  [2, 5, 'Firefox · Windows', true, 'CD quality (FLAC 16-bit/44.1 kHz)', 'FLAC 24-bit/192 kHz', '2001:db8:21:7::3f', 'Oslo, Norway', 'NO'],
+  [3, 7, 'Substreamer', false, 'MP3 192 kbps', 'FLAC 16-bit/44.1 kHz', '198.51.100.200', 'Copenhagen, Denmark', 'DK'],
+]
+const RATE: Record<string, number> = {
+  'AAC 256 kbps': 256,
+  'CD quality (FLAC 16-bit/44.1 kHz)': 1010,
+  'MP3 192 kbps': 192,
+}
+const startedAt = Date.now()
+
+function playingNow() {
+  return PLAYERS.map(([who, a, client, paused, target, file, address, place, country], k) => {
+    const album = MUSIC[a % N]
+    const length = 180_000 + Math.round(noise(k + 3) * 180_000)
+    const at = (Math.round(noise(k + 9) * length * 0.6) + (paused ? 0 : Date.now() - startedAt)) % length
+    return {
+      user_id: who + 1,
+      username: LISTENERS[who],
+      thumb_url: null,
+      player: `player-${k}`,
+      library_id: 1,
+      item_key: 5000 + a,
+      title: album.tracks[0],
+      artist: album.artist,
+      album: album.title,
+      year: album.year,
+      thumb: thumb(album.title),
+      state: paused ? 'paused' : 'playing',
+      position_ms: at,
+      duration_ms: length,
+      quality: target
+        ? { original: false, text: target, source: file, kbps: RATE[target] ?? 256 }
+        : { original: true, text: file ?? 'FLAC', source: null, kbps: 2840 },
+      client,
+      subsonic: client === 'Substreamer',
+      address,
+      network: place ? 'wan' : 'lan',
+      location: place ?? 'Local network',
+      country_code: country,
+    }
+  })
+}
+
+/** The span asked for (as the server makes it: its step, its points): busier in the evening. */
+const HISTORY_SPANS: Record<string, [number, number]> = { '5m': [1, 5], '1h': [1, 60], '8h': [5, 96], '24h': [5, 288], '7d': [60, 168] }
+function serverHistory(span: string | null) {
+  const [minutes, count] = HISTORY_SPANS[span ?? '24h'] ?? HISTORY_SPANS['24h']
+  const step = minutes * 60_000
+  const end = new Date(Math.floor(Date.now() / step) * step)
+  const at = Array.from({ length: count }, (_, i) => new Date(end.getTime() - (count - 1 - i) * step))
+  const evening = (d: Date) => Math.max(0, Math.sin(((d.getHours() + d.getMinutes() / 60 - 14) / 24) * Math.PI * 2))
+  return {
+    at: at.map(iso),
+    cpu: at.map((d, i) => Math.round((8 + evening(d) * 18 + noise(i) * 7 + (i % 72 === 30 && minutes === 5 ? 40 : 0)) * 10) / 10),
+    memory: at.map((d, i) => Math.round((6.0 + evening(d) * 0.9 + noise(i + 500) * 0.15) * 1e9)),
+    memory_total: 16e9,
+    mbps: at.map((d, i) => Math.round((0.6 + evening(d) * 8 + noise(i + 900) * 1.4) * 100) / 100),
+  }
+}
+
+const topListeners = (period: string | null) => {
+  const scale = { today: 0.12, '7': 1, '30': 4.2, all: 120 }[period ?? '7'] ?? 1
+  return LISTENERS.map((username, who) => {
+    const scrobbles = Math.round((420 - who * 62 + noise(who + 40) * 40) * scale)
+    return {
+      user_id: who + 1,
+      username,
+      thumb_url: null,
+      scrobbles,
+      hours: Math.round(scrobbles * 0.066 * 10) / 10,
+      sent: Math.round(scrobbles * (who % 2 ? 9e6 : 35e6)),
+      top_artist: ARTISTS[(who * 3) % N],
+    }
+  })
+}
+
+exploreRoutes.push(
+  [
+    /^\/api\/server-stats$/,
+    'GET',
+    () => {
+      const playing = playingNow()
+      const kbps = playing.filter((p) => p.state !== 'paused').reduce((sum, p) => sum + p.quality.kbps, 0) + 2 * 256
+      return {
+        playing,
+        links: [
+          {
+            id: 1,
+            kind: 'tape',
+            title: 'For the long drive',
+            subtitle: null,
+            maker_id: 1,
+            maker: 'alex',
+            maker_thumb_url: null,
+            listening: 2,
+            countries: ['DE', 'SE'],
+            quality: '256',
+            sent_today: 310_000_000,
+            bandwidth_mb: 2000,
+            plays: 14,
+          },
+        ],
+        cores: 8,
+        cpu: 14.2,
+        memory: 6_400_000_000,
+        memory_total: 16e9,
+        streams: playing.filter((p) => p.state !== 'paused').length + 2,
+        kbps,
+        sent_today: 4_200_000_000,
+        parts: [
+          { part: 'web', cpu: 4.1, memory: 620_000_000 },
+          { part: 'worker', cpu: 1.8, memory: 410_000_000 },
+          { part: 'analyser', cpu: 38.5, memory: 1_900_000_000, note: '412' },
+          { part: 'database', typical_ms: 1.6, slow_ms: 6.4, connections: 7, connections_max: 100 },
+          { part: 'media', typical_ms: 11, slow_ms: 66, files_open: 3 },
+          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4 },
+        ],
+        tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 9_800_000_000, sent_today: 1_300_000_000 },
+      }
+    },
+  ],
+  [/^\/api\/server-stats\/streams$/, 'GET', () => ({ streams: 5 })],
+  [/^\/api\/server-stats\/history$/, 'GET', (_b, url) => serverHistory(url.searchParams.get('span'))],
+  [/^\/api\/server-stats\/top$/, 'GET', (_b, url) => topListeners(url.searchParams.get('period'))],
+  [
+    /^\/api\/libraries\/1\/quiz\/kinds$/,
+    'GET',
+    () => [
+      { kind: 'members', have: 41, need: 4 },
+      { kind: 'album_year', have: N, need: 8 },
+      { kind: 'lyrics', have: 3, need: 8 },
+      { kind: 'country', have: 8, need: 4 },
+      { kind: 'started', have: 36, need: 4 },
+      { kind: 'cover', have: N, need: 8 },
+      { kind: 'number_one', have: 0, need: 12 },
+    ],
+  ],
+  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: QuizLevel }).level)],
+  [/^\/api\/quiz\/\d+\/answers$/, 'POST', (body) => quizAnswer(body as { question: number; choice: number | null; ms: number })],
+  [/^\/api\/quiz\/leaderboard$/, 'GET', () => quizScores],
+)
+
+// The quiz: album years and covers (the made-up library's), each right answer kept here; an
+// adaptive game's questions handed out one at a time.
+type QuizLevel = 'easy' | 'medium' | 'hard' | 'adaptive'
+let quizAnswers: number[] = []
+let quizScore = 0
+let quizLater: unknown[] = []
+let quizSkill: number | null = null
+const quizScores = [
+  { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 4210, games: 3, correct: 24, questions: 30, best_score: 1690 },
+  { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 2980, games: 2, correct: 16, questions: 20, best_score: 1550 },
+].map((r, i) => ({ ...r, last_score: r.best_score - 200, last_played_at: new Date(Date.now() - (i + 1) * 3 * DAY).toISOString() }))
+
+function quizGame(level: QuizLevel) {
+  const step = { easy: 6, medium: 3, hard: 1, adaptive: 3 }[level]
+  const artists = [...new Set(MUSIC.map((a) => a.artist))]
+  quizAnswers = []
+  quizScore = 0
+  const questions = MUSIC.slice(0, 10).map((a, i) => {
+    const place = (i * 7) % 4
+    quizAnswers.push(place)
+    if (i % 2 === 1) {
+      const others = artists.filter((name) => name !== a.artist).slice(i % 3, (i % 3) + 3)
+      others.splice(place, 0, a.artist)
+      return {
+        kind: 'cover',
+        prompt: 'Whose album is this?',
+        quote: null,
+        picture: `/cover/${a.title}`,
+        choices: others.map((label) => ({ label })),
+      }
+    }
+    return {
+      kind: 'album_year',
+      prompt: `When did ${a.title} by ${a.artist} come out?`,
+      quote: null,
+      picture: `/cover/${a.title}`,
+      choices: [0, 1, 2, 3].map((n) => ({ label: String(a.year + (n - place) * step) })),
+    }
+  })
+  quizSkill = level === 'adaptive' ? 0.4 : null
+  quizLater = level === 'adaptive' ? questions.slice(1) : []
+  return {
+    id: 1,
+    level,
+    seconds: 20,
+    count: questions.length,
+    skill: quizSkill,
+    questions: level === 'adaptive' ? questions.slice(0, 1) : questions,
+  }
+}
+
+function quizAnswer(body: { question: number; choice: number | null; ms: number }) {
+  const answer = quizAnswers[body.question] ?? 0
+  const correct = body.choice === answer
+  const points = correct ? 100 + Math.round(100 * Math.max(0, 1 - body.ms / 20_000)) : 0
+  quizScore += points
+  const finished = body.question === quizAnswers.length - 1
+  if (quizSkill !== null) quizSkill = Math.min(1, Math.max(0, quizSkill + (correct ? 0.05 : -0.2)))
+  return { correct, answer, points, score: quizScore, finished, next: quizLater.shift() ?? null, skill: quizSkill }
+}

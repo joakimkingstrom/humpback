@@ -4,7 +4,7 @@ import { heights } from './levels'
  * The sound curve (beta): the progress curve drawn as bars that also say how the track sounds
  * along it, from Humpback's own analysis. A bar's height is the loudness there, as the
  * plain curve's is; how much of its slot it fills is how heavy that stretch is (thin lines
- * for soft, a wall for heavy); its colour is how energetic (blue for calm, through amber, to
+ * for soft, a wall for heavy); its colour is how energetic (green for calm, through amber, to
  * red). Each dial comes as a digit, 0 to 9, for every ten seconds of the track.
  */
 
@@ -20,12 +20,12 @@ const WIDEST = 0.92
 const PLAIN = 0.7
 
 const STOPS = [
-  [74, 156, 240],
+  [76, 187, 108],
   [242, 173, 69],
   [229, 72, 47],
 ]
 
-/** A dial's colour: 0 blue (the calmest), through amber, to 1 red (the most energetic). */
+/** A dial's colour: 0 green (the calmest), through amber, to 1 red (the most energetic). */
 export function dialColour(t: number): string {
   const x = Math.max(0, Math.min(1, t)) * 2
   const i = x >= 1 ? 1 : 0

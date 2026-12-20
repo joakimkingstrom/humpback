@@ -166,7 +166,7 @@ it('greys out the DJ and the sound dials without the sound analysis, keeping wha
   analysed = false
   spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, rating: 0 }, own_dials: { happy: 2 } }
   await open()
-  expect(await screen.findByText(/need Humpback’s sound analysis, which isn’t available yet/)).toBeInTheDocument()
+  expect(await screen.findByText(/need Humpback’s sound analysis, which isn’t ready yet/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'DJ' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'DJ' })).toHaveTextContent('The Roadie')
   expect(screen.getByRole('slider', { name: 'Heaviness' })).toBeDisabled()

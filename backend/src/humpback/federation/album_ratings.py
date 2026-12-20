@@ -89,8 +89,8 @@ async def give(
     """A server of the open network asks for a bucket of the ratings this one looked up
     itself. BadSignature, Busy, Stopped, texts.NotGiven, or ValueError (not a bucket). The
     caller commits."""
-    signer, told = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, told = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     try:
         asks = _Asks.model_validate(told)

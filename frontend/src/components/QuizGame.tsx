@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useState } from 'react'
+import { errorMessage } from '../api/client'
+import { imageUrl } from '../api/library'
+import { MOVE_ON, MOVE_ON_KEY, levelName, useAnswerQuiz, type Quiz, type QuizAnswer, type QuizChoice, type QuizQuestion } from '../api/quiz'
+import { formatCount } from '../format'
+import { countryFlag, countryName } from '../places'
+import { RoundClock } from './IntroGame'
+import { useStoredChoice } from '../storedChoice'
+import { Tooltip } from './Tooltip'
+import { Button, Notice } from './ui'
+
+/** Moving on by itself (a choice on the Games page): how long the answer shows first (ms). */
+const REVEAL_MS = 2200
+/** An album cover's blur as the question starts (px): clear by the last tenth of the time. */
+const COVER_BLUR = 28
+const CLEAR_BY = 0.9
+/** The question's picture: as big as the window's height leaves room for, from 9rem to 28rem
+ * (the rest needs about 33rem; on a phone, with the choices one under another, 40rem). */
+const PICTURE_SIZE = 'size-[clamp(9rem,calc(100dvh-40rem),28rem)] sm:size-[clamp(9rem,calc(100dvh-33rem),28rem)]'
+
+/**
+ * A game of the quiz: one question at a time with its countdown, the right answer shown
+ * after each (from the server, which keeps them; a skip shows it too), and the score at the
+ * end. Next moves on (or it moves on by itself, if chosen). An adaptive game's questions come
+ * one at a time, each with the answer before it.
+ */
+export function QuizGame({
+  libraryId,
+  quiz,
+  onAgain,
+  onClose,
+}: {
+  libraryId: number
+  quiz: Quiz
+  onAgain: () => void
+  onClose: () => void
+}) {
+  const [index, setIndex] = useState(0)
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined) // undefined: not yet; null: skipped or out of time
+  const [skipped, setSkipped] = useState(false)
+  const [over, setOver] = useState(false) // the score shows
+  const [moveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
+  const [result, setResult] = useState<QuizAnswer | null>(null)
+  const [results, setResults] = useState<QuizAnswer[]>([])
+  const [questions, setQuestions] = useState<QuizQuestion[]>(quiz.questions)
+  const [shownAt, setShownAt] = useState(() => performance.now())
+  const [now, setNow] = useState(() => performance.now())
+  const answer = useAnswerQuiz()
+  const limit = quiz.seconds * 1000
+  const question = questions[index]
+  const finished = over
+  const waiting = chosen === undefined && !over
+
+  const send = useCallback(
+    (choice: number | null, skip = false) => {
+      if (chosen !== undefined) return
+      const ms = Math.min(limit, Math.round(performance.now() - shownAt))
+      setChosen(choice)
+      setSkipped(skip)
+      answer.mutate(
+        { game: quiz.id, question: index, choice, ms },
+        {
+          onSuccess: (out) => {
+            setResult(out)
+            setResults((done) => [...done, out])
+            const following = out.next
+            if (following) setQuestions((asked) => [...asked, following])
+          },
+        },
+      )
+    },
+    [answer, chosen, index, limit, quiz.id, shownAt],
+  )
+
+  // The countdown: out of time is an answer too.
+  useEffect(() => {
+    if (!waiting) return
+    const tick = setInterval(() => {
+      const at = performance.now()
+      if (at - shownAt >= limit) send(null)
+      else setNow(at)
+    }, 100)
+    return () => clearInterval(tick)
+  }, [limit, send, shownAt, waiting])
+
+  const next = useCallback(() => {
+    if (!result) return
+    if (result.finished) {
+      setOver(true)
+      return
+    }
+    setIndex((i) => i + 1)
+    setChosen(undefined)
+    setSkipped(false)
+    setResult(null)
+    const at = performance.now()
+    setShownAt(at)
+    setNow(at)
+  }, [result])
+
+  // Moving on by itself: after the answer shows a moment, on to the next question.
+  useEffect(() => {
+    if (!result || moveOn !== 'on') return
+    const later = setTimeout(next, REVEAL_MS)
+    return () => clearTimeout(later)
+  }, [moveOn, next, result])
+
+  // Keys 1 to 4 choose.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
+      const n = Number(e.key)
+      if (waiting && n >= 1 && n <= question.choices.length) send(n - 1)
+      else if (waiting && e.key.toLowerCase() === 's') send(null, true)
+      else if (e.key === 'Enter' && result) next()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [next, question, result, send, waiting])
+
+  if (finished) {
+    const score = results.at(-1)?.score ?? 0
+    const right = results.filter((r) => r.correct).length
+    return (
+      <section aria-label="Your score" className="mx-auto max-w-xl space-y-6 text-center">
+        <p className="text-sm uppercase tracking-wider text-muted">The quiz · {levelName(quiz.level)}</p>
+        <p className="font-display text-6xl font-bold tabular-nums">{formatCount(score)}</p>
+        <p className="text-lg">
+          {right} of {quiz.count} right
+        </p>
+        {quiz.skill != null && results.at(-1)?.skill != null && (
+          <p className="text-sm text-muted">
+            Your level: <span className="font-semibold text-text tabular-nums">{levelNumber(results.at(-1)!.skill!)}</span>, from{' '}
+            <span className="tabular-nums">{levelNumber(quiz.skill)}</span>
+          </p>
+        )}
+        <ol className="flex justify-center gap-1.5" aria-label="Each question">
+          {results.map((r, i) => (
+            <li
+              key={i}
+              className={`size-3 rounded-full ${r.correct ? 'bg-ok' : 'bg-danger'}`}
+              aria-label={`Question ${i + 1}: ${r.correct ? `right, ${r.points} points` : 'wrong'}`}
+            />
+          ))}
+        </ol>
+        <div className="flex justify-center gap-3">
+          <Button variant="primary" onClick={onAgain}>
+            Play again
+          </Button>
+          <Button onClick={onClose}>Back to Games</Button>
+        </div>
+      </section>
+    )
+  }
+
+  const elapsed = waiting ? (now - shownAt) / 1000 : 0
+  const score = results.at(-1)?.score ?? 0
+  const picture = question.picture ? imageUrl(libraryId, question.picture, 600) : null
+  // When any choice has a picture (or a flag), each has a place for one, so they all look alike.
+  const pictured = question.choices.some((c) => c.photo || c.picture || c.country)
+  const cover = question.kind === 'cover'
+  // A cover clears as the time runs down, and shows whole once answered.
+  const blur = cover && waiting ? COVER_BLUR * Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
+  const skill = results.at(-1)?.skill ?? quiz.skill
+  return (
+    <section aria-label={`Question ${index + 1} of ${quiz.count}`} className="mx-auto max-w-2xl space-y-5">
+      <div className="flex items-center justify-between text-sm text-muted">
+        <span className="tabular-nums">
+          Question {index + 1} of {quiz.count}
+          {skill != null && <> · Level {levelNumber(skill)}</>}
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-text">{formatCount(score)}</span> points
+        </span>
+      </div>
+      {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
+      <div className="flex flex-col items-center gap-4 text-center">
+        {picture && (
+          <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
+            <img
+              src={picture}
+              alt={cover ? 'An album cover' : ''}
+              className="size-full object-cover"
+              style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
+            />
+          </div>
+        )}
+        <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
+        {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {question.choices.map((choice, i) => (
+          <li key={i}>
+            <ChoiceButton
+              libraryId={libraryId}
+              question={question}
+              choice={choice}
+              number={i + 1}
+              pictured={pictured}
+              state={
+                result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other'
+              }
+              disabled={!waiting}
+              onChoose={() => send(i)}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="flex min-h-10 items-center justify-center gap-3" aria-live="polite">
+        {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
+        {waiting && (
+          <Tooltip content="Shows the answer, without points (S)">
+            <Button variant="ghost" onClick={() => send(null, true)}>
+              Skip
+            </Button>
+          </Tooltip>
+        )}
+        {result && (
+          <>
+            <p className={`font-semibold ${result.correct ? 'text-ok' : skipped ? 'text-muted' : 'text-danger'}`}>
+              {result.correct ? `Right: ${result.points} points` : skipped ? 'Skipped' : chosen === null ? 'Out of time' : 'Not that one'}
+            </p>
+            <Button variant="primary" onClick={next}>
+              {result.finished ? 'Your score' : 'Next'}
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** The adaptive level as players see it: 0 to 100. */
+function levelNumber(skill: number): number {
+  return Math.round(skill * 100)
+}
+
+type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
+
+const STATE_LOOKS: Record<ChoiceState, string> = {
+  open: 'border-border bg-surface hover:border-accent hover:bg-accent/5',
+  chosen: 'border-accent bg-accent/10',
+  right: 'border-ok bg-ok/15',
+  wrong: 'border-danger bg-danger/15',
+  other: 'border-border bg-surface opacity-60',
+}
+
+function ChoiceButton({
+  libraryId,
+  question,
+  choice,
+  number,
+  pictured,
+  state,
+  disabled,
+  onChoose,
+}: {
+  libraryId: number
+  question: QuizQuestion
+  choice: QuizChoice
+  number: number
+  /** A place for a picture: the question's choices have some. */
+  pictured: boolean
+  state: ChoiceState
+  disabled: boolean
+  onChoose: () => void
+}) {
+  const picture = choice.photo ?? (choice.picture ? imageUrl(libraryId, choice.picture, 128) : null)
+  const label = choice.country ? countryName(choice.country) : choice.label
+  const round = question.kind === 'members'
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      disabled={disabled}
+      // The same height whatever's in them: two lines of text, or a picture.
+      className={`flex h-[4.75rem] w-full items-center gap-3 rounded-2xl border-2 px-3 text-left transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+    >
+      <span className="w-4 shrink-0 text-center text-xs text-muted tabular-nums" aria-hidden>
+        {number}
+      </span>
+      {pictured && (
+        <span
+          className={`flex size-12 shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${round ? 'rounded-full' : 'rounded-lg'}`}
+          aria-hidden
+        >
+          {choice.country ? (
+            <span className="text-3xl leading-none">{countryFlag(choice.country)}</span>
+          ) : picture ? (
+            <img src={picture} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="font-display text-lg font-semibold text-muted">{label.slice(0, 1).toUpperCase()}</span>
+          )}
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="block truncate text-base font-semibold">{label}</span>
+        {choice.sub && <span className="block truncate text-sm text-muted">{choice.sub}</span>}
+      </span>
+    </button>
+  )
+}

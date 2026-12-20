@@ -87,6 +87,8 @@ it('the queue: a popover, pinned to the side with a double-click, then shown or 
   expect(side('Queue')).toHaveAttribute('aria-hidden', 'false')
   expect(within(side('Queue')).getByText('Karma Police')).toBeInTheDocument()
   expect(screen.getAllByText('Karma Police')).toHaveLength(1) // (the popover went)
+  // A row's handle takes no room of its own, wrapper and all: no gap above each row.
+  expect(within(side('Queue')).getByRole('button', { name: 'Move Karma Police' }).parentElement).toHaveClass('absolute')
   fireEvent.click(button, { detail: 1 })
   expect(side('Queue')).toHaveAttribute('aria-hidden', 'true') // (still pinned)
   fireEvent.click(button, { detail: 1 })

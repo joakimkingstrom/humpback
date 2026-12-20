@@ -298,7 +298,10 @@ function QueueRow({
   ref?: Ref<HTMLLIElement>
 }) {
   const src = imageUrl(libraryId, item.thumb, 80)
-  const swipe = useSwipeAway<HTMLDivElement>(() => onRemove?.(), Boolean(onRemove), grip)
+  const swipe = useSwipeAway<HTMLDivElement, HTMLDivElement>(
+    { right: onRemove },
+    { enabled: Boolean(onRemove), upright: grip, list: 'queue' },
+  )
   const menu = (e: ReactMouseEvent) => {
     e.preventDefault()
     openQuickMenu(
@@ -318,111 +321,115 @@ function QueueRow({
     )
   }
   return (
-    <li ref={ref} data-ahead={grip ? item.item_id : undefined} className={`relative ${dragging ? 'opacity-40' : ''}`} onContextMenu={menu}>
+    <li
+      ref={ref}
+      data-ahead={grip ? item.item_id : undefined}
+      className={`group/grip relative ${dragging ? 'opacity-40' : ''}`}
+      onContextMenu={menu}
+    >
       {dropBefore && <span aria-hidden className="absolute inset-x-2 -top-px z-[1] h-0.5 rounded bg-accent" />}
       {dropAfter && <span aria-hidden className="absolute inset-x-2 -bottom-px z-[1] h-0.5 rounded bg-accent" />}
-      {/* (Behind it as it's swiped away: what letting go does.) */}
-      {swipe.offset > 0 && (
-        <span
-          aria-hidden
-          className="absolute inset-0 flex items-center gap-1.5 rounded-lg bg-danger/85 px-3 text-xs font-semibold text-white"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      {grip && (
+        // (Its wrapper out of the flow too: in the list item it would take a line above the row.)
+        <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here" className="absolute inset-y-0 left-0 z-[1]">
+          <button
+            type="button"
+            aria-label={`Move ${item.title}`}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              e.stopPropagation()
+              e.currentTarget.setPointerCapture?.(e.pointerId)
+              grip.start()
+            }}
+            onPointerMove={(e) => e.currentTarget.hasPointerCapture?.(e.pointerId) && grip.move(e.currentTarget, e.clientY)}
+            onPointerUp={(e) => {
+              e.stopPropagation()
+              grip.drop()
+            }}
+            onPointerCancel={grip.cancel}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+              e.preventDefault()
+              grip.step(e.key === 'ArrowUp' ? -1 : 1)
+            }}
+            // (In the panel's margin, so the rows stay in line with the one playing.)
+            className="absolute -left-2 top-1/2 z-[1] flex h-8 w-2.5 -translate-y-1/2 cursor-grab touch-none items-center justify-center text-muted opacity-0 focus-visible:opacity-100 group-hover/grip:opacity-100 active:cursor-grabbing"
           >
-            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />
-          </svg>
-          Remove
-        </span>
+            <svg viewBox="0 0 8 14" className="h-3.5 w-2" fill="currentColor" aria-hidden>
+              <circle cx="2" cy="2" r="1.2" />
+              <circle cx="6" cy="2" r="1.2" />
+              <circle cx="2" cy="7" r="1.2" />
+              <circle cx="6" cy="7" r="1.2" />
+              <circle cx="2" cy="12" r="1.2" />
+              <circle cx="6" cy="12" r="1.2" />
+            </svg>
+          </button>
+        </Tooltip>
       )}
-      <div
-        ref={swipe.ref}
-        {...swipe.handlers}
-        style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
-        data-playing={now || undefined}
-        className={`pop-row group relative flex items-center rounded-lg ${swipe.offset ? 'bg-surface-2' : 'transition-transform duration-200'} ${now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
-      >
-        {grip && (
-          <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here">
-            <button
-              type="button"
-              aria-label={`Move ${item.title}`}
-              onPointerDown={(e) => {
-                if (e.button !== 0) return
-                e.preventDefault()
-                e.stopPropagation()
-                e.currentTarget.setPointerCapture?.(e.pointerId)
-                grip.start()
-              }}
-              onPointerMove={(e) => e.currentTarget.hasPointerCapture?.(e.pointerId) && grip.move(e.currentTarget, e.clientY)}
-              onPointerUp={(e) => {
-                e.stopPropagation()
-                grip.drop()
-              }}
-              onPointerCancel={grip.cancel}
-              onKeyDown={(e) => {
-                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-                e.preventDefault()
-                grip.step(e.key === 'ArrowUp' ? -1 : 1)
-              }}
-              // (In the panel's margin, so the rows stay in line with the one playing.)
-              className="absolute -left-2 top-1/2 z-[1] flex h-8 w-2.5 -translate-y-1/2 cursor-grab touch-none items-center justify-center text-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing"
+      <div ref={swipe.slot} style={swipe.slotStyle} className="relative overflow-hidden rounded-lg">
+        {/* (Behind it as it's swiped away: one colour, the bin.) */}
+        {swipe.offset > 0 && (
+          <span aria-hidden className="absolute inset-0 flex items-center rounded-lg bg-danger/90 px-3 text-white">
+            <svg
+              viewBox="0 0 24 24"
+              className="size-[18px]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <svg viewBox="0 0 8 14" className="h-3.5 w-2" fill="currentColor" aria-hidden>
-                <circle cx="2" cy="2" r="1.2" />
-                <circle cx="6" cy="2" r="1.2" />
-                <circle cx="2" cy="7" r="1.2" />
-                <circle cx="6" cy="7" r="1.2" />
-                <circle cx="2" cy="12" r="1.2" />
-                <circle cx="6" cy="12" r="1.2" />
-              </svg>
-            </button>
-          </Tooltip>
-        )}
-        <button
-          type="button"
-          onClick={() => !swipe.swiped() && !now && jumpTo(item.item_id)}
-          data-click={now ? undefined : 'play'}
-          aria-current={now ? 'true' : undefined}
-          className={`flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left ${faded ? 'opacity-55' : ''}`}
-        >
-          {src ? (
-            <img src={src} alt="" draggable={false} className="size-8 shrink-0 rounded object-cover" />
-          ) : (
-            <span className="size-8 shrink-0 rounded bg-surface-2" />
-          )}
-          <span className="min-w-0 flex-1">
-            <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
-            <span className="block truncate text-xs text-muted">{item.artist}</span>
+              <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />
+            </svg>
           </span>
-          {dj && (
-            <Tooltip content="Put in by the DJ, to lead the way">
-              <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
-            </Tooltip>
-          )}
-          {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
-        </button>
-        {/* (Its stars, once the queue is wide enough for them.) */}
-        <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
-          <RateStars
-            libraryId={libraryId}
-            itemKey={item.item_key}
-            value={item.user_rating}
-            label={`Rate ${item.title}`}
-            size="size-3"
-            onRated={(r) => setItemRating(item.item_key, r)}
-          />
-        </span>
-        {/* (As wide as a track of hours, so the stars stay in line whatever the length.) */}
-        <span className={`w-[3.75rem] shrink-0 px-2 text-right text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>
-          {formatDuration(item.duration_ms)}
-        </span>
+        )}
+        <div
+          ref={swipe.ref}
+          {...swipe.handlers}
+          style={swipe.rowStyle}
+          data-playing={now || undefined}
+          className={`pop-row group relative flex items-center rounded-lg ${swipe.offset || now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
+        >
+          <button
+            type="button"
+            onClick={() => !swipe.swiped() && !now && jumpTo(item.item_id)}
+            data-click={now ? undefined : 'play'}
+            aria-current={now ? 'true' : undefined}
+            className={`flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left ${faded ? 'opacity-55' : ''}`}
+          >
+            {src ? (
+              <img src={src} alt="" draggable={false} className="size-8 shrink-0 rounded object-cover" />
+            ) : (
+              <span className="size-8 shrink-0 rounded bg-surface-2" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
+              <span className="block truncate text-xs text-muted">{item.artist}</span>
+            </span>
+            {dj && (
+              <Tooltip content="Put in by the DJ, to lead the way">
+                <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
+              </Tooltip>
+            )}
+            {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
+          </button>
+          {/* (Its stars, once the queue is wide enough for them.) */}
+          <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
+            <RateStars
+              libraryId={libraryId}
+              itemKey={item.item_key}
+              value={item.user_rating}
+              label={`Rate ${item.title}`}
+              size="size-3"
+              onRated={(r) => setItemRating(item.item_key, r)}
+            />
+          </span>
+          {/* (As wide as a track of hours, so the stars stay in line whatever the length.) */}
+          <span className={`w-[3.75rem] shrink-0 px-2 text-right text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>
+            {formatDuration(item.duration_ms)}
+          </span>
+        </div>
       </div>
     </li>
   )

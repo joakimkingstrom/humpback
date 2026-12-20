@@ -80,10 +80,16 @@ export function useSidebar() {
     layout,
     recent,
     setSections: (next: Section[]) => put({ ...layout, sections: next }),
-    /** Out of Recently played (swiped there), or off the sidebar (radios, playlists). */
-    takeOff: (id: string, fromRecent = false) => {
-      if (fromRecent) save.mutate({ play_recent: recent.filter((p) => itemId(p) !== id) })
-      else put({ ...layout, hidden: [...new Set([...layout.hidden, id])].slice(-300) })
+    /** Out of Recently played (swiped there), or off the sidebar (radios, playlists). Returns
+     * how to put it back (its Undo). */
+    takeOff: (id: string, fromRecent = false): (() => void) => {
+      if (fromRecent) {
+        const was = recent
+        save.mutate({ play_recent: recent.filter((p) => itemId(p) !== id) })
+        return () => save.mutate({ play_recent: was })
+      }
+      put({ ...layout, hidden: [...new Set([...layout.hidden, id])].slice(-300) })
+      return () => put({ ...layout, hidden: layout.hidden.filter((x) => x !== id) })
     },
     putBack: () => put({ ...layout, hidden: [] }),
     played: (pin: Pin) => {

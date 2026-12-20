@@ -44,7 +44,17 @@ export const navClass = ({ isActive }: { isActive: boolean }) =>
 /** An outlined pill in the header: the way back to Explore, and Play's library switch (`on`:
  * its menu open). Without `inline-flex`, for the one that's hidden on a phone. */
 export const navOutlinePill = (on = false) =>
-  `pop-btn items-center gap-1.5 h-8.5 rounded-full border border-border px-3 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+  `pop-btn pop-pill items-center gap-1.5 h-8.5 rounded-full border border-border px-3 text-sm font-medium ${on ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+
+/** The header's mode switch, an on/off switch with words: Explore off, Play on (the accent
+ * behind it). Its track (`on`: Play), the knob sliding under the mode you're in, and each
+ * word. Without `grid`, for the one that's hidden on a phone. */
+export const modeTrack = (on: boolean) =>
+  `pop-mode relative grid-cols-2 items-center h-8.5 rounded-full border border-transparent p-0.5 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-accent' : 'bg-surface-2 hover:bg-border'}`
+export const modeKnob = (on: boolean) =>
+  `pop-mode-knob pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-full bg-surface shadow transition-transform duration-300 ease-out motion-reduce:transition-none ${on ? 'translate-x-full' : 'translate-x-0'}`
+export const modeWord = (here: boolean, on: boolean) =>
+  `relative flex h-full items-center justify-center px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${here ? 'text-text' : on ? 'text-on-accent' : 'text-muted'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'

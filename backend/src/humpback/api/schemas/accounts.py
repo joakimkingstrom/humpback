@@ -53,12 +53,22 @@ class AppSignInIn(BaseModel):
     """The desktop app's challenge: the base64url SHA-256 of a secret it keeps."""
 
     challenge: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    access: bool = Field(
+        default=False,
+        description="Also give the app the Cloudflare Access token this browser came through "
+        "with (the iPhone app: it can't use Safari's cookies, so it sends the token itself).",
+    )
 
 
 class AppSignInCodeOut(BaseModel):
     """The code to take back to the app: good once, for two minutes, with the app's secret."""
 
     code: str
+    access: str | None = Field(
+        default=None,
+        description="When asked for: Cloudflare Access's token for this server, as the browser "
+        "came with it. None when it didn't come through Access.",
+    )
 
 
 class AppSignInRedeemIn(BaseModel):

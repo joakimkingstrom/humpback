@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 11
+API_LEVEL = 14
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -98,6 +98,13 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/library/artists/{{item_key}}/sounds-like"),
     ("get", "/api/live/artists/{library_id}/{item_key}/gigs"),
     ("get", "/api/gigs/artist/{library_id}/{item_key}"),
+    ("get", f"{L}/library/artists/{{item_key}}/fanart/{{kind}}"),  # the header and the logo
+    # Lidarr, to add a similar artist who isn't in the library; and whether the person may
+    # ask for music (the request itself is made on the web page).
+    ("get", "/api/lidarr"),
+    ("get", "/api/lidarr/artists/lookup"),
+    ("post", "/api/lidarr/artists"),
+    ("get", "/api/requests/me"),
     # Collections and tags.
     ("get", f"{L}/collections"),
     ("get", f"{L}/collections/{{collection_id}}"),

@@ -7,12 +7,14 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 4
+export const BRIDGE_VERSION = 5
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
 // 3: the title bar drawn by Play (`handles(['titlebar'])`, `titleBar`, `colours`).
 // 4: signing in from your browser (`signInWithBrowser`, `cancelSignIn`, `accessSeen`).
+// 5: Undo on a shortcut's rating (`rate`'s `id`, the `undo-rating` command, sent only once Play
+//    `handles(['undo-rating'])`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -21,10 +23,16 @@ export type Command =
   | { kind: 'previous' }
   | { kind: 'moar' }
   /** Rate the track playing: 1 to 5 stars (kept as 2 to 10). */
-  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
+  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; id?: number }
   /** (2) Reload (the menu's, ⌘R), sent only once Play has said it `handles` it: Play reloads
    * keeping the music going. `fully`: the whole page (⇧⌘R), carrying on where it was. */
   | { kind: 'reload'; fully: boolean }
+  /** (5) Undo the rating a shortcut made (its `rate` command's `id`): its notification's Undo. */
+  | { kind: 'undo-rating'; id: number }
+
+/** (2) What Play can do itself when the app asks: Reload, (3) drawing the title bar, (5) undoing
+ * a shortcut's rating. */
+export type Handled = 'reload' | 'titlebar' | 'undo-rating'
 
 /** (2) Whether the window can go back and forward. */
 export type History = { back: boolean; forward: boolean }
@@ -57,7 +65,7 @@ export type NativeBridge = {
   onHistory(listener: (history: History) => void): () => void
   /** (2) What Play does itself when asked: the app then sends it those commands instead of
    * doing them (until the page is loaded again). */
-  handles(what: ('reload' | 'titlebar')[]): void
+  handles(what: Handled[]): void
   /** (2) Whether a two-finger sideways swipe goes back and forward: macOS's "Swipe between
    * pages" setting (on as it comes), and on elsewhere. */
   twoFingerSwipe: boolean

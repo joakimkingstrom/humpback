@@ -200,8 +200,8 @@ async def give(
     """A server of the open network asks for a bucket of what this one fetched from the
     source itself: a signed pack of up to a page, and the key to go on after when there's
     more. BadSignature, Busy (no place this round), Stopped, or ValueError (not a bucket)."""
-    signer, said = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, said = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     try:
         wants = _Wants.model_validate(said)

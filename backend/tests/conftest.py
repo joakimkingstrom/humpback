@@ -39,6 +39,8 @@ os.environ["MUSICBRAINZ_CONTACT"] = "tests@example.org"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql://unused@localhost:1/unused"
 os.environ.pop("INITIAL_ADMIN", None)
 os.environ.pop("STATIC_DIR", None)
+# (No cloudflared here to ask: Server stats tests give one of their own.)
+os.environ["CLOUDFLARED_METRICS_URL"] = ""
 # Uploads, fonts and exports go to a throwaway folder, not the working tree.
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="humpback-test-")
 
@@ -127,7 +129,7 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
                 " peer_invites, open_servers, open_claims, agreed_claims, census_records,"
                 " open_proofs, census_heard, census_vouches, map_records, gig_records,"
                 " about_texts, album_ratings, artist_picture_counts, service_use, plugins,"
-                " image_search_cache"
+                " image_search_cache, server_samples, number_ones"
                 " CASCADE"
             )
         )

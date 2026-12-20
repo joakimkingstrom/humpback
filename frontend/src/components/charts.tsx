@@ -606,6 +606,9 @@ export function ShareGrid({
   )
 }
 
+/** A point of an AreaChart: null where nothing was measured (a gap in the line). */
+export type AreaPoint = Omit<ColumnPoint, 'value'> & { value: number | null }
+
 /** Single-series line over a soft area, for running totals (one hue, no legend: the card
  * title names it). Hover or touch shows a crosshair and the value. */
 export function AreaChart({
@@ -613,23 +616,35 @@ export function AreaChart({
   unit,
   height = 200,
   caption,
+  top: fixedTop,
 }: {
-  points: ColumnPoint[]
+  points: AreaPoint[]
   unit: (n: number) => string
   height?: number
   caption: string
+  /** The axis's top, where the most there can be is known (100%, the memory there is). */
+  top?: number
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
-  const max = Math.max(0, ...points.map((p) => p.value))
-  const step = niceStep(max)
+  const max = Math.max(0, ...points.map((p) => p.value ?? 0))
+  const step = fixedTop ? fixedTop / 2 : niceStep(max)
   const top = step * 2
   const plotW = Math.max(0, width - AXIS_W - 8)
   const plotH = height - AXIS_H - TOP
   const x = (i: number) => AXIS_W + (points.length > 1 ? (i / (points.length - 1)) * plotW : plotW / 2)
   const y = (v: number) => TOP + plotH - (v / top) * plotH
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('')
-  const area = points.length ? `${line}L${x(points.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z` : ''
+  // (A line and an area for each run of points with a value: gaps where there's none.)
+  const runs: number[][] = []
+  points.forEach((p, i) => {
+    if (p.value === null) return
+    if (i > 0 && points[i - 1].value !== null && runs.length) runs.at(-1)!.push(i)
+    else runs.push([i])
+  })
+  const at = (i: number) => `${x(i).toFixed(1)},${y(Math.min(top, points[i].value ?? 0)).toFixed(1)}`
+  const path = (run: number[]) => run.map((i, n) => `${n ? 'L' : 'M'}${at(i)}`).join('')
+  const line = runs.map(path).join('')
+  const area = runs.map((run) => `${path(run)}L${x(run.at(-1)!).toFixed(1)},${y(0)}L${x(run[0]).toFixed(1)},${y(0)}Z`).join('')
   // Axis labels where the label text changes (years), spaced at least ~56px apart.
   const ticks: number[] = []
   points.forEach((p, i) => {
@@ -673,7 +688,16 @@ export function AreaChart({
           {hovered && hover !== null && (
             <g pointerEvents="none">
               <line x1={x(hover)} x2={x(hover)} y1={TOP} y2={y(0)} stroke="var(--color-muted)" strokeWidth={1} strokeDasharray="3 3" />
-              <circle cx={x(hover)} cy={y(hovered.value)} r={4} fill="var(--color-chart)" stroke="var(--color-surface)" strokeWidth={2} />
+              {hovered.value !== null && (
+                <circle
+                  cx={x(hover)}
+                  cy={y(Math.min(top, hovered.value))}
+                  r={4}
+                  fill="var(--color-chart)"
+                  stroke="var(--color-surface)"
+                  strokeWidth={2}
+                />
+              )}
             </g>
           )}
         </svg>
@@ -681,10 +705,10 @@ export function AreaChart({
       {hovered && hover !== null && (
         <div
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs shadow-lg"
-          style={{ left: Math.min(Math.max(x(hover), 60), width - 60), top: Math.max(y(hovered.value) - 10, 40) }}
+          style={{ left: Math.min(Math.max(x(hover), 60), width - 60), top: Math.max(y(Math.min(top, hovered.value ?? 0)) - 10, 40) }}
         >
           <div className="text-muted">{hovered.label}</div>
-          <div className="font-medium tabular-nums">{unit(hovered.value)}</div>
+          <div className="font-medium tabular-nums">{hovered.value === null ? 'Nothing measured' : unit(hovered.value)}</div>
         </div>
       )}
       <div className="sr-only">
@@ -694,7 +718,7 @@ export function AreaChart({
             {points.map((p, i) => (
               <tr key={i}>
                 <th scope="row">{p.label}</th>
-                <td>{unit(p.value)}</td>
+                <td>{p.value === null ? '–' : unit(p.value)}</td>
               </tr>
             ))}
           </tbody>

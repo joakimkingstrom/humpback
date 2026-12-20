@@ -19,9 +19,12 @@ type Command =
   | { kind: 'next' }
   | { kind: 'previous' }
   | { kind: 'moar' }
-  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
+  /** (5) `id`: a shortcut's rating, which its notification may ask to undo. */
+  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; id?: number }
   /** (2) The app's Reload: done here, keeping the music going. */
   | { kind: 'reload'; fully: boolean }
+  /** (5) Undo the rating the app's shortcut asked for (its notification's Undo). */
+  | { kind: 'undo-rating'; id: number }
 
 export type NowPlayingForApp = {
   key: string
@@ -41,8 +44,9 @@ type NativeBridge = {
   onCommand(listener: (command: Command) => void): () => void
   /** (2) Whether the window can go back and forward, now and as it changes. */
   onHistory?(listener: (history: AppHistory) => void): () => void
-  /** (2) Tell the app what Play does itself when asked; (3) and that it draws the title bar. */
-  handles?(what: ('reload' | 'titlebar')[]): void
+  /** (2) Tell the app what Play does itself when asked; (3) and that it draws the title bar;
+   * (5) and that it can undo a shortcut's rating. */
+  handles?(what: ('reload' | 'titlebar' | 'undo-rating')[]): void
   /** (2) Whether a two-finger swipe goes back and forward (macOS's setting). */
   twoFingerSwipe?: boolean
   /** (3) The room the window's buttons take at the top's left and right, once Play draws the
@@ -94,7 +98,12 @@ export function connectNative(qc: QueryClient): () => void {
   // Back and forward as a browser has them (the app's window doesn't), and Reload done here.
   const stopNavigation = connectAppNavigation(native)
   const stopBar = native.version >= 3 && native.titleBar ? drawTitleBar(native, native.titleBar) : () => undefined
-  if (native.version >= 2) native.handles?.(native.version >= 3 && native.titleBar ? ['reload', 'titlebar'] : ['reload'])
+  if (native.version >= 2) {
+    const what: ('reload' | 'titlebar' | 'undo-rating')[] = ['reload']
+    if (native.version >= 3 && native.titleBar) what.push('titlebar')
+    if (native.version >= 5) what.push('undo-rating')
+    native.handles?.(what)
+  }
   // (Any other whole-page load in the app, the developer tools' say, carries on playing too.)
   window.addEventListener('pagehide', handOver)
   return () => {
@@ -161,16 +170,28 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
     case 'moar':
       return moar()
     case 'rate':
-      return rateCurrent(command.stars, qc)
+      return rateCurrent(command.stars, qc, command.id)
     case 'reload':
       return reloadPlay(qc, { fully: command.fully === true })
+    case 'undo-rating':
+      return undoRating(command.id, qc)
   }
 }
 
 const STARS = ['★', '★★', '★★★', '★★★★', '★★★★★']
 
+/** "★★★½" for a rating of 7 (0 to 10), or null for none. */
+function starsFor(rating: number | null): string | null {
+  if (!rating) return null
+  return '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '')
+}
+
+/** The shortcuts' ratings the app may ask to undo, by the app's id (the latest few). */
+const rated = new Map<number, { libraryId: number; itemKey: number; title: string }>()
+const KEEP_RATED = 20
+
 /** Rate the track playing (from a shortcut, say), and say so in the bar. */
-async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient) {
+async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient, id?: number) {
   const s = getPlayerState()
   const item = current()
   if (!item || s.libraryId === null || !Number.isInteger(stars) || stars < 1 || stars > 5) return
@@ -185,7 +206,31 @@ async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient) {
     setItemRating(item.item_key, rating)
     void qc.invalidateQueries({ queryKey: libraryKeys.library(s.libraryId) })
     showNote(`${item.title}: ${STARS[stars - 1]}`)
+    if (typeof id === 'number') {
+      rated.set(id, { libraryId: s.libraryId, itemKey: item.item_key, title: item.title })
+      for (const old of rated.keys()) if (rated.size > KEEP_RATED) rated.delete(old)
+    }
   } catch (error) {
     showNote(`Couldn’t rate ${item.title}: ${errorMessage(error)}`)
+  }
+}
+
+/** Put back the rating a shortcut changed (once), and say so in the bar. */
+async function undoRating(id: number, qc: QueryClient) {
+  const was = rated.get(id)
+  if (!was) return
+  rated.delete(id)
+  try {
+    const back = await unwrap(
+      api.POST('/api/libraries/{library_id}/ratings/{item_key}/undo', {
+        params: { path: { library_id: was.libraryId, item_key: was.itemKey } },
+      }),
+    )
+    setItemRating(was.itemKey, back.user_rating ?? null)
+    void qc.invalidateQueries({ queryKey: libraryKeys.library(was.libraryId) })
+    const stars = starsFor(back.user_rating ?? null)
+    showNote(stars ? `${was.title}: back to ${stars}` : `${was.title}: no rating`)
+  } catch (error) {
+    showNote(`Couldn’t undo the rating of ${was.title}: ${errorMessage(error)}`)
   }
 }

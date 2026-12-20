@@ -222,6 +222,40 @@ describe('the desktop app’s bridge', () => {
     expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★★')
   })
 
+  it('says it can undo a shortcut’s rating (bridge 5)', () => {
+    const app = fakeBridge(5)
+    const stop = connectNative(new QueryClient())
+    expect(app.handles).toEqual([['reload', 'titlebar', 'undo-rating']])
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
+  })
+
+  it('undoes a shortcut’s rating once, when the app asks', async () => {
+    post.mockImplementation(async (path: string) =>
+      path.endsWith('/undo')
+        ? { data: { item_key: 70, item_type: 'track', user_rating: 9 }, response: new Response(null, { status: 200 }) }
+        : { data: {}, response: new Response(null, { status: 200 }) },
+    )
+    const app = fakeBridge(5)
+    const stop = connectNative(new QueryClient())
+    app.send({ kind: 'rate', stars: 1, id: 3 })
+    await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 2))
+    // (The next track's playing by now: the one rated is put back all the same.)
+    player.item = { ...ITEM, item_id: 8, item_key: 80, title: 'Pool' }
+    app.send({ kind: 'undo-rating', id: 3 })
+    await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 9))
+    expect(post).toHaveBeenLastCalledWith('/api/libraries/{library_id}/ratings/{item_key}/undo', {
+      params: { path: { library_id: 1, item_key: 70 } },
+    })
+    expect(engine.showNote).toHaveBeenLastCalledWith('Still into You: back to ★★★★½')
+    app.send({ kind: 'undo-rating', id: 3 })
+    app.send({ kind: 'undo-rating', id: 99 })
+    await Promise.resolve()
+    expect(post).toHaveBeenCalledTimes(2)
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
+  })
+
   it('says so when the rating fails, and won’t rate with nonsense', async () => {
     post.mockResolvedValue({ error: { detail: 'Plex is away' }, response: new Response(null, { status: 502 }) })
     const app = fakeBridge()
