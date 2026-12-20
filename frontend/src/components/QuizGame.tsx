@@ -12,6 +12,9 @@ const REVEAL_MS = 2200
 /** An album cover's blur as the question starts (px): clear by the last tenth of the time. */
 const COVER_BLUR = 28
 const CLEAR_BY = 0.9
+/** The question's picture: as big as the window's height leaves room for, from 9rem to 28rem
+ * (the rest needs about 33rem; on a phone, with the choices one under another, 40rem). */
+const PICTURE_SIZE = 'size-[clamp(9rem,calc(100dvh-40rem),28rem)] sm:size-[clamp(9rem,calc(100dvh-33rem),28rem)]'
 
 /**
  * A game of the quiz: one question at a time with its countdown, the right answer shown
@@ -139,7 +142,9 @@ export function QuizGame({
 
   const elapsed = waiting ? (now - shownAt) / 1000 : 0
   const score = results.at(-1)?.score ?? 0
-  const picture = question.picture ? imageUrl(libraryId, question.picture, 512) : null
+  const picture = question.picture ? imageUrl(libraryId, question.picture, 600) : null
+  // When any choice has a picture (or a flag), each has a place for one, so they all look alike.
+  const pictured = question.choices.some((c) => c.photo || c.picture || c.country)
   const cover = question.kind === 'cover'
   // A cover clears as the time runs down, and shows whole once answered.
   const blur = cover && waiting ? COVER_BLUR * Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
@@ -157,19 +162,16 @@ export function QuizGame({
       </div>
       {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
       <div className="flex flex-col items-center gap-4 text-center">
-        {picture &&
-          (cover ? (
-            <div className="pop-art size-56 overflow-hidden rounded-2xl bg-surface-2 shadow-lg sm:size-72">
-              <img
-                src={picture}
-                alt="An album cover"
-                className="size-full object-cover"
-                style={{ filter: blur > 0 ? `blur(${blur.toFixed(1)}px)` : undefined, transform: blur > 0 ? 'scale(1.1)' : undefined }}
-              />
-            </div>
-          ) : (
-            <img src={picture} alt="" className="pop-art size-40 rounded-2xl bg-surface-2 object-cover shadow-lg sm:size-48" />
-          ))}
+        {picture && (
+          <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
+            <img
+              src={picture}
+              alt={cover ? 'An album cover' : ''}
+              className="size-full object-cover"
+              style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
+            />
+          </div>
+        )}
         <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
         {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
       </div>
@@ -181,6 +183,7 @@ export function QuizGame({
               question={question}
               choice={choice}
               number={i + 1}
+              pictured={pictured}
               state={
                 result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other'
               }
@@ -229,6 +232,7 @@ function ChoiceButton({
   question,
   choice,
   number,
+  pictured,
   state,
   disabled,
   onChoose,
@@ -237,6 +241,8 @@ function ChoiceButton({
   question: QuizQuestion
   choice: QuizChoice
   number: number
+  /** A place for a picture: the question's choices have some. */
+  pictured: boolean
   state: ChoiceState
   disabled: boolean
   onChoose: () => void
@@ -249,18 +255,26 @@ function ChoiceButton({
       type="button"
       onClick={onChoose}
       disabled={disabled}
-      className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+      // The same height whatever's in them: two lines of text, or a picture.
+      className={`flex h-[4.75rem] w-full items-center gap-3 rounded-2xl border-2 px-3 text-left transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
     >
       <span className="w-4 shrink-0 text-center text-xs text-muted tabular-nums" aria-hidden>
         {number}
       </span>
-      {choice.country ? (
-        <span className="text-3xl leading-none" aria-hidden>
-          {countryFlag(choice.country)}
+      {pictured && (
+        <span
+          className={`flex size-12 shrink-0 items-center justify-center overflow-hidden bg-surface-2 ${round ? 'rounded-full' : 'rounded-lg'}`}
+          aria-hidden
+        >
+          {choice.country ? (
+            <span className="text-3xl leading-none">{countryFlag(choice.country)}</span>
+          ) : picture ? (
+            <img src={picture} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="font-display text-lg font-semibold text-muted">{label.slice(0, 1).toUpperCase()}</span>
+          )}
         </span>
-      ) : picture ? (
-        <img src={picture} alt="" className={`size-12 shrink-0 bg-surface-2 object-cover ${round ? 'rounded-full' : 'rounded-lg'}`} />
-      ) : null}
+      )}
       <span className="min-w-0">
         <span className="block truncate text-base font-semibold">{label}</span>
         {choice.sub && <span className="block truncate text-sm text-muted">{choice.sub}</span>}
