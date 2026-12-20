@@ -84,12 +84,13 @@ class TagArrival(Base):
     path: Mapped[str] = mapped_column(Text)  # relative to the folder
     found_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     # waiting | tagged (its edit is queued) | check (not a clear match) | done (checked)
+    # | left (its album had been played or rated: left as it is)
     state: Mapped[str] = mapped_column(String(8), default="waiting")
     # Its album, once the library has it, and the release found for it (if any).
     album_key: Mapped[int | None] = mapped_column(BigInteger)
     release_id: Mapped[str | None] = mapped_column(String(36))
     source: Mapped[str | None] = mapped_column(String(8))  # lidarr | tags | sound | search
-    note: Mapped[str | None] = mapped_column(Text)  # why it's left to check
+    note: Mapped[str | None] = mapped_column(Text)  # why it's left to check (or as it is)
     change_set_id: Mapped[int | None] = mapped_column(
         ForeignKey("tag_change_sets.id", ondelete="SET NULL")
     )

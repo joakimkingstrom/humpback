@@ -167,7 +167,7 @@ async def test_new_arrivals_get_their_release_tags(
 
 
 @pytest.mark.db
-async def test_an_album_someone_has_played_is_left_to_check(
+async def test_an_album_someone_has_played_is_left_as_it_is(
     app: FastAPI,
     plex: FakePlex,
     music: Path,  # noqa: F811
@@ -220,9 +220,11 @@ async def test_an_album_someone_has_played_is_left_to_check(
         state.view_count = 1
         await db.commit()
     monkeypatch.setattr(arrivals, "SETTLE", dt.timedelta(0))
-    assert (await _run())["check"] == 1
-    [unsure] = (await owner.get(f"/api/libraries/{sid}/files/arrivals")).json()["check"]
-    assert unsure["note"] == arrivals.NOTES["played"]
+    stats = await _run()
+    assert (stats["left"], stats["check"], stats["tagged"]) == (1, 0, 0)
+    # Nobody is asked to check it.
+    assert (await owner.get(f"/api/libraries/{sid}/files/arrivals")).json()["check"] == []
+    assert "left" in await _states()
 
 
 def test_lidarr_says_which_release_and_which_file_is_which(
