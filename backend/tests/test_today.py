@@ -136,6 +136,14 @@ async def test_today_in_music(
         assert await today.refresh(db, http, ["05-21"]) == {}
 
     me = (await owner.get("/api/auth/me")).json()
+    # The iPhone app's Home counts too.
+    phone = me["preferences"] | {"phone": {"home": ["todaymore"]}}
+    await owner.put("/api/auth/me/preferences", json=phone, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert await today.wanted(db)
+    await owner.put("/api/auth/me/preferences", json=me["preferences"], headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert not await today.wanted(db)
     prefs = me["preferences"] | {"play_home": ["played", "todaymore"]}
     assert prefs["today_charts"] == ["billboard", "uk", "se"]
     await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)

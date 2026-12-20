@@ -20088,6 +20088,34 @@ export interface components {
             /** @description Their own; None: the default. */
             own: components["schemas"]["MusicPermission"] | null;
         };
+        /**
+         * PhoneSettings
+         * @description The iPhone app's own settings, kept on the account apart from the web app's: its Home
+         *     is one column (the web's has up to three side by side), and its look is chosen on the
+         *     phone. Each None: as the web app's, until it's chosen on the phone.
+         */
+        PhoneSettings: {
+            /**
+             * Home
+             * @description Home's widgets, in order.
+             */
+            home?: string[] | null;
+            /**
+             * Theme
+             * @description Light, dark, or the iPhone's own (auto).
+             */
+            theme?: ("dark" | "light" | "auto") | null;
+            /**
+             * Style
+             * @description The style: soft, pop or the id of one of `themes`.
+             */
+            style?: string | null;
+            /**
+             * Cover Colours
+             * @description Colours from what's playing.
+             */
+            cover_colours?: boolean | null;
+        };
         /** PicturePickIn */
         PicturePickIn: {
             /** Pick */
@@ -21201,6 +21229,8 @@ export interface components {
             shortcuts?: {
                 [key: string]: string;
             };
+            /** @description The iPhone app's own Home and look, apart from the web app's. */
+            phone?: components["schemas"]["PhoneSettings"];
             /**
              * Play Home
              * @description Play mode's home: the widgets shown, in order (None: the standard set).

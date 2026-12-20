@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "17"
+    "version": "18"
   },
   "components": {
     "schemas": {
@@ -4739,6 +4739,61 @@
         ],
         "type": "object"
       },
+      "PhoneSettings": {
+        "properties": {
+          "cover_colours": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "home": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 40,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9-]{1,29}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dark",
+                  "light",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Pin": {
         "properties": {
           "key": {
@@ -5627,6 +5682,9 @@
             },
             "maxItems": 500,
             "type": "array"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/PhoneSettings"
           },
           "phone_start": {
             "default": "rate",
@@ -15937,6 +15995,6 @@
       }
     }
   },
-  "x-humpback-api-level": 17,
+  "x-humpback-api-level": 18,
   "x-humpback-api-oldest": 8
 }

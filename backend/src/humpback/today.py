@@ -347,7 +347,13 @@ async def wanted(db: AsyncSession) -> bool:
     """Whether anyone has one of its widgets (nothing is fetched until someone adds one)."""
     found = await db.scalar(
         select(User.id)
-        .where(or_(*(User.preferences["play_home"].contains([w]) for w in WIDGETS)))
+        .where(
+            or_(
+                *(User.preferences["play_home"].contains([w]) for w in WIDGETS),
+                # (The iPhone app's Home too.)
+                *(User.preferences["phone"]["home"].contains([w]) for w in WIDGETS),
+            )
+        )
         .limit(1)
     )
     return found is not None

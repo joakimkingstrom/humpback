@@ -464,6 +464,25 @@ class GetStartedProgress(BaseModel):
     done: bool = Field(default=False, description="Finished: it doesn't open by itself again.")
 
 
+class PhoneSettings(BaseModel):
+    """The iPhone app's own settings, kept on the account apart from the web app's: its Home
+    is one column (the web's has up to three side by side), and its look is chosen on the
+    phone. Each None: as the web app's, until it's chosen on the phone."""
+
+    home: list[str] | None = Field(
+        default=None, max_length=40, description="Home's widgets, in order."
+    )
+    theme: Literal["dark", "light", "auto"] | None = Field(
+        default=None, description="Light, dark, or the iPhone's own (auto)."
+    )
+    style: str | None = Field(
+        default=None,
+        pattern=r"^[a-z][a-z0-9-]{1,29}$",
+        description="The style: soft, pop or the id of one of `themes`.",
+    )
+    cover_colours: bool | None = Field(default=None, description="Colours from what's playing.")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -574,6 +593,10 @@ class Preferences(BaseModel):
         max_length=60,
         description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
         "by what they do.",
+    )
+    phone: PhoneSettings = Field(
+        default_factory=PhoneSettings,
+        description="The iPhone app's own Home and look, apart from the web app's.",
     )
     play_home: list[str] | None = Field(
         default=None,

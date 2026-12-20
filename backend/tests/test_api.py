@@ -233,6 +233,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
+        "phone": {"home": None, "theme": None, "style": None, "cover_colours": None},
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -330,6 +331,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
+        "phone": {"home": None, "theme": None, "style": None, "cover_colours": None},
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -360,6 +362,12 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "/api/auth/me/preferences", json={"play_home_boxes": {"x": box}}, headers=CSRF
         )
         assert refused.status_code == 422
+    # The iPhone app's own Home and look, apart from the web's.
+    phone = {"home": ["played", "radios"], "theme": "auto", "style": "pop", "cover_colours": True}
+    kept = await owner.put("/api/auth/me/preferences", json={"phone": phone}, headers=CSRF)
+    assert kept.json()["preferences"]["phone"] == phone
+    assert kept.json()["preferences"]["play_home"] is None
+    assert kept.json()["preferences"]["cover_colours"] is False
     # A hold: from 0.7 to 3 seconds.
     held = await owner.put(
         "/api/auth/me/preferences", json={"player": {"hold_ms": 700}}, headers=CSRF
