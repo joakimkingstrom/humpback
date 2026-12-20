@@ -38,6 +38,7 @@ __all__ = [
     "NetworkDial",
     "NetworkFilled",
     "NetworkPopularity",
+    "NetworkSeen",
     "NetworkText",
     "OpenClaim",
     "OpenPicture",
@@ -154,6 +155,18 @@ class PeerNonce(Base):
 
     peer_id: Mapped[int] = mapped_column(ForeignKey("peers.id", ondelete="CASCADE"))
     nonce: Mapped[str] = mapped_column(String(64))
+    seen_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NetworkSeen(Base):
+    """A signed request of the open network, answered: the SHA-256 of its signature, so the
+    same request isn't answered twice. Nothing of the asker is kept (the signature is new
+    with each request). Kept for as long as a signature's time is accepted."""
+
+    __tablename__ = "network_seen"
+    __table_args__ = (Index("ix_network_seen_at", "seen_at"),)
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     seen_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

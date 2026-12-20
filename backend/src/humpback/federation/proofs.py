@@ -269,8 +269,8 @@ async def give(
     commits (what was given, against the budget)."""
     from humpback.federation import standing
 
-    signer, said = open_network.asker(
-        me, method=method, path=path, query=query, body=body, headers=headers
+    signer, said = await open_network.asker(
+        db, me, method=method, path=path, query=query, body=body, headers=headers
     )
     try:
         wants = _Wants.model_validate(said)
