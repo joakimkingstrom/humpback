@@ -526,5 +526,5 @@ async def tag_new_arrivals(timestamp: int) -> None:
             return
         async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
             stats = await arrivals.run(db, http, get_settings())
-    if stats["tagged"] or stats["check"]:
+    if stats["tagged"] or stats["check"] or stats["left"]:
         log.info("new arrivals: %s", stats)

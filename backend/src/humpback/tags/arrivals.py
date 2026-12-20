@@ -8,8 +8,9 @@ files were there already). Once nothing new has turned up in a file's folder for
 (humpback.tags.release_match): Lidarr's, when Lidarr is connected and imported the files,
 then the release ID in the files, by sound, by searching. A clear match is written into the
 files that arrived as one edit, undoable from the history like any other, with the folder's
-cover embedded in files that have none. Anything less, or an album someone has already rated
-or played, is left for someone to check in the tag editor (Edit → Tags).
+cover embedded in files that have none. Anything less is left for someone to check in the tag
+editor (Edit → Tags). An album someone has already rated or played is left as it is, and
+nobody is asked: its new files are most often Lidarr's upgrades or renames of files it had.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ LIDARR_BEFORE = dt.timedelta(days=1)
 # Albums looked up a run at most (MusicBrainz answers about one question a second).
 MOST = 40
 
-Outcome = Literal["tagged", "check", "waiting"]
+Outcome = Literal["tagged", "check", "left", "waiting"]
 # An arrival whose files were sent to be identified by sound (its `source` meanwhile).
 ASKED = "asked"
 # How long an album waits for that at most.
@@ -66,8 +67,9 @@ IDENTIFYING = dt.timedelta(hours=1)
 # How long an album waits for MusicBrainz to answer at most: then it's left to check.
 UNANSWERED = dt.timedelta(hours=6)
 
+# (Kept for an album someone has played or rated: left as it is, not shown.)
+PLAYED = "Played or rated here: left as it is."
 NOTES = {
-    "played": "Its tracks have been played or rated here, so it isn't tagged by itself.",
     "unreadable": "The file couldn't be read.",
     "unplaced": "The library couldn't put it on an album.",
     "not_found": "MusicBrainz doesn't have the release it was matched to.",
@@ -129,10 +131,10 @@ class _Arrived:
 
 async def run(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> dict[str, int]:
     """Tag what's arrived and settled. Returns how many albums were tagged, left to check,
-    and are still waiting."""
+    and left as they were, and how many files are still waiting."""
     from humpback import own_library
 
-    stats = {"tagged": 0, "check": 0, "waiting": 0}
+    stats = {"tagged": 0, "check": 0, "left": 0, "waiting": 0}
     server = await own_library.find(db)
     if server is None:
         return stats
@@ -245,7 +247,7 @@ async def _forget_old(db: AsyncSession, library_id: int) -> None:
     await db.execute(
         delete(TagArrival).where(
             TagArrival.library_id == library_id,
-            TagArrival.state.in_(("tagged", "done")),
+            TagArrival.state.in_(("tagged", "done", "left")),
             TagArrival.updated_at < dt.datetime.now(dt.UTC) - KEEP,
         )
     )
@@ -354,12 +356,13 @@ async def _tag_album(
     given: release_match.Given | None,
 ) -> Outcome:
     """Tag one album's arrivals with its release if it's a clear match; else leave them to
-    check (or, while they're identified by sound, waiting)."""
+    check (or, while they're identified by sound, waiting). An album someone has played or
+    rated is left as it is."""
     rows = [a.row for a in arrived]
     if await _played(db, server.id, album_key):
-        await _set(db, rows, "check", NOTES["played"], album_key=album_key)
+        await _set(db, rows, "left", PLAYED, album_key=album_key)
         await db.commit()
-        return "check"
+        return "left"
     if given is None and await _identifying(db, settings, server.id, arrived):
         return "waiting"
     try:
