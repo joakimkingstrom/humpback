@@ -78,6 +78,7 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/shared-libraries", "admin"),
     ("/api/sharing", "admin"),
     ("/api/status", "admin"),
+    ("/api/server-stats", "admin"),
     ("/api/news/admin", "admin"),
     ("/api/libraries/{}/sync", "admin"),
     ("/api/libraries/{}/shared", "admin"),

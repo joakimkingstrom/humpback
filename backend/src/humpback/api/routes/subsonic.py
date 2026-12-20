@@ -58,12 +58,14 @@ from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
 from humpback.library.queries import ARTICLES, artist_sort_name, like_pattern
 from humpback.library_client import FULL, LibraryClient
+from humpback.own_plays import Where
 from humpback.player import transcode
 from humpback.player.guest_dj import evenly
 from humpback.player.own_ears import KIND, OwnEars
 from humpback.plex.server import client_for
 from humpback.ratings.service import NotRateable, set_rating
 from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
+from humpback.server_stats import playing as live_playing
 from humpback.subsonic import shapes
 from humpback.subsonic.respond import Failed, answer
 from humpback.subsonic.shapes import STAR, Reader, ident, parse, sort_key, stamp
@@ -1217,11 +1219,29 @@ async def stream(c: Call) -> Response:
         return await shared_libraries.redirect(
             c.db, c.http, token_cipher(c.settings), c.user, track, target
         )
-    await release(c.db)  # (converting can take a while)
     byte_range = c.request.headers.get("range")
+    if not whole:
+        await live_playing.subsonic_stream(
+            c.db,
+            c.settings,
+            c.user.id,
+            c.get("c"),
+            c.conn.library_id,
+            item_key=track.item_key,
+            duration_ms=track.duration_ms,
+            target=target,
+            where=Where(
+                client=c.get("c"), address=c.request.client.host if c.request.client else None
+            ),
+        )
+        await c.db.commit()
+    await release(c.db)  # (converting can take a while)
     if target is not None:
-        return await stream_converted(c.settings, client, track, target, byte_range)
-    return await stream_file(client, track, byte_range, None)
+        resp = await stream_converted(c.settings, client, track, target, byte_range)
+    else:
+        resp = await stream_file(client, track, byte_range, None)
+    resp.body_iterator = live_playing.metered(resp.body_iterator, c.user.id)
+    return resp
 
 
 @method("getCoverArt")

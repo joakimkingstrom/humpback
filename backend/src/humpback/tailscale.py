@@ -101,6 +101,20 @@ async def _local(
     return resp
 
 
+async def raw_status(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> dict[str, Any]:
+    """Tailscale's status as it gives it (its devices, their traffic): for Server stats."""
+    resp = await _local(settings, "GET", "status", transport=transport)
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise TailscaleError("Tailscale's answer wasn't readable.") from exc
+    if not isinstance(data, dict):
+        raise TailscaleError("Tailscale's answer wasn't readable.")
+    return data
+
+
 async def status(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> Status:
     """Ask the Tailscale container how it is (through its LocalAPI socket)."""
     resp = await _local(settings, "GET", "status", transport=transport)

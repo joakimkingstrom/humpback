@@ -12,6 +12,7 @@ import dataclasses
 import datetime as dt
 import logging
 import re
+import time
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
@@ -98,6 +99,8 @@ from humpback.player.queues import (
     songs_uri,
 )
 from humpback.security.crypto import TokenCipher
+from humpback.server_stats import counting
+from humpback.server_stats import playing as now_playing
 from humpback.tags import lyrics as tag_lyrics
 
 router = APIRouter(prefix="/api/libraries/{library_id}/player", tags=["player"])
@@ -254,10 +257,15 @@ async def stream(
     if not track.part_key and conn.server.kind == "own":
         # A track a paired server shares: played straight from there (converted there too).
         return await shared_libraries.redirect(db, http, cipher, user, track, t)  # type: ignore[return-value]
+    await now_playing.streaming(db, user.id, player, item_key, t)
+    await db.commit()
     await release(db)  # (converting, and Plex answering, can take a while)
     if t is not None:
-        return await stream_converted(settings, client, track, t, request.headers.get("range"))
-    return await stream_file(client, track, request.headers.get("range"), player)
+        resp = await stream_converted(settings, client, track, t, request.headers.get("range"))
+    else:
+        resp = await stream_file(client, track, request.headers.get("range"), player)
+    resp.body_iterator = now_playing.metered(resp.body_iterator, user.id)
+    return resp
 
 
 async def stream_converted(
@@ -334,7 +342,11 @@ async def stream_file(
         except LibraryError as exc:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file") from exc
         try:
+            asked = time.perf_counter()
             resp: httpx.Response = await cm.__aenter__()
+            counting.took("media", (time.perf_counter() - asked) * 1000)
+            reading = counting.file_open()
+            reading.__enter__()
             break
         except httpx.HTTPError as exc:
             log.warning("Streaming song %s: %s (try %s)", item_key, type(exc).__name__, attempt)
@@ -349,6 +361,7 @@ async def stream_file(
         nonlocal closed
         if not closed:
             closed = True
+            reading.__exit__(None, None, None)
             await cm.__aexit__(None, None, None)
 
     if resp.status_code not in (200, 206):
@@ -899,6 +912,22 @@ async def timeline(
     scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
     is the queue's version after, to read it again when it's newer."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
+    await now_playing.told(
+        db,
+        settings,
+        user.id,
+        x_humpback_player,
+        conn.library_id,
+        item_key=body.item_key,
+        state=body.state,
+        position_ms=body.time_ms,
+        duration_ms=body.duration_ms,
+        where=own_plays.Where(
+            client=own_plays.player_of(request.headers.get("user-agent")),
+            address=request.client.host if request.client else None,
+        ),
+    )
+    await db.commit()
     if _prefs(user).history:
         await _count(client, body, request, x_humpback_player)
     version: int | None = body.queue_version

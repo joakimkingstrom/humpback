@@ -68,6 +68,7 @@ from humpback.errors import LibraryError
 from humpback.library.queries import visible
 from humpback.player import transcode
 from humpback.security.crypto import DecryptionError, TokenCipher
+from humpback.server_stats.playing import metered
 
 router = APIRouter(prefix="/api", tags=["sharing"])
 public_router = APIRouter(
@@ -675,7 +676,7 @@ async def public_stream(
         resp = await stream_converted(settings, client, tracks[n], target, byte_range)
     else:
         resp = await stream_file(client, tracks[n], byte_range, None)
-    resp.body_iterator = _counted(link.id, resp.body_iterator)
+    resp.body_iterator = metered(_counted(link.id, resp.body_iterator), None)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp
 

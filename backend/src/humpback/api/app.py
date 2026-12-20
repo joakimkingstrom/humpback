@@ -16,6 +16,7 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from humpback import __version__, origins, service_use, shared, tailscale
 from humpback.api.middleware import (
     BodyLimitMiddleware,
+    CloudflareCounter,
     CSRFMiddleware,
     RateLimiter,
     SecurityHeadersMiddleware,
@@ -73,6 +74,7 @@ from humpback.api.routes import (
     rewind,
     saved_sessions,
     scrobblers,
+    server_stats,
     shared_libraries,
     sharing,
     sonic,
@@ -94,6 +96,7 @@ from humpback.db import get_engine, get_sessionmaker, limit_statements, share_po
 from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
+from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
 
 log = logging.getLogger(__name__)
@@ -154,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) as stream_http,
             jobs.open_async(),
             service_use.counting(),
+            counting("web"),
         ):
             app.state.http = http
             app.state.stream_http = stream_http
@@ -195,6 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # (Added after CSRF, so it runs first: a body too big is refused before anything else.)
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
+    app.add_middleware(CloudflareCounter)
     # Text answers (JSON above all) go compressed: a proxy such as Cloudflare does that at
     # its edge, but over Tailscale or the LAN nothing else does, and the big lists are
     # hundreds of kilobytes. Not audio, video, pictures or a part of a file (its defaults),
@@ -263,6 +268,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         achievements,
         new_music,
         admin,
+        server_stats,
     ):
         app.include_router(module.router)
     app.include_router(discover.art_router)

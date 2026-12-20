@@ -464,3 +464,136 @@ exploreRoutes.push(
   [/^\/api\/live\/feeds$/, 'GET', () => []],
   [/^\/api\/libraries\/1\/playlists\/other$/, 'GET', () => []],
 )
+
+// --- Server stats: made-up people playing the made-up library, on documentation addresses ---
+
+const LISTENERS = ['alex', 'robin', 'kim', 'sasha', 'jo', 'ellis']
+/** Who plays what (an album of the library, its first track), how, and from where. */
+const PLAYERS: [number, number, string, boolean, string | null, string | null, string, string | null, string | null][] = [
+  // [who, album, player, paused, target, codec of the file, address, place, country]
+  [0, 0, 'Humpback for desktop · macOS', false, null, 'FLAC 24-bit/96 kHz', '192.168.1.24', null, null],
+  [1, 3, 'Humpback for iPhone', false, 'AAC 256 kbps', 'FLAC 16-bit/44.1 kHz', '203.0.113.7', 'Gothenburg, Sweden', 'SE'],
+  [2, 5, 'Firefox · Windows', true, 'CD quality (FLAC 16-bit/44.1 kHz)', 'FLAC 24-bit/192 kHz', '2001:db8:21:7::3f', 'Oslo, Norway', 'NO'],
+  [3, 7, 'Substreamer', false, 'MP3 192 kbps', 'FLAC 16-bit/44.1 kHz', '198.51.100.200', 'Copenhagen, Denmark', 'DK'],
+]
+const RATE: Record<string, number> = {
+  'AAC 256 kbps': 256,
+  'CD quality (FLAC 16-bit/44.1 kHz)': 1010,
+  'MP3 192 kbps': 192,
+}
+const startedAt = Date.now()
+
+function playingNow() {
+  return PLAYERS.map(([who, a, client, paused, target, file, address, place, country], k) => {
+    const album = MUSIC[a % N]
+    const length = 180_000 + Math.round(noise(k + 3) * 180_000)
+    const at = (Math.round(noise(k + 9) * length * 0.6) + (paused ? 0 : Date.now() - startedAt)) % length
+    return {
+      user_id: who + 1,
+      username: LISTENERS[who],
+      thumb_url: null,
+      player: `player-${k}`,
+      library_id: 1,
+      item_key: 5000 + a,
+      title: album.tracks[0],
+      artist: album.artist,
+      album: album.title,
+      year: album.year,
+      thumb: thumb(album.title),
+      state: paused ? 'paused' : 'playing',
+      position_ms: at,
+      duration_ms: length,
+      quality: target
+        ? { original: false, text: target, source: file, kbps: RATE[target] ?? 256 }
+        : { original: true, text: file ?? 'FLAC', source: null, kbps: 2840 },
+      client,
+      subsonic: client === 'Substreamer',
+      address,
+      network: place ? 'wan' : 'lan',
+      location: place ?? 'Local network',
+      country_code: country,
+    }
+  })
+}
+
+/** 24 hours, five minutes a point: busier in the evening. */
+function serverHistory() {
+  const end = new Date()
+  end.setSeconds(0, 0)
+  end.setMinutes(end.getMinutes() - (end.getMinutes() % 5))
+  const at = Array.from({ length: 288 }, (_, i) => new Date(end.getTime() - (287 - i) * 300_000))
+  const evening = (d: Date) => Math.max(0, Math.sin(((d.getHours() + d.getMinutes() / 60 - 14) / 24) * Math.PI * 2))
+  return {
+    at: at.map(iso),
+    cpu: at.map((d, i) => Math.round((8 + evening(d) * 18 + noise(i) * 7 + (i % 72 === 30 ? 40 : 0)) * 10) / 10),
+    memory: at.map((d, i) => Math.round((6.0 + evening(d) * 0.9 + noise(i + 500) * 0.15) * 1e9)),
+    memory_total: 16e9,
+    mbps: at.map((d, i) => Math.round((0.6 + evening(d) * 8 + noise(i + 900) * 1.4) * 100) / 100),
+  }
+}
+
+const topListeners = (period: string | null) => {
+  const scale = { today: 0.12, '7': 1, '30': 4.2, all: 120 }[period ?? '7'] ?? 1
+  return LISTENERS.map((username, who) => {
+    const scrobbles = Math.round((420 - who * 62 + noise(who + 40) * 40) * scale)
+    return {
+      user_id: who + 1,
+      username,
+      thumb_url: null,
+      scrobbles,
+      hours: Math.round(scrobbles * 0.066 * 10) / 10,
+      sent: Math.round(scrobbles * (who % 2 ? 9e6 : 35e6)),
+      top_artist: ARTISTS[(who * 3) % N],
+    }
+  })
+}
+
+exploreRoutes.push(
+  [
+    /^\/api\/server-stats$/,
+    'GET',
+    () => {
+      const playing = playingNow()
+      const kbps = playing.filter((p) => p.state !== 'paused').reduce((sum, p) => sum + p.quality.kbps, 0) + 2 * 256
+      return {
+        playing,
+        links: [
+          {
+            id: 1,
+            kind: 'tape',
+            title: 'For the long drive',
+            subtitle: null,
+            maker_id: 1,
+            maker: 'alex',
+            maker_thumb_url: null,
+            listening: 2,
+            countries: ['DE', 'SE'],
+            quality: '256',
+            sent_today: 310_000_000,
+            bandwidth_mb: 2000,
+            plays: 14,
+          },
+        ],
+        cores: 8,
+        cpu: 14.2,
+        memory: 6_400_000_000,
+        memory_total: 16e9,
+        streams: playing.filter((p) => p.state !== 'paused').length + 2,
+        kbps,
+        sent_today: 4_200_000_000,
+        parts: [
+          { part: 'web', cpu: 4.1, memory: 620_000_000 },
+          { part: 'worker', cpu: 1.8, memory: 410_000_000 },
+          { part: 'analyser', cpu: 38.5, memory: 1_900_000_000, note: '412' },
+          { part: 'database', typical_ms: 1.6, slow_ms: 6.4, connections: 7, connections_max: 100 },
+          { part: 'media', typical_ms: 11, slow_ms: 66, files_open: 3 },
+          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4 },
+        ],
+        tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 9_800_000_000, sent_today: 1_300_000_000 },
+      }
+    },
+  ],
+  [/^\/api\/server-stats\/streams$/, 'GET', () => ({ streams: 5 })],
+  [/^\/api\/server-stats\/history$/, 'GET', () => serverHistory()],
+  [/^\/api\/server-stats\/top$/, 'GET', (_b, url) => topListeners(url.searchParams.get('period'))],
+)

@@ -30,6 +30,7 @@ from humpback.db.models import Album, Artist, LibraryConnection, Track, User
 from humpback.errors import LibraryError
 from humpback.player import screen
 from humpback.player.transcode import TranscodeError
+from humpback.server_stats.playing import metered
 
 router = APIRouter(prefix="/api", tags=["cast"])
 public_router = APIRouter(
@@ -141,11 +142,12 @@ async def cast_stream(
     cipher: CipherDep,
 ) -> StreamingResponse:
     """The song, for a Chromecast, in ranges."""
-    conn, _, track = await _song(db, settings, token)
+    conn, user, track = await _song(db, settings, token)
     await release(db)
     resp = await stream_file(
         playing_client(conn, cipher, settings, http), track, request.headers.get("range"), None
     )
+    resp.body_iterator = metered(resp.body_iterator, user.id)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Access-Control-Allow-Origin": "*"})
     return resp
 
