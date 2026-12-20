@@ -616,3 +616,66 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
             )
             got = [(row["item_key"], row["versions"]) for row in page["items"]]
             assert (got, page["total"]) == (expected, total), params
+
+
+async def test_the_index_is_where_each_letter_starts_in_the_list(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    """Tracks' index: each letter (or decade) at the position the list has it, worked out from
+    the reference's own order, with the same search and filters."""
+    from humpback.api.routes.library.albums import index_entries
+
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        user = (await db.scalars(select(User))).one()
+        conn = (await db.scalars(select(LibraryConnection))).one()
+        made = await build_library(db, user.id, conn)
+        rows = (
+            await db.execute(
+                select(
+                    Track.item_key,
+                    func.lower(func.coalesce(Track.title_sort, Track.title)),
+                    func.lower(func.coalesce(Album.title_sort, Album.title)),
+                    Album.year,
+                )
+                .outerjoin(
+                    Album,
+                    and_(
+                        Album.library_id == Track.library_id, Album.item_key == Track.album_item_key
+                    ),
+                )
+                .where(Track.library_id == conn.library_id)
+            )
+        ).all()
+        by_key = {key: (title, album, year) for key, title, album, year in rows}
+        column = {"title": 0, "album": 1, "year": 2}
+        url = f"/api/libraries/{sid}/library/tracks/index"
+        tried = 0
+        for versions in ("one", "all"):
+            for sort in column:
+                for desc in (False, True):
+                    for only in ({}, {"q": "light"}, {"tag": [made["tags"]["Folk"]]}):
+                        params = {"versions": versions, "sort": sort, "desc": desc, **only}
+                        listed, _ = await reference(
+                            db,
+                            user.id,
+                            conn,
+                            **{**params, "tag": tuple(params.get("tag", ())), "limit": 1000},
+                        )
+                        firsts = [by_key[key][column[sort]] for key, _ in listed]
+                        expected = [
+                            e.model_dump() for e in index_entries(firsts, letters=sort != "year")
+                        ]
+                        resp = await owner.get(url, params=params)
+                        assert resp.status_code == 200, (params, resp.text)
+                        assert resp.json() == expected, params
+                        tried += len(expected)
+        # (It found letters to check, and narrower jumps under some.)
+        assert tried > 50
+        whole = (await owner.get(url, params={"sort": "title"})).json()
+        assert (
+            sum(e["count"] for e in whole)
+            == (await owner.get(url.removesuffix("/index"))).json()["total"]
+        )
+        # The sorts with no letters or decades have none.
+        assert (await owner.get(url, params={"sort": "plays"})).json() == []
