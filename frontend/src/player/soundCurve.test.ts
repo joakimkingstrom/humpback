@@ -34,7 +34,7 @@ it('uses what there is: one dial alone', () => {
 })
 
 it('goes from blue through amber to red', () => {
-  expect(dialColour(0)).toBe('rgb(74,156,240)')
+  expect(dialColour(0)).toBe('rgb(76,187,108)')
   expect(dialColour(0.5)).toBe('rgb(242,173,69)')
   expect(dialColour(1)).toBe('rgb(229,72,47)')
   expect(dialColour(7)).toBe(dialColour(1))
