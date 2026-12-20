@@ -168,6 +168,17 @@ async def _facts(sid: int) -> None:
     for key in BANDS.values():
         await change("artists", key, mbid=f"00000000-0000-0000-0000-00000000{key}")
     async with get_sessionmaker()() as db:
+        # These tables outlive each test, so another test's facts may name the base artists.
+        ours = [f"00000000-0000-0000-0000-00000000{key}" for key in BANDS.values()]
+        for sql in (
+            "DELETE FROM artist_years WHERE mbid IN (SELECT mbid FROM artists)"
+            " AND NOT (mbid = ANY(:ours))",
+            "DELETE FROM band_members WHERE mbid IN (SELECT mbid FROM artists)"
+            " AND NOT (mbid = ANY(:ours))",
+            "DELETE FROM artist_areas WHERE key IN (SELECT 'mbid:' || mbid FROM artists)"
+            " AND NOT (substr(key, 6) = ANY(:ours))",
+        ):
+            await db.execute(text(sql), {"ours": ours})
         for i, key in enumerate(BANDS.values()):
             mbid = f"00000000-0000-0000-0000-00000000{key}"
             await db.merge(

@@ -1,7 +1,7 @@
 """The quiz: `quiz_games`.
 
 Revision ID: 7d4b2e9f1c36
-Revises: 5a8c3e1f7b24
+Revises: 3c7e9a1b5d42
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "7d4b2e9f1c36"
-down_revision = "5a8c3e1f7b24"
+down_revision = "3c7e9a1b5d42"
 branch_labels = None
 depends_on = None
 
