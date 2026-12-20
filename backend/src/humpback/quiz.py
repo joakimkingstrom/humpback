@@ -122,6 +122,9 @@ class ArtistFacts:
     started: int | None = None  # the first year of their first active period
     # A band's members as MusicBrainz lists them: (mbid, name, photo address or None).
     members: tuple[tuple[str, str, str | None], ...] = ()
+    # A band (MusicBrainz: a group, orchestra, or choir), True; one person, False; None: not
+    # known. It only changes how questions about them are worded.
+    group: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -408,10 +411,18 @@ def started_question(
     )
 
 
+def _where_from(artist: ArtistFacts) -> str:
+    """The country question, worded for a band or a person (agreeing either way when not known)."""
+    if artist.group is None:
+        return f"Where did {artist.title} start out?"
+    return f"Where {'are' if artist.group else 'is'} {artist.title} from?"
+
+
 def country_question(
     data: QuizData, artist: ArtistFacts, rng: random.Random, hard: float
 ) -> Question | None:
-    """ "Where are X from?": their country and three others the library's artists are from."""
+    """ "Where are X from?" (a person: "is"; not known: "Where did X start out?"): their country
+    and three others the library's artists are from."""
     assert artist.country is not None
     countries = sorted(
         {a.country for a in data.with_country() if a.country and a.country != artist.country}
@@ -422,7 +433,7 @@ def country_question(
     choices, answer = _shuffled(Choice(label=artist.country, country=artist.country), wrong, rng)
     return Question(
         kind="country",
-        prompt=f"Where are {artist.title} from?",
+        prompt=_where_from(artist),
         choices=choices,
         answer=answer,
         subject=f"artist:{artist.key}",

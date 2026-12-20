@@ -128,6 +128,26 @@ def test_a_quiz_uses_only_kinds_with_enough_data() -> None:
     assert len({q.subject for q in questions}) == 5
 
 
+def test_where_from_is_worded_for_a_band_or_a_person() -> None:
+    countries = ["GB", "US", "SE", "NO"]
+    data = QuizData(
+        artists={
+            k: ArtistFacts(k, f"Artist {k}", None, country=c, group=g)
+            for k, c, g in zip(range(1, 5), countries, [True, False, None, None], strict=True)
+        }
+    )
+    prompts = [
+        q.prompt
+        for k in range(1, 4)
+        if (q := quiz.country_question(data, data.artists[k], seeded(1), 0.5))
+    ]
+    assert prompts == [
+        "Where are Artist 1 from?",
+        "Where is Artist 2 from?",
+        "Where did Artist 3 start out?",
+    ]
+
+
 def test_points_for_right_and_quick() -> None:
     assert quiz.points(False, 0) == 0
     assert quiz.points(True, 0) == 200
@@ -361,6 +381,7 @@ async def _facts(sid: int) -> None:
                     is_group=True,
                     members=[{"mbid": f"m-{i}-{n}", "name": f"Player {i}-{n}"} for n in range(3)],
                     checked_at=now,
+                    error=None,
                 )
             )
             await db.merge(ArtistYears(mbid=mbid, periods=[[1975 + i * 3, None]], checked_at=now))
@@ -492,6 +513,8 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                     assert right["label"] == str(1975 + i * 3)
                 elif q["kind"] == "country":
                     i = int(key) - 1100
+                    if int(key) in BANDS.values():
+                        assert q["prompt"].startswith("Where are "), q["prompt"]
                     assert right["country"] == ["GB", "US", "SE", "NO"][i % 4]
                 elif q["kind"] == "members":
                     i = int(key) - 1100

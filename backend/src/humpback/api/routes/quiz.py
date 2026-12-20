@@ -123,11 +123,15 @@ async def load(
     mbids = sorted({a.mbid for a in artists if a.mbid})
     members: dict[str, tuple[tuple[str, str, str | None], ...]] = {}
     started: dict[str, int] = {}
+    group: dict[str, bool] = {}
     for start in range(0, len(mbids), 5000):
         chunk = mbids[start : start + 5000]
-        for band in await db.scalars(
-            select(BandMembers).where(BandMembers.mbid.in_(chunk), BandMembers.is_group)
-        ):
+        for band in await db.scalars(select(BandMembers).where(BandMembers.mbid.in_(chunk))):
+            # Not a group, and no error: one person (with an error, it isn't known).
+            if band.is_group or band.error is None:
+                group[band.mbid] = band.is_group
+            if not band.is_group:
+                continue
             listed = tuple(
                 (
                     str(m["mbid"]),
@@ -151,6 +155,7 @@ async def load(
             country=countries.get(a.item_key),
             started=started.get(a.mbid) if a.mbid else None,
             members=members.get(a.mbid, ()) if a.mbid else (),
+            group=group.get(a.mbid) if a.mbid else None,
         )
     name_keys = {a.item_key: a.name_key for a in artists}
 
