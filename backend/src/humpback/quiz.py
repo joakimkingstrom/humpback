@@ -18,6 +18,7 @@ import calendar
 import datetime as dt
 import random
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -422,14 +423,17 @@ def country_question(
     data: QuizData, artist: ArtistFacts, rng: random.Random, hard: float
 ) -> Question | None:
     """ "Where are X from?" (a person: "is"; not known: "Where did X start out?"): their country
-    and three others the library's artists are from."""
+    and the three others closest to it in how many of the library's artists are from there
+    (ties at random), so a country many are from comes with others many are from too."""
     assert artist.country is not None
-    countries = sorted(
-        {a.country for a in data.with_country() if a.country and a.country != artist.country}
-    )
-    if len(countries) < CHOICES - 1:
+    counts = Counter(a.country for a in data.with_country() if a.country)
+    mine = counts.pop(artist.country, 0)
+    if len(counts) < CHOICES - 1:
         return None
-    wrong = [Choice(label=c, country=c) for c in rng.sample(countries, CHOICES - 1)]
+    countries = sorted(counts)
+    rng.shuffle(countries)
+    closest = sorted(countries, key=lambda c: abs(counts[c] - mine))[: CHOICES - 1]
+    wrong = [Choice(label=c, country=c) for c in closest]
     choices, answer = _shuffled(Choice(label=artist.country, country=artist.country), wrong, rng)
     return Question(
         kind="country",

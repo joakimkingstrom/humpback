@@ -148,6 +148,29 @@ def test_where_from_is_worded_for_a_band_or_a_person() -> None:
     ]
 
 
+def test_where_from_offers_the_countries_with_about_as_many_artists() -> None:
+    # Artists by country: US 6, GB 5, SE 4, DE 1, NE 1, BM 1, NO 1.
+    countries = ["US"] * 6 + ["GB"] * 5 + ["SE"] * 4 + ["DE", "NE", "BM", "NO"]
+    data = QuizData(
+        artists={
+            k: ArtistFacts(k, f"Artist {k}", None, country=c, group=False)
+            for k, c in enumerate(countries, start=1)
+        }
+    )
+    for seed in range(20):
+        q = quiz.country_question(data, data.artists[1], seeded(seed), 0.5)
+        assert q is not None
+        assert q.choices[q.answer].country == "US"
+        # GB and SE are closest; then one of the countries with a single artist.
+        wrong = {c.country for i, c in enumerate(q.choices) if i != q.answer}
+        assert {"GB", "SE"} < wrong
+        assert wrong - {"GB", "SE"} <= {"DE", "NE", "BM", "NO"}
+        # A country with one artist comes with three others with one.
+        q = quiz.country_question(data, data.artists[16], seeded(seed), 0.5)
+        assert q is not None
+        assert {c.country for c in q.choices} <= {"DE", "NE", "BM", "NO"}
+
+
 def test_points_for_right_and_quick() -> None:
     assert quiz.points(False, 0) == 0
     assert quiz.points(True, 0) == 200
