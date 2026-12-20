@@ -12330,6 +12330,11 @@ export interface components {
              * @description Where they're from (ISO code), when sorted by country.
              */
             country_code?: string | null;
+            /**
+             * Genre
+             * @description Their main genre, in Library → Artists: of their own genres, the one most of their albums have too; with none of their own, the one most of their albums have.
+             */
+            genre?: string | null;
             /** Summary */
             summary: string | null;
             /** @description What a source has written, for one with no text of its own (`summary`). */
@@ -12510,6 +12515,11 @@ export interface components {
              * @description Where they're from (ISO code), when sorted by country.
              */
             country_code?: string | null;
+            /**
+             * Genre
+             * @description Their main genre, in Library → Artists: of their own genres, the one most of their albums have too; with none of their own, the one most of their albums have.
+             */
+            genre?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {

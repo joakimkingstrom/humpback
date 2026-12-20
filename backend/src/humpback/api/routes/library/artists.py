@@ -17,7 +17,13 @@ from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.albums import index_entries
-from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
+from humpback.api.routes.library.base import (
+    ArtistSort,
+    artist_summary,
+    main_genres,
+    photos_router,
+    router,
+)
 from humpback.api.routes.library.parts import (
     TzQuery,
     _albums,
@@ -129,12 +135,14 @@ async def list_artists(
         .offset(offset)
         .limit(limit)
     )
-    return ArtistPage(
-        items=[artist_summary(r) for r in rows.all()],
-        total=total or 0,
-        offset=offset,
-        limit=limit,
-    )
+    found = rows.all()
+    genres = await main_genres(db, [r[0] for r in found])
+    items = []
+    for r in found:
+        item = artist_summary(r)
+        item.genre = genres.get((r[0].library_id, r[0].item_key))
+        items.append(item)
+    return ArtistPage(items=items, total=total or 0, offset=offset, limit=limit)
 
 
 async def _artists_by_country(
@@ -175,11 +183,14 @@ async def _artists_by_country(
         .where(*filters, Artist.item_key.in_(page))
     )
     by_key = {r[0].item_key: r for r in rows.all()}
+    genres = await main_genres(db, [r[0] for r in by_key.values()])
     items = []
     for key in page:
         if key in by_key:
+            artist = by_key[key][0]
             item = artist_summary(by_key[key])
             item.country_code = found.get(key)
+            item.genre = genres.get((artist.library_id, artist.item_key))
             items.append(item)
     return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
 
