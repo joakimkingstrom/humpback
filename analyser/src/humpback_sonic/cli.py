@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from humpback_sonic import __version__, benchmark, instruments, models
+from humpback_sonic import __version__, benchmark, instruments, models, usage
 from humpback_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from humpback_sonic.asked import ASKED_FILE
 from humpback_sonic.asked import learn as learn_asked
@@ -210,6 +210,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
 
     def report(p: Progress, what: str) -> None:
         done = p.analysed + p.failed + p.not_audio
+        usage.left(max(0, p.todo - done))
         left = (p.todo - done) * p.working / done if done else 0
         if not args.quiet:
             print(f"[{done}/{p.todo}, about {_time(left)} left] {what}", flush=True)
@@ -351,6 +352,8 @@ def _watch(args: argparse.Namespace) -> int:
     service. Stops cleanly when told to (what's been analysed is kept)."""
     signal.signal(signal.SIGTERM, _stop)
     args.limit, args.retry_failed, args.only_news = None, False, False
+    # (What it uses, for Humpback's Server stats: beside the results.)
+    usage.keep_writing(_db(args, Path(args.folder)).parent)
     args.rounds, args.more = True, False
     waiting = False
     try:
@@ -379,6 +382,7 @@ def _watch(args: argparse.Namespace) -> int:
             elif _timed(args) and _analyse(args) == 130:
                 return 0
             args.only_news = True  # (after the first look)
+            usage.left(None)
             if args.more:
                 args.more = False
                 continue  # (more to do at the better level: look for new music, and go on)
