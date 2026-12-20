@@ -22,7 +22,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, navClass, navMenuItem, navMenuPanel, switchFrame, switchSide, switchThumb } from './looks'
+import { iconButton, modeKnob, modeTrack, modeWord, navClass, navMenuItem, navMenuPanel } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -131,16 +131,18 @@ function GoBack() {
 }
 
 /** Shell for signed-in pages; redirects to /login when signed out. */
-/** Explore and Play side by side, where you are in the accent colour (desktop only, as Play
- * is): a click on the other slides the accent over to it at once, and the page follows. */
+/** The mode switch, an on/off switch: Explore off, Play on (desktop only, as Play is). A click
+ * anywhere on it switches; the knob slides over at once, and the page follows. */
 function ModeSwitch({ play }: { play: boolean }) {
   const navigate = useNavigate()
   // Where it's going, until it's there (the page fades out first: switchMode): kept with the
   // mode it left, and forgotten once the mode changes (however it changed).
   const [going, setGoing] = useState<{ from: boolean; to: boolean } | null>(null)
   if (going && going.from !== play) setGoing(null)
-  const shown = going && going.from === play ? going.to : play
-  const go = (toPlay: boolean) => {
+  const on = going && going.from === play ? going.to : play
+  const toggle = () => {
+    if (going) return // (already on its way)
+    const toPlay = !play
     setGoing({ from: play, to: toPlay })
     switchMode(() => {
       if (toPlay) return navigate(enterPlay())
@@ -148,27 +150,26 @@ function ModeSwitch({ play }: { play: boolean }) {
       navigate(explorePath())
     })
   }
-  // (Each side stays the same button, so its colour can fade as the accent slides.)
-  const side = (name: 'Explore' | 'Play', on: boolean, tip: string) => (
-    <Tooltip content={on ? null : tip} className="h-full">
+  return (
+    <Tooltip content={on ? 'Back to Explore: the rest of the app' : 'Play: the player'}>
       <button
         type="button"
-        aria-pressed={on}
-        onClick={on ? undefined : () => go(name === 'Play')}
-        // (The tour points at the way to the other.)
-        data-tour={on ? undefined : 'mode'}
-        className={switchSide(on)}
+        role="switch"
+        aria-checked={on}
+        aria-label="Play mode"
+        onClick={toggle}
+        data-tour="mode"
+        className={`hidden md:grid ${modeTrack(on)}`}
       >
-        {name}
+        <span aria-hidden className={modeKnob(on)} />
+        <span aria-hidden className={modeWord(!on, on)}>
+          Explore
+        </span>
+        <span aria-hidden className={modeWord(on, on)}>
+          Play
+        </span>
       </button>
     </Tooltip>
-  )
-  return (
-    <div role="group" aria-label="Explore or Play" className={`hidden md:grid ${switchFrame}`}>
-      <span aria-hidden className={switchThumb(shown)} />
-      {side('Explore', !shown, 'Explore: the rest of the app')}
-      {side('Play', shown, 'Play: the player')}
-    </div>
   )
 }
 

@@ -115,15 +115,12 @@ describe('Layout', () => {
     expect(await screen.findByText('Play home')).toBeInTheDocument()
     const logos = () => document.querySelectorAll('header a[aria-label="Play: home"], header a[aria-label="Humpback home"]').length
     for (let i = 0; i < 2; i++) {
-      fireEvent.click(screen.getByRole('button', { name: /Explore/ }))
+      fireEvent.click(screen.getByRole('switch', { name: 'Play mode' }))
       await waitFor(() => expect(screen.getByText('Home page')).toBeInTheDocument())
       expect(logos()).toBe(1)
-      fireEvent.click(screen.getByRole('button', { name: /Play/ }))
+      fireEvent.click(screen.getByRole('switch', { name: 'Play mode' }))
       // (The switch moves at once; the page follows once it has faded.)
-      expect(within(screen.getByRole('group', { name: 'Explore or Play' })).getByRole('button', { name: 'Play' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
+      expect(screen.getByRole('switch', { name: 'Play mode' })).toHaveAttribute('aria-checked', 'true')
       await waitFor(() => expect(screen.getByText('Play home')).toBeInTheDocument())
       expect(logos()).toBe(1)
     }
@@ -161,12 +158,11 @@ describe('Layout', () => {
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that’s open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })
-    const back = screen.getByRole('button', { name: /Explore/ })
+    const back = screen.getByRole('switch', { name: 'Play mode' })
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // (Explore and Play side by side, Play filled; the tour points at the way to Explore.)
-    const modes = screen.getByRole('group', { name: 'Explore or Play' })
-    expect(within(modes).getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true')
-    expect(back).toHaveAttribute('aria-pressed', 'false')
+    // (An on/off switch: on in Play, the accent behind it; the tour points at it.)
+    expect(back).toHaveAttribute('aria-checked', 'true')
+    expect(back).toHaveClass('bg-accent')
     expect(back).toHaveAttribute('data-tour', 'mode')
     // (The bell as in Explore: always there, so the header doesn’t change.)
     expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()

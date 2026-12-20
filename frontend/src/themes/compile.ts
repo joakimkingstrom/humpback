@@ -151,11 +151,14 @@ export function themeCss(t: ThemeDefinition): string {
   }
 
   // Pills: squared off (a pill has words in it; a round button is an icon, a size-* square).
-  if (t.pills === 'square')
+  if (t.pills === 'square') {
     rule(
-      "& :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn):is(.border, .bg-accent, [class*='bg-accent/'], [role='tab'], .pop-outline)",
+      "& :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn, .pop-mode, .pop-mode-knob):is(.border, .bg-accent, [class*='bg-accent/'], [role='tab'], .pop-outline)",
       `border-radius: ${small}px;`,
     )
+    // (The header's library switch: a main button's frame, a pill's corners.)
+    rule('& .pop-pill', `border-radius: ${small}px;`)
+  }
 
   // The main buttons (play, MOAR!, the mode switch).
   if (t.buttons) {
@@ -194,6 +197,9 @@ export function themeCss(t: ThemeDefinition): string {
       '& .pop-switch > span',
       `width: calc(1.25rem - ${2 * w}px);\nheight: calc(1.25rem - ${2 * w}px);\nborder-radius: ${Math.max(1, small - 1)}px;\nbox-shadow: 0 0 0 ${w}px ${c};`,
     )
+    // (The header's mode switch, with its words: the same, its knob as wide as a word.)
+    rule('& .pop-mode', `border: ${w}px solid ${c};\nborder-radius: ${small}px;`)
+    rule('& .pop-mode-knob', `border-radius: ${Math.max(1, small - 1)}px;\nbox-shadow: 0 0 0 ${w}px ${c};`)
   }
 
   // Pictures: covers and artist pictures outlined (not the stage's or the crate's sleeves).
