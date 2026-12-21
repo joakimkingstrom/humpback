@@ -43,6 +43,8 @@ export type MenuTarget =
       thumb?: string | null
       /** The list it's in (an album's songs): Play plays from here. */
       songs?: number[]
+      /** How Play plays it, when its list plays its own way (Tracks: the whole list). */
+      play?: () => void
       /** It's in the queue (this item there): moved up or taken out rather than added again. */
       queueItem?: number
     }
@@ -436,7 +438,12 @@ export function menuItems(
   }
   // A song.
   const songs = t.songs?.length ? t.songs : [t.key]
-  add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'songs', item_keys: songs, start_item_key: t.key }, t.album ?? t.title))
+  add(
+    'play',
+    'Play',
+    ICONS.play,
+    t.play ?? (() => start(t.libraryId, { kind: 'songs', item_keys: songs, start_item_key: t.key }, t.album ?? t.title)),
+  )
   if (t.queueItem !== undefined) {
     // (In the queue already: moved up, or taken out.)
     if (ctx.queue) {

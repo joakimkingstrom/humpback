@@ -33,7 +33,7 @@ from humpback.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from humpback.api.routes import shared_libraries
+from humpback.api.routes import shared_libraries, tracks
 from humpback.api.routes.libraries import get_connection, playing_client
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
@@ -754,6 +754,20 @@ async def create_queue(
             keys = await own_collections.play_keys(db, conn, body.key or 0)
             if not keys:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing in it to play")
+            source = songs_uri(conn.server.machine_identifier, keys)
+        elif body.kind == "tracks":
+            if body.tracks is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which tracks?")
+            keys = await tracks.play_keys(
+                db,
+                user,
+                library_id,
+                body.tracks,
+                start=body.start_item_key,
+                shuffle=body.shuffle,
+            )
+            if not keys:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing to play")
             source = songs_uri(conn.server.machine_identifier, keys)
         else:
             source = _source_uri(conn, body)

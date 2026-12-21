@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import random
 import re
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, cast, get_args
@@ -40,6 +41,8 @@ from humpback.api.schemas import (
     TrackCover,
     TrackListPage,
     TrackRow,
+    TracksIn,
+    TrackSort,
     TrackValue,
     TrackValues,
 )
@@ -61,24 +64,6 @@ from humpback.tags.read import LYRICS_READER
 
 router = APIRouter(prefix="/api/libraries/{library_id}", tags=["library"])
 
-TrackSort = Literal[
-    "title",
-    "artist",
-    "album",
-    "year",
-    "length",
-    "plays",
-    "last_played",
-    "rating",
-    "added",
-    "popularity",
-    "format",
-    "size",
-    "recent",
-    "key",
-    "tempo",
-    "sounds",
-]
 # A further sort (`then`): a column, ":desc" for most first.
 THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
 
@@ -284,10 +269,14 @@ def _asked(
         ),
     ] = [],  # noqa: B006 (FastAPI copies it)
 ) -> Asked:
+    _check_cf(cf)
+    return Asked(q, tag, year_from, year_to, rating, played, added_days, format, lyrics, covers, cf)
+
+
+def _check_cf(cf: list[str]) -> None:
     for one in cf:
         if not CF.match(one):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't filter by {one!r}")
-    return Asked(q, tag, year_from, year_to, rating, played, added_days, format, lyrics, covers, cf)
 
 
 AskedDep = Annotated[Asked, Depends(_asked)]
@@ -955,6 +944,50 @@ async def list_tracks(
     return TrackListPage(
         items=items, total=total, every=every, offset=offset, limit=limit, formats=formats
     )
+
+
+# The most tracks a queue from Tracks has; from a little before the one played first.
+QUEUE_MOST = 10_000
+QUEUE_BEFORE = 100
+
+
+async def play_keys(
+    db: Any, user: Any, library_id: int, wanted: TracksIn, *, start: int | None, shuffle: bool
+) -> list[int]:
+    """The tracks a Tracks list plays, in its order: all it lets through, at most QUEUE_MOST.
+    In order, those from a little before `start`; shuffled, a random QUEUE_MOST of them all
+    (`start` among them)."""
+    _check_cf(wanted.cf)
+    asked = Asked(
+        wanted.q,
+        wanted.tag,
+        wanted.year_from,
+        wanted.year_to,
+        wanted.rating,
+        wanted.played,
+        wanted.added_days,
+        wanted.format,
+        wanted.lyrics,
+        wanted.covers,
+        wanted.cf,
+    )
+    made = await _listing(
+        db, user, library_id, asked, wanted.versions, None, wanted.sort, wanted.desc, wanted.then
+    )
+    if made is None:
+        return []
+    keys = list(await db.scalars(select(made.listed.c.rk).order_by(*made.order)))
+    if len(keys) <= QUEUE_MOST:
+        return keys
+    at = keys.index(start) if start in keys else None
+    if shuffle:
+        picked = set(random.sample(range(len(keys)), QUEUE_MOST))
+        if at is not None and at not in picked:
+            picked.discard(next(iter(picked)))
+            picked.add(at)
+        return [keys[i] for i in sorted(picked)]
+    first = min(max(0, (at or 0) - QUEUE_BEFORE), len(keys) - QUEUE_MOST)
+    return keys[first : first + QUEUE_MOST]
 
 
 @router.get("/library/tracks/index", response_model=list[AlbumIndexEntry])

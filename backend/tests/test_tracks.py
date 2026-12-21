@@ -586,3 +586,85 @@ def _measures(
         "tempo_bpm": bpm,
         "tempo_strength": tempo_strength,
     }
+
+
+async def test_a_list_plays_as_it_is_filtered_and_sorted(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from humpback.api.routes import tracks
+    from tests.test_own_playing import HEAD, _titles
+
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/player/queues"
+
+    async def played(**body: Any) -> list[str]:
+        response = await owner.post(url, json={"kind": "tracks", **body}, headers=HEAD)
+        assert response.status_code == 200, response.text
+        return _titles(response.json())
+
+    # Everything the list lets through, in its order (whatever was on screen), from where asked.
+    everything = {"versions": "all", "sort": "title"}
+    assert await played(tracks=everything) == [
+        "Glory Box",
+        "Karma Police",
+        "Karma Police (Remastered)",
+        "Lucky",
+        "Paranoid Android",
+        "Secret Song",
+    ]
+    radiohead = {"versions": "all", "q": "radiohead", "sort": "title", "desc": True}
+    assert await played(tracks=radiohead) == [
+        "Paranoid Android",
+        "Lucky",
+        "Karma Police (Remastered)",
+        "Karma Police",
+    ]
+    queue = await owner.post(
+        url, json={"kind": "tracks", "tracks": radiohead, "start_item_key": 300}, headers=HEAD
+    )
+    assert queue.json()["selected_item_id"] == 1
+
+    # Shuffled: every one of them, the one asked for first (Paranoid Android).
+    shuffled = await owner.post(
+        url,
+        json={"kind": "tracks", "tracks": everything, "shuffle": True, "start_item_key": 300},
+        headers=HEAD,
+    )
+    assert shuffled.json()["shuffled"] is True
+    assert sorted(_titles(shuffled.json())) == sorted(await played(tracks=everything))
+
+    # At most so many: in order, from a little before the one asked for; shuffled, any of them.
+    monkeypatch.setattr(tracks, "QUEUE_MOST", 3)
+    monkeypatch.setattr(tracks, "QUEUE_BEFORE", 1)
+    listed = await owner.get(f"/api/libraries/{sid}/library/tracks", params=everything)
+    key = {t["title"]: t["item_key"] for t in listed.json()["items"]}
+    assert await played(tracks=everything, start_item_key=key["Karma Police"]) == [
+        "Glory Box",
+        "Karma Police",
+        "Karma Police (Remastered)",
+    ]
+    assert await played(tracks=everything, start_item_key=key["Paranoid Android"]) == [
+        "Lucky",
+        "Paranoid Android",
+        "Secret Song",
+    ]
+    for _ in range(5):
+        some = await owner.post(
+            url,
+            json={"kind": "tracks", "tracks": everything, "shuffle": True, "start_item_key": 300},
+            headers=HEAD,
+        )
+        titles = _titles(some.json())
+        assert len(titles) == 3 and titles[0] == "Paranoid Android"
+
+    # Nothing let through, or a filter it can't use.
+    nothing = await owner.post(
+        url, json={"kind": "tracks", "tracks": {"q": "nobody at all"}}, headers=HEAD
+    )
+    assert nothing.status_code == 422
+    bad = await owner.post(
+        url, json={"kind": "tracks", "tracks": {"cf": ["colour:only:red"]}}, headers=HEAD
+    )
+    assert bad.status_code == 422
+    missing = await owner.post(url, json={"kind": "tracks"}, headers=HEAD)
+    assert missing.status_code == 422

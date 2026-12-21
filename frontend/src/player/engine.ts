@@ -140,7 +140,7 @@ type Saved = {
   station?: PlayingStation | null
 }
 
-const SOURCES: string[] = ['songs', 'album', 'playlist', 'artist']
+const SOURCES: string[] = ['songs', 'tracks', 'album', 'playlist', 'artist']
 function loadSaved(): Partial<Saved> {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<Saved>
@@ -1266,12 +1266,12 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
 /** Autoplay: what you started has ended, so something carries on: after an album, the
  * artist's next (or previous) album as the setting says, round again after the newest (the
  * oldest next) or the oldest (the newest); else (an artist's only album) a radio of the last
- * track. Not after a radio, nor tracks picked one by one. Whether it did. */
+ * track. Not after a radio, nor tracks picked one by one (or a Tracks list). Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
   const libraryId = state.libraryId
   const was = source
-  if (!options.autoplay || !item || libraryId === null || !was || was.kind === 'songs') return false
+  if (!options.autoplay || !item || libraryId === null || !was || was.kind === 'songs' || was.kind === 'tracks') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
     const album = await fetchAlbumNeighbour(libraryId, was.key, options.albums, true).catch(() => null)
     if (album) {
