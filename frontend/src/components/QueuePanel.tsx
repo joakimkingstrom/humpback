@@ -69,8 +69,9 @@ export function QueueList({
     scrollRowToTop(nowRow.current, head.current?.offsetHeight ?? 0)
   }, [now?.item_id])
   return (
-    // (As tall as the panel at least: saving the session stays at its foot, however short the queue.)
-    <div className="flex min-h-full flex-col">
+    // (As tall as the panel at least: saving the session stays at its foot, however short the queue.
+    // A click on a row plays it, in Explore and 2-tap mode too, so the play pointer shows here.)
+    <div data-pointers="" className="flex min-h-full flex-col">
       {heading && (
         <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
           <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
