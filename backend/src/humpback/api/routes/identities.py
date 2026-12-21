@@ -85,7 +85,7 @@ async def access_state(
     if await access.config(db, settings) is None:
         return AccessStateOut(set_up=False)
     claimed = await access.claimed(request, db, settings, http)
-    user = await identities.user_of(db, claimed) if claimed else None
+    user = await identities.user_of_access(db, claimed) if claimed else None
     await db.rollback()  # (looking, not using)
     if claimed is None or user is None:
         return AccessStateOut(set_up=True)
@@ -160,8 +160,11 @@ async def _mine(
     linked = await identities.of(db, user)
     claimed = await access.claimed(request, db, settings, http)
     offer = None
+    # (Not when it's linked already: as it is, or through the same team's OpenID provider.)
     if claimed and not any(
-        i.issuer == claimed.issuer and i.subject == claimed.subject for i in linked
+        (i.issuer == claimed.issuer and i.subject == claimed.subject)
+        or identities.same_cloudflare_person(i, claimed)
+        for i in linked
     ):
         offer = claimed.email or claimed.subject
     team = (await access.config(db, settings) or access.Config("", "")).team
