@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from humpback import __commit__, __version__
+from humpback import __commit__, __version__, watchdog
 from humpback.api.app_api import API_LEVEL, API_OLDEST
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.schemas import HealthOut, WorkerHealth
@@ -40,10 +40,14 @@ async def health(db: DbDep, response: Response) -> HealthOut:
         log.exception("health check: database unavailable")
         database = False
     worker = WorkerHealth(healthy=worker_is_healthy(heartbeat), last_heartbeat=heartbeat)
-    if not database:
+    # Routes written as plain functions wait for a thread: none free means they hang.
+    threads = not watchdog.threads_late()
+    if not threads:
+        log.warning("health check: no free thread for %.0f s", watchdog.threads_waiting_s())
+    if not database or not threads:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return HealthOut(
-        status="ok" if database and worker.healthy else "degraded",
+        status="ok" if database and threads and worker.healthy else "degraded",
         version=__version__,
         commit=__commit__,
         database=database,

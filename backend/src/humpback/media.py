@@ -79,6 +79,9 @@ async def _file(request: Request) -> Response:
 
 
 async def _health(_: Request) -> Response:
+    # Files are read in threads: none free means every file hangs.
+    if watchdog.threads_late():
+        return PlainTextResponse("no free thread", status_code=503)
     return PlainTextResponse("ok")
 
 
@@ -87,7 +90,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
-        async with watchdog.watching("media", settings.watchdog_seconds):
+        async with watchdog.watching("media", settings.watchdog_seconds, threads=True):
             yield
 
     app = Starlette(routes=[Route("/file", _file), Route("/health", _health)], lifespan=lifespan)
