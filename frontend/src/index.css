@@ -499,15 +499,22 @@ input[type='number']::-webkit-outer-spin-button {
   animation: heartbeat-thump var(--beat) ease-out infinite;
   transform-origin: center;
 }
-.heartbeat-dot {
+.heartbeat-dot,
+.heartbeat-glow {
   stroke: var(--color-accent);
-  stroke-width: 3.2;
-  stroke-dasharray: 0 200;
   /* (Without motion the dots wait on the spike.) */
   stroke-dashoffset: calc(var(--dot) * 4 - 30);
   animation: heartbeat-dot var(--beat) linear infinite;
   animation-delay: calc(var(--beat) * var(--dot) * 0.04);
   opacity: 0;
+}
+.heartbeat-dot {
+  stroke-width: 3.2;
+  stroke-dasharray: 0 200;
+}
+/* (Over the line, a little wider, so it lights the line up rather than sitting beside it.) */
+.heartbeat-glow {
+  stroke-width: 2.2;
 }
 @keyframes heartbeat-thump {
   0%,
@@ -550,10 +557,12 @@ input[type='number']::-webkit-outer-spin-button {
 }
 @media (prefers-reduced-motion: reduce) {
   .heartbeat,
-  .heartbeat-dot {
+  .heartbeat-dot,
+  .heartbeat-glow {
     animation: none;
   }
-  .heartbeat-dot {
+  .heartbeat-dot,
+  .heartbeat-glow {
     opacity: 1;
   }
 }

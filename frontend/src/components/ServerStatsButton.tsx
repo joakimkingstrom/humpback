@@ -6,6 +6,13 @@ import { iconButton } from './looks'
 import { Tooltip } from './Tooltip'
 
 const TRACE = 'M3 12h4l3-8 4 16 3-8h4'
+/** The glow around each dot: how far it reaches either side (of the trace's 100) and how
+ * strongly; together they fade out from the dot. */
+const GLOW: [number, number][] = [
+  [16, 0.15],
+  [10, 0.25],
+  [5, 0.4],
+]
 
 /** One beat, in seconds: a slow, steady heart for one stream, quicker for each one more, up to
  * four. */
@@ -31,7 +38,20 @@ export function PulseIcon({ className = 'size-5', streams = 0 }: { className?: s
     >
       <path d={TRACE} />
       {Array.from({ length: dots }, (_, i) => (
-        <path key={i} d={TRACE} pathLength={100} className="heartbeat-dot" style={{ '--dot': i } as CSSProperties} />
+        <g key={i} style={{ '--dot': i } as CSSProperties}>
+          {/* The line lit up around the dot, brightest at it: a few lengths of it, one over
+           * another, each centred on the dot. */}
+          {GLOW.map(([half, strength]) => (
+            <path
+              key={half}
+              d={TRACE}
+              pathLength={100}
+              className="heartbeat-glow"
+              style={{ strokeDasharray: `${half} ${400 - 2 * half} ${half} 0`, strokeOpacity: strength }}
+            />
+          ))}
+          <path d={TRACE} pathLength={100} className="heartbeat-dot" />
+        </g>
       ))}
     </svg>
   )
