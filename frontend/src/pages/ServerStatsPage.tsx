@@ -733,8 +733,11 @@ function Containers({ stats }: { stats: ServerStats }) {
     <div className="pop-card rounded-2xl border border-border bg-surface py-1">
       <div className={`${ROW} ${HEAD} ${PART_COLUMNS}`}>
         <span>Containers</span>
-        <span className="col-span-2">CPU</span>
-        <span className="col-span-2">Memory</span>
+        {/* Over the numbers, lined up with them on the right. */}
+        <span className="text-right">CPU</span>
+        <span />
+        <span className="text-right">Memory</span>
+        <span />
       </div>
       {(['web', 'worker', 'analyser'] as const).map((name) => {
         const part = byName.get(name)
