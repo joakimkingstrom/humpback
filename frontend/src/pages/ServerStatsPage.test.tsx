@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ServerStatsButton } from '../components/ServerStatsButton'
@@ -271,18 +271,20 @@ describe('Server stats', () => {
     expect(await screen.findByText('Nobody has listened in this time.')).toBeTruthy()
   })
 
-  it('puts the number of streams on the icon, unless turned off', async () => {
+  it('makes the icon beat while streams play, a dot a stream, unless turned off', async () => {
     renderAt('/server')
     const icon = await screen.findByRole('link', { name: 'Server stats: 3 streams playing' })
-    expect(within(icon).getByText('3')).toBeTruthy()
+    expect(icon.querySelector('svg.heartbeat')).toBeTruthy()
+    expect(icon.querySelectorAll('.heartbeat-dot')).toHaveLength(3)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(saved.at(-1)).toMatchObject({ server_stats_count: false }))
   })
 
-  it('shows the icon without the number when turned off', async () => {
+  it('keeps the icon still when turned off', async () => {
     counted = false
     renderAt('/server')
-    expect(await screen.findByRole('link', { name: 'Server stats' })).toBeTruthy()
+    const icon = await screen.findByRole('link', { name: 'Server stats' })
+    expect(icon.querySelector('svg.heartbeat')).toBeNull()
   })
 
   it('is for admins only', async () => {

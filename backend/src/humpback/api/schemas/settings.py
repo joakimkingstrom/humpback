@@ -602,7 +602,7 @@ class Preferences(BaseModel):
     )
     server_stats_count: bool = Field(
         default=True,
-        description="Admins: how many streams are playing, on the header's Server stats icon.",
+        description="Admins: the header's Server stats icon beats while streams play.",
     )
     cover_source: Literal[
         "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "servers"
