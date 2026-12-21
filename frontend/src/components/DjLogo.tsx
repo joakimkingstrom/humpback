@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { GuestDj } from '../api/radio'
 
 /**
@@ -141,6 +141,32 @@ export function DjLogo({ dj, className = 'size-7' }: { dj: GuestDj; className?: 
   return (
     <svg viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden>
       {MARKS[dj]}
+    </svg>
+  )
+}
+
+/** A radio, its aerial sending out waves: a station with no DJ (drawn as the DJs' logos are; its
+ * speaker's centre is cut out, so it shows whatever is behind it). */
+export function RadioLogo({ className = 'size-7' }: { className?: string }) {
+  const mask = `radio-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`
+  return (
+    <svg viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden>
+      <defs>
+        <mask id={mask}>
+          <rect width="48" height="48" fill="#fff" />
+          <circle cx="15.5" cy="32" r="2" fill="#000" />
+        </mask>
+      </defs>
+      <path d="M30 21 L30 9" stroke="currentColor" strokeWidth="2.2" />
+      <circle cx="30" cy="8" r="1.8" fill="currentColor" />
+      <path
+        d="M35 4.5 A6 6 0 0 1 35 11.5 M38.5 1.8 A10.5 10.5 0 0 1 38.5 14.2 M25 4.5 A6 6 0 0 0 25 11.5 M21.5 1.8 A10.5 10.5 0 0 0 21.5 14.2"
+        stroke="var(--color-accent)"
+        strokeWidth="2.2"
+      />
+      <rect x="4.5" y="21" width="39" height="22" rx="4" stroke="currentColor" strokeWidth="2.5" />
+      <circle cx="15.5" cy="32" r="6.5" fill="var(--color-accent)" mask={`url(#${mask})`} />
+      <path d="M27 28 H38 M27 32 H38 M27 36 H34" stroke="currentColor" strokeWidth="2" />
     </svg>
   )
 }

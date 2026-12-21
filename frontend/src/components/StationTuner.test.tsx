@@ -126,8 +126,10 @@ it('moves to stay above its button as it grows', async () => {
 it('a station with no DJ can have any of them while it plays', async () => {
   spec = { ...spec, dj: 'none' }
   await open()
-  fireEvent.click(screen.getByRole('button', { name: 'DJ' }))
-  const names = screen.getAllByRole('option').map((o) => o.textContent?.replace('✓', ''))
+  // The DJ shows as its logo; choosing it lists them all, as the DJ menu does.
+  fireEvent.click(screen.getByRole('button', { name: 'DJ: No DJ. Change the DJ' }))
+  expect(screen.queryByRole('slider', { name: 'Energy' })).toBeNull()
+  const names = screen.getAllByRole('menuitemradio').map((o) => o.querySelector('.font-medium')?.textContent)
   expect(names).toEqual([
     'No DJ',
     'The Roadie',
@@ -138,11 +140,14 @@ it('a station with no DJ can have any of them while it plays', async () => {
     'The Groupie',
     'Energy arc',
   ])
-  fireEvent.click(screen.getByRole('option', { name: 'The Encore' }))
+  expect(screen.getByRole('menuitemradio', { name: /^No DJ/ })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /^The Encore/ }))
   expect(tuneStation).toHaveBeenCalledWith({ dj: 'twofer' })
+  // Then the dials again.
+  expect(screen.getByRole('slider', { name: 'Energy' })).toBeInTheDocument()
 })
 
-it('shows the station’s DJ’s logo on the button, and the dial for no DJ or the energy arc', () => {
+it('shows the station’s DJ’s logo on the button: a radio for no DJ, the dial for the energy arc', () => {
   const button = () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -155,11 +160,12 @@ it('shows the station’s DJ’s logo on the button, and the dial for no DJ or t
   const withLogo = button().innerHTML
   cleanup()
   spec = { ...spec, dj: 'none' }
-  const plain = button().innerHTML
+  const radio = button().innerHTML
   cleanup()
   spec = { ...spec, dj: 'arc' }
-  expect(button().innerHTML).toBe(plain)
-  expect(withLogo).not.toBe(plain)
+  const dial = button().innerHTML
+  expect(radio).toContain('mask')
+  expect(new Set([withLogo, radio, dial]).size).toBe(3)
 })
 
 it('greys out the DJ and the sound dials without the sound analysis, keeping what they’re set to', async () => {
@@ -167,8 +173,7 @@ it('greys out the DJ and the sound dials without the sound analysis, keeping wha
   spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, rating: 0 }, own_dials: { happy: 2 } }
   await open()
   expect(await screen.findByText(/need Humpback’s sound analysis, which isn’t ready yet/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'DJ' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'DJ' })).toHaveTextContent('The Roadie')
+  expect(screen.getByRole('button', { name: 'DJ: The Roadie. Change the DJ' })).toBeDisabled()
   expect(screen.getByRole('slider', { name: 'Heaviness' })).toBeDisabled()
   expect(screen.getByRole('slider', { name: 'Heaviness' })).toHaveValue('1')
   expect(screen.getByRole('slider', { name: 'Mood' })).toBeDisabled()
