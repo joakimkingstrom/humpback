@@ -1126,10 +1126,12 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     color 300ms ease,
     background-color 300ms ease;
 }
+/* (The header's knob moves by `translate`, as Tailwind's translate-x does: that glides too.) */
 .seg-pill-moves,
 .pop-mode-knob {
   transition:
     transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    translate 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
     width 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
     height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
     border-radius 300ms ease,
