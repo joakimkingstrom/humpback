@@ -253,7 +253,7 @@ function Frame({
     >
       <div
         ref={clip}
-        className="pop-bar absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="pop-bar glass absolute inset-0 overflow-hidden border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
       >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
           <SongText item={item} libraryId={player.libraryId} />
@@ -593,7 +593,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       ref={box}
       role="dialog"
       aria-label="Signal path"
-      className="fixed z-50 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      className="fixed z-50 w-80 rounded-xl border border-border glass bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
@@ -997,7 +997,7 @@ function QueueButton({ player }: { player: PlayerState }) {
         createPortal(
           <div
             ref={list}
-            className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl"
+            className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-2xl"
           >
             <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
           </div>,

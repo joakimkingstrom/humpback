@@ -99,7 +99,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
       {open && (
         <div
           id={panel}
-          className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-xl`}
+          className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-xl`}
         >
           <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
           {notifications.isPending ? (

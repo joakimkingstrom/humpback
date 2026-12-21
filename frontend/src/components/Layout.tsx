@@ -371,7 +371,7 @@ export function Layout() {
       )}
       <CoverBackground theme={theme} settings={me.preferences?.background} speed={me.preferences?.backdrop_speed} />
       <header
-        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
+        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/75 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
       >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
@@ -527,7 +527,7 @@ export function Layout() {
 
       {/* Mobile bottom navigation */}
       <nav
-        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
+        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/80 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
         aria-label="Main"
       >
         {NAV.map((item) => (

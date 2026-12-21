@@ -162,7 +162,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       role="menu"
       aria-label="DJ"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border bg-surface p-2 text-text shadow-2xl"
+      className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
     >
       <p className="px-2.5 pb-1 pt-1 text-xs text-muted">
         {analysed ? 'Plays along with what’s playing: its tracks go in after yours as they start.' : NO_ANALYSIS_ABOUT}
@@ -218,7 +218,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       role="dialog"
       aria-label="The station’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-4 text-text shadow-2xl"
+      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border glass bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>

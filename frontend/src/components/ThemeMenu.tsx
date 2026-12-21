@@ -63,7 +63,7 @@ export function ThemeMenu() {
           id={id}
           role="dialog"
           aria-label="Theme and background"
-          className={`${POPOVER_PANEL} w-72 space-y-4 rounded-2xl border border-border bg-surface p-4 text-sm shadow-lg`}
+          className={`${POPOVER_PANEL} w-72 space-y-4 rounded-2xl border border-border glass bg-surface p-4 text-sm shadow-lg`}
         >
           <ThemeOptions />
         </div>

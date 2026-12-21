@@ -164,7 +164,7 @@ export function DatePicker({
         <div
           role="dialog"
           aria-label={label ?? 'Choose a date'}
-          className="absolute left-0 z-40 mt-1 w-72 rounded-xl border border-border bg-surface p-3 shadow-xl"
+          className="absolute left-0 z-40 mt-1 w-72 rounded-xl border border-border glass bg-surface p-3 shadow-xl"
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault()

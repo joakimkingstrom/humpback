@@ -123,7 +123,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
       {shown && (
         <div
           data-no-drag
-          className="absolute right-0 top-full z-30 mt-2 flex max-h-[70vh] w-full min-w-72 flex-col rounded-2xl border border-border bg-surface text-sm shadow-lg"
+          className="absolute right-0 top-full z-30 mt-2 flex max-h-[70vh] w-full min-w-72 flex-col rounded-2xl border border-border glass bg-surface text-sm shadow-lg"
         >
           <div id={`${id}-list`} role="listbox" aria-label="Search results" className="min-h-0 overflow-y-auto p-2">
             {found.isPending ? (

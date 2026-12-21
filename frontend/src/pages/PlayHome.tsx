@@ -692,7 +692,7 @@ function WidgetSettings({ name, children }: { name: string; children: ReactNode 
         <div
           role="dialog"
           aria-label={`${name}: settings`}
-          className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl"
+          className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border glass bg-surface p-4 shadow-xl"
         >
           {children}
         </div>
@@ -745,7 +745,7 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
           ref={menu}
           role="menu"
           style={{ visibility: 'hidden' }}
-          className="absolute left-1/2 z-20 w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-2xl"
+          className="absolute left-1/2 z-20 w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-border glass bg-surface p-1.5 shadow-2xl"
         >
           {hidden.map((id) => (
             <li key={id}>
