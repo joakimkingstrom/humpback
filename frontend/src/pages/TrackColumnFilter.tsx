@@ -72,7 +72,7 @@ export function ColumnFilter({
       ref={box}
       role="dialog"
       aria-label={`${label}: sort and filter`}
-      className="fixed z-50 w-72 rounded-xl border border-border bg-surface p-2 text-sm text-text shadow-2xl"
+      className="fixed z-50 w-72 rounded-xl border border-border glass bg-surface p-2 text-sm text-text shadow-2xl"
       style={place}
     >
       {sortable && (

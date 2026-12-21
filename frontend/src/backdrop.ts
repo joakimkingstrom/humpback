@@ -20,6 +20,15 @@ export const BACKDROP_STYLES: [BackdropStyle, string][] = [
 ]
 export const DEFAULT_STYLE: BackdropStyle = 'cover'
 export const DEFAULT_STRENGTH = 60
+export type BackdropSpeed = 'slow' | 'normal' | 'fast'
+/** How fast what moves behind the page moves (the glow's drift, and the covers), as the
+ * settings name it; the glow's drift is scaled by SPEED_RATE (the iPhone app's too). */
+export const SPEEDS: [BackdropSpeed, string][] = [
+  ['slow', 'Slow'],
+  ['normal', 'Normal'],
+  ['fast', 'Fast'],
+]
+export const SPEED_RATE: Record<BackdropSpeed, number> = { slow: 0.5, normal: 1, fast: 2 }
 /** Each theme's own background, when the cover has no colours (and the style has none of its own). */
 export const BASE: Record<Theme, string> = { dark: '#0b1c2c', light: '#eaf4f4' }
 

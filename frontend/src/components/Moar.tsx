@@ -136,7 +136,7 @@ function MoarSettings({
       role="dialog"
       aria-label="What MOAR! adds"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[340px] rounded-xl border border-border bg-surface p-3.5 text-text shadow-2xl"
+      className="z-50 w-[340px] rounded-xl border border-border glass bg-surface p-3.5 text-text shadow-2xl"
     >
       <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">MOAR! adds</h4>
       {option(

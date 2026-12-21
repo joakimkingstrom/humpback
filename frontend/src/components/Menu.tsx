@@ -51,7 +51,7 @@ export function MenuButton({ label, items, align = 'right' }: { label: ReactNode
         <div
           id={id}
           role="menu"
-          className={`absolute top-full z-40 mt-1.5 flex min-w-56 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full z-40 mt-1.5 flex min-w-56 flex-col gap-1 rounded-xl border border-border glass bg-surface p-1 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {items.map((x) =>
             'to' in x ? (

@@ -175,7 +175,7 @@ export function Select<T extends string | number>({
           aria-activedescendant={`${id}-${active}`}
           onKeyDown={onListKey}
           style={{ maxHeight: place.max }}
-          className={`absolute left-0 z-40 min-w-full overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-xl focus:outline-none ${
+          className={`absolute left-0 z-40 min-w-full overflow-y-auto rounded-lg border border-border glass bg-surface p-1 shadow-xl focus:outline-none ${
             place.up ? 'bottom-full mb-1' : 'top-full mt-1'
           }`}
         >

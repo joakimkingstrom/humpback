@@ -1221,7 +1221,7 @@ export function JumpTo({
                 role="group"
                 aria-label={`Within ${label}`}
                 onMouseEnter={() => window.clearTimeout(timer.current)}
-                className={`absolute z-30 flex gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-xl ${
+                className={`absolute z-30 flex gap-0.5 rounded-lg border border-border glass bg-surface p-1 shadow-xl ${
                   vertical ? 'right-full top-1/2 mr-1 -translate-y-1/2' : 'left-1/2 top-full mt-1 -translate-x-1/2'
                 }`}
               >

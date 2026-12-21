@@ -595,7 +595,7 @@ function SwipeView({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          className={`relative cursor-grab touch-none select-none rounded-2xl border border-border bg-surface p-4 shadow-xl ring-4 ${tint} active:cursor-grabbing`}
+          className={`relative cursor-grab touch-none select-none rounded-2xl border border-border glass bg-surface p-4 shadow-xl ring-4 ${tint} active:cursor-grabbing`}
           style={{
             transform: offset,
             transition: dragging ? 'none' : 'transform 180ms ease-out',

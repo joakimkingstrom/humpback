@@ -281,7 +281,7 @@ function TourRun({ id }: { id: TourId }) {
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         tabIndex={-1}
-        className="absolute rounded-2xl border border-border bg-surface p-4 shadow-2xl outline-none transition-[top,left] duration-300 ease-out motion-reduce:transition-none"
+        className="absolute rounded-2xl border border-border glass bg-surface p-4 shadow-2xl outline-none transition-[top,left] duration-300 ease-out motion-reduce:transition-none"
         style={spot}
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-accent">{tour.name}</p>
@@ -334,7 +334,7 @@ export function TourOffer() {
     <div
       role="dialog"
       aria-labelledby="tour-offer"
-      className="fixed bottom-28 right-4 z-40 w-80 rounded-2xl border border-border bg-surface p-4 shadow-2xl max-md:bottom-20 max-md:left-4 max-md:w-auto"
+      className="fixed bottom-28 right-4 z-40 w-80 rounded-2xl border border-border glass bg-surface p-4 shadow-2xl max-md:bottom-20 max-md:left-4 max-md:w-auto"
     >
       <p id="tour-offer" className="font-display text-lg font-bold tracking-tight">
         New here?

@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "20"
+    "version": "21"
   },
   "components": {
     "schemas": {
@@ -5685,6 +5685,21 @@
           "backdrop_moves": {
             "default": false,
             "type": "boolean"
+          },
+          "backdrop_speed": {
+            "anyOf": [
+              {
+                "enum": [
+                  "slow",
+                  "normal",
+                  "fast"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "backdrop_strength": {
             "anyOf": [
@@ -16176,6 +16191,6 @@
       }
     }
   },
-  "x-humpback-api-level": 20,
+  "x-humpback-api-level": 21,
   "x-humpback-api-oldest": 8
 }

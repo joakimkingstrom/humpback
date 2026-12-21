@@ -544,6 +544,11 @@ class Preferences(BaseModel):
     backdrop_moves: bool = Field(
         default=False, description="Dark and Light's background drifts slowly."
     )
+    backdrop_speed: Literal["slow", "normal", "fast"] | None = Field(
+        default=None,
+        description="How fast what moves behind the page moves: Dark and Light's drifting "
+        "colours (slow: half as fast, fast: twice), and the covers; None: normal.",
+    )
     backdrop_strength: int | None = Field(
         default=None,
         ge=10,

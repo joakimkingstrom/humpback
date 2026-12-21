@@ -21207,6 +21207,11 @@ export interface components {
              */
             backdrop_moves: boolean;
             /**
+             * Backdrop Speed
+             * @description How fast what moves behind the page moves: Dark and Light's drifting colours (slow: half as fast, fast: twice), and the covers; None: normal.
+             */
+            backdrop_speed?: ("slow" | "normal" | "fast") | null;
+            /**
              * Backdrop Strength
              * @description How strong the cover's colours are in Dark and Light's background (%); None: 60.
              */

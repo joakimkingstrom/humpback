@@ -81,7 +81,7 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
     <div
       role="dialog"
       aria-label="Showing it on a TV"
-      className="absolute right-0 top-full z-30 mt-2 w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-4 text-sm shadow-xl"
+      className="absolute right-0 top-full z-30 mt-2 w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-border glass bg-surface p-4 text-sm shadow-xl"
     >
       <p className="font-semibold">Showing it on a TV</p>
       <p className="mt-1.5 text-muted">

@@ -196,7 +196,7 @@ export function GuessBox({
       {open && (nameResults.length > 0 || songResults.length > 0) && (
         // Opens upwards, over the card: below would be under a phone's keyboard.
         <ul
-          className="absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-2xl"
+          className="absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl border border-border glass bg-surface p-1 shadow-2xl"
           aria-label="Suggestions"
         >
           {nameResults.map((item) => (

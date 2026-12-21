@@ -308,7 +308,7 @@ function Menu({
       ref={box}
       role="menu"
       aria-label={t.title}
-      className="fixed z-50 w-64 rounded-xl border border-border bg-surface p-1.5 text-sm shadow-2xl"
+      className="fixed z-50 w-64 rounded-xl border border-border glass bg-surface p-1.5 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <div className="mb-1 flex min-w-0 items-center gap-2.5 border-b border-border px-1.5 pb-2 pt-1">
