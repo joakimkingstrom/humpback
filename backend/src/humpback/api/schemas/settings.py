@@ -472,15 +472,38 @@ class PhoneSettings(BaseModel):
     home: list[str] | None = Field(
         default=None, max_length=40, description="Home's widgets, in order."
     )
-    theme: Literal["dark", "light", "auto"] | None = Field(
-        default=None, description="Light, dark, or the iPhone's own (auto)."
+    theme: Literal["dark", "light", "auto", "black", "white"] | None = Field(
+        default=None,
+        description="Dark or light: a background from the colours of the cover playing; black "
+        "or white: plain; auto: dark or light, as the iPhone is set.",
     )
     style: str | None = Field(
         default=None,
         pattern=r"^[a-z][a-z0-9-]{1,29}$",
         description="The style: soft, pop or the id of one of `themes`.",
     )
-    cover_colours: bool | None = Field(default=None, description="Colours from what's playing.")
+    cover_colours: bool | None = Field(
+        default=None,
+        description="Colours from what's playing (older versions of the app: newer ones use "
+        "`theme`, `background` and `accent`).",
+    )
+    background: Literal["random", "cover", "blurred"] | None = Field(
+        default=None,
+        description="Dark and light's background: the cover's colours scattered at random, "
+        "laid out as they are on the cover, or the cover itself, blurred.",
+    )
+    background_moves: bool | None = Field(
+        default=None, description="Dark and light's background drifts slowly."
+    )
+    background_strength: int | None = Field(
+        default=None, ge=0, le=100, description="How strong dark and light's colours are (%)."
+    )
+    accent: str | None = Field(
+        default=None,
+        pattern=r"^(#[0-9a-f]{6}|track|humpback)$",
+        description="The accent: a colour, the cover playing's (track) or Humpback's teal "
+        "(humpback); None: the web app's.",
+    )
 
 
 class Preferences(BaseModel):
