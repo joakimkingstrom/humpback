@@ -10,11 +10,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from humpback import __version__, origins, service_use, shared, sonic_pool, tailscale
+from humpback import __version__, origins, service_use, shared, tailscale, work_pool
 from humpback.api.deps import UserDep
 from humpback.api.middleware import (
     BodyLimitMiddleware,
@@ -180,7 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 watcher.cancel()
         await shared.stop_leading()
         await get_engine().dispose()
-        sonic_pool.shutdown()
+        work_pool.shutdown()
 
     app = FastAPI(
         title="Humpback",
@@ -191,6 +191,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,  # (our own, below: for people signed in only)
     )
+
+    @app.exception_handler(work_pool.Unanswered)
+    async def unanswered(_: Request, exc: work_pool.Unanswered) -> JSONResponse:
+        # Heavy work that was stopped, as it took too long (humpback.work_pool): ask again.
+        return JSONResponse(
+            {"detail": "That took too long. Try again in a moment."},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "30"},
+        )
+
     # With more than one web process, the limits are counted together (in a file every
     # process opens), so they mean the same however many there are.
     app.state.rate_limiter = (

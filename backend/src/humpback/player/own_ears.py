@@ -14,7 +14,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_file, sonic_pool
+from humpback import sonic_file, work_pool
 from humpback.db.models import Track, TrackAnalysis, UserItemState
 
 # The numbers made for "sounds alike" (the ones the likeness rounds judge by default).
@@ -70,13 +70,13 @@ class OwnEars:
         audio = dict(rows.all())
         if start not in audio or end not in audio:
             return None
-        # (In a process of its own: see humpback.sonic_pool. Too slow, and there's no path
+        # (In a process of its own: see humpback.work_pool. Too slow, and there's no path
         # this time.)
         try:
-            found = await sonic_pool.run(
+            found = await work_pool.quick(
                 sonic_file.between, self.data_dir, KIND, audio[start], audio[end]
             )
-        except sonic_pool.Unanswered:
+        except work_pool.Unanswered:
             return None
         if found is None:
             return None

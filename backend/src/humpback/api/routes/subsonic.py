@@ -31,7 +31,7 @@ from humpback import (
     own_plays,
     sharing,
     sonic_file,
-    sonic_pool,
+    work_pool,
 )
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
@@ -747,12 +747,12 @@ async def sonic_path(c: Call) -> dict[str, Any]:
             )
         ).all()
     )
-    # (In a process of its own: see humpback.sonic_pool. Too slow, and none are scored.)
+    # (In a process of its own: see humpback.work_pool. Too slow, and none are scored.)
     try:
-        numbers = await sonic_pool.run(
+        numbers = await work_pool.quick(
             sonic_file.vectors, c.settings.data_dir, KIND, list(audio.values())
         )
-    except sonic_pool.Unanswered:
+    except work_pool.Unanswered:
         numbers = {}
     first = numbers.get(audio.get(start, ""))
     scores = {}

@@ -10,7 +10,6 @@ sample of the tracks is used."""
 
 from __future__ import annotations
 
-import asyncio
 import random
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -22,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from humpback import sonic_file
+from humpback import sonic_file, work_pool
 from humpback.db.models import (
     ItemTag,
     PlexSonicTrack,
@@ -147,7 +146,7 @@ async def compare(
     asked_audio = [analysed[key] for _, key in asked]
     by_kind: dict[str, dict[str, list[str]]] = {}
     for one in dict.fromkeys((kind, *sonic_file.KINDS)):
-        found = await asyncio.to_thread(_ours, data_dir, one, sorted(key_of), asked_audio, depth)
+        found = await work_pool.slow(_ours, data_dir, one, sorted(key_of), asked_audio, depth)
         if found:
             by_kind[one] = found
     ours_by_audio = by_kind.get(kind, {})
