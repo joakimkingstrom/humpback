@@ -1012,8 +1012,8 @@ export function ServerStatsPage() {
         </PageTitle>
         <SwitchRow
           className="ml-auto mt-1.5 text-sm"
-          label="Streams on the icon"
-          help="Show how many streams are playing on the Server stats icon. Only for you."
+          label="Pulse on the icon"
+          help="The Server stats icon beats while something plays: quicker, and with more dots, the more streams there are. Only for you."
           on={counted}
           onChange={(on) => savePreferences.mutate({ server_stats_count: on })}
         />
