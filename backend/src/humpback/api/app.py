@@ -164,7 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             jobs.open_async(),
             service_use.counting(),
             counting("web"),
-            watchdog.watching("web", settings.watchdog_seconds),
+            watchdog.watching("web", settings.watchdog_seconds, threads=True),
         ):
             app.state.http = http
             app.state.stream_http = stream_http
