@@ -41,6 +41,8 @@ os.environ.pop("INITIAL_ADMIN", None)
 os.environ.pop("STATIC_DIR", None)
 # (No cloudflared here to ask: Server stats tests give one of their own.)
 os.environ["CLOUDFLARED_METRICS_URL"] = ""
+# (Its own tests turn it on: anywhere else a slow test could end the whole run.)
+os.environ["WATCHDOG_SECONDS"] = "0"
 # Uploads, fonts and exports go to a throwaway folder, not the working tree.
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="humpback-test-")
 
