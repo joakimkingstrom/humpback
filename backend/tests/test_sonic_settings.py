@@ -56,9 +56,15 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
         "looked_at": None,
         "levels": {},
         "first": 0,
+        "tracks": 6,
         "benchmark": None,
         "problem": None,
     }
+    # (The tracks to analyse: a paired server's shared ones have no file here.)
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE tracks SET section_key = 'shared' WHERE item_key = 305"))
+        await db.commit()
+    assert (await owner.get(URL)).json()["tracks"] == 5
     await _played({})
     note = await _write(path)
     assert note is not None and note["problem"] is None

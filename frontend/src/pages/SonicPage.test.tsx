@@ -69,6 +69,7 @@ beforeEach(() => {
     looked_at: '2026-12-09T10:00:00Z',
     levels: { quick: 1200, thorough: 250 },
     first: 900,
+    tracks: 1000,
     problem: null,
     benchmark: { at: '2026-12-09T09:00:00Z', tracks: 20, files: 90000, jobs: 5, seconds: { quick: 1, good: 3.5, thorough: 10 } },
   }
@@ -252,17 +253,18 @@ it('says how to start the analyser when there are no results', async () => {
   expect(screen.queryByText('Which is heavier?')).not.toBeInTheDocument()
 })
 
-it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
+it('lets an admin choose what the analyser does, and shows how much is done at each level', async () => {
   admin = true
   show()
   const card = (await screen.findByText('Analyser')).closest('section, div')!.parentElement!
-  expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
-  expect(screen.getByText(/900 tracks are on the list/)).toBeInTheDocument()
-  // Real times, from the analyser’s own timing of a few tracks: 90,000 tracks, 5 at once.
-  expect(
-    screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
-  ).toBeInTheDocument()
-  expect(screen.getByText('Not chosen here yet: the analyser uses its start-up setting.')).toBeInTheDocument()
+  // A bar per level, with how much of the library is done at it (more than there are: all of it).
+  const quick = await screen.findByRole('progressbar', { name: 'Analysed at the quick level' })
+  expect(quick).toHaveAttribute('aria-valuenow', '1000')
+  expect(screen.getByRole('progressbar', { name: 'Analysed at the thorough level' })).toHaveAttribute('aria-valuenow', '250')
+  expect(within(card).getByText('100%')).toBeInTheDocument()
+  expect(within(card).getByText('25%')).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar', { name: 'Analysed at the good level' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/Timed on/)).not.toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Quick' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ level: 'quick', quick_first: null, jobs: null }))
   fireEvent.click(screen.getByRole('switch', { name: 'Quick first' }))

@@ -24059,6 +24059,12 @@ export interface components {
              * @default 0
              */
             first: number;
+            /**
+             * Tracks
+             * @description The tracks to analyse: those of Humpback's own library.
+             * @default 0
+             */
+            tracks: number;
             benchmark?: components["schemas"]["SonicBenchmarkOut"] | null;
             /**
              * Problem
