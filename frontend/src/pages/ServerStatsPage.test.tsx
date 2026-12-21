@@ -7,6 +7,7 @@ import { ServerStatsPage } from './ServerStatsPage'
 
 let admin = true
 let counted = true
+let others = 2
 let links = true
 let saved: unknown[] = []
 let spans: (string | null)[] = []
@@ -103,6 +104,7 @@ function stats() {
 beforeEach(() => {
   admin = true
   counted = true
+  others = 2
   links = true
   saved = []
   spans = []
@@ -128,7 +130,7 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/libraries') return json([{ id: 5, name: 'Home', kind: 'own', is_owner: true, music_section_keys: [] }])
       if (url.pathname === '/api/server-stats') return json(stats())
-      if (url.pathname === '/api/server-stats/streams') return json({ streams: 3 })
+      if (url.pathname === '/api/server-stats/streams') return json({ streams: 3, others })
       if (url.pathname === '/api/server-stats/history') {
         spans.push(url.searchParams.get('span'))
         return json({
@@ -271,13 +273,21 @@ describe('Server stats', () => {
     expect(await screen.findByText('Nobody has listened in this time.')).toBeTruthy()
   })
 
-  it('makes the icon beat while streams play, a dot a stream, unless turned off', async () => {
+  it('makes the icon beat while others play, a dot a stream, unless turned off', async () => {
     renderAt('/server')
     const icon = await screen.findByRole('link', { name: 'Server stats: 3 streams playing' })
     expect(icon.querySelector('svg.heartbeat')).toBeTruthy()
-    expect(icon.querySelectorAll('.heartbeat-dot')).toHaveLength(3)
+    // (The admin's own stream isn't one of them.)
+    expect(icon.querySelectorAll('.heartbeat-dot')).toHaveLength(2)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(saved.at(-1)).toMatchObject({ server_stats_count: false }))
+  })
+
+  it('keeps the icon still while only the admin plays', async () => {
+    others = 0
+    renderAt('/server')
+    const icon = await screen.findByRole('link', { name: 'Server stats: 3 streams playing' })
+    expect(icon.querySelector('svg.heartbeat')).toBeNull()
   })
 
   it('keeps the icon still when turned off', async () => {

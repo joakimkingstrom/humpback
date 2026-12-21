@@ -57,13 +57,15 @@ export function PulseIcon({ className = 'size-5', streams = 0 }: { className?: s
   )
 }
 
-/** Server stats, in the header: admins only. It beats while streams play, unless the admin
- * turned that off (on the page). */
+/** Server stats, in the header: admins only. It beats while someone else plays (the admin's own
+ * players don't count, links' listeners do), unless the admin turned that off (on the page). */
 export function ServerStatsButton() {
   const me = useMe().data
   const admin = Boolean(me?.is_admin)
   const counted = admin && me?.preferences?.server_stats_count !== false
-  const streams = useStreamCount(counted).data?.streams ?? 0
+  const count = useStreamCount(counted).data
+  const streams = count?.streams ?? 0
+  const others = count?.others ?? 0
   if (!admin) return null
   const shown = counted && streams > 0
   return (
@@ -73,7 +75,7 @@ export function ServerStatsButton() {
         aria-label={shown ? `Server stats: ${streams} ${streams === 1 ? 'stream' : 'streams'} playing` : 'Server stats'}
         className={({ isActive }) => `relative ${iconButton} ${isActive ? 'bg-surface-2 text-accent' : ''}`}
       >
-        <PulseIcon streams={shown ? streams : 0} />
+        <PulseIcon streams={shown ? others : 0} />
       </NavLink>
     </Tooltip>
   )
