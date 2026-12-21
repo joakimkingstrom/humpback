@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.auth.access import Claimed
@@ -30,6 +30,44 @@ async def user_of(db: AsyncSession, claimed: Claimed) -> User | None:
     if claimed.email:
         found.email = claimed.email
     return await db.get(User, found.user_id)
+
+
+def same_cloudflare_person(identity: UserIdentity, claimed: Claimed) -> bool:
+    """Whether `identity` came through the Access team's own OpenID provider (Access for
+    SaaS: its issuer lies under the team's address) for the person Access's token names.
+    Access gives each email address one user ID per team, so the same email there is the
+    same person, signed in by the same team."""
+    return bool(
+        identity.issuer.startswith(claimed.issuer.rstrip("/") + "/cdn-cgi/access/")
+        and identity.email
+        and claimed.email
+        and identity.email.lower() == claimed.email.lower()
+    )
+
+
+async def user_of_access(db: AsyncSession, claimed: Claimed) -> User | None:
+    """The user Access's token names: its own sign-in linked, or failing that, a sign-in
+    through the same team's OpenID provider for the same person (`same_cloudflare_person`).
+    The caller commits."""
+    user = await user_of(db, claimed)
+    if user is not None or not claimed.email:
+        return user
+    found = [
+        i
+        for i in await db.scalars(
+            select(UserIdentity).where(
+                UserIdentity.issuer.startswith(
+                    claimed.issuer.rstrip("/") + "/cdn-cgi/access/", autoescape=True
+                ),
+                func.lower(UserIdentity.email) == claimed.email.lower(),
+            )
+        )
+        if same_cloudflare_person(i, claimed)
+    ]
+    if len({i.user_id for i in found}) != 1:  # (none, or more than one account: nobody)
+        return None
+    found[0].last_used_at = dt.datetime.now(dt.UTC)
+    return await db.get(User, found[0].user_id)
 
 
 async def link(db: AsyncSession, user: User, claimed: Claimed) -> UserIdentity:

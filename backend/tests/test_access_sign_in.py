@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 
 from humpback.auth import access
+from humpback.db import get_sessionmaker
+from humpback.db.models import UserIdentity
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.own import signed_in
 
@@ -119,3 +121,41 @@ async def test_signing_in_through_cloudflare_access(app: FastAPI, plex: FakePlex
     gone = await owner.delete(f"/api/auth/me/identities/{one['id']}", headers=CSRF)
     assert gone.json()["linked"] == []
     assert (await through(app, token()).get("/api/auth/me")).status_code == 401
+
+
+async def test_a_sign_in_through_the_teams_own_openid_provider_counts_as_accesss(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    """Linked through Access for SaaS (the team's own OpenID provider), with the same email:
+    the same person, so Access isn't offered again, and its token is enough."""
+    access.keys.clear()
+    plex.router.get(f"{TEAM}/cdn-cgi/access/certs").mock(
+        return_value=httpx.Response(200, json=_jwks())
+    )
+    owner = await signed_in(app)
+    owner.headers[access.HEADER] = token()
+    put = await owner.put(
+        "/api/auth/access/settings", json={"team": "myteam", "aud": AUD}, headers=CSRF
+    )
+    assert put.status_code == 200, put.text
+    me = (await owner.get("/api/auth/me")).json()
+    async with get_sessionmaker()() as db:
+        for issuer, email in (
+            (f"{TEAM}/cdn-cgi/access/sso/oidc/abc123", "Person-1@example.com"),
+            ("https://auth.example.com", "person-2@example.com"),  # (another provider)
+        ):
+            db.add(UserIdentity(user_id=me["id"], issuer=issuer, subject="x", email=email))
+        await db.commit()
+
+    assert (await owner.get("/api/auth/me/identities")).json()["access"] is None
+    browser = through(app, token())
+    signed = await browser.get("/api/auth/me")
+    assert signed.status_code == 200 and signed.json()["username"] == "owner"
+    assert (await through(app, token()).get("/api/auth/access")).json()["email"] == (
+        "person-1@example.com"
+    )
+
+    # Another provider's sign-in, or another email, isn't Access's.
+    owner.headers[access.HEADER] = token("person-2")
+    assert (await owner.get("/api/auth/me/identities")).json()["access"] == ("person-2@example.com")
+    assert (await through(app, token("person-2")).get("/api/auth/me")).status_code == 401
