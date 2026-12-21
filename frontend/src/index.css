@@ -927,6 +927,23 @@ body.sizing .side-panel {
   cursor: var(--pointer-play, pointer);
 }
 
+/* Putting things in order by dragging them (dragOrder.ts): the one being dragged lifts above the
+   rest and follows the pointer; nothing is selected or pointed at on the way. */
+[data-dragged] {
+  position: relative;
+  z-index: 20;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.35));
+}
+:root[data-dragging],
+:root[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.drag-item img {
+  -webkit-touch-callout: none;
+}
+
 /* Holding something in Play: a ring fills around the pointer (above a finger) until the hold
    does its thing. Shown only once it's clearly a hold, not a click. */
 .hold-ring {
