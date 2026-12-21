@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { itemId, playedPin, sections, withPlayed } from './sidebar'
+import { inOrder, itemId, playedPin, refill, sections, withPlayed } from './sidebar'
 
 it('keeps the sections in the saved order, each once, adding any new kind', () => {
   expect(sections(null).map((s) => s.id)).toEqual(['sessions', 'pinned', 'recent', 'radios', 'playlists'])
@@ -28,4 +28,26 @@ it('remembers albums, playlists and radios played (not tracks), newest first, on
   expect(itemId(radio)).toBe('radio:7')
   expect(playedPin({ kind: 'songs', item_keys: [1, 2] }, null, item, 'x', lists)).toBeNull()
   expect(withPlayed(withPlayed([album, list], radio), album).map(itemId)).toEqual(['album:201', 'radio:7', 'playlist:4'])
+})
+
+it('puts playlists in the order they were dragged into, the rest after them as they came', () => {
+  const lists = ['playlist:1', 'playlist:2', 'playlist:other:9', 'playlist:3'].map((id) => ({ id }))
+  expect(inOrder(lists, ['playlist:3', 'playlist:1', 'playlist:gone']).map((x) => x.id)).toEqual([
+    'playlist:3',
+    'playlist:1',
+    'playlist:2',
+    'playlist:other:9',
+  ])
+})
+
+it('puts the ones shown in their new order, the rest keeping their places among them', () => {
+  // (radio:2 is pinned or taken off: not shown, so it stays second.)
+  expect(refill(['radio:1', 'radio:2', 'radio:3', 'radio:4'], ['radio:4', 'radio:1', 'radio:3'])).toEqual([
+    'radio:4',
+    'radio:2',
+    'radio:1',
+    'radio:3',
+  ])
+  // One brought in from Pinned takes the place it had among them all.
+  expect(refill(['radio:1', 'radio:2', 'radio:3'], ['radio:2', 'radio:3', 'radio:1'])).toEqual(['radio:2', 'radio:3', 'radio:1'])
 })

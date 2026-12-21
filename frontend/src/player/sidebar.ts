@@ -5,13 +5,14 @@ import type { Pin } from './pins'
 
 /**
  * Play's sidebar as each person has it (saved to the account): its sections in order, shown
- * or not, and how many items each shows; the items taken off it (a swipe right); and what was
- * played lately (albums, playlists and radios, not tracks).
+ * or not, and how many items each shows; the items taken off it (a swipe right); the order its
+ * playlists are in (dragged there); and what was played lately (albums, playlists and radios,
+ * not tracks).
  */
 
 export type SectionId = Schemas['SidebarSection']['id']
 export type Section = Schemas['SidebarSection']
-export type Layout = { sections: Section[]; hidden: string[] }
+export type Layout = { sections: Section[]; hidden: string[]; playlists: string[] }
 
 export const SECTION_NAMES: Record<SectionId, string> = {
   sessions: 'Sessions',
@@ -65,6 +66,24 @@ export function playedPin(
   return null
 }
 
+/** Playlists in the order dragged into (`order`, their sidebar ids); the rest after them, as
+ * they came. */
+export function inOrder<T extends { id: string }>(items: T[], order: string[]): T[] {
+  const at = new Map(order.map((id, i) => [id, i]))
+  return items
+    .map((item, i) => ({ item, at: at.get(item.id) ?? order.length + i }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.item)
+}
+
+/** All of them (`all`, in order), with those shown (`shown`, in their new order) in the places
+ * they had: what's hidden or pinned keeps its own place among them. */
+export function refill(all: string[], shown: string[]): string[] {
+  const these = new Set(shown)
+  let next = 0
+  return all.map((id) => (these.has(id) ? shown[next++] : id))
+}
+
 /** The list with this one first (once), the oldest dropped past the most. */
 export function withPlayed(list: Pin[], pin: Pin): Pin[] {
   return [pin, ...list.filter((p) => itemId(p) !== itemId(pin))].slice(0, MOST_RECENT)
@@ -73,7 +92,11 @@ export function withPlayed(list: Pin[], pin: Pin): Pin[] {
 export function useSidebar() {
   const prefs = useMe().data?.preferences
   const save = useSetPreferences()
-  const layout: Layout = { sections: sections(prefs?.play_sidebar?.sections), hidden: prefs?.play_sidebar?.hidden ?? [] }
+  const layout: Layout = {
+    sections: sections(prefs?.play_sidebar?.sections),
+    hidden: prefs?.play_sidebar?.hidden ?? [],
+    playlists: prefs?.play_sidebar?.playlists ?? [],
+  }
   const recent = prefs?.play_recent ?? []
   const put = (next: Layout) => save.mutate({ play_sidebar: next })
   return {
