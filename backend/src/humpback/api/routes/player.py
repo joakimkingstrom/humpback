@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_collections, own_plays
+from humpback import music_folders, own_collections, own_plays, own_queues
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -42,6 +42,8 @@ from humpback.api.schemas import (
     AlbumNeighbourOut,
     CloseEnoughOut,
     CoverOf,
+    DescribedOut,
+    DescribeIn,
     ElsewhereOut,
     HubItemOut,
     LevelsOut,
@@ -95,6 +97,7 @@ from humpback.player.queues import (
     Queue,
     insert_in_order,
     library_uri,
+    queue_item,
     queue_lock,
     queue_of,
     songs_uri,
@@ -767,6 +770,36 @@ async def create_queue(
         return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
+
+
+DESCRIBED_MOST = 3000
+
+
+@router.post("/tracks/described", response_model=DescribedOut)
+async def describe_tracks(
+    library_id: int,
+    body: DescribeIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> DescribedOut:
+    """The tracks of an album, playlist, artist or given ones, each as a queue has it, for
+    keeping on a device to play with no connection. The first 3000 at most."""
+    conn, _ = await _client(db, user, library_id, settings, http, cipher)
+    source = _source_uri(conn, QueueCreate(kind=body.kind, item_keys=body.item_keys, key=body.key))
+    try:
+        keys = await own_queues.tracks_of(db, conn.library_id, user.id, source)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+    keys = keys[:DESCRIBED_MOST]
+    described = await own_queues.describe(db, conn.library_id, user.id, list(enumerate(keys, 1)))
+    items = [queue_item(d) for d in described]
+    queue = Queue(
+        queue_id=0, version=0, selected_item_id=None, total=len(items), shuffled=False, items=items
+    )
+    return DescribedOut(items=(await _queue_out(db, conn, queue)).items)
 
 
 @router.get("/queues/{queue_id}", response_model=QueueOut)

@@ -3002,6 +3002,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/player/tracks/described": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Describe Tracks
+         * @description The tracks of an album, playlist, artist or given ones, each as a queue has it, for
+         *     keeping on a device to play with no connection. The first 3000 at most.
+         */
+        post: operations["describe_tracks_api_libraries__library_id__player_tracks_described_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/player/queues/{queue_id}": {
         parameters: {
             query?: never;
@@ -13997,6 +14018,37 @@ export interface components {
              * @description Whether a deletion of your scrobbles is under way.
              */
             deleting: boolean;
+        };
+        /**
+         * DescribeIn
+         * @description Tracks to describe for keeping on a device: given ones, an album, a playlist or an
+         *     artist.
+         */
+        DescribeIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "songs" | "album" | "playlist" | "artist";
+            /**
+             * Item Keys
+             * @description The tracks.
+             */
+            item_keys?: number[];
+            /**
+             * Key
+             * @description The album, playlist or artist.
+             */
+            key?: number | null;
+        };
+        /**
+         * DescribedOut
+         * @description Each track as a queue has it (its file's format, loudness, album), in playing order,
+         *     with no queue around it: item IDs count from one.
+         */
+        DescribedOut: {
+            /** Items */
+            items: components["schemas"]["QueueItemOut"][];
         };
         /**
          * DialWordsIn
@@ -32048,6 +32100,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    describe_tracks_api_libraries__library_id__player_tracks_described_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescribedOut"];
                 };
             };
             /** @description Validation Error */

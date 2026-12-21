@@ -173,6 +173,22 @@ class QueueCreate(BaseModel):
     start_item_key: int | None = Field(default=None, description="Start at this song.")
 
 
+class DescribeIn(BaseModel):
+    """Tracks to describe for keeping on a device: given ones, an album, a playlist or an
+    artist."""
+
+    kind: Literal["songs", "album", "playlist", "artist"]
+    item_keys: list[int] = Field(default_factory=list, max_length=500, description="The tracks.")
+    key: int | None = Field(default=None, description="The album, playlist or artist.")
+
+
+class DescribedOut(BaseModel):
+    """Each track as a queue has it (its file's format, loudness, album), in playing order,
+    with no queue around it: item IDs count from one."""
+
+    items: list[QueueItemOut]
+
+
 class QueueAdd(BaseModel):
     """Songs to put into the queue, kept in this order: after an item, or at the end."""
 
