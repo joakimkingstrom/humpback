@@ -41,8 +41,6 @@ export function Segmented<T extends string>({
   /** A word before the buttons, inside the same box ("Show"), saying what they choose (left
    * out on narrow windows, where the room is the buttons'). */
   prefix?: string
-  /** @deprecated Every one slides now (left until the callers that still say so are tidied). */
-  slide?: boolean
 }) {
   // (The chosen one in the accent colour, on a pill that slides to it, as the header's Explore
   // and Play.)

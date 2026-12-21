@@ -64,7 +64,6 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             options={styles.map((s) => [s.id, s.label] as [string, string])}
             tips={Object.fromEntries(styles.map((s) => [s.id, s.tip]))}
             className="w-full"
-            slide
           />
         ) : (
           <Select
@@ -163,7 +162,7 @@ function Background({ glowing }: { glowing: boolean }) {
           Background
         </Help>
       </p>
-      <Segmented label="Background" value={look} onChange={choose} options={looks} tips={LOOK_TIPS} size="sm" className="w-full" slide />
+      <Segmented label="Background" value={look} onChange={choose} options={looks} tips={LOOK_TIPS} size="sm" className="w-full" />
       {covers && (
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Which covers">
           <Tooltip content="All covers">
@@ -214,7 +213,6 @@ function Background({ glowing }: { glowing: boolean }) {
           options={SPEEDS}
           size="sm"
           className="w-full"
-          slide
         />
       )}
       {moving && reduced && (
