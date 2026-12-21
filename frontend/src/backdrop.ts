@@ -14,9 +14,9 @@ import { rgbToHex, type Rgb, type Theme } from './accent'
 export type BackdropStyle = 'random' | 'cover' | 'blurred'
 /** The background styles, as the settings name them (the iPhone app's names too). */
 export const BACKDROP_STYLES: [BackdropStyle, string][] = [
+  ['cover', 'Default'],
   ['random', 'Scattered'],
-  ['cover', 'As on the cover'],
-  ['blurred', 'The cover, blurred'],
+  ['blurred', 'Blurred'],
 ]
 export const DEFAULT_STYLE: BackdropStyle = 'cover'
 export const DEFAULT_STRENGTH = 60
