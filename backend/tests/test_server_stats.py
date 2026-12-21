@@ -459,6 +459,8 @@ async def test_the_top_listeners(app: FastAPI) -> None:
         ("friend", 3, 1.5, 0, "Portishead"),
         ("owner", 1, 0.5, 9000, "Radiohead"),
     ]
+    # Two of the friend's three scrobbles were Portishead's (the duplicate not counted).
+    assert [t["top_artist_share"] for t in week] == [0.667, 1.0]
     ever = (await owner.get("/api/server-stats/top", params={"period": "all"})).json()
     assert [(t["username"], t["scrobbles"], t["sent"]) for t in ever] == [
         ("friend", 3, 0),
@@ -488,6 +490,16 @@ async def test_files_open_tailscale_and_the_tunnel_are_written_by_the_web_app(
     monkeypatch.setattr(get_settings(), "cloudflared_metrics_url", "http://cloudflared.test:2000")
     ready = plex.router.get("http://cloudflared.test:2000/ready")
     ready.mock(return_value=httpx.Response(200, json={"status": 200, "readyConnections": 4}))
+    plex.router.get("http://cloudflared.test:2000/metrics").mock(
+        return_value=httpx.Response(
+            200,
+            text="# HELP quic_client_sent_bytes Bytes sent\n"
+            'quic_client_sent_bytes{conn_index="0"} 1500\n'
+            'quic_client_sent_bytes{conn_index="1"} 500\n'
+            'quic_client_receive_bytes{conn_index="0"} 250\n'
+            "cloudflared_tunnel_total_requests 9\n",
+        )
+    )
 
     now = dt.datetime.now(dt.UTC).replace(second=30, microsecond=0)
     async with get_sessionmaker()() as db:
@@ -497,6 +509,7 @@ async def test_files_open_tailscale_and_the_tunnel_are_written_by_the_web_app(
         assert rows["media"].open == 2
         assert rows["tailscale"].total == 7000
         assert rows["cloudflared"].connections == 4
+        assert rows["cloudflared"].total == 1500 + 500 + 250
         # Closed again; the tunnel down (cloudflared says so with a 503); Tailscale not there.
         ready.mock(return_value=httpx.Response(503, json={"status": 503, "readyConnections": 0}))
         monkeypatch.setattr(tailscale, "available", lambda _settings: False)
@@ -520,14 +533,14 @@ async def test_what_tailscale_sent_today(app: FastAPI) -> None:
     await signed_in(app)
     midnight = dt.datetime(2026, 12, 20, tzinfo=dt.UTC)
     async with get_sessionmaker()() as db:
-        assert await overview.tailscale_today(db, midnight) is None
+        assert await overview.total_since(db, "tailscale", midnight) is None
         # Before midnight (the start of today's count), then on; it started again at 00:03.
         for minute, total in ((-1, 900), (1, 1000), (2, 1500), (3, 200), (4, 700)):
             at = midnight + dt.timedelta(minutes=minute)
             db.add(ServerSample(at=at, part="tailscale", total=total))
         db.add(ServerSample(at=midnight - dt.timedelta(hours=2), part="tailscale", total=10))
         await db.commit()
-        assert await overview.tailscale_today(db, midnight) == 100 + 500 + 200 + 500
+        assert await overview.total_since(db, "tailscale", midnight) == 100 + 500 + 200 + 500
 
 
 @pytest.mark.db

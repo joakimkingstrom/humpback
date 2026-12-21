@@ -90,6 +90,11 @@ class ServerPartOut(BaseModel):
     tunnel: bool | None = Field(
         default=None, description="Cloudflare: its tunnel connected (None: not known)."
     )
+    through_today: int | None = Field(
+        default=None,
+        description="Cloudflare: bytes through its tunnel since midnight, both ways (None: "
+        "cloudflared doesn't count them, or hasn't for long enough).",
+    )
 
 
 class TailscaleStatsOut(BaseModel):
@@ -136,6 +141,9 @@ class TopListenerOut(BaseModel):
     hours: float
     sent: int = Field(description="Audio sent (bytes).")
     top_artist: str | None
+    top_artist_share: float | None = Field(
+        default=None, description="Of their scrobbles, how many were their top artist's (0 to 1)."
+    )
 
 
 class StreamCountOut(BaseModel):

@@ -144,8 +144,26 @@ beforeEach(() => {
         return json(
           week
             ? [
-                { user_id: 2, username: 'maja', thumb_url: null, scrobbles: 288, hours: 17, sent: 3_900_000_000, top_artist: 'Paramore' },
-                { user_id: 1, username: 'owner', thumb_url: null, scrobbles: 402, hours: 26.5, sent: 1_000_000_000, top_artist: 'Kyuss' },
+                {
+                  user_id: 2,
+                  username: 'maja',
+                  thumb_url: null,
+                  scrobbles: 288,
+                  hours: 17,
+                  sent: 3_900_000_000,
+                  top_artist: 'Paramore',
+                  top_artist_share: 0.23,
+                },
+                {
+                  user_id: 1,
+                  username: 'owner',
+                  thumb_url: null,
+                  scrobbles: 402,
+                  hours: 26.5,
+                  sent: 1_000_000_000,
+                  top_artist: 'Kyuss',
+                  top_artist_share: 0.37,
+                },
               ]
             : [],
         )
@@ -240,7 +258,10 @@ describe('Server stats', () => {
 
   it('ranks the top listeners by what’s chosen', async () => {
     renderAt('/server')
-    await screen.findByText('Kyuss')
+    // (Not who their top artist is: how many of their scrobbles were that one artist's.)
+    await screen.findByText('23%')
+    expect(screen.getByText('37%')).toBeTruthy()
+    expect(screen.queryByText('Kyuss')).toBeNull()
     const names = () => screen.getAllByText(/^(maja|owner)$/).map((n) => n.textContent)
     const ranked = () => names().slice(-2)
     expect(ranked()).toEqual(['owner', 'maja'])
