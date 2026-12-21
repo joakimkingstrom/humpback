@@ -13,10 +13,11 @@ import { GameIntro, GuessBox, RoundClock } from '../components/IntroGame'
 import { useGameSettings, useIntroRound } from '../game'
 import { fetchSample, useAddToGamePlaylist, useGameStats } from '../api/game'
 import { playSample, stopAudio, unlockAudio } from '../audio'
+import { fitted, ratingText, useRatingScale } from '../components/ratingScale'
 import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, PageTitle, Spinner, UndoIcon } from '../components/ui'
 import { formatCompact, formatCount, formatDuration } from '../format'
-import { starsText, swipeResult } from '../swipe'
+import { swipeResult } from '../swipe'
 import { useLibrary } from '../components/useLibrary'
 
 type Layout = 'swipe' | 'desktop'
@@ -460,7 +461,13 @@ function SwipeView({
   const [width, setWidth] = useState(360)
   const [leaving, setLeaving] = useState<'left' | 'right' | 'down' | null>(null)
   const [hint, setHint] = useState(() => readFlag(HINT_KEY) === null)
-  const result = swipeResult(drag.dx, drag.dy, width)
+  const scale = useRatingScale()
+  // (A swipe's rating, as the person rates: whole stars, or a like or a dislike.)
+  const swiped = (dx: number, dy: number, across: number) => {
+    const found = swipeResult(dx, dy, across)
+    return found.kind === 'rate' ? { ...found, rating: fitted(found.rating, scale) } : found
+  }
+  const result = swiped(drag.dx, drag.dy, width)
 
   const next_ = () => {
     if (!autoplay) stopAudio() // (with autoplay, the next card's track takes over)
@@ -501,7 +508,7 @@ function SwipeView({
     const dx = e.clientX - start.current.x
     const dy = e.clientY - start.current.y
     setDrag({ dx, dy })
-    const r = swipeResult(dx, dy, width)
+    const r = swiped(dx, dy, width)
     const value = r.kind === 'rate' ? r.rating : null
     if (value !== lastRating.current) {
       lastRating.current = value
@@ -568,7 +575,9 @@ function SwipeView({
       )}
       {hint && !game && (
         <p className="text-center text-xs text-muted">
-          Swipe right for 2½–5 stars, left for 2–½, down to skip. The further you swipe, the higher or lower.
+          {scale.scale === 'thumbs'
+            ? 'Swipe right to like, left to dislike, down to skip.'
+            : `Swipe right for ${scale.scale === 'whole' ? '3–5' : '2½–5'} stars, left for ${scale.scale === 'whole' ? '2–1' : '2–½'}, down to skip. The further you swipe, the higher or lower.`}
         </p>
       )}
       <div className="relative">
@@ -636,7 +645,9 @@ function SwipeView({
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted">
-              {value !== null && value !== undefined && <Badge tone="accent">Rated {starsText(value)} ★</Badge>}
+              {value !== null && value !== undefined && (
+                <Badge tone="accent">{scale.scale === 'thumbs' ? ratingText(value, scale) : `Rated ${ratingText(value, scale)}`}</Badge>
+              )}
               {!guessing && <span>{formatCount(item.plays)} scrobbles</span>}
               {!guessing && item.popularity !== null && <span>Popularity {formatCompact(item.popularity)}</span>}
               {!game && (
@@ -691,7 +702,7 @@ function SwipeView({
               {result.kind === 'rate' ? (
                 <>
                   <Stars rating={result.rating} className="[&_svg]:size-8" />
-                  <span className="mt-1 font-display text-2xl font-bold">{starsText(result.rating)} ★</span>
+                  <span className="mt-1 font-display text-2xl font-bold">{ratingText(result.rating, scale)}</span>
                 </>
               ) : (
                 <span className="font-display text-2xl font-bold">Skip</span>
@@ -863,7 +874,8 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
 
 // --- desktop: albums and artists ----------------------------------------------------------
 
-/** Artwork you can click to rate: left edge = 1 star, right edge = 5, in half stars. */
+/** Artwork you can click to rate: left edge = 1 star, right edge = 5, in half stars (whole
+ * stars, or the left half a dislike and the right a like, as the person rates). */
 function CoverRating({
   children,
   value,
@@ -876,10 +888,11 @@ function CoverRating({
   label: string
 }) {
   const [hover, setHover] = useState<number | null>(null)
+  const scale = useRatingScale()
   const ratingAt = (e: { clientX: number; currentTarget: HTMLElement }) => {
     const box = e.currentTarget.getBoundingClientRect()
     const f = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width))
-    return 2 + Math.round(f * 8) // 1-5 stars in half-star steps
+    return fitted(2 + Math.round(f * 8), scale) // 1-5 stars in half-star steps, as the person rates
   }
   return (
     <div
@@ -893,7 +906,7 @@ function CoverRating({
       {children}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-10 opacity-0 transition-opacity group-hover:opacity-100">
         <Stars rating={hover ?? value ?? 0} className="text-accent [&_svg]:size-7" />
-        <span className="text-xs font-medium text-white">{hover ? `${starsText(hover)} ★ — click to rate` : 'Click to rate'}</span>
+        <span className="text-xs font-medium text-white">{hover ? `${ratingText(hover, scale)} — click to rate` : 'Click to rate'}</span>
       </div>
     </div>
   )

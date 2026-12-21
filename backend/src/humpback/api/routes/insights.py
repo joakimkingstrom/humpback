@@ -25,6 +25,7 @@ from humpback.api.schemas import (
 )
 from humpback.history import insights
 from humpback.history.stats import StatsError, zone
+from humpback.ratings import scale as rating_scale
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -103,6 +104,7 @@ async def rediscover(
     sections = list(conn.music_section_keys)
     lists: dict[str, RediscoverListOut] = {}
     kinds: tuple[insights.RediscoverKind, ...] = ("forgotten", "unplayed", "disliked")
+    scale = rating_scale.of(user.preferences)
     for kind in kinds:
         songs, total = await insights.rediscover(
             db, user.id, conn.library_id, sections, kind, include_hidden=include_hidden
@@ -114,8 +116,8 @@ async def rediscover(
         forgotten=lists["forgotten"],
         unplayed=lists["unplayed"],
         disliked=lists["disliked"],
-        loved=insights.LOVED,
-        disliked_below=insights.DISLIKED,
+        loved=int(scale.loved_at(insights.LOVED)),
+        disliked_below=int(scale.disliked_at(insights.DISLIKED)),
         forgotten_days=insights.FORGOTTEN_AFTER.days,
         hardly_played=insights.HARDLY_PLAYED,
         played_a_lot=insights.PLAYED_A_LOT,

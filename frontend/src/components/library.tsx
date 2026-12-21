@@ -5,6 +5,8 @@ import { imageUrl, useStartSync, useSyncStatus } from '../api/library'
 import { errorMessage } from '../api/client'
 import { formatCount, formatRelative } from '../format'
 import { statTile } from './looks'
+import { liked, useRatingScale } from './ratingScale'
+import { Thumb } from './StarRating'
 import { Button, Notice, Spinner } from './ui'
 
 /** Square artwork, with a lettered placeholder when there's none (or it fails). */
@@ -53,10 +55,20 @@ export function Artwork({
   )
 }
 
-/** Read-only rating on a 0-10 scale, shown as 5 stars with halves. */
+/** Read-only rating on a 0-10 scale, shown as 5 stars with halves, or for someone who rates
+ * with likes, a thumb up or down. */
 export function Stars({ rating, className = '' }: { rating: number | null | undefined; className?: string }) {
+  const { scale } = useRatingScale()
   if (rating === null || rating === undefined) {
     return <span className={`text-xs text-muted ${className}`}>Unrated</span>
+  }
+  if (scale === 'thumbs') {
+    const up = liked(rating)
+    return (
+      <span className={`inline-flex items-center text-accent ${className}`} role="img" aria-label={up ? 'Liked' : 'Disliked'}>
+        <Thumb down={!up} filled size="size-3.5" />
+      </span>
+    )
   }
   const stars = rating / 2
   return (

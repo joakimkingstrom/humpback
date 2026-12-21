@@ -16,6 +16,8 @@ from humpback.db.models.library import TrackAnalysis
 from humpback.history.insights import forgotten_keys, long_unheard_keys
 from humpback.playlists.definition import Definition, Dials, NewAlbums
 from humpback.playlists.energy import energies, song_energy
+from humpback.ratings import scale as rating_scale
+from humpback.ratings.scale import RatingScale
 from humpback.sync.parse import normalise_artist
 from humpback.tags.read import LYRICS_READER
 
@@ -182,6 +184,9 @@ class Song:
     heavy: float | None = None
     # The same on the server's own dials that are turned, by slug (those it has a place on).
     own: dict[str, float] = field(default_factory=dict)
+    # -1 the person's lowest rated ... 1 their favourites, as they rate (humpback.ratings.scale);
+    # None: from `rating`, as stars.
+    liking: float | None = None
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -265,6 +270,7 @@ async def matching_songs(
             "whole": d.whole_library,
         },
     )
+    scale = await rating_scale.of_user(db, user_id)
     songs = [
         Song(
             item_key=r.item_key,
@@ -278,6 +284,7 @@ async def matching_songs(
             rating=r.rating,
             album_key=r.album_item_key,
             pct=float(r.pct),
+            liking=scale.lean(r.rating),
         )
         for r in rows.all()
         if _passes(r, d)
@@ -367,9 +374,9 @@ def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) 
     """How likely each song is to be picked, by the dials (1 each when they're all at 0).
 
     Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
-    songs (the hits or the deep cuts) and half among all of them; rating from your stars
-    (unrated in the middle); energy, heavy and the server's own (`own`, by slug) from its
-    sound (unknown in the middle)."""
+    songs (the hits or the deep cuts) and half among all of them; rating from your
+    ratings, as you rate (unrated in the middle); energy, heavy and the server's own
+    (`own`, by slug) from its sound (unknown in the middle)."""
     own = {slug: turn for slug, turn in (own or {}).items() if turn}
     if not dials.any() and not own:
         return [1.0] * len(songs)
@@ -384,7 +391,8 @@ def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) 
             pct = (s.pct + overall.get(s.item_key, s.pct)) / 2
             lean += dials.popularity * (1 - 2 * pct)
         if dials.rating:
-            lean += dials.rating * ((s.rating - 5) / 5 if s.rating is not None else 0.0)
+            liking = s.liking if s.liking is not None else RatingScale().lean(s.rating)
+            lean += dials.rating * liking
         if dials.energy:
             lean += dials.energy * (s.energy or 0.0)
         if dials.heavy:

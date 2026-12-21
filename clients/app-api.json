@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "22"
+    "version": "24"
   },
   "components": {
     "schemas": {
@@ -5891,6 +5891,9 @@
           "player": {
             "$ref": "#/components/schemas/PlayerSettings"
           },
+          "ratings": {
+            "$ref": "#/components/schemas/RatingSettings"
+          },
           "releases": {
             "$ref": "#/components/schemas/ReleaseSettings"
           },
@@ -7181,6 +7184,29 @@
           "item_type",
           "user_rating"
         ],
+        "type": "object"
+      },
+      "RatingSettings": {
+        "properties": {
+          "like": {
+            "default": 6,
+            "enum": [
+              6,
+              8,
+              10
+            ],
+            "type": "integer"
+          },
+          "scale": {
+            "default": "half",
+            "enum": [
+              "half",
+              "whole",
+              "thumbs"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "RediscoverListOut": {
@@ -16198,6 +16224,6 @@
       }
     }
   },
-  "x-humpback-api-level": 22,
+  "x-humpback-api-level": 24,
   "x-humpback-api-oldest": 8
 }

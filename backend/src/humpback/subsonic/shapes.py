@@ -15,7 +15,6 @@ from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, T
 from humpback.library.queries import visible, without_article
 from humpback.subsonic.respond import Failed
 
-STAR = 10.0  # Humpback's rating that is a star here (five stars)
 KINDS = {"ar": "artist", "al": "album", "tr": "track", "pl": "playlist"}
 # By the file's ending (the ones a music folder has).
 TYPES = {
@@ -42,6 +41,9 @@ class Reader:
     db: AsyncSession
     conn: LibraryConnection
     user_id: int
+    # A star's rating as this person rates: five stars, or for likes and dislikes, any like
+    # (humpback.ratings.scale).
+    star: float = 10.0
 
     @property
     def library_id(self) -> int:
@@ -70,15 +72,16 @@ def sort_key(model: Any) -> Any:
     return func.lower(func.coalesce(model.title_sort, model.title))
 
 
-def _mine(state: UserItemState | None) -> dict[str, Any]:
-    """What the person has done with an item: its rating, star and plays."""
+def _mine(state: UserItemState | None, star: float = 10.0) -> dict[str, Any]:
+    """What the person has done with an item: its rating, star (rated `star` or more) and
+    plays."""
     if state is None:
         return {}
     rating = state.user_rating
     return {
         "userRating": max(1, round(rating / 2)) if rating else None,
         "starred": stamp(state.last_rated_at or state.seen_at)
-        if rating is not None and rating >= STAR
+        if rating is not None and rating >= star
         else None,
         "playCount": max(state.view_count, state.listens),
         "played": stamp(state.last_viewed_at or state.last_listened_at),
@@ -142,6 +145,7 @@ def _song(
     artist: Artist | None,
     state: UserItemState | None,
     genre: list[str],
+    star: float = 10.0,
 ) -> dict[str, Any]:
     by = track.original_title or (artist.title if artist else None)
     suffix = PurePosixPath(track.file_path or track.part_key or "").suffix.lstrip(".").lower()
@@ -186,7 +190,7 @@ def _song(
         "artists": album_artist if not track.original_title else [{"name": by}],
         "displayAlbumArtist": artist.title if artist else None,
         "albumArtists": album_artist,
-        **_mine(state),
+        **_mine(state, star),
     }
 
 
@@ -196,7 +200,7 @@ async def songs(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
         r.db, r.library_id, {t.album_item_key for t, *_ in rows if t.album_item_key}
     )
     return [
-        _song(track, album, artist, state, by_album.get(track.album_item_key or 0, []))
+        _song(track, album, artist, state, by_album.get(track.album_item_key or 0, []), r.star)
         for track, album, artist, state in rows
     ]
 
@@ -275,7 +279,7 @@ async def albums(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
                 }
                 if album.released
                 else None,
-                **_mine(state),
+                **_mine(state, r.star),
             }
         )
     return out
@@ -308,7 +312,7 @@ async def artists(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
             "albumCount": counts.get(artist.item_key, 0),
             "musicBrainzId": artist.mbid,
             "sortName": artist.title_sort,
-            **{k: v for k, v in _mine(state).items() if k in ("userRating", "starred")},
+            **{k: v for k, v in _mine(state, r.star).items() if k in ("userRating", "starred")},
         }
         for artist, state in rows
     ]

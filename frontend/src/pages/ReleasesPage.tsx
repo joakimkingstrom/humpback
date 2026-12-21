@@ -19,6 +19,7 @@ import { MusicRequestButton } from '../components/MusicRequestButton'
 import { useMyRequests } from '../api/requests'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 import { Segmented } from '../components/Segmented'
+import { useRatingScale } from '../components/ratingScale'
 import { Select } from '../components/Select'
 import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
@@ -51,6 +52,11 @@ const DEFAULT_SETTINGS: Settings = { kinds: ['album', 'ep'], follow_rating: 8, f
 const RATINGS = [
   { value: 0, label: 'any rating (off)' },
   ...[4, 5, 6, 7, 8, 9, 10].map((r) => ({ value: r, label: `${Math.floor(r / 2)}${r % 2 ? '½' : ''} stars` })),
+]
+/** For someone who rates with likes: liked or not (any like counts, whatever stars it keeps). */
+const LIKES = [
+  { value: 0, label: 'none (off)' },
+  { value: 6, label: 'liked' },
 ]
 const TOPS = [0, 25, 50, 100, 200, 500, 1000].map((n) => ({ value: n, label: n === 0 ? 'none' : String(n) }))
 
@@ -269,17 +275,34 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
 }
 
 function Following({ settings, onSettings }: { settings: Settings; onSettings: (patch: Partial<Settings>) => void }) {
+  const thumbs = useRatingScale().scale === 'thumbs'
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted">Follow artists you’ve rated</span>
-      <Select
-        size="sm"
-        label="Follow artists rated at least"
-        value={settings.follow_rating}
-        options={RATINGS}
-        onChange={(follow_rating) => onSettings({ follow_rating })}
-      />
-      <span className="text-muted">or more, and your</span>
+      {thumbs ? (
+        <>
+          <span className="text-muted">Follow the artists you’ve</span>
+          <Select
+            size="sm"
+            label="Follow the artists you’ve liked"
+            value={settings.follow_rating > 0 ? 6 : 0}
+            options={LIKES}
+            onChange={(follow_rating) => onSettings({ follow_rating })}
+          />
+          <span className="text-muted">and your</span>
+        </>
+      ) : (
+        <>
+          <span className="text-muted">Follow artists you’ve rated</span>
+          <Select
+            size="sm"
+            label="Follow artists rated at least"
+            value={settings.follow_rating}
+            options={RATINGS}
+            onChange={(follow_rating) => onSettings({ follow_rating })}
+          />
+          <span className="text-muted">or more, and your</span>
+        </>
+      )}
       <Select
         size="sm"
         label="Follow your most played artists"

@@ -21,6 +21,7 @@ import { errorMessage } from '../api/client'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
+import { useRatingScale } from '../components/ratingScale'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { CheckBox, Notice, Spinner } from '../components/ui'
@@ -1240,6 +1241,7 @@ function Filters({
   setTags: (tags: number[]) => void
   onClear: (() => void) | null
 }) {
+  const thumbs = useRatingScale().scale === 'thumbs'
   const genres = useTags(libraryId, 'genre')
   const styles = useTags(libraryId, 'style')
   const moods = useTags(libraryId, 'mood')
@@ -1317,7 +1319,10 @@ function Filters({
           value={filters.rating === undefined ? '' : String(filters.rating)}
           options={[
             any('Any rating'),
-            ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` })),
+            // (With likes: any like, three stars or more.)
+            ...(thumbs
+              ? [{ value: '3', label: 'Liked' }]
+              : [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` }))),
             { value: '0', label: 'Not rated' },
           ]}
           onChange={(v) => setParam('rating', v || undefined)}

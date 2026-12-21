@@ -16,7 +16,7 @@ from sqlalchemy import select, update
 from humpback import musicbrainz, releases
 from humpback.artwork import fetch as fetch_mod
 from humpback.db import get_sessionmaker
-from humpback.db.models import Album, Artist, ArtistReleaseCheck
+from humpback.db.models import Album, Artist, ArtistReleaseCheck, UserItemState
 from tests.fakes import CSRF, FakePlex
 from tests.own import owner_with_own_library, signed_in
 
@@ -225,6 +225,25 @@ async def test_releases(app: FastAPI, plex: FakePlex, web: dict[str, int]) -> No
     await settings(kinds=["album"], follow_rating=6, follow_top=50)
     fresh = (await owner.get(f"/api/libraries/{sid}/releases/new")).json()
     assert [r["title"] for r in fresh["items"]] == ["A Fresh One"]
+    # By rating alone: Radiohead at three stars isn't one of the four-star artists, but with
+    # likes, liked is enough.
+    async with get_sessionmaker()() as db:
+        radiohead = await db.scalar(
+            select(Artist.item_key).where(Artist.library_id == sid, Artist.title == "Radiohead")
+        )
+        await db.execute(
+            update(UserItemState)
+            .where(UserItemState.library_id == sid, UserItemState.item_key == radiohead)
+            .values(user_rating=6.0)
+        )
+        await db.commit()
+    await settings(kinds=["album"], follow_rating=8, follow_top=0)
+    assert (await owner.get(f"/api/libraries/{sid}/releases/new")).json()["following"] == 0
+    liking = {"releases": {"kinds": ["album"], "follow_rating": 8, "follow_top": 0},
+              "ratings": {"scale": "thumbs", "like": 6}}  # fmt: skip
+    assert (await owner.put("/api/auth/me/preferences", json=liking, headers=CSRF)).is_success
+    assert (await owner.get(f"/api/libraries/{sid}/releases/new")).json()["following"] == 1
+    await settings(kinds=["album"], follow_rating=6, follow_top=50)
     assert (await owner.put(
         "/api/auth/me/preferences", json={"releases": {"follow_top": -1}}, headers=CSRF
     )).status_code == 422  # fmt: skip
