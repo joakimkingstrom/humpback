@@ -21586,15 +21586,15 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist, a collection
-         *     or a station of Humpback's.
+         * @description What to play: songs (in this order), an album, a playlist, an artist, a collection,
+         *     a station of Humpback's, or what a Tracks list lets through (in its order).
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "collection" | "station";
+            kind: "songs" | "album" | "playlist" | "artist" | "collection" | "station" | "tracks";
             /**
              * Item Keys
              * @description The songs; for a station, the ones it starts with (when it carries on from a saved session), else it picks one.
@@ -21602,6 +21602,8 @@ export interface components {
             item_keys?: number[];
             /** @description The station to play. */
             station?: components["schemas"]["QueueStationIn"] | null;
+            /** @description The Tracks list to play: at most 10,000 of its tracks (shuffled, a random 10,000 of them all; in order, from a little before `start_item_key`). */
+            tracks?: components["schemas"]["TracksIn"] | null;
             /**
              * Key
              * @description The album, playlist, artist or collection.
@@ -26453,6 +26455,53 @@ export interface components {
              * @description In pixels.
              */
             width: number;
+        };
+        /**
+         * TracksIn
+         * @description The Tracks page's list, as GET /library/tracks takes it: its search, filters and sort.
+         */
+        TracksIn: {
+            /** Q */
+            q?: string | null;
+            /** Tag */
+            tag?: number[];
+            /** Year From */
+            year_from?: number | null;
+            /** Year To */
+            year_to?: number | null;
+            /** Rating */
+            rating?: number | null;
+            /** Played */
+            played?: ("yes" | "no") | null;
+            /** Added Days */
+            added_days?: number | null;
+            /** Format */
+            format?: string | null;
+            /** Lyrics */
+            lyrics?: ("yes" | "synced" | "word" | "no") | null;
+            /** Covers */
+            covers?: ("only" | "none" | "originals") | null;
+            /** Cf */
+            cf?: string[];
+            /**
+             * Versions
+             * @default one
+             * @enum {string}
+             */
+            versions: "one" | "all";
+            /**
+             * Sort
+             * @default artist
+             * @enum {string}
+             */
+            sort: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
+            /** Then */
+            then?: string[];
         };
         /**
          * TracksSortKey

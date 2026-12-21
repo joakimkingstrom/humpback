@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "24"
+    "version": "25"
   },
   "components": {
     "schemas": {
@@ -6070,7 +6070,8 @@
               "playlist",
               "artist",
               "collection",
-              "station"
+              "station",
+              "tracks"
             ],
             "type": "string"
           },
@@ -6092,6 +6093,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/QueueStationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TracksIn"
               },
               {
                 "type": "null"
@@ -10388,6 +10399,181 @@
           "id",
           "width"
         ],
+        "type": "object"
+      },
+      "TracksIn": {
+        "properties": {
+          "added_days": {
+            "anyOf": [
+              {
+                "maximum": 36500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cf": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "covers": {
+            "anyOf": [
+              {
+                "enum": [
+                  "only",
+                  "none",
+                  "originals"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "desc": {
+            "default": false,
+            "type": "boolean"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9]{1,10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lyrics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "synced",
+                  "word",
+                  "no"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "played": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "no"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sort": {
+            "default": "artist",
+            "enum": [
+              "title",
+              "artist",
+              "album",
+              "year",
+              "length",
+              "plays",
+              "last_played",
+              "rating",
+              "added",
+              "popularity",
+              "format",
+              "size",
+              "recent",
+              "key",
+              "tempo",
+              "sounds"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "then": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "versions": {
+            "default": "one",
+            "enum": [
+              "one",
+              "all"
+            ],
+            "type": "string"
+          },
+          "year_from": {
+            "anyOf": [
+              {
+                "maximum": 3000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year_to": {
+            "anyOf": [
+              {
+                "maximum": 3000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "TracksSortKey": {
@@ -16269,6 +16455,6 @@
       }
     }
   },
-  "x-humpback-api-level": 24,
+  "x-humpback-api-level": 25,
   "x-humpback-api-oldest": 8
 }

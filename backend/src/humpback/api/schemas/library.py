@@ -319,6 +319,46 @@ class TrackListPage(BaseModel):
     )
 
 
+TrackSort = Literal[
+    "title",
+    "artist",
+    "album",
+    "year",
+    "length",
+    "plays",
+    "last_played",
+    "rating",
+    "added",
+    "popularity",
+    "format",
+    "size",
+    "recent",
+    "key",
+    "tempo",
+    "sounds",
+]
+
+
+class TracksIn(BaseModel):
+    """The Tracks page's list, as GET /library/tracks takes it: its search, filters and sort."""
+
+    q: str | None = Field(default=None, max_length=200)
+    tag: list[int] = Field(default_factory=list, max_length=10)
+    year_from: int | None = Field(default=None, ge=0, le=3000)
+    year_to: int | None = Field(default=None, ge=0, le=3000)
+    rating: int | None = Field(default=None, ge=0, le=5)
+    played: Literal["yes", "no"] | None = None
+    added_days: int | None = Field(default=None, ge=1, le=36500)
+    format: str | None = Field(default=None, pattern=r"^[a-z0-9]{1,10}$")
+    lyrics: Literal["yes", "synced", "word", "no"] | None = None
+    covers: Literal["only", "none", "originals"] | None = None
+    cf: list[str] = Field(default_factory=list, max_length=200)
+    versions: Literal["one", "all"] = "one"
+    sort: TrackSort = "artist"
+    desc: bool = False
+    then: list[str] = Field(default_factory=list, max_length=2)
+
+
 class SongVersion(BaseModel):
     item_key: int
     title: str

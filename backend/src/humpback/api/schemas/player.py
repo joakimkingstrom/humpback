@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from humpback.api.schemas.library import CoverOf
+from humpback.api.schemas.library import CoverOf, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
 
 
@@ -157,10 +157,10 @@ class HubItemOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist, a collection
-    or a station of Humpback's."""
+    """What to play: songs (in this order), an album, a playlist, an artist, a collection,
+    a station of Humpback's, or what a Tracks list lets through (in its order)."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "collection", "station"]
+    kind: Literal["songs", "album", "playlist", "artist", "collection", "station", "tracks"]
     item_keys: list[int] = Field(
         default_factory=list,
         max_length=500,
@@ -168,6 +168,11 @@ class QueueCreate(BaseModel):
         "from a saved session), else it picks one.",
     )
     station: QueueStationIn | None = Field(default=None, description="The station to play.")
+    tracks: TracksIn | None = Field(
+        default=None,
+        description="The Tracks list to play: at most 10,000 of its tracks (shuffled, a random "
+        "10,000 of them all; in order, from a little before `start_item_key`).",
+    )
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     shuffle: bool = False
     start_item_key: int | None = Field(default=None, description="Start at this song.")
