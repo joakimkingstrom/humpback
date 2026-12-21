@@ -362,13 +362,21 @@ def _sidebar_sections() -> list[SidebarSection]:
 
 class SidebarLayout(BaseModel):
     """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
-    items each), and the items taken off it (a swipe right)."""
+    items each), the items taken off it (a swipe right), and the order its playlists are in."""
 
     sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
     hidden: list[str] = Field(
         default_factory=list,
         max_length=300,
         description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+    playlists: list[str] = Field(
+        default_factory=list,
+        max_length=500,
+        description=(
+            'The playlists\' order in the sidebar ("playlist:4", "playlist:other:812", …), dragged '
+            "there. Playlists not in it follow, in their usual order."
+        ),
     )
 
 

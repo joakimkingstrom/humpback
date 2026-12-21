@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "21"
+    "version": "22"
   },
   "components": {
     "schemas": {
@@ -8198,6 +8198,13 @@
             "maxItems": 300,
             "type": "array"
           },
+          "playlists": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/SidebarSection"
@@ -16191,6 +16198,6 @@
       }
     }
   },
-  "x-humpback-api-level": 21,
+  "x-humpback-api-level": 22,
   "x-humpback-api-oldest": 8
 }
