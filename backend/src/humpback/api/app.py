@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from humpback import __version__, origins, service_use, shared, sonic_pool, tailscale
+from humpback import __version__, origins, service_use, shared, sonic_pool, tailscale, watchdog
 from humpback.api.deps import UserDep
 from humpback.api.middleware import (
     BodyLimitMiddleware,
@@ -164,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             jobs.open_async(),
             service_use.counting(),
             counting("web"),
+            watchdog.watching("web", settings.watchdog_seconds),
         ):
             app.state.http = http
             app.state.stream_http = stream_http

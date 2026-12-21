@@ -27,7 +27,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 from fastapi import FastAPI
 
-from humpback import __version__
+from humpback import __version__, watchdog
 from humpback.config import Settings
 from humpback.federation import buoy, signing
 from humpback.federation.keys import OurKey
@@ -188,7 +188,7 @@ async def run(settings: Settings) -> None:
         loop.add_signal_handler(sig, stop.set)
     if not settings.buoy_url:
         log.warning("echo: no BUOY_URL, so no buoy is connected to")
-    async with jobs.open_async():
+    async with jobs.open_async(), watchdog.watching("echo", settings.watchdog_seconds):
         # humpback.network's jobs (the rounds): this container's alone.
         worker = asyncio.create_task(
             jobs.run_worker_async(
