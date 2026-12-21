@@ -161,13 +161,13 @@ function ModeSwitch({ play }: { play: boolean }) {
         aria-label="Play mode"
         onClick={toggle}
         data-tour="mode"
-        className={`hidden md:grid ${modeTrack(on)}`}
+        className={`hidden md:grid ${modeTrack()}`}
       >
         <span aria-hidden className={modeKnob(on)} />
-        <span aria-hidden className={modeWord(!on, on)}>
+        <span aria-hidden className={modeWord(!on)}>
           Explore
         </span>
-        <span aria-hidden className={modeWord(on, on)}>
+        <span aria-hidden className={modeWord(on)}>
           Play
         </span>
       </button>

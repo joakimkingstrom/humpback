@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useSlidingPill } from './slidingPill'
 import { Tooltip } from './Tooltip'
 
 /** A button with its tooltip (none: just the button). */
@@ -25,6 +26,7 @@ export function Segmented<T extends string>({
   size = 'md',
   prefix,
   tips,
+  slide = false,
 }: {
   value: T
   /** Each one's key and what's on it: words, or an icon (its tooltip is then its name too). */
@@ -40,14 +42,21 @@ export function Segmented<T extends string>({
   /** A word before the buttons, inside the same box ("Show"), saying what they choose (left
    * out on narrow windows, where the room is the buttons'). */
   prefix?: string
+  /** The chosen one in the accent colour, on a pill that slides to it (as the header's
+   * Explore and Play). */
+  slide?: boolean
 }) {
+  const pill = useSlidingPill<HTMLDivElement>(slide, value)
   return (
     <div
-      className={`pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
+      ref={pill.box}
+      className={`pop-seg seg-morph relative inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
       data-size={size}
+      data-slide={slide || undefined}
       role="group"
       aria-label={label}
     >
+      {pill.node}
       {prefix && (
         <span className={`flex items-center pl-2.5 pr-1.5 text-muted max-sm:hidden ${size === 'sm' ? 'text-xs' : 'text-sm'}`} aria-hidden>
           {prefix}
@@ -61,7 +70,11 @@ export function Segmented<T extends string>({
             aria-label={typeof text === 'string' ? undefined : tips?.[key]}
             onClick={() => onChange(key)}
             className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'} ${
-              key === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
+              slide
+                ? `relative z-[1] transition-colors duration-300 motion-reduce:transition-none ${key === value ? 'text-on-accent' : 'text-muted hover:text-text'}`
+                : key === value
+                  ? 'bg-surface text-text shadow-sm'
+                  : 'text-muted hover:text-text'
             }`}
           >
             {text}

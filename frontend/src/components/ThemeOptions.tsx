@@ -73,6 +73,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             options={styles.map((s) => [s.id, s.label] as [string, string])}
             tips={Object.fromEntries(styles.map((s) => [s.id, s.tip]))}
             className="w-full"
+            slide
           />
         ) : (
           <Select

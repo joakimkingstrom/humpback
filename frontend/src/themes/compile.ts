@@ -188,7 +188,9 @@ export function themeCss(t: ThemeDefinition): string {
     rule("& .pop-seg[data-size='md'] button", 'padding-block: 0.5rem;')
     rule("& .pop-seg[data-size='sm'] button", 'padding-block: 0.375rem;')
     rule("& .pop-seg button:not([aria-pressed='true']):hover", 'background: color-mix(in srgb, var(--color-text) 8%, transparent);')
-    rule("& .pop-seg button[aria-pressed='true']", 'background: var(--color-text);\ncolor: var(--color-bg);')
+    rule("& .pop-seg:not([data-slide]) button[aria-pressed='true']", 'background: var(--color-text);\ncolor: var(--color-bg);')
+    // (Toggles with the sliding accent pill keep it, square in the square frame.)
+    rule('& .pop-seg[data-slide] .seg-pill', 'border-radius: 0;')
     // Switches: square, framed on or off, the knob framed too (as much smaller as the frame is
     // wide, so it keeps its 2px from the edge).
     rule('& .pop-switch', `border: ${w}px solid ${c};\nborder-radius: ${small}px;`)

@@ -49,12 +49,13 @@ export const navOutlinePill = (on = false) =>
 /** The header's mode switch, an on/off switch with words: Explore off, Play on (the accent
  * behind it). Its track (`on`: Play), the knob sliding under the mode you're in, and each
  * word. Without `grid`, for the one that's hidden on a phone. */
-export const modeTrack = (on: boolean) =>
-  `pop-mode relative grid-cols-2 items-center h-8.5 rounded-full border border-transparent p-0.5 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-accent' : 'bg-surface-2 hover:bg-border'}`
+// (Framed as the other toggles are (Segmented), the chosen side on the accent pill.)
+export const modeTrack = () =>
+  'pop-mode seg-morph relative grid-cols-2 items-center h-8.5 rounded-lg border border-border bg-surface-2 p-0.5'
 export const modeKnob = (on: boolean) =>
-  `pop-mode-knob pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-full bg-surface shadow transition-transform duration-300 ease-out motion-reduce:transition-none ${on ? 'translate-x-full' : 'translate-x-0'}`
-export const modeWord = (here: boolean, on: boolean) =>
-  `relative flex h-full items-center justify-center px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${here ? 'text-text' : on ? 'text-on-accent' : 'text-muted'}`
+  `pop-mode-knob seg-pill pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-accent shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none ${on ? 'translate-x-full' : 'translate-x-0'}`
+export const modeWord = (here: boolean) =>
+  `relative flex h-full items-center justify-center px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${here ? 'text-on-accent' : 'text-muted hover:text-text'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
