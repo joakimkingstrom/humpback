@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "18"
+    "version": "19"
   },
   "components": {
     "schemas": {
@@ -2249,6 +2249,54 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "DescribeIn": {
+        "properties": {
+          "item_keys": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "songs",
+              "album",
+              "playlist",
+              "artist"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "DescribedOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItemOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "DialWordsOut": {
@@ -13605,6 +13653,56 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/player/tracks/described": {
+      "post": {
+        "operationId": "describe_tracks_api_libraries__library_id__player_tracks_described_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribedOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/tracks/{item_key}/levels": {
       "get": {
         "operationId": "levels_api_libraries__library_id__player_tracks__item_key__levels_get",
@@ -15995,6 +16093,6 @@
       }
     }
   },
-  "x-humpback-api-level": 18,
+  "x-humpback-api-level": 19,
   "x-humpback-api-oldest": 8
 }

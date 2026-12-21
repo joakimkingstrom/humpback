@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 18
+API_LEVEL = 19
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -59,6 +59,7 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # Playing, and the queue.
     ("get", f"{L}/player/tracks/{{item_key}}/stream"),
     ("get", f"{L}/player/tracks/{{item_key}}/levels"),
+    ("post", f"{L}/player/tracks/described"),
     ("get", f"{L}/player/albums/{{item_key}}/neighbour"),
     ("get", f"{L}/player/recent"),
     ("post", f"{L}/player/queues"),

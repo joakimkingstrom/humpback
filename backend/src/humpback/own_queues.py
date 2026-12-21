@@ -375,22 +375,13 @@ def _described(
     }
 
 
-async def container(
-    db: AsyncSession,
-    queue: OwnQueue,
-    user_id: int,
-    *,
-    center: int | None = None,
-    window: int = 30,
-) -> dict[str, Any]:
-    """Part of the queue as Plex sends one: `window` tracks either side of item `center` (or of
-    the playing one)."""
-    ids = _ids(queue)
-    middle = center if center is not None else queue.selected_item_id
-    at = ids.index(middle) if middle in ids else 0
-    shown = queue.items[max(0, at - window) : at + window + 1]
-    keys = {int(key) for _, key in shown}
-    sid = queue.library_id
+async def describe(
+    db: AsyncSession, library_id: int, user_id: int, shown: list[tuple[int, int]]
+) -> list[dict[str, Any]]:
+    """Tracks (item id, track key) described as Plex describes a queue's: what they are, their
+    format and levels, and the person's rating. A track whose file has gone is left out."""
+    keys = {key for _, key in shown}
+    sid = library_id
     rows = await db.execute(
         select(
             Track,
@@ -431,7 +422,7 @@ async def container(
         track, album, artist, rating, suffix, audio, lufs = found[key]
         metadata.append(
             _described(
-                int(item_id),
+                item_id,
                 track,
                 album,
                 artist,
@@ -440,8 +431,30 @@ async def container(
                 lufs,
                 albums.get(track.album_item_key or 0),
             )
-            | {"addedBy": queue.marks.get(str(item_id))}
         )
+    return metadata
+
+
+async def container(
+    db: AsyncSession,
+    queue: OwnQueue,
+    user_id: int,
+    *,
+    center: int | None = None,
+    window: int = 30,
+) -> dict[str, Any]:
+    """Part of the queue as Plex sends one: `window` tracks either side of item `center` (or of
+    the playing one)."""
+    ids = _ids(queue)
+    middle = center if center is not None else queue.selected_item_id
+    at = ids.index(middle) if middle in ids else 0
+    shown = queue.items[max(0, at - window) : at + window + 1]
+    metadata = [
+        described | {"addedBy": queue.marks.get(str(described["playQueueItemID"]))}
+        for described in await describe(
+            db, queue.library_id, user_id, [(int(item_id), int(key)) for item_id, key in shown]
+        )
+    ]
     return {
         "playQueueID": queue.id,
         "playQueueVersion": queue.version,
