@@ -11,6 +11,7 @@ import logging
 from procrastinate import App, PsycopgConnector
 
 from humpback.config import get_settings
+from humpback.worker.limits import limited
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +27,13 @@ def _connector() -> PsycopgConnector:
     return PsycopgConnector(conninfo=get_settings().libpq_url)
 
 
-app = App(connector=_connector(), import_paths=["humpback.worker"])
+# Every job runs within a time limit, and a scheduled one that keeps failing rests
+# (humpback.worker.limits).
+app = App(
+    connector=_connector(),
+    import_paths=["humpback.worker"],
+    worker_defaults={"worker_middleware": [limited]},
+)
 
 
 def queues() -> list[str]:
