@@ -20154,9 +20154,9 @@ export interface components {
             home?: string[] | null;
             /**
              * Theme
-             * @description Light, dark, or the iPhone's own (auto).
+             * @description Dark or light: a background from the colours of the cover playing; black or white: plain; auto: dark or light, as the iPhone is set.
              */
-            theme?: ("dark" | "light" | "auto") | null;
+            theme?: ("dark" | "light" | "auto" | "black" | "white") | null;
             /**
              * Style
              * @description The style: soft, pop or the id of one of `themes`.
@@ -20164,9 +20164,29 @@ export interface components {
             style?: string | null;
             /**
              * Cover Colours
-             * @description Colours from what's playing.
+             * @description Colours from what's playing (older versions of the app: newer ones use `theme`, `background` and `accent`).
              */
             cover_colours?: boolean | null;
+            /**
+             * Background
+             * @description Dark and light's background: the cover's colours scattered at random, laid out as they are on the cover, or the cover itself, blurred.
+             */
+            background?: ("random" | "cover" | "blurred") | null;
+            /**
+             * Background Moves
+             * @description Dark and light's background drifts slowly.
+             */
+            background_moves?: boolean | null;
+            /**
+             * Background Strength
+             * @description How strong dark and light's colours are (%).
+             */
+            background_strength?: number | null;
+            /**
+             * Accent
+             * @description The accent: a colour, the cover playing's (track) or Humpback's teal (humpback); None: the web app's.
+             */
+            accent?: string | null;
         };
         /** PicturePickIn */
         PicturePickIn: {

@@ -233,7 +233,16 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
-        "phone": {"home": None, "theme": None, "style": None, "cover_colours": None},
+        "phone": {
+            "home": None,
+            "theme": None,
+            "style": None,
+            "cover_colours": None,
+            "background": None,
+            "background_moves": None,
+            "background_strength": None,
+            "accent": None,
+        },
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -331,7 +340,16 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
-        "phone": {"home": None, "theme": None, "style": None, "cover_colours": None},
+        "phone": {
+            "home": None,
+            "theme": None,
+            "style": None,
+            "cover_colours": None,
+            "background": None,
+            "background_moves": None,
+            "background_strength": None,
+            "accent": None,
+        },
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -365,9 +383,35 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
     # The iPhone app's own Home and look, apart from the web's.
     phone = {"home": ["played", "radios"], "theme": "auto", "style": "pop", "cover_colours": True}
     kept = await owner.put("/api/auth/me/preferences", json={"phone": phone}, headers=CSRF)
-    assert kept.json()["preferences"]["phone"] == phone
+    unset = {
+        "background": None,
+        "background_moves": None,
+        "background_strength": None,
+        "accent": None,
+    }
+    assert kept.json()["preferences"]["phone"] == phone | unset
     assert kept.json()["preferences"]["play_home"] is None
     assert kept.json()["preferences"]["cover_colours"] is False
+    # Its themes, their backgrounds, and its accent.
+    look = {
+        "theme": "black",
+        "background": "cover",
+        "background_moves": True,
+        "background_strength": 60,
+        "accent": "track",
+    }
+    kept = await owner.put("/api/auth/me/preferences", json={"phone": phone | look}, headers=CSRF)
+    assert kept.json()["preferences"]["phone"] == phone | look
+    for wrong in (
+        {"theme": "grey"},
+        {"background": "plaid"},
+        {"background_strength": 101},
+        {"accent": "teal"},
+    ):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"phone": phone | wrong}, headers=CSRF
+        )
+        assert refused.status_code == 422
     # A hold: from 0.7 to 3 seconds.
     held = await owner.put(
         "/api/auth/me/preferences", json={"player": {"hold_ms": 700}}, headers=CSRF

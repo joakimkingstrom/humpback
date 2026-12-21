@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "19"
+    "version": "20"
   },
   "components": {
     "schemas": {
@@ -4789,6 +4789,54 @@
       },
       "PhoneSettings": {
         "properties": {
+          "accent": {
+            "anyOf": [
+              {
+                "pattern": "^(#[0-9a-f]{6}|track|humpback)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "enum": [
+                  "random",
+                  "cover",
+                  "blurred"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background_moves": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background_strength": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cover_colours": {
             "anyOf": [
               {
@@ -4830,7 +4878,9 @@
                 "enum": [
                   "dark",
                   "light",
-                  "auto"
+                  "auto",
+                  "black",
+                  "white"
                 ],
                 "type": "string"
               },
@@ -16093,6 +16143,6 @@
       }
     }
   },
-  "x-humpback-api-level": 19,
+  "x-humpback-api-level": 20,
   "x-humpback-api-oldest": 8
 }
