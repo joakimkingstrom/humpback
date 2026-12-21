@@ -23286,6 +23286,16 @@ export interface components {
              * @description The database's in use; cloudflared: its tunnel's.
              */
             connections?: number | null;
+            /**
+             * Busy Minutes
+             * @description The web app: minutes in the last hour when something waited for it over half a second (its event loop or its threads). None: not measured.
+             */
+            busy_minutes?: number | null;
+            /**
+             * Busy From
+             * @description The web app: from this many busy minutes, admins are told.
+             */
+            busy_from?: number | null;
             /** Connections Max */
             connections_max?: number | null;
             /**

@@ -102,6 +102,7 @@ from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
 from humpback.metrics import RequestMetrics
+from humpback.server_stats import busy
 from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
 
@@ -171,13 +172,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await _known_addresses()
             # What one web process does for all of them (with WEB_WORKERS there are several):
             # the setup code, Tailscale's serving, and watching that a disconnect stays.
-            watcher: asyncio.Task[None] | None = None
+            # And whether it needs another process (WEB_WORKERS), for the admins.
+            watchers: list[asyncio.Task[None]] = []
             if await _leads():
                 await _offer_setup_code(settings)
                 await tailscale.ensure_serve(settings)
-                watcher = asyncio.create_task(tailscale.watch_down(settings))
+                watchers.append(asyncio.create_task(tailscale.watch_down(settings)))
+                watchers.append(asyncio.create_task(busy.watch(settings.web_workers)))
             yield
-            if watcher is not None:
+            for watcher in watchers:
                 watcher.cancel()
         await shared.stop_leading()
         await get_engine().dispose()

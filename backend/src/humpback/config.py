@@ -34,7 +34,8 @@ class Settings(BaseSettings):
     watchdog_seconds: int = Field(default=60, ge=0)
     # How many processes the web app runs as (WEB_WORKERS): each uses one processor core at
     # most, so more of them serve more people at once (about 25 a process, clicking at the
-    # same moment). They share DB_POOL_SIZE and DB_POOL_OVERFLOW between them.
+    # same moment). They share DB_POOL_SIZE and DB_POOL_OVERFLOW between them. Admins are
+    # told when another would help (humpback.server_stats.busy).
     web_workers: int = Field(default=1, ge=1, le=32)
     postgres_user: str = "humpback"
     postgres_password: SecretStr = SecretStr("")

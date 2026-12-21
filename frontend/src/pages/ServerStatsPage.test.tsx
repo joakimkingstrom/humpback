@@ -91,7 +91,7 @@ function stats() {
     kbps: 768,
     sent_today: 4_200_000_000,
     parts: [
-      { part: 'web', cpu: 3.2, memory: 620_000_000 },
+      { part: 'web', cpu: 3.2, memory: 620_000_000, busy_minutes: 16, busy_from: 15 },
       { part: 'analyser', cpu: 40, memory: 1_900_000_000, note: '412' },
       { part: 'database', typical_ms: 1.4, slow_ms: 5.8, connections: 7, connections_max: 100 },
       { part: 'media', typical_ms: 12, slow_ms: 70, files_open: 2 },
@@ -235,6 +235,8 @@ describe('Server stats', () => {
     expect(await screen.findByText('6.1')).toBeTruthy()
     expect(screen.getByText('of 16.0 GB')).toBeTruthy()
     expect(screen.getByText('412 tracks left')).toBeTruthy()
+    // The web app kept things waiting for a quarter of the hour: in amber.
+    expect(screen.getByText('Busy 16 min of 60').className).toContain('text-warn')
     expect(screen.getByText('7 of 100')).toBeTruthy()
     expect(screen.getByText('Connected')).toBeTruthy()
     expect(screen.getByText('1,204 requests in the last hour')).toBeTruthy()
