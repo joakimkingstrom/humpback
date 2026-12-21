@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "22"
+    "version": "23"
   },
   "components": {
     "schemas": {
@@ -11061,6 +11061,15 @@
           },
           {
             "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
@@ -11184,6 +11193,15 @@
                 "popularity"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -11433,6 +11451,15 @@
           },
           {
             "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
@@ -11538,6 +11565,15 @@
                 "country"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -12142,6 +12178,15 @@
                 "name"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -16198,6 +16243,6 @@
       }
     }
   },
-  "x-humpback-api-level": 22,
+  "x-humpback-api-level": 23,
   "x-humpback-api-oldest": 8
 }

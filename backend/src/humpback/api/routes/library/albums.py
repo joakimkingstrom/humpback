@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import unicodedata
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -46,6 +46,7 @@ from humpback.history import stats
 from humpback.library.queries import (
     album_has_tag,
     artist_sort_name,
+    first_key,
     like_pattern,
     plays_of,
     visible,
@@ -53,25 +54,38 @@ from humpback.library.queries import (
 from humpback.sync.parse import normalise_artist, normalise_title
 from humpback.tags.scan import video_folder
 
+Reverse = Annotated[
+    bool,
+    Query(
+        description="The other way round: the sort's first key turned round (Z to A, least "
+        "first, oldest first), what breaks ties as it was, and nothing (null) still last."
+    ),
+]
 
-def _album_order(state: Any, sort: AlbumSort, ignore_articles: bool) -> list[Any]:
-    """How Library → Albums orders its albums (the album's key then breaks ties)."""
+
+def _album_order(
+    state: Any, sort: AlbumSort, ignore_articles: bool, reverse: bool = False
+) -> list[Any]:
+    """How Library → Albums orders its albums: each sort's first key, the way it runs (most
+    first or not), turned round with `reverse`, then what breaks ties (and after them the
+    album's key)."""
     by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
-    orders: dict[str, list[Any]] = {
-        "artist": [
+    orders: dict[str, tuple[Any, bool, list[Any]]] = {
+        "artist": (
             func.lower(artist_sort_name(ignore_articles)),
-            Album.year.nulls_last(),
-            by_title,
-        ],
-        "title": [by_title],
-        "newest": [Album.year.desc().nulls_last(), by_title],
-        "oldest": [Album.year.nulls_last(), by_title],
-        "added": [Album.added_at.desc().nulls_last()],
-        "rating": [state.user_rating.desc().nulls_last(), by_title],
-        "plays": [plays_of(state).desc(), by_title],
-        "popularity": [Album.popularity.desc().nulls_last(), by_title],
+            False,
+            [Album.year.nulls_last(), by_title],
+        ),
+        "title": (by_title, False, []),
+        "newest": (Album.year, True, [by_title]),
+        "oldest": (Album.year, False, [by_title]),
+        "added": (Album.added_at, True, []),
+        "rating": (state.user_rating, True, [by_title]),
+        "plays": (plays_of(state), True, [by_title]),
+        "popularity": (Album.popularity, True, [by_title]),
     }
-    return orders[sort]
+    first, most_first, then = orders[sort]
+    return [first_key(first, most_first, reverse), *then]
 
 
 def _album_filters(
@@ -98,6 +112,7 @@ async def list_albums(
     tag: int | None = None,
     release_type: str | None = Query(default=None, max_length=40),
     sort: AlbumSort = "artist",
+    reverse: Reverse = False,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> AlbumListPage:
@@ -136,7 +151,8 @@ async def list_albums(
             query(Album.item_key, Artist.item_key, Artist.title)
             .where(*filters)
             .order_by(
-                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+                *_album_order(state, sort, load_preferences(user).ignore_articles, reverse),
+                Album.item_key,
             )
             .offset(offset)
             .limit(limit)
@@ -248,6 +264,7 @@ async def album_index(
     tag: int | None = None,
     release_type: str | None = Query(default=None, max_length=40),
     sort: AlbumSort = "artist",
+    reverse: Reverse = False,
 ) -> list[AlbumIndexEntry]:
     """Where each letter (by artist or by title) or decade (newest or oldest) starts in
     Library → Albums, for the same search, filters and sort: its position in the list, and how
@@ -277,7 +294,8 @@ async def album_index(
             )
             .where(*filters)
             .order_by(
-                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+                *_album_order(state, sort, load_preferences(user).ignore_articles, reverse),
+                Album.item_key,
             )
         )
     ).all()
