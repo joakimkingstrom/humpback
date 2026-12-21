@@ -19,13 +19,14 @@ export function MusicBrainzContactCard() {
   const trimmed = value.trim()
   const valid = trimmed.length <= 200 && VALID.test(trimmed)
   return (
-    <Card title="MusicBrainz contact" editable={Boolean(current.data?.source)} edit={edit}>
+    <Card
+      title="MusicBrainz contact"
+      help="MusicBrainz asks every app for a way to contact whoever runs it, so Humpback makes no requests until one is set. Covers, new releases, band members, and identifying files all wait for it. An email address or a web page, sent only to MusicBrainz with each request."
+      editable={Boolean(current.data?.source)}
+      edit={edit}
+    >
       <div className="space-y-3">
-        <p className="text-sm text-muted">
-          Required. MusicBrainz asks every app for a way to contact whoever runs it, so Humpback makes no requests until one is set. Covers,
-          new releases, band members, and identifying files all wait for it. An email address or a web page, sent only to MusicBrainz with
-          each request.
-        </p>
+        {!current.isPending && !current.data?.source && <p className="text-sm text-muted">Required: an email address or a web page.</p>}
         {current.isPending ? (
           <Spinner small />
         ) : current.isError ? (

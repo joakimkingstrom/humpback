@@ -40,7 +40,7 @@ const LAYOUTS: [Layout, string][] = [
   ['desktop', 'Lists'],
 ]
 const ORDERS: [RateOrder, string][] = [
-  ['weighted', 'Shuffle (favours what you play)'],
+  ['weighted', 'Shuffle'],
   ['plays', 'Most played first'],
   ['popular', 'Most popular first'],
 ]

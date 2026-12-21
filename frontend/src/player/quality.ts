@@ -10,7 +10,7 @@ export type Quality = 'original' | 'cd' | '320' | '256' | '192' | '128' | '96'
 export type Target = 'flac' | 'hd88' | 'cd44' | 'cd48' | 'aac320' | 'aac256' | 'aac192' | 'aac128' | 'aac96'
 
 export const QUALITIES: { value: Quality; label: string }[] = [
-  { value: 'original', label: 'Original (as the file is)' },
+  { value: 'original', label: 'Original' },
   { value: 'cd', label: 'CD quality (FLAC, 16-bit)' },
   { value: '320', label: '320 kbps' },
   { value: '256', label: '256 kbps' },

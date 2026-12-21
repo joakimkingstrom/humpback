@@ -72,7 +72,7 @@ it('adds up what the servers met say of themselves, and says it’s this server�
   expect(screen.getByText(/Versions: 1\.4\.0 \(9\), 1\.3\.2 \(3\)/)).toBeInTheDocument()
   expect(screen.getByText(/45 checked, 3 of them wrong\. 2 servers are trusted here, 1 stopped/)).toBeInTheDocument()
 
-  const counted = screen.getByRole('switch', { name: 'Add this server’s stats to humpback.network' })
+  const counted = screen.getByRole('switch', { name: 'Share stats' })
   expect(counted).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(counted)
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/census')?.body).toEqual({ on: false }))
@@ -91,8 +91,6 @@ it('adds up its own figures and its paired servers’ while it isn’t on the ne
   expect(screen.getByText('of 3 known, 2 paired')).toBeInTheDocument()
   expect(await helpOf('This server and its paired servers')).toMatch(/paired servers/)
   expect(screen.queryByText('This server’s part')).not.toBeInTheDocument()
-  expect(await helpOf('Add this server’s stats to humpback.network')).toMatch(
-    /^The paired servers this one gives figures to are sent its counts/,
-  )
+  expect(await helpOf('Share stats')).toMatch(/^The paired servers this one gives figures to are sent its counts/)
   expect(calls.some((c) => c.call === 'GET /api/federation/census')).toBe(true)
 })

@@ -133,7 +133,9 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
           }}
         >
           <label className="min-w-0 flex-1">
-            <span className="mb-1 block font-medium">A link for (only you see this)</span>
+            <span className="mb-1 block font-medium">
+              <Help text="Only you see this.">Who it’s for</Help>
+            </span>
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}

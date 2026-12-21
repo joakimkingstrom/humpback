@@ -4,7 +4,7 @@ import { MAX_THEME_BYTES, readTheme, type ThemeDefinition } from '../themes/defi
 import pop from '../themes/pop.json'
 import { BUILT_IN_IDS, previewStyle, setOwnThemes, useStyle } from '../themes/styles'
 import { Tooltip } from './Tooltip'
-import { Button } from './ui'
+import { Button, Help } from './ui'
 
 /** As many as an account keeps (the server's MAX_THEMES). */
 const MAX_THEMES = 10
@@ -108,7 +108,11 @@ export function OwnThemes() {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Your own styles</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+          <Help text="A theme is a small file of settings: corners, lines, shadows, outlines and colours. It’s checked before it’s used.">
+            Your own styles
+          </Help>
+        </p>
         <div className="flex items-center gap-1">
           <Tooltip content="Pop as a file, to start a theme from">
             <button type="button" aria-label="Download Pop as a starting point" onClick={() => download(pop, 'pop')} className={icon}>
@@ -166,7 +170,7 @@ export function OwnThemes() {
         </div>
       )}
 
-      {mine.length > 0 ? (
+      {mine.length > 0 && (
         <ul className="divide-y divide-border">
           {mine.map((t) => (
             <li key={t.id} className="flex items-center gap-2 py-1.5">
@@ -184,12 +188,6 @@ export function OwnThemes() {
             </li>
           ))}
         </ul>
-      ) : (
-        !trying && (
-          <p className="text-xs text-muted">
-            A theme is a small file of settings: corners, lines, shadows, outlines and colours. It’s checked before it’s used.
-          </p>
-        )
       )}
     </div>
   )

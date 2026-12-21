@@ -167,7 +167,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
             onChange={setSort}
             options={[
               { value: 'name', label: 'Name' },
-              { value: 'added', label: 'Recently added' },
+              { value: 'added', label: 'Added' },
               { value: 'changed', label: 'Recently changed' },
             ]}
           />

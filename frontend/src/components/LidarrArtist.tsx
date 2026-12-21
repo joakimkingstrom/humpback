@@ -6,10 +6,10 @@ import { Select } from './Select'
 import { Badge, Button, Notice, Spinner } from './ui'
 
 const MONITOR: { value: ArtistMonitor; label: string }[] = [
-  { value: 'future', label: 'New albums, from now on' },
-  { value: 'latest', label: 'The latest album, and new ones' },
-  { value: 'all', label: 'Every album' },
-  { value: 'none', label: 'Nothing yet (just add them)' },
+  { value: 'future', label: 'New albums' },
+  { value: 'latest', label: 'Latest and new' },
+  { value: 'all', label: 'All albums' },
+  { value: 'none', label: 'None yet' },
 ]
 
 /** Discover: add an artist to Lidarr: the right one of those by that name, and which albums. */

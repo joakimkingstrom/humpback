@@ -107,7 +107,7 @@ export function TastePage() {
             />
             {ages.length > 1 && (
               <>
-                <h3 className="mt-6 mb-2 text-sm font-medium">How old the music you played was</h3>
+                <h3 className="mt-6 mb-2 text-sm font-medium">Music by age</h3>
                 <ColumnChart
                   points={ages.map((a) => ({ label: String(a.year), axis: String(a.year), value: Math.max(0, a.year - a.median) }))}
                   unit={(n) => `${years(n)} old (median)`}

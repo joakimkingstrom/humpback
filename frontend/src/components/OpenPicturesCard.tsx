@@ -31,14 +31,14 @@ export function OpenPicturesCard({ className = '' }: { className?: string }) {
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Count the pictures chosen on other servers"
+          label="Request"
           help="Requested in batches, so the request reveals nothing about what this library holds."
           on={now.take}
           onChange={(on) => set.mutate({ take: on })}
           disabled={set.isPending}
         />
         <SwitchRow
-          label="Share the pictures chosen here"
+          label="Share"
           help="Only choices of fanart.tv’s pictures, by their IDs. Uploads and pictures from the image search can’t be shared."
           note={`${formatCount(now.given)} ${now.given === 1 ? 'artist' : 'artists'} so far`}
           on={now.give}

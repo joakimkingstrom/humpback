@@ -36,14 +36,14 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Request texts and ratings from other servers"
+          label="Request"
           help="Lists are requested in batches, so they reveal nothing about what this library holds. Requesting a text names the artist or album. Texts and ratings this server already has are never replaced."
           on={now.take}
           onChange={(on) => set.mutate({ take: on })}
           disabled={set.isPending}
         />
         <SwitchRow
-          label="Share the texts and ratings looked up here"
+          label="Share"
           help="From Wikipedia, Last.fm, Discogs, and CritiqueBrainz, with each one’s source page and licence, plus CritiqueBrainz and Discogs ratings. Never texts from other servers, imported from Plex, or written here."
           note={`${formatCount(now.given)} so far`}
           on={now.give}

@@ -235,7 +235,7 @@ it('scans a folder automatically once that’s on, as often as is chosen', async
   show()
   // (With no folder re-scanned there's nothing to choose.)
   expect(await screen.findByText(/No folder has re-scans on/)).toBeTruthy()
-  expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toBeDisabled()
+  expect(screen.getByRole('button', { name: /^Full re-scan/ })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Settings for /music' }))
   const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
   fireEvent.click(within(settings).getByRole('switch', { name: /^Re-scans/ }))
@@ -250,11 +250,11 @@ it('scans a folder automatically once that’s on, as often as is chosen', async
   fireEvent.click(within(settings).getByRole('switch', { name: /^Re-scans/ }))
   await screen.findByText('6 files · read only · quick scans and re-scans')
   fireEvent.keyDown(settings, { key: 'Escape' })
-  const how = screen.getByRole('button', { name: /^How often folders are re-scanned/ })
+  const how = screen.getByRole('button', { name: /^Full re-scan/ })
   expect(how).toHaveTextContent('Weekly')
   fireEvent.click(how)
   fireEvent.click(screen.getByRole('option', { name: 'Monthly' }))
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: /^How often folders are re-scanned/ })).toHaveTextContent('Monthly'))
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: /^Full re-scan/ })).toHaveTextContent('Monthly'))
   expect(asked).toEqual([...Array<string>(4).fill('PUT /api/own-library/folders/1'), 'PUT /api/own-library/schedule'])
 })
 
@@ -291,7 +291,7 @@ it('names a folder and puts it first', async () => {
 it('asks for the first folder when there is none', async () => {
   folders = []
   show()
-  fireEvent.change(await screen.findByLabelText('The music folder, as the worker sees it'), { target: { value: '/music' } })
+  fireEvent.change(await screen.findByLabelText('Music folder'), { target: { value: '/music' } })
   fireEvent.click(screen.getByRole('button', { name: 'Scan the folder' }))
   await vi.waitFor(() => expect(asked).toEqual(['PUT /api/own-library']))
 })

@@ -204,7 +204,7 @@ export function LyricsIconsCard() {
   return (
     <Card title="Lyrics icons">
       <Toggle
-        label="Show which tracks have lyrics"
+        label="On"
         checked={prefs?.lyrics_icons ?? false}
         onChange={(lyrics_icons) =>
           save.mutate(
@@ -254,11 +254,7 @@ export function TrackPreviewsCard() {
   const save = useSetPreferences()
   return (
     <Card title="Track previews">
-      <Toggle
-        label="A preview button on every track"
-        checked={prefs?.track_previews ?? false}
-        onChange={(track_previews) => save.mutate({ track_previews })}
-      >
+      <Toggle label="On" checked={prefs?.track_previews ?? false} onChange={(track_previews) => save.mutate({ track_previews })}>
         On album and artist pages in Explore, a round button on each track plays a 40-second preview (from where the music starts), as on
         Rate. In Play, previews are in a track’s quick menu instead (right-click, or its … button).
       </Toggle>

@@ -53,6 +53,6 @@ it('says what was filled in and from how many servers a name is used', async () 
 it('turns taking off', async () => {
   const calls = serve({ filled: { similar: 0, styles: 0, moods: 0, popularity: 0 } })
   await screen.findByText(/Nothing has been filled in/)
-  fireEvent.click(screen.getByRole('switch', { name: 'Request what other servers share' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Request' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/said')?.body).toEqual({ take: false }))
 })

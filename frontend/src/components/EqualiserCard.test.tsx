@@ -45,13 +45,13 @@ it('moves a band, names what is set, and goes back to flat', () => {
 it('starts from a preset', () => {
   setEqualiser({ ...FLAT, on: true })
   render(<EqualiserCard />)
-  fireEvent.click(screen.getByRole('button', { name: /Start from/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Preset/ }))
   // By the music, and by what it plays through, each under its heading.
   expect(screen.getByText('Music')).toBeInTheDocument()
   expect(screen.getByText('Speakers and headphones')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('option', { name: 'Rock' }))
   expect(currentEqualiser().gains).toEqual(PRESETS.find((p) => p.id === 'rock')!.gains)
-  fireEvent.click(screen.getByRole('button', { name: /Start from/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Preset/ }))
   fireEvent.click(screen.getByRole('option', { name: 'Laptop speakers' }))
   expect(currentEqualiser().gains).toEqual(PRESETS.find((p) => p.id === 'laptop')!.gains)
 })

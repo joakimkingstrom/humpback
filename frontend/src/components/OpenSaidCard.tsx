@@ -36,14 +36,14 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Request what other servers share"
+          label="Request"
           help="Requested in batches, so the request reveals nothing about what this library holds. What Plex or a person set on an artist or album is never changed."
           on={now.take}
           onChange={(on) => set.mutate({ take: on })}
           disabled={set.isPending}
         />
         <SwitchRow
-          label="Share what this server has"
+          label="Share"
           help="Similar artists, styles, moods, and track popularity, by MusicBrainz ID. Only what came with the library, never what other servers filled in."
           note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to share`}
           on={now.give}
