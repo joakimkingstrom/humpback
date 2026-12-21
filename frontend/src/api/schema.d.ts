@@ -28347,6 +28347,8 @@ export interface operations {
                 tag?: number | null;
                 release_type?: string | null;
                 sort?: "artist" | "title" | "newest" | "oldest" | "added" | "rating" | "plays" | "popularity";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
                 offset?: number;
                 limit?: number;
             };
@@ -28385,6 +28387,8 @@ export interface operations {
                 tag?: number | null;
                 release_type?: string | null;
                 sort?: "artist" | "title" | "newest" | "oldest" | "added" | "rating" | "plays" | "popularity";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {
@@ -28521,6 +28525,8 @@ export interface operations {
                 q?: string | null;
                 tag?: number | null;
                 sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
                 offset?: number;
                 limit?: number;
             };
@@ -28558,6 +28564,8 @@ export interface operations {
                 q?: string | null;
                 tag?: number | null;
                 sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {
@@ -29217,6 +29225,8 @@ export interface operations {
         parameters: {
             query?: {
                 sort?: "plays" | "rating" | "year" | "name";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {

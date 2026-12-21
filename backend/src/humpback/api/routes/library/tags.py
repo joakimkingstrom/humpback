@@ -10,10 +10,11 @@ from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.libraries import get_connection
+from humpback.api.routes.library.albums import Reverse
 from humpback.api.routes.library.base import artist_summary, router
 from humpback.api.schemas import TagAlbum, TagDetail, TagOut
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, UserItemState
-from humpback.library.queries import album_count, artist_has_tag, plays_of, visible
+from humpback.library.queries import album_count, artist_has_tag, first_key, plays_of, visible
 
 TagKind = Literal["genre", "mood", "style", "country"]
 TAG_KINDS: tuple[str, ...] = ("genre", "style", "mood", "country")
@@ -67,7 +68,12 @@ TAG_PAGE_LIMIT = 240
 
 @router.get("/library/tags/{tag_id}", response_model=TagDetail)
 async def get_tag(
-    library_id: int, tag_id: int, db: DbDep, user: UserDep, sort: TagSort = "plays"
+    library_id: int,
+    tag_id: int,
+    db: DbDep,
+    user: UserDep,
+    sort: TagSort = "plays",
+    reverse: Reverse = False,
 ) -> TagDetail:
     """A genre's, style's or mood's page: the artists and albums with it, and the tags
     most often found with it."""
@@ -80,12 +86,15 @@ async def get_tag(
     state, cond, where = visible(Artist, user.id, conn)
     artist_filters = (*where, artist_has_tag(conn.library_id, tag_id))
     name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
-    artist_orders: dict[str, list[Any]] = {
-        "plays": [plays_of(state).desc(), Artist.popularity.desc().nulls_last()],
-        "rating": [state.user_rating.desc().nulls_last(), plays_of(state).desc()],
-        "year": [name],
-        "name": [name],
+    # Each sort's first key, whether it runs most first, and what breaks ties.
+    artist_orders: dict[str, tuple[Any, bool, list[Any]]] = {
+        "plays": (plays_of(state), True, [Artist.popularity.desc().nulls_last()]),
+        "rating": (state.user_rating, True, [plays_of(state).desc()]),
+        "year": (name, False, []),
+        "name": (name, False, []),
     }
+    first, most_first, then = artist_orders[sort]
+    artist_order = [first_key(first, most_first, reverse), *then]
     artist_total = await db.scalar(
         select(func.count()).select_from(Artist).join(state, cond).where(*artist_filters)
     )
@@ -93,7 +102,7 @@ async def get_tag(
         select(Artist, state.user_rating, plays_of(state), album_count(user.id, conn))
         .join(state, cond)
         .where(*artist_filters)
-        .order_by(*artist_orders[sort], Artist.item_key)
+        .order_by(*artist_order, Artist.item_key)
         .limit(TAG_PAGE_LIMIT)
     )
 
@@ -107,12 +116,14 @@ async def get_tag(
             )
         ),
     )
-    album_orders: dict[str, list[Any]] = {
-        "plays": [plays_of(a_state).desc(), Album.popularity.desc().nulls_last()],
-        "rating": [a_state.user_rating.desc().nulls_last(), plays_of(a_state).desc()],
-        "year": [Album.year.desc().nulls_last(), Album.title],
-        "name": [func.lower(func.coalesce(Album.title_sort, Album.title))],
+    album_orders: dict[str, tuple[Any, bool, list[Any]]] = {
+        "plays": (plays_of(a_state), True, [Album.popularity.desc().nulls_last()]),
+        "rating": (a_state.user_rating, True, [plays_of(a_state).desc()]),
+        "year": (Album.year, True, [Album.title]),
+        "name": (func.lower(func.coalesce(Album.title_sort, Album.title)), False, []),
     }
+    first, most_first, then = album_orders[sort]
+    album_order = [first_key(first, most_first, reverse), *then]
     album_total = await db.scalar(
         select(func.count()).select_from(Album).join(a_state, a_cond).where(*album_filters)
     )
@@ -129,7 +140,7 @@ async def get_tag(
                 ),
             )
             .where(*album_filters)
-            .order_by(*album_orders[sort], Album.item_key)
+            .order_by(*album_order, Album.item_key)
             .limit(TAG_PAGE_LIMIT)
         )
     ).all()

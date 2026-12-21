@@ -81,6 +81,12 @@ def artist_sort_name(ignore_articles: bool = False) -> Any:
     return func.regexp_replace(name, _ARTICLE, "", "i") if ignore_articles else name
 
 
+def first_key(column: Any, most_first: bool, reverse: bool = False) -> Any:
+    """A sort's first key: most first or not, as the sort runs, turned round with `reverse`;
+    nothing (null) last either way."""
+    return (column.desc() if most_first != reverse else column.asc()).nulls_last()
+
+
 def without_article(name: str) -> str:
     """`artist_sort_name`'s skipping, for a name already fetched."""
     return _ARTICLE_RE.sub("", name, count=1)

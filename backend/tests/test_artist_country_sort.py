@@ -39,6 +39,9 @@ async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
         ("Secret Band", None),
     ]
     assert everyone["total"] == 3
+    # The other way round: Z to A by country, the unknown ones still last.
+    back = (await owner.get(base, params={"sort": "country", "reverse": "true"})).json()
+    assert [a["title"] for a in back["items"]] == ["Radiohead", "Portishead", "Secret Band"]
     # A page of it, and a search within it.
     page = (await owner.get(base, params={"sort": "country", "offset": 1, "limit": 1})).json()
     assert [a["title"] for a in page["items"]] == ["Radiohead"]
