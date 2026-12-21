@@ -63,16 +63,7 @@ function Thumbs({
     `inline-flex rounded p-0.5 focus-visible:outline-2 ${on ? 'text-accent' : 'text-muted hover:text-text'} ${disabled ? 'opacity-50' : 'cursor-pointer'}`
   return (
     <span role="group" aria-label={label} className="inline-flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        aria-label="Like"
-        aria-pressed={up}
-        disabled={disabled}
-        onClick={() => onChange(up ? null : like)}
-        className={button(up)}
-      >
-        <Thumb filled={up} size={size} />
-      </button>
+      {/* (Down first, then up: as the iPhone app has them.) */}
       <button
         type="button"
         aria-label="Dislike"
@@ -82,6 +73,16 @@ function Thumbs({
         className={button(down)}
       >
         <Thumb down filled={down} size={size} />
+      </button>
+      <button
+        type="button"
+        aria-label="Like"
+        aria-pressed={up}
+        disabled={disabled}
+        onClick={() => onChange(up ? null : like)}
+        className={button(up)}
+      >
+        <Thumb filled={up} size={size} />
       </button>
     </span>
   )
