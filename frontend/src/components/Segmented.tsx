@@ -26,7 +26,6 @@ export function Segmented<T extends string>({
   size = 'md',
   prefix,
   tips,
-  slide = false,
 }: {
   value: T
   /** Each one's key and what's on it: words, or an icon (its tooltip is then its name too). */
@@ -42,17 +41,18 @@ export function Segmented<T extends string>({
   /** A word before the buttons, inside the same box ("Show"), saying what they choose (left
    * out on narrow windows, where the room is the buttons'). */
   prefix?: string
-  /** The chosen one in the accent colour, on a pill that slides to it (as the header's
-   * Explore and Play). */
+  /** @deprecated Every one slides now (left until the callers that still say so are tidied). */
   slide?: boolean
 }) {
-  const pill = useSlidingPill<HTMLDivElement>(slide, value)
+  // (The chosen one in the accent colour, on a pill that slides to it, as the header's Explore
+  // and Play.)
+  const pill = useSlidingPill<HTMLDivElement>(true, value)
   return (
     <div
       ref={pill.box}
       className={`pop-seg seg-morph relative inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
       data-size={size}
-      data-slide={slide || undefined}
+      data-slide
       role="group"
       aria-label={label}
     >
@@ -69,13 +69,9 @@ export function Segmented<T extends string>({
             aria-pressed={key === value}
             aria-label={typeof text === 'string' ? undefined : tips?.[key]}
             onClick={() => onChange(key)}
-            className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'} ${
-              slide
-                ? `relative z-[1] transition-colors duration-300 motion-reduce:transition-none ${key === value ? 'text-on-accent' : 'text-muted hover:text-text'}`
-                : key === value
-                  ? 'bg-surface text-text shadow-sm'
-                  : 'text-muted hover:text-text'
-            }`}
+            className={`relative z-[1] flex-1 whitespace-nowrap rounded-md font-medium transition-colors duration-300 motion-reduce:transition-none ${
+              size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'
+            } ${key === value ? 'text-on-accent' : 'text-muted hover:text-text'}`}
           >
             {text}
           </button>

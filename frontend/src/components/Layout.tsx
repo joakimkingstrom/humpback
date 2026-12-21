@@ -24,7 +24,9 @@ import { ServerStatsButton } from './ServerStatsButton'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, modeKnob, modeTrack, modeWord, navClass, navMenuItem, navMenuPanel } from './looks'
+import { iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
+import { MarkedNav } from './MarkedNav'
+import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -181,6 +183,9 @@ export function Layout() {
   const play = usePlayMode()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
+  // The part of the app you're in: the header's pages (and Play's own, under /play).
+  const parts = useLocation().pathname.split('/')
+  const section = parts[1] === 'play' ? `play/${parts[2] ?? ''}` : parts[1]
   const playerSettings = usePlayerSettings()
   const { active } = useActiveLibrary()
   // The engine knows whether the sound analysis is there (a station says so as it starts).
@@ -385,10 +390,12 @@ export function Layout() {
           >
             <Wordmark />
           </NavLink>
-          <nav
+          <MarkedNav
             key={play ? 'play' : 'explore'}
+            at={location.pathname}
+            look={NAV_ON}
             className="mode-fade mode-in hidden shrink-0 gap-1 md:flex"
-            aria-label={play ? 'Play' : 'Main'}
+            label={play ? 'Play' : 'Main'}
           >
             {nav.map((item) =>
               'items' in item ? (
@@ -408,7 +415,7 @@ export function Layout() {
             )}
             {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
             {play && <HeaderWhoseMusic />}
-          </nav>
+          </MarkedNav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
@@ -501,7 +508,11 @@ export function Layout() {
                   </div>
                 }
               >
-                <Outlet />
+                {/* (A new part of the app comes in as you move to it; a part's own tabs and
+                    menus bring in their pages themselves.) */}
+                <PageEnter at={section}>
+                  <Outlet />
+                </PageEnter>
               </Suspense>
             </main>
           </div>

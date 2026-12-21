@@ -549,6 +549,8 @@ export function searchGroups(groups: Group[], query: string): Group[] {
 
 /** A settings sidebar's link, and a page's part under it. */
 export const settingsLink = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'pop-on bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
+  `relative z-[1] block rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? 'font-medium text-text' : 'text-muted hover:text-text'}`
+/** The background behind the settings page you're on: one, sliding from page to page. */
+export const SETTINGS_LINK_ON = 'pop-on rounded-lg bg-surface-2'
 export const settingsSubLink = ({ isActive }: { isActive: boolean }) =>
   `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`

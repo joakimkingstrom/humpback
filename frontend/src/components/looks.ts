@@ -39,7 +39,9 @@ export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:
 /** The header's own buttons (Home, Library, Mixes, Settings, and the library switch beside
  * them): quiet until hovered, filled when it's where you are. */
 export const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+  `relative z-[1] rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'marked-on text-text' : 'text-muted hover:text-text'}`
+/** The background behind the header's page you're on: one, sliding from page to page. */
+export const NAV_ON = 'pop-on rounded-lg bg-surface-2'
 
 /** An outlined pill in the header: the way back to Explore, and Play's library switch (`on`:
  * its menu open). Without `inline-flex`, for the one that's hidden on a phone. */
@@ -105,3 +107,7 @@ export const infoTab = (on: boolean) =>
 export const infoRoundIcon = 'flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text'
 /** A name in an info panel that opens what it names. */
 export const infoLink = 'rounded-sm text-left underline decoration-border underline-offset-2 hover:decoration-accent'
+
+/** The underline under the tab you're on (the classes the tab itself had: so the styles that
+ * box it instead box the marker). */
+export const TAB_ON = 'border-b-2 border-accent'
