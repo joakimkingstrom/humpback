@@ -122,6 +122,27 @@
   --color-grade-improved: #2a78d6;
 }
 
+/* Black and White: the plain themes, nearly black and off-white (Dark and Light keep the
+   brand's navy and Foam, under the cover's glow). The accent stays the person's. */
+:root[data-theme-name='black'] {
+  --color-bg: #070707;
+  --color-surface: #121212;
+  --color-surface-2: #1b1b1b;
+  --color-border: #2a2a2a;
+  --color-text: #f2f2f2;
+  --color-muted: #9e9e9e;
+  --color-lyrics-none: #2a2a2a;
+}
+:root[data-theme-name='white'] {
+  --color-bg: #f6f5f1;
+  --color-surface: #fdfdfb;
+  --color-surface-2: #ecebe6;
+  --color-border: #d8d6cf;
+  --color-text: #161616;
+  --color-muted: #5d5c58;
+  --color-lyrics-none: #d8d6cf;
+}
+
 html {
   color-scheme: dark;
 }
