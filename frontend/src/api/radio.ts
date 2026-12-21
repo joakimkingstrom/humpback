@@ -76,6 +76,13 @@ export function updateStation(libraryId: number, id: number, body: RadioStationI
   ) as Promise<RadioStation>
 }
 
+/** Your stations in this order (Play → Radios, dragged about). */
+export function orderStations(libraryId: number, ids: number[]): Promise<void> {
+  return unwrap(
+    api.PUT('/api/libraries/{library_id}/radio/stations/order', { params: { path: { library_id: libraryId } }, body: { ids } }),
+  ).then(() => undefined)
+}
+
 export function deleteStation(libraryId: number, id: number): Promise<void> {
   return unwrap(
     api.DELETE('/api/libraries/{library_id}/radio/stations/{station_id}', { params: { path: { library_id: libraryId, station_id: id } } }),

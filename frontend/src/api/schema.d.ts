@@ -3311,6 +3311,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/radio/stations/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Order Stations
+         * @description The person's stations in the order given (Play → Radios, dragged about).
+         */
+        put: operations["order_stations_api_libraries__library_id__radio_stations_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/radio/stations/{station_id}": {
         parameters: {
             query?: never;
@@ -24808,6 +24828,14 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StationOrderIn */
+        StationOrderIn: {
+            /**
+             * Ids
+             * @description The person's stations, by id, in the order they're to be in. Any left out (one hidden for now, say) follow them, in the order they were.
+             */
+            ids: number[];
+        };
         /**
          * StationRules
          * @description For "a real radio": what's shown of the queue, and whether you can skip or go back.
@@ -32780,6 +32808,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RadioStationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_stations_api_libraries__library_id__radio_stations_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

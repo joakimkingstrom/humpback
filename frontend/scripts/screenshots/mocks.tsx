@@ -427,6 +427,16 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     () => MUSIC.map((a, i) => ({ item_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse(),
   ],
   [/^\/api\/libraries\/1\/radio\/stations$/, 'GET', () => stationsMine],
+  // (Dragged into another order: kept, until a reload.)
+  [
+    /^\/api\/libraries\/1\/radio\/stations\/order$/,
+    'PUT',
+    (b) => {
+      const ids = (b as { ids: number[] }).ids
+      stationsMine.sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id))
+      return null
+    },
+  ],
   [
     /^\/api\/libraries\/1\/player\/stations$/,
     'GET',
