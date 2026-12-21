@@ -22,7 +22,7 @@ import { formatCount } from '../format'
 import { start } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
-import { AlbumTile, PlayRound } from './PlayPages'
+import { AlbumTile, PlayRound, ShuffleRound } from './PlayPages'
 
 /**
  * Collections: albums, artists or tracks of the library picked by hand, in an order. Everyone
@@ -417,27 +417,7 @@ export function CollectionPage() {
           )}
           {items.length > 0 && (
             <>
-              <Tooltip content="Shuffle">
-                <button
-                  type="button"
-                  aria-label={`Shuffle ${c.title}`}
-                  onClick={shuffle}
-                  className="flex size-11 items-center justify-center rounded-full bg-surface-2 text-text transition-transform hover:scale-105"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="size-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-                  </svg>
-                </button>
-              </Tooltip>
+              <ShuffleRound big label={`Shuffle ${c.title}`} onClick={shuffle} />
               <PlayRound big label={`Play ${c.title}`} onClick={() => void start(libraryId, { kind: 'collection', key: c.id }, c.title)} />
             </>
           )}
