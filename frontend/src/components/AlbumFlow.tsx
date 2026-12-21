@@ -46,6 +46,7 @@ import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 import { menuProps } from '../player/quickMenu'
+import { useSlidingPill } from './slidingPill'
 
 /** What the views need of an album (as Library → Albums and the artist page list them). */
 export type FlowAlbum = {
@@ -1296,8 +1297,17 @@ export function AlbumViewSwitch({
   onChange: (view: AlbumView) => void
   views?: AlbumView[]
 }) {
+  // (The sliding accent pill, as every row of toggles has.)
+  const pill = useSlidingPill<HTMLDivElement>(true, value)
   return (
-    <div className="pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
+    <div
+      ref={pill.box}
+      className="pop-seg seg-morph relative inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
+      data-slide
+      role="group"
+      aria-label="Show the albums as"
+    >
+      {pill.node}
       {VIEW_NAMES.filter(([view]) => !views || views.includes(view)).map(([view, name]) => (
         <Tooltip key={view} content={name}>
           <button
@@ -1305,7 +1315,7 @@ export function AlbumViewSwitch({
             aria-label={name}
             aria-pressed={view === value}
             onClick={() => onChange(view)}
-            className={`flex h-full items-center rounded-md px-2 py-1.5 ${view === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+            className={`relative z-[1] flex h-full items-center rounded-md px-2 py-1.5 transition-colors duration-300 motion-reduce:transition-none ${view === value ? 'text-on-accent' : 'text-muted hover:text-text'}`}
           >
             <svg
               viewBox="0 0 24 24"
