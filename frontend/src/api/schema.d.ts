@@ -23248,6 +23248,11 @@ export interface components {
              * @description Cloudflare: its tunnel connected (None: not known).
              */
             tunnel?: boolean | null;
+            /**
+             * Through Today
+             * @description Cloudflare: bytes through its tunnel since midnight, both ways (None: cloudflared doesn't count them, or hasn't for long enough).
+             */
+            through_today?: number | null;
         };
         /** ServerStatsOut */
         ServerStatsOut: {
@@ -26014,6 +26019,11 @@ export interface components {
             sent: number;
             /** Top Artist */
             top_artist: string | null;
+            /**
+             * Top Artist Share
+             * @description Of their scrobbles, how many were their top artist's (0 to 1).
+             */
+            top_artist_share?: number | null;
         };
         /** TrackCover */
         TrackCover: {

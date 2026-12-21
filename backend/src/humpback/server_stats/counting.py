@@ -189,8 +189,29 @@ async def _tailscale() -> dict[str, Any] | None:
     return {"part": "tailscale", "total": sum(int(p.get("TxBytes") or 0) for p in peers)}
 
 
+# cloudflared's own counts of what went through its tunnel (QUIC connections), by connection.
+_TUNNEL_BYTES = ("quic_client_sent_bytes", "quic_client_receive_bytes")
+
+
+def tunnel_bytes(metrics: str) -> int | None:
+    """What has gone through cloudflared's tunnel both ways since it started, from its
+    Prometheus metrics (None: it doesn't count them, as over HTTP/2)."""
+    total = 0
+    found = False
+    for line in metrics.splitlines():
+        name = line.split("{", 1)[0].split(" ", 1)[0]
+        if name in _TUNNEL_BYTES:
+            try:
+                total += int(float(line.rsplit(" ", 1)[1]))
+                found = True
+            except ValueError:
+                continue
+    return total if found else None
+
+
 async def _cloudflared() -> dict[str, Any] | None:
-    """How many connections cloudflared's tunnel has (its /ready), if it's there."""
+    """How many connections cloudflared's tunnel has (its /ready), and what has gone through
+    it since it started (its /metrics), if it's there."""
     import httpx
 
     from humpback.config import get_settings
@@ -201,10 +222,15 @@ async def _cloudflared() -> dict[str, Any] | None:
     try:
         async with httpx.AsyncClient(timeout=3) as http:
             got = await http.get(f"{url}/ready")
-        ready = int(got.json().get("readyConnections") or 0)
+            ready = int(got.json().get("readyConnections") or 0)
+            try:
+                metrics = await http.get(f"{url}/metrics")
+                total = tunnel_bytes(metrics.text) if metrics.is_success else None
+            except httpx.HTTPError:
+                total = None
     except Exception:  # (not running: Cloudflare isn't in use, or not this way)
         return None
-    return {"part": "cloudflared", "connections": ready}
+    return {"part": "cloudflared", "connections": ready, "total": total}
 
 
 async def write(db: AsyncSession, now: dt.datetime | None = None) -> None:

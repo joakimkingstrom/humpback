@@ -545,6 +545,7 @@ const topListeners = (period: string | null) => {
       hours: Math.round(scrobbles * 0.066 * 10) / 10,
       sent: Math.round(scrobbles * (who % 2 ? 9e6 : 35e6)),
       top_artist: ARTISTS[(who * 3) % N],
+      top_artist_share: [0.23, 0.41, 0.12, 0.33, 0.58, 0.19][who % 6],
     }
   })
 }
@@ -588,7 +589,7 @@ exploreRoutes.push(
           { part: 'analyser', cpu: 38.5, memory: 1_900_000_000, note: '412' },
           { part: 'database', typical_ms: 1.6, slow_ms: 6.4, connections: 7, connections_max: 100 },
           { part: 'media', typical_ms: 11, slow_ms: 66, files_open: 3 },
-          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4 },
+          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4, through_today: 2_400_000_000 },
         ],
         tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 9_800_000_000, sent_today: 1_300_000_000 },
       }
