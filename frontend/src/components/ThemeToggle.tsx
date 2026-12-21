@@ -26,6 +26,8 @@ const TAB = 37
  */
 export function ThemeToggle({ choice, onChoose }: { choice: ThemeChoice; onChoose: (next: ThemeChoice) => void }) {
   const [open, setOpen] = useState<Slot | null>(null)
+  // The side the tab opens below: kept while it folds, so it closes where it opened.
+  const [side, setSide] = useState<Slot>('light')
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const fold = () => {
@@ -37,6 +39,7 @@ export function ThemeToggle({ choice, onChoose }: { choice: ThemeChoice; onChoos
   const pickSide = (slot: Slot) => {
     window.clearTimeout(timer.current)
     if (active !== slot) onChoose(slot)
+    setSide(slot)
     setOpen(slot)
   }
   const pick = (next: ThemeChoice) => {
@@ -50,8 +53,9 @@ export function ThemeToggle({ choice, onChoose }: { choice: ThemeChoice; onChoos
     const expanded = open === slot
     const deepChosen = choice === DEEP[slot]
     // Where it sits (in rows, from the top) and whether it shows: open, both; folded, the
-    // chosen one at the top, Light or Dark pushed out above it, White or Black waiting below.
-    const at = expanded ? (deep ? 1 : 0) : deepChosen ? (deep ? 0 : -1) : deep ? 1 : 0
+    // chosen one at the top, Light or Dark pushed out above it, White or Black hidden behind
+    // Light or Dark (so opening slides it down out of the toggle, as the tab grows).
+    const at = expanded ? (deep ? 1 : 0) : deepChosen ? (deep ? 0 : -1) : 0
     const shown = expanded || deepChosen === deep
     const chosen = choice === name
     return (
@@ -59,10 +63,11 @@ export function ThemeToggle({ choice, onChoose }: { choice: ThemeChoice; onChoos
         key={name}
         type="button"
         aria-pressed={chosen}
-        aria-hidden={!shown || (at === 1 && !expanded) || undefined}
+        aria-hidden={!shown || undefined}
         tabIndex={shown && at !== -1 ? undefined : -1}
         onClick={() => (expanded ? pick(name) : pickSide(slot))}
-        className={`theme-cell absolute left-0 top-0 z-[2] flex h-8 items-center justify-center whitespace-nowrap px-3 text-sm font-medium ${
+        // (White and Black under the pill until chosen: they slide out from beneath it.)
+        className={`theme-cell absolute left-0 top-0 ${deep && !chosen ? 'z-0' : 'z-[2]'} flex h-8 items-center justify-center whitespace-nowrap px-3 text-sm font-medium ${
           chosen ? 'text-on-accent' : 'text-muted hover:text-text'
         } ${shown ? '' : 'pointer-events-none opacity-0'}`}
         style={{
@@ -75,7 +80,7 @@ export function ThemeToggle({ choice, onChoose }: { choice: ThemeChoice; onChoos
     )
   }
 
-  const tabColumn = open === 'dark' ? 1 : 0
+  const tabColumn = side === 'dark' ? 1 : 0
   return (
     // (Room below for the tab as it opens: what's under the toggle moves down with it.)
     <div className="theme-rows" style={{ paddingBottom: open ? TAB : 0 }}>

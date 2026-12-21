@@ -1021,10 +1021,10 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 .theme-rows {
   transition: padding 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
 }
+/* (Straight down below its side: never across.) */
 .theme-tab {
   transition:
     height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
-    left 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
     opacity 200ms ease;
 }
 .seg-morph .theme-cell {
