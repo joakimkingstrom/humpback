@@ -540,6 +540,14 @@ class RadioStationOut(RadioStationIn):
     )
 
 
+class StationOrderIn(BaseModel):
+    ids: list[int] = Field(
+        max_length=500,
+        description="The person's stations, by id, in the order they're to be in. Any left out "
+        "(one hidden for now, say) follow them, in the order they were.",
+    )
+
+
 class RadioSong(BaseModel):
     item_key: int
     title: str

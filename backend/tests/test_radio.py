@@ -80,6 +80,19 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     assert [s["name"] for s in (await owner.get(url)).json()][-1] == "Calm, no Radiohead"
     assert (await owner.put(f"{url}/999999", json=body, headers=CSRF)).status_code == 404
 
+    # Dragged about: in the order given, and it stays so.
+    ids = [s["id"] for s in (await owner.get(url)).json()]
+    turned = list(reversed(ids))
+    ordered = await owner.put(f"{url}/order", json={"ids": turned}, headers=CSRF)
+    assert ordered.status_code == 204, ordered.text
+    assert [s["id"] for s in (await owner.get(url)).json()] == turned
+    # One left out follows the rest; one not theirs, or one twice, is refused.
+    await owner.put(f"{url}/order", json={"ids": turned[1:]}, headers=CSRF)
+    assert [s["id"] for s in (await owner.get(url)).json()] == [*turned[1:], turned[0]]
+    for wrong in ([*ids, 999999], [ids[0], ids[0]]):
+        refused = await owner.put(f"{url}/order", json={"ids": wrong}, headers=CSRF)
+        assert refused.status_code == 400
+
 
 def test_a_station_leans_by_the_servers_own_dials() -> None:
     """A dial made on the Sonic page, turned on a station: tracks at that end are likelier,
