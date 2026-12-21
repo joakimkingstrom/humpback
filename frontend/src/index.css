@@ -989,3 +989,68 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
+
+/* Toggles with the sliding accent pill (Segmented's `slide`, the header's Explore and Play, the
+   theme toggle): the pill glides to the one chosen, and a style's frame changes smoothly too
+   (Soft's rounded box to Pop's square frame, and back). */
+.seg-morph {
+  transition:
+    border-radius 300ms ease,
+    border-color 300ms ease,
+    border-width 300ms ease,
+    padding 300ms ease,
+    background-color 300ms ease;
+}
+.seg-morph button {
+  transition:
+    border-radius 300ms ease,
+    padding 300ms ease,
+    color 300ms ease,
+    background-color 300ms ease;
+}
+.seg-pill-moves,
+.pop-mode-knob {
+  transition:
+    transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    border-radius 300ms ease,
+    box-shadow 300ms ease;
+}
+/* The theme toggle: its tab grows out below one side and folds away, its words slide and fade. */
+.theme-rows {
+  transition: padding 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.theme-tab {
+  transition:
+    height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    left 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 200ms ease;
+}
+.seg-morph .theme-cell {
+  transition:
+    transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 260ms ease,
+    color 300ms ease,
+    border-radius 300ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-morph,
+  .seg-morph *,
+  .seg-pill-moves,
+  .pop-mode-knob,
+  .theme-rows,
+  .theme-tab {
+    transition: none !important;
+  }
+}
+
+/* The Dark and Light themes' blurred cover (ThemeBackdrop): each new one fades in over the last. */
+.backdrop-in {
+  animation: backdrop-in 1.2s ease both;
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}

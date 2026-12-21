@@ -1,9 +1,11 @@
 import { useMe, useSetPreferences } from '../api/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion, useRoomForBackgrounds } from '../motion'
-import { useStyle, useTheme, type ThemeChoice } from '../theme'
+import { BACKDROP_STYLES, DEFAULT_STRENGTH, DEFAULT_STYLE } from '../backdrop'
+import { glows, useStyle, useTheme, type ThemeChoice } from '../theme'
 import type { BackgroundSettings } from './CoverBackground'
 import { Segmented } from './Segmented'
+import { ThemeToggle } from './ThemeToggle'
 import { OwnThemes } from './OwnThemes'
 import { Select } from './Select'
 type Family = NonNullable<BackgroundSettings['family']>
@@ -24,15 +26,16 @@ const FAMILIES: [Family, string, string][] = [
 const DEFAULT: Required<BackgroundSettings> = { mode: 'off', family: 'blue', speed: 'normal', blur: 0 }
 import { Help } from './ui'
 
-/** Light, dark or the system's theme, colours from what's playing, and album covers behind the pages (off, covers, or one
- * colour's) with their speed: in the header's menu and on the profile. A theme chosen here is
- * this browser's, and the account's too when it keeps one (Profile → Theme). */
+/** The theme (Light, Dark, or the system's; White and Black below them), the style, and album
+ * covers behind the pages (off, covers, or one colour's) with their speed: in the header's
+ * menu and in Settings → You → Appearance, where Dark and Light's background is chosen too. A
+ * theme chosen here is this browser's, and the account's too when it keeps one. */
 export function ThemeOptions({ about = false }: { about?: boolean }) {
   const me = useMe()
   const save = useSetPreferences()
   const reduced = useReducedMotion()
   const room = useRoomForBackgrounds()
-  const [, setChoice, choice] = useTheme()
+  const [, setChoice, choice, name] = useTheme()
   const [style, setStyle, styles] = useStyle()
   const pickStyle = (next: string) => {
     setStyle(next)
@@ -50,18 +53,9 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
     <div className="space-y-4 text-sm">
       <div className="space-y-1.5">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Theme</p>
-        <Segmented
-          label="Theme"
-          value={choice}
-          onChange={choose}
-          options={[
-            ['light', 'Light'],
-            ['dark', 'Dark'],
-            ['system', 'System'],
-          ]}
-          className="w-full"
-        />
+        <ThemeToggle choice={choice} onChoose={choose} />
       </div>
+      {about && glows(name) && <Backdrop />}
       <div className="space-y-1.5">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Style</p>
         {/* (A few side by side; more, the person's own themes say, in a list.) */}
@@ -73,6 +67,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             options={styles.map((s) => [s.id, s.label] as [string, string])}
             tips={Object.fromEntries(styles.map((s) => [s.id, s.tip]))}
             className="w-full"
+            slide
           />
         ) : (
           <Select
@@ -86,21 +81,6 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
       </div>
       {/* (Uploading one: in Settings, not the header's menu.) */}
       {about && me.data && <OwnThemes />}
-      <label className={`flex gap-2 ${about ? 'items-start' : 'items-center'}`}>
-        <input
-          type="checkbox"
-          className={about ? 'mt-0.5' : ''}
-          checked={me.data?.preferences?.cover_colours === true}
-          onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
-        />
-        <span>
-          <span className={about ? 'font-medium' : ''}>
-            <Help text="The app takes its colours from the cover of the track that’s playing: the accent and a tint of the background, changing smoothly from track to track. Pausing keeps the colours, and stopping goes back to the default.">
-              Colours from what’s playing
-            </Help>
-          </span>
-        </span>
-      </label>
       {/* Not on phones: the page covers nearly all of the covers there. */}
       {room && (
         <div className="space-y-2">
@@ -182,6 +162,87 @@ function BlurSlider({ value, onChange }: { value: number; onChange: (blur: numbe
           const next = Number(e.target.value)
           setBlur(next)
           document.documentElement.style.setProperty('--page-blur', `${next}px`)
+          window.clearTimeout(timer.current)
+          timer.current = window.setTimeout(() => onChange(next), 400)
+        }}
+        className="accent-range w-full"
+      />
+    </label>
+  )
+}
+
+const BACKDROP_TIPS = {
+  random: 'The cover’s colours, scattered: each track looks different',
+  cover: 'Each colour where it is on the cover: blue at the top of the cover is blue at the top of the page',
+  blurred: 'The cover itself, blurred behind the page',
+}
+
+/** Dark and Light's background (Settings → You → Appearance): how the colours of the cover
+ * playing are placed, whether they move, and how strong they are. */
+function Backdrop() {
+  const me = useMe()
+  const save = useSetPreferences()
+  const reduced = useReducedMotion()
+  const prefs = me.data?.preferences
+  const style = prefs?.backdrop ?? DEFAULT_STYLE
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <Help text="Dark and Light glow with the colours of the cover playing: darker ones in Dark, paler ones in Light. A cover with only black, grey and white keeps the theme’s own background, as does stopping. Black and White are always plain.">
+          Background colours
+        </Help>
+      </p>
+      <Segmented
+        label="Background colours"
+        value={style}
+        onChange={(backdrop) => save.mutate({ backdrop })}
+        options={BACKDROP_STYLES}
+        tips={BACKDROP_TIPS}
+        size="sm"
+        className="w-full"
+        slide
+      />
+      {style !== 'blurred' && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={prefs?.backdrop_moves === true}
+            onChange={(e) => save.mutate({ backdrop_moves: e.target.checked })}
+          />
+          <span>Moves slowly</span>
+        </label>
+      )}
+      {style !== 'blurred' && prefs?.backdrop_moves && reduced && (
+        <p className="text-xs text-muted">Your system asks for less motion, so it stays still.</p>
+      )}
+      <StrengthSlider
+        value={prefs?.backdrop_strength ?? DEFAULT_STRENGTH}
+        onChange={(backdrop_strength) => save.mutate({ backdrop_strength })}
+      />
+    </div>
+  )
+}
+
+/** How strong the cover's colours are: shown as it's dragged, and saved a moment after. */
+function StrengthSlider({ value, onChange }: { value: number; onChange: (strength: number) => void }) {
+  const [strength, setStrength] = useState(value)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  return (
+    <label className="block space-y-1">
+      <span className="flex justify-between text-xs text-muted">
+        <span>Strength</span>
+        <span className="tabular-nums">{strength}%</span>
+      </span>
+      <input
+        type="range"
+        min={10}
+        max={100}
+        step={10}
+        value={strength}
+        onChange={(e) => {
+          const next = Number(e.target.value)
+          setStrength(next)
           window.clearTimeout(timer.current)
           timer.current = window.setTimeout(() => onChange(next), 400)
         }}

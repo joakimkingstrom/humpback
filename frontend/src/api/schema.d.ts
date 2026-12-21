@@ -21170,7 +21170,7 @@ export interface components {
         Preferences: {
             /**
              * Accent
-             * @description Accent colour; None = the brand amber.
+             * @description Accent colour; track: the main colour of the cover playing; None: the brand's teal.
              */
             accent?: string | null;
             /**
@@ -21192,9 +21192,25 @@ export interface components {
             gig_playlists?: components["schemas"]["GigPlaylistSettings"];
             /**
              * Theme
-             * @description Light or dark on every device; None: each browser's own choice.
+             * @description The theme on every device (dark and light glow with the colours of the cover playing; black and white are plain); None: each browser's own choice.
              */
-            theme?: ("dark" | "light") | null;
+            theme?: ("dark" | "light" | "black" | "white") | null;
+            /**
+             * Backdrop
+             * @description Dark and Light's background: the cover's colours scattered at random, placed as on the cover, or the cover itself blurred; None: as on the cover.
+             */
+            backdrop?: ("random" | "cover" | "blurred") | null;
+            /**
+             * Backdrop Moves
+             * @description Dark and Light's background drifts slowly.
+             * @default false
+             */
+            backdrop_moves: boolean;
+            /**
+             * Backdrop Strength
+             * @description How strong the cover's colours are in Dark and Light's background (%); None: 60.
+             */
+            backdrop_strength?: number | null;
             /**
              * Style
              * @description The style on every device, kept with the theme: soft (the app's own), pop (the website's look) or the id of one of `themes`; None: each browser's own choice.

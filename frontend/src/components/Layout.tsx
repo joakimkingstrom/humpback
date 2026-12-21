@@ -14,10 +14,11 @@ import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
 import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
-import { useStyle, useTheme } from '../theme'
+import { glows, useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
+import { ThemeBackdrop } from './ThemeBackdrop'
 import { ThemeMenu } from './ThemeMenu'
 import { ServerStatsButton } from './ServerStatsButton'
 import { AppNavButtons, SwipeArrow } from './AppNav'
@@ -161,13 +162,13 @@ function ModeSwitch({ play }: { play: boolean }) {
         aria-label="Play mode"
         onClick={toggle}
         data-tour="mode"
-        className={`hidden md:grid ${modeTrack(on)}`}
+        className={`hidden md:grid ${modeTrack()}`}
       >
         <span aria-hidden className={modeKnob(on)} />
-        <span aria-hidden className={modeWord(!on, on)}>
+        <span aria-hidden className={modeWord(!on)}>
           Explore
         </span>
-        <span aria-hidden className={modeWord(on, on)}>
+        <span aria-hidden className={modeWord(on)}>
           Play
         </span>
       </button>
@@ -271,7 +272,7 @@ export function Layout() {
     return () => setHolding(null)
   }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
-  const [theme, setTheme] = useTheme()
+  const [theme, setTheme, , themeName] = useTheme()
   const room = useRoomForBackgrounds()
   const background = me?.preferences?.background
   // The blur behind the page's content, when there are covers behind it.
@@ -279,10 +280,12 @@ export function Layout() {
   useEffect(() => {
     document.documentElement.style.setProperty('--page-blur', `${background?.blur ?? 0}px`)
   }, [background?.blur])
-  const accent = me?.preferences?.accent ?? null
-  // The user's accent colour, worked out for the current theme.
-  // Or, with the setting on, colours from the cover that's playing.
-  const cover = usePlayingColour(me?.preferences?.cover_colours === true)
+  // The user's accent colour, worked out for the current theme; or the main colour of the
+  // cover playing ("Current track", as "Colours from what's playing" was before).
+  const chosenAccent = me?.preferences?.accent ?? null
+  const fromTrack = chosenAccent === 'track' || (chosenAccent === null && me?.preferences?.cover_colours === true)
+  const accent = fromTrack ? null : chosenAccent
+  const cover = usePlayingColour(fromTrack)
   useEffect(() => {
     applyAppColours(accent, cover, theme)
     // (Play's pointers are drawn in them.)
@@ -302,7 +305,7 @@ export function Layout() {
   useEffect(() => {
     if (savedThemes) setOwnThemes(savedThemes)
   }, [savedThemes])
-  const [, setStyle] = useStyle()
+  const [styleId, setStyle] = useStyle()
   const savedStyle = me?.preferences?.style ?? null
   useEffect(() => {
     if (savedStyle) setStyle(savedStyle)
@@ -350,6 +353,17 @@ export function Layout() {
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
+      {glows(themeName) && (
+        <ThemeBackdrop
+          theme={theme}
+          styleId={styleId}
+          settings={{
+            style: me.preferences?.backdrop,
+            moves: me.preferences?.backdrop_moves,
+            strength: me.preferences?.backdrop_strength,
+          }}
+        />
+      )}
       <CoverBackground theme={theme} settings={me.preferences?.background} />
       <header
         className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}

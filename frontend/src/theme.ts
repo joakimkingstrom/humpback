@@ -1,8 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
+/** Light or dark: the colours the page is drawn in (index.css's tokens). */
 export type Theme = 'dark' | 'light'
-/** What the person chose: a theme, or the system's (light or dark, following the device). */
-export type ThemeChoice = Theme | 'system'
+/** The themes: Dark and Light glow with the colours of the cover playing (ThemeBackdrop);
+ * Black and White are the same colours, plain. */
+export type ThemeName = 'dark' | 'light' | 'black' | 'white'
+/** What the person chose: a theme, or the system's (Dark or Light, following the device). */
+export type ThemeChoice = ThemeName | 'system'
+
+const NAMES: readonly string[] = ['dark', 'light', 'black', 'white', 'system']
+/** Light or dark, for a theme. */
+export const toneOf = (name: ThemeName): Theme => (name === 'light' || name === 'white' ? 'light' : 'dark')
+/** Whether a theme glows with the cover's colours. */
+export const glows = (name: ThemeName) => name === 'dark' || name === 'light'
 
 const LIGHT = '(prefers-color-scheme: light)'
 
@@ -18,7 +28,7 @@ const listeners = new Set<() => void>()
 function chosen(): ThemeChoice {
   try {
     const stored = localStorage.getItem('theme')
-    return stored === 'light' || stored === 'system' || stored === 'dark' ? stored : unstored
+    return stored && NAMES.includes(stored) ? (stored as ThemeChoice) : unstored
   } catch {
     return unstored
   }
@@ -44,12 +54,14 @@ function choose(next: ThemeChoice) {
 // (At once, as the app loads, so a page in light doesn't flash dark before React's first effect.)
 if (typeof document !== 'undefined') {
   const first = chosen()
-  document.documentElement.dataset.theme = first === 'system' ? systemTheme() : first
+  const name = first === 'system' ? systemTheme() : first
+  document.documentElement.dataset.theme = toneOf(name)
+  document.documentElement.dataset.themeName = name
 }
 
-/** The theme in use, the choice behind it, and a way to change the choice (kept in this
- * browser, and the same everywhere it's used). "System" follows the device's light or dark
- * mode, also as it changes. */
+/** Light or dark (the tone the theme in use is drawn in), a way to change the choice (kept in
+ * this browser, and the same everywhere it's used), the choice, and the theme in use. "System"
+ * follows the device's light or dark mode, also as it changes, with Light and Dark. */
 export function useTheme() {
   const choice = useSyncExternalStore(subscribe, chosen)
   const [system, setSystem] = useState<Theme>(systemTheme)
@@ -60,11 +72,13 @@ export function useTheme() {
     query.addEventListener('change', changed)
     return () => query.removeEventListener('change', changed)
   }, [])
-  const theme: Theme = choice === 'system' ? system : choice
+  const name: ThemeName = choice === 'system' ? system : choice
+  const theme = toneOf(name)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-  }, [theme])
-  return [theme, choose, choice] as const
+    document.documentElement.dataset.themeName = name
+  }, [theme, name])
+  return [theme, choose, choice, name] as const
 }
 
 // --- the style: the app's look, beside light or dark (themes/styles.ts) -----------------------
