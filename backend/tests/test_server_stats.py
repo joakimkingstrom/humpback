@@ -196,7 +196,7 @@ async def test_admins_see_what_each_player_is_playing(
     stream = f"{base}/tracks/{keys['Karma Police']}/stream"
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 200
     assert (await owner.get("/api/server-stats")).json()["playing"] == []
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 0}
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 0, "others": 0}
 
     await tell("playing", 1000)
     got = await owner.get(stream, params={"player": PLAYER, "t": "aac128"})
@@ -211,7 +211,10 @@ async def test_admins_see_what_each_player_is_playing(
     assert now["network"] in ("lan", None)
     assert stats["streams"] == 1 and stats["kbps"] == 128
     assert {p["part"] for p in stats["parts"]} >= {"database", "media"}
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 1}
+    # (The owner's own: the header's icon doesn't beat for it.)
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 1, "others": 0}
+    async with get_sessionmaker()() as db:  # (as another admin sees it)
+        assert await overview.stream_count(db, user_id=None) == (1, 1)
 
     # Sent as the file is, and paused: shown, but not a stream.
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 200
@@ -372,7 +375,7 @@ async def test_public_links_being_played(
     # (Who started a track in the last ten minutes.)
     assert playing_link["listening"] == 2 and playing_link["countries"] == ["NO", "SE"]
     assert stats["streams"] == 2
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 2}
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 2, "others": 2}
 
 
 @pytest.mark.db

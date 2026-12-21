@@ -16,7 +16,7 @@ from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
-from humpback.api.routes.library.albums import index_entries
+from humpback.api.routes.library.albums import Reverse, index_entries
 from humpback.api.routes.library.base import (
     ArtistSort,
     artist_summary,
@@ -83,6 +83,7 @@ from humpback.library.queries import (
     album_count,
     artist_has_tag,
     artist_sort_name,
+    first_key,
     like_pattern,
     plays_of,
     visible,
@@ -99,6 +100,7 @@ async def list_artists(
     q: str | None = Query(default=None, max_length=200),
     tag: int | None = None,
     sort: ArtistSort = "title",
+    reverse: Reverse = False,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> ArtistPage:
@@ -112,17 +114,25 @@ async def list_artists(
 
     if sort == "country":
         return await _artists_by_country(
-            db, user.id, conn, filters, offset, limit, load_preferences(user).ignore_articles
+            db,
+            user.id,
+            conn,
+            filters,
+            offset,
+            limit,
+            load_preferences(user).ignore_articles,
+            reverse,
         )
 
-    orders: dict[str, list[Any]] = {
-        "title": [func.lower(artist_sort_name(load_preferences(user).ignore_articles))],
-        "popularity": [Artist.popularity.desc().nulls_last()],
-        "plays": [plays_of(state).desc()],
-        "rating": [state.user_rating.desc().nulls_last()],
-        "added": [Artist.added_at.desc().nulls_last()],
+    # Each sort's first key, and whether it runs most first.
+    orders: dict[str, tuple[Any, bool]] = {
+        "title": (func.lower(artist_sort_name(load_preferences(user).ignore_articles)), False),
+        "popularity": (Artist.popularity, True),
+        "plays": (plays_of(state), True),
+        "rating": (state.user_rating, True),
+        "added": (Artist.added_at, True),
     }
-    order = orders[sort]
+    order = [first_key(*orders[sort], reverse)]
 
     total = await db.scalar(
         select(func.count()).select_from(Artist).join(state, cond).where(*filters)
@@ -153,10 +163,12 @@ async def _artists_by_country(
     offset: int,
     limit: int,
     ignore_articles: bool,
+    reverse: bool = False,
 ) -> ArtistPage:
-    """The artists by country, A to Z by its name (those with no country, not known yet, last),
-    then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
-    worked out for the whole list (names only) and the page cut from it."""
+    """The artists by country, A to Z by its name (Z to A with `reverse`; those with no
+    country, not known yet, last either way), then by name. A country is Plex's, else
+    MusicBrainz's, which isn't a column, so the order is worked out for the whole list (names
+    only) and the page cut from it."""
     state, cond, _ = visible(Artist, user_id, conn)
     name_order = func.lower(artist_sort_name(ignore_articles))
     everyone = (
@@ -168,14 +180,14 @@ async def _artists_by_country(
         )
     ).all()
     found, _pending = await countries_for(db, conn.library_id, [ArtistKey(*r) for r in everyone])
-    # The name order above is kept within a country (the sort is stable).
-    ordered = sorted(
+    # The name order above is kept within a country (the sorts are stable): by country, then
+    # the unknown ones moved last.
+    by_country = sorted(
         (r[0] for r in everyone),
-        key=lambda k: (
-            k not in found,
-            COUNTRY_NAMES.get(found.get(k, ""), found.get(k, "")).lower(),
-        ),
+        key=lambda k: COUNTRY_NAMES.get(found.get(k, ""), found.get(k, "")).lower(),
+        reverse=reverse,
     )
+    ordered = sorted(by_country, key=lambda k: k not in found)
     page = ordered[offset : offset + limit]
     rows = await db.execute(
         select(Artist, state.user_rating, plays_of(state), album_count(user_id, conn))
@@ -203,6 +215,7 @@ async def artist_index(
     q: str | None = Query(default=None, max_length=200),
     tag: int | None = None,
     sort: ArtistSort = "title",
+    reverse: Reverse = False,
 ) -> list[AlbumIndexEntry]:
     """Where each letter starts in Library → Artists by name, for the same search and
     filter: its position in the list, and how many artists are under it. Nothing for the
@@ -218,7 +231,10 @@ async def artist_index(
         filters.append(artist_has_tag(conn.library_id, tag))
     name = artist_sort_name(load_preferences(user).ignore_articles)
     rows = await db.execute(
-        select(name).join(state, cond).where(*filters).order_by(func.lower(name), Artist.item_key)
+        select(name)
+        .join(state, cond)
+        .where(*filters)
+        .order_by(first_key(func.lower(name), False, reverse), Artist.item_key)
     )
     return index_entries([value for (value,) in rows.all()], letters=True)
 

@@ -11087,6 +11087,15 @@
           },
           {
             "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
@@ -11210,6 +11219,15 @@
                 "popularity"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -11459,6 +11477,15 @@
           },
           {
             "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
@@ -11564,6 +11591,15 @@
                 "country"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -12168,6 +12204,15 @@
                 "name"
               ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reverse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],

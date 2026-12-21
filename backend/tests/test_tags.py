@@ -53,6 +53,17 @@ async def test_tag_page(app: FastAPI, plex: FakePlex) -> None:
 
     by_name = (await owner.get(f"{base}/tags/{genres['Rock']}", params={"sort": "name"})).json()
     assert [a["title"] for a in by_name["artists"]] == ["Radiohead", "Secret Band"]
+    # The other way round: oldest first, and Z to A.
+    tag = f"{base}/tags/{genres['Rock']}"
+    newest = (await owner.get(tag, params={"sort": "year"})).json()["albums"]
+    oldest = (await owner.get(tag, params={"sort": "year", "reverse": "true"})).json()["albums"]
+    assert len({a["year"] for a in newest}) == len(newest) > 1
+    assert [a["title"] for a in oldest] == [a["title"] for a in reversed(newest)]
+    back = (
+        await owner.get(f"{base}/tags/{genres['Rock']}", params={"sort": "name", "reverse": "true"})
+    ).json()
+    assert [a["title"] for a in back["artists"]] == ["Secret Band", "Radiohead"]
+    assert [a["title"] for a in back["albums"]] == ["Secret Album", "OK Computer"]
 
     assert (await owner.get(f"{base}/tags/999999")).status_code == 404
 

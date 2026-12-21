@@ -8935,7 +8935,8 @@ export interface paths {
         };
         /**
          * Stream Count
-         * @description How many streams are playing now (for the header's icon).
+         * @description How many streams are playing now, and how many of them are someone else's (the header's
+         *     icon beats only for those).
          */
         get: operations["stream_count_api_server_stats_streams_get"];
         put?: never;
@@ -25036,6 +25037,11 @@ export interface components {
         StreamCountOut: {
             /** Streams */
             streams: number;
+            /**
+             * Others
+             * @description Those not on the asking admin's own players: links' listeners included.
+             */
+            others: number;
         };
         /**
          * SuggestionArtOut
@@ -28363,6 +28369,8 @@ export interface operations {
                 tag?: number | null;
                 release_type?: string | null;
                 sort?: "artist" | "title" | "newest" | "oldest" | "added" | "rating" | "plays" | "popularity";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
                 offset?: number;
                 limit?: number;
             };
@@ -28401,6 +28409,8 @@ export interface operations {
                 tag?: number | null;
                 release_type?: string | null;
                 sort?: "artist" | "title" | "newest" | "oldest" | "added" | "rating" | "plays" | "popularity";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {
@@ -28537,6 +28547,8 @@ export interface operations {
                 q?: string | null;
                 tag?: number | null;
                 sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
                 offset?: number;
                 limit?: number;
             };
@@ -28574,6 +28586,8 @@ export interface operations {
                 q?: string | null;
                 tag?: number | null;
                 sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {
@@ -29233,6 +29247,8 @@ export interface operations {
         parameters: {
             query?: {
                 sort?: "plays" | "rating" | "year" | "name";
+                /** @description The other way round: the sort's first key turned round (Z to A, least first, oldest first), what breaks ties as it was, and nothing (null) still last. */
+                reverse?: boolean;
             };
             header?: never;
             path: {

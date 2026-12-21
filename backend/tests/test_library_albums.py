@@ -47,6 +47,16 @@ async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
     assert [a["title"] for a in (await albums(q="dumm"))["items"]] == ["Dummy"]
     newest = await albums(sort="newest")
     assert [a["year"] for a in newest["items"]] == [2020, 2017, 1997, 1994]
+    # The other way round: the first key turned, what breaks ties as it was.
+    reversed_ = await albums(sort="newest", reverse="true")
+    assert [a["year"] for a in reversed_["items"]] == [1994, 1997, 2017, 2020]
+    by_artist_back = await albums(reverse="true")
+    assert [(a["title"], a["artist_title"]) for a in by_artist_back["items"]] == [
+        ("Secret Album", "Secret Band"),
+        ("OK Computer", "Radiohead"),
+        ("OK Computer OKNOTOK", "Radiohead"),
+        ("Dummy", "Portishead"),
+    ]
     # A genre: the album's own, or its artist's.
     listed = (await owner.get(f"/api/libraries/{sid}/library/tags")).json()
     tags = {t["name"]: t["id"] for t in listed}
@@ -105,6 +115,13 @@ async def test_where_each_letter_starts(app: FastAPI, plex: FakePlex) -> None:
     assert await index(q="radiohead") == [("R", 0, 2)]
     # By year (newest first): 2020, 2017, 1997, 1994.
     assert await index(sort="newest") == [("2020s", 0, 1), ("2010s", 1, 1), ("1990s", 2, 2)]
+    # The other way round, as the list is.
+    assert await index(reverse="true") == [("S", 0, 1), ("R", 1, 2), ("P", 3, 1)]
+    assert await index(sort="newest", reverse="true") == [
+        ("1990s", 0, 2),
+        ("2010s", 2, 1),
+        ("2020s", 3, 1),
+    ]
     # The other sorts have no such order.
     assert await index(sort="plays") == []
 
@@ -173,5 +190,14 @@ async def test_where_each_letter_starts_among_the_artists(app: FastAPI, plex: Fa
     for label, position, _ in found:
         assert listed[position]["title"][0].upper() == label
     assert await index(q="radiohead") == [("R", 0, 1)]
+    # The other way round: Z to A, as the list is then.
+    back = (
+        await owner.get(f"/api/libraries/{sid}/library/artists", params={"reverse": "true"})
+    ).json()["items"]
+    assert [a["title"] for a in back] == [a["title"] for a in reversed(listed)]
+    found_back = await index(reverse="true")
+    assert [label for label, _, _ in found_back] == [label for label, _, _ in reversed(found)]
+    for label, position, _ in found_back:
+        assert back[position]["title"][0].upper() == label
     # The other sorts have no such order.
     assert await index(sort="plays") == []

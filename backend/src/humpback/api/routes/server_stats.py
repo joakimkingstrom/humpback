@@ -27,9 +27,11 @@ async def server_stats(db: DbDep, settings: SettingsDep, _: AdminDep) -> ServerS
 
 
 @router.get("/streams", response_model=StreamCountOut)
-async def stream_count(db: DbDep, _: AdminDep) -> StreamCountOut:
-    """How many streams are playing now (for the header's icon)."""
-    return StreamCountOut(streams=await overview.stream_count(db))
+async def stream_count(db: DbDep, admin: AdminDep) -> StreamCountOut:
+    """How many streams are playing now, and how many of them are someone else's (the header's
+    icon beats only for those)."""
+    streams, others = await overview.stream_count(db, admin.id)
+    return StreamCountOut(streams=streams, others=others)
 
 
 @router.get("/history", response_model=ServerHistoryOut)

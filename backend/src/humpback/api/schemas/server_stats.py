@@ -148,3 +148,6 @@ class TopListenerOut(BaseModel):
 
 class StreamCountOut(BaseModel):
     streams: int
+    others: int = Field(
+        description="Those not on the asking admin's own players: links' listeners included."
+    )

@@ -390,15 +390,20 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
     )
 
 
-async def stream_count(db: AsyncSession) -> int:
-    """What's playing now: people's players and links' listeners (for the header's icon)."""
-    players = sum(1 for r in await live(db) if r.state != "paused")
-    listeners = await db.scalar(
-        select(
-            func.count(distinct(func.row(SharePlayStart.link_id, SharePlayStart.visitor)))
-        ).where(SharePlayStart.started_at >= utcnow() - LISTENING_FOR)
+async def stream_count(db: AsyncSession, user_id: int | None = None) -> tuple[int, int]:
+    """What's playing now: people's players and links' listeners (for the header's icon). Also
+    how many of them aren't `user_id`'s own players."""
+    playing = [r for r in await live(db) if r.state != "paused"]
+    listeners = int(
+        await db.scalar(
+            select(
+                func.count(distinct(func.row(SharePlayStart.link_id, SharePlayStart.visitor)))
+            ).where(SharePlayStart.started_at >= utcnow() - LISTENING_FOR)
+        )
+        or 0
     )
-    return players + int(listeners or 0)
+    others = sum(1 for r in playing if r.user_id != user_id)
+    return len(playing) + listeners, others + listeners
 
 
 async def history(

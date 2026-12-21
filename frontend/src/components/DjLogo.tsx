@@ -3,26 +3,21 @@ import type { GuestDj } from '../api/radio'
 
 /**
  * The DJs' logos: drawn on a 48-unit square, in the text's colour with the theme's accent.
- * Where one part covers another (the key's tag, the guest list's clip), it's filled with
+ * Where one part covers another (the key's tag, the guest list's clip, the cable's socket), it's filled with
  * `--dj-bg`, the colour behind it (the surface by default): set it where that differs.
  * Made with the logo page's drawings (keep them the same).
  */
 const MARKS: Record<GuestDj, ReactNode> = {
   bridge: (
     <>
-      <g transform="translate(0 -5.5)">
-        <rect x="6" y="14" width="36" height="24" rx="3" stroke="currentColor" strokeWidth="2.5" />
-        <path d="M6 22.5 H42" stroke="currentColor" strokeWidth="2" />
-        <rect x="16" y="20" width="4" height="5" rx="1" fill="currentColor" />
-        <rect x="28" y="20" width="4" height="5" rx="1" fill="currentColor" />
-        <path d="M12 38 V40.5 M36 38 V40.5" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="42.5" r="2.4" fill="currentColor" />
-        <circle cx="36" cy="42.5" r="2.4" fill="currentColor" />
-        <path d="M6 21 V17 A3 3 0 0 1 9 14 H13 V17 H9 V21 Z" fill="var(--color-accent)" />
-        <path d="M42 21 V17 A3 3 0 0 0 39 14 H35 V17 H39 V21 Z" fill="var(--color-accent)" />
-        <path d="M6 31 V35 A3 3 0 0 0 9 38 H13 V35 H9 V31 Z" fill="var(--color-accent)" />
-        <path d="M42 31 V35 A3 3 0 0 1 39 38 H35 V35 H39 V31 Z" fill="var(--color-accent)" />
-      </g>
+      <ellipse cx="20" cy="18" rx="13" ry="12" stroke="currentColor" strokeWidth="2.2" />
+      <ellipse cx="24" cy="18" rx="13" ry="12" stroke="currentColor" strokeWidth="2.2" />
+      <ellipse cx="28" cy="18" rx="13" ry="12" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M14 28.6 C12.5 31.5 12 33.5 12 35.5 M34 28.6 C35.5 31.5 36 33.5 36 35.5" stroke="currentColor" strokeWidth="2.2" />
+      <rect x="8" y="35.5" width="8" height="8.5" rx="1.8" fill="var(--color-accent)" />
+      <path d="M10.5 44 V46.5 M13.5 44 V46.5" stroke="var(--color-accent)" strokeWidth="1.8" />
+      <rect x="32" y="35.5" width="8" height="10.5" rx="1.8" fill="var(--color-accent)" />
+      <circle cx="36" cy="42" r="1.4" fill="var(--dj-bg, var(--color-surface))" />
     </>
   ),
   stretch: (
