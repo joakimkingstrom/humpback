@@ -541,15 +541,34 @@ export function AccentCard() {
   const me = useMe()
   const save = useSetPreferences()
   if (me.isPending) return <Spinner />
-  const current = me.data?.preferences?.accent ?? BRAND
-  const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex })
-  const isPreset = PRESETS.some(([, hex]) => hex === current)
+  const prefs = me.data?.preferences
+  // ("Colours from what's playing", from before, is the track's too.)
+  const track = prefs?.accent === 'track' || (!prefs?.accent && prefs?.cover_colours === true)
+  const current = track ? 'track' : (prefs?.accent ?? BRAND)
+  // (Colours from what's playing, from before, is turned off with it.)
+  const off = prefs?.cover_colours ? { cover_colours: false } : {}
+  const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex, ...off })
+  const isPreset = track || PRESETS.some(([, hex]) => hex === current)
   return (
     <Card
-      help="Used for buttons, links, stars, and charts. It’s saved to your account, so it’s on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes."
+      help="Used for buttons, links, stars, and charts. It’s saved to your account, so it’s on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes. Current track takes the main colour of the cover playing, changing smoothly from track to track."
       title="Accent colour"
     >
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={track}
+          aria-label="Current track"
+          onClick={() => save.mutate({ accent: 'track', ...off })}
+          className={`flex flex-col items-center gap-1 rounded-lg p-1.5 text-xs ${track ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+        >
+          <span
+            className={`size-8 rounded-full ${track ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : ''}`}
+            style={{ background: 'conic-gradient(#e5484d, #f2ad45, #30a46c, #0090ff, #8e4ec6, #e93d82, #e5484d)' }}
+          />
+          Current track
+        </button>
         {PRESETS.map(([name, hex]) => (
           <button
             key={hex}
@@ -570,7 +589,7 @@ export function AccentCard() {
       </div>
       <div className="mt-4 flex items-center gap-3 text-sm">
         <span>{isPreset ? 'Or choose your own' : 'Your colour'}</span>
-        <ColorPicker label="Custom accent colour" value={current} onChange={set} />
+        <ColorPicker label="Custom accent colour" value={track ? BRAND : current} onChange={set} />
       </div>
       {save.isError && (
         <div className="mt-3">

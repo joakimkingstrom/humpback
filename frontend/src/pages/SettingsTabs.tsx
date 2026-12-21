@@ -773,7 +773,7 @@ function FadeLength({
 export function Appearance() {
   const me = useMe()
   const save = useSetPreferences()
-  const [theme, setChoice, choice] = useTheme()
+  const [, setChoice, choice, theme] = useTheme()
   const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
@@ -788,7 +788,7 @@ export function Appearance() {
                 className="mt-0.5"
                 checked={Boolean(prefs?.theme)}
                 onChange={(e) => {
-                  // The account keeps light or dark: the system's is each device's own.
+                  // The account keeps a theme: the system's is each device's own.
                   if (e.target.checked && choice === 'system') setChoice(theme)
                   // (And the style with it: Soft or Pop.)
                   save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })

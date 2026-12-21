@@ -488,8 +488,9 @@ class Preferences(BaseModel):
 
     accent: str | None = Field(
         default=None,
-        pattern=r"^#[0-9a-f]{6}$",
-        description="Accent colour; None = the brand amber.",
+        pattern=r"^(#[0-9a-f]{6}|track)$",
+        description="Accent colour; track: the main colour of the cover playing; None: the "
+        "brand's teal.",
     )
     skip_threshold: int = Field(
         default=80,
@@ -507,8 +508,25 @@ class Preferences(BaseModel):
     game: GameSettings = Field(default_factory=GameSettings)
     releases: ReleaseSettings = Field(default_factory=ReleaseSettings)
     gig_playlists: GigPlaylistSettings = Field(default_factory=GigPlaylistSettings)
-    theme: Literal["dark", "light"] | None = Field(
-        default=None, description="Light or dark on every device; None: each browser's own choice."
+    theme: Literal["dark", "light", "black", "white"] | None = Field(
+        default=None,
+        description="The theme on every device (dark and light glow with the colours of the "
+        "cover playing; black and white are plain); None: each browser's own choice.",
+    )
+    backdrop: Literal["random", "cover", "blurred"] | None = Field(
+        default=None,
+        description="Dark and Light's background: the cover's colours scattered at random, "
+        "placed as on the cover, or the cover itself blurred; None: as on the cover.",
+    )
+    backdrop_moves: bool = Field(
+        default=False, description="Dark and Light's background drifts slowly."
+    )
+    backdrop_strength: int | None = Field(
+        default=None,
+        ge=10,
+        le=100,
+        description="How strong the cover's colours are in Dark and Light's background (%); "
+        "None: 60.",
     )
     style: str | None = Field(
         default=None,

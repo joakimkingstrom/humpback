@@ -434,6 +434,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   phone_start: 'rate',
   fonts: { heading: null, display: null, text: null },
   theme: null,
+  backdrop_moves: false,
   style: null,
   achievements: true,
   lyrics_icons: false,
