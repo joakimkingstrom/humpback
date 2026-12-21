@@ -1017,9 +1017,15 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     border-radius 300ms ease,
     box-shadow 300ms ease;
 }
-/* The theme toggle: its second row opens and folds, its words slide and fade. */
+/* The theme toggle: its tab grows out below one side and folds away, its words slide and fade. */
 .theme-rows {
-  transition: height 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition: padding 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.theme-tab {
+  transition:
+    height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    left 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 200ms ease;
 }
 .seg-morph .theme-cell {
   transition:
@@ -1033,7 +1039,8 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   .seg-morph *,
   .seg-pill-moves,
   .pop-mode-knob,
-  .theme-rows {
+  .theme-rows,
+  .theme-tab {
     transition: none !important;
   }
 }

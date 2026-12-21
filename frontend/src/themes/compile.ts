@@ -191,6 +191,11 @@ export function themeCss(t: ThemeDefinition): string {
     rule("& .pop-seg:not([data-slide]) button[aria-pressed='true']", 'background: var(--color-text);\ncolor: var(--color-bg);')
     // (Toggles with the sliding accent pill keep it, square in the square frame.)
     rule('& .pop-seg[data-slide] .seg-pill', 'border-radius: 0;')
+    // (The theme toggle's tab below one side: framed the same, over the frame's bottom edge.)
+    rule(
+      '& .pop-seg-tab',
+      `border-width: 0 ${w}px ${w}px;\nborder-color: ${c};\nborder-radius: 0 0 ${small}px ${small}px;\nbackground: var(--color-surface);`,
+    )
     // Switches: square, framed on or off, the knob framed too (as much smaller as the frame is
     // wide, so it keeps its 2px from the edge).
     rule('& .pop-switch', `border: ${w}px solid ${c};\nborder-radius: ${small}px;`)
