@@ -274,6 +274,23 @@ async def test_it_plays_rates_and_counts(
     await rest.ok("setRating", id=karma, rating=0)
     assert await rating("Karma Police") is None
 
+    # Rating with likes (a like at four stars): a star saves a like, and any like is a star.
+    prefs = (await owner.get("/api/auth/me")).json()["preferences"]
+    thumbs = {**prefs, "ratings": {"scale": "thumbs", "like": 8}}
+    assert (await owner.put("/api/auth/me/preferences", json=thumbs, headers=CSRF)).is_success
+    await rest.ok("star", id=karma)
+    assert await rating("Karma Police") == 8.0
+    await rest.ok("setRating", id=karma, rating=3)  # (three stars: a like too)
+    assert (await rest.ok("getSong", id=karma))["song"]["starred"]
+    starred = (await rest.ok("getStarred2"))["starred2"]
+    assert [s["id"] for s in starred["song"]] == [karma]
+    await rest.ok("setRating", id=karma, rating=1)  # (a dislike: no star)
+    assert "starred" not in (await rest.ok("getSong", id=karma))["song"]
+    await rest.ok("star", id=karma)
+    await rest.ok("unstar", id=karma)
+    assert await rating("Karma Police") is None
+    await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
+
     # A play the app counted: in the history, once however often it's told.
     at = 1_780_000_000_000
     await rest.ok("scrobble", id=karma, submission="false")

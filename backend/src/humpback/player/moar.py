@@ -22,6 +22,8 @@ from humpback.db.models import LibraryConnection, MoarAdded, Track
 from humpback.library.queries import visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import AnyClient
+from humpback.ratings import scale as rating_scale
+from humpback.ratings.scale import RatingScale
 
 KEEP = dt.timedelta(days=30)
 CLOSEST = 3  # by the artist: one of the few nearest the slider's spot
@@ -68,10 +70,15 @@ async def forget(db: AsyncSession, user_id: int, library_id: int) -> None:
     )
 
 
-def nearest_the_spot(songs: list[tuple[int, int | None, float | None]], at: float) -> list[int]:
+def nearest_the_spot(
+    songs: list[tuple[int, int | None, float | None]],
+    at: float,
+    scale: RatingScale | None = None,
+) -> list[int]:
     """By the artist: each song's place from the deep cuts (0) to the favourites (1), its
-    popularity rank among them, with the person's rating (0 to 10) counting as much where
-    there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
+    popularity rank among them, with the person's rating (as they rate: `scale`) counting as
+    much where there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
+    scale = scale or RatingScale()
     if not songs:
         return []
     by_pop = sorted(songs, key=lambda s: (s[1] or 0, s[0]))
@@ -79,7 +86,7 @@ def nearest_the_spot(songs: list[tuple[int, int | None, float | None]], at: floa
     place: dict[int, float] = {}
     for i, (key, _, rating) in enumerate(by_pop):
         rank = i / (n - 1) if n > 1 else 0.5
-        place[key] = (rank + rating / 10) / 2 if rating is not None else rank
+        place[key] = (rank + scale.share(rating)) / 2 if rating is not None else rank
     return sorted(place, key=lambda k: (abs(place[k] - at), k))[:CLOSEST]
 
 
@@ -157,7 +164,7 @@ async def _by_artist(
         have = best.get(title)
         if have is None or (popularity or 0) > (have[1] or 0):
             best[title] = (key, popularity, rating)
-    keys = nearest_the_spot(list(best.values()), at)
+    keys = nearest_the_spot(list(best.values()), at, await rating_scale.of_user(db, user_id))
     if not keys:
         return None
     chosen = await db.get(Track, (conn.library_id, rng.choice(keys)))

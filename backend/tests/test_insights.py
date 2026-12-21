@@ -208,6 +208,31 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     assert other.status_code == 404
 
 
+async def test_rediscover_follows_how_the_person_rates(app: FastAPI, plex: FakePlex) -> None:
+    """With likes at three stars, a like is loved and a dislike disliked."""
+    owner, sid = await owner_with_own_library(app)
+    me = (await owner.get("/api/auth/me")).json()
+    thumbs = {**me["preferences"], "ratings": {"scale": "thumbs", "like": 6}}
+    assert (await owner.put("/api/auth/me/preferences", json=thumbs, headers=CSRF)).is_success
+    await add(me["id"], [(years_ago(2), "Portishead", "Dummy", "Glory Box")])
+    await set_state(me["id"], 304, user_rating=6.0)  # (liked)
+    await set_state(me["id"], 303, user_rating=6.0)
+    await set_state(me["id"], 301, user_rating=2.0, view_count=6)  # (disliked)
+
+    found = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
+    assert [s["title"] for s in found["forgotten"]["items"]] == ["Glory Box"]
+    assert [s["title"] for s in found["unplayed"]["items"]] == ["Lucky"]
+    assert [s["title"] for s in found["disliked"]["items"]] == ["Karma Police"]
+    assert (found["loved"], found["disliked_below"]) == (6, 5)
+    assert keys(await preview(owner, sid, forgotten=True)) == [304]
+
+    # With stars, three of them isn't loved.
+    stars = {**me["preferences"], "ratings": {"scale": "half", "like": 6}}
+    await owner.put("/api/auth/me/preferences", json=stars, headers=CSRF)
+    found = (await owner.get("/api/stats/rediscover", params={"library_id": sid})).json()
+    assert found["forgotten"]["items"] == [] and found["unplayed"]["items"] == []
+
+
 async def compilation_copy(item_key: int, new_key: int, artist: str) -> None:
     """A copy of a track on a compilation: Various Artists' album, the track's own artist in
     `original_title` (as a compilation's tracks are)."""

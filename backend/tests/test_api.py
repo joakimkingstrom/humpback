@@ -170,6 +170,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "style": None,
         "themes": [],
         "achievements": True,
+        "ratings": {"scale": "half", "like": 6},
         "player": {
             "tap": "one",
             "hold": "next",
@@ -282,6 +283,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "style": None,
         "themes": [],
         "achievements": True,
+        "ratings": {"scale": "half", "like": 6},
         "player": {
             "tap": "one",
             "hold": "next",

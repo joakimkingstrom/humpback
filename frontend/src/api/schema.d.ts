@@ -21253,6 +21253,7 @@ export interface components {
              * @default true
              */
             achievements: boolean;
+            ratings?: components["schemas"]["RatingSettings"];
             player?: components["schemas"]["PlayerSettings"];
             /**
              * Play Pins
@@ -22249,6 +22250,27 @@ export interface components {
             item_type: "track" | "album" | "artist";
             /** User Rating */
             user_rating: number | null;
+        };
+        /**
+         * RatingSettings
+         * @description You -> Profile -> Ratings: how the person rates (humpback.ratings.scale). Ratings are
+         *     kept 0-10 whichever it is.
+         */
+        RatingSettings: {
+            /**
+             * Scale
+             * @description half: five stars with halves; whole: five whole stars; thumbs: like and dislike.
+             * @default half
+             * @enum {string}
+             */
+            scale: "half" | "whole" | "thumbs";
+            /**
+             * Like
+             * @description thumbs: the rating a like saves (three, four or five stars). A dislike saves 2 (one star). Read back, over 5 is a like, and 5 or under a dislike.
+             * @default 6
+             * @enum {integer}
+             */
+            like: 6 | 8 | 10;
         };
         /**
          * RecentItem

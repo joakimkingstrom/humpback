@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
+import { DISLIKE, liked, useRatingScale } from './ratingScale'
 
 const STAR = 'M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z'
 
@@ -14,23 +15,113 @@ function Star({ fill, size }: { fill: number; size: string }) {
   )
 }
 
+/** A thumb, up or down: likes and dislikes (You → Profile → Ratings). */
+export function Thumb({ down = false, filled = false, size = 'size-5' }: { down?: boolean; filled?: boolean; size?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <g transform={down ? 'matrix(1 0 0 -1 0 24)' : undefined}>
+        <path d="M3 10h4v10H3z" fill={filled ? 'currentColor' : 'none'} />
+        <path
+          d="M7 10l3.6-6.4c1.4 0 2.6 1.2 2.3 2.6L12.3 10H19a2 2 0 0 1 2 2.3l-1.2 5.9A2.2 2.2 0 0 1 17.6 20H7"
+          fill={filled ? 'currentColor' : 'none'}
+          fillOpacity={filled ? 0.35 : undefined}
+        />
+      </g>
+    </svg>
+  )
+}
+
+/** Likes and dislikes: a like saves the person's chosen stars, a dislike one star; pressing
+ * the one that's on clears it. */
+function Thumbs({
+  value,
+  onChange,
+  label,
+  size,
+  disabled,
+  like,
+}: {
+  value: number | null | undefined
+  onChange: (value: number | null) => void
+  label: string
+  size: string
+  disabled: boolean
+  like: number
+}) {
+  const up = value ? liked(value) : false
+  const down = value ? !liked(value) : false
+  const button = (on: boolean) =>
+    `inline-flex rounded p-0.5 focus-visible:outline-2 ${on ? 'text-accent' : 'text-muted hover:text-text'} ${disabled ? 'opacity-50' : 'cursor-pointer'}`
+  return (
+    <span role="group" aria-label={label} className="inline-flex shrink-0 items-center gap-1">
+      {/* (Down first, then up: as the iPhone app has them.) */}
+      <button
+        type="button"
+        aria-label="Dislike"
+        aria-pressed={down}
+        disabled={disabled}
+        onClick={() => onChange(down ? null : DISLIKE)}
+        className={button(down)}
+      >
+        <Thumb down filled={down} size={size} />
+      </button>
+      <button
+        type="button"
+        aria-label="Like"
+        aria-pressed={up}
+        disabled={disabled}
+        onClick={() => onChange(up ? null : like)}
+        className={button(up)}
+      >
+        <Thumb filled={up} size={size} />
+      </button>
+    </span>
+  )
+}
+
 /**
- * Interactive 5-star rating with half stars, on a 0-10 scale. Click the left or right
- * half of a star; clicking the current rating clears it. Keyboard: arrows step by half a
- * star, 1-5 set whole stars (Shift for the half below), 0 / Delete clears.
+ * Interactive rating on a 0-10 scale, as the person rates: five stars with halves (click the
+ * left or right half of a star), five whole stars, or likes and dislikes. Clicking the current
+ * rating clears it. Keyboard: arrows step by half a star (a whole one with whole stars), 1-5 set
+ * whole stars (Shift for the half below), 0 / Delete clears.
  */
-export function StarRating({
+export function StarRating(props: {
+  value: number | null | undefined
+  onChange: (value: number | null) => void
+  label: string
+  size?: string
+  disabled?: boolean
+}) {
+  const { scale, like } = useRatingScale()
+  if (scale === 'thumbs') {
+    return <Thumbs {...props} size={props.size ?? 'size-5'} disabled={props.disabled ?? false} like={like} />
+  }
+  return <Stars5 {...props} whole={scale === 'whole'} />
+}
+
+function Stars5({
   value,
   onChange,
   label,
   size = 'size-5',
   disabled = false,
+  whole,
 }: {
   value: number | null | undefined
   onChange: (value: number | null) => void
   label: string
   size?: string
   disabled?: boolean
+  whole: boolean
 }) {
   const [hover, setHover] = useState<number | null>(null)
   const shown = hover ?? value ?? 0
@@ -43,9 +134,10 @@ export function StarRating({
   const onKey = (e: KeyboardEvent) => {
     const current = value ?? 0
     let next: number | null | undefined
-    if (e.key === 'ArrowRight') next = Math.min(10, current + 1)
-    else if (e.key === 'ArrowLeft') next = Math.max(1, current - 1)
-    else if (/^[1-5]$/.test(e.key)) next = Number(e.key) * 2 - (e.shiftKey ? 1 : 0)
+    const step = whole ? 2 : 1
+    if (e.key === 'ArrowRight') next = Math.min(10, (whole ? Math.floor(current / 2) * 2 : current) + step)
+    else if (e.key === 'ArrowLeft') next = Math.max(step, (whole ? Math.ceil(current / 2) * 2 : current) - step)
+    else if (/^[1-5]$/.test(e.key)) next = Number(e.key) * 2 - (e.shiftKey && !whole ? 1 : 0)
     else if (e.key === '0' || e.key === 'Delete' || e.key === 'Backspace') next = null
     if (next !== undefined) {
       e.preventDefault()
@@ -72,13 +164,19 @@ export function StarRating({
         return (
           <span key={star} className="relative inline-flex">
             <Star fill={fill >= 1 ? 1 : fill >= 0.5 ? 0.5 : 0} size={size} />
-            {/* Two hit areas per star: left = half, right = whole. */}
-            <span
-              className="absolute inset-y-0 left-0 w-1/2"
-              onMouseEnter={() => setHover(star * 2 - 1)}
-              onClick={() => set(star * 2 - 1)}
-            />
-            <span className="absolute inset-y-0 right-0 w-1/2" onMouseEnter={() => setHover(star * 2)} onClick={() => set(star * 2)} />
+            {/* Two hit areas per star: left = half, right = whole (whole stars: the star). */}
+            {whole ? (
+              <span className="absolute inset-0" onMouseEnter={() => setHover(star * 2)} onClick={() => set(star * 2)} />
+            ) : (
+              <>
+                <span
+                  className="absolute inset-y-0 left-0 w-1/2"
+                  onMouseEnter={() => setHover(star * 2 - 1)}
+                  onClick={() => set(star * 2 - 1)}
+                />
+                <span className="absolute inset-y-0 right-0 w-1/2" onMouseEnter={() => setHover(star * 2)} onClick={() => set(star * 2)} />
+              </>
+            )}
           </span>
         )
       })}

@@ -18,6 +18,7 @@ from sqlalchemy import and_, extract, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import Gig
+from humpback.ratings import scale as rating_scale
 
 # --- on this day ---------------------------------------------------------------------------
 
@@ -469,13 +470,17 @@ _REDISCOVER_WHERE: dict[RediscoverKind, tuple[str, str]] = {
 }
 
 
-def _params(user_id: int, library_id: int, sections: list[str], now: dt.datetime) -> dict[str, Any]:
+async def _params(
+    db: AsyncSession, user_id: int, library_id: int, sections: list[str], now: dt.datetime
+) -> dict[str, Any]:
+    # (Loved and disliked as the person rates: any like, with likes and dislikes.)
+    scale = await rating_scale.of_user(db, user_id)
     return {
         "user_id": user_id,
         "library_id": library_id,
         "sections": sections,
-        "loved": LOVED,
-        "disliked": DISLIKED,
+        "loved": scale.loved_at(LOVED),
+        "disliked": scale.disliked_at(DISLIKED),
         "hardly": HARDLY_PLAYED,
         "a_lot": PLAYED_A_LOT,
         "cutoff": now - FORGOTTEN_AFTER,
@@ -511,7 +516,7 @@ async def rediscover(
         LIMIT :limit
         """  # noqa: S608 - constant SQL fragments
     )
-    params = _params(user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
+    params = await _params(db, user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
     rows = (
         await db.execute(query, params | {"limit": limit, "include_hidden": include_hidden})
     ).all()
@@ -545,7 +550,7 @@ async def forgotten_keys(
     ones hidden from Rediscover."""
     where, _ = _REDISCOVER_WHERE["forgotten"]
     query = text(f"{_SONGS} SELECT so.item_key FROM songs so WHERE {where} AND NOT so.hidden")  # noqa: S608
-    params = _params(user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
+    params = await _params(db, user_id, library_id, sections, now or dt.datetime.now(dt.UTC))
     return list((await db.scalars(query, params)).all())
 
 

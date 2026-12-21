@@ -65,6 +65,22 @@ class ReleaseSettings(BaseModel):
     )
 
 
+class RatingSettings(BaseModel):
+    """You -> Profile -> Ratings: how the person rates (humpback.ratings.scale). Ratings are
+    kept 0-10 whichever it is."""
+
+    scale: Literal["half", "whole", "thumbs"] = Field(
+        default="half",
+        description="half: five stars with halves; whole: five whole stars; thumbs: like and "
+        "dislike.",
+    )
+    like: Literal[6, 8, 10] = Field(
+        default=6,
+        description="thumbs: the rating a like saves (three, four or five stars). A dislike "
+        "saves 2 (one star). Read back, over 5 is a like, and 5 or under a dislike.",
+    )
+
+
 class GigPlaylistSettings(BaseModel):
     """Playlists made for gigs, per account."""
 
@@ -576,6 +592,7 @@ class Preferences(BaseModel):
         description="Themes the person uploaded (styles of their own), on the account.",
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
+    ratings: RatingSettings = Field(default_factory=RatingSettings)
     player: PlayerSettings = Field(default_factory=PlayerSettings)
     play_pins: list[Pin] = Field(
         default_factory=list, max_length=60, description="Play's sidebar: what's pinned."

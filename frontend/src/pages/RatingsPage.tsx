@@ -3,12 +3,12 @@ import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useRate, useRated, useUndoItem, type RatedItem, type RatedKind } from '../api/ratings'
 import { Artwork } from '../components/library'
+import { ratingText, useRatingScale } from '../components/ratingScale'
 import { Segmented } from '../components/Segmented'
 import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, Spinner, UndoIcon } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { Tooltip } from '../components/Tooltip'
-import { starsText } from '../swipe'
 import { formatCount, formatDay, formatTime } from '../format'
 
 const KINDS: [RatedKind | 'all', string][] = [
@@ -123,6 +123,7 @@ function RatedRow({
   onUndo: () => void
   undoing: boolean
 }) {
+  const scale = useRatingScale()
   const to =
     item.link_key === null ? null : item.kind === 'artist' ? `/library/artists/${item.link_key}` : `/library/albums/${item.link_key}`
   return (
@@ -160,7 +161,7 @@ function RatedRow({
       <span className="flex w-20 shrink-0 justify-end">
         {item.undoable && (
           <Tooltip
-            content={item.undo_to === null || item.undo_to === undefined ? 'Back to unrated' : `Back to ${starsText(item.undo_to)} ★`}
+            content={item.undo_to === null || item.undo_to === undefined ? 'Back to unrated' : `Back to ${ratingText(item.undo_to, scale)}`}
           >
             <Button variant="ghost" size="xs" busy={undoing} onClick={onUndo} aria-label={`Undo the rating of ${item.title}`}>
               <UndoIcon /> Undo

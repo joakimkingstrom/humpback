@@ -48,9 +48,15 @@ FOLLOWED = """
                        ORDER BY greatest(s.view_count, s.listens) DESC, s.item_key
                    ) AS rank,
                    greatest(s.view_count, s.listens) AS plays,
-                   coalesce(
-                       (u.preferences #>> '{releases,follow_rating}')::int, :follow_rating
-                   ) AS min_rating,
+                   -- (Rating with likes: any like is enough, whatever the stars say.)
+                   CASE WHEN u.preferences #>> '{ratings,scale}' = 'thumbs'
+                        THEN least(coalesce(
+                            (u.preferences #>> '{releases,follow_rating}')::int, :follow_rating
+                        ), 6)
+                        ELSE coalesce(
+                            (u.preferences #>> '{releases,follow_rating}')::int, :follow_rating
+                        )
+                   END AS min_rating,
                    coalesce((u.preferences #>> '{releases,follow_top}')::int, :follow_top) AS top
             FROM user_item_state s
             JOIN users u ON u.id = s.user_id
