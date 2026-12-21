@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import work_pool
 from humpback.config import Settings
 from humpback.db.models import Album, AlbumColour, LibraryConnection
 from humpback.errors import LibraryError
@@ -164,7 +165,7 @@ async def _colour_of(client: AnyClient, thumb: str) -> Colour | None:
     except LibraryError, httpx.HTTPError:
         return None
     try:
-        return await asyncio.to_thread(main_colour, content)
+        return await work_pool.quick(main_colour, content)
     except Exception:  # Pillow raises many kinds for broken images
         return None
 

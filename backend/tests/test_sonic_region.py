@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from fastapi import FastAPI
 
-from humpback import sonic_file, sonic_pool, sonic_region
+from humpback import sonic_file, sonic_region, work_pool
 from humpback.config import get_settings
 from humpback.playlists.definition import Definition
 from tests.fakes import FakePlex
@@ -105,7 +105,7 @@ async def test_a_playlist_of_a_sound(
         return fn(*args)  # (this stand-in can't go to the lookup processes: run here)
 
     monkeypatch.setattr(sonic_file, "near_these", near_these)
-    monkeypatch.setattr(sonic_pool, "run", here)
+    monkeypatch.setattr(work_pool, "slow", here)
     sonic_region._kept.clear()
     assert get_settings().data_dir
 

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from humpback import work_pool
 from humpback.config import Settings
 from humpback.previews import PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
@@ -75,6 +76,16 @@ def measure(samples: bytes, points: int = POINTS) -> list[float]:
         power = float(np.mean(sound[start:end] ** 2)) if end > start else 0.0
         out.append(round(max(QUIETEST, 10.0 * np.log10(power)) if power > 0 else QUIETEST, 1))
     return out
+
+
+def _measured(sound: Path) -> tuple[list[float], list[list[float]], list[list[float]]]:
+    """The levels and ramps of the sound in this file (in the quick work's process:
+    humpback.work_pool). No levels: nothing."""
+    samples = sound.read_bytes()
+    levels = measure(samples)
+    if not levels:
+        return [], [], []
+    return levels, *edges(samples)
 
 
 def edges(samples: bytes) -> tuple[list[list[float]], list[list[float]]]:
@@ -157,11 +168,12 @@ async def of_file(
         if code != 0 or not sound.exists():
             log.info("levels: the file couldn't be read: %s", text[-300:])
             return None
-        samples = await asyncio.to_thread(sound.read_bytes)
-        levels = await asyncio.to_thread(measure, samples)
+        try:
+            levels, start, end = await work_pool.quick(_measured, sound)
+        except work_pool.Unanswered:
+            return None
         if not levels:
             return None
-        start, end = await asyncio.to_thread(edges, samples)
         measured = Measured(levels=levels, start=start, end=end)
         kept_text = json.dumps({**dataclasses.asdict(measured), "version": KEPT_VERSION})
         await asyncio.to_thread(kept.write_text, kept_text)

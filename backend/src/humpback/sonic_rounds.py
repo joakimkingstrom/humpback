@@ -28,7 +28,7 @@ from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from humpback import sonic_file, sonic_words
+from humpback import sonic_file, sonic_words, work_pool
 from humpback.db.models import (
     ItemTag,
     PlexSonicTrack,
@@ -322,6 +322,9 @@ LEAST = 20
 CANDIDATES = 60
 SHOWN = 8
 SCORED = 3000
+# How long teaching a dial may take (s), in the slow work's process: every answer and
+# example is gone through a few times over.
+TEACH_S = 120.0
 
 
 def _measures(found: dict[str, Any]) -> list[float]:
@@ -558,12 +561,14 @@ async def taught(
     pairs = [(a, b, choice or "same") for a, b, choice in await db.execute(query)]
     given = await examples(db, library_id, dial)
     ids = sorted({x for a, b, _ in [*pairs, *given] for x in (a, b)})
-    measures, vectors = await numbers(db, data_dir, library_id, ids)
+    measures = await measures_of(db, library_id, ids)
     start = await asyncio.to_thread(sonic_words.start, data_dir, dial)
     from humpback.federation import open_dials  # (built on this)
 
     network = await open_dials.direction(db, data_dir, dial)
-    return await asyncio.to_thread(teach, pairs, measures, vectors, given, start, network)
+    return await work_pool.slow(
+        _taught_from, pairs, measures, data_dir, ids, given, start, network, limit_s=TEACH_S
+    )
 
 
 async def examples(db: AsyncSession, library_id: int, dial: str) -> list[tuple[str, str, str]]:
@@ -580,9 +585,9 @@ async def examples(db: AsyncSession, library_id: int, dial: str) -> list[tuple[s
     return [(high, low, "a") for high in own.high_examples for low in own.low_examples]
 
 
-async def numbers(
-    db: AsyncSession, data_dir: Path, library_id: int, audio_ids: list[str]
-) -> tuple[dict[str, list[float]], dict[str, dict[str, Any]]]:
+async def measures_of(
+    db: AsyncSession, library_id: int, audio_ids: list[str]
+) -> dict[str, list[float]]:
     measures: dict[str, list[float]] = {}
     for start in range(0, len(audio_ids), 5000):
         for audio_id, found in await db.execute(
@@ -592,13 +597,37 @@ async def numbers(
             )
         ):
             measures[audio_id] = _measures(found)
+    return measures
 
-    def read() -> dict[str, dict[str, Any]]:
-        return {
-            kind: sonic_file.vectors(data_dir, kind, audio_ids) for kind in ("clap", "effnet_track")
-        }
 
-    return measures, await asyncio.to_thread(read)
+KINDS = ("clap", "effnet_track")
+
+
+def vectors_of(data_dir: Path, audio_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """These tracks' numbers of the kinds the dials go by."""
+    return {kind: sonic_file.vectors(data_dir, kind, audio_ids) for kind in KINDS}
+
+
+# Teaching and scoring run in the slow work's process (humpback.work_pool), and read the
+# tracks' numbers there: only the answers and measures go to it, and only the dial or the
+# scores come back.
+
+
+def scored(dial: Dial, measures: dict[str, list[float]], data_dir: Path, ids: list[str]) -> Any:
+    """`dial.scores` for these tracks."""
+    return dial.scores(measures, vectors_of(data_dir, ids), ids)
+
+
+def _taught_from(
+    pairs: list[tuple[str, str, str]],
+    measures: dict[str, list[float]],
+    data_dir: Path,
+    ids: list[str],
+    given: list[tuple[str, str, str]],
+    start: Any,
+    network: Any,
+) -> Dial:
+    return teach(pairs, measures, vectors_of(data_dir, ids), given, start, network)
 
 
 # The dial is for rock of every kind, soft to heavy. An artist's genres run wide (a pop
@@ -684,8 +713,9 @@ async def next_heavier(
     known = await taught(db, data_dir, user_id, library_id, dial)
     if known.taught and known.answers % 2:
         ids = [audio for _, audio in drawn]
-        measures, vectors = await numbers(db, data_dir, library_id, ids)
-        scores = dict(zip(ids, known.scores(measures, vectors, ids), strict=True))
+        measures = await measures_of(db, library_id, ids)
+        found = await work_pool.slow(scored, known, measures, data_dir, ids)
+        scores = dict(zip(ids, found, strict=True))
         chosen = min(pairs, key=lambda pair: abs(scores[pair[0][1]] - scores[pair[1][1]]))
     (a_key, a_audio), (b_key, b_audio) = chosen if rng.random() < 0.5 else chosen[::-1]
     found = SonicHeavierRound(
@@ -722,8 +752,8 @@ async def heavier_results(
     # (The whole library, not only the rock it was taught with: what it calls heavy anywhere.)
     drawn = await _sample(db, library_id, SCORED, rock=False)
     ids = [audio for _, audio in drawn]
-    measures, vectors = await numbers(db, data_dir, library_id, ids)
-    scores = await asyncio.to_thread(dial.scores, measures, vectors, ids)
+    measures = await measures_of(db, library_id, ids)
+    scores = await work_pool.slow(scored, dial, measures, data_dir, ids)
     order = np.argsort(scores)
     result.softest = [drawn[i][0] for i in order[:SHOWN]]
     result.heaviest = [drawn[i][0] for i in order[::-1][:SHOWN]]

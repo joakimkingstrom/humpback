@@ -21,7 +21,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_file, sonic_own, sonic_rounds, sonic_words
+from humpback import sonic_file, sonic_own, sonic_rounds, sonic_words, work_pool
 from humpback.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
 
 # A dial is used once it agrees with this share of the answers it wasn't taught with. (The
@@ -146,8 +146,8 @@ async def _all(
     scores = []
     for start in range(0, len(audio_ids), CHUNK):
         ids = audio_ids[start : start + CHUNK]
-        measures, vectors = await sonic_rounds.numbers(db, data_dir, library_id, ids)
-        scores.append(await asyncio.to_thread(known.scores, measures, vectors, ids))
+        measures = await sonic_rounds.measures_of(db, library_id, ids)
+        scores.append(await work_pool.slow(sonic_rounds.scored, known, measures, data_dir, ids))
     return _places(np.concatenate(scores))
 
 

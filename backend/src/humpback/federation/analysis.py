@@ -35,7 +35,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_library, sonic_file
+from humpback import own_library, sonic_file, work_pool
 from humpback.db.models import (
     Library,
     Peer,
@@ -95,7 +95,7 @@ async def full(
     rows = (await db.execute(_ours(own).where(Track.item_key.in_(keys[:PAGE])))).all()
     audio_ids = [analysis.audio_id for _, analysis in rows]
     numbers = {
-        kind: await asyncio.to_thread(sonic_file.raw, data_dir, kind, audio_ids) for kind in KINDS
+        kind: await work_pool.quick(sonic_file.raw, data_dir, kind, audio_ids) for kind in KINDS
     }
     return [
         {

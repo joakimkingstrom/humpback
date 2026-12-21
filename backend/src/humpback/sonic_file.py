@@ -28,7 +28,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders, notifications, sonic_pool
+from humpback import music_folders, notifications, work_pool
 from humpback.artwork.folders import map_path
 from humpback.db.models import Library, SonicImport, Track, TrackAnalysis
 
@@ -1029,10 +1029,10 @@ async def sounds_like(
     if audio_id is None:
         return []
     # (More than asked for: some of the nearest may be other servers' tracks. In a process
-    # of its own: see humpback.sonic_pool. Too slow, and nothing sounds like it this time.)
+    # of its own: see humpback.work_pool. Too slow, and nothing sounds like it this time.)
     try:
-        found = await sonic_pool.run(nearest, data_dir, kind, audio_id, count * 3 + 20)
-    except sonic_pool.Unanswered:
+        found = await work_pool.quick(nearest, data_dir, kind, audio_id, count * 3 + 20)
+    except work_pool.Unanswered:
         return []
     scores = dict(found)
     rows = await db.execute(
