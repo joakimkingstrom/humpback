@@ -150,6 +150,15 @@ most and serves about 25 people clicking at the same moment; past that, pages sl
 More processes move the limit to the database, so they pay off for as long as Postgres has
 cores to spare.
 
+Whether another would help is measured (`humpback/server_stats/busy.py`). Each web process
+times, every second, how late its event loop comes back, and every five seconds how long a
+thread takes to come free; the minute's longest wait goes into the web app's Server stats row
+(`server_samples.slow_ms`). A minute with a wait over half a second is a busy one. When the web
+app was busy for 15 of the last 60 minutes, the admins get one notification (`busy:web`) with
+what to do: set `WEB_WORKERS` one higher when the container has a core to spare and the machine
+isn't busy as a whole, or why that wouldn't help. It's resolved after three calm hours. Server
+stats shows the busy minutes on the web app's row.
+
 What a process used to keep in its own memory, and all of them have to agree on, is shared
 through the database (`humpback/shared.py`):
 
@@ -159,7 +168,7 @@ through the database (`humpback/shared.py`):
 | Converting a track, making an Apple TV screen | `shared.lock` per file: one process makes it, the others wait and find it made. Each writes to a file of its own until it's whole |
 | Requests to MusicBrainz, AcoustID, LRCLIB, Nominatim, Ticketmaster and setlist.fm | `shared.gate`: the next free moment is handed out by the database (`rate_gates`), so the web processes and the worker keep to each service's limit together (before, each process kept to it alone) |
 | A share link's allowance for the day, and its counts of plays and openings | Columns and a small table (`share_links.bytes_today`, `share_visitors.opened_at`, `share_play_starts`), decided in the statement that notes them |
-| The setup code, Tailscale's serving, the watch on a disconnect | One process does them: the first to ask (`shared.leading`) |
+| The setup code, Tailscale's serving, the watch on a disconnect, the check on how busy the web app is | One process does them: the first to ask (`shared.leading`) |
 | The Tailscale address | Learnt from the database by the processes that didn't see it added |
 | The connection pool | `DB_POOL_SIZE` and `DB_POOL_OVERFLOW` are the web app's in all: each process takes its share |
 

@@ -4,6 +4,7 @@ None where they can't be read: not Linux, or no cgroup v2."""
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 
@@ -92,3 +93,15 @@ def own_share(before: tuple[int, float] | None, after: tuple[int, float] | None)
         return None
     used = (after[0] - before[0]) / 1_000_000
     return round(100 * used / ((after[1] - before[1]) * cores()), 1)
+
+
+def own_cores(root: Path = CGROUP) -> int:
+    """The cores this container may use: the machine's, or fewer when its cgroup gives it
+    less time (cpu.max, "quota period": a quota of two periods is two cores' worth)."""
+    try:
+        quota, _, period = (root / "cpu.max").read_text().strip().partition(" ")
+        if quota != "max":
+            return max(1, min(cores(), math.ceil(int(quota) / int(period))))
+    except OSError, ValueError, ZeroDivisionError:
+        pass
+    return cores()

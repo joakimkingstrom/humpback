@@ -8,7 +8,8 @@ stops), as humpback.service_use does:
 - the media service's files open now (`file_open`);
 - in the web app (which can reach them): the bytes Tailscale has sent since it started, and
   how many connections cloudflared's tunnel has;
-- its container's CPU and memory; the worker also the whole machine's, and the analyser's
+- its container's CPU and memory, and in the web app the longest anything waited for it
+  (`busy`); the worker also the whole machine's, and the analyser's
   (from the file the analyser keeps beside its results: humpback_sonic's usage.json).
 
 A minute's row is shared by every process that writes to it: counts are added together,
@@ -33,7 +34,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import metrics
-from humpback.server_stats import machine
+from humpback.server_stats import busy, machine
 
 log = logging.getLogger(__name__)
 
@@ -132,6 +133,8 @@ def _readings() -> list[dict[str, Any]]:
             "cpu": machine.own_share(_own_before, own_now),
             "memory": machine.own_memory(),
             "sent": _sent,
+            # (The web app: the longest a request could have waited, humpback.server_stats.busy.)
+            "slow_ms": busy.taken_ms() if _part == "web" else None,
         }
     )
     _own_before, _sent = own_now, 0
@@ -307,9 +310,14 @@ async def counting(part: str) -> AsyncIterator[None]:
             await _write_now()
 
     task = asyncio.create_task(every_minute())
+    measuring = asyncio.create_task(busy.measuring(), name="busy") if part == "web" else None
     try:
         yield
     finally:
         task.cancel()
+        if measuring is not None:
+            measuring.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await measuring
         await _write_now()
         _part = None

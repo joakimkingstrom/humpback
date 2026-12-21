@@ -64,6 +64,13 @@ def test_the_machine_is_read_from_linux_own_numbers(tmp_path: Path) -> None:
     one_core = 100 / machine.cores()
     assert machine.own_share((0, 10.0), (1_000_000, 11.0)) == round(one_core, 1)
 
+    # The cores the container may use: all of them, or its share of the machine's time.
+    assert machine.own_cores(cgroup) == machine.cores()
+    (cgroup / "cpu.max").write_text("max 100000\n")
+    assert machine.own_cores(cgroup) == machine.cores()
+    (cgroup / "cpu.max").write_text("150000 100000\n")
+    assert machine.own_cores(cgroup) == min(2, machine.cores())
+
     # Not Linux, or no cgroup v2: nothing to say.
     nowhere = tmp_path / "nowhere"
     assert machine.cpu_times(nowhere) is None and machine.memory(nowhere) is None

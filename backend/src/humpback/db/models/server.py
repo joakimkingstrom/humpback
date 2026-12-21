@@ -21,9 +21,10 @@ class ServerSample(Base):
     memory), "database" and "media" (how fast they answered; the media service's files
     open), "cloudflare" (requests that came through it, and where), "cloudflared" (its
     tunnel's connections) or "tailscale" (the bytes it has sent since it started, as a
-    running `total`). `sent`: the audio sent that minute (bytes). Several processes add to
-    the same minute: the counts (and files open) are summed, the rest is the highest. Kept
-    for three days."""
+    running `total`). The web app's `slow_ms`: the longest anything waited for it that
+    minute (humpback.server_stats.busy). `sent`: the audio sent that minute (bytes).
+    Several processes add to the same minute: the counts (and files open) are summed, the
+    rest is the highest. Kept for three days."""
 
     __tablename__ = "server_samples"
 

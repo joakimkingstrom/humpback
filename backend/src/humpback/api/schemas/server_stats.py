@@ -85,6 +85,14 @@ class ServerPartOut(BaseModel):
     connections: int | None = Field(
         default=None, description="The database's in use; cloudflared: its tunnel's."
     )
+    busy_minutes: int | None = Field(
+        default=None,
+        description="The web app: minutes in the last hour when something waited for it over "
+        "half a second (its event loop or its threads). None: not measured.",
+    )
+    busy_from: int | None = Field(
+        default=None, description="The web app: from this many busy minutes, admins are told."
+    )
     connections_max: int | None = None
     files_open: int | None = Field(default=None, description="The media service's, now.")
     tunnel: bool | None = Field(

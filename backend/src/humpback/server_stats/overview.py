@@ -38,7 +38,7 @@ from humpback.db.models import (
     User,
 )
 from humpback.db.models.base import utcnow
-from humpback.server_stats import machine
+from humpback.server_stats import busy, machine
 from humpback.server_stats.playing import live, position
 
 log = logging.getLogger(__name__)
@@ -324,6 +324,10 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
     for name in ("web", "worker", "analyser"):
         if (s := latest.get(name)) is not None:
             parts.append(ServerPartOut(part=name, cpu=s.cpu, memory=s.memory, note=s.note))
+    if parts and parts[0].part == "web":
+        busy_minutes, measured = await busy.minutes(db, now - busy.HOUR)
+        if measured:
+            parts[0].busy_minutes, parts[0].busy_from = busy_minutes, busy.BUSY_MINUTES
     used = await db.scalar(
         text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()")
     )

@@ -723,6 +723,26 @@ function Usage({ part, memoryTotal }: { part: ServerPart; memoryTotal: number | 
   )
 }
 
+/** How often the web app kept things waiting in the last hour, when it did: in amber from
+ * where the admins are told about it (and asked to think about WEB_WORKERS). */
+function BusyPill({ part }: { part: ServerPart }) {
+  const busy = part.busy_minutes ?? 0
+  if (!busy) return null
+  const often = part.busy_from != null && busy >= part.busy_from
+  return (
+    <Pill
+      tone={often ? 'converted' : 'plain'}
+      tip={`Minutes in the last hour when pages or the player waited over half a second for the web app.${
+        part.busy_from != null
+          ? ` From ${part.busy_from}, admins get a notification saying whether another web process (WEB_WORKERS) would help.`
+          : ''
+      }`}
+    >
+      {`Busy ${busy} min of 60`}
+    </Pill>
+  )
+}
+
 function Containers({ stats }: { stats: ServerStats }) {
   const byName = new Map(stats.parts.map((p) => [p.part, p]))
   const total = stats.memory_total ?? null
@@ -745,7 +765,16 @@ function Containers({ stats }: { stats: ServerStats }) {
         const left = name === 'analyser' && part.note ? Number(part.note) : null
         return (
           <div key={name} className={row}>
-            <PartName part={name} pill={left ? <Pill>{`${formatCount(left)} ${left === 1 ? 'track' : 'tracks'} left`}</Pill> : undefined} />
+            <PartName
+              part={name}
+              pill={
+                left ? (
+                  <Pill>{`${formatCount(left)} ${left === 1 ? 'track' : 'tracks'} left`}</Pill>
+                ) : name === 'web' ? (
+                  <BusyPill part={part} />
+                ) : undefined
+              }
+            />
             <Usage part={part} memoryTotal={total} />
           </div>
         )
