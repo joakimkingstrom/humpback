@@ -219,9 +219,9 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               label="How much of the queue is shown"
               value={d.rules.queue}
               options={[
-                ['shown', 'Show the queue'],
-                ['next', 'Show only the next track, halfway through'],
-                ['hidden', 'Show nothing ahead'],
+                ['shown', 'Whole queue'],
+                ['next', 'Next track only'],
+                ['hidden', 'Nothing'],
               ]}
               onChange={(queue) => put({ rules: { ...d.rules, queue } })}
               className="flex-wrap"

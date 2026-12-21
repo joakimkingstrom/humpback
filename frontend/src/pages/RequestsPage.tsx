@@ -38,10 +38,10 @@ const STATUS: Record<MusicRequest['status'], { label: string; tone?: 'ok' | 'mut
 }
 
 const MONITOR: { value: 'future' | 'all' | 'latest' | 'none'; label: string }[] = [
-  { value: 'future', label: 'Their new albums' },
-  { value: 'latest', label: 'Their latest and new albums' },
-  { value: 'all', label: 'All their albums' },
-  { value: 'none', label: 'None yet (just the artist)' },
+  { value: 'future', label: 'New albums' },
+  { value: 'latest', label: 'Latest and new' },
+  { value: 'all', label: 'All albums' },
+  { value: 'none', label: 'None yet' },
 ]
 
 /** An album's cover (from the Cover Art Archive, through Humpback), or the first letter. */

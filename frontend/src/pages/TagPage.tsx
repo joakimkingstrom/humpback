@@ -13,8 +13,8 @@ import { formatCount } from '../format'
 import { useStoredChoice } from '../storedChoice'
 
 const SORTS: { value: TagSort; label: string }[] = [
-  { value: 'plays', label: 'Your scrobbles' },
-  { value: 'rating', label: 'Your rating' },
+  { value: 'plays', label: 'Scrobbles' },
+  { value: 'rating', label: 'Rating' },
   { value: 'year', label: 'Year' },
   { value: 'name', label: 'Name' },
 ]

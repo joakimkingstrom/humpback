@@ -213,7 +213,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
               }}
             >
               <label className="min-w-0 flex-1">
-                <span className="mb-1 block text-sm font-medium">The music folder, as the worker sees it</span>
+                <span className="mb-1 block text-sm font-medium">Music folder</span>
                 <input
                   type="text"
                   value={folder ?? now?.folder ?? '/music'}

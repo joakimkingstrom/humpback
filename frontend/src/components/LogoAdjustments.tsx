@@ -41,7 +41,7 @@ export function LogoAdjustments<T extends Adjust>({
       <div className="space-y-3">
         {poster && (
           <>
-            <Toggle label="Fit with a margin (looks right on phones)" checked={value.fit ?? true} onChange={(fit) => change({ fit })} />
+            <Toggle label="Fit with a margin" checked={value.fit ?? true} onChange={(fit) => change({ fit })} />
             <Slider
               label="Zoom"
               value={value.zoom ?? 1}

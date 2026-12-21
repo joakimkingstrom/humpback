@@ -930,6 +930,9 @@ class SonicAnalyserOut(SonicAnalyserIn):
         default_factory=dict, description="Tracks analysed at each level (quick, good, thorough)."
     )
     first: int = Field(default=0, description="Files on the list of what to analyse first.")
+    tracks: int = Field(
+        default=0, description="The tracks to analyse: those of Humpback's own library."
+    )
     benchmark: SonicBenchmarkOut | None = None
     problem: str | None = Field(
         default=None,

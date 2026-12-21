@@ -343,7 +343,7 @@ it('counts covers as low resolution from 600, 1000 or 1500 px, and sorts the new
   await vi.waitFor(() => expect(last().get('low_px')).toBe('1000'))
   expect(screen.getByText('Low resolution: under 1000 pixels on the shorter side.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Sort/ }))
-  fireEvent.click(screen.getByRole('option', { name: 'Recently added' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Added' }))
   await vi.waitFor(() => expect(last().get('sort')).toBe('added'))
   // Kept for the next visit.
   expect([localStorage.getItem('cover-low-px'), localStorage.getItem('cover-sort')]).toEqual(['1000', 'added'])

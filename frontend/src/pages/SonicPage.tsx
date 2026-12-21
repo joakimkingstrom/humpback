@@ -46,8 +46,8 @@ import { Segmented } from '../components/Segmented'
 import { Switch, SwitchRow } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Badge, Button, Card, Help, Notice, Spinner } from '../components/ui'
-import { formatAbout, formatCount, formatCountInText, formatRelative, formatShare } from '../format'
+import { Badge, Button, Card, Help, Notice, ProgressBar, Spinner } from '../components/ui'
+import { formatCount, formatCountInText, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
 
 const PROBLEMS: Record<string, string> = {
@@ -113,9 +113,6 @@ export function Analyser() {
   const set = (patch: Partial<Pick<typeof now, 'level' | 'quick_first' | 'jobs' | 'on'>>) =>
     choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, on: now.on, ...patch })
   const levels = now.levels ?? {}
-  // The analyser's own timings, once it has them: real times for this library.
-  const timed = now.benchmark
-  const at = Math.max(1, now.jobs ?? timed?.jobs ?? 1)
   const counted = LEVELS.filter(([level]) => levels[level])
   return (
     <Card title="Analyser">
@@ -135,29 +132,25 @@ export function Analyser() {
           <Switch on={now.on === true} onChange={(on) => set({ on })} labelledBy="sonic-on" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            <span className="block font-medium">How much of each track is analysed</span>
-            <span className="block text-muted">
-              {now.level
-                ? 'Tracks already analysed at a lower level are done again.'
-                : 'Not chosen here yet: the analyser uses its start-up setting.'}
-            </span>
+          <span id="sonic-level" className="block font-medium">
+            <Help
+              text={
+                now.level
+                  ? 'How much of each track the analyser hears. Tracks done at a lower level are done again.'
+                  : 'How much of each track the analyser hears. Not chosen here yet, so the analyser uses its start-up setting.'
+              }
+            >
+              Analysis level
+            </Help>
           </span>
           <Segmented<Level | ''>
             value={now.level ?? ''}
             options={LEVELS}
             tips={LEVEL_TIPS}
             onChange={(level) => level && set({ level })}
-            label="How much of each track is analysed"
+            label="Analysis level"
           />
         </div>
-        {timed && (
-          <p className="text-muted">
-            On this machine, all {formatCount(timed.files)} tracks with {at} at once:{' '}
-            {LEVELS.map(([level, name]) => `${name.toLowerCase()} ${formatAbout((timed.seconds[level] * timed.files) / at)}`).join(' · ')}.
-            Timed on {timed.tracks} of your own tracks.
-          </p>
-        )}
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">
@@ -176,14 +169,24 @@ export function Analyser() {
           </span>
           <Select value={now.jobs ?? 0} options={JOBS} onChange={(jobs) => set({ jobs: jobs || null })} labelledBy="sonic-jobs" size="sm" />
         </div>
-        <p className="text-muted">
-          {counted.length > 0
-            ? `Analysed so far: ${counted.map(([level, name]) => `${formatCount(levels[level])} ${name.toLowerCase()}`).join(' · ')}.`
-            : 'Nothing analysed yet.'}{' '}
-          {(now.first ?? 0) > 0 && `The most played go first: ${formatCount(now.first ?? 0)} tracks are on the list. `}
-          {now.looked_at && `Counted ${formatRelative(now.looked_at)}. `}A change reaches the analyser within a minute or two: it finishes
-          the current tracks and restarts.
-        </p>
+        {counted.length > 0 && now.tracks > 0 ? (
+          <div className="space-y-2">
+            {counted.map(([level, name]) => {
+              const done = Math.min(levels[level] ?? 0, now.tracks)
+              return (
+                <div key={level} className="flex items-center gap-3">
+                  <span className="w-18 text-muted">{name}</span>
+                  <span className="w-12 text-right tabular-nums">{formatShare(done, now.tracks)}</span>
+                  <div className="flex-1">
+                    <ProgressBar label={`Analysed at the ${name.toLowerCase()} level`} done={done} total={now.tracks} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-muted">Nothing analysed yet.</p>
+        )}
         {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
       </div>
     </Card>

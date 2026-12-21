@@ -103,7 +103,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         {offered && (
           <SwitchRow
             className="border-t border-border pt-3"
-            label="Request other servers' analysis"
+            label="Request"
             help={`Requested from trusted servers, for recordings in this library that haven’t been analysed. Those servers learn which recordings they are. Your own analyser’s results replace them as it processes each track, and are checked against them. Offered because analysing here is slow${speed ? `: ${speed}, even at the quick level` : ''}.`}
             on={now.take}
             onChange={(on) => set.mutate({ take: on })}
@@ -112,7 +112,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
         )}
         <SwitchRow
           className={offered ? undefined : 'border-t border-border pt-3'}
-          label="Share this server’s analysis"
+          label="Share"
           help="humpback.network servers can request what your analyser worked out about a recording: measurements, styles, and the numbers used to compare tracks. Never the music, and only what was analysed here."
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}

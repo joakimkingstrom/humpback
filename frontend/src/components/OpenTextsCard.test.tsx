@@ -54,6 +54,6 @@ it('says how many texts came from other servers and how many must give the same'
 it('turns giving off', async () => {
   const calls = serve({ taken: 0, listed: 0 })
   await screen.findByText(/No texts here come only from other servers/)
-  fireEvent.click(screen.getByRole('switch', { name: 'Share the texts and ratings looked up here' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Share' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/texts')?.body).toEqual({ give: false }))
 })

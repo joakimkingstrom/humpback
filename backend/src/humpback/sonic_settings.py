@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_file, sonic_words
@@ -58,6 +58,21 @@ async def found(db: AsyncSession) -> dict[str, Any]:
     """The worker's last look: `at`, `levels` (tracks at each), `problem` (read-only: the
     folder couldn't be written to), `benchmark` (the analyser's timings, once it has them)."""
     return await _get(db, FOUND) or {}
+
+
+async def own_tracks(db: AsyncSession) -> int:
+    """How many tracks the analyser has to do: those of the library of Humpback's own, a
+    paired server's shared tracks left out (they have no file here)."""
+    found = await db.scalar(
+        text(
+            """
+            SELECT count(*) FROM tracks t JOIN libraries s ON s.id = t.library_id
+            WHERE s.kind = 'own' AND t.section_key NOT IN :shared
+            """
+        ).bindparams(bindparam("shared", expanding=True)),
+        {"shared": list(sonic_file.SHARED_SECTIONS)},
+    )
+    return int(found or 0)
 
 
 async def more_folders(db: AsyncSession) -> list[str]:

@@ -251,7 +251,7 @@ afterEach(() => {
 it('shows each field’s rule by source, and changes one', async () => {
   const calls = serve()
   expect(await screen.findByText('Starting point')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Starting point/ })).toHaveTextContent('Add to my tags, don’t change them')
+  expect(screen.getByRole('button', { name: /^Starting point/ })).toHaveTextContent('Add, don’t change')
   expect(screen.getByRole('button', { name: 'Genres: this server’s lookups' })).toHaveTextContent('Fill blanks')
   expect(screen.getByRole('button', { name: 'Genres: paired servers' })).toHaveTextContent('Suggest')
   expect(screen.getByRole('button', { name: 'Titles: this server’s lookups' })).toHaveTextContent('Never')

@@ -58,9 +58,9 @@ it('says what was taken and what is on offer, the way used here marked', async (
 it('turns taking and giving off, each by itself', async () => {
   const calls = serve({ offers: [] })
   await screen.findByText(/No trusted server has offered an analysis/)
-  fireEvent.click(screen.getByRole('switch', { name: "Request other servers' analysis" }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Request' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/analysis')?.body).toEqual({ take: false }))
-  fireEvent.click(await screen.findByRole('switch', { name: 'Share this server’s analysis' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Share' }))
   await waitFor(() => expect(calls.filter((c) => c.call === 'PUT /api/federation/analysis').at(-1)?.body).toEqual({ give: false }))
 })
 
@@ -78,8 +78,8 @@ it('says nothing of the dials when no server has said anything', async () => {
 
 it('has nothing of taking on a machine quick enough to analyse its own', async () => {
   serve({ offered: false, seconds_a_track: 0.2, taken: 0, wanted: 0 })
-  expect(await screen.findByRole('switch', { name: 'Share this server’s analysis' })).toBeTruthy()
-  expect(screen.queryByRole('switch', { name: "Request other servers' analysis" })).toBeNull()
+  expect(await screen.findByRole('switch', { name: 'Share' })).toBeTruthy()
+  expect(screen.queryByRole('switch', { name: 'Request' })).toBeNull()
   expect(screen.queryByText('On offer')).toBeNull()
   expect(screen.queryByText(/go by an analysis another server gave/)).toBeNull()
 })

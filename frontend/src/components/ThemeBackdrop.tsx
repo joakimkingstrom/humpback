@@ -53,7 +53,7 @@ export type BackdropSettings = { style?: BackdropStyle | null; moves?: boolean |
 /**
  * The Dark and Light themes' background: a soft glow in the colours of the cover playing
  * (backdrop.ts), behind everything. The colours glide from track to track; pausing keeps
- * them and stopping goes back to the theme's own background. With "Moves slowly", the glow
+ * them and stopping goes back to the theme's own background. With "Animated", the glow
  * drifts (not when the system asks for less motion).
  */
 export function ThemeBackdrop({ theme, styleId, settings }: { theme: Theme; styleId: string; settings: BackdropSettings }) {

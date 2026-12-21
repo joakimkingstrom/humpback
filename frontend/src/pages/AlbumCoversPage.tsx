@@ -93,7 +93,7 @@ function CoverBadge({ cover }: { cover: AlbumCover }) {
 const LOW_LIMITS: LowPx[] = [600, 1000, 1500]
 const SORTS: [CoverSort, string][] = [
   ['smallest', 'Smallest cover first'],
-  ['added', 'Recently added'],
+  ['added', 'Added'],
   ['changed', 'Recently changed'],
   ['name', 'Artist'],
 ]

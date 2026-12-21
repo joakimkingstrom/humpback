@@ -22,9 +22,9 @@ export { AlbumPage } from './library/AlbumPage'
 const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'title', label: 'Name' },
   { value: 'popularity', label: 'Popularity' },
-  { value: 'plays', label: 'Most played' },
-  { value: 'rating', label: 'Your rating' },
-  { value: 'added', label: 'Recently added' },
+  { value: 'plays', label: 'Scrobbles' },
+  { value: 'rating', label: 'Rating' },
+  { value: 'added', label: 'Added' },
   { value: 'country', label: 'Country (A–Z)' },
 ]
 const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
@@ -101,9 +101,9 @@ const ALBUM_SORTS: { value: AlbumSort; label: string }[] = [
   { value: 'title', label: 'Title' },
   { value: 'newest', label: 'Newest' },
   { value: 'oldest', label: 'Oldest' },
-  { value: 'added', label: 'Recently added' },
-  { value: 'rating', label: 'Your rating' },
-  { value: 'plays', label: 'Most played' },
+  { value: 'added', label: 'Added' },
+  { value: 'rating', label: 'Rating' },
+  { value: 'plays', label: 'Scrobbles' },
   { value: 'popularity', label: 'Popularity' },
 ]
 const ALBUM_SORT_KEYS = ALBUM_SORTS.map((s) => s.value)

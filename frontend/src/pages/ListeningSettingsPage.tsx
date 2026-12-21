@@ -371,7 +371,7 @@ export function MalojaImportCard() {
           className="space-y-3"
         >
           <label className="block">
-            <span className="mb-1 block text-sm font-medium">The Maloja server&rsquo;s address</span>
+            <span className="mb-1 block text-sm font-medium">Server address</span>
             <input
               value={where}
               placeholder="http://maloja.local:42010"

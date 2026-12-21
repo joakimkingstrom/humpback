@@ -83,7 +83,7 @@ export function NetworkFiguresCard({ className = '', paired = false }: { classNa
         )}
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Add this server’s stats to humpback.network"
+          label="Share stats"
           help={`${on ? 'Servers that meet this one, and the paired servers it gives figures to,' : 'The paired servers this one gives figures to'} are sent its counts and three sketches: numbers that let tracks, albums, and artists be estimated across servers, and can’t be turned back into a list. Never names, addresses, or what the library holds.`}
           on={now.counted}
           onChange={(on) => set.mutate(on)}

@@ -172,8 +172,8 @@ function BlurSlider({ value, onChange }: { value: number; onChange: (blur: numbe
 }
 
 const BACKDROP_TIPS = {
-  random: 'The cover’s colours, scattered: each track looks different',
   cover: 'Each colour where it is on the cover: blue at the top of the cover is blue at the top of the page',
+  random: 'The cover’s colours, scattered: each track looks different',
   blurred: 'The cover itself, blurred behind the page',
 }
 
@@ -209,7 +209,7 @@ function Backdrop() {
             checked={prefs?.backdrop_moves === true}
             onChange={(e) => save.mutate({ backdrop_moves: e.target.checked })}
           />
-          <span>Moves slowly</span>
+          <span>Animated</span>
         </label>
       )}
       {style !== 'blurred' && prefs?.backdrop_moves && reduced && (
