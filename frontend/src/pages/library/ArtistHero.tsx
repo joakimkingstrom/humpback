@@ -181,7 +181,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             src={`${fanart}/logo${stamp}`}
             alt={a.title}
             onError={() => setLogo(false)}
-            className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+            className="min-w-0 max-w-[60%] object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
             // (As big as the person set in Settings → Play → Layout.)
             style={{ maxHeight: HERO_LOGO[playerSettings.artist_logo ?? 'standard'] }}
           />
