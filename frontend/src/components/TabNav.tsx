@@ -1,21 +1,28 @@
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
+import { TAB_ON } from './looks'
+import { useSlidingMarker } from './slidingPill'
 import { Tooltip } from './Tooltip'
 
 /** `help`: what the page is for, a tooltip on the tab. */
 export type Tab = { to: string; label: string; end?: boolean; help?: string }
 
-/** A tab's look: the current one underlined. */
+/** A tab's look: the current one's words firmer. Its underline is the row's: one that slides
+ * from tab to tab (TAB_ON, for useSlidingMarker). */
 const tabLook = (on: boolean) =>
-  `border-b-2 px-1 pb-2 text-sm font-medium ${on ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`
+  `relative z-[1] border-b-2 border-transparent px-1 pb-2 text-sm font-medium transition-colors ${on ? 'text-text' : 'text-muted hover:text-text'}`
 
 /** A page's tabs (History, Library, Gigs): links under the title, the current one underlined. */
 export function TabNav({ label, tabs, className = '' }: { label: string; tabs: Tab[]; className?: string }) {
+  const { pathname } = useLocation()
+  const marker = useSlidingMarker<HTMLElement>(pathname, TAB_ON)
   const tab = ({ isActive }: { isActive: boolean }) => tabLook(isActive)
   return (
     <nav
-      className={`pop-tabs no-scrollbar mb-6 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-border ${className}`}
+      ref={marker.box}
+      className={`pop-tabs no-scrollbar relative mb-6 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-border ${className}`}
       aria-label={label}
     >
+      {marker.node}
       {tabs.map((t) => (
         <NavLink key={t.to} to={t.to} end={t.end} title={t.help} className={tab}>
           {t.label}
@@ -40,12 +47,15 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void
   className?: string
 }) {
+  const marker = useSlidingMarker<HTMLDivElement>(value, TAB_ON)
   return (
     <div
+      ref={marker.box}
       role="tablist"
       aria-label={label}
-      className={`no-scrollbar flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border ${className}`}
+      className={`no-scrollbar relative flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border ${className}`}
     >
+      {marker.node}
       {tabs.map((t) => {
         const button = (
           <button
@@ -53,6 +63,7 @@ export function Tabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={t.value === value}
+            data-on={t.value === value || undefined}
             onClick={() => onChange(t.value)}
             className={`-mb-px ${tabLook(t.value === value)}`}
           >

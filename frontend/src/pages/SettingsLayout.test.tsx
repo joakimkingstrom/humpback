@@ -99,7 +99,7 @@ describe('Settings', () => {
         .map((a) => a.textContent),
     ).toEqual(['Common', 'Explore', 'Play', 'You', 'About'])
     expect(within(tabs).getByRole('link', { name: 'Play' })).toHaveAttribute('aria-current', 'page')
-    expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you')
+    expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you/profile') // (its first page, not the address that leads there)
     expect(findSettings(settingsTabs(all), 'you')).toEqual({ to: '/settings/you/profile' })
     expect(findSettings(settingsTabs(all), '')).toEqual({ to: '/settings/common/library/folders' })
     // The tag history moved into the tag editor.

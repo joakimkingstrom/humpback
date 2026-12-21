@@ -3,6 +3,9 @@ import { usePlayMode } from '../player/mode'
 import { useActiveLibrary } from '../api/library'
 import { WhoseMusic } from '../components/WhoseMusic'
 import { TabNav } from '../components/TabNav'
+import { TAB_ON } from '../components/looks'
+import { PageEnter } from '../components/PageEnter'
+import { useSlidingMarker } from '../components/slidingPill'
 import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
 
@@ -110,18 +113,55 @@ export function LibraryLayout() {
                 ? 'Collections'
                 : 'Albums'}
         </PageTitle>
-        <Outlet />
+        <PageEnter at={path.split('/')[2]}>
+          <Outlet />
+        </PageEnter>
       </>
     )
   }
   const pill = ({ isActive }: { isActive: boolean }) =>
-    `shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+    `relative z-[1] shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${isActive ? 'text-text' : 'text-muted hover:text-text'}`
+  return (
+    <LibraryTabs
+      groups={groups}
+      current={current}
+      here={here?.page.to}
+      pill={pill}
+      focus={focus}
+      active={active}
+      title={here ? here.page.label : 'Library'}
+    />
+  )
+}
+
+/** Library's two rows: the groups' tabs and the group's pages, each marked by one marker that
+ * slides to the one you move to; the page under them comes in as you do. */
+function LibraryTabs({
+  groups,
+  current,
+  here,
+  pill,
+  focus,
+  active,
+  title,
+}: {
+  groups: LibraryGroup[]
+  current: LibraryGroup
+  here: string | undefined
+  pill: (s: { isActive: boolean }) => string
+  focus: boolean
+  active: ReturnType<typeof useActiveLibrary>['active']
+  title: string
+}) {
+  const tabs = useSlidingMarker<HTMLElement>(current.label, TAB_ON)
+  const pages = useSlidingMarker<HTMLElement>(here, 'pop-on rounded-lg bg-surface-2')
   return (
     <>
-      <h1 className="sr-only">{here ? here.page.label : 'Library'}</h1>
+      <h1 className="sr-only">{title}</h1>
       <div className={focus ? 'max-md:hidden' : ''}>
         <div className="pop-tabs flex items-end justify-between gap-3 border-b border-border">
-          <nav aria-label="Library" className="no-scrollbar flex gap-6 overflow-x-auto whitespace-nowrap">
+          <nav ref={tabs.box} aria-label="Library" className="no-scrollbar relative flex gap-6 overflow-x-auto whitespace-nowrap">
+            {tabs.node}
             {groups.map((g) => {
               const on = g === current
               return (
@@ -129,8 +169,9 @@ export function LibraryLayout() {
                   key={g.label}
                   to={g.pages[0].to}
                   aria-current={on ? 'true' : undefined}
-                  className={`border-b-2 px-1 pb-2 text-[15px] font-semibold ${
-                    on ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'
+                  data-on={on || undefined}
+                  className={`relative z-[1] border-b-2 border-transparent px-1 pb-2 text-[15px] font-semibold transition-colors ${
+                    on ? 'text-text' : 'text-muted hover:text-text'
                   }`}
                 >
                   {g.label}
@@ -145,9 +186,11 @@ export function LibraryLayout() {
           )}
         </div>
         <nav
+          ref={pages.box}
           aria-label={`${current.label} pages`}
-          className="pop-room no-scrollbar mb-6 mt-2.5 flex gap-1 overflow-x-auto whitespace-nowrap"
+          className="pop-room no-scrollbar relative mb-6 mt-2.5 flex gap-1 overflow-x-auto whitespace-nowrap"
         >
+          {pages.node}
           {current.pages.map((p) => (
             <NavLink key={p.to} to={p.to} end={p.end} title={p.help} className={pill}>
               {p.label}
@@ -155,13 +198,16 @@ export function LibraryLayout() {
           ))}
         </nav>
       </div>
-      <Outlet />
+      <PageEnter at={here}>
+        <Outlet />
+      </PageEnter>
     </>
   )
 }
 
 /** Gigs: the ones coming up near you, and the ones you went to. */
 export function GigsLayout() {
+  const { pathname } = useLocation()
   return (
     <>
       <PageTitle>Gigs</PageTitle>
@@ -172,7 +218,9 @@ export function GigsLayout() {
           { to: '/gigs/been-to', label: 'Been to' },
         ]}
       />
-      <Outlet />
+      <PageEnter at={pathname.split('/')[2]}>
+        <Outlet />
+      </PageEnter>
     </>
   )
 }

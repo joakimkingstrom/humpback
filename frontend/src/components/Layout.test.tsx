@@ -157,7 +157,7 @@ describe('Layout', () => {
         .map((a) => a.textContent),
     ).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
-    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that’s open)
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('marked-on') // (the page that’s open: the sliding marker's)
     const search = screen.getByRole('combobox', { name: 'Search the library' })
     const back = screen.getByRole('switch', { name: 'Play mode' })
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

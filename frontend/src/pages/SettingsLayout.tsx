@@ -7,6 +7,9 @@ import { useListenBrainz } from '../api/listens'
 import { useActiveLibrary, usePlexConnected } from '../api/library'
 import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
+import { MarkedNav } from '../components/MarkedNav'
+import { PageEnter } from '../components/PageEnter'
+import { TAB_ON } from '../components/looks'
 import { ApiTokensCard } from '../components/ApiTokensCard'
 import { AppPasswordsCard } from '../components/AppPasswordsCard'
 import { PluginsPage } from '../components/PluginsPage'
@@ -49,6 +52,7 @@ import {
   findSettings,
   searchable,
   searchGroups,
+  SETTINGS_LINK_ON,
   settingsLink,
   settingsSubLink,
   settingsTabs,
@@ -403,7 +407,12 @@ function Sidebar({ groups, at, all }: { groups: Group[]; at: string; all: boolea
       {g.name && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>}
       {g.sections.map((s) => (
         <div key={s.to}>
-          <NavLink to={s.children ? s.children[0].to : s.to} title={s.about} className={() => settingsLink({ isActive: within(s) })}>
+          <NavLink
+            to={s.children ? s.children[0].to : s.to}
+            title={s.about}
+            data-on={within(s) || undefined}
+            className={() => settingsLink({ isActive: within(s) })}
+          >
             {s.label}
           </NavLink>
           {s.children && (all || within(s)) && (
@@ -459,6 +468,12 @@ export function SettingsLayout() {
     <SettingsSearch query={query} onChange={setQuery} onOpen={() => pages[0] && navigate(pages[0].to)} className={className} />
   )
   const none = searching && groups.length === 0
+  // (A tab's first page itself, not its address that leads there: a step through a redirect
+  // would draw the tabs afresh, and their underline would jump rather than slide.)
+  const tabStart = (slug: string) => {
+    const there = findSettings(tabs, `/${slug}`)
+    return 'to' in there ? there.to : `/settings/${slug}`
+  }
   const choices = (none ? own : groups).flatMap((g) =>
     g.sections.flatMap((s) =>
       s.children
@@ -469,24 +484,30 @@ export function SettingsLayout() {
   return (
     <>
       <PageTitle>Settings</PageTitle>
-      <nav aria-label="Settings tabs" className="pop-tabs mb-6 flex gap-6 overflow-x-auto border-b border-border">
+      <MarkedNav
+        at={tab.slug}
+        look={TAB_ON}
+        label="Settings tabs"
+        className="pop-tabs mb-6 flex gap-6 overflow-x-auto border-b border-border"
+      >
         {tabs.map((t) => (
           <Link
             key={t.slug}
-            to={`/settings/${t.slug}`}
+            to={tabStart(t.slug)}
             aria-current={t.slug === tab.slug ? 'page' : undefined}
-            className={`-mb-px border-b-2 px-1 pb-2 text-[15px] font-semibold ${t.slug === tab.slug ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
+            data-on={t.slug === tab.slug || undefined}
+            className={`relative z-[1] -mb-px border-b-2 border-transparent px-1 pb-2 text-[15px] font-semibold transition-colors ${t.slug === tab.slug ? 'text-text' : 'text-muted hover:text-text'}`}
           >
             {t.label}
           </Link>
         ))}
-      </nav>
+      </MarkedNav>
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <nav aria-label={`${tab.label} settings`} className="hidden lg:block">
+        <MarkedNav at={at} look={SETTINGS_LINK_ON} label={`${tab.label} settings`} className="hidden lg:block">
           {field('mb-4')}
           {none && <p className="px-3 text-sm text-muted">No settings match.</p>}
           <Sidebar groups={groups} at={at} all={searching} />
-        </nav>
+        </MarkedNav>
         <div className="min-w-0">
           <div className="mb-4 space-y-2 lg:hidden">
             {field()}
@@ -498,7 +519,7 @@ export function SettingsLayout() {
               onChange={(to) => navigate(to)}
             />
           </div>
-          {view ? view() : null}
+          <PageEnter at={at}>{view ? view() : null}</PageEnter>
         </div>
       </div>
     </>
