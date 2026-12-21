@@ -12,6 +12,8 @@ import {
   points,
   readCover,
   rgbToHex,
+  SPEED_RATE,
+  type BackdropSpeed,
   type BackdropStyle,
   type CoverColours,
   type Point,
@@ -48,7 +50,12 @@ function pageBackground(theme: Theme): string {
   return rgb && rgb.length >= 3 ? rgbToHex(rgb.slice(0, 3).map(Number) as Rgb) : BASE[theme]
 }
 
-export type BackdropSettings = { style?: BackdropStyle | null; moves?: boolean | null; strength?: number | null }
+export type BackdropSettings = {
+  style?: BackdropStyle | null
+  moves?: boolean | null
+  strength?: number | null
+  speed?: BackdropSpeed | null
+}
 
 /**
  * The Dark and Light themes' background: a soft glow in the colours of the cover playing
@@ -63,6 +70,10 @@ export function ThemeBackdrop({ theme, styleId, settings }: { theme: Theme; styl
   const style = settings.style ?? DEFAULT_STYLE
   const strength = settings.strength ?? DEFAULT_STRENGTH
   const moves = Boolean(settings.moves) && !reduced && style !== 'blurred'
+  const rate = SPEED_RATE[settings.speed ?? 'normal']
+  // How far the drift has got (seconds at the normal speed): advanced frame by frame at the
+  // chosen speed, so changing it changes the pace, not where the colours are.
+  const drift = useRef({ last: 0, seconds: 0 })
   const thumb = player.status !== 'idle' && player.libraryId !== null && item?.thumb ? item.thumb : null
   const src = thumb ? imageUrl(player.libraryId!, thumb, 64) : null
   const big = thumb ? imageUrl(player.libraryId!, thumb, 300) : null
@@ -112,7 +123,11 @@ export function ThemeBackdrop({ theme, styleId, settings }: { theme: Theme; styl
       const ease = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
       const rgb = g.to.map((p, i) => mixRgb(g.from[i], p.rgb, ease))
       shown.current = rgb
-      const at = moves ? g.to.map((p, i) => drifted(p, i, now / 1000)) : g.to
+      const d = drift.current
+      // (A long gap, such as a hidden tab, doesn't jump ahead.)
+      if (d.last) d.seconds += (Math.min(now - d.last, 250) / 1000) * rate
+      d.last = now
+      const at = moves ? g.to.map((p, i) => drifted(p, i, d.seconds)) : g.to
       paint(pixels.data, W, W, at, rgb)
       ctx.putImageData(pixels, 0, 0)
       last = now
@@ -126,7 +141,7 @@ export function ThemeBackdrop({ theme, styleId, settings }: { theme: Theme; styl
     }
     frame = requestAnimationFrame(begin)
     return () => cancelAnimationFrame(frame)
-  }, [cover, style, theme, styleId, strength, src, moves])
+  }, [cover, style, theme, styleId, strength, src, moves, rate])
 
   // The blurred cover: the last two, the new one fading in over the old.
   const [layers, setLayers] = useState<string[]>([])

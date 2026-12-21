@@ -38,12 +38,21 @@ function drift(n: number) {
  * ones in dark mode, or one colour family's. Nothing at all when it's off, the system asks
  * for less motion, or the window is phone-sized.
  */
-export function CoverBackground({ theme, settings }: { theme: Theme; settings: BackgroundSettings | undefined }) {
+export function CoverBackground({
+  theme,
+  settings,
+  speed,
+}: {
+  theme: Theme
+  settings: BackgroundSettings | undefined
+  /** The account's one speed for what moves behind the page (before it, the covers' own). */
+  speed?: BackgroundSettings['speed'] | null
+}) {
   const { active } = useActiveLibrary()
   const reduced = useReducedMotion()
   const mode = settings?.mode ?? 'off'
   const family = settings?.family ?? 'blue'
-  const seconds = SECONDS[settings?.speed ?? 'normal']
+  const seconds = SECONDS[speed ?? settings?.speed ?? 'normal']
   const room = useRoomForBackgrounds()
   const on = mode !== 'off' && !reduced && room && active !== undefined
   const covers = useQuery({
