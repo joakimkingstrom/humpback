@@ -10,17 +10,18 @@ the playlist is, and new albums that fall inside join by themselves.
 
 from __future__ import annotations
 
-import asyncio
 import time
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_file
+from humpback import sonic_file, sonic_pool
 from humpback.db.models import Track, TrackAnalysis
 
 KIND = "effnet_track"
+# How long the comparison may take (s): longer than a lookup, as it reads every track.
+REGION_TIMEOUT_S = 60.0
 # How close a track must sit to the chosen artists' tracks, for each step astray (see
 # sonic_file.near_these: 1 is right among them). Picked on a real library: with four artists
 # of about 450 tracks between them among 11,000, the steps let in from about a hundred
@@ -64,14 +65,21 @@ async def tracks(
     these = await _audio(db, library_id, artists)
     out: list[int] = []
     if these:
-        found = await asyncio.to_thread(
-            sonic_file.near_these,
-            data_dir,
-            KIND,
-            these,
-            await _audio(db, library_id, not_artists),
-            AT_LEAST[astray],
-        )
+        # (In a process of its own, see humpback.sonic_pool: it compares every track with
+        # the artists', a few seconds on a big library. Too slow, and none this time, and
+        # not kept: asked again next time.)
+        try:
+            found = await sonic_pool.run(
+                sonic_file.near_these,
+                data_dir,
+                KIND,
+                these,
+                await _audio(db, library_id, not_artists),
+                AT_LEAST[astray],
+                limit_s=REGION_TIMEOUT_S,
+            )
+        except sonic_pool.Unanswered:
+            return []
         for start in range(0, len(found), 20_000):
             out.extend(
                 await db.scalars(

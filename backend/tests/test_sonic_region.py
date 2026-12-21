@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from fastapi import FastAPI
 
-from humpback import sonic_file, sonic_region
+from humpback import sonic_file, sonic_pool, sonic_region
 from humpback.config import get_settings
 from humpback.playlists.definition import Definition
 from tests.fakes import FakePlex
@@ -101,7 +101,11 @@ async def test_a_playlist_of_a_sound(
         # Lucky and Secret Song sound like it; more so when it may go further astray.
         return [f"flac-md5:{k:032x}" for k in ((303, 305) if at_least > 0.85 else (300, 303, 305))]
 
+    async def here(fn: Any, *args: Any, **_: Any) -> Any:
+        return fn(*args)  # (this stand-in can't go to the lookup processes: run here)
+
     monkeypatch.setattr(sonic_file, "near_these", near_these)
+    monkeypatch.setattr(sonic_pool, "run", here)
     sonic_region._kept.clear()
     assert get_settings().data_dir
 

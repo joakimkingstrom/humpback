@@ -12,7 +12,6 @@ jukebox) answers empty where an empty list is an honest answer, and "not here" o
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import logging
 from collections.abc import Awaitable, Callable
@@ -25,7 +24,15 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import app_passwords, own_library, own_playlists, own_plays, sharing, sonic_file
+from humpback import (
+    app_passwords,
+    own_library,
+    own_playlists,
+    own_plays,
+    sharing,
+    sonic_file,
+    sonic_pool,
+)
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import _client_key
@@ -740,9 +747,13 @@ async def sonic_path(c: Call) -> dict[str, Any]:
             )
         ).all()
     )
-    numbers = await asyncio.to_thread(
-        sonic_file.vectors, c.settings.data_dir, KIND, list(audio.values())
-    )
+    # (In a process of its own: see humpback.sonic_pool. Too slow, and none are scored.)
+    try:
+        numbers = await sonic_pool.run(
+            sonic_file.vectors, c.settings.data_dir, KIND, list(audio.values())
+        )
+    except sonic_pool.Unanswered:
+        numbers = {}
     first = numbers.get(audio.get(start, ""))
     scores = {}
     for key in keys:
