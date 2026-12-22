@@ -24,7 +24,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
@@ -408,11 +408,12 @@ ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
 
 // --- the Mac widget (macos-widget/, src/widget.ts) ----------------------------------------------
 
-/** The folder the app and the widget share; null when there's no widget (not a Mac, or not the
- * packaged app, which alone carries it). */
-const widgetFolder = MAC && app.isPackaged ? join(app.getPath('home'), 'Library', 'Group Containers', WIDGET_GROUP) : null
-/** widgets.node: asks macOS to draw the widget again. */
-let widgetNative: { reload?: () => void } = {}
+/** The folder the app and the widget share, as macOS gives it (widgets.node); null when there's
+ * no widget (not a Mac, or not the packaged app, which alone carries it). (Made or found any
+ * other way, macOS refuses it, or asks the person whether to allow it.) */
+let widgetFolder: string | null = null
+/** widgets.node: asks macOS to draw the widget again, and for the shared folder. */
+let widgetNative: { reload?: () => void; folder?: () => string | undefined } = {}
 /** The cover last written for the widget (its address). */
 let widgetCover: string | null = null
 /** One change at a time, in order (a cover may take a moment to fetch). */
@@ -429,28 +430,29 @@ async function writeWhole(file: string, data: string | Buffer) {
 }
 
 function startWidget() {
-  if (!widgetFolder) return
+  if (!MAC || !app.isPackaged) return
   try {
-    const module = { exports: {} as { reload?: () => void } }
+    const module = { exports: {} as typeof widgetNative }
     process.dlopen(module, join(process.resourcesPath, 'widgets.node'))
     widgetNative = module.exports
-    widgetLog('started')
+    widgetFolder = widgetNative.folder?.() ?? null
+    widgetLog(`started: ${widgetFolder ?? `no folder for ${WIDGET_GROUP}`}`)
   } catch (e) {
     widgetLog(`widgets.node: ${String(e)}`)
   }
-  systemPreferences.subscribeNotification(WIDGET_REQUEST, () => void onWidgetRequest())
+  if (widgetFolder) systemPreferences.subscribeNotification(WIDGET_REQUEST, () => void onWidgetRequest())
 }
 
 /** What's playing changed: tell the widget (in order, the latest each time). */
 function tellWidget() {
   if (!widgetFolder) return
-  widgetQueue = widgetQueue.then(() => writeForWidget(widgetFolder))
+  const folder = widgetFolder
+  widgetQueue = widgetQueue.then(() => writeForWidget(folder))
 }
 
 async function writeForWidget(folder: string) {
   const playing = now
   try {
-    await mkdir(folder, { recursive: true })
     let cover: string | null = null
     if (playing?.cover && settings.server && onServer(playing.cover, settings.server) && win) {
       if (playing.cover !== widgetCover) {

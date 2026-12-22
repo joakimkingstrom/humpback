@@ -167,7 +167,7 @@ struct MediumView: View {
                     Text(album).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Button(intent: Ask("previous")) { Image(systemName: "backward.end.fill").font(.system(size: 15)) }
                         .buttonStyle(.plain)
                     PlayPause(playing: entry.now?.playing == true, size: 15)
@@ -176,6 +176,8 @@ struct MediumView: View {
                     Spacer(minLength: 0)
                     Button(intent: Ask("moar")) {
                         Text("MOAR!").font(.system(size: 11, weight: .heavy))
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(Capsule().fill(Color(red: 0.31, green: 0.82, blue: 0.77)))
                             .foregroundStyle(Color(red: 0.04, green: 0.11, blue: 0.17))
@@ -184,7 +186,9 @@ struct MediumView: View {
                 }
             }
         }
-        .containerBackground(for: .widget) { Color(red: 0.07, green: 0.15, blue: 0.23) }
+        // (The system's own background, glass where macOS draws it so: the text follows it, light
+        // or dark.)
+        .containerBackground(.background, for: .widget)
     }
 }
 
