@@ -19,6 +19,7 @@ import {
 } from '../player/engine'
 import { openQuickMenu } from '../player/quickMenu'
 import { RateStars } from './RateStars'
+import { useSlideBeside } from './pageGlide'
 import { useSwipeAway, type Upright } from './swipeAway'
 import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
@@ -130,19 +131,24 @@ export function QueueSide() {
   const player = usePlayer()
   const { queue } = usePanels()
   const width = useWidth('queue')
-  const on = queue.pinned && queue.shown && player.index >= 0 && player.items.length > 0 && player.libraryId !== null
+  const playing = player.index >= 0 && player.items.length > 0 && player.libraryId !== null
+  const on = queue.pinned && queue.shown && playing
+  const aside = useRef<HTMLElement>(null)
+  // (On its way out, it keeps its width and what's in it.)
+  const leaving = useSlideBeside(on, aside)
   return (
     <aside
+      ref={aside}
       aria-label="Queue"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
-      style={{ width: on ? width : 0 }}
+      className={`side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l md:block ${on || leaving ? 'border-border' : 'border-transparent'}`}
+      style={{ width: on || leaving ? width : 0 }}
     >
       {on && <Sizer which="queue" label="The queue’s width" />}
       <div aria-hidden className="side-blur to-left" />
       <div className="h-full overflow-y-auto bg-surface/15 p-2" style={{ width }}>
-        {on && <QueueList player={player} pinned />}
+        {(on || (leaving && playing)) && <QueueList player={player} pinned />}
       </div>
     </aside>
   )

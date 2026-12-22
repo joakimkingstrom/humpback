@@ -768,6 +768,22 @@ input[type='range'].accent-range:focus-visible {
   pointer-events: none;
   will-change: transform;
 }
+/* The page sliding over as the sidebar narrows or widens (see pageGlide). */
+[data-sliding] {
+  translate: calc(var(--page-slide) * 1px) 0;
+}
+/* A card gliding to its new place and size as a panel opens or closes beside the page
+   (components/pageGlide.ts moves the four numbers): its frame at the size it's passing through,
+   what's in it the other way about, so words and pictures keep their size, clipped by the frame. */
+[data-gliding] {
+  transform-origin: 0 0;
+  transform: translate(calc(var(--glide-x) * 1px), calc(var(--glide-y) * 1px)) scale(var(--glide-sx), var(--glide-sy));
+  overflow: clip;
+}
+[data-gliding] > * {
+  transform-origin: 0 0;
+  scale: calc(1 / var(--glide-sx)) calc(1 / var(--glide-sy));
+}
 /* A dialog over the page (the info panel) blurs the page's content, not the app's background,
  * which may be blurred already. */
 body[data-blur-page] [data-page-area],
