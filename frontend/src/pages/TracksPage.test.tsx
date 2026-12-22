@@ -460,3 +460,25 @@ it('shows what tracks sound like, and filters a column by its values, as a sprea
     rows[0] = track(0, 'Angel')
   }
 })
+
+it('shows where each track’s artist is from', async () => {
+  rows[0] = { ...rows[0], country: 'SE' } as (typeof rows)[0]
+  prefs = {
+    tracks_view: {
+      sort: 'artist',
+      desc: false,
+      then: [],
+      columns: [
+        { id: 'title', width: 300 },
+        { id: 'country', width: 160 },
+      ],
+    },
+  }
+  try {
+    const table = await show()
+    expect(await within(table).findByText(new Intl.DisplayNames(undefined, { type: 'region' }).of('SE')!)).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Country/ })).toBeTruthy()
+  } finally {
+    rows[0] = track(0, 'Angel')
+  }
+})

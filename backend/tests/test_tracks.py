@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from humpback import take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import LibraryConnection, MediaFile, TrackAnalysis, User
+from humpback.db.models import ArtistArea, LibraryConnection, MediaFile, TrackAnalysis, User
 from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
@@ -69,6 +69,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "key": None,
         "tempo": None,
         "sounds_like": [],
+        "country": "GB",  # (the library's country tag: "United Kingdom")
     }
     assert android["last_played"] is not None
     # (An album with no genres: its artist's.)
@@ -439,6 +440,37 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
 
     for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
         assert (await owner.get(url, params={"then": wrong})).status_code == 422
+
+
+async def test_where_each_tracks_artist_is_from(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        # Portishead: MusicBrainz says Sweden (for the test). Radiohead has the library's "United
+        # Kingdom"; Secret Band isn't known anywhere.
+        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE item_key = 101"))
+        await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
+        db.add(
+            ArtistArea(
+                key=f"name:{name_key}", country_code="SE", checked_at=dt.datetime.now(dt.UTC)
+            )
+        )
+        await db.commit()
+    try:
+        page = await owner.get(f"/api/libraries/{sid}/library/tracks", params={"versions": "all"})
+        assert {t["title"]: t["country"] for t in page.json()["items"]} == {
+            "Glory Box": "SE",
+            "Paranoid Android": "GB",
+            "Karma Police": "GB",
+            "Karma Police (Remastered)": "GB",
+            "Lucky": "GB",
+            "Secret Song": None,
+        }
+    finally:
+        async with get_sessionmaker()() as db:  # areas are kept across tests: leave it clean
+            await db.execute(
+                text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"}
+            )
+            await db.commit()
 
 
 async def test_what_tracks_sound_like_as_columns_and_filters(app: FastAPI, plex: FakePlex) -> None:

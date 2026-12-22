@@ -18,6 +18,7 @@ import {
   type TracksView,
 } from '../api/tracks'
 import { errorMessage } from '../api/client'
+import { FlagIcon } from '../components/Flag'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
@@ -28,6 +29,7 @@ import { CheckBox, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
+import { countryName } from '../places'
 import { start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { PlayRound, ShuffleRound } from './PlayPages'
@@ -159,6 +161,21 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 160,
     filter: 'genre',
     cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash),
+  },
+  country: {
+    label: 'Country',
+    width: 160,
+    cell: (r) =>
+      r.country ? (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <span aria-hidden className="inline-flex shrink-0">
+            <FlagIcon code={r.country} className="h-3" />
+          </span>
+          <span className="truncate">{countryName(r.country)}</span>
+        </span>
+      ) : (
+        dash
+      ),
   },
   format: { label: 'Format', width: 80, sort: 'format', filter: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
