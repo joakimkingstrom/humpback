@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type DependencyList, type
  * Laid out afresh on every frame, the page jumped as its cards rewrapped, and the browser dropped
  * frames remeasuring them.
  */
-export const GLIDE_MS = 450
+/** How long a panel or the sidebar takes to move, and what's on the page with it (ms). */
+export const GLIDE_MS = 600
 export const GLIDE_EASE = 'cubic-bezier(.2,.8,.2,1)'
 
 /** The animations' clock (the time of the frame being drawn). */
@@ -227,18 +228,26 @@ export function useSlideBeside(on: boolean, aside: RefObject<HTMLElement | null>
       return
     }
     glidePage()
-    const edge = `translateX(${window.innerWidth - r.left}px)`
+    // With a panel open to its right (About, beside the queue), it comes out from behind that
+    // panel's edge, shown only in its own room, rather than passing under it from the window's
+    // edge; and goes back behind it as it closes.
+    let behind = false
+    for (let s = el.nextElementSibling; s instanceof HTMLElement; s = s.nextElementSibling)
+      if (s.classList.contains('side-panel') && s.offsetWidth > 1) behind = true
+    const away = behind ? r.width : window.innerWidth - r.left
+    const there = { transform: 'none', clipPath: 'inset(0 0 0 0)' }
+    const gone = { transform: `translateX(${away}px)`, clipPath: behind ? `inset(0 ${r.width}px 0 0)` : 'inset(0 0 0 0)' }
     // The pinned panels to its left move over by its width.
     for (let s = el.previousElementSibling; s instanceof HTMLElement && s.classList.contains('side-panel'); s = s.previousElementSibling) {
       if (s.offsetWidth > 1) moveWithPage([{ transform: `translateX(${on ? r.width : -r.width}px)` }, { transform: 'none' }], s)
     }
     if (on) {
-      moveWithPage([{ transform: edge }, { transform: 'none' }], el)
+      moveWithPage([gone, there], el)
       return
     }
     // Out of the row, where it was, as it goes.
     Object.assign(el.style, { position: 'fixed', top: `${r.top}px`, left: `${r.left}px`, height: `${r.height}px` })
-    const glide = moveWithPage([{ transform: 'none' }, { transform: edge }], el, 'forwards')
+    const glide = moveWithPage([there, gone], el, 'forwards')
     out.current = glide
     glide.addEventListener('finish', () => {
       if (out.current !== glide) return
