@@ -28,12 +28,14 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
 }
 
 /** The glass of what frames the page: the header and the sidebar beside it, see-through,
- * with the glow and the page blurred under them. */
-export const frameGlass = 'bg-bg/75 backdrop-blur'
+ * with the glow and the page blurred under them. (On a layer of its own, index.css, so the
+ * popovers that open from them blur the page too.) */
+export const frameGlass = 'frame-glass'
 
 /** The glass of the bars along a foot or a top: the play bar, and the queue's strips (its title
- * and Save this session), with what scrolls under them blurred. */
-export const barGlass = 'glass bg-surface'
+ * and Save this session), with what scrolls under them blurred. (On a layer of its own, as
+ * frameGlass is.) */
+export const barGlass = 'bar-glass'
 
 /** A round icon button over a picture (now playing's controls), frosted: add its colours
  * (bg-surface/50 text-muted when it's off). */
