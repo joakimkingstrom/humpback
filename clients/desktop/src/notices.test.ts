@@ -56,6 +56,35 @@ describe('notifications', () => {
       rating: null,
     })
   })
+  it('take the widget’s parts only as they should be (bridge 7)', () => {
+    const sent = { key: '1', title: 'T' }
+    expect(
+      nowPlayingFrom({
+        ...sent,
+        time: { position: 30, duration: 210, at: 1000 },
+        dj: { on: 'stretch', last: 'stretch', station: 'yes' },
+        can: { previous: false },
+        upNext: [
+          { id: 8, title: 'Pool', artist: 'Paramore', cover: 'https://music.example.com/c' },
+          { id: 'nine', title: 'X' },
+          { id: 10 },
+          { id: 11, title: 'Hard Times' },
+          { id: 12, title: 'Fourth' },
+        ],
+      }),
+    ).toMatchObject({
+      time: { position: 30, duration: 210, at: 1000 },
+      dj: { on: 'stretch', last: 'stretch', station: false },
+      can: { previous: false, next: true },
+      upNext: [
+        { id: 8, title: 'Pool', artist: 'Paramore', cover: 'https://music.example.com/c' },
+        { id: 11, title: 'Hard Times', artist: null, cover: null },
+        { id: 12, title: 'Fourth', artist: null, cover: null },
+      ],
+    })
+    const odd = nowPlayingFrom({ ...sent, time: { position: -1, duration: 210, at: 1000 }, dj: 'stretch', upNext: 'all' })
+    expect([odd?.time, odd?.dj, odd?.upNext]).toEqual([undefined, undefined, undefined])
+  })
 })
 
 describe('a shortcut’s rating', () => {

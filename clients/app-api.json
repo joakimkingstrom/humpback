@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "30"
+    "version": "32"
   },
   "components": {
     "schemas": {
@@ -6083,6 +6083,25 @@
       },
       "QueueCreate": {
         "properties": {
+          "dj": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bridge",
+                  "stretch",
+                  "freeze",
+                  "contempo",
+                  "twofer",
+                  "groupie",
+                  "friends"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item_keys": {
             "items": {
               "type": "integer"
@@ -17278,6 +17297,6 @@
       }
     }
   },
-  "x-humpback-api-level": 30,
+  "x-humpback-api-level": 32,
   "x-humpback-api-oldest": 8
 }

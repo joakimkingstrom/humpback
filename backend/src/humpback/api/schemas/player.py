@@ -24,7 +24,10 @@ class QueueItemOut(BaseModel):
     item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
     item_key: int
     colour: str | None = Field(
-        default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+        default=None,
+        description="Its album cover's liveliest colour (#rrggbb), for colours from what's "
+        "playing: the most colourful hue, by how much of the cover has it. None: not worked "
+        "out yet, or a cover without colour.",
     )
     cover_of: CoverOf | None = Field(
         default=None, description="A cover (Cover songs): whose song it is."
@@ -176,6 +179,11 @@ class QueueCreate(BaseModel):
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     shuffle: bool = False
     start_item_key: int | None = Field(default=None, description="Start at this song.")
+    dj: GuestDj | None = Field(
+        default=None,
+        description="A DJ on it from the start (not on a station, which has its own). None: "
+        "no DJ, as anything new starts.",
+    )
 
 
 class DescribeIn(BaseModel):
@@ -607,7 +615,8 @@ class StationTune(BaseModel):
 
 
 class QueueDjIn(BaseModel):
-    """The DJ on what's playing (kept for the person, for whatever they play next too)."""
+    """The DJ on what's playing. One put on is kept for the person as the DJ they chose last
+    (`guest_dj`); none leaves that be."""
 
     dj: GuestDj | None
 

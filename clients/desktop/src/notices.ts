@@ -77,5 +77,27 @@ export function nowPlayingFrom(sent: unknown): NowPlaying | null {
     out.scale = s.scale
     out.like = s.like === 8 || s.like === 10 ? s.like : 6
   }
+  // (7) For the Mac widget.
+  const number = (v: unknown, min = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : null)
+  const time = s.time as Record<string, unknown> | null | undefined
+  if (time && typeof time === 'object') {
+    const [position, duration, at] = [number(time.position), number(time.duration), number(time.at)]
+    if (position !== null && duration !== null && at !== null) out.time = { position, duration, at }
+  }
+  const dj = s.dj as Record<string, unknown> | null | undefined
+  if (dj && typeof dj === 'object') out.dj = { on: text(dj.on, 50), last: text(dj.last, 50), station: dj.station === true }
+  const can = s.can as Record<string, unknown> | null | undefined
+  if (can && typeof can === 'object') out.can = { previous: can.previous !== false, next: can.next !== false }
+  if (Array.isArray(s.upNext)) {
+    out.upNext = s.upNext
+      .slice(0, 10)
+      .flatMap((x: unknown) => {
+        const t = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+        const id = number(t.id, 1)
+        const title = text(t.title)
+        return id !== null && Number.isInteger(id) && title ? [{ id, title, artist: text(t.artist), cover: text(t.cover, 2000) }] : []
+      })
+      .slice(0, 3)
+  }
   return out
 }

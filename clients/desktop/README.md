@@ -25,6 +25,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/browserSignIn.ts`: signing in from your browser. The app keeps a secret, opens your server's `/app-sign-in` page with its hash, and listens on 127.0.0.1 for the code the browser brings back; Play swaps the two for a session (the bridge's version 4).
 - `src/titleBar.ts`: the window's own title bar. Play draws it as its header once it has said it handles it (the bridge's version 3); on Windows and Linux, the window's buttons take the page's colours.
+- `src/widget.ts` and `macos-widget/`: the Mac widget, a SwiftUI widget extension inside the app (`Contents/PlugIns`). The app writes what's playing into a folder the two share (the App Group `NMZYQ23YQ8.com.humpback.desktop`, which macOS gives the app through `native/widgets.node`) and asks macOS to draw the widget again. The widget's buttons write what they ask into the folder's `requests/` and signal the app, which passes it on to Play (the bridge's version 7). Its DJ logos are made from Play's with `macos-widget/update-dj-logos.py`.
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
 - `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.
@@ -59,6 +60,8 @@ npm run dist         # the installers for this system, in release/
 To try Play's changes in the app, point it at a server running your branch (**Change server…**). A local Vite server works too, for example `http://localhost:5173`.
 
 On a Mac with signing certificates in the keychain, `npm run dist` tries to sign with them. To build unsigned, use `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist`.
+
+On a Mac, `npm run dist` also builds the widget and `widgets.node`, which needs Xcode (`scripts/after-pack.cjs` puts them in the app and signs the widget). The widget's Xcode project is made from `macos-widget/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) when it's installed, and kept in the repository for when it isn't: run `xcodegen` in `macos-widget/` after adding or removing a file. macOS only shows the widget from a signed app. To work on how it looks, open `macos-widget/HumpbackWidget.xcodeproj` and use its previews.
 
 ## Releases
 

@@ -6,8 +6,9 @@ import { guestDjOf } from './stations'
 /** Where the DJ on what plays was kept before it was kept for the person. */
 const BROWSER_KEY = 'humpback-guest-dj'
 
-/** The engine follows the DJ the person chose for what plays (kept with their settings, so it
- * follows them to every device). One chosen while it was kept in the browser moves over, once. */
+/** The engine knows the DJ the person chose last for what plays (kept with their settings, so
+ * it follows them to every device). One chosen while it was kept in the browser moves over,
+ * once. */
 export function useGuestDjSetting() {
   const me = useMe().data
   const chosen = usePlayerSettings().guest_dj ?? null

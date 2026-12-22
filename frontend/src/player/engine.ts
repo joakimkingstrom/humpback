@@ -1377,6 +1377,8 @@ export function setPlayerOptions(next: PlayerOptions) {
 /** Start playing something: songs, an album, a playlist or an artist. (A
  * station starts with `startStation`.) */
 export async function start(libraryId: number, what: QueueSource, label: string | null = null): Promise<void> {
+  // Anything new starts without a DJ, unless one was chosen while nothing played.
+  const dj = state.queueId === null ? state.guestDj : null
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = what
@@ -1396,7 +1398,7 @@ export async function start(libraryId: number, what: QueueSource, label: string 
   })
   autoStarting = false
   try {
-    const q = await createQueue(libraryId, what)
+    const q = await createQueue(libraryId, dj ? { ...what, dj } : what)
     take(q, null)
     await playIndex(state.index)
   } catch (error) {
@@ -1664,12 +1666,16 @@ export function setGuestDj(dj: GuestDj | null): Promise<void> {
 // DJ changes, one after another.
 let djChange: Promise<void> = Promise.resolve()
 
-/** The DJ the person has chosen for what plays (Settings → Play keeps it, on every device):
- * shown while nothing plays, and the server puts it on what's started next. */
+/** The DJ the person chose last for what plays (kept with their settings, on every device):
+ * the one a DJ button turns on. Anything new starts without a DJ. */
 let preferredDj: GuestDj | null = null
 export function setPreferredDj(dj: GuestDj | null) {
   preferredDj = dj
-  if (state.queueId === null || state.station) set({ guestDj: dj })
+}
+
+/** The DJ the person has chosen for what plays (null: none). */
+export function preferredGuestDj(): GuestDj | null {
+  return preferredDj
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with
@@ -1950,7 +1956,7 @@ export function stop() {
     error: null,
     station: null,
     radio: false,
-    guestDj: preferredDj,
+    guestDj: null,
     dj: [],
     close: [],
     moar: [],

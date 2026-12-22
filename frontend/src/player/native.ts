@@ -4,8 +4,28 @@ import { keys } from '../api/hooks'
 import { imageUrl, libraryKeys } from '../api/library'
 import { connectAppNavigation, type AppHistory } from '../appNavigation'
 import { liked, STARS as HALF_STARS, type RatingScale } from '../components/ratingScale'
+import { openNowPlaying } from './nowPlaying'
+import { guestDjOf, OUR_DJS } from './stations'
 import { reloadPlay } from '../reload'
-import { current, getPlayerState, handOver, moar, next, previous, setItemRating, showNote, subscribePlayer, toggle } from './engine'
+import {
+  canGoBack,
+  canSkip,
+  current,
+  getPlayerState,
+  handOver,
+  jumpTo,
+  moar,
+  next,
+  preferredGuestDj,
+  previous,
+  setGuestDj,
+  setItemRating,
+  showNote,
+  subscribePlayer,
+  toggle,
+  tuneStation,
+  type PlayerState,
+} from './engine'
 
 /**
  * The desktop app (clients/desktop): when Play runs in it, the app gives it a bridge,
@@ -28,6 +48,12 @@ type Command =
   | { kind: 'reload'; fully: boolean }
   /** (5) Undo the rating the app's shortcut asked for (its notification's Undo). */
   | { kind: 'undo-rating'; id: number }
+  /** (7) The DJ on what's playing (a station's own, or the guest DJ): off (null), or this one. */
+  | { kind: 'dj'; dj: string | null }
+  /** (7) Play this queue item (from Up next); nothing if it's left the queue. */
+  | { kind: 'play-item'; id: number }
+  /** (7) Open Now playing (the widget's cover). */
+  | { kind: 'now-playing' }
 
 export type NowPlayingForApp = {
   key: string
@@ -40,7 +66,22 @@ export type NowPlayingForApp = {
   /** (6) How the person rates (ratingScale.ts): the app's tray and shortcuts follow it. */
   scale: RatingScale['scale']
   like: RatingScale['like']
+  /** (7) Where in the track: `position` seconds at `at` (ms since 1970), of `duration`. Told
+   * again when it jumps (a pause, a seek), not as it runs: the app counts on from `at`. */
+  time: { position: number; duration: number; at: number }
+  /** (7) The DJ: the one on now (a station's own, or the guest DJ; null: none), and the one
+   * turning it on brings back (the last one on, else the guest DJ setting). */
+  dj: { on: string | null; last: string | null; station: boolean }
+  /** (7) Whether the buttons work: a station's rules can stop skipping and going back. */
+  can: { previous: boolean; next: boolean }
+  /** (7) The next few tracks, with their queue items (for `play-item`) and small covers. */
+  upNext: { id: number; title: string; artist: string | null; cover: string | null }[]
 }
+
+/** How many of the next tracks the app hears of, and their covers' size (the widget's 28
+ * points, at 2×). */
+const UP_NEXT = 3
+const UP_NEXT_COVER = 64
 
 type NativeBridge = {
   version: number
@@ -75,23 +116,53 @@ export function scaleFrom(qc: QueryClient): RatingScale {
   return { scale: chosen?.scale ?? HALF_STARS.scale, like: chosen?.like ?? HALF_STARS.like }
 }
 
+/** The DJ on now: a station's own (its "none" is none), or the guest DJ. */
+function djOn(s: PlayerState): string | null {
+  if (s.station) return s.station.spec.dj === 'none' ? null : s.station.spec.dj
+  return s.guestDj
+}
+
+/** The DJ last on (what turning it on again brings back), this session. */
+let lastDj: string | null = null
+
 /** What's playing, as the app wants it (null: nothing). */
 export function nowPlayingForApp(scale: RatingScale = HALF_STARS): NowPlayingForApp | null {
   const s = getPlayerState()
   const item = current()
   if (!item || s.libraryId === null) return null
   const cover = imageUrl(s.libraryId, item.thumb, 256)
+  const whole = (address: string | null) => (address ? new URL(address, location.origin).href : null)
+  const on = djOn(s)
+  if (on) lastDj = on
   return {
     key: String(item.item_id),
     title: item.title,
     artist: item.artist ?? null,
     album: item.album ?? null,
-    cover: cover ? new URL(cover, location.origin).href : null,
+    cover: whole(cover),
     playing: s.status === 'playing',
     rating: item.user_rating ?? null,
     scale: scale.scale,
     like: scale.like,
+    time: { position: s.position, duration: s.duration, at: Date.now() },
+    dj: { on, last: lastDj ?? preferredGuestDj(), station: s.station !== null },
+    can: { previous: canGoBack(), next: canSkip() },
+    upNext: s.items.slice(s.index + 1, s.index + 1 + UP_NEXT).map((x) => ({
+      id: x.item_id,
+      title: x.title,
+      artist: x.artist ?? null,
+      cover: whole(imageUrl(s.libraryId!, x.thumb, UP_NEXT_COVER)),
+    })),
   }
+}
+
+/** The same as what the app was last told, but for the time having run on as it does: then
+ * `now` keeps the time it was told (so the app isn't told every second). */
+export function steadyTime(now: NowPlayingForApp | null, told: NowPlayingForApp | null): NowPlayingForApp | null {
+  if (!now || !told || now.key !== told.key || now.playing !== told.playing) return now
+  const ran = now.playing ? (now.time.at - told.time.at) / 1000 : 0
+  const close = Math.abs(told.time.position + ran - now.time.position) < 1.5 && Math.abs(told.time.duration - now.time.duration) < 1
+  return close ? { ...now, time: told.time } : now
 }
 
 /** Connect Play to the desktop app, if it's in it: returns how to disconnect. */
@@ -99,12 +170,14 @@ export function connectNative(qc: QueryClient): () => void {
   const native = nativeBridge()
   if (!native) return () => undefined
   let said = ''
+  let told: NowPlayingForApp | null = null
   const tell = () => {
-    const now = nowPlayingForApp(scaleFrom(qc))
+    const now = steadyTime(nowPlayingForApp(scaleFrom(qc)), told)
     // (The player's state changes many times a second as it plays: the app hears of changes.)
     const words = JSON.stringify(now)
     if (words === said) return
     said = words
+    told = now
     native.nowPlaying(now)
   }
   tell()
@@ -195,6 +268,26 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
       return reloadPlay(qc, { fully: command.fully === true })
     case 'undo-rating':
       return undoRating(command.id, qc)
+    case 'dj':
+      return setDj(command.dj)
+    case 'play-item':
+      return jumpTo(command.id)
+    case 'now-playing':
+      return openNowPlaying()
+  }
+}
+
+/** Turn the DJ off (null), or on: a station's own, or the guest DJ. A DJ this Play doesn't know
+ * does nothing. */
+async function setDj(dj: string | null) {
+  if (getPlayerState().station) {
+    const chosen = dj === null ? 'none' : OUR_DJS.find((d) => d === dj)
+    if (chosen) await tuneStation({ dj: chosen })
+  } else if (dj === null) {
+    await setGuestDj(null)
+  } else {
+    const chosen = guestDjOf(dj)
+    if (chosen) await setGuestDj(chosen)
   }
 }
 

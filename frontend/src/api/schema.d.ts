@@ -3017,7 +3017,8 @@ export interface paths {
         /**
          * Create Queue
          * @description Start a play queue (with each track's loudness ramps). A station's goes on as it plays
-         *     (the server keeps it ten tracks ahead); anything else has the person's DJ on it.
+         *     (the server keeps it ten tracks ahead), with its own DJ; anything else starts without a
+         *     DJ, unless one is asked for (`dj`).
          */
         post: operations["create_queue_api_libraries__library_id__player_queues_post"];
         delete?: never;
@@ -3195,9 +3196,10 @@ export interface paths {
         get?: never;
         /**
          * Set Queue Dj
-         * @description The DJ on what's playing (kept for the person, on every device): it starts with the
-         *     track playing. A different DJ (or none) first takes out the last one's tracks still to
-         *     come.
+         * @description The DJ on what's playing: it starts with the track playing. A different DJ (or none)
+         *     first takes out the last one's tracks still to come. One put on is kept for the person,
+         *     on every device, as the DJ they chose last (what a DJ button turns on); none leaves that
+         *     be. Anything new starts without a DJ.
          */
         put: operations["set_queue_dj_api_libraries__library_id__player_queues__queue_id__dj_put"];
         post?: never;
@@ -20593,7 +20595,7 @@ export interface components {
             bridge_max: number;
             /**
              * Guest Dj
-             * @description The DJ on what you play (not a station), on every device: its tracks go in after each of yours as it starts. None: no DJ.
+             * @description The DJ you chose last for what you play (not a station), on every device: the one a DJ button turns on. Anything new starts without a DJ. None: none chosen yet.
              */
             guest_dj?: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
         };
@@ -21643,10 +21645,16 @@ export interface components {
              * @description Start at this song.
              */
             start_item_key?: number | null;
+            /**
+             * Dj
+             * @description A DJ on it from the start (not on a station, which has its own). None: no DJ, as anything new starts.
+             */
+            dj?: ("bridge" | "stretch" | "freeze" | "contempo" | "twofer" | "groupie" | "friends") | null;
         };
         /**
          * QueueDjIn
-         * @description The DJ on what's playing (kept for the person, for whatever they play next too).
+         * @description The DJ on what's playing. One put on is kept for the person as the DJ they chose last
+         *     (`guest_dj`); none leaves that be.
          */
         QueueDjIn: {
             /** Dj */
@@ -21666,7 +21674,7 @@ export interface components {
             item_key: number;
             /**
              * Colour
-             * @description Its album cover's main colour (#rrggbb), when worked out.
+             * @description Its album cover's liveliest colour (#rrggbb), for colours from what's playing: the most colourful hue, by how much of the cover has it. None: not worked out yet, or a cover without colour.
              */
             colour?: string | null;
             /** @description A cover (Cover songs): whose song it is. */
