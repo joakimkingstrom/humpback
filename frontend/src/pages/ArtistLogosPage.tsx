@@ -911,10 +911,11 @@ export function ArtistHeaderChooser({
         )}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       </div>
-      {/* (On its own page: floats at the foot of the screen, above the tab bar or the
-          now-playing bar.) */}
+      {/* (In the dialog: across it, as its header's line is, on the dialog's own glass. On
+          its own page: floats at the foot of the screen, above the tab bar or the
+          now-playing bar, on a background of its own.) */}
       <div
-        className={`-mx-1 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-1 pt-3 ${onDone ? '' : 'sticky bottom-20 z-20 pb-3 md:bottom-[var(--np-bottom,0px)]'}`}
+        className={`flex shrink-0 items-center justify-end gap-2 border-t border-border pt-3 ${onDone ? '-mx-5 px-5' : 'sticky bottom-20 z-20 -mx-1 bg-surface px-1 pb-3 md:bottom-[var(--np-bottom,0px)]'}`}
       >
         {changed && !save.isPending && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
         {(onDone || changed) && (
