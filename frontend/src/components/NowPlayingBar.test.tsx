@@ -36,17 +36,20 @@ beforeEach(() => {
     vi.fn(async (input: Request) =>
       input.url.endsWith('/timeline')
         ? new Response(null, { status: 204 })
-        : new Response(
-            JSON.stringify({
-              queue_id: 77,
-              version: 1,
-              selected_item_id: 500,
-              total: 3,
-              shuffled: false,
-              items: [item, { ...item, item_id: 501, item_key: 301, title: 'Karma Police' }],
-            }),
-            { headers: { 'content-type': 'application/json' } },
-          ),
+        : // (No libraries, so no other players to carry on from: see CarryOn.test.)
+          new URL(input.url).pathname === '/api/libraries'
+          ? new Response('[]', { headers: { 'content-type': 'application/json' } })
+          : new Response(
+              JSON.stringify({
+                queue_id: 77,
+                version: 1,
+                selected_item_id: 500,
+                total: 3,
+                shuffled: false,
+                items: [item, { ...item, item_id: 501, item_key: 301, title: 'Karma Police' }],
+              }),
+              { headers: { 'content-type': 'application/json' } },
+            ),
     ),
   )
   HTMLMediaElement.prototype.play = vi.fn(function (this: HTMLMediaElement) {

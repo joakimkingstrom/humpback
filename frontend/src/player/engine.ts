@@ -1491,6 +1491,30 @@ export async function resumeSession(libraryId: number, s: Resumable): Promise<vo
   await playIndex(state.index, { at: s.position })
 }
 
+/** Carry on here from another of the person's players (the iPhone app, another browser): the
+ * same queue on the server, at the track it's on and from where it is there. When the queue's
+ * moved on (the track isn't in it any more), what's here stays as it was. */
+export async function carryOn(libraryId: number, queueId: number, itemId: number, position: number): Promise<void> {
+  const was = state.status
+  set({ status: 'loading', error: null })
+  let q: Queue
+  try {
+    q = await fetchQueue(libraryId, queueId, itemId, WINDOW)
+    if (!q.items.some((x) => x.item_id === itemId)) throw new Error('gone')
+  } catch {
+    set({ status: was === 'loading' ? 'idle' : was, error: 'That queue’s moved on: the track isn’t in it any more.' })
+    return
+  }
+  keepBefore()
+  if (was !== 'idle' && current()) timeline('stopped')
+  source = null
+  set({ libraryId, label: null, dj: [], close: [], moar: [], autoplayed: false })
+  // (A station, a DJ: as the queue says, see whatPlaysIt.)
+  take(q, itemId)
+  set({ repeat: radioRepeat(state.radio) })
+  await playIndex(state.index, { at: position })
+}
+
 /** What played before what's playing was started, to go back to (a mistaken tap on a radio,
  * say): kept in this tab only. */
 let before: (Resumable & { libraryId: number }) | null = null
@@ -2053,11 +2077,27 @@ function remember() {
   localStorage.setItem(STORE_KEY, JSON.stringify(s))
 }
 
+const PLAYED_HERE_KEY = 'humpback-played-here'
+
+/** When this browser last played (or paused, or stopped): what another player has played since
+ * is offered to carry on with here (player/carryOn.ts). */
+export function playedHere(): number {
+  return Number(localStorage.getItem(PLAYED_HERE_KEY)) || 0
+}
+function markPlayedHere() {
+  try {
+    localStorage.setItem(PLAYED_HERE_KEY, String(Date.now()))
+  } catch {
+    // (Storage turned off: other players are offered as if nothing had played here.)
+  }
+}
+
 let lastTimeline = 0
 function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: number) {
   const item = current()
   if (!item || state.libraryId === null || state.queueId === null) return
   lastTimeline = Date.now()
+  markPlayedHere()
   const queueId = state.queueId
   void sendTimeline(state.libraryId, {
     queue_id: queueId,

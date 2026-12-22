@@ -68,6 +68,7 @@ import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
 import { barGlass } from './looks'
+import { CarryOnOffer } from './CarryOn'
 
 /**
  * The now-playing bar, at the foot of every page while something is playing or paused (as
@@ -92,14 +93,20 @@ export function NowPlayingBar() {
   }, [barShown])
   if (!item || player.libraryId === null) {
     // Nothing playing (a radio that couldn't start, say): the message on its own.
-    return player.error ? (
-      <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
-        <ErrorLine text={player.error} mini alone />
-      </div>
-    ) : null
+    return (
+      <>
+        {player.error && (
+          <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
+            <ErrorLine text={player.error} mini alone />
+          </div>
+        )}
+        <CarryOnOffer />
+      </>
+    )
   }
   return (
     <>
+      <CarryOnOffer />
       <div className={`shrink-0 max-md:hidden ${mini ? '' : 'h-[76px]'}`} aria-hidden />
       <Frame player={player} item={item} mini={mini} setMini={setMini} />
     </>
