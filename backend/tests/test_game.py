@@ -378,11 +378,8 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
                 "title = 'Karma Police - 2008 Remaster', original_title = 'Radiohead'"
             )
         )
-        # (Postgres works these two out itself: they can't be given.)
-        await db.execute(text("ALTER TABLE t DROP COLUMN file_format, DROP COLUMN live_title"))
-        names = ", ".join(
-            c.name for c in Track.__table__.columns if c.name not in ("file_format", "live_title")
-        )
+        # (Not the columns Postgres works out itself: they can't be given.)
+        names = ", ".join(c.name for c in Track.__table__.columns if c.computed is None)
         await db.execute(text(f"INSERT INTO tracks ({names}) SELECT {names} FROM t"))  # noqa: S608 (column names from the model)
         await db.commit()
 

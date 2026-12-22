@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
 from humpback.db import get_sessionmaker
+from humpback.db.fold import sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -31,7 +32,12 @@ from humpback.db.models import (
     User,
     UserItemState,
 )
-from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.library.queries import (
+    VARIOUS,
+    like_pattern,
+    plays_of,
+    visible,
+)
 from humpback.sync.parse import core_title, normalise_artist
 from humpback.sync.runner import RELEASE_TYPE
 from humpback.tags.read import LYRICS_READER
@@ -168,23 +174,24 @@ async def reference(
         sort, desc, versions = "year", False, "all"
         then = ()
 
-    # By the album's artist; on a compilation of various artists, by the track's own.
-    album_artist = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    # By the album's artist; on a compilation of various artists, by the track's own. (Names
+    # by their letters and digits only, as the A to Z index files them.)
+    album_artist = sort_key(func.coalesce(Artist.title_sort, Artist.title))
     by_artist = case(
         (
             and_(
                 func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)),
                 Track.original_title.is_not(None),
             ),
-            func.lower(Track.original_title),
+            sort_key(Track.original_title),
         ),
-        else_=func.coalesce(album_artist, func.lower(Track.original_title)),
+        else_=func.coalesce(album_artist, sort_key(Track.original_title)),
     )
-    by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
+    by_title = sort_key(func.coalesce(Track.title_sort, Track.title))
     primary: dict[str, Any] = {
         "title": by_title,
         "artist": by_artist,
-        "album": func.lower(func.coalesce(Album.title_sort, Album.title)),
+        "album": sort_key(func.coalesce(Album.title_sort, Album.title)),
         "year": Album.year,
         "length": Track.duration_ms,
         "plays": plays,

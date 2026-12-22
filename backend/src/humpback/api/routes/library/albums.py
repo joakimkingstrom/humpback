@@ -4,7 +4,6 @@ its video."""
 from __future__ import annotations
 
 import datetime as dt
-import unicodedata
 from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, status
@@ -41,13 +40,16 @@ from humpback.api.schemas import (
     RecentItem,
     TagAlbum,
 )
+from humpback.db.fold import folded
 from humpback.db.models import Album, Artist, LibraryConnection, Peer, Track
 from humpback.history import stats
 from humpback.library.queries import (
     album_has_tag,
+    artist_sort_key,
     artist_sort_name,
     first_key,
     like_pattern,
+    name_order,
     plays_of,
     visible,
 )
@@ -69,20 +71,25 @@ def _album_order(
     """How Library → Albums orders its albums: each sort's first key, the way it runs (most
     first or not), turned round with `reverse`, then what breaks ties (and after them the
     album's key)."""
-    by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
+    title = func.coalesce(Album.title_sort, Album.title)
+    by_title = name_order(title, key=Album.title_key)
+    if sort == "artist":
+        return [
+            *name_order(
+                artist_sort_name(ignore_articles), reverse, artist_sort_key(ignore_articles)
+            ),
+            Album.year.nulls_last(),
+            *by_title,
+        ]
+    if sort == "title":
+        return name_order(title, reverse, Album.title_key)
     orders: dict[str, tuple[Any, bool, list[Any]]] = {
-        "artist": (
-            func.lower(artist_sort_name(ignore_articles)),
-            False,
-            [Album.year.nulls_last(), by_title],
-        ),
-        "title": (by_title, False, []),
-        "newest": (Album.year, True, [by_title]),
-        "oldest": (Album.year, False, [by_title]),
+        "newest": (Album.year, True, by_title),
+        "oldest": (Album.year, False, by_title),
         "added": (Album.added_at, True, []),
-        "rating": (state.user_rating, True, [by_title]),
-        "plays": (plays_of(state), True, [by_title]),
-        "popularity": (Album.popularity, True, [by_title]),
+        "rating": (state.user_rating, True, by_title),
+        "plays": (plays_of(state), True, by_title),
+        "popularity": (Album.popularity, True, by_title),
     }
     first, most_first, then = orders[sort]
     return [first_key(first, most_first, reverse), *then]
@@ -187,12 +194,6 @@ PARTS_FROM = 20
 MOST_PARTS = 10
 
 
-def _folded(name: object) -> str:
-    """A name's letters and digits, upper case and without accents ("Lá Roux" -> "LAROUX")."""
-    plain = unicodedata.normalize("NFKD", str(name or "")).upper()
-    return "".join(c for c in plain if "A" <= c <= "Z" or "0" <= c <= "9")
-
-
 def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
     """The narrower jumps under one letter, from its albums' names (with their positions, in
     order): by their first two letters; one of those holding over half of them is split by the
@@ -207,7 +208,7 @@ def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
             found.setdefault(name[:depth] or name, []).append((position, name))
         return found
 
-    items = [(p, _folded(n)) for p, n in names]
+    items = [(p, folded(n).upper()) for p, n in names]
     groups = group(items, 2)
     big = max(groups, key=lambda k: len(groups[k]))
     if len(groups[big]) * 2 > len(items) and len(big) == 2:
@@ -226,9 +227,10 @@ def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
 
 
 def _letter(name: object) -> str:
-    """The letter a name is listed under: its first, without accents; "#" for a number or
-    anything else (symbols, other scripts)."""
-    first = unicodedata.normalize("NFKD", str(name or "").strip()[:1]).upper()[:1]
+    """The letter a name is listed under: the first of its letters and digits, without
+    accents (so "(What's the Story)" is under W, as it's sorted); "#" for a number, or for a
+    name with no letter of A to Z (symbols, other scripts)."""
+    first = folded(name)[:1].upper()
     return first if "A" <= first <= "Z" else "#"
 
 

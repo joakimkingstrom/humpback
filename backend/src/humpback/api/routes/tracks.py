@@ -47,6 +47,7 @@ from humpback.api.schemas import (
     TrackValues,
 )
 from humpback.artist_countries import countries_of
+from humpback.db.fold import sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -59,7 +60,13 @@ from humpback.db.models import (
     Track,
     TrackAnalysis,
 )
-from humpback.library.queries import VARIOUS, artist_sort_name, like_pattern, plays_of, visible
+from humpback.library.queries import (
+    VARIOUS,
+    artist_sort_key,
+    like_pattern,
+    plays_of,
+    visible,
+)
 from humpback.tags.lyrics_kinds import Kind, best
 from humpback.tags.read import LYRICS_READER
 
@@ -382,7 +389,7 @@ async def _scope(
             Album.year,
             Album.title,
             func.lower(Album.title).label("title_lower"),
-            func.lower(func.coalesce(Album.title_sort, Album.title)).label("sort_title"),
+            Album.title_key.label("sort_title"),
             album_kind.label("kind"),
             # A live album: one Plex calls live, or one called "… Live …" or after a date,
             # as bootlegs are.
@@ -399,7 +406,7 @@ async def _scope(
         select(
             Artist.item_key,
             Artist.title,
-            func.lower(artist_sort_name(load_preferences(user).ignore_articles)).label("sort_name"),
+            artist_sort_key(load_preferences(user).ignore_articles).label("sort_name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.library_id == conn.library_id)
@@ -623,11 +630,11 @@ async def _listing(
     # tracks stay together whoever is featured on them; on a compilation of various artists,
     # each track's own artist (as it's written).
     by_artist = case(
-        (and_(ar.c.various, Track.original_title.is_not(None)), func.lower(Track.original_title)),
-        else_=func.coalesce(ar.c.sort_name, func.lower(Track.original_title)),
+        (and_(ar.c.various, Track.original_title.is_not(None)), sort_key(Track.original_title)),
+        else_=func.coalesce(ar.c.sort_name, sort_key(Track.original_title)),
     )
     primary: dict[str, Any] = {
-        "title": func.lower(func.coalesce(Track.title_sort, Track.title)),
+        "title": Track.title_key,
         "artist": by_artist,
         "album": al.c.sort_title,
         "year": al.c.year,
