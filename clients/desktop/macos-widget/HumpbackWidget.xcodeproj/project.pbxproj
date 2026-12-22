@@ -1,0 +1,343 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2044C1DF04E525FB319EC3A9 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFEC9202E64CDD09CDC70A3E /* AppIntents.framework */; };
+		2AA375D0DB20E962938431E4 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44F7C3E65A46446137305B7C /* Views.swift */; };
+		444BD4A65C24FA34EC504372 /* DjMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */; };
+		4BB8116B271CAAA6BA82F877 /* DjLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3216888273E405EF88B3BE6A /* DjLogo.swift */; };
+		4DEC489709F6B0CF632F5812 /* HumpbackWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */; };
+		AF57796724308DC9D1973413 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 036107E9ACF563B99A6E666A /* WidgetKit.framework */; };
+		B18A2290ED711372E8EE0BBF /* Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 492B2DAC093906A8DD187523 /* Shared.swift */; };
+		CE7D94B79B9BE5DBF3442A3E /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6ABE2E5465A4C35A6AE17933 /* SwiftUI.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		036107E9ACF563B99A6E666A /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumpbackWidget.swift; sourceTree = "<group>"; };
+		2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjMarks.swift; sourceTree = "<group>"; };
+		3216888273E405EF88B3BE6A /* DjLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjLogo.swift; sourceTree = "<group>"; };
+		32C7058CA5CACC438FEA6991 /* HumpbackWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HumpbackWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		44F7C3E65A46446137305B7C /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		492B2DAC093906A8DD187523 /* Shared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
+		6ABE2E5465A4C35A6AE17933 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		AFEC9202E64CDD09CDC70A3E /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A8BB873E688E0D35232C1F25 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF57796724308DC9D1973413 /* WidgetKit.framework in Frameworks */,
+				CE7D94B79B9BE5DBF3442A3E /* SwiftUI.framework in Frameworks */,
+				2044C1DF04E525FB319EC3A9 /* AppIntents.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		148A6FB4E233F6712C547A33 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				AFEC9202E64CDD09CDC70A3E /* AppIntents.framework */,
+				6ABE2E5465A4C35A6AE17933 /* SwiftUI.framework */,
+				036107E9ACF563B99A6E666A /* WidgetKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		1D02BCA768743EBF1D971EBE = {
+			isa = PBXGroup;
+			children = (
+				B25B12284966CE5D93541E54 /* Sources */,
+				148A6FB4E233F6712C547A33 /* Frameworks */,
+				4C6E89D9AAFE1B9504314540 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4C6E89D9AAFE1B9504314540 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				32C7058CA5CACC438FEA6991 /* HumpbackWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B25B12284966CE5D93541E54 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				3216888273E405EF88B3BE6A /* DjLogo.swift */,
+				2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */,
+				0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */,
+				492B2DAC093906A8DD187523 /* Shared.swift */,
+				44F7C3E65A46446137305B7C /* Views.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B5E2F56465FE05A312371553 /* HumpbackWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 99153EEA65C612BA32E3F5AC /* Build configuration list for PBXNativeTarget "HumpbackWidget" */;
+			buildPhases = (
+				8F6579DB00DB381461275169 /* Sources */,
+				A8BB873E688E0D35232C1F25 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HumpbackWidget;
+			packageProductDependencies = (
+			);
+			productName = HumpbackWidget;
+			productReference = 32C7058CA5CACC438FEA6991 /* HumpbackWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E9FBBC42275AD297D86A9CDE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 63B165DF187420155BD73749 /* Build configuration list for PBXProject "HumpbackWidget" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1D02BCA768743EBF1D971EBE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4C6E89D9AAFE1B9504314540 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B5E2F56465FE05A312371553 /* HumpbackWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8F6579DB00DB381461275169 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4BB8116B271CAAA6BA82F877 /* DjLogo.swift in Sources */,
+				444BD4A65C24FA34EC504372 /* DjMarks.swift in Sources */,
+				4DEC489709F6B0CF632F5812 /* HumpbackWidget.swift in Sources */,
+				B18A2290ED711372E8EE0BBF /* Shared.swift in Sources */,
+				2AA375D0DB20E962938431E4 /* Views.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4AE51E1862446628FA556A3F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7EFA1658BE6D58880F378137 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A8846C2912725713F18E4369 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = HumpbackWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.0.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.humpback.desktop.widget;
+				PRODUCT_NAME = HumpbackWidget;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		C2D7331751B97476349F63AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = HumpbackWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.0.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.humpback.desktop.widget;
+				PRODUCT_NAME = HumpbackWidget;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		63B165DF187420155BD73749 /* Build configuration list for PBXProject "HumpbackWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AE51E1862446628FA556A3F /* Debug */,
+				7EFA1658BE6D58880F378137 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		99153EEA65C612BA32E3F5AC /* Build configuration list for PBXNativeTarget "HumpbackWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A8846C2912725713F18E4369 /* Debug */,
+				C2D7331751B97476349F63AE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E9FBBC42275AD297D86A9CDE /* Project object */;
+}
