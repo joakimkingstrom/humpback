@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type DependencyList, type
  * Laid out afresh on every frame, the page jumped as its cards rewrapped, and the browser dropped
  * frames remeasuring them.
  */
-export const GLIDE_MS = 450
+/** How long a panel or the sidebar takes to move, and what's on the page with it (ms). */
+export const GLIDE_MS = 600
 export const GLIDE_EASE = 'cubic-bezier(.2,.8,.2,1)'
 
 /** The animations' clock (the time of the frame being drawn). */

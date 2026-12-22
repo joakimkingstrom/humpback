@@ -29,7 +29,7 @@ import { useSidebarDrag, type DragList, type Dragged, type Target } from './side
 import { useSwipeAway, type Upright } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
-import { slidePage } from './pageGlide'
+import { GLIDE_MS, slidePage } from './pageGlide'
 import { frameGlass } from './looks'
 
 /**
@@ -89,7 +89,7 @@ type Entry = {
 }
 
 /** How long the sidebar takes to narrow or widen (ms). */
-const MOVE_MS = 400
+const MOVE_MS = GLIDE_MS
 
 export function PlaySidebar() {
   const { active } = useActiveLibrary()
@@ -212,7 +212,8 @@ export function PlaySidebar() {
  * middle glides there, as long as the sidebar takes to narrow: when it's narrow, what it shows
  * then is just where it was, so nothing jumps. */
 const FADE = 'transition-opacity duration-200 starting:opacity-0 group-data-[narrow]/sb:opacity-0'
-const GLIDE = 'duration-[400ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
+// (As long as the sidebar takes to move: GLIDE_MS.)
+const GLIDE = 'duration-[600ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
 /** The sidebar's padding (px). */
 const PAD = 10
