@@ -717,10 +717,24 @@ async def test_ratings_and_plays_come_over_from_plex(
     )
     got = (await _rows(facts, ours=ours))[0]
     assert got[0] >= 1 and got[0] == got[1] and got[2:] == (1, 1), got
+    # Reading the folder again with nothing new writes nothing: the rows from the files are
+    # compared with what was brought on them, and the genres with those there (a row written
+    # again moves: its ctid changes).
+    written = (
+        "SELECT (SELECT array_agg(ctid::text ORDER BY ctid) FROM tracks WHERE library_id = :ours),"
+        " (SELECT array_agg(ctid::text ORDER BY ctid) FROM albums WHERE library_id = :ours),"
+        " (SELECT array_agg(ctid::text ORDER BY ctid) FROM artists WHERE library_id = :ours),"
+        " (SELECT array_agg(ctid::text ORDER BY ctid) FROM item_tags WHERE library_id = :ours)"
+    )
     async with get_sessionmaker()() as db:
         own = await db.get(Library, ours)
         assert own is not None
         await own_library.build(db, own)
+        await db.commit()
+        before = await _rows(written, ours=ours)
+        await own_library.build(db, own)
+        await db.commit()
+    assert await _rows(written, ours=ours) == before
     assert (await _rows(facts, ours=ours))[0] == got
     # ...and the artist's biography.
     bio = "SELECT count(*) FROM artists WHERE library_id = :ours AND summary = 'Formed in Bristol.'"
