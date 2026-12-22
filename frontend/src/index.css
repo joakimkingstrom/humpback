@@ -740,6 +740,10 @@ input[type='range'].accent-range:focus-visible {
   pointer-events: none;
   will-change: transform;
 }
+/* The page sliding over as the sidebar narrows or widens (see pageGlide). */
+[data-sliding] {
+  translate: calc(var(--page-slide) * 1px) 0;
+}
 /* A card gliding to its new place and size as a panel opens or closes beside the page
    (components/pageGlide.ts moves the four numbers): its frame at the size it's passing through,
    what's in it the other way about, so words and pictures keep their size, clipped by the frame. */

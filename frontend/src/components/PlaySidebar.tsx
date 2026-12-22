@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -28,6 +29,7 @@ import { useSidebarDrag, type DragList, type Dragged, type Target } from './side
 import { useSwipeAway, type Upright } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
+import { slidePage } from './pageGlide'
 
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
@@ -101,11 +103,18 @@ export function PlaySidebar() {
   const [moving, setMoving] = useState(false)
   const settle = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(settle.current), [])
+  // The page beside it slides over as it narrows or widens (laid out once, not on every frame).
+  const slid = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    slid.current?.()
+    slid.current = null
+  }, [ui.rail])
   const setUi = (next: Ui) => {
     setUiState(next)
     localStorage.setItem(UI_KEY, JSON.stringify(next))
   }
   const narrow = (rail: boolean) => {
+    slid.current = slidePage(MOVE_MS, frame)
     setUi({ ...ui, rail })
     window.clearTimeout(settle.current)
     setMoving(true)
@@ -118,80 +127,83 @@ export function PlaySidebar() {
   if (!active || !active.music_section_keys.length) return null
   const rows = ui.rows ?? DEFAULT_ROWS
   const rail = railOf(rows)
+  const wide = ui.rail ? rail.rail : width
   return (
-    <aside
-      ref={setFrame}
-      aria-label="Sidebar"
-      data-narrow={ui.rail || undefined}
-      className="group/sb side-panel glass isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
-      style={
-        { width: ui.rail ? rail.rail : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties
-      }
-    >
-      <div aria-hidden className="side-blur to-right" />
-      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
-      <div data-sidebar-scroll className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
-        <div className="mb-0.5 flex justify-end gap-0.5">
-          {!ui.rail && (
-            <Tooltip content="Edit the sidebar">
+    // The room it takes beside the page: its new width at once, as it starts to narrow or widen
+    // (narrowing, it's wider than its room until it's done).
+    <div className="hidden shrink-0 md:block" style={{ width: wide }}>
+      <aside
+        ref={setFrame}
+        aria-label="Sidebar"
+        data-narrow={ui.rail || undefined}
+        className="group/sb side-panel glass isolate sticky top-[calc(3.5rem+1px)] h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] border-r border-border"
+        style={{ width: wide, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties}
+      >
+        <div aria-hidden className="side-blur to-right" />
+        {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
+        <div data-sidebar-scroll className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
+          <div className="mb-0.5 flex justify-end gap-0.5">
+            {!ui.rail && (
+              <Tooltip content="Edit the sidebar">
+                <button
+                  type="button"
+                  aria-label="Edit the sidebar"
+                  aria-pressed={editing}
+                  onClick={() => setEditing(!editing)}
+                  className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+                >
+                  <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                </button>
+              </Tooltip>
+            )}
+            {!ui.rail && editing && (
+              // How big its rows are (kept in this browser, as its width is), while editing.
+              <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
+                {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
+                  <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
+                    <button
+                      type="button"
+                      aria-label={ROW_SIZES[k].name}
+                      aria-pressed={rows === k}
+                      onClick={() => setUi({ ...ui, rows: k })}
+                      className={`h-6 w-7 rounded-md text-xs font-semibold ${rows === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                    >
+                      {k.toUpperCase()}
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
+            {/* (Narrowing, it glides to the middle of the narrow sidebar.) */}
+            <Tooltip
+              content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
+              className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[var(--sb-rail-button)]`}
+            >
               <button
                 type="button"
-                aria-label="Edit the sidebar"
-                aria-pressed={editing}
-                onClick={() => setEditing(!editing)}
-                className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+                aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
+                onClick={() => narrow(!ui.rail)}
+                className="pop-round flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               >
-                <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
               </button>
             </Tooltip>
-          )}
-          {!ui.rail && editing && (
-            // How big its rows are (kept in this browser, as its width is), while editing.
-            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
-              {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
-                <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
-                  <button
-                    type="button"
-                    aria-label={ROW_SIZES[k].name}
-                    aria-pressed={rows === k}
-                    onClick={() => setUi({ ...ui, rows: k })}
-                    className={`h-6 w-7 rounded-md text-xs font-semibold ${rows === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
-                  >
-                    {k.toUpperCase()}
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          )}
-          {/* (Narrowing, it glides to the middle of the narrow sidebar.) */}
-          <Tooltip
-            content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
-            className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[var(--sb-rail-button)]`}
-          >
-            <button
-              type="button"
-              aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
-              onClick={() => narrow(!ui.rail)}
-              className="pop-round flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
-            </button>
-          </Tooltip>
-        </div>
-        {/* (Widening, as wide as it will be, so nothing squeezes as it's shown. Narrowing, what
+          </div>
+          {/* (Widening, as wide as it will be, so nothing squeezes as it's shown. Narrowing, what
             only shows wide fades out, and the rest moves to the middle with it.) */}
-        <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
-          <Sidebar
-            libraryId={active.id}
-            frame={frame}
-            ui={{ ...ui, rail: railed }}
-            setUi={(next) => setUi({ ...next, rail: ui.rail })}
-            editing={editing && !ui.rail}
-            onDoneEditing={() => setEditing(false)}
-          />
+          <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
+            <Sidebar
+              libraryId={active.id}
+              frame={frame}
+              ui={{ ...ui, rail: railed }}
+              setUi={(next) => setUi({ ...next, rail: ui.rail })}
+              editing={editing && !ui.rail}
+              onDoneEditing={() => setEditing(false)}
+            />
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   )
 }
 

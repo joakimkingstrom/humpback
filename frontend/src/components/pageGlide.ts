@@ -10,17 +10,77 @@ import { useEffect, useLayoutEffect, useRef, useState, type DependencyList, type
 export const GLIDE_MS = 450
 export const GLIDE_EASE = 'cubic-bezier(.2,.8,.2,1)'
 
-let until = 0
-/** A panel is moving: what's on the page glides to its new place, for the next GLIDE_MS. */
-export function glidePage() {
-  until = performance.now() + GLIDE_MS
+/** The animations' clock (the time of the frame being drawn). */
+function clock(): number {
+  const t = typeof document !== 'undefined' ? document.timeline?.currentTime : null
+  return typeof t === 'number' ? t : performance.now()
+}
+/** When the page's glide began, and for how long. */
+let glideTime = { start: -Infinity, ms: 0 }
+/** A panel is moving: what's on the page glides to its new place, for as long as it moves. */
+export function glidePage(ms = GLIDE_MS) {
+  glideTime = { start: clock(), ms }
 }
 /** How long the glide has left (ms; 0: none). */
 function glideLeft(): number {
-  return Math.max(0, until - performance.now())
+  return Math.max(0, glideTime.start + glideTime.ms - clock())
+}
+/**
+ * Something moving with the page's glide, as if it began when the glide did: what's set off a
+ * frame or two later (a card, once it's been laid out afresh) stays in step with the rest rather
+ * than trailing it.
+ */
+function moveWithPage(keyframes: Keyframe[], el: HTMLElement, fill?: FillMode): Animation {
+  const a = el.animate(keyframes, { duration: glideTime.ms, easing: GLIDE_EASE, fill })
+  if (Number.isFinite(glideTime.start)) a.startTime = glideTime.start
+  return a
 }
 function stillMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Something to the page's left changes its width at once (the sidebar narrowing or widening): it
+ * goes from its old width to its new one, the page slides over from where it was in step with
+ * it, and what's on the page glides as it does for a panel. Call it just before the change, and
+ * what it returns once the page is laid out afresh.
+ */
+export function slidePage(ms: number, beside: HTMLElement | null): () => void {
+  const area = document.querySelector<HTMLElement>('[data-page-area]')
+  // (From where they're drawn now: they may be on their way already.)
+  const was = area?.getBoundingClientRect().left
+  const wide = beside?.getBoundingClientRect().width
+  glidePage(ms)
+  return () => {
+    if (stillMotion()) return
+    for (const el of [area, beside]) if (typeof el?.animate === 'function') el.getAnimations().forEach((a) => a.cancel())
+    if (beside && wide !== undefined && typeof beside.animate === 'function') {
+      const now = beside.getBoundingClientRect().width
+      if (Math.abs(now - wide) >= 1) moveWithPage([{ width: `${wide}px` }, { width: `${now}px` }], beside)
+    }
+    if (!area || was === undefined || typeof area.animate !== 'function') return
+    const dx = was - area.getBoundingClientRect().left
+    if (Math.abs(dx) >= 1) slideArea(area, dx)
+  }
+}
+
+/**
+ * The page slides over (from `dx` to where it's laid out). Moved by a number index.css draws it
+ * from (`[data-sliding]`), as the cards are, not by a transform the browser could move on its
+ * own: that ran ahead of the sidebar and the cards while the page was being laid out afresh.
+ */
+function slideArea(area: HTMLElement, dx: number) {
+  if (!glideReady()) {
+    moveWithPage([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], area)
+    return
+  }
+  area.dataset.sliding = ''
+  const slide = moveWithPage([{ '--page-slide': dx }, { '--page-slide': 0 }], area)
+  const done = () => {
+    if (!area.getAnimations().some((a) => a !== slide && a.playState === 'running')) delete area.dataset.sliding
+  }
+  slide.addEventListener('finish', done)
+  slide.addEventListener('cancel', done)
 }
 
 type Place = { x: number; y: number; w: number; h: number }
@@ -28,12 +88,14 @@ type Place = { x: number; y: number; w: number; h: number }
 const placeOf = (el: HTMLElement): Place => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })
 const near = (a: Place, b: Place) =>
   Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1
-/** The four numbers a card's glide moves (index.css draws it from them: `[data-gliding]`). */
+/** The four numbers a card's glide moves (index.css draws it from them: `[data-gliding]`), and
+ * the one the page's slide does (`[data-sliding]`, the page's alone: not passed down). */
 const GLIDE_PROPS = [
-  ['--glide-x', '0'],
-  ['--glide-y', '0'],
-  ['--glide-sx', '1'],
-  ['--glide-sy', '1'],
+  ['--glide-x', '0', true],
+  ['--glide-y', '0', true],
+  ['--glide-sx', '1', true],
+  ['--glide-sy', '1', true],
+  ['--page-slide', '0', false],
 ] as const
 let canGlide: boolean | null = null
 /** The numbers registered, so they move smoothly (a browser without that: no glide). */
@@ -41,9 +103,9 @@ function glideReady(): boolean {
   if (canGlide !== null) return canGlide
   canGlide = typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function'
   if (canGlide) {
-    for (const [name, initialValue] of GLIDE_PROPS) {
+    for (const [name, initialValue, inherits] of GLIDE_PROPS) {
       try {
-        CSS.registerProperty({ name, syntax: '<number>', inherits: true, initialValue })
+        CSS.registerProperty({ name, syntax: '<number>', inherits, initialValue })
       } catch {
         // (already registered: the page reloaded its code)
       }
@@ -58,15 +120,14 @@ function glideReady(): boolean {
  * their size rather than being stretched: they show clipped by the frame until it's caught up.
  * One animation moves the numbers both are drawn from, so they never drift apart.
  */
-function glideCard(card: HTMLElement, from: Place, to: Place, duration: number): Animation {
+function glideCard(card: HTMLElement, from: Place, to: Place, duration?: number): Animation {
   card.dataset.gliding = ''
-  const glide = card.animate(
-    [
-      { '--glide-x': from.x - to.x, '--glide-y': from.y - to.y, '--glide-sx': from.w / to.w, '--glide-sy': from.h / to.h },
-      { '--glide-x': 0, '--glide-y': 0, '--glide-sx': 1, '--glide-sy': 1 },
-    ],
-    { duration, easing: GLIDE_EASE },
-  )
+  const frames = [
+    { '--glide-x': from.x - to.x, '--glide-y': from.y - to.y, '--glide-sx': from.w / to.w, '--glide-sy': from.h / to.h },
+    { '--glide-x': 0, '--glide-y': 0, '--glide-sx': 1, '--glide-sy': 1 },
+  ]
+  // (On from where it's drawn now, for what's left; or, at first, in step with the page.)
+  const glide = duration ? card.animate(frames, { duration, easing: GLIDE_EASE }) : moveWithPage(frames, card)
   const done = () => {
     if (!card.getAnimations().some((a) => a !== glide && a.playState === 'running')) delete card.dataset.gliding
   }
@@ -121,7 +182,7 @@ export function useGlide(list: RefObject<HTMLElement | null>, name: string, deps
         }
         places.current.set(id, to)
         if (!from || !to.w || !to.h || near(from, to)) continue
-        const glide = glideCard(child, from, to, Math.max(left, 200))
+        const glide = glideCard(child, from, to, running ? Math.max(left, 200) : undefined)
         moving.current.set(child, glide)
         const done = () => {
           if (moving.current.get(child) === glide) moving.current.delete(child)
@@ -169,19 +230,15 @@ export function useSlideBeside(on: boolean, aside: RefObject<HTMLElement | null>
     const edge = `translateX(${window.innerWidth - r.left}px)`
     // The pinned panels to its left move over by its width.
     for (let s = el.previousElementSibling; s instanceof HTMLElement && s.classList.contains('side-panel'); s = s.previousElementSibling) {
-      if (s.offsetWidth > 1)
-        s.animate([{ transform: `translateX(${on ? r.width : -r.width}px)` }, { transform: 'none' }], {
-          duration: GLIDE_MS,
-          easing: GLIDE_EASE,
-        })
+      if (s.offsetWidth > 1) moveWithPage([{ transform: `translateX(${on ? r.width : -r.width}px)` }, { transform: 'none' }], s)
     }
     if (on) {
-      el.animate([{ transform: edge }, { transform: 'none' }], { duration: GLIDE_MS, easing: GLIDE_EASE })
+      moveWithPage([{ transform: edge }, { transform: 'none' }], el)
       return
     }
     // Out of the row, where it was, as it goes.
     Object.assign(el.style, { position: 'fixed', top: `${r.top}px`, left: `${r.left}px`, height: `${r.height}px` })
-    const glide = el.animate([{ transform: 'none' }, { transform: edge }], { duration: GLIDE_MS, easing: GLIDE_EASE, fill: 'forwards' })
+    const glide = moveWithPage([{ transform: 'none' }, { transform: edge }], el, 'forwards')
     out.current = glide
     glide.addEventListener('finish', () => {
       if (out.current !== glide) return
