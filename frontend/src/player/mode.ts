@@ -4,9 +4,9 @@ import { useLocation } from 'react-router'
 /**
  * Play mode and Explore (the app as it was): one app, one engine, one now-playing bar.
  *
- * Play's own pages are under /play. Album and artist pages (and their lists), Settings and the
- * profile are shown in whichever mode you're in, so a click in Play stays in Play; every other
- * page is Explore's.
+ * Play's own pages are under /play. Album and artist pages (and their lists), Settings, the
+ * profile and Server stats are shown in whichever mode you're in, so a click in Play stays in
+ * Play; every other page is Explore's.
  * Play mode is remembered while you're on those shared pages, and each mode's last page is
  * remembered for the way back to it.
  */
@@ -20,6 +20,7 @@ const SHARED = [
   /^\/library\/playlists(\/.*)?$/,
   /^\/settings(\/.*)?$/,
   /^\/profile$/,
+  /^\/server$/,
 ]
 
 export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/')
