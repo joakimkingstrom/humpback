@@ -67,7 +67,7 @@ export function InfoSide() {
               style={{ animationDuration: `${INFO_SECONDS}s` }}
             />
           )}
-          <div className="flex items-center gap-1 px-3 pb-1.5 pt-3">
+          <div className="flex items-center gap-1 p-3">
             <PanelTabs tabs={INFO_TABS} value={info.tab} onChange={infoTab} />
             <span className="flex-1" />
             <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>
