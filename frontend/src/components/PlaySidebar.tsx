@@ -28,6 +28,7 @@ import { useSidebarDrag, type DragList, type Dragged, type Target } from './side
 import { useSwipeAway, type Upright } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
+import { frameGlass } from './looks'
 
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
@@ -123,7 +124,7 @@ export function PlaySidebar() {
       ref={setFrame}
       aria-label="Sidebar"
       data-narrow={ui.rail || undefined}
-      className="group/sb side-panel glass isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
+      className={`group/sb side-panel ${frameGlass} isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block`}
       style={
         { width: ui.rail ? rail.rail : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties
       }

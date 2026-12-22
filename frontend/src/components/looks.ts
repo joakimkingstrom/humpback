@@ -27,6 +27,14 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
   return `inline-flex items-center justify-center ${round ? 'rounded-full' : 'rounded-lg'} font-semibold transition-colors ${sizes[size]} ${variants[variant]}`
 }
 
+/** The glass of what frames the page: the header and the sidebar beside it, see-through,
+ * with the glow and the page blurred under them. */
+export const frameGlass = 'bg-bg/75 backdrop-blur'
+
+/** The glass of the bars along a foot or a top: the play bar, and the queue's strips (its title
+ * and Save this session), with what scrolls under them blurred. */
+export const barGlass = 'glass bg-surface'
+
 /** A round icon button over a picture (now playing's controls), frosted: add its colours
  * (bg-surface/50 text-muted when it's off). */
 export const roundButton =
