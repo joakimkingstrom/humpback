@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router'
-import { TAB_ON } from './looks'
+import { NAV_ON, navClass, TAB_ON } from './looks'
 import { useSlidingMarker } from './slidingPill'
 import { Tooltip } from './Tooltip'
 
@@ -78,6 +78,39 @@ export function Tabs<T extends string>({
           button
         )
       })}
+    </div>
+  )
+}
+
+/** Tabs at the top of a side panel (About, Lyrics, the queue), looking like the header's pages:
+ * the one you're on on a background that slides from tab to tab (NAV_ON). */
+export function PanelTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  className = '',
+}: {
+  tabs: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+  className?: string
+}) {
+  const marker = useSlidingMarker<HTMLDivElement>(value, NAV_ON)
+  return (
+    <div ref={marker.box} role="tablist" className={`relative flex items-center gap-1 ${className}`}>
+      {marker.node}
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="tab"
+          aria-selected={t.value === value}
+          onClick={() => onChange(t.value)}
+          className={navClass({ isActive: t.value === value })}
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   )
 }
