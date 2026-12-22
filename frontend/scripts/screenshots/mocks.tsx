@@ -118,6 +118,7 @@ const row = (i: number) => {
     format: i % 5 ? 'flac' : 'mp3',
     size: 20e6 + ((i * 1234567) % 30e6),
     lyrics: ['synced', 'plain', 'none', 'word', null][i % 5],
+    country: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][ar % 6],
   }
 }
 /** An album's tracks, as its page lists them (track k of album a is row a + k·N). */
