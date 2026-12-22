@@ -1678,11 +1678,6 @@ export function preferredGuestDj(): GuestDj | null {
   return preferredDj
 }
 
-/** The DJ the person has chosen for what plays (null: none). */
-export function preferredGuestDj(): GuestDj | null {
-  return preferredDj
-}
-
 /** Songs right after the playing one (in this order), or at the end of the queue; with
  * nothing playing, they play. */
 export async function queueSongs(libraryId: number, itemKeys: number[], where: 'next' | 'end', label: string | null = null): Promise<void> {
