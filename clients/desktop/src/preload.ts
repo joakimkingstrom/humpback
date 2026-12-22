@@ -28,7 +28,7 @@ const CHANNEL = {
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
 }
-const BRIDGE_VERSION = 6
+const BRIDGE_VERSION = 7
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'

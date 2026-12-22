@@ -7,7 +7,7 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 6
+export const BRIDGE_VERSION = 7
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
@@ -18,6 +18,8 @@ export const BRIDGE_VERSION = 6
 // 6: how the person rates (`scale` and `like` on what's playing), and `rate`'s `rating`: what
 //    the tray and the shortcuts give as they rate (halves, a like), which a Play that sends
 //    `scale` understands (an older one goes by `stars`).
+// 7: for the Mac widget: the time, the DJ, the buttons that work, and what's next on what's
+//    playing; the `dj`, `play-item` and `now-playing` commands.
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -33,6 +35,12 @@ export type Command =
   | { kind: 'reload'; fully: boolean }
   /** (5) Undo the rating a shortcut made (its `rate` command's `id`): its notification's Undo. */
   | { kind: 'undo-rating'; id: number }
+  /** (7) Turn the DJ off (null), or on: this one (a station's own, or the guest DJ). */
+  | { kind: 'dj'; dj: string | null }
+  /** (7) Play this queue item (one of `upNext`); nothing if it's left the queue. */
+  | { kind: 'play-item'; id: number }
+  /** (7) Open Now playing. */
+  | { kind: 'now-playing' }
 
 /** (2) What Play can do itself when the app asks: Reload, (3) drawing the title bar, (5) undoing
  * a shortcut's rating. */
@@ -57,7 +65,20 @@ export type NowPlaying = {
    * what a like is kept as (6, 8 or 10). None from an older Play: whole stars. */
   scale?: 'half' | 'whole' | 'thumbs'
   like?: number
+  /** (7) Where in the track: `position` seconds at `at` (ms since 1970), of `duration`. Told
+   * again when it jumps (a pause, a seek), not as it runs. */
+  time?: { position: number; duration: number; at: number }
+  /** (7) The DJ on now (a station's own, or the guest DJ; null: none), and the one turning it
+   * on brings back. */
+  dj?: { on: string | null; last: string | null; station: boolean }
+  /** (7) Whether previous and next work (a station's rules can stop them). */
+  can?: { previous: boolean; next: boolean }
+  /** (7) The next few tracks, by their queue items. */
+  upNext?: UpNext[]
 }
+
+/** (7) A track coming up: its queue item, for `play-item`, and its small cover's address. */
+export type UpNext = { id: number; title: string; artist: string | null; cover: string | null }
 
 export type NativeBridge = {
   version: number
