@@ -26,6 +26,7 @@ import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
 import { frameGlass, iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
 import { MarkedNav } from './MarkedNav'
+import { followCommands } from '../player/commands'
 import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
@@ -191,6 +192,8 @@ export function Layout() {
   // The engine knows whether the sound analysis is there (a station says so as it starts).
   const analysed = useAnalysed(active?.id)
   useEffect(() => setAnalysed(analysed), [analysed])
+  // (Told by another of your players to pause, or to stop once it carried on with the queue.)
+  useEffect(() => followCommands(), [])
   const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(

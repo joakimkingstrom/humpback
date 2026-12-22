@@ -6,13 +6,13 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Date, Float, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["NowPlaying", "ServerSample", "StreamUse"]
+__all__ = ["NowPlaying", "PlayerCommand", "ServerSample", "StreamUse"]
 
 
 class ServerSample(Base):
@@ -83,3 +83,28 @@ class NowPlaying(Base):
     network: Mapped[str | None] = mapped_column(String(8))  # lan | wan
     location: Mapped[str | None] = mapped_column(Text)
     country_code: Mapped[str | None] = mapped_column(String(2))
+
+
+class PlayerCommand(Base):
+    """What one of a person's players is told to do by another of theirs: pause, or stop
+    (humpback.player.commands). `by`: the player that asked, and what it is (`by_client`, as
+    NowPlaying's `client`). `take_over`: a pause because `by` carried on from it, which a stop
+    follows once `by` plays (`followed_at`). `done_at`: when the player said it had done it.
+    Kept a day."""
+
+    __tablename__ = "player_commands"
+    __table_args__ = (
+        Index("ix_player_commands_player", "user_id", "player"),
+        Index("ix_player_commands_by", "user_id", "by_player"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    player: Mapped[str] = mapped_column(String(80))
+    command: Mapped[str] = mapped_column(String(16))  # pause | stop
+    by_player: Mapped[str | None] = mapped_column(String(80))
+    by_client: Mapped[str | None] = mapped_column(Text)
+    take_over: Mapped[bool] = mapped_column(default=False, server_default="false")
+    made_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    done_at: Mapped[dt.datetime | None]
+    followed_at: Mapped[dt.datetime | None]

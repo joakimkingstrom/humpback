@@ -13,6 +13,7 @@ import datetime as dt
 import logging
 import re
 import time
+from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
@@ -51,6 +52,7 @@ from humpback.api.schemas import (
     LyricsOut,
     LyricWordOut,
     MoarOut,
+    PlayerCommandOut,
     PlayerSettings,
     QueueAdd,
     QueueCreate,
@@ -62,11 +64,12 @@ from humpback.api.schemas import (
     QueueShuffle,
     QueueStationOut,
     StationTune,
+    TakeOverIn,
     TimelineIn,
     TimelineOut,
 )
 from humpback.config import Settings
-from humpback.db import release
+from humpback.db import get_sessionmaker, release
 from humpback.db.instance import get_services_off
 from humpback.db.models import (
     Album,
@@ -77,6 +80,7 @@ from humpback.db.models import (
     Listen,
     MediaFile,
     Peer,
+    PlayerCommand,
     SharedItem,
     Track,
     TrackLyrics,
@@ -87,7 +91,7 @@ from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import queue_djs, radio, transcode
+from humpback.player import commands, queue_djs, radio, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -972,12 +976,15 @@ async def timeline(
         position_ms=body.time_ms,
         duration_ms=body.duration_ms,
         where=own_plays.Where(
-            client=own_plays.player_of(request.headers.get("user-agent")),
+            client=_player_name(request),
             address=request.client.host if request.client else None,
         ),
         queue_id=body.queue_id,
         item_id=body.item_id,
     )
+    if body.state == "playing":
+        await commands.played(db, user.id, x_humpback_player)
+    told = await commands.waiting(db, user.id, x_humpback_player)
     await db.commit()
     if _prefs(user).history:
         await _count(client, body, request, x_humpback_player)
@@ -990,7 +997,7 @@ async def timeline(
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
             await db.rollback()
-    return TimelineOut(queue_version=version)
+    return TimelineOut(queue_version=version, commands=[_command_out(c) for c in told])
 
 
 @router.get("/elsewhere", response_model=list[ElsewhereOut])
@@ -1048,10 +1055,109 @@ async def elsewhere(
     return out
 
 
+def _player_name(request: Request) -> str | None:
+    """What the player is, for people to read (humpback.own_plays.player_of)."""
+    return own_plays.player_of(
+        request.headers.get("user-agent"), request.headers.get("x-humpback-device")
+    )
+
+
+def _command_out(row: PlayerCommand) -> PlayerCommandOut:
+    return PlayerCommandOut(
+        id=row.id,
+        command="stop" if row.command == "stop" else "pause",
+        by=row.by_client,
+        take_over=row.take_over,
+    )
+
+
+@router.post("/take-over", status_code=status.HTTP_204_NO_CONTENT)
+async def take_over(
+    library_id: int,
+    body: TakeOverIn,
+    db: DbDep,
+    user: UserDep,
+    request: Request,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> None:
+    """This player carries on from another of yours (one from GET …/player/elsewhere): that
+    one pauses at once, and stops (lets the queue go) once this one plays."""
+    await get_connection(db, user, library_id)
+    if body.player == x_humpback_player:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That's this player.")
+    await commands.take_over(db, user.id, x_humpback_player, body.player, _player_name(request))
+    await db.commit()
+
+
+COMMANDS_FOR_S = 600.0  # a line is closed after this long, and the player opens another
+STILL_HERE_S = 20.0  # something down the line at least this often, so proxies keep it open
+
+
+@router.get(
+    "/commands",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events."}},
+)
+async def player_commands(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> StreamingResponse:
+    """A line open to this player, down which it's told what to do as it's asked (server-sent
+    events): each a `command` event, its data a PlayerCommandOut. What it's been told and
+    hasn't done comes first. Closed after ten minutes: the player opens another."""
+    await get_connection(db, user, library_id)
+    user_id = user.id
+    # (The line holds no database connection: each look takes one for a moment.)
+    await db.close()
+
+    async def lines() -> AsyncIterator[str]:
+        sent: set[int] = set()
+        until = time.monotonic() + COMMANDS_FOR_S
+        async with commands.hub.line(user_id, x_humpback_player) as woken:
+            yield "retry: 3000\n\n"
+            while time.monotonic() < until:
+                woken.clear()
+                async with get_sessionmaker()() as s:
+                    told = await commands.waiting(s, user_id, x_humpback_player)
+                for row in told:
+                    if row.id in sent:
+                        continue
+                    sent.add(row.id)
+                    data = _command_out(row).model_dump_json()
+                    yield f"id: {row.id}\nevent: command\ndata: {data}\n\n"
+                try:
+                    await asyncio.wait_for(woken.wait(), STILL_HERE_S)
+                except TimeoutError:
+                    yield ": still here\n\n"
+
+    return StreamingResponse(
+        lines(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/commands/{command_id}/done", status_code=status.HTTP_204_NO_CONTENT)
+async def player_command_done(
+    library_id: int,
+    command_id: int,
+    db: DbDep,
+    user: UserDep,
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> None:
+    """This player has done what it was told: it isn't told it again."""
+    await get_connection(db, user, library_id)
+    if not await commands.done(db, user.id, x_humpback_player, command_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such command for this player.")
+    await db.commit()
+
+
 async def _count(client: LibraryClient, body: TimelineIn, request: Request, player: str) -> None:
     """Where the play is counted (humpback.own_plays)."""
     client.where = own_plays.Where(  # (kept with the play)
-        client=own_plays.player_of(request.headers.get("user-agent")),
+        client=_player_name(request),
         address=request.client.host if request.client else None,
     )
     params = {

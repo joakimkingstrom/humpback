@@ -87,13 +87,48 @@ export function sendTimeline(
     time_ms: number
     duration_ms: number
   },
-): Promise<number | null> {
+): Promise<Schemas['TimelineOut']> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/timeline', {
       params: { path: { library_id: libraryId }, header: headers() },
       body,
     }),
-  ).then((r) => r.queue_version)
+  )
+}
+
+/** Something this player is told to do by another of yours (pause, or stop: another carried
+ * on from it). */
+export type PlayerCommand = Schemas['PlayerCommandOut']
+
+/** This player carries on from `player` (another of yours): it pauses now, and stops once
+ * this one plays. */
+export function takeOver(libraryId: number, player: string): Promise<void> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/take-over', {
+      params: { path: { library_id: libraryId }, header: headers() },
+      body: { player },
+    }),
+  ).then(() => undefined)
+}
+
+/** The line down which this player is told what to do (server-sent events, see
+ * player/commands.ts). */
+export function openCommands(libraryId: number, signal: AbortSignal): Promise<Response> {
+  return fetch(`${globalThis.location?.origin ?? ''}/api/libraries/${libraryId}/player/commands`, {
+    headers: { ...headers(), accept: 'text/event-stream' },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  })
+}
+
+/** Done what it was told: it isn't told again. */
+export function commandDone(libraryId: number, id: number): Promise<void> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/commands/{command_id}/done', {
+      params: { path: { library_id: libraryId, command_id: id }, header: headers() },
+    }),
+  ).then(() => undefined)
 }
 
 /** The artist's album after (or before) this one, by release date (null: none). */

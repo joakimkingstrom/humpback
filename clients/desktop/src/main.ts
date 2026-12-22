@@ -32,6 +32,7 @@ import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, title
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
+import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
@@ -113,6 +114,7 @@ app.userAgentFallback = `${app.userAgentFallback} HumpbackDesktop/${app.getVersi
 void app.whenReady().then(() => {
   settings = loadSettings(settingsFile())
   guardPermissions()
+  nameThisDevice()
   createWindow()
   createTray()
   setAppMenu()
@@ -345,6 +347,16 @@ function guardPermissions() {
   const allowed = new Set(['fullscreen', 'clipboard-sanitized-write', 'media', 'speaker-selection'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => {
     done(Boolean(settings.server && onServer(contents.getURL(), settings.server) && allowed.has(permission)))
+  })
+}
+
+/** Your server hears which computer this is ("Humpback on Studio Mac"): no one else does. */
+function nameThisDevice() {
+  let name: string | null = null
+  void deviceName().then((found) => (name = found))
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
+    const ours = name && settings.server && onServer(details.url, settings.server)
+    done({ requestHeaders: ours ? { ...details.requestHeaders, 'X-Humpback-Device': deviceHeader(name!) } : details.requestHeaders })
   })
 }
 

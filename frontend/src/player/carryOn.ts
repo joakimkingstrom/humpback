@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchElsewhere, type Elsewhere } from '../api/player'
 import { carryOn, current, playedHere, usePlayer } from './engine'
+import { playerName } from './playerName'
 
 /**
  * Carrying on here from another of the person's players (the iPhone app, another browser, the
  * desktop app), as the iPhone app does from here: while nothing plays here, what the latest of
  * them is on (or was last), when that's newer than what last played here. Asked again as the
- * window comes back, and every half minute while it waits.
+ * window comes back, and every half minute while it waits. Carrying on pauses the other one,
+ * and stops it once this one plays (player/commands.ts).
  */
 
 const DECLINED_KEY = 'humpback-elsewhere-declined'
@@ -62,7 +64,7 @@ export function useElsewhere(libraryId: number | null): {
     there,
     carryOnHere: async () => {
       if (!there || libraryId === null) return
-      await carryOn(libraryId, there.queue_id, there.item_id, there.position_ms / 1000)
+      await carryOn(libraryId, there.queue_id, there.item_id, there.position_ms / 1000, there.player)
     },
     notNow: () => {
       if (!there) return
@@ -73,13 +75,7 @@ export function useElsewhere(libraryId: number | null): {
   }
 }
 
-/** What the other player is, for people: "the iPhone app", "Firefox on macOS" (the server says
- * "Firefox · macOS"), "the desktop app on macOS", or "another player". */
+/** What the other player is, for people (see playerName). */
 export function elsewhereName(one: Pick<Elsewhere, 'client'>): string {
-  const client = one.client?.trim()
-  if (!client) return 'another player'
-  if (client.startsWith('Humpback iOS')) return 'the iPhone app'
-  const [app, system] = client.split(' · ')
-  const named = app === 'Humpback' ? 'the desktop app' : app
-  return system ? `${named} on ${system}` : named
+  return playerName(one.client)
 }
