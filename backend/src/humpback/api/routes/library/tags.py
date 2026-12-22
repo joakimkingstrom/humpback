@@ -14,7 +14,13 @@ from humpback.api.routes.library.albums import Reverse
 from humpback.api.routes.library.base import artist_summary, router
 from humpback.api.schemas import TagAlbum, TagDetail, TagOut
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, UserItemState
-from humpback.library.queries import album_count, artist_has_tag, first_key, plays_of, visible
+from humpback.library.queries import (
+    album_count,
+    artist_has_tag,
+    first_key,
+    plays_of,
+    visible,
+)
 
 TagKind = Literal["genre", "mood", "style", "country"]
 TAG_KINDS: tuple[str, ...] = ("genre", "style", "mood", "country")
@@ -85,13 +91,13 @@ async def get_tag(
     # Artists: tagged themselves or on an album.
     state, cond, where = visible(Artist, user.id, conn)
     artist_filters = (*where, artist_has_tag(conn.library_id, tag_id))
-    name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    name = func.coalesce(Artist.title_sort, Artist.title)
     # Each sort's first key, whether it runs most first, and what breaks ties.
     artist_orders: dict[str, tuple[Any, bool, list[Any]]] = {
         "plays": (plays_of(state), True, [Artist.popularity.desc().nulls_last()]),
         "rating": (state.user_rating, True, [plays_of(state).desc()]),
-        "year": (name, False, []),
-        "name": (name, False, []),
+        "year": (Artist.title_key, False, [func.lower(name)]),
+        "name": (Artist.title_key, False, [func.lower(name)]),
     }
     first, most_first, then = artist_orders[sort]
     artist_order = [first_key(first, most_first, reverse), *then]
@@ -120,7 +126,11 @@ async def get_tag(
         "plays": (plays_of(a_state), True, [Album.popularity.desc().nulls_last()]),
         "rating": (a_state.user_rating, True, [plays_of(a_state).desc()]),
         "year": (Album.year, True, [Album.title]),
-        "name": (func.lower(func.coalesce(Album.title_sort, Album.title)), False, []),
+        "name": (
+            Album.title_key,
+            False,
+            [func.lower(func.coalesce(Album.title_sort, Album.title))],
+        ),
     }
     first, most_first, then = album_orders[sort]
     album_order = [first_key(first, most_first, reverse), *then]

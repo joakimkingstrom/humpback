@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from humpback.db.fold import TITLE_KEY
 from humpback.db.models.base import Base
 
 
@@ -71,6 +72,10 @@ class _LibraryItem:
     mbid: Mapped[str | None] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(Text)
     title_sort: Mapped[str | None] = mapped_column(Text)
+    # What it's put in order by, A to Z: its sort title (else its title) by its letters and
+    # digits, as the letter index files it (see humpback.db.fold). Worked out by Postgres
+    # whenever the row is written, so lists don't fold every name for each request.
+    title_key: Mapped[str] = mapped_column(Text, Computed(TITLE_KEY, persisted=True))
     summary: Mapped[str | None] = mapped_column(Text)
     thumb: Mapped[str | None] = mapped_column(Text)
     art: Mapped[str | None] = mapped_column(Text)

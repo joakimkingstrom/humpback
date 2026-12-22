@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import aliased
 
+from humpback.db.fold import sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -71,6 +72,22 @@ ARTICLES = (
 )
 _ARTICLE = r"^(?:(?:" + "|".join(ARTICLES) + r")\s+|l['" + "\u2019" + r"]\s*)(?=\S)"
 _ARTICLE_RE = re.compile(_ARTICLE, re.IGNORECASE)
+
+
+def name_order(name: Any, reverse: bool = False, key: Any = None) -> list[Any]:
+    """Sorting by a name, A to Z (Z to A with `reverse`): by its `sort_key` (or `key`, the
+    same kept in a column), then, among those the same once folded, by the name itself in
+    lower case."""
+    return [
+        first_key(sort_key(name) if key is None else key, False, reverse),
+        first_key(func.lower(name), False, reverse),
+    ]
+
+
+def artist_sort_key(ignore_articles: bool = False) -> Any:
+    """`artist_sort_name` folded, as artists are put in order A to Z: the one kept in the
+    `title_key` column, or with `ignore_articles`, worked out without the article."""
+    return sort_key(artist_sort_name(True)) if ignore_articles else Artist.title_key
 
 
 def artist_sort_name(ignore_articles: bool = False) -> Any:
