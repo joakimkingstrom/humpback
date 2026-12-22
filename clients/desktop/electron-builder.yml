@@ -31,6 +31,8 @@ publish:
   url: https://github.com/joakimkingstrom/humpback/releases
 # (Nothing of Electron's own that the app doesn't use: no spell-check dictionaries beyond English.)
 electronLanguages: [en, en-GB, en-US]
+# The Mac widget and widgets.node go into the app, and the widget is signed, before the app is.
+afterPack: scripts/after-pack.cjs
 
 mac:
   category: public.app-category.music
@@ -40,7 +42,7 @@ mac:
     - target: zip
       arch: [universal]
   hardenedRuntime: true
-  # (Media keys and the like need no entitlements; the defaults let Electron run hardened.)
+  # (build/entitlements.mac.plist: Electron's usual ones, and the folder shared with the widget.)
 dmg:
   artifactName: Humpback-${version}-mac.${ext}
 

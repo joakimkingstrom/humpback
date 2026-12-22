@@ -21,7 +21,8 @@ on:
       - clients/desktop/**
       - .github/workflows/desktop.yml
   push:
-    branches: [main, staging]
+    # (spike-mac-widget: the Mac widget spike, built signed so the widget can be tried. Not to merge.)
+    branches: [main, staging, spike-mac-widget]
     paths:
       - clients/desktop/**
       - .github/workflows/desktop.yml
@@ -79,12 +80,12 @@ jobs:
           cache: npm
           cache-dependency-path: clients/desktop/package-lock.json
       - run: npm ci
-      # Signed only on pushes to main (pull requests, even the repository's own, get no secrets
-      # here), and only when the secrets are there.
+      # Signed only on pushes to main and the widget spike (pull requests, even the repository's
+      # own, get no secrets here), and only when the secrets are there.
       - name: Build
         shell: bash
         env:
-          SIGN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          SIGN: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike-mac-widget') }}
           MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
           MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}

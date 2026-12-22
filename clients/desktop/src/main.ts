@@ -24,6 +24,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
@@ -37,6 +38,7 @@ import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './sho
 import { APP_COLOURS, barColoursFrom, buttonsRoom, overlay, plainBar, trafficLights } from './titleBar'
 import { starsLabel, trayMenu, type Line } from './trayMenu'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
+import { commandFromRequest, COVER_WIDTH, WIDGET_GROUP, WIDGET_REQUEST, widgetState } from './widget'
 
 const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
@@ -95,6 +97,7 @@ void app.whenReady().then(() => {
   registerShortcuts()
   open()
   startUpdates()
+  startWidget()
 })
 
 app.on('activate', show)
@@ -400,7 +403,88 @@ ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
   notices = state
   if (notice) void showNotice(notice)
   updateTray()
+  tellWidget()
 })
+
+// --- the Mac widget (macos-widget/, src/widget.ts) ----------------------------------------------
+
+/** The folder the app and the widget share; null when there's no widget (not a Mac, or not the
+ * packaged app, which alone carries it). */
+const widgetFolder = MAC && app.isPackaged ? join(app.getPath('home'), 'Library', 'Group Containers', WIDGET_GROUP) : null
+/** widgets.node: asks macOS to draw the widget again. */
+let widgetNative: { reload?: () => void } = {}
+/** The cover last written for the widget (its address). */
+let widgetCover: string | null = null
+/** One change at a time, in order (a cover may take a moment to fetch). */
+let widgetQueue = Promise.resolve()
+
+/** (For now, while it's being tried out: what the widget's side of the app did.) */
+function widgetLog(line: string) {
+  void appendFile(join(app.getPath('logs'), 'widget.log'), `${new Date().toISOString()} ${line}\n`).catch(() => undefined)
+}
+
+async function writeWhole(file: string, data: string | Buffer) {
+  await writeFile(`${file}.new`, data)
+  await rename(`${file}.new`, file)
+}
+
+function startWidget() {
+  if (!widgetFolder) return
+  try {
+    const module = { exports: {} as { reload?: () => void } }
+    process.dlopen(module, join(process.resourcesPath, 'widgets.node'))
+    widgetNative = module.exports
+    widgetLog('started')
+  } catch (e) {
+    widgetLog(`widgets.node: ${String(e)}`)
+  }
+  systemPreferences.subscribeNotification(WIDGET_REQUEST, () => void onWidgetRequest())
+}
+
+/** What's playing changed: tell the widget (in order, the latest each time). */
+function tellWidget() {
+  if (!widgetFolder) return
+  widgetQueue = widgetQueue.then(() => writeForWidget(widgetFolder))
+}
+
+async function writeForWidget(folder: string) {
+  const playing = now
+  try {
+    await mkdir(folder, { recursive: true })
+    let cover: string | null = null
+    if (playing?.cover && settings.server && onServer(playing.cover, settings.server) && win) {
+      if (playing.cover !== widgetCover) {
+        const response = await win.webContents.session.fetch(playing.cover)
+        if (response.ok) {
+          let image = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()))
+          if (image.getSize().width > COVER_WIDTH) image = image.resize({ width: COVER_WIDTH, quality: 'best' })
+          await writeWhole(join(folder, 'cover.jpg'), image.toJPEG(85))
+          widgetCover = playing.cover
+        }
+      }
+      if (widgetCover === playing.cover) cover = 'cover.jpg'
+    }
+    const file = join(folder, 'now-playing.json')
+    if (playing) await writeWhole(file, JSON.stringify(widgetState(playing, cover)))
+    else await rm(file, { force: true })
+    widgetNative.reload?.()
+    widgetLog(`told: ${playing ? `${playing.title} (${playing.playing ? 'playing' : 'paused'}, cover: ${cover !== null})` : 'nothing'}`)
+  } catch (e) {
+    widgetLog(`telling failed: ${String(e)}`)
+  }
+}
+
+/** A button on the widget asked for something. */
+async function onWidgetRequest() {
+  if (!widgetFolder) return
+  try {
+    const sent: unknown = JSON.parse(await readFile(join(widgetFolder, 'request.json'), 'utf8'))
+    const command = commandFromRequest(sent)
+    widgetLog(`asked ${JSON.stringify(sent)}: ${command ? (send(command) ? 'sent to Play' : "Play isn't there") : 'not understood'}`)
+  } catch (e) {
+    widgetLog(`asking failed: ${String(e)}`)
+  }
+}
 
 /** Ask Play to do something (a shortcut, the tray, the menu). False: Play isn't there. */
 function send(command: Command): boolean {
