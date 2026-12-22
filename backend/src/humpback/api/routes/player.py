@@ -732,7 +732,8 @@ async def create_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (with each track's loudness ramps). A station's goes on as it plays
-    (the server keeps it ten tracks ahead); anything else has the person's DJ on it."""
+    (the server keeps it ten tracks ahead), with its own DJ; anything else starts without a
+    DJ, unless one is asked for (`dj`)."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     djs = _djs(conn, client, user, settings)
     try:
@@ -777,7 +778,7 @@ async def create_queue(
             start_key=body.start_item_key,
             player=x_humpback_player,
         )
-        if dj := _prefs(user).guest_dj:
+        if dj := body.dj:
             queue_id = int(container["playQueueID"])
             await queue_djs.play_along(db, djs, queue_id, dj)
             container = await client.play_queue(queue_id, player=x_humpback_player)
@@ -1118,13 +1119,15 @@ async def set_queue_dj(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """The DJ on what's playing (kept for the person, on every device): it starts with the
-    track playing. A different DJ (or none) first takes out the last one's tracks still to
-    come."""
+    """The DJ on what's playing: it starts with the track playing. A different DJ (or none)
+    first takes out the last one's tracks still to come. One put on is kept for the person,
+    on every device, as the DJ they chose last (what a DJ button turns on); none leaves that
+    be. Anything new starts without a DJ."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
-    prefs = (user.preferences or {}).get("player") or {}
-    user.preferences = {**(user.preferences or {}), "player": {**prefs, "guest_dj": body.dj}}
-    await db.commit()
+    if body.dj is not None:
+        prefs = (user.preferences or {}).get("player") or {}
+        user.preferences = {**(user.preferences or {}), "player": {**prefs, "guest_dj": body.dj}}
+        await db.commit()
     try:
         await queue_djs.set_dj(db, _djs(conn, client, user, settings), queue_id, body.dj)
         return await _playing(db, conn, client, queue_id, x_humpback_player)

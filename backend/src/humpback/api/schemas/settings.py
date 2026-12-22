@@ -344,8 +344,8 @@ class PlayerSettings(BaseModel):
     )
     guest_dj: GuestDj | None = Field(
         default=None,
-        description="The DJ on what you play (not a station), on every device: its tracks go "
-        "in after each of yours as it starts. None: no DJ.",
+        description="The DJ you chose last for what you play (not a station), on every device: "
+        "the one a DJ button turns on. Anything new starts without a DJ. None: none chosen yet.",
     )
 
     @model_validator(mode="after")
