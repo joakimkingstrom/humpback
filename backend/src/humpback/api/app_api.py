@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 27
+API_LEVEL = 28
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -103,6 +103,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/radio/stations"),
     ("put", f"{L}/radio/stations/{{station_id}}"),
     ("delete", f"{L}/radio/stations/{{station_id}}"),
+    # Your stations dragged into order (Home's Your stations, in full).
+    ("put", f"{L}/radio/stations/order"),
     ("get", f"{L}/sonic/dials"),
     ("get", f"{L}/sonic"),  # the analysis: there or not, its dials learnt, their words
     ("get", f"{L}/sonic/instruments"),
