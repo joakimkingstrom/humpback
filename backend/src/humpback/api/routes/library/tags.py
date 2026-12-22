@@ -13,6 +13,7 @@ from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.albums import Reverse
 from humpback.api.routes.library.base import artist_summary, router
 from humpback.api.schemas import TagAlbum, TagDetail, TagOut
+from humpback.db.fold import letters_first
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, UserItemState
 from humpback.library.queries import (
     album_count,
@@ -101,6 +102,8 @@ async def get_tag(
     }
     first, most_first, then = artist_orders[sort]
     artist_order = [first_key(first, most_first, reverse), *then]
+    if sort in ("year", "name"):
+        artist_order.insert(0, first_key(letters_first(first), False, reverse))
     artist_total = await db.scalar(
         select(func.count()).select_from(Artist).join(state, cond).where(*artist_filters)
     )
@@ -134,6 +137,8 @@ async def get_tag(
     }
     first, most_first, then = album_orders[sort]
     album_order = [first_key(first, most_first, reverse), *then]
+    if sort == "name":
+        album_order.insert(0, first_key(letters_first(first), False, reverse))
     album_total = await db.scalar(
         select(func.count()).select_from(Album).join(a_state, a_cond).where(*album_filters)
     )

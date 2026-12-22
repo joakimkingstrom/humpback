@@ -1171,7 +1171,8 @@ export function JumpTo({
 }) {
   const at = new Map(index.map((e) => [e.label, e]))
   const letters = index.every((e) => e.label.length === 1)
-  const labels = letters ? [...(at.has('#') ? ['#'] : []), ...LETTERS] : index.map((e) => e.label)
+  // (Numbers and symbols after Z, as the lists have them.)
+  const labels = letters ? [...LETTERS, ...(at.has('#') ? ['#'] : [])] : index.map((e) => e.label)
   // The one in front is under the last that starts at or before it.
   const here = index.reduce<string | null>((found, e) => (e.position <= current ? e.label : found), null)
   // A letter with many albums: resting on it a moment pops out its narrower jumps (LA, LE…).

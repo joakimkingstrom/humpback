@@ -122,3 +122,41 @@ async def test_artists_by_name_ignore_punctuation(app: FastAPI, plex: FakePlex) 
     for before, after in pairwise(listed):
         near = (await owner.get(f"{base}/{after['item_key']}/neighbours")).json()
         assert near["previous"]["item_key"] == before["item_key"]
+
+
+@pytest.mark.db
+async def test_numbers_and_symbols_come_after_z(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    titles = {
+        "Dummy": "10,000 Days",
+        "OK Computer": "Zooropa",
+        "OK Computer OKNOTOK": "!!!",
+        "Secret Album": "Abbey Road",
+    }
+    async with get_sessionmaker()() as db:
+        for was, now in titles.items():
+            await db.execute(
+                update(Album).where(Album.title == was).values(title=now, title_sort=None)
+            )
+        await db.commit()
+
+    async def listed(**params: Any) -> list[str]:
+        resp = await owner.get(
+            f"/api/libraries/{sid}/library/albums", params={"sort": "title", **params}
+        )
+        assert resp.status_code == 200, resp.text
+        return [a["title"] for a in resp.json()["items"]]
+
+    async def index(**params: Any) -> list[tuple[str, int, int]]:
+        resp = await owner.get(
+            f"/api/libraries/{sid}/library/albums/index", params={"sort": "title", **params}
+        )
+        assert resp.status_code == 200, resp.text
+        return [(e["label"], e["position"], e["count"]) for e in resp.json()]
+
+    # A to Z, then "#": a number, then a name of symbols only.
+    assert await listed() == ["Abbey Road", "Zooropa", "!!!", "10,000 Days"]
+    assert await index() == [("A", 0, 1), ("Z", 1, 1), ("#", 2, 2)]
+    # Z to A turns it all round: "#" first.
+    assert await listed(reverse="true") == ["10,000 Days", "!!!", "Zooropa", "Abbey Road"]
+    assert await index(reverse="true") == [("#", 0, 2), ("Z", 2, 1), ("A", 3, 1)]

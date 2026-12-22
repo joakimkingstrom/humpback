@@ -49,7 +49,7 @@ from humpback.api.schemas import (
     TrackValues,
 )
 from humpback.artist_countries import countries_of
-from humpback.db.fold import sort_key
+from humpback.db.fold import letters_first, sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -76,6 +76,9 @@ router = APIRouter(prefix="/api/libraries/{library_id}", tags=["library"])
 
 # A further sort (`then`): a column, ":desc" for most first.
 THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
+
+# The sorts by a name (A to Z, as the letter index files them).
+NAME_SORTS = ("title", "artist", "album")
 
 # "Lately", for the plays a track has had lately (the `recent` sort, On repeat): this many days.
 RECENT_DAYS = 30
@@ -770,9 +773,19 @@ async def _listing(
     def way(column: Any, most_first: bool) -> Any:
         return (column.desc() if most_first else column.asc()).nulls_last()
 
+    def by(column: Any, name: str, most_first: bool) -> list[Any]:
+        # A name (folded): those starting with a number or a symbol after Z.
+        named = [way(letters_first(column), most_first)] if name in NAME_SORTS else []
+        return [*named, way(column, most_first)]
+
     order = [
-        way(listed.c.first, desc),
-        *(way(listed.c[f"then{n}"], most) for n, (_, most) in enumerate(further)),
+        *by(listed.c.first, sort, desc),
+        *(
+            part
+            for n, (column, most) in enumerate(further)
+            for part in by(listed.c[f"then{n}"], column, most)
+        ),
+        letters_first(listed.c.by_artist),
         listed.c.by_artist,
         listed.c.year.nulls_last(),
         listed.c.by_album,
@@ -1084,7 +1097,7 @@ async def track_index(
     """Where each letter (by title, artist or album) or decade (by year) starts in Tracks, for
     the same search, filters and sort: its position in the list, and how many tracks are under
     it; a letter with many, the narrower jumps under it. Nothing for the other sorts."""
-    if sort not in ("title", "artist", "album", "year"):
+    if sort not in (*NAME_SORTS, "year"):
         return []
     made = await _listing(db, user, library_id, asked, versions, None, sort, desc, then)
     if made is None:
@@ -1142,7 +1155,12 @@ async def track_groups(
                 .select_from(named)
                 .outerjoin(ar, ar.c.item_key == named.c.key)
                 .outerjoin(Artist, and_(Artist.library_id == lib, Artist.item_key == named.c.key))
-                .order_by(ar.c.sort_name.nulls_last(), ar.c.title, named.c.key)
+                .order_by(
+                    letters_first(ar.c.sort_name).nulls_last(),
+                    ar.c.sort_name.nulls_last(),
+                    ar.c.title,
+                    named.c.key,
+                )
             )
         ).all()
         groups = [

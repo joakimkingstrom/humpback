@@ -1,6 +1,7 @@
 """Names put in order the way the A to Z index files them: by their letters and digits
 only, lower case and without accents, so "P.L.U.C.K." comes after "Place" and "(What's the
-Story)" is under W. In SQL (`sort_key`, kept in a column as `TITLE_KEY`) and in Python
+Story)" is under W; those starting with a number or a symbol after Z, under "#"
+(`letters_first`). In SQL (`sort_key`, kept in a column as `TITLE_KEY`) and in Python
 (`folded`), the same."""
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import case, func, literal_column
+from sqlalchemy import case, func, literal, literal_column
 from sqlalchemy.dialects import postgresql
 
 # Letters with accents (and the like) and the plain letter each is filed under, so a name is
@@ -42,6 +43,17 @@ def sort_key(name: Any) -> Any:
     plain = func.translate(plain, _ACCENTED + _ACCENTED.upper(), _PLAIN + _PLAIN)
     beyond_ascii = name.op("~", is_comparison=True)(r"[^\x01-\x7f]")
     return func.regexp_replace(case((beyond_ascii, plain), else_=lowered), "[^a-z0-9]+", "", "g")
+
+
+def letters_first(key: Any) -> Any:
+    """What goes before a folded name (`sort_key`, `TITLE_KEY`) in putting names in order A to
+    Z: 0 for one starting with a letter, 1 for the rest (numbers, and names of symbols or other
+    scripts only), so those come after Z, under "#", as the letter index files them. Nothing
+    (null) for no name, so it stays last."""
+    return case(
+        (key.op("~", is_comparison=True)("^[a-z]"), literal(0)),
+        (key.is_not(None), literal(1)),
+    )
 
 
 def folded(name: object) -> str:

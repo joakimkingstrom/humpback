@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "31"
+    "version": "32"
   },
   "components": {
     "schemas": {
@@ -964,6 +964,28 @@
         },
         "type": "object"
       },
+      "ArtistCountriesOut": {
+        "properties": {
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/CountryArtists"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "unknown": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "countries",
+          "unknown",
+          "pending"
+        ],
+        "type": "object"
+      },
       "ArtistCover": {
         "properties": {
           "album_item_key": {
@@ -1744,6 +1766,21 @@
           "count",
           "thumb",
           "mine"
+        ],
+        "type": "object"
+      },
+      "CountryArtists": {
+        "properties": {
+          "artists": {
+            "type": "integer"
+          },
+          "country_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_code",
+          "artists"
         ],
         "type": "object"
       },
@@ -12524,6 +12561,98 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/library/stats/countries": {
+      "get": {
+        "operationId": "artist_countries_api_libraries__library_id__library_stats_countries_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistCountriesOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/library/stats/countries/{code}": {
+      "get": {
+        "operationId": "country_artists_api_libraries__library_id__library_stats_countries__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z]{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArtistSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/library/tags": {
       "get": {
         "operationId": "list_tags_api_libraries__library_id__library_tags_get",
@@ -17168,6 +17297,6 @@
       }
     }
   },
-  "x-humpback-api-level": 31,
+  "x-humpback-api-level": 32,
   "x-humpback-api-oldest": 8
 }
