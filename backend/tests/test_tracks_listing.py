@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
 from humpback.db import get_sessionmaker
-from humpback.db.fold import sort_key
+from humpback.db.fold import letters_first, sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -202,14 +202,20 @@ async def reference(
         "format": OLD_FORMAT,
         "size": Track.file_size,
     }
-    first = primary[sort]
+    def way(column: str, most_first: bool) -> list[Any]:
+        # By a name: those starting with a number or a symbol after Z.
+        key = primary[column]
+        keys = [letters_first(key), key] if column in ("title", "artist", "album") else [key]
+        return [(k.desc() if most_first else k.asc()).nulls_last() for k in keys]
+
     further = []
     for key in then:
         column, _, how = key.partition(":")
-        further.append((primary[column].desc() if how else primary[column].asc()).nulls_last())
+        further += way(column, bool(how))
     order = [
-        (first.desc() if desc else first.asc()).nulls_last(),
+        *way(sort, desc),
         *further,
+        letters_first(by_artist),
         by_artist,
         Album.year.nulls_last(),
         func.lower(Album.title),

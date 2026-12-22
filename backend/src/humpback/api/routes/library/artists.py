@@ -65,6 +65,7 @@ from humpback.appears_on import credits
 from humpback.artist_countries import ArtistKey, artist_country, countries_for
 from humpback.countries import NAMES as COUNTRY_NAMES
 from humpback.cover_songs import settled
+from humpback.db.fold import letters_first
 from humpback.db.instance import get_fanart_api_key
 from humpback.db.models import (
     Album,
@@ -256,7 +257,8 @@ async def artist_neighbours(
     state, cond, where = visible(Artist, user.id, conn)
     skip_articles = load_preferences(user).ignore_articles
     name = artist_sort_name(skip_articles)
-    key = tuple_(artist_sort_key(skip_articles), func.lower(name), Artist.item_key)
+    folded = artist_sort_key(skip_articles)
+    key = tuple_(letters_first(folded), folded, func.lower(name), Artist.item_key)
     here = (
         await db.execute(
             select(*key.clauses).join(state, cond).where(*where, Artist.item_key == item_key)
