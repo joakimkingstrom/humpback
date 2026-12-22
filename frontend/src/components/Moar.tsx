@@ -12,7 +12,7 @@ import { Help } from './ui'
  * after any MOAR! added before). The caret beside it opens what MOAR! adds: more by this
  * artist (from the deep cuts to the favourites), or something that sounds like this.
  */
-export function MoarButton({ big = false }: { big?: boolean }) {
+export function MoarButton({ big = false, className = '' }: { big?: boolean; className?: string }) {
   const player = usePlayer()
   const { moar_mode } = usePlayerSettings()
   const [busy, setBusy] = useState(false)
@@ -21,7 +21,9 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   if (player.libraryId === null) return null
   const tip = moar_mode === 'artist' ? 'Another track by this artist, next' : 'A track that sounds like this one, next'
   return (
-    <span className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
+    <span
+      className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''} ${className}`}
+    >
       <Tooltip content={tip}>
         <button
           type="button"
