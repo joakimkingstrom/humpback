@@ -4,7 +4,7 @@ the Tracks view, the home page, the intro game, releases, gig playlists."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -431,6 +431,7 @@ TrackColumnId = Literal[
     "key",
     "tempo",
     "sounds",
+    "country",
 ]
 
 
@@ -449,7 +450,9 @@ class TracksSortKey(BaseModel):
 class TracksView(BaseModel):
     """Play's Tracks page, as each person has it."""
 
-    columns: list[TracksColumn] = Field(min_length=1, max_length=20)  # (each column once)
+    columns: list[TracksColumn] = Field(
+        min_length=1, max_length=len(get_args(TrackColumnId))
+    )  # (each column once)
     sort: str = Field(default="artist", max_length=20)
     desc: bool = False
     then: list[TracksSortKey] = Field(

@@ -289,6 +289,11 @@ class TrackRow(BaseModel):
         description="The styles it sounds like, likeliest first (at most 3; their own names: "
         '"Doom Metal"), from the analysis.',
     )
+    country: str | None = Field(
+        default=None,
+        description='Where its artist is from (an ISO code: "SE"): the library\'s country tag, '
+        "else MusicBrainz's.",
+    )
 
 
 class TrackValue(BaseModel):

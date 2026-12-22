@@ -26371,6 +26371,11 @@ export interface components {
              * @description The styles it sounds like, likeliest first (at most 3; their own names: "Doom Metal"), from the analysis.
              */
             sounds_like?: string[];
+            /**
+             * Country
+             * @description Where its artist is from (an ISO code: "SE"): the library's country tag, else MusicBrainz's.
+             */
+            country?: string | null;
         };
         /**
          * TrackSoundOut
@@ -26459,7 +26464,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover" | "key" | "tempo" | "sounds";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover" | "key" | "tempo" | "sounds" | "country";
             /**
              * Width
              * @description In pixels.

@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "25"
+    "version": "26"
   },
   "components": {
     "schemas": {
@@ -10170,6 +10170,16 @@
               }
             ]
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cover_of": {
             "anyOf": [
               {
@@ -10385,7 +10395,8 @@
               "cover",
               "key",
               "tempo",
-              "sounds"
+              "sounds",
+              "country"
             ],
             "type": "string"
           },
@@ -10598,7 +10609,7 @@
             "items": {
               "$ref": "#/components/schemas/TracksColumn"
             },
-            "maxItems": 20,
+            "maxItems": 21,
             "minItems": 1,
             "type": "array"
           },
@@ -16455,6 +16466,6 @@
       }
     }
   },
-  "x-humpback-api-level": 25,
+  "x-humpback-api-level": 26,
   "x-humpback-api-oldest": 8
 }

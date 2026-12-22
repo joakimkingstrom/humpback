@@ -967,7 +967,7 @@ function Info({
         />
         <span className="ml-auto flex items-center gap-1 pl-2">
           <DjButton big />
-          <MoarButton big />
+          <MoarButton big className="ml-2" />
         </span>
       </div>
     </div>

@@ -46,6 +46,7 @@ from humpback.api.schemas import (
     TrackValue,
     TrackValues,
 )
+from humpback.artist_countries import countries_of
 from humpback.db.models import (
     Album,
     Artist,
@@ -879,6 +880,11 @@ async def list_tracks(
         ).all()
     }
 
+    # Where their artists are from.
+    countries = await countries_of(
+        db, conn.library_id, {r[0].artist_item_key for r in rows if r[0].artist_item_key}
+    )
+
     formats: list[str] = []
     if offset == 0:
         # The file types among their tracks: each type the server has (few, from an index),
@@ -938,6 +944,7 @@ async def list_tracks(
                 lyrics=((found[track.item_key] or "none") if track.item_key in found else None),
                 versions=count_of.get(track.item_key, 1),
                 cover_of=cover_ofs.get(track.item_key),
+                country=countries.get(track.artist_item_key or -1),
                 **sounds.get(track.item_key, {}),
             )
         )
