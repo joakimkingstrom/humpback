@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSlideBeside } from './pageGlide'
 import { current, usePlayer } from '../player/engine'
 import { infoTab, INFO_SECONDS, showInfo, usePanels, useWidth } from '../player/sidePanels'
 import { About, LyricsView } from './AboutLyrics'
@@ -18,6 +19,9 @@ export function InfoSide() {
   const { info } = usePanels()
   const width = useWidth('info')
   const on = info.shown && item !== null && player.libraryId !== null
+  const aside = useRef<HTMLElement>(null)
+  // (On its way out, it keeps its width and what's in it.)
+  const leaving = useSlideBeside(on, aside)
   // Each time it opens unpinned, the 30 seconds start again.
   const [opened, setOpened] = useState(0)
   const [was, setWas] = useState(on)
@@ -37,11 +41,12 @@ export function InfoSide() {
   }, [timed, opened])
   return (
     <aside
+      ref={aside}
       aria-label="About and lyrics"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel isolate group/info sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
-      style={{ width: on ? width : 0 }}
+      className={`side-panel isolate group/info sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l md:block ${on || leaving ? 'border-border' : 'border-transparent'}`}
+      style={{ width: on || leaving ? width : 0 }}
     >
       {on && <Sizer which="info" label="The width of About and lyrics" />}
       <div aria-hidden className="side-blur to-left" />
@@ -105,7 +110,7 @@ export function InfoSide() {
             </Tooltip>
           </div>
           <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-            {on &&
+            {(on || leaving) &&
               item &&
               player.libraryId !== null &&
               (info.tab === 'about' ? (

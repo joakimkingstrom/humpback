@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { flushSync } from 'react-dom'
 import {
   Children,
   createContext,
@@ -34,6 +35,7 @@ import { AlbumTile } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
 import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
 import { RoomOf, useRoom, useSideways, useWide, type Room } from '../components/widgetRoom'
+import { useGlide } from '../components/pageGlide'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -377,6 +379,8 @@ function WidgetList({
   }, [editing, onCancel])
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   const before = useRef(new Map<string, { x: number; y: number }>())
+  // As a panel opens or closes beside the page, the widgets glide to their new places and sizes.
+  useGlide(list, 'widget', [shown, boxes])
 
   // The others slide to their new places (FLIP: where they were, to where they are).
   useLayoutEffect(() => {
@@ -793,7 +797,9 @@ function Measured({ className, fills, children }: { className: string; fills: nu
       )
     }
     measure()
-    const watch = new ResizeObserver(measure)
+    // (Its new room is drawn before the page is shown again: a frame of what's in it stretched
+    // to a card's new size, before it's redrawn for it, looked like a jump.)
+    const watch = new ResizeObserver(() => flushSync(measure))
     watch.observe(el)
     return () => watch.disconnect()
   }, [])

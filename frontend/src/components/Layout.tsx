@@ -485,7 +485,8 @@ export function Layout() {
             You’re offline. What’s on screen may be out of date, and changes can’t be saved until you’re back online.
           </div>
         )}
-        <div className="flex flex-1">
+        {/* (Clipped at the sides: a panel slides in from beyond the window's edge.) */}
+        <div className="flex flex-1 overflow-x-clip">
           {play && playerSettings.sidebar && (
             <div className="mode-fade mode-in shrink-0">
               <PlaySidebar />
