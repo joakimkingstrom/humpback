@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 32
+API_LEVEL = 33
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -76,6 +76,10 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/timeline"),
     # Carrying on from another player (the browser): where it is, in which queue.
     ("get", f"{L}/player/elsewhere"),
+    # Taking over from another player, and being taken over: told to pause, then to stop.
+    ("post", f"{L}/player/take-over"),
+    ("get", f"{L}/player/commands"),
+    ("post", f"{L}/player/commands/{{command_id}}/done"),
     # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
     ("put", f"{L}/player/queues/{{queue_id}}/dj"),
     ("post", f"{L}/player/queues/{{queue_id}}/station"),

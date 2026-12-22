@@ -32,9 +32,9 @@ beforeEach(() => {
   calls = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: Request) => {
-      const url = new URL(input.url)
-      calls.push(`${input.method} ${url.pathname}${url.search}`)
+    vi.fn(async (input: Request | string, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input.url)
+      calls.push(`${typeof input === 'string' ? (init?.method ?? 'GET') : input.method} ${url.pathname}${url.search}`)
       if (url.pathname === '/api/libraries')
         return json([
           {
@@ -67,7 +67,13 @@ beforeEach(() => {
             reported_at: new Date().toISOString(),
           },
         ])
-      if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
+      if (url.pathname.endsWith('/timeline')) return json({ queue_version: 1, commands: [] })
+      if (url.pathname.endsWith('/take-over') || url.pathname.endsWith('/done')) return new Response(null, { status: 204 })
+      if (url.pathname.endsWith('/player/commands'))
+        return new Response(
+          'retry: 3000\n\n: still here\n\nid: 7\nevent: command\ndata: {"id":7,"command":"pause","by":"Humpback on Studio Mac","take_over":true}\n\n',
+          { headers: { 'content-type': 'text/event-stream' } },
+        )
       if (url.pathname.includes('/queues/9'))
         return json({
           queue_id: 9,
@@ -111,6 +117,8 @@ it('offers what the iPhone app is on, and carries on with it here: the same queu
   expect(engine.getPlayerState().queueId).toBe(9)
   expect(engine.current()?.item_id).toBe(90)
   expect(engine.getPlayerState().position).toBeCloseTo(84, 0)
+  // (The iPhone app is told to pause, and to stop once this plays.)
+  expect(calls).toContain('POST /api/libraries/1/player/take-over')
   // (Playing here now: nothing to offer.)
   expect(screen.queryByText('Carry on from the iPhone app')).toBeNull()
 })
@@ -120,4 +128,44 @@ it('Not now: gone until that player moves on to another track', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
   expect(screen.queryByText('Carry on from the iPhone app')).toBeNull()
   expect(localStorage.getItem('humpback-elsewhere-declined')).toBe('iphone-1 9 90')
+})
+
+async function carriedOn() {
+  await show()
+  await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Carry on here' })))
+  return import('../player/engine')
+}
+
+const pause = (id: number) => ({ id, command: 'pause' as const, by: 'Humpback on Sam’s iPhone', take_over: true })
+
+it('told by the player that carried on: pauses with a word, stops, and says each is done once', async () => {
+  const engine = await carriedOn()
+  vi.mocked(HTMLMediaElement.prototype.pause).mockClear()
+  act(() => engine.told([pause(5)]))
+  expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+  expect(engine.getPlayerState().note).toBe('Humpback on Sam’s iPhone carried on from here')
+  // (Told again, on the line and in the timeline's answer: once is enough.)
+  act(() => engine.told([pause(5)]))
+  await vi.waitFor(() => expect(calls.filter((c) => c === 'POST /api/libraries/1/player/commands/5/done')).toHaveLength(1))
+
+  const playedHere = localStorage.getItem('humpback-played-here')
+  act(() => engine.told([{ id: 6, command: 'stop', by: 'Humpback on Sam’s iPhone', take_over: false }]))
+  expect(engine.getPlayerState().status).toBe('idle')
+  expect(engine.getPlayerState().items).toEqual([])
+  // (Offered back here: stopping wasn't playing here.)
+  expect(localStorage.getItem('humpback-played-here')).toBe(playedHere)
+  await vi.waitFor(() => expect(calls).toContain('POST /api/libraries/1/player/commands/6/done'))
+})
+
+it('hears on its line while something is loaded here', async () => {
+  const engine = await carriedOn()
+  const { followCommands } = await import('../player/commands')
+  const letGo = followCommands()
+  try {
+    await vi.waitFor(() => expect(calls).toContain('GET /api/libraries/1/player/commands'))
+    await vi.waitFor(() => expect(engine.getPlayerState().note).toBe('Humpback on Studio Mac carried on from here'))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/libraries/1/player/commands/7/done'))
+  } finally {
+    letGo()
+  }
 })

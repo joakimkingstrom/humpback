@@ -10,7 +10,10 @@ import {
   moveInQueue,
   queueMoar,
   removeFromQueue,
+  commandDone,
   sendTimeline,
+  takeOver,
+  type PlayerCommand,
   setQueueDj,
   shuffleQueue,
   tuneQueueStation,
@@ -22,6 +25,7 @@ import {
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
 import { log, named, secs } from './devLog'
+import { playerName } from './playerName'
 import {
   fadeIn,
   fadeOut,
@@ -1494,7 +1498,13 @@ export async function resumeSession(libraryId: number, s: Resumable): Promise<vo
 /** Carry on here from another of the person's players (the iPhone app, another browser): the
  * same queue on the server, at the track it's on and from where it is there. When the queue's
  * moved on (the track isn't in it any more), what's here stays as it was. */
-export async function carryOn(libraryId: number, queueId: number, itemId: number, position: number): Promise<void> {
+export async function carryOn(
+  libraryId: number,
+  queueId: number,
+  itemId: number,
+  position: number,
+  from: string | null = null,
+): Promise<void> {
   const was = state.status
   set({ status: 'loading', error: null })
   let q: Queue
@@ -1505,6 +1515,8 @@ export async function carryOn(libraryId: number, queueId: number, itemId: number
     set({ status: was === 'loading' ? 'idle' : was, error: 'That queue’s moved on: the track isn’t in it any more.' })
     return
   }
+  // (The other player pauses now, and stops once this one plays: see player/commands.ts.)
+  if (from) void takeOver(libraryId, from).catch(() => undefined)
   keepBefore()
   if (was !== 'idle' && current()) timeline('stopped')
   source = null
@@ -1737,6 +1749,27 @@ export async function moar(): Promise<void> {
   }
 }
 
+const handled = new Set<number>()
+/** Told by another of the person's players (on the line, or in the timeline's answer, see
+ * player/commands.ts): pause, or stop because it carried on with the queue. Each is done once,
+ * and the server hears it's done. */
+export function told(commands: PlayerCommand[]) {
+  for (const c of commands) {
+    if (handled.has(c.id)) continue
+    handled.add(c.id)
+    const libraryId = state.libraryId
+    log(`Told to ${c.command} by ${c.by ?? 'another player'}`)
+    if (c.command === 'stop') closePlayer(true)
+    else if (state.status === 'playing' || state.status === 'loading') {
+      pause()
+      if (c.take_over) showNote(`${upperFirst(playerName(c.by))} carried on from here`)
+    }
+    if (libraryId !== null) void commandDone(libraryId, c.id).catch(() => undefined)
+  }
+}
+
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 let noteTimer: ReturnType<typeof setTimeout> | undefined
 /** A passing word in the bar (a few seconds; longer with something to do about it). */
 export function showNote(text: string, action: { label: string; run: () => void } | null = null) {
@@ -1964,7 +1997,13 @@ export async function toggleShuffle() {
 
 /** Stop and close the player (the bar goes). */
 export function stop() {
-  if (current()) timeline('stopped')
+  closePlayer(false)
+}
+
+/** `taken`: because another player carried on with the queue (it's offered back here, see
+ * carryOn.ts). */
+function closePlayer(taken: boolean) {
+  if (current()) timeline('stopped', undefined, !taken)
   if (decks) for (const d of decks) release(d)
   source = null
   set({
@@ -2093,11 +2132,12 @@ function markPlayedHere() {
 }
 
 let lastTimeline = 0
-function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: number) {
+function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: number, playedHere = true) {
   const item = current()
   if (!item || state.libraryId === null || state.queueId === null) return
   lastTimeline = Date.now()
-  markPlayedHere()
+  // (Not when told to stop: what plays elsewhere now is offered back here.)
+  if (playedHere) markPlayedHere()
   const queueId = state.queueId
   void sendTimeline(state.libraryId, {
     queue_id: queueId,
@@ -2108,7 +2148,9 @@ function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: num
     time_ms: Math.round((at ?? state.position) * 1000),
     duration_ms: item.duration_ms ?? Math.round(state.duration * 1000),
   })
-    .then((version) => {
+    .then(({ queue_version: version, commands }) => {
+      // (Told something while its line was down: another player carried on from this one.)
+      if (commands?.length) told(commands)
       // (The server changed the queue as the track started: the DJ's tracks, a station's next.)
       if (version !== null && version > state.version && state.queueId === queueId) return readAgain()
     })

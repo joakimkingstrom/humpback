@@ -102,6 +102,7 @@ from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
 from humpback.metrics import RequestMetrics
+from humpback.player import commands as player_commands
 from humpback.server_stats import busy
 from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
@@ -182,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
             for watcher in watchers:
                 watcher.cancel()
+            await player_commands.hub.stop()
         await shared.stop_leading()
         await get_engine().dispose()
         work_pool.shutdown()

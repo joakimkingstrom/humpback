@@ -286,11 +286,33 @@ class ElsewhereOut(BaseModel):
     reported_at: dt.datetime
 
 
+class PlayerCommandOut(BaseModel):
+    """Something the player is told to do by another of the person's players. It says when
+    it's done it (POST …/player/commands/{id}/done), and is told it again until then."""
+
+    id: int
+    command: Literal["pause", "stop"] = Field(
+        description="pause: at once. stop: let the queue go (another plays it now)."
+    )
+    by: str | None = Field(description="The player that asked, as ElsewhereOut's `client`.")
+    take_over: bool = Field(description="Because that player carried on from this one.")
+
+
+class TakeOverIn(BaseModel):
+    """The player this one carries on from (ElsewhereOut's `player`): it pauses now, and
+    stops once this one plays."""
+
+    player: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
+
+
 class TimelineOut(BaseModel):
     """The queue's version once the server has seen to what started (a DJ's tracks put in, a
-    station kept ten ahead): when it's newer than the player's, the player reads it again."""
+    station kept ten ahead): when it's newer than the player's, the player reads it again.
+    And what the player's been told and hasn't done, for one with no line open (GET
+    …/player/commands)."""
 
     queue_version: int | None = Field(description="None: the queue has gone.")
+    commands: list[PlayerCommandOut] = Field(default_factory=list)
 
 
 GameMode = Literal["track", "album", "artist"]

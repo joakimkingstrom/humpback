@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "32"
+    "version": "33"
   },
   "components": {
     "schemas": {
@@ -4979,6 +4979,40 @@
         ],
         "type": "object"
       },
+      "PlayerCommandOut": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "enum": [
+              "pause",
+              "stop"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "take_over": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "by",
+          "take_over"
+        ],
+        "type": "object"
+      },
       "PlayerSettings": {
         "properties": {
           "artist_hero": {
@@ -9300,6 +9334,18 @@
         ],
         "type": "object"
       },
+      "TakeOverIn": {
+        "properties": {
+          "player": {
+            "pattern": "^[A-Za-z0-9-]{8,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "type": "object"
+      },
       "ThemeDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -9663,6 +9709,12 @@
       },
       "TimelineOut": {
         "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerCommandOut"
+            },
+            "type": "array"
+          },
           "queue_version": {
             "anyOf": [
               {
@@ -13862,6 +13914,101 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/player/commands": {
+      "get": {
+        "operationId": "player_commands_api_libraries__library_id__player_commands_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/player/commands/{command_id}/done": {
+      "post": {
+        "operationId": "player_command_done_api_libraries__library_id__player_commands__command_id__done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/elsewhere": {
       "get": {
         "operationId": "elsewhere_api_libraries__library_id__player_elsewhere_get",
@@ -14687,6 +14834,58 @@
             }
           }
         ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/player/take-over": {
+      "post": {
+        "operationId": "take_over_api_libraries__library_id__player_take_over_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-humpback-player",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{8,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOverIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": ""
@@ -17297,6 +17496,6 @@
       }
     }
   },
-  "x-humpback-api-level": 32,
+  "x-humpback-api-level": 33,
   "x-humpback-api-oldest": 8
 }
