@@ -4,14 +4,15 @@ import { rgbToHex, type Rgb } from '../accent'
 import { current, usePlayer } from './engine'
 
 /**
- * The colour of the cover playing, for the app's colours (a setting): the album's main colour
- * as the server worked it out, or else one read from the cover here. None when nothing's
- * playing (stopped): pausing keeps it.
+ * The colour of the cover playing, for the app's colours (a setting): the cover's accent as
+ * the server worked it out, or else one read from the cover here, the same way. None when
+ * nothing's playing (stopped): pausing keeps it.
  */
 
 const found = new Map<string, string | null>()
 
-/** The cover's main colour: the most colourful hue, by how much of the cover has it. */
+/** The cover's accent, its liveliest colour: the most colourful hue, by how much of the cover
+ * has it (as the server's cover_colours.accent_colour). */
 export function mainColour(pixels: Uint8ClampedArray): string | null {
   const buckets = Array.from({ length: 12 }, () => ({ weight: 0, rgb: [0, 0, 0] as Rgb }))
   for (let i = 0; i < pixels.length; i += 4) {

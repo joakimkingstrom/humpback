@@ -395,8 +395,9 @@ class AboutText(Base):
 
 
 class AlbumColour(Base):
-    """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
-    was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""
+    """An album cover's main colour and its accent (worker, from a small thumbnail). `thumb` is
+    the cover it was taken from: a new cover is looked at again. No colour: the cover couldn't
+    be read."""
 
     __tablename__ = "album_colours"
     __table_args__ = (PrimaryKeyConstraint("library_id", "item_key"),)
@@ -410,6 +411,9 @@ class AlbumColour(Base):
     lightness: Mapped[float | None] = mapped_column(Float)  # 0-1
     # How light the whole cover is, 0-1 (relative luminance): light or dark backgrounds.
     brightness: Mapped[float | None] = mapped_column(Float)
+    # Its liveliest colour (cover_colours.accent_colour), for the apps' colours from what's
+    # playing; none for a cover without colour (black, grey, white).
+    accent: Mapped[str | None] = mapped_column(String(7))
     # cover_colours.METHOD it was worked out with (older: worked out again).
     method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     checked_at: Mapped[dt.datetime]
