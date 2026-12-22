@@ -202,6 +202,7 @@ async def reference(
         "format": OLD_FORMAT,
         "size": Track.file_size,
     }
+
     def way(column: str, most_first: bool) -> list[Any]:
         # By a name: those starting with a number or a symbol after Z.
         key = primary[column]
