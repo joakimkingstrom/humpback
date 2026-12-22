@@ -30,6 +30,7 @@ import { useSwipeAway, type Upright } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 import { slidePage } from './pageGlide'
+import { frameGlass } from './looks'
 
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
@@ -136,7 +137,7 @@ export function PlaySidebar() {
         ref={setFrame}
         aria-label="Sidebar"
         data-narrow={ui.rail || undefined}
-        className="group/sb side-panel glass isolate sticky top-[calc(3.5rem+1px)] h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] border-r border-border"
+        className={`group/sb side-panel ${frameGlass} isolate sticky top-[calc(3.5rem+1px)] h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] border-r border-border`}
         style={{ width: wide, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties}
       >
         <div aria-hidden className="side-blur to-right" />

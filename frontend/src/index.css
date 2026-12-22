@@ -142,6 +142,34 @@
 .glass.bg-surface-2 {
   background-color: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
 }
+/* The glass of what holds menus and popovers (looks.ts: frameGlass for the header and the
+   sidebar, barGlass for the play bar and the queue's strips), drawn on a layer of its own under
+   what's in it. Blurring on the element itself would stop everything inside from blurring what's
+   behind: a popover opened from the header would only see the header, and show the page under
+   it sharp, as if it were hardly there. */
+.frame-glass,
+.bar-glass {
+  isolation: isolate;
+}
+.frame-glass::before,
+.bar-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.frame-glass::before {
+  background-color: color-mix(in srgb, var(--color-bg) 75%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.bar-glass::before {
+  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
 /* (A blurred card is a layer of its own, so one with focus inside, such as an open list, is
    lifted over the cards after it.) */
 .pop-card:focus-within {

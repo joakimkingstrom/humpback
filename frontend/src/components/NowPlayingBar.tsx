@@ -67,6 +67,7 @@ import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
+import { barGlass } from './looks'
 
 /**
  * The now-playing bar, at the foot of every page while something is playing or paused (as
@@ -253,7 +254,7 @@ function Frame({
     >
       <div
         ref={clip}
-        className="pop-bar glass absolute inset-0 overflow-hidden border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+        className={`pop-bar ${barGlass} absolute inset-0 overflow-hidden border-t border-border pb-[env(safe-area-inset-bottom)]`}
       >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
           <SongText item={item} libraryId={player.libraryId} />

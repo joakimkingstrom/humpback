@@ -24,7 +24,7 @@ import { ServerStatsButton } from './ServerStatsButton'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
+import { frameGlass, iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
 import { MarkedNav } from './MarkedNav'
 import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
@@ -375,9 +375,7 @@ export function Layout() {
         />
       )}
       <CoverBackground theme={theme} settings={me.preferences?.background} speed={me.preferences?.backdrop_speed} />
-      <header
-        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/75 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
-      >
+      <header className={`pop-header sticky top-0 z-30 border-b border-border ${frameGlass} pt-[env(safe-area-inset-top)] ${phoneHidden}`}>
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
