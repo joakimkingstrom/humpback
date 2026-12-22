@@ -700,3 +700,91 @@ async def test_a_list_plays_as_it_is_filtered_and_sorted(
     assert bad.status_code == 422
     missing = await owner.post(url, json={"kind": "tracks"}, headers=HEAD)
     assert missing.status_code == 422
+
+
+async def test_filtered_by_stars_and_not_played_lately(app: FastAPI, plex: FakePlex) -> None:
+    """Any of the ratings asked for (each with the half star below it), and the tracks not
+    played in a while (never played among them); also to play."""
+    from tests.fakes import CSRF
+
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/library/tracks"
+
+    async def keys(**params: Any) -> list[int]:
+        response = await owner.get(url, params={"versions": "all", **params})
+        assert response.status_code == 200, response.text
+        return sorted(t["item_key"] for t in response.json()["items"])
+
+    every = await keys()
+    assert len(every) == 6
+    for key, rating in ((301, 7), (303, 4)):  # (3½ stars; 2 stars)
+        rated = await owner.post(
+            f"/api/libraries/{sid}/ratings", json={"item_key": key, "rating": rating}, headers=CSRF
+        )
+        assert rated.status_code == 200, rated.text
+    # (Paranoid Android, 300, has five stars.)
+    assert await keys(stars=5) == [300]
+    assert await keys(stars=4) == [301]  # (3½ counts with four)
+    assert await keys(stars=[2, 5]) == [300, 303]
+    assert await keys(stars=0) == [k for k in every if k not in (300, 301, 303)]
+    assert await keys(stars=[0, 2, 4, 5]) == every
+    assert await keys(stars=1) == []
+    assert (await owner.get(url, params={"stars": 6})).status_code == 422
+
+    # Paranoid Android was played just now; the rest never.
+    assert await keys(not_played_days=365) == [k for k in every if k != 300]
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET last_viewed_at = now() - interval '400 days', "
+                "last_listened_at = NULL WHERE item_key = 300"
+            )
+        )
+        await db.commit()
+    assert await keys(not_played_days=365) == every
+    assert await keys(not_played_days=500) == [k for k in every if k != 300]
+
+    # Played as it's filtered.
+    from tests.test_own_playing import HEAD, _titles
+
+    played = await owner.post(
+        f"/api/libraries/{sid}/player/queues",
+        json={"kind": "tracks", "tracks": {"stars": [4, 5], "versions": "all", "sort": "title"}},
+        headers=HEAD,
+    )
+    assert played.status_code == 200, played.text
+    assert _titles(played.json()) == ["Karma Police", "Paranoid Android"]
+
+
+async def test_grouped_by_artist_or_year(app: FastAPI, plex: FakePlex) -> None:
+    """The list's artists (the albums') or years, A to Z or oldest first, with how many of the
+    tracks each has, under the same filters; an artist's tracks by its key."""
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/library/tracks"
+
+    async def groups(**params: Any) -> list[tuple[Any, str, int]]:
+        response = await owner.get(f"{base}/groups", params={"versions": "all", **params})
+        assert response.status_code == 200, response.text
+        got = response.json()
+        assert got["total"] == sum(g["count"] for g in got["groups"])
+        return [(g["key"], g["name"], g["count"]) for g in got["groups"]]
+
+    artists = await groups(by="artist")
+    assert [name for _, name, _ in artists] == ["Portishead", "Radiohead", "Secret Band"]
+    assert sum(n for _, _, n in artists) == 6
+    radiohead = next(key for key, name, _ in artists if name == "Radiohead")
+    listed = (await owner.get(base, params={"versions": "all", "artist_key": radiohead})).json()
+    assert listed["total"] == dict((k, n) for k, _, n in artists)[radiohead]
+    assert {t["artist"] for t in listed["items"]} == {"Radiohead"}
+
+    years = await groups(by="year")
+    assert [key for key, _, _ in years] == sorted(key for key, _, _ in years)
+    assert (1997, "1997", 2) in years
+    # Under the same filters.
+    assert await groups(by="year", year_from=2000) == [
+        (key, name, n) for key, name, n in years if key >= 2000
+    ]
+    assert await groups(by="artist", q="portis") == [
+        (key, name, n) for key, name, n in artists if name == "Portishead"
+    ]
+    assert (await owner.get(f"{base}/groups", params={"by": "album"})).status_code == 422

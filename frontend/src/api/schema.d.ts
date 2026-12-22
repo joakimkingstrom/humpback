@@ -1522,6 +1522,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/tracks/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track Groups
+         * @description The Tracks list grouped, for the same search and filters: by artist (the album's
+         *     artist, as the Artists page has them, A to Z by their sort names; `artist_key` lists one's
+         *     tracks), or by year (its album's, oldest first; `year_from` and `year_to` list one's).
+         *     Each with how many of the tracks are in it, counted as the list counts them (`versions`);
+         *     the tracks without one last.
+         */
+        get: operations["track_groups_api_libraries__library_id__library_tracks_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/tracks/values": {
         parameters: {
             query?: never;
@@ -26160,6 +26184,39 @@ export interface components {
             differences: string[];
         };
         /**
+         * TrackGroup
+         * @description A group of the Tracks list: an artist or a year, and how many of the tracks are in it.
+         */
+        TrackGroup: {
+            /**
+             * Key
+             * @description The artist's key, or the year; None: the tracks without one.
+             */
+            key: number | null;
+            /**
+             * Name
+             * @description The artist's name, or the year (empty for none).
+             */
+            name: string;
+            /**
+             * Thumb
+             * @description The artist's picture.
+             */
+            thumb?: string | null;
+            /** Count */
+            count: number;
+        };
+        /** TrackGroups */
+        TrackGroups: {
+            /** Groups */
+            groups: components["schemas"]["TrackGroup"][];
+            /**
+             * Total
+             * @description How many tracks they are, all of them.
+             */
+            total: number;
+        };
+        /**
          * TrackInstrumentOut
          * @description An instrument the analysis hears in a track.
          */
@@ -26498,6 +26555,12 @@ export interface components {
             covers?: ("only" | "none" | "originals") | null;
             /** Cf */
             cf?: string[];
+            /** Stars */
+            stars?: number[];
+            /** Not Played Days */
+            not_played_days?: number | null;
+            /** Artist Key */
+            artist_key?: number | null;
             /**
              * Versions
              * @default one
@@ -29371,6 +29434,12 @@ export interface operations {
                 covers?: ("only" | "none" | "originals") | null;
                 /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
+                /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
+                stars?: number[];
+                /** @description Not played in this many days: never played, or last played before then. */
+                not_played_days?: number | null;
+                /** @description Only this artist's tracks (the album's artist, as grouped). */
+                artist_key?: number | null;
             };
             header?: never;
             path: {
@@ -29422,6 +29491,12 @@ export interface operations {
                 covers?: ("only" | "none" | "originals") | null;
                 /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
+                /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
+                stars?: number[];
+                /** @description Not played in this many days: never played, or last played before then. */
+                not_played_days?: number | null;
+                /** @description Only this artist's tracks (the album's artist, as grouped). */
+                artist_key?: number | null;
             };
             header?: never;
             path: {
@@ -29438,6 +29513,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlbumIndexEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_groups_api_libraries__library_id__library_tracks_groups_get: {
+        parameters: {
+            query: {
+                by: "artist" | "year";
+                versions?: "one" | "all";
+                q?: string | null;
+                tag?: number[];
+                year_from?: number | null;
+                year_to?: number | null;
+                /** @description At least this many stars; 0: not rated. */
+                rating?: number | null;
+                played?: ("yes" | "no") | null;
+                added_days?: number | null;
+                format?: string | null;
+                /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
+                lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
+                covers?: ("only" | "none" | "originals") | null;
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                cf?: string[];
+                /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
+                stars?: number[];
+                /** @description Not played in this many days: never played, or last played before then. */
+                not_played_days?: number | null;
+                /** @description Only this artist's tracks (the album's artist, as grouped). */
+                artist_key?: number | null;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackGroups"];
                 };
             };
             /** @description Validation Error */
@@ -29472,6 +29602,12 @@ export interface operations {
                 covers?: ("only" | "none" | "originals") | null;
                 /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
+                /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
+                stars?: number[];
+                /** @description Not played in this many days: never played, or last played before then. */
+                not_played_days?: number | null;
+                /** @description Only this artist's tracks (the album's artist, as grouped). */
+                artist_key?: number | null;
             };
             header?: never;
             path: {
