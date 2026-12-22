@@ -303,6 +303,22 @@ class TrackValue(BaseModel):
     label: str
 
 
+class TrackGroup(BaseModel):
+    """A group of the Tracks list: an artist or a year, and how many of the tracks are in it."""
+
+    key: int | None = Field(
+        description="The artist's key, or the year; None: the tracks without one."
+    )
+    name: str = Field(description="The artist's name, or the year (empty for none).")
+    thumb: str | None = Field(default=None, description="The artist's picture.")
+    count: int
+
+
+class TrackGroups(BaseModel):
+    groups: list[TrackGroup]
+    total: int = Field(description="How many tracks they are, all of them.")
+
+
 class TrackValues(BaseModel):
     values: list[TrackValue]
     more: bool = Field(description="There are more than these: search for the rest.")
@@ -358,6 +374,9 @@ class TracksIn(BaseModel):
     lyrics: Literal["yes", "synced", "word", "no"] | None = None
     covers: Literal["only", "none", "originals"] | None = None
     cf: list[str] = Field(default_factory=list, max_length=200)
+    stars: list[int] = Field(default_factory=list, max_length=6)
+    not_played_days: int | None = Field(default=None, ge=1, le=36500)
+    artist_key: int | None = None
     versions: Literal["one", "all"] = "one"
     sort: TrackSort = "artist"
     desc: bool = False

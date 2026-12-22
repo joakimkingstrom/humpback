@@ -39,6 +39,8 @@ from humpback.api.routes.library.albums import index_entries
 from humpback.api.schemas import (
     AlbumIndexEntry,
     TrackCover,
+    TrackGroup,
+    TrackGroups,
     TrackListPage,
     TrackRow,
     TracksIn,
@@ -242,6 +244,10 @@ class Asked:
     lyrics: str | None
     covers: str | None
     cf: list[str]
+    # (Kept last, with defaults: older callers name the fields above in order.)
+    stars: list[int] = dataclasses.field(default_factory=list)
+    not_played_days: int | None = None
+    artist_key: int | None = None
 
 
 def _asked(
@@ -276,9 +282,47 @@ def _asked(
             'is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120".',
         ),
     ] = [],  # noqa: B006 (FastAPI copies it)
+    stars: Annotated[
+        list[int],
+        Query(
+            max_length=6,
+            description="Rated any of these: 1 to 5 stars, each with the half star below it "
+            "(4: 3½ and 4); 0: not rated.",
+        ),
+    ] = [],  # noqa: B006 (FastAPI copies it)
+    not_played_days: int | None = Query(
+        default=None,
+        ge=1,
+        le=36500,
+        description="Not played in this many days: never played, or last played before then.",
+    ),
+    artist_key: int | None = Query(
+        default=None, description="Only this artist's tracks (the album's artist, as grouped)."
+    ),
 ) -> Asked:
     _check_cf(cf)
-    return Asked(q, tag, year_from, year_to, rating, played, added_days, format, lyrics, covers, cf)
+    _check_stars(stars)
+    return Asked(
+        q,
+        tag,
+        year_from,
+        year_to,
+        rating,
+        played,
+        added_days,
+        format,
+        lyrics,
+        covers,
+        cf,
+        stars,
+        not_played_days,
+        artist_key,
+    )
+
+
+def _check_stars(stars: list[int]) -> None:
+    if any(not 0 <= n <= 5 for n in stars):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Stars go from 0 to 5")
 
 
 def _check_cf(cf: list[str]) -> None:
@@ -445,10 +489,28 @@ async def _scope(
         filters.append(or_(state.user_rating.is_(None), state.user_rating == 0))
     elif asked.rating is not None:
         filters.append(state.user_rating >= asked.rating * 2)
+    if asked.stars:
+        # (Ratings are kept in half stars, 1 to 10: n stars is 2n, the half star below 2n - 1.)
+        filters.append(
+            or_(
+                *(
+                    or_(state.user_rating.is_(None), state.user_rating == 0)
+                    if n == 0
+                    else state.user_rating.between(2 * n - 1, 2 * n)
+                    for n in sorted(set(asked.stars))
+                )
+            )
+        )
     if asked.played == "yes":
         filters.append(plays > 0)
     elif asked.played == "no":
         filters.append(plays == 0)
+    if asked.not_played_days is not None:
+        last = func.greatest(state.last_viewed_at, state.last_listened_at)
+        since = dt.datetime.now(dt.UTC) - dt.timedelta(days=asked.not_played_days)
+        filters.append(or_(plays == 0, last.is_(None), last < since))
+    if asked.artist_key is not None:
+        filters.append(Track.artist_item_key == asked.artist_key)
     if asked.added_days is not None:
         filters.append(
             Track.added_at >= dt.datetime.now(dt.UTC) - dt.timedelta(days=asked.added_days)
@@ -972,6 +1034,7 @@ async def play_keys(
     In order, those from a little before `start`; shuffled, a random QUEUE_MOST of them all
     (`start` among them)."""
     _check_cf(wanted.cf)
+    _check_stars(wanted.stars)
     asked = Asked(
         wanted.q,
         wanted.tag,
@@ -984,6 +1047,9 @@ async def play_keys(
         wanted.lyrics,
         wanted.covers,
         wanted.cf,
+        wanted.stars,
+        wanted.not_played_days,
+        wanted.artist_key,
     )
     made = await _listing(
         db, user, library_id, asked, wanted.versions, None, wanted.sort, wanted.desc, wanted.then
@@ -1025,6 +1091,65 @@ async def track_index(
         return []
     firsts = await db.scalars(select(made.listed.c.first).order_by(*made.order))
     return index_entries(list(firsts), letters=sort != "year")
+
+
+@router.get("/library/tracks/groups", response_model=TrackGroups)
+async def track_groups(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    asked: AskedDep,
+    by: Literal["artist", "year"],
+    versions: Literal["one", "all"] = "one",
+) -> TrackGroups:
+    """The Tracks list grouped, for the same search and filters: by artist (the album's
+    artist, as the Artists page has them, A to Z by their sort names; `artist_key` lists one's
+    tracks), or by year (its album's, oldest first; `year_from` and `year_to` list one's).
+    Each with how many of the tracks are in it, counted as the list counts them (`versions`);
+    the tracks without one last."""
+    made = await _listing(db, user, library_id, asked, versions, None, "artist", False, [])
+    if made is None:
+        return TrackGroups(groups=[], total=0)
+    lib = made.scope.conn.library_id
+    listed = made.listed
+    n = func.count().label("n")
+    if by == "year":
+        rows = (
+            await db.execute(
+                select(listed.c.year, n)
+                .select_from(listed)
+                .group_by(listed.c.year)
+                .order_by(listed.c.year.nulls_last())
+            )
+        ).all()
+        groups = [
+            TrackGroup(key=year, name=str(year) if year is not None else "", count=count)
+            for year, count in rows
+        ]
+    else:
+        ar = made.scope.ar
+        one = aliased(Track)
+        named = (
+            select(one.artist_item_key.label("key"), n)
+            .select_from(listed)
+            .join(one, and_(one.library_id == lib, one.item_key == listed.c.rk))
+            .group_by(one.artist_item_key)
+            .subquery()
+        )
+        rows = (
+            await db.execute(
+                select(named.c.key, ar.c.title, Artist.thumb, named.c.n)
+                .select_from(named)
+                .outerjoin(ar, ar.c.item_key == named.c.key)
+                .outerjoin(Artist, and_(Artist.library_id == lib, Artist.item_key == named.c.key))
+                .order_by(ar.c.sort_name.nulls_last(), ar.c.title, named.c.key)
+            )
+        ).all()
+        groups = [
+            TrackGroup(key=key, name=title or "", thumb=thumb, count=count)
+            for key, title, thumb, count in rows
+        ]
+    return TrackGroups(groups=groups, total=sum(g.count for g in groups))
 
 
 @router.get("/library/tracks/values", response_model=TrackValues)
