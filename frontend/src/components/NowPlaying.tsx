@@ -46,6 +46,7 @@ import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 import { roundButton } from './looks'
+import { PanelTabs } from './TabNav'
 
 /**
  * Now playing, full screen (as in the Play mockup). It slides up from the bottom as the bar's
@@ -1266,10 +1267,10 @@ function Progress({ player }: { player: PlayerState }) {
 
 // --- About, Lyrics and the queue ---------------------------------------------------------------
 
-const TABS: [NowPlayingPanel, string][] = [
-  ['about', 'About'],
-  ['lyrics', 'Lyrics'],
-  ['queue', 'Queue'],
+const TABS: { value: NowPlayingPanel; label: string }[] = [
+  { value: 'about', label: 'About' },
+  { value: 'lyrics', label: 'Lyrics' },
+  { value: 'queue', label: 'Queue' },
 ]
 
 function Panel({
@@ -1296,20 +1297,7 @@ function Panel({
     >
       {open && <Sizer which="np" label="The panel’s width" />}
       <FlagArea>
-        <div role="tablist" className="flex gap-1 p-3 pr-12">
-          {TABS.map(([t, label]) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setPanel(t)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <PanelTabs tabs={TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
         <div className={`relative min-h-0 flex-1 overflow-y-auto pb-6 ${tab === 'queue' ? 'px-2' : 'px-5'}`}>
           {tab === 'about' ? (
             <About libraryId={libraryId} item={item} />

@@ -6,7 +6,13 @@ import { About, LyricsView } from './AboutLyrics'
 import { PinIcon } from './QueuePanel'
 import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
+import { PanelTabs } from './TabNav'
 import { Tooltip } from './Tooltip'
+
+const INFO_TABS = [
+  { value: 'about' as const, label: 'About' },
+  { value: 'lyrics' as const, label: 'Lyrics' },
+]
 
 /**
  * About and lyrics beside the page (as in the Play mockup): opened from the bar, it closes by
@@ -61,19 +67,8 @@ export function InfoSide() {
               style={{ animationDuration: `${INFO_SECONDS}s` }}
             />
           )}
-          <div role="tablist" className="flex items-center gap-1 px-3 pb-1.5 pt-3">
-            {(['about', 'lyrics'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={info.tab === t}
-                onClick={() => infoTab(t)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${info.tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-              >
-                {t === 'about' ? 'About' : 'Lyrics'}
-              </button>
-            ))}
+          <div className="flex items-center gap-1 px-3 pb-1.5 pt-3">
+            <PanelTabs tabs={INFO_TABS} value={info.tab} onChange={infoTab} />
             <span className="flex-1" />
             <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>
               <button
