@@ -21666,7 +21666,7 @@ export interface components {
             item_key: number;
             /**
              * Colour
-             * @description Its album cover's main colour (#rrggbb), when worked out.
+             * @description Its album cover's liveliest colour (#rrggbb), for colours from what's playing: the most colourful hue, by how much of the cover has it. None: not worked out yet, or a cover without colour.
              */
             colour?: string | null;
             /** @description A cover (Cover songs): whose song it is. */

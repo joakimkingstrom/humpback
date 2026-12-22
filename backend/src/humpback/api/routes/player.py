@@ -147,7 +147,7 @@ def _library_failed(exc: LibraryError) -> HTTPException:
 
 
 async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) -> QueueOut:
-    """The queue, each song with its album's year, its album cover's main colour where it's been
+    """The queue, each song with its album's year, its album cover's accent where it's been
     worked out (for the app's colours from what's playing), and whose song it is when it's a
     cover."""
     albums = {i.album_item_key for i in queue.items if i.album_item_key is not None}
@@ -155,7 +155,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
     years: dict[int, int] = {}
     if albums:
         rows = await db.execute(
-            select(Album.item_key, Album.year, AlbumColour.hex)
+            select(Album.item_key, Album.year, AlbumColour.accent)
             .outerjoin(
                 AlbumColour,
                 and_(
