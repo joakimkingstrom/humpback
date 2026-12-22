@@ -42,6 +42,14 @@ export function createQueue(libraryId: number, source: QueueSource): Promise<Que
   )
 }
 
+/** Another of the person's players (the iPhone app, another browser) and where it is. */
+export type Elsewhere = Schemas['ElsewhereOut']
+
+/** What the person's other players are playing, or were last (for a day), the latest first. */
+export function fetchElsewhere(libraryId: number): Promise<Elsewhere[]> {
+  return unwrap(api.GET('/api/libraries/{library_id}/player/elsewhere', { params: { path: { library_id: libraryId }, header: headers() } }))
+}
+
 export function fetchQueue(libraryId: number, queueId: number, center?: number, window = 30): Promise<Queue> {
   return unwrap(
     api.GET('/api/libraries/{library_id}/player/queues/{queue_id}', {
