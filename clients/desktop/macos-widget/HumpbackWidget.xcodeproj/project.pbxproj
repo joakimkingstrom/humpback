@@ -8,15 +8,23 @@
 
 /* Begin PBXBuildFile section */
 		2044C1DF04E525FB319EC3A9 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFEC9202E64CDD09CDC70A3E /* AppIntents.framework */; };
+		2AA375D0DB20E962938431E4 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44F7C3E65A46446137305B7C /* Views.swift */; };
+		444BD4A65C24FA34EC504372 /* DjMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */; };
+		4BB8116B271CAAA6BA82F877 /* DjLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3216888273E405EF88B3BE6A /* DjLogo.swift */; };
 		4DEC489709F6B0CF632F5812 /* HumpbackWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */; };
 		AF57796724308DC9D1973413 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 036107E9ACF563B99A6E666A /* WidgetKit.framework */; };
+		B18A2290ED711372E8EE0BBF /* Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 492B2DAC093906A8DD187523 /* Shared.swift */; };
 		CE7D94B79B9BE5DBF3442A3E /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6ABE2E5465A4C35A6AE17933 /* SwiftUI.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		036107E9ACF563B99A6E666A /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumpbackWidget.swift; sourceTree = "<group>"; };
+		2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjMarks.swift; sourceTree = "<group>"; };
+		3216888273E405EF88B3BE6A /* DjLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjLogo.swift; sourceTree = "<group>"; };
 		32C7058CA5CACC438FEA6991 /* HumpbackWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HumpbackWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		44F7C3E65A46446137305B7C /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		492B2DAC093906A8DD187523 /* Shared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
 		6ABE2E5465A4C35A6AE17933 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		AFEC9202E64CDD09CDC70A3E /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -65,7 +73,11 @@
 		B25B12284966CE5D93541E54 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				3216888273E405EF88B3BE6A /* DjLogo.swift */,
+				2D4B193DDB0224A2CFE72C84 /* DjMarks.swift */,
 				0A2C14C8CC550F8B1E3F6849 /* HumpbackWidget.swift */,
+				492B2DAC093906A8DD187523 /* Shared.swift */,
+				44F7C3E65A46446137305B7C /* Views.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -126,7 +138,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4BB8116B271CAAA6BA82F877 /* DjLogo.swift in Sources */,
+				444BD4A65C24FA34EC504372 /* DjMarks.swift in Sources */,
 				4DEC489709F6B0CF632F5812 /* HumpbackWidget.swift in Sources */,
+				B18A2290ED711372E8EE0BBF /* Shared.swift in Sources */,
+				2AA375D0DB20E962938431E4 /* Views.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

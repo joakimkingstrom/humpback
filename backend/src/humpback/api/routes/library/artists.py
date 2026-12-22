@@ -82,9 +82,11 @@ from humpback.history import stats
 from humpback.library.queries import (
     album_count,
     artist_has_tag,
+    artist_sort_key,
     artist_sort_name,
     first_key,
     like_pattern,
+    name_order,
     plays_of,
     visible,
 )
@@ -126,13 +128,17 @@ async def list_artists(
 
     # Each sort's first key, and whether it runs most first.
     orders: dict[str, tuple[Any, bool]] = {
-        "title": (func.lower(artist_sort_name(load_preferences(user).ignore_articles)), False),
         "popularity": (Artist.popularity, True),
         "plays": (plays_of(state), True),
         "rating": (state.user_rating, True),
         "added": (Artist.added_at, True),
     }
-    order = [first_key(*orders[sort], reverse)]
+    skip_articles = load_preferences(user).ignore_articles
+    order = (
+        name_order(artist_sort_name(skip_articles), reverse, artist_sort_key(skip_articles))
+        if sort == "title"
+        else [first_key(*orders[sort], reverse)]
+    )
 
     total = await db.scalar(
         select(func.count()).select_from(Artist).join(state, cond).where(*filters)
@@ -170,13 +176,13 @@ async def _artists_by_country(
     MusicBrainz's, which isn't a column, so the order is worked out for the whole list (names
     only) and the page cut from it."""
     state, cond, _ = visible(Artist, user_id, conn)
-    name_order = func.lower(artist_sort_name(ignore_articles))
+    by_name = name_order(artist_sort_name(ignore_articles), key=artist_sort_key(ignore_articles))
     everyone = (
         await db.execute(
             select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key)
             .join(state, cond)
             .where(*filters)
-            .order_by(name_order, Artist.item_key)
+            .order_by(*by_name, Artist.item_key)
         )
     ).all()
     found, _pending = await countries_for(db, conn.library_id, [ArtistKey(*r) for r in everyone])
@@ -229,12 +235,13 @@ async def artist_index(
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
     if tag is not None:
         filters.append(artist_has_tag(conn.library_id, tag))
-    name = artist_sort_name(load_preferences(user).ignore_articles)
+    skip_articles = load_preferences(user).ignore_articles
+    name = artist_sort_name(skip_articles)
     rows = await db.execute(
         select(name)
         .join(state, cond)
         .where(*filters)
-        .order_by(first_key(func.lower(name), False, reverse), Artist.item_key)
+        .order_by(*name_order(name, reverse, artist_sort_key(skip_articles)), Artist.item_key)
     )
     return index_entries([value for (value,) in rows.all()], letters=True)
 
@@ -247,21 +254,20 @@ async def artist_neighbours(
     step through artist pages)."""
     conn = await get_connection(db, user, library_id)
     state, cond, where = visible(Artist, user.id, conn)
-    name = func.lower(artist_sort_name(load_preferences(user).ignore_articles))
+    skip_articles = load_preferences(user).ignore_articles
+    name = artist_sort_name(skip_articles)
+    key = tuple_(artist_sort_key(skip_articles), func.lower(name), Artist.item_key)
     here = (
         await db.execute(
-            select(name, Artist.item_key)
-            .join(state, cond)
-            .where(*where, Artist.item_key == item_key)
+            select(*key.clauses).join(state, cond).where(*where, Artist.item_key == item_key)
         )
     ).first()
     if here is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
-    key = tuple_(name, Artist.item_key)
-    at = tuple_(literal(here[0]), literal(here[1]))
+    at = tuple_(*(literal(v) for v in here))
 
     async def one(before: bool) -> ArtistNeighbourOut | None:
-        order = (name.desc(), Artist.item_key.desc()) if before else (name, Artist.item_key)
+        order = [c.desc() for c in key.clauses] if before else list(key.clauses)
         row = (
             await db.execute(
                 select(Artist.item_key, Artist.title)

@@ -28,8 +28,9 @@ export const ACTION_NAMES: Record<Action, string> = {
   next: 'Next track',
   previous: 'Previous track',
   moar: 'MOAR!',
-  'rate-1': 'Rate ★',
-  'rate-2': 'Rate ★★',
+  // (With likes and dislikes: these two, and the other three do nothing.)
+  'rate-1': 'Rate ★ or Dislike',
+  'rate-2': 'Rate ★★ or Like',
   'rate-3': 'Rate ★★★',
   'rate-4': 'Rate ★★★★',
   'rate-5': 'Rate ★★★★★',

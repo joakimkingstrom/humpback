@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +44,7 @@ from humpback.db.models import (
     Album,
     AlbumCover,
     Artist,
+    BroughtFact,
     FileScan,
     FolderImage,
     ItemTag,
@@ -599,18 +600,38 @@ def _genres_of(tags: dict[str, Any]) -> set[str]:
 
 async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]) -> None:
     """The items' genres, from their files' tags (replacing what they had). Their styles
-    and moods stay: those aren't in the tags, they were brought over (humpback.own_import)."""
-    keys = list(tagged)
-    genre = select(Tag.id).where(Tag.library_id == library_id, Tag.kind == "genre")
+    and moods stay: those aren't in the tags, they were brought over (humpback.own_import).
+    Only what differs is written: a read with nothing new changes none of them."""
+    wanted = {key: {g.strip()[:255] for g in genres if g.strip()} for key, genres in tagged.items()}
+    keys = list(wanted)
+    had: dict[int, dict[str, int]] = {}
     for start in range(0, len(keys), CHUNK):
+        for key, tag_id, name in await db.execute(
+            select(ItemTag.item_key, Tag.id, Tag.name)
+            .join(Tag, ItemTag.tag_id == Tag.id)
+            .where(
+                ItemTag.library_id == library_id,
+                ItemTag.item_key.in_(keys[start : start + CHUNK]),
+                Tag.library_id == library_id,
+                Tag.kind == "genre",
+            )
+        ):
+            had.setdefault(key, {})[name] = tag_id
+    gone = [
+        (key, tag_id)
+        for key in keys
+        for name, tag_id in had.get(key, {}).items()
+        if name not in wanted[key]
+    ]
+    for start in range(0, len(gone), CHUNK):
         await db.execute(
             delete(ItemTag).where(
                 ItemTag.library_id == library_id,
-                ItemTag.item_key.in_(keys[start : start + CHUNK]),
-                ItemTag.tag_id.in_(genre),
+                tuple_(ItemTag.item_key, ItemTag.tag_id).in_(gone[start : start + CHUNK]),
             )
         )
-    names = sorted({g.strip()[:255] for genres in tagged.values() for g in genres if g.strip()})
+    new = [(key, name) for key in keys for name in sorted(wanted[key] - had.get(key, {}).keys())]
+    names = sorted({name for _, name in new})
     ids: dict[str, int] = {}
     for start in range(0, len(names), CHUNK):
         values = insert(Tag).values(
@@ -623,12 +644,7 @@ async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]
             index_elements=["library_id", "kind", "name"], set_={"name": values.excluded.name}
         ).returning(Tag.name, Tag.id)
         ids.update(dict((await db.execute(upsert)).all()))
-    rows = [
-        {"library_id": library_id, "item_key": key, "tag_id": ids[g.strip()[:255]]}
-        for key, genres in tagged.items()
-        for g in genres
-        if g.strip()
-    ]
+    rows = [{"library_id": library_id, "item_key": key, "tag_id": ids[name]} for key, name in new]
     for start in range(0, len(rows), CHUNK):
         await db.execute(
             insert(ItemTag).values(rows[start : start + CHUNK]).on_conflict_do_nothing()
@@ -838,6 +854,33 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         }
         for t in found.tracks.values()
     ]
+    # What was brought over from Plex goes on the rows here already (apply_brought below puts
+    # it on the table, as it did): otherwise the rows from the files differ from the table's
+    # every time, and a read with nothing new wrote the whole library again.
+    facts = {
+        key: (added, label, critic)
+        for key, added, label, critic in await db.execute(
+            select(
+                BroughtFact.item_key,
+                BroughtFact.added_at,
+                BroughtFact.label,
+                BroughtFact.critic_rating,
+            ).where(BroughtFact.library_id == sid)
+        )
+    }
+
+    def fact_of(row: dict[str, Any]) -> tuple[Any, ...] | None:
+        return facts.get(row["item_key"])
+
+    for made in (artists, albums, tracks):
+        for row in made:
+            fact = fact_of(row)
+            if fact and fact[0] is not None:
+                row["added_at"] = fact[0]
+    for row in albums:
+        fact = fact_of(row)
+        if fact and (fact[1] is not None or fact[2] is not None):
+            row["studio"] = row["studio"] or fact[1]
     stale = {
         model: await _store(db, model, sid, rows, started)
         for model, rows in ((Artist, artists), (Album, albums), (Track, tracks))

@@ -45,6 +45,7 @@ export function SwitchRow({
   on,
   onChange,
   disabled = false,
+  labelFirst = false,
   className = '',
 }: {
   label: ReactNode
@@ -53,18 +54,21 @@ export function SwitchRow({
   on: boolean
   onChange: (on: boolean) => void
   disabled?: boolean
+  /** The label on the switch's left (as at a page's top right), not its right. */
+  labelFirst?: boolean
   className?: string
 }) {
   const id = useId()
   return (
     <div className={`flex items-center gap-3 ${className}`}>
-      <Switch on={on} onChange={onChange} labelledBy={id} disabled={disabled} />
-      <span className="min-w-0">
+      {!labelFirst && <Switch on={on} onChange={onChange} labelledBy={id} disabled={disabled} />}
+      <span className={`min-w-0 ${labelFirst ? 'text-right' : ''}`}>
         <span id={id} className="font-medium">
           {help ? <Help text={help}>{label}</Help> : label}
         </span>
         {note && <span className="block text-xs text-muted">{note}</span>}
       </span>
+      {labelFirst && <Switch on={on} onChange={onChange} labelledBy={id} disabled={disabled} />}
     </div>
   )
 }

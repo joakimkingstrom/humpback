@@ -666,6 +666,8 @@ _APPLY_ALBUMS = text(
     FROM brought_facts b
     WHERE o.library_id = :own AND b.library_id = :own AND b.item_key = o.item_key
       AND (b.label IS NOT NULL OR b.critic_rating IS NOT NULL)
+      AND (o.studio IS DISTINCT FROM COALESCE(nullif(o.studio, ''), b.label)
+           OR o.critic_rating IS DISTINCT FROM COALESCE(b.critic_rating, o.critic_rating))
     """
 )
 

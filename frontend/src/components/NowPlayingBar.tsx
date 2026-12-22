@@ -259,7 +259,7 @@ function Frame({
           <SongText item={item} libraryId={player.libraryId} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
-            <MoarButton />
+            <MoarButton className="mr-2" />
             <DjButton />
             <HistoryButton />
             <QueueButton player={player} />

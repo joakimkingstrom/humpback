@@ -146,12 +146,14 @@ async def act(
         return {}
     artists = await _new(db, Artist, conn, choices.since)
     albums = await _new(db, Album, conn, choices.since)
-    # (Everything that came since is behind us now, whichever folder it's in.)
-    newest = await db.scalar(
-        select(func.max(Album.first_seen_at)).where(Album.library_id == library_id)
-    )
-    newest = max(newest, choices.since) if newest else None
-    if newest is not None:
+    # (Everything that came since is behind us now, whichever folder it's in: artists too, as
+    # one can be first seen a scan after its albums, and would otherwise be new every time.)
+    seen = [
+        await db.scalar(select(func.max(model.first_seen_at)).where(model.library_id == library_id))
+        for model in (Album, Artist)
+    ]
+    newest = max([choices.since, *(at for at in seen if at is not None)])
+    if newest > choices.since:
         choices.since = newest
         await put_instance_value(db, _key(library_id), choices.model_dump(mode="json"))
     await db.commit()

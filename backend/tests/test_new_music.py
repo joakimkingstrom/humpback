@@ -101,3 +101,34 @@ async def test_what_cant_be_done_is_said(app: FastAPI, plex: FakePlex) -> None:
         assert note is not None and note.detail is not None
         assert "No logos: fanart.tv isn't set up" in note.detail
         assert "Lyrics only looked up, not written: tag editing is off." in note.detail
+
+
+async def test_an_artist_seen_after_its_albums_is_new_once(app: FastAPI, plex: FakePlex) -> None:
+    """An artist first seen a scan after its albums is new once, not at every scan after."""
+    owner, sid = await owner_with_own_library(app)
+    body = {"logos": False, "covers": True, "lyrics": False}
+    since = dt.datetime.fromisoformat(
+        (await owner.put(f"/api/libraries/{sid}/new-music", json=body, headers=CSRF)).json()[
+            "since"
+        ]
+    )
+    async with get_sessionmaker()() as db:
+        library_id = await db.scalar(select(Library.id))
+        assert library_id is not None
+        album_at = since + dt.timedelta(minutes=1)
+        await db.execute(update(Album).where(Album.item_key == 200).values(first_seen_at=album_at))
+        await db.execute(
+            update(Artist)
+            .where(Artist.item_key == 100)
+            .values(first_seen_at=album_at + dt.timedelta(minutes=3))
+        )
+        await db.commit()
+        assert await new_music.act(db, get_settings(), library_id) == {
+            "artists": 1,
+            "albums": 1,
+            "covers": 1,
+        }
+        assert await new_music.act(db, get_settings(), library_id) == {}
+        assert await new_music.act(db, get_settings(), library_id) == {}
+        notes = await db.scalars(select(Notification).where(Notification.key.like("new-music:%")))
+        assert len(list(notes)) == 1

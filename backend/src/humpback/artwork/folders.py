@@ -100,6 +100,13 @@ def _write(folder: Path, data: bytes) -> Path:
     if not folder.is_dir():
         raise FolderError(f"{folder} doesn't exist in Humpback's container (is it mounted?).")
     target = folder / FILE_NAME
+    # (The same picture again is left as it is: writing it would change the folder's date, and
+    # the quick look would read the folder again for nothing.)
+    try:
+        if target.read_bytes() == data:
+            return target
+    except OSError:
+        pass
     tmp = folder / f".{FILE_NAME}.humpback"
     try:
         tmp.write_bytes(data)

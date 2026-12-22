@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 25
+API_LEVEL = 29
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -47,6 +47,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/library/artists/index"),
     ("get", f"{L}/library/albums/index"),
     ("get", f"{L}/library/tracks/index"),
+    # Tracks grouped by artist or year, with how many each has.
+    ("get", f"{L}/library/tracks/groups"),
     # Playlists: made by hand in the app (named, tracks taken out and moved), or deleted.
     ("get", f"{L}/playlists"),
     ("post", f"{L}/playlists"),
@@ -103,9 +105,13 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/radio/stations"),
     ("put", f"{L}/radio/stations/{{station_id}}"),
     ("delete", f"{L}/radio/stations/{{station_id}}"),
+    # Your stations dragged into order (Home's Your stations, in full).
+    ("put", f"{L}/radio/stations/order"),
     ("get", f"{L}/sonic/dials"),
     ("get", f"{L}/sonic"),  # the analysis: there or not, its dials learnt, their words
     ("get", f"{L}/sonic/instruments"),
+    # A track's sound along it, for the sound curve (beta) on Now playing.
+    ("get", f"{L}/sonic/tracks/{{item_key}}"),
     ("get", f"{L}/playlist-art/presets"),
     ("post", f"{L}/playlist-art/preview"),
     # Artist pages in full.

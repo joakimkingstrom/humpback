@@ -1,8 +1,21 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/** The player's state, as much as native.ts reads. */
+const playerState = (more: Record<string, unknown> = {}) => ({
+  libraryId: 1 as number | null,
+  status: 'playing',
+  position: 30,
+  duration: 210,
+  items: [] as Record<string, unknown>[],
+  index: 0,
+  station: null as Record<string, unknown> | null,
+  guestDj: null as string | null,
+  ...more,
+})
+
 const player = vi.hoisted(() => ({
-  state: { libraryId: 1 as number | null, status: 'playing' },
+  state: {} as Record<string, unknown>,
   item: null as Record<string, unknown> | null,
   listeners: new Set<() => void>(),
 }))
@@ -15,6 +28,12 @@ vi.mock('./engine', () => ({
     return () => player.listeners.delete(listener)
   },
   toggle: vi.fn(),
+  canGoBack: vi.fn(() => true),
+  canSkip: vi.fn(() => true),
+  jumpTo: vi.fn(),
+  preferredGuestDj: vi.fn(() => null),
+  setGuestDj: vi.fn(async () => undefined),
+  tuneStation: vi.fn(async () => undefined),
   next: vi.fn(),
   previous: vi.fn(),
   moar: vi.fn(),
@@ -22,6 +41,9 @@ vi.mock('./engine', () => ({
   showNote: vi.fn(),
   handOver: vi.fn(),
 }))
+
+const openNowPlaying = vi.hoisted(() => vi.fn())
+vi.mock('./nowPlaying', () => ({ openNowPlaying }))
 
 const reloadPlay = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('../reload', () => ({ reloadPlay }))
@@ -33,7 +55,7 @@ vi.mock('../api/client', async (actual) => ({
 }))
 
 import * as engine from './engine'
-import { connectNative, nowPlayingForApp } from './native'
+import { connectNative, nowPlayingForApp, steadyTime } from './native'
 
 const ITEM = {
   item_id: 7,
@@ -78,7 +100,7 @@ function fakeBridge(version = 1) {
 const changed = () => player.listeners.forEach((l) => l())
 
 beforeEach(() => {
-  player.state = { libraryId: 1, status: 'playing' }
+  player.state = playerState()
   player.item = { ...ITEM }
   player.listeners.clear()
   vi.clearAllMocks()
@@ -109,9 +131,81 @@ describe('the desktop app’s bridge', () => {
       cover: `${location.origin}/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F70%2Fthumb%2F1&size=256`,
       playing: true,
       rating: 8,
+      scale: 'half',
+      like: 6,
+      time: { position: 30, duration: 210, at: expect.any(Number) },
+      dj: { on: null, last: null, station: false },
+      can: { previous: true, next: true },
+      upNext: [],
     })
+    expect(nowPlayingForApp({ scale: 'thumbs', like: 8 })).toMatchObject({ scale: 'thumbs', like: 8 })
     player.item = null
     expect(nowPlayingForApp()).toBeNull()
+  })
+
+  it('tells it what’s next, the DJ, and what the buttons can do (bridge 7)', () => {
+    const track = (id: number, title: string) => ({ ...ITEM, item_id: id, title })
+    player.state = playerState({
+      items: [
+        track(6, 'Before'),
+        track(7, 'Still into You'),
+        track(8, 'Pool'),
+        track(9, 'Ain’t It Fun'),
+        track(10, 'Fake Happy'),
+        track(11, 'Hard Times'),
+      ],
+      index: 1,
+      guestDj: 'stretch',
+    })
+    vi.mocked(engine.canSkip).mockReturnValueOnce(false)
+    expect(nowPlayingForApp()).toMatchObject({
+      dj: { on: 'stretch', last: 'stretch', station: false },
+      can: { previous: true, next: false },
+      upNext: [
+        { id: 8, title: 'Pool', artist: 'Paramore', cover: expect.stringContaining('size=64') },
+        { id: 9, title: 'Ain’t It Fun', artist: 'Paramore', cover: expect.stringMatching(/^http/) },
+        { id: 10, title: 'Fake Happy', artist: 'Paramore', cover: expect.any(String) },
+      ],
+    })
+    // (Off, it remembers the last one; a station's "none" is off.)
+    player.state = playerState({ station: { spec: { dj: 'none' } } })
+    expect(nowPlayingForApp()?.dj).toEqual({ on: null, last: 'stretch', station: true })
+    player.state = playerState({ station: { spec: { dj: 'bridge' } } })
+    expect(nowPlayingForApp()?.dj).toEqual({ on: 'bridge', last: 'bridge', station: true })
+  })
+
+  it('tells it of the time only when it jumps, not as it runs', () => {
+    const told = nowPlayingForApp()!
+    const later = { ...told, time: { ...told.time, position: 40, at: told.time.at + 10_000 } }
+    expect(steadyTime(later, told)).toEqual(told)
+    const sought = { ...told, time: { ...told.time, position: 120, at: told.time.at + 10_000 } }
+    expect(steadyTime(sought, told)?.time.position).toBe(120)
+    const paused = { ...told, playing: false, time: { ...told.time, position: 40, at: told.time.at + 10_000 } }
+    expect(steadyTime(paused, told)).toBe(paused)
+    // (Paused, the time stands still.)
+    expect(steadyTime({ ...paused, time: { ...paused.time, at: paused.time.at + 5_000 } }, paused)).toEqual(paused)
+  })
+
+  it('turns the DJ off and on, and plays a track from what’s next', async () => {
+    const app = fakeBridge(7)
+    const stop = connectNative(new QueryClient())
+    app.send({ kind: 'dj', dj: null })
+    app.send({ kind: 'dj', dj: 'freeze' })
+    app.send({ kind: 'dj', dj: 'arc' })
+    app.send({ kind: 'dj', dj: 'someone new' })
+    await vi.waitFor(() => expect(engine.setGuestDj).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(engine.setGuestDj).mock.calls).toEqual([[null], ['freeze']])
+    player.state = playerState({ station: { spec: { dj: 'bridge' } } })
+    app.send({ kind: 'dj', dj: null })
+    app.send({ kind: 'dj', dj: 'arc' })
+    app.send({ kind: 'dj', dj: 'someone new' })
+    await vi.waitFor(() => expect(engine.tuneStation).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(engine.tuneStation).mock.calls).toEqual([[{ dj: 'none' }], [{ dj: 'arc' }]])
+    app.send({ kind: 'play-item', id: 9 })
+    expect(engine.jumpTo).toHaveBeenCalledWith(9)
+    app.send({ kind: 'now-playing' })
+    expect(openNowPlaying).toHaveBeenCalledOnce()
+    stop()
   })
 
   it('tells it of changes only', () => {
@@ -121,13 +215,28 @@ describe('the desktop app’s bridge', () => {
     changed()
     changed()
     expect(app.told).toHaveLength(1)
-    player.state = { libraryId: 1, status: 'paused' }
+    player.state = playerState({ status: 'paused' })
     changed()
     expect(app.told).toHaveLength(2)
     expect(app.told[1]).toMatchObject({ playing: false })
     stop()
     expect(player.listeners.size).toBe(0)
     expect(app.listening()).toBe(false)
+  })
+
+  it('tells it how the person rates, and when that changes (bridge 6)', () => {
+    const app = fakeBridge(6)
+    const qc = new QueryClient()
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'whole', like: 8 } } })
+    const stop = connectNative(qc)
+    expect(app.told[0]).toMatchObject({ scale: 'whole', like: 8 })
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 10 } } })
+    expect(app.told).toHaveLength(2)
+    expect(app.told[1]).toMatchObject({ scale: 'thumbs', like: 10 })
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 10 } } })
+    expect(app.told).toHaveLength(2)
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
   })
 
   it('does what the app asks', () => {
@@ -222,6 +331,23 @@ describe('the desktop app’s bridge', () => {
     expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★★')
   })
 
+  it('rates with a half star or a like, as the person rates (bridge 6)', async () => {
+    post.mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) })
+    const app = fakeBridge(6)
+    const qc = new QueryClient()
+    const stop = connectNative(qc)
+    app.send({ kind: 'rate', stars: 4, rating: 7 })
+    await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 7))
+    expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★½')
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 8 } } })
+    app.send({ kind: 'rate', stars: 4, rating: 8 })
+    await vi.waitFor(() => expect(engine.showNote).toHaveBeenLastCalledWith('Still into You: liked'))
+    app.send({ kind: 'rate', stars: 1, rating: 2 })
+    await vi.waitFor(() => expect(engine.showNote).toHaveBeenLastCalledWith('Still into You: disliked'))
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
+  })
+
   it('says it can undo a shortcut’s rating (bridge 5)', () => {
     const app = fakeBridge(5)
     const stop = connectNative(new QueryClient())
@@ -261,6 +387,8 @@ describe('the desktop app’s bridge', () => {
     const app = fakeBridge()
     connectNative(new QueryClient())
     app.send({ kind: 'rate', stars: 9 })
+    app.send({ kind: 'rate', stars: 4, rating: 11 })
+    app.send({ kind: 'rate', stars: 4, rating: 3.5 })
     expect(post).not.toHaveBeenCalled()
     app.send({ kind: 'rate', stars: 2 })
     await vi.waitFor(() => expect(engine.showNote).toHaveBeenCalledWith('Couldn’t rate Still into You: Plex is away'))

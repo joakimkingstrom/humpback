@@ -9,7 +9,16 @@ describe('the tray’s menu', () => {
     )
     expect(lines[0]).toEqual({ kind: 'label', label: 'Monday Evening · Satin Tube' })
     expect(lines).toContainEqual({ kind: 'command', label: 'Pause', command: { kind: 'play-pause' }, enabled: true })
-    expect(lines).toContainEqual({ kind: 'stars', label: 'Rate', current: 8, enabled: true })
+    const stars = lines.find((line) => line.kind === 'stars')
+    expect(stars).toMatchObject({ kind: 'stars', label: 'Rate', enabled: true })
+    // (Play that doesn't say how the person rates: whole stars.)
+    expect(stars?.kind === 'stars' && stars.choices.map((c) => [c.label, c.checked])).toEqual([
+      ['★', false],
+      ['★★', false],
+      ['★★★', false],
+      ['★★★★', true],
+      ['★★★★★', false],
+    ])
   })
   it('has nothing to control with nothing playing', () => {
     const lines = trayMenu(null, true)

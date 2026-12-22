@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "25"
+    "version": "29"
   },
   "components": {
     "schemas": {
@@ -8655,6 +8655,21 @@
         ],
         "type": "object"
       },
+      "StationOrderIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
       "StationRules": {
         "properties": {
           "back": {
@@ -9908,6 +9923,79 @@
         ],
         "type": "object"
       },
+      "TrackGroup": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "count"
+        ],
+        "type": "object"
+      },
+      "TrackGroups": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/TrackGroup"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groups",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TrackInstrumentOut": {
+        "properties": {
+          "along": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "share": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share",
+          "along"
+        ],
+        "type": "object"
+      },
       "TrackListPage": {
         "properties": {
           "every": {
@@ -10170,6 +10258,16 @@
               }
             ]
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cover_of": {
             "anyOf": [
               {
@@ -10362,6 +10460,95 @@
         ],
         "type": "object"
       },
+      "TrackSoundOut": {
+        "properties": {
+          "audio_id": {
+            "type": "string"
+          },
+          "curves": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "propertyNames": {
+              "enum": [
+                "heavy",
+                "energy"
+              ]
+            },
+            "type": "object"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heavy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instruments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TrackInstrumentOut"
+            },
+            "type": "array"
+          },
+          "measures": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/TrackStyleOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "audio_id",
+          "measures",
+          "styles",
+          "heavy",
+          "energy"
+        ],
+        "type": "object"
+      },
+      "TrackStyleOut": {
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "style": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "style",
+          "score"
+        ],
+        "type": "object"
+      },
       "TracksColumn": {
         "properties": {
           "id": {
@@ -10385,7 +10572,8 @@
               "cover",
               "key",
               "tempo",
-              "sounds"
+              "sounds",
+              "country"
             ],
             "type": "string"
           },
@@ -10408,6 +10596,16 @@
               {
                 "maximum": 36500.0,
                 "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist_key": {
+            "anyOf": [
+              {
                 "type": "integer"
               },
               {
@@ -10462,6 +10660,18 @@
                   "no"
                 ],
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_played_days": {
+            "anyOf": [
+              {
+                "maximum": 36500.0,
+                "minimum": 1.0,
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -10526,6 +10736,13 @@
               "sounds"
             ],
             "type": "string"
+          },
+          "stars": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 6,
+            "type": "array"
           },
           "tag": {
             "items": {
@@ -10598,7 +10815,7 @@
             "items": {
               "$ref": "#/components/schemas/TracksColumn"
             },
-            "maxItems": 20,
+            "maxItems": 21,
             "minItems": 1,
             "type": "array"
           },
@@ -12724,6 +12941,51 @@
               "maxItems": 200,
               "type": "array"
             }
+          },
+          {
+            "in": "query",
+            "name": "stars",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_played_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 36500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "artist_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -12732,6 +12994,302 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrackListPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/library/tracks/groups": {
+      "get": {
+        "operationId": "track_groups_api_libraries__library_id__library_tracks_groups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "artist",
+                "year"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "versions",
+            "required": false,
+            "schema": {
+              "default": "one",
+              "enum": [
+                "one",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 10,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "played",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "added_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 36500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9]{1,10}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "lyrics",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "synced",
+                    "word",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "covers",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "only",
+                    "none",
+                    "originals"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cf",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 200,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stars",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_played_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 36500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "artist_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackGroups"
                 }
               }
             },
@@ -13011,6 +13569,51 @@
               },
               "maxItems": 200,
               "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stars",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 6,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_played_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 36500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "artist_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         ],
@@ -14873,6 +15476,49 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/radio/stations/order": {
+      "put": {
+        "operationId": "order_stations_api_libraries__library_id__radio_stations_order_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "radio"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/radio/stations/{station_id}": {
       "delete": {
         "operationId": "delete_station_api_libraries__library_id__radio_stations__station_id__delete",
@@ -15612,6 +16258,54 @@
                     "$ref": "#/components/schemas/SonicInstrumentOut"
                   },
                   "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sonic"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/sonic/tracks/{item_key}": {
+      "get": {
+        "operationId": "track_sound_api_libraries__library_id__sonic_tracks__item_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackSoundOut"
                 }
               }
             },
@@ -16455,6 +17149,6 @@
       }
     }
   },
-  "x-humpback-api-level": 25,
+  "x-humpback-api-level": 29,
   "x-humpback-api-oldest": 8
 }
