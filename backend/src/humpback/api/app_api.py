@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 26
+API_LEVEL = 27
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -106,6 +106,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/sonic/dials"),
     ("get", f"{L}/sonic"),  # the analysis: there or not, its dials learnt, their words
     ("get", f"{L}/sonic/instruments"),
+    # A track's sound along it, for the sound curve (beta) on Now playing.
+    ("get", f"{L}/sonic/tracks/{{item_key}}"),
     ("get", f"{L}/playlist-art/presets"),
     ("post", f"{L}/playlist-art/preview"),
     # Artist pages in full.
