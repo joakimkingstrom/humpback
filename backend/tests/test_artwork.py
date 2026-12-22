@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+import os
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -14,7 +16,7 @@ from fastapi import FastAPI
 from PIL import Image, ImageFont
 
 from humpback.artwork import fetch as fetch_mod
-from humpback.artwork import sources, text
+from humpback.artwork import folders, sources, text
 from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
@@ -1184,3 +1186,15 @@ async def test_a_service_switched_off_keeps_its_key_and_is_not_used(
 
     missing = await owner.put("/api/admin/services/nope", json={"enabled": False}, headers=CSRF)
     assert missing.status_code == 404
+
+
+def test_the_same_picture_isnt_written_again(tmp_path: Path) -> None:
+    """The artist folder keeps its date when the picture is the one already there (a new date
+    would have the quick look read the folder again)."""
+    first = folders._write(tmp_path, b"one")
+    os.utime(tmp_path, (1_000_000, 1_000_000))
+    assert folders._write(tmp_path, b"one") == first
+    assert tmp_path.stat().st_mtime == 1_000_000
+    folders._write(tmp_path, b"two")
+    assert first.read_bytes() == b"two"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [folders.FILE_NAME]
