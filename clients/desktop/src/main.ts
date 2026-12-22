@@ -35,7 +35,8 @@ import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from '.
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
 import { APP_COLOURS, barColoursFrom, buttonsRoom, overlay, plainBar, trafficLights } from './titleBar'
-import { starsLabel, trayMenu, type Line } from './trayMenu'
+import { ratingChoices, trayMenu, type Line } from './trayMenu'
+import { rateCommand, scaleOf, shortcutRating } from './ratings'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
 
 const MAC = process.platform === 'darwin'
@@ -395,11 +396,14 @@ ipcMain.on(CHANNEL.colours, (e, sent: unknown) => {
 
 ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
   if (!fromServer(e)) return
+  const scaleBefore = JSON.stringify(scaleOf(now))
   now = nowPlayingFrom(sent)
   const [state, notice] = noticeStep(notices, now, settings.notifications)
   notices = state
   if (notice) void showNotice(notice)
   updateTray()
+  // (The Playback menu's Rate follows how the person rates.)
+  if (now && JSON.stringify(scaleOf(now)) !== scaleBefore) setAppMenu()
 })
 
 /** Ask Play to do something (a shortcut, the tray, the menu). False: Play isn't there. */
@@ -421,11 +425,15 @@ let ratedNote: Notification | null = null
 function shortcut(action: Action) {
   const command = commandFor(action)
   if (command.kind !== 'rate') return void send(command)
-  const id = ++ratings
+  // As the person rates: with likes and dislikes, ⌘⌥1 dislikes, ⌘⌥2 likes, and the rest do nothing.
   const playing = now
-  if (!send({ ...command, id }) || !playing) return
+  const scale = scaleOf(playing)
+  const rating = shortcutRating(command.stars, scale)
+  if (rating === null) return
+  const id = ++ratings
+  if (!send(rateCommand(rating, id)) || !playing) return
   const undo = handled.has('undo-rating') ? () => send({ kind: 'undo-rating', id }) : undefined
-  void showNotice(ratedNotice(playing, command.stars), undo)
+  void showNotice(ratedNotice(playing, rating, scale), undo)
 }
 
 /** Undo: a button on the notification (macOS and Windows; elsewhere, none). */
@@ -509,11 +517,11 @@ function menuItem(line: Line): MenuItemConstructorOptions {
       return {
         label: line.label,
         enabled: line.enabled,
-        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({
-          label: starsLabel(stars),
+        submenu: line.choices.map((choice) => ({
+          label: choice.label,
           type: 'checkbox',
-          checked: line.current === stars * 2,
-          click: () => send({ kind: 'rate', stars }),
+          checked: choice.checked,
+          click: () => send(rateCommand(choice.rating)),
         })),
       }
     case 'update':
@@ -554,7 +562,7 @@ function setAppMenu() {
       { label: 'MOAR!', click: () => send({ kind: 'moar' }) },
       {
         label: 'Rate',
-        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({ label: starsLabel(stars), click: () => send({ kind: 'rate', stars }) })),
+        submenu: ratingChoices(now).map((choice) => ({ label: choice.label, click: () => send(rateCommand(choice.rating)) })),
       },
     ],
   }

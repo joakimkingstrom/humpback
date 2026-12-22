@@ -1,7 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from '../api/client'
+import { keys } from '../api/hooks'
 import { imageUrl, libraryKeys } from '../api/library'
 import { connectAppNavigation, type AppHistory } from '../appNavigation'
+import { liked, STARS as HALF_STARS, type RatingScale } from '../components/ratingScale'
 import { reloadPlay } from '../reload'
 import { current, getPlayerState, handOver, moar, next, previous, setItemRating, showNote, subscribePlayer, toggle } from './engine'
 
@@ -19,8 +21,9 @@ type Command =
   | { kind: 'next' }
   | { kind: 'previous' }
   | { kind: 'moar' }
-  /** (5) `id`: a shortcut's rating, which its notification may ask to undo. */
-  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; id?: number }
+  /** (5) `id`: a shortcut's rating, which its notification may ask to undo. (6) `rating`, 1 to
+   * 10, as the person rates (a half star, a like); `stars` for an app before it. */
+  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; rating?: number; id?: number }
   /** (2) The app's Reload: done here, keeping the music going. */
   | { kind: 'reload'; fully: boolean }
   /** (5) Undo the rating the app's shortcut asked for (its notification's Undo). */
@@ -34,6 +37,9 @@ export type NowPlayingForApp = {
   cover: string | null
   playing: boolean
   rating: number | null
+  /** (6) How the person rates (ratingScale.ts): the app's tray and shortcuts follow it. */
+  scale: RatingScale['scale']
+  like: RatingScale['like']
 }
 
 type NativeBridge = {
@@ -62,8 +68,15 @@ export function nativeBridge(): NativeBridge | null {
   return native && typeof native.version === 'number' && native.version >= 1 ? native : null
 }
 
+/** How the person signed in rates (You → Profile → Ratings): halves when nobody is. */
+export function scaleFrom(qc: QueryClient): RatingScale {
+  const me = qc.getQueryData<{ preferences?: { ratings?: Partial<RatingScale> | null } | null } | null>(keys.me)
+  const chosen = me?.preferences?.ratings
+  return { scale: chosen?.scale ?? HALF_STARS.scale, like: chosen?.like ?? HALF_STARS.like }
+}
+
 /** What's playing, as the app wants it (null: nothing). */
-export function nowPlayingForApp(): NowPlayingForApp | null {
+export function nowPlayingForApp(scale: RatingScale = HALF_STARS): NowPlayingForApp | null {
   const s = getPlayerState()
   const item = current()
   if (!item || s.libraryId === null) return null
@@ -76,6 +89,8 @@ export function nowPlayingForApp(): NowPlayingForApp | null {
     cover: cover ? new URL(cover, location.origin).href : null,
     playing: s.status === 'playing',
     rating: item.user_rating ?? null,
+    scale: scale.scale,
+    like: scale.like,
   }
 }
 
@@ -85,7 +100,7 @@ export function connectNative(qc: QueryClient): () => void {
   if (!native) return () => undefined
   let said = ''
   const tell = () => {
-    const now = nowPlayingForApp()
+    const now = nowPlayingForApp(scaleFrom(qc))
     // (The player's state changes many times a second as it plays: the app hears of changes.)
     const words = JSON.stringify(now)
     if (words === said) return
@@ -94,6 +109,10 @@ export function connectNative(qc: QueryClient): () => void {
   }
   tell()
   const stopPlayer = subscribePlayer(tell)
+  // (And when the person changes how they rate.)
+  const stopScale = qc.getQueryCache().subscribe((event) => {
+    if (event.query.queryKey[0] === keys.me[0]) tell()
+  })
   const stopCommands = native.onCommand((command) => void run(command, qc))
   // Back and forward as a browser has them (the app's window doesn't), and Reload done here.
   const stopNavigation = connectAppNavigation(native)
@@ -108,6 +127,7 @@ export function connectNative(qc: QueryClient): () => void {
   window.addEventListener('pagehide', handOver)
   return () => {
     stopPlayer()
+    stopScale()
     stopCommands()
     stopNavigation()
     stopBar()
@@ -170,7 +190,7 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
     case 'moar':
       return moar()
     case 'rate':
-      return rateCurrent(command.stars, qc, command.id)
+      return rateCurrent(command, qc)
     case 'reload':
       return reloadPlay(qc, { fully: command.fully === true })
     case 'undo-rating':
@@ -178,11 +198,11 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
   }
 }
 
-const STARS = ['★', '★★', '★★★', '★★★★', '★★★★★']
-
-/** "★★★½" for a rating of 7 (0 to 10), or null for none. */
-function starsFor(rating: number | null): string | null {
+/** "★★★½" for a rating of 7 (0 to 10), "liked" or "disliked" to someone who rates with likes,
+ * or null for none. */
+function ratingWords(rating: number | null, scale: RatingScale): string | null {
   if (!rating) return null
+  if (scale.scale === 'thumbs') return liked(rating) ? 'liked' : 'disliked'
   return '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '')
 }
 
@@ -190,12 +210,20 @@ function starsFor(rating: number | null): string | null {
 const rated = new Map<number, { libraryId: number; itemKey: number; title: string }>()
 const KEEP_RATED = 20
 
+/** The rating the app asked for: (6) `rating` as the person rates, or an older app's whole stars;
+ * null for nonsense. */
+function ratingOf({ stars, rating }: { stars: number; rating?: number }): number | null {
+  if (typeof rating === 'number') return Number.isInteger(rating) && rating >= 1 && rating <= 10 ? rating : null
+  return Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars * 2 : null
+}
+
 /** Rate the track playing (from a shortcut, say), and say so in the bar. */
-async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient, id?: number) {
+async function rateCurrent(command: { stars: number; rating?: number; id?: number }, qc: QueryClient) {
   const s = getPlayerState()
   const item = current()
-  if (!item || s.libraryId === null || !Number.isInteger(stars) || stars < 1 || stars > 5) return
-  const rating = stars * 2
+  const rating = ratingOf(command)
+  const id = command.id
+  if (!item || s.libraryId === null || rating === null) return
   try {
     await unwrap(
       api.POST('/api/libraries/{library_id}/ratings', {
@@ -205,7 +233,7 @@ async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient, id?: numbe
     )
     setItemRating(item.item_key, rating)
     void qc.invalidateQueries({ queryKey: libraryKeys.library(s.libraryId) })
-    showNote(`${item.title}: ${STARS[stars - 1]}`)
+    showNote(`${item.title}: ${ratingWords(rating, scaleFrom(qc))}`)
     if (typeof id === 'number') {
       rated.set(id, { libraryId: s.libraryId, itemKey: item.item_key, title: item.title })
       for (const old of rated.keys()) if (rated.size > KEEP_RATED) rated.delete(old)
@@ -228,8 +256,8 @@ async function undoRating(id: number, qc: QueryClient) {
     )
     setItemRating(was.itemKey, back.user_rating ?? null)
     void qc.invalidateQueries({ queryKey: libraryKeys.library(was.libraryId) })
-    const stars = starsFor(back.user_rating ?? null)
-    showNote(stars ? `${was.title}: back to ${stars}` : `${was.title}: no rating`)
+    const words = ratingWords(back.user_rating ?? null, scaleFrom(qc))
+    showNote(words ? `${was.title}: back to ${words}` : `${was.title}: no rating`)
   } catch (error) {
     showNote(`Couldn’t undo the rating of ${was.title}: ${errorMessage(error)}`)
   }

@@ -109,7 +109,10 @@ describe('the desktop app’s bridge', () => {
       cover: `${location.origin}/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F70%2Fthumb%2F1&size=256`,
       playing: true,
       rating: 8,
+      scale: 'half',
+      like: 6,
     })
+    expect(nowPlayingForApp({ scale: 'thumbs', like: 8 })).toMatchObject({ scale: 'thumbs', like: 8 })
     player.item = null
     expect(nowPlayingForApp()).toBeNull()
   })
@@ -128,6 +131,21 @@ describe('the desktop app’s bridge', () => {
     stop()
     expect(player.listeners.size).toBe(0)
     expect(app.listening()).toBe(false)
+  })
+
+  it('tells it how the person rates, and when that changes (bridge 6)', () => {
+    const app = fakeBridge(6)
+    const qc = new QueryClient()
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'whole', like: 8 } } })
+    const stop = connectNative(qc)
+    expect(app.told[0]).toMatchObject({ scale: 'whole', like: 8 })
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 10 } } })
+    expect(app.told).toHaveLength(2)
+    expect(app.told[1]).toMatchObject({ scale: 'thumbs', like: 10 })
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 10 } } })
+    expect(app.told).toHaveLength(2)
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
   })
 
   it('does what the app asks', () => {
@@ -222,6 +240,23 @@ describe('the desktop app’s bridge', () => {
     expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★★')
   })
 
+  it('rates with a half star or a like, as the person rates (bridge 6)', async () => {
+    post.mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) })
+    const app = fakeBridge(6)
+    const qc = new QueryClient()
+    const stop = connectNative(qc)
+    app.send({ kind: 'rate', stars: 4, rating: 7 })
+    await vi.waitFor(() => expect(engine.setItemRating).toHaveBeenCalledWith(70, 7))
+    expect(engine.showNote).toHaveBeenCalledWith('Still into You: ★★★½')
+    qc.setQueryData(['me'], { preferences: { ratings: { scale: 'thumbs', like: 8 } } })
+    app.send({ kind: 'rate', stars: 4, rating: 8 })
+    await vi.waitFor(() => expect(engine.showNote).toHaveBeenLastCalledWith('Still into You: liked'))
+    app.send({ kind: 'rate', stars: 1, rating: 2 })
+    await vi.waitFor(() => expect(engine.showNote).toHaveBeenLastCalledWith('Still into You: disliked'))
+    stop()
+    document.documentElement.classList.remove('app-title-bar')
+  })
+
   it('says it can undo a shortcut’s rating (bridge 5)', () => {
     const app = fakeBridge(5)
     const stop = connectNative(new QueryClient())
@@ -261,6 +296,8 @@ describe('the desktop app’s bridge', () => {
     const app = fakeBridge()
     connectNative(new QueryClient())
     app.send({ kind: 'rate', stars: 9 })
+    app.send({ kind: 'rate', stars: 4, rating: 11 })
+    app.send({ kind: 'rate', stars: 4, rating: 3.5 })
     expect(post).not.toHaveBeenCalled()
     app.send({ kind: 'rate', stars: 2 })
     await vi.waitFor(() => expect(engine.showNote).toHaveBeenCalledWith('Couldn’t rate Still into You: Plex is away'))

@@ -7,7 +7,7 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 5
+export const BRIDGE_VERSION = 6
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
@@ -15,6 +15,9 @@ export const BRIDGE_VERSION = 5
 // 4: signing in from your browser (`signInWithBrowser`, `cancelSignIn`, `accessSeen`).
 // 5: Undo on a shortcut's rating (`rate`'s `id`, the `undo-rating` command, sent only once Play
 //    `handles(['undo-rating'])`).
+// 6: how the person rates (`scale` and `like` on what's playing), and `rate`'s `rating`: what
+//    the tray and the shortcuts give as they rate (halves, a like), which a Play that sends
+//    `scale` understands (an older one goes by `stars`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -22,8 +25,9 @@ export type Command =
   | { kind: 'next' }
   | { kind: 'previous' }
   | { kind: 'moar' }
-  /** Rate the track playing: 1 to 5 stars (kept as 2 to 10). */
-  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; id?: number }
+  /** Rate the track playing: 1 to 5 stars (kept as 2 to 10); (6) `rating`, 1 to 10, as the
+   * person rates (a half star, a like), and `stars` its whole stars for an older Play. */
+  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5; rating?: number; id?: number }
   /** (2) Reload (the menu's, ⌘R), sent only once Play has said it `handles` it: Play reloads
    * keeping the music going. `fully`: the whole page (⇧⌘R), carrying on where it was. */
   | { kind: 'reload'; fully: boolean }
@@ -49,6 +53,10 @@ export type NowPlaying = {
   playing: boolean
   /** 0 to 10 (half stars), or null. */
   rating: number | null
+  /** (6) How the person rates: five stars with halves, whole stars, or likes and dislikes; and
+   * what a like is kept as (6, 8 or 10). None from an older Play: whole stars. */
+  scale?: 'half' | 'whole' | 'thumbs'
+  like?: number
 }
 
 export type NativeBridge = {
