@@ -10,6 +10,13 @@ Your server's Play in an app of its own, for macOS, Windows and Linux. The app a
 
 - **Notifications** when a track starts (with its cover), and, if you turn it on, when the music's paused. They clear themselves after a while.
 - **The tray** (the menu bar on a Mac), showing what's playing, with the controls and stars.
+- **A widget on the Mac** (macOS 14 or later), on the desktop or in Notification Centre: what's playing, with its buttons, in three sizes.
+  - Small: the cover, with play and pause.
+  - Medium: the cover and what's playing, the rating (as the person rates), the progress bar, previous, play and pause, next, the DJ, and MOAR!
+  - Large: the same, plus Up next, where a click plays a track.
+
+  The DJ's logo turns the DJ off, or on again when it's dimmed. **Edit Widget** chooses which DJ that is: the last one, or one by name. A click anywhere else opens the app at Now playing.
+
 - **Keeps playing** when the window's closed, if you want it to. That's on by default; quit from the tray or the menu.
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that). This works before you've signed in too, on your server's sign-in page and on a sign-in provider's pages.
 - **Reload keeps the music playing**: the header's reload button or ⌘R (Ctrl+R) fetches everything again and draws the page afresh, while the player carries on. When your server has a new version, or with ⇧⌘R (Reload fully), the whole page loads again and the music carries on where it was once it has.
