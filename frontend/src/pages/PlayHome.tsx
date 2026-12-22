@@ -260,10 +260,12 @@ export function PlayHomePage() {
   }
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold tracking-tight">Home</h1>
+      <HomeHead editing={editing}>
+        <h1 data-head="title" className="font-display text-3xl font-bold tracking-tight">
+          Home
+        </h1>
         {editing ? (
-          <div className="flex items-center gap-2">
+          <div data-head="tools" className="flex items-center gap-2">
             <Tooltip content="Restore the default widgets and sizes">
               <button
                 type="button"
@@ -283,39 +285,41 @@ export function PlayHomePage() {
             </Button>
           </div>
         ) : (
-          <Tooltip content="Edit widgets">
-            <button
-              type="button"
-              aria-label="Edit widgets"
-              onClick={() => {
-                const p = me.data?.preferences
-                before.current = {
-                  play_home: p?.play_home ?? null,
-                  play_home_sizes: p?.play_home_sizes ?? {},
-                  play_home_boxes: p?.play_home_boxes ?? {},
-                }
-                setOrder(saved)
-                setSized(savedBoxes())
-                setEditing(true)
-              }}
-              className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-[18px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
+          <div data-head="tools">
+            <Tooltip content="Edit widgets">
+              <button
+                type="button"
+                aria-label="Edit widgets"
+                onClick={() => {
+                  const p = me.data?.preferences
+                  before.current = {
+                    play_home: p?.play_home ?? null,
+                    play_home_sizes: p?.play_home_sizes ?? {},
+                    play_home_boxes: p?.play_home_boxes ?? {},
+                  }
+                  setOrder(saved)
+                  setSized(savedBoxes())
+                  setEditing(true)
+                }}
+                className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               >
-                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
-              </svg>
-            </button>
-          </Tooltip>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-[18px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
         )}
-      </div>
+      </HomeHead>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
       <WidgetList libraryId={libraryId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
@@ -343,6 +347,18 @@ export function PlayHomePage() {
         </Dialog>
       )}
       {!editing && shown.length === 0 && <p className="text-sm text-muted">No widgets yet. Choose the pencil to add some.</p>}
+    </div>
+  )
+}
+
+/** The page's title and its pencil (or, editing, its buttons), each named by its `data-head`:
+ * they glide with the widgets as a panel moves beside the page. */
+function HomeHead({ editing, children }: { editing: boolean; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  useGlide(row, 'head', [editing])
+  return (
+    <div ref={row} className="relative mb-6 flex items-center justify-between gap-3">
+      {children}
     </div>
   )
 }
