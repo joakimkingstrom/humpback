@@ -1,4 +1,5 @@
 import type { NowPlaying } from './bridge'
+import { liked, ratingWords, starsFor, type Scale } from './ratings'
 import type { Settings } from './settings'
 
 /** A notification to show: a track starting (with its cover), the music paused, or a shortcut's
@@ -34,19 +35,17 @@ export function noticeStep(state: NoticeState, now: NowPlaying | null, on: Setti
  * news, and a rating keeps its Undo for a minute. */
 export const CLEAR_AFTER: Record<Notice['kind'], number> = { track: 10_000, paused: 10_000, rated: 60_000 }
 
-/** "★★★½" for a rating of 7 (0 to 10), or null for none. */
-export function starsFor(rating: number | null): string | null {
-  if (!rating) return null
-  return '★'.repeat(Math.floor(rating / 2)) + (rating % 2 ? '½' : '')
-}
-
-/** A shortcut rated the track playing. Always said, whatever the other notifications are set to:
- * the keys rate it even when they were pressed for another app. With the rating it had before. */
-export function ratedNotice(now: NowPlaying, stars: 1 | 2 | 3 | 4 | 5): Notice {
-  const before = starsFor(now.rating)
-  const was = now.rating === stars * 2 ? `Already ${before}` : before ? `Was ${before}` : 'No rating before'
+/** A shortcut rated the track playing (`rating`, 1 to 10, as the person rates). Always said,
+ * whatever the other notifications are set to: the keys rate it even when they were pressed for
+ * another app. With the rating it had before. */
+export function ratedNotice(now: NowPlaying, rating: number, scale: Scale): Notice {
+  const before = ratingWords(now.rating, scale)
+  const thumbs = scale.scale === 'thumbs'
+  const same = thumbs ? Boolean(now.rating) && liked(now.rating ?? 0) === liked(rating) : now.rating === rating
+  const was = same ? `Already ${before}` : before ? `Was ${before}` : 'No rating before'
   const track = [now.artist, now.title].filter(Boolean).join(' · ')
-  return { kind: 'rated', title: `Rated ${'★'.repeat(stars)}`, body: `${track}\n${was}`, cover: now.cover }
+  const title = thumbs ? (liked(rating) ? 'Liked' : 'Disliked') : `Rated ${starsFor(rating)}`
+  return { kind: 'rated', title, body: `${track}\n${was}`, cover: now.cover }
 }
 
 /** The window's title and the tray's tooltip: "Title · Artist", or the app's name. */
@@ -64,5 +63,19 @@ export function nowPlayingFrom(sent: unknown): NowPlaying | null {
   const title = text(s.title)
   if (!key || !title) return null
   const rating = typeof s.rating === 'number' && s.rating >= 0 && s.rating <= 10 ? s.rating : null
-  return { key, title, artist: text(s.artist), album: text(s.album), cover: text(s.cover, 2000), playing: s.playing === true, rating }
+  const out: NowPlaying = {
+    key,
+    title,
+    artist: text(s.artist),
+    album: text(s.album),
+    cover: text(s.cover, 2000),
+    playing: s.playing === true,
+    rating,
+  }
+  // (6) How the person rates.
+  if (s.scale === 'half' || s.scale === 'whole' || s.scale === 'thumbs') {
+    out.scale = s.scale
+    out.like = s.like === 8 || s.like === 10 ? s.like : 6
+  }
+  return out
 }

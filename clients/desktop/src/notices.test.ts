@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NowPlaying } from './bridge'
-import { NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, starsFor, titleFor } from './notices'
+import { NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor } from './notices'
+import { starsFor } from './ratings'
 
 const track = (key: string, playing: boolean): NowPlaying => ({
   key,
@@ -60,14 +61,30 @@ describe('notifications', () => {
 describe('a shortcut’s rating', () => {
   it('says what it rated, and what it had before', () => {
     const now = { ...track('1', true), rating: 9 }
-    expect(ratedNotice(now, 1)).toEqual({
+    const stars = { scale: 'half', like: 6 } as const
+    expect(ratedNotice(now, 2, stars)).toEqual({
       kind: 'rated',
       title: 'Rated ★',
       body: 'Satin Tube · Track 1\nWas ★★★★½',
       cover: 'https://m.example/cover.jpg',
     })
-    expect(ratedNotice({ ...now, rating: 2 }, 1).body).toBe('Satin Tube · Track 1\nAlready ★')
-    expect(ratedNotice({ ...now, rating: null, artist: null }, 3).body).toBe('Track 1\nNo rating before')
+    expect(ratedNotice({ ...now, rating: 2 }, 2, stars).body).toBe('Satin Tube · Track 1\nAlready ★')
+    expect(ratedNotice({ ...now, rating: null, artist: null }, 6, stars).body).toBe('Track 1\nNo rating before')
+  })
+
+  it('says liked and disliked to someone who rates with them', () => {
+    const thumbs = { scale: 'thumbs', like: 8 } as const
+    const now = { ...track('1', true), rating: 3 }
+    expect(ratedNotice(now, 8, thumbs)).toMatchObject({ title: 'Liked', body: 'Satin Tube · Track 1\nWas disliked' })
+    expect(ratedNotice(now, 2, thumbs)).toMatchObject({ title: 'Disliked', body: 'Satin Tube · Track 1\nAlready disliked' })
+  })
+
+  it('hears how the person rates, when Play says', () => {
+    const sent = { key: '1', title: 'Track 1', rating: 7 }
+    expect(nowPlayingFrom(sent)?.scale).toBeUndefined()
+    expect(nowPlayingFrom({ ...sent, scale: 'thumbs', like: 10 })).toMatchObject({ scale: 'thumbs', like: 10 })
+    expect(nowPlayingFrom({ ...sent, scale: 'half', like: 7 })).toMatchObject({ scale: 'half', like: 6 })
+    expect(nowPlayingFrom({ ...sent, scale: 'tens' })?.scale).toBeUndefined()
   })
 
   it('writes ratings as stars', () => {
