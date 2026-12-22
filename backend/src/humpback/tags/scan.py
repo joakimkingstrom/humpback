@@ -401,20 +401,29 @@ async def _scan_images(
     scope: Scope | None = None,
     tally: dict[str, int] | None = None,
 ) -> int:
-    """Describe new and changed folder images (cover.jpg, artist.jpg...); forget gone ones."""
+    """Describe new and changed folder images (cover.jpg, artist.jpg...); forget gone ones.
+    A picture written again as it was (the same content, a new date) is kept up to date here
+    but isn't counted as a change: the library shows it as it did, so it isn't built again."""
     data_dir = get_settings().data_dir
+    rows_known = (
+        await db.execute(
+            select(
+                FolderImage.path,
+                FolderImage.size,
+                FolderImage.mtime,
+                FolderImage.sha1,
+                FolderImage.error,
+            ).where(within(FolderImage, server.id, folder_id))
+        )
+    ).all()
     known = {
         path: (size, mtime)
-        for path, size, mtime in (
-            await db.execute(
-                select(FolderImage.path, FolderImage.size, FolderImage.mtime).where(
-                    within(FolderImage, server.id, folder_id)
-                )
-            )
-        ).all()
+        for path, size, mtime, _, _ in rows_known
         if scope is None or scope.has(path)
     }
+    content = {path: (sha1, error) for path, _, _, sha1, error in rows_known if path in known}
     changed = [f for f in images if known.get(f.path) != (f.size, f.mtime)]
+    same = 0
     for start in range(0, len(changed), BATCH):
         if report:
             await report(start, len(changed))
@@ -432,6 +441,11 @@ async def _scan_images(
             }
             for f, info in zip(batch, read, strict=True)
         ]
+        same += sum(
+            1
+            for f, info in zip(batch, read, strict=True)
+            if f.path in content and content[f.path] == (info["sha1"], info["error"])
+        )
         stmt = insert(FolderImage).values(rows)
         await db.execute(
             stmt.on_conflict_do_update(
@@ -446,7 +460,7 @@ async def _scan_images(
         await db.commit()
     present = {f.path for f in images}
     gone = [path for path in known if path not in present]
-    _count(tally, len(changed) + len(gone))
+    _count(tally, len(changed) - same + len(gone))
     for start in range(0, len(gone), 1000):
         await db.execute(
             delete(FolderImage).where(
