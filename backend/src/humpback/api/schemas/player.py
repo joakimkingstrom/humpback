@@ -176,6 +176,11 @@ class QueueCreate(BaseModel):
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     shuffle: bool = False
     start_item_key: int | None = Field(default=None, description="Start at this song.")
+    dj: GuestDj | None = Field(
+        default=None,
+        description="A DJ on it from the start (not on a station, which has its own). None: "
+        "no DJ, as anything new starts.",
+    )
 
 
 class DescribeIn(BaseModel):
@@ -607,7 +612,8 @@ class StationTune(BaseModel):
 
 
 class QueueDjIn(BaseModel):
-    """The DJ on what's playing (kept for the person, for whatever they play next too)."""
+    """The DJ on what's playing. One put on is kept for the person as the DJ they chose last
+    (`guest_dj`); none leaves that be."""
 
     dj: GuestDj | None
 

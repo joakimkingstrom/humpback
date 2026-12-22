@@ -183,7 +183,7 @@ async def test_a_dj_on_anything_follows_the_person(
     assert [i["item_key"] for i in queue["items"]] == [300, 304, 301, 302]
     assert _by(queue) == ["you", "dj", "you", "you"]
     assert picks["asked"] == [("freeze", 300, 301)]
-    # Kept for the person, on every device.
+    # Kept for the person, on every device, as the DJ they chose last.
     me = (await owner.get("/api/auth/me")).json()["preferences"]["player"]
     assert me["guest_dj"] == "freeze"
 
@@ -200,11 +200,17 @@ async def test_a_dj_on_anything_follows_the_person(
     queue = await _queue(owner, base, queue["queue_id"])
     assert [i["item_key"] for i in queue["items"]] == [300, 304, 301, 302, 305]
 
-    # What the person plays next has their DJ on it.
+    # What the person plays next starts without a DJ, unless it asks for one.
     again = await owner.post(
         f"{base}/queues", json={"kind": "songs", "item_keys": [303, 300]}, headers=HEAD
     )
-    assert again.json()["dj"] == "freeze"
+    assert again.json()["dj"] is None
+    asked = await owner.post(
+        f"{base}/queues",
+        json={"kind": "songs", "item_keys": [303, 300], "dj": "freeze"},
+        headers=HEAD,
+    )
+    assert asked.json()["dj"] == "freeze"
 
     # No DJ: the last one's tracks still to come go, and what it said with them.
     await _started(owner, base, queue, 0)
@@ -212,5 +218,6 @@ async def test_a_dj_on_anything_follows_the_person(
     queue = off.json()
     assert [i["item_key"] for i in queue["items"]] == [300, 301, 302]
     assert queue["dj"] is None and queue["close"] == []
+    # The one chosen last stays (for a DJ button to turn on again).
     me = (await owner.get("/api/auth/me")).json()["preferences"]["player"]
-    assert me["guest_dj"] is None
+    assert me["guest_dj"] == "freeze"

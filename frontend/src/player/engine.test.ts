@@ -1062,18 +1062,29 @@ it('a DJ on what plays: the server puts it on the queue, and its tracks are mark
   expect(e.getPlayerState()).toMatchObject({ guestDj: null, dj: [] })
 })
 
-it('the DJ chosen is the queue’s: what the server says plays it, else the person’s choice while nothing plays', async () => {
+it('anything new starts without a DJ, unless one was chosen while nothing played', async () => {
+  const made = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
   const e = await engine()
+  // The one chosen last (kept with the person's settings) isn't put on anything by itself.
   e.setPreferredDj('groupie')
-  expect(e.getPlayerState().guestDj).toBe('groupie')
-  served = { ...queue(songs([300, 301])), dj: 'groupie' }
+  expect(e.getPlayerState().guestDj).toBeNull()
+  expect(e.preferredGuestDj()).toBe('groupie')
+  served = queue(songs([300, 301]))
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
-  expect(e.getPlayerState().guestDj).toBe('groupie')
-  // (Changed on another device: what's playing keeps its own till the next.)
-  e.setPreferredDj('freeze')
-  expect(e.getPlayerState().guestDj).toBe('groupie')
+  expect(made().at(-1)).not.toHaveProperty('dj')
+  expect(e.getPlayerState().guestDj).toBeNull()
   e.stop()
+
+  // One chosen while nothing plays goes on what's started next, and only that.
+  await e.setGuestDj('freeze')
+  served = { ...queue(songs([300, 301])), dj: 'freeze' }
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  expect(made().at(-1)).toMatchObject({ dj: 'freeze' })
   expect(e.getPlayerState().guestDj).toBe('freeze')
+  served = queue(songs([310, 311]))
+  await e.start(5, { kind: 'album', key: 210 }, 'Kid A')
+  expect(made().at(-1)).not.toHaveProperty('dj')
+  expect(e.getPlayerState().guestDj).toBeNull()
 })
 
 it('the bridge with nothing to add because two already sound alike: the queue says so', async () => {
