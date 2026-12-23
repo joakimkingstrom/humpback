@@ -237,9 +237,9 @@ async def test_results_put_right_in_the_file_are_read_again(
     db.close()
     os.utime(path, (2_000_000_100, 2_000_000_100))
     await _read(path)
+    # (Fixed: cleared from the bell.)
     items = (await owner.get("/api/notifications")).json()["items"]
-    [told] = [n for n in items if n["instance"] and "analysed" in n["title"]]
-    assert told["resolved_at"] is not None
+    assert [n for n in items if n["instance"] and "analysed" in n["title"]] == []
 
 
 async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:

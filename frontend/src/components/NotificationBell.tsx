@@ -56,7 +56,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const toggle = () => {
     const next = !open
     setOpen(next)
-    const fresh = items.filter((n) => !n.read && !n.resolved_at).map((n) => n.id)
+    const fresh = items.filter((n) => !n.read).map((n) => n.id)
     if (next && fresh.length) read.mutate(fresh)
     if (next) {
       job.markRead()
@@ -113,18 +113,15 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
               {job.job && <ArtworkJobItem job={job.job} onClose={job.close} onNavigate={() => setOpen(false)} />}
               {lyrics.job && <LyricsJobItem job={lyrics.job} onClose={lyrics.close} onNavigate={() => setOpen(false)} />}
               {items.map((n) => {
-                const fixed = Boolean(n.resolved_at)
+                // (A fixed problem isn't listed: the server leaves it out.)
                 return (
-                  <li key={n.id} className={`flex gap-2 px-2 py-2.5 text-sm ${fixed ? 'opacity-60' : ''}`}>
+                  <li key={n.id} className="flex gap-2 px-2 py-2.5 text-sm">
                     <span
-                      className={`mt-1.5 size-2 shrink-0 rounded-full ${fixed ? 'bg-ok' : n.level === 'error' ? 'bg-danger' : n.level === 'info' ? 'bg-accent' : 'bg-warn'}`}
+                      className={`mt-1.5 size-2 shrink-0 rounded-full ${n.level === 'error' ? 'bg-danger' : n.level === 'info' ? 'bg-accent' : 'bg-warn'}`}
                       aria-hidden
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">
-                        {n.title}
-                        {fixed && <span className="ml-1 font-normal text-ok">· fixed</span>}
-                      </p>
+                      <p className="font-medium">{n.title}</p>
                       {n.detail && <p className="text-xs text-muted">{n.detail}</p>}
                       {n.offer != null && (
                         <div className="mt-2 space-y-1.5">
@@ -148,14 +145,14 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                         </div>
                       )}
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                        <span>{formatRelative(fixed ? n.resolved_at! : n.updated_at)}</span>
+                        <span>{formatRelative(n.updated_at)}</span>
                         {n.instance && <span>For admins</span>}
-                        {!fixed && n.link && n.offer == null && (
+                        {n.link && n.offer == null && (
                           <Link to={n.link} onClick={() => setOpen(false)} className="text-accent hover:underline">
                             {n.level === 'info' ? 'Show' : 'Fix'}
                           </Link>
                         )}
-                        {isAdmin && n.instance && !fixed && (
+                        {isAdmin && n.instance && (
                           <button type="button" onClick={() => hide.mutate(n.id)} className="hover:text-text">
                             Hide for all admins
                           </button>

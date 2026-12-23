@@ -16,9 +16,6 @@ from humpback.notifications import SHARED_OFFER
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
-# Fixed problems stay listed (as fixed) this long.
-KEEP_FIXED = dt.timedelta(days=3)
-
 
 def _theirs(user: User) -> ColumnElement[bool]:
     """Your own, and the instance's for admins who want them (Profile → Notifications)."""
@@ -28,7 +25,6 @@ def _theirs(user: User) -> ColumnElement[bool]:
 
 
 async def _visible(db: DbDep, user: User) -> list[tuple[Notification, NotificationState | None]]:
-    since = dt.datetime.now(dt.UTC) - KEEP_FIXED
     rows = await db.execute(
         select(Notification, NotificationState)
         .outerjoin(
@@ -41,17 +37,18 @@ async def _visible(db: DbDep, user: User) -> list[tuple[Notification, Notificati
         .where(
             _theirs(user),
             Notification.hidden_at.is_(None),
-            or_(Notification.resolved_at.is_(None), Notification.resolved_at > since),
+            # (Fixed: cleared from the bell. It comes back, unread, if it happens again.)
+            Notification.resolved_at.is_(None),
             or_(NotificationState.dismissed_at.is_(None), NotificationState.user_id.is_(None)),
         )
-        .order_by(Notification.resolved_at.is_not(None), Notification.updated_at.desc())
+        .order_by(Notification.updated_at.desc())
     )
     return [(n, s) for n, s in rows.all()]
 
 
 @router.get("", response_model=NotificationsOut)
 async def list_notifications(db: DbDep, user: UserDep) -> NotificationsOut:
-    """Open problems first (newest first), then ones fixed in the last few days."""
+    """Open problems and news, the newest first. A problem that's been fixed isn't listed."""
     found = await _visible(db, user)
     items = [
         NotificationOut(
