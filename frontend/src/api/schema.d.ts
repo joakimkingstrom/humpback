@@ -7674,7 +7674,7 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description Open problems first (newest first), then ones fixed in the last few days.
+         * @description Open problems and news, the newest first. A problem that's been fixed isn't listed.
          */
         get: operations["list_notifications_api_notifications_get"];
         put?: never;
