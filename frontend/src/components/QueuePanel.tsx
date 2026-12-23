@@ -121,7 +121,13 @@ export function QueueList({
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ adds more tracks automatically</p>}
-      {sidebar && now && <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />}
+      {sidebar && now && (
+        <>
+          {/* (Room between the last line and Save this session, however long the queue.) */}
+          <span aria-hidden className="h-4 shrink-0" />
+          <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />
+        </>
+      )}
     </div>
   )
 }
