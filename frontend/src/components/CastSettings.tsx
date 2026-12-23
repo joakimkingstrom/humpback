@@ -9,7 +9,7 @@ import { Button, Card, Notice } from './ui'
 import { fieldFrame } from './looks'
 
 /** Settings → Play → Casting (admins): whose Chromecast receiver the TV shows. Humpback's
- * (at plekstender.com, nothing to set up), your own (registered with Google, the steps here), or
+ * (at gethumpback.app, nothing to set up), your own (registered with Google, the steps here), or
  * Google's (the music with Google's simple screen). */
 export function CastSettings() {
   const me = useMe().data

@@ -725,7 +725,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       app_id: null,
       receiver: 'google',
       own_app_id: null,
-      hosted: 'https://plekstender.com/cast/receiver.html',
+      hosted: 'https://gethumpback.app/cast/receiver.html',
       hosted_ready: true,
       receivers: [],
     }),

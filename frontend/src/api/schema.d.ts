@@ -13329,12 +13329,12 @@ export interface components {
             own_app_id: string | null;
             /**
              * Hosted
-             * @description The receiver at plekstender.com's address.
+             * @description The receiver at gethumpback.app's address.
              */
             hosted: string;
             /**
              * Hosted Ready
-             * @description plekstender.com's receiver is registered with Google.
+             * @description gethumpback.app's receiver is registered with Google.
              */
             hosted_ready: boolean;
             /**
@@ -13363,7 +13363,7 @@ export interface components {
         CastSettings: {
             /**
              * Receiver
-             * @description humpback: the receiver at plekstender.com; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
+             * @description humpback: the receiver at gethumpback.app; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
              * @default humpback
              * @enum {string}
              */

@@ -42,7 +42,7 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {300: b"paranoid android"}
     owner, sid = await owner_with_own_library(app)
 
-    # By default plekstender.com's receiver (Google's default while it isn't registered);
+    # By default gethumpback.app's receiver (Google's default while it isn't registered);
     # this app's own receiver's address at each https address, for an admin's own.
     origins.add("https://music.example.org")
     cast = (await owner.get("/api/cast")).json()
@@ -50,7 +50,7 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
         "app_id": casting.HOSTED_APP_ID,
         "receiver": "humpback",
         "own_app_id": None,
-        "hosted": "https://plekstender.com/cast/receiver.html",
+        "hosted": "https://gethumpback.app/cast/receiver.html",
         "hosted_ready": casting.HOSTED_APP_ID is not None,
         "receivers": ["https://music.example.org/cast/receiver.html"],
     }

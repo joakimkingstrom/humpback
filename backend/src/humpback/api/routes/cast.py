@@ -47,8 +47,8 @@ class CastOut(BaseModel):
     app_id: str | None = Field(description="The receiver app to start (None: Google's default).")
     receiver: casting.Receiver = Field(description="Whose receiver is chosen.")
     own_app_id: str | None = Field(description="The admin's own app, if they registered one.")
-    hosted: str = Field(description="The receiver at plekstender.com's address.")
-    hosted_ready: bool = Field(description="plekstender.com's receiver is registered with Google.")
+    hosted: str = Field(description="The receiver at gethumpback.app's address.")
+    hosted_ready: bool = Field(description="gethumpback.app's receiver is registered with Google.")
     receivers: list[str] = Field(
         description="This app's own receiver at each of its https addresses (to register)."
     )
