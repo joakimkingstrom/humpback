@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { imageUrl } from '../api/library'
-import { MOVE_ON, MOVE_ON_KEY, levelName, useAnswerQuiz, type Quiz, type QuizAnswer, type QuizChoice, type QuizQuestion } from '../api/quiz'
+import {
+  MOVE_ON,
+  MOVE_ON_KEY,
+  choiceStates,
+  levelName,
+  useAnswerQuiz,
+  verdict,
+  type ChoiceState,
+  type Quiz,
+  type QuizAnswer,
+  type QuizChoice,
+  type QuizQuestion,
+} from '../api/quiz'
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
+import { useGameOnTv, useTvClock, useTvGame } from '../player/tvGame'
 import { RoundClock } from './IntroGame'
 import { useStoredChoice } from '../storedChoice'
 import { Tooltip } from './Tooltip'
+import { TvWindowButton } from './TvWindowButton'
 import { Button, Notice } from './ui'
 
 /** Moving on by itself (a choice on the Games page): how long the answer shows first (ms). */
@@ -22,7 +36,8 @@ const PICTURE_SIZE = 'size-[clamp(9rem,calc(100dvh-40rem),28rem)] sm:size-[clamp
  * A game of the quiz: one question at a time with its countdown, the right answer shown
  * after each (from the server, which keeps them; a skip shows it too), and the score at the
  * end. Next moves on (or it moves on by itself, if chosen). An adaptive game's questions come
- * one at a time, each with the answer before it.
+ * one at a time, each with the answer before it. On a TV (the TV window), the question shows
+ * there and this is the remote: the choices only.
  */
 export function QuizGame({
   libraryId,
@@ -50,6 +65,24 @@ export function QuizGame({
   const question = questions[index]
   const finished = over
   const waiting = chosen === undefined && !over
+  const remote = useGameOnTv()
+  const states = choiceStates(question.choices.length, chosen, result)
+  const said = result ? verdict(result, chosen, skipped) : null
+  const doneScore = results.at(-1)?.score ?? 0
+  const clock = useTvClock(shownAt, quiz.seconds)
+  useTvGame({
+    game: 'quiz',
+    libraryId,
+    number: index + 1,
+    of: quiz.count,
+    level: levelName(quiz.level),
+    score: doneScore,
+    question,
+    choices: states,
+    verdict: said,
+    clock: waiting ? clock : null,
+    over: over ? { score: doneScore, right: results.map((r) => r.correct) } : null,
+  })
 
   const send = useCallback(
     (choice: number | null, skip = false) => {
@@ -164,30 +197,35 @@ export function QuizGame({
   const skill = results.at(-1)?.skill ?? quiz.skill
   return (
     <section aria-label={`Question ${index + 1} of ${quiz.count}`} className="mx-auto max-w-2xl space-y-5">
-      <div className="flex items-center justify-between text-sm text-muted">
+      <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span className="tabular-nums">
           Question {index + 1} of {quiz.count}
           {skill != null && <> · Level {levelNumber(skill)}</>}
         </span>
-        <span className="tabular-nums">
+        <span className="ml-auto tabular-nums">
           <span className="font-semibold text-text">{formatCount(score)}</span> points
         </span>
+        <TvWindowButton game />
       </div>
       {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
-      <div className="flex flex-col items-center gap-4 text-center">
-        {picture && (
-          <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
-            <img
-              src={picture}
-              alt={cover ? 'An album cover' : ''}
-              className="size-full object-cover"
-              style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
-            />
-          </div>
-        )}
-        <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
-        {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
-      </div>
+      {remote ? (
+        <p className="text-center text-sm text-muted">The question is on the TV.</p>
+      ) : (
+        <div className="flex flex-col items-center gap-4 text-center">
+          {picture && (
+            <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
+              <img
+                src={picture}
+                alt={cover ? 'An album cover' : ''}
+                className="size-full object-cover"
+                style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
+              />
+            </div>
+          )}
+          <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
+          {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
+        </div>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {question.choices.map((choice, i) => (
           <li key={i}>
@@ -196,10 +234,9 @@ export function QuizGame({
               question={question}
               choice={choice}
               number={i + 1}
-              pictured={pictured}
-              state={
-                result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other'
-              }
+              pictured={pictured && !remote}
+              big={remote}
+              state={states[i]}
               disabled={!waiting}
               onChoose={() => send(i)}
             />
@@ -215,11 +252,9 @@ export function QuizGame({
             </Button>
           </Tooltip>
         )}
-        {result && (
+        {result && said && (
           <>
-            <p className={`font-semibold ${result.correct ? 'text-ok' : skipped ? 'text-muted' : 'text-danger'}`}>
-              {result.correct ? `Right: ${result.points} points` : skipped ? 'Skipped' : chosen === null ? 'Out of time' : 'Not that one'}
-            </p>
+            <p className={`font-semibold ${VERDICT_TEXT[said.tone]}`}>{said.text}</p>
             <Button variant="primary" onClick={next}>
               {result.finished ? 'Your score' : 'Next'}
             </Button>
@@ -235,7 +270,7 @@ function levelNumber(skill: number): number {
   return Math.round(skill * 100)
 }
 
-type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
+const VERDICT_TEXT = { ok: 'text-ok', danger: 'text-danger', muted: 'text-muted' } as const
 
 const STATE_LOOKS: Record<ChoiceState, string> = {
   open: 'border-border bg-surface hover:border-accent hover:bg-accent/5',
@@ -251,6 +286,7 @@ function ChoiceButton({
   choice,
   number,
   pictured,
+  big = false,
   state,
   disabled,
   onChoose,
@@ -261,6 +297,8 @@ function ChoiceButton({
   number: number
   /** A place for a picture: the question's choices have some. */
   pictured: boolean
+  /** On the remote: bigger, for a thumb across the room from the TV. */
+  big?: boolean
   state: ChoiceState
   disabled: boolean
   onChoose: () => void
@@ -274,7 +312,7 @@ function ChoiceButton({
       onClick={onChoose}
       disabled={disabled}
       // The same height whatever's in them: two lines of text, or a picture.
-      className={`flex h-[4.75rem] w-full items-center gap-3 rounded-2xl border-2 px-3 text-left transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+      className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3 text-left transition-colors disabled:cursor-default ${big ? 'h-24' : 'h-[4.75rem]'} ${STATE_LOOKS[state]}`}
     >
       <span className="w-4 shrink-0 text-center text-xs text-muted tabular-nums" aria-hidden>
         {number}
@@ -294,7 +332,7 @@ function ChoiceButton({
         </span>
       )}
       <span className="min-w-0">
-        <span className="block truncate text-base font-semibold">{label}</span>
+        <span className={`block truncate font-semibold ${big ? 'text-xl' : 'text-base'}`}>{label}</span>
         {choice.sub && <span className="block truncate text-sm text-muted">{choice.sub}</span>}
       </span>
     </button>

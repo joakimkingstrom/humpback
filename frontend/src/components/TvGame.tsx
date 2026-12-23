@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react'
+import { imageUrl } from '../api/library'
+import type { ChoiceState, QuizChoice } from '../api/quiz'
+import { DIRECTION_WORDS, endHeadline, type SixDegreesArtist } from '../api/sixDegrees'
+import { formatCount } from '../format'
+import { countryFlag, countryName } from '../places'
+import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvQuiz } from '../player/tvGame'
+
+/**
+ * A game on the TV window (player/tvGame.ts): the quiz or Six degrees, big, without controls.
+ * The game's own window plays it (the remote); this draws what it says, and runs the clock.
+ * Always dark, like the rest of the TV window, so its colours are its own.
+ */
+export function TvGameView({ view }: { view: TvGame }) {
+  return (
+    <div className="absolute inset-0 flex flex-col gap-[1.6vw] px-[6vw] py-[3vw]">
+      {view.game === 'quiz' ? <Quiz view={view} /> : <Degrees view={view} />}
+    </div>
+  )
+}
+
+/** A choice card's colours on the TV: before the answer, after it, and while it counts down. */
+const CHOICE_LOOKS: Record<ChoiceState, string> = {
+  open: 'border-white/15 bg-white/[.07]',
+  chosen: 'border-accent bg-accent/20',
+  right: 'border-ok bg-ok/25',
+  wrong: 'border-danger bg-danger/25',
+  other: 'border-white/10 bg-white/[.04] opacity-50',
+}
+const DIRECTION_LOOKS = {
+  closer: 'border-ok/70 bg-ok/15',
+  same: 'border-warn/70 bg-warn/15',
+  further: 'border-danger/70 bg-danger/15',
+  none: 'border-white/15 bg-white/[.05]',
+} as const
+const DIRECTION_TEXT = { closer: 'text-ok', same: 'text-warn', further: 'text-danger' } as const
+const TONE_TEXT = { ok: 'text-ok', danger: 'text-danger', muted: 'text-[#f1efe9]/60' } as const
+const COVER_BLUR = 40 // px at the start, clear by the last tenth (as in the game)
+
+function Top({ name, where, score }: { name: string; where: string; score: number }) {
+  return (
+    <div className="flex items-baseline justify-between text-[1.6vw]">
+      <span>
+        <b className="font-display font-bold text-accent">{name}</b>
+        <span className="text-[#f1efe9]/65"> · {where}</span>
+      </span>
+      <span className="tabular-nums text-[#f1efe9]/65">
+        <b className="font-display text-[2.4vw] font-bold text-[#f1efe9]">{formatCount(score)}</b> points
+      </span>
+    </div>
+  )
+}
+
+/** Seconds gone on the clock, a few times a second. */
+function useElapsed(clock: TvClock | null): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!clock) return
+    const tick = window.setInterval(() => setNow(Date.now()), 100)
+    return () => window.clearInterval(tick)
+  }, [clock])
+  return clock ? clockElapsed(clock, now) : 0
+}
+
+function Clock({ clock, elapsed }: { clock: TvClock | null; elapsed: number }) {
+  if (!clock) return <div className="h-[0.6vw]" />
+  const left = Math.max(0, clock.seconds - elapsed)
+  return (
+    <div className="h-[0.6vw] overflow-hidden rounded-full bg-white/10" role="timer" aria-label={`${Math.ceil(left)} seconds left`}>
+      <div
+        className={`h-full rounded-full ${left <= 5 ? 'bg-danger' : 'bg-accent'}`}
+        style={{ width: `${(left / clock.seconds) * 100}%` }}
+      />
+    </div>
+  )
+}
+
+function Dots({ marks, label }: { marks: boolean[]; label: string }) {
+  return (
+    <ol className="flex justify-center gap-[0.8vw]" aria-label={label}>
+      {marks.map((good, i) => (
+        <li key={i} className={`size-[1.2vw] rounded-full ${good ? 'bg-ok' : 'bg-danger'}`} />
+      ))}
+    </ol>
+  )
+}
+
+function Over({ name, score, line, marks }: { name: string; score: number; line: string; marks: boolean[] }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-[2vw] text-center">
+      <p className="text-[1.6vw] font-bold uppercase tracking-[.18em] text-accent">{name}</p>
+      <p className="font-display text-[10vw] font-extrabold leading-none tabular-nums">{formatCount(score)}</p>
+      <p className="text-[2.4vw] text-[#f1efe9]/80">{line}</p>
+      <Dots marks={marks} label={line} />
+    </div>
+  )
+}
+
+// --- the quiz ---------------------------------------------------------------------------------
+
+function Quiz({ view }: { view: TvQuiz }) {
+  const elapsed = useElapsed(view.clock)
+  if (view.over)
+    return (
+      <Over
+        name={`The quiz · ${view.level}`}
+        score={view.over.score}
+        line={`${view.over.right.filter(Boolean).length} of ${view.of} right`}
+        marks={view.over.right}
+      />
+    )
+  const q = view.question
+  const picture = imageUrl(view.libraryId, q.picture, 1200)
+  const cover = q.kind === 'cover'
+  const blur = cover && view.clock ? COVER_BLUR * Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
+  const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
+  return (
+    <>
+      <Top name="The quiz" where={`Question ${view.number} of ${view.of}`} score={view.score} />
+      <Clock clock={view.clock} elapsed={elapsed} />
+      <div className="flex min-h-0 flex-1 items-center gap-[4vw]">
+        {picture && (
+          <div className="aspect-square h-full max-h-[34vw] shrink-0 overflow-hidden rounded-[1.4vw] bg-white/5 shadow-[0_3vw_6vw_rgba(0,0,0,.55)]">
+            <img
+              src={picture}
+              alt={cover ? 'An album cover' : ''}
+              className="size-full object-cover"
+              style={blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
+            />
+          </div>
+        )}
+        <div className="min-w-0 flex-1 space-y-[1.5vw]">
+          <h1 className="font-display text-[3.6vw] font-extrabold leading-[1.1] tracking-tight">{q.prompt}</h1>
+          {q.quote && <blockquote className="font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>}
+        </div>
+      </div>
+      <ul className="grid grid-cols-2 gap-[1.4vw]">
+        {q.choices.map((choice, i) => (
+          <li key={i}>
+            <QuizChoiceCard
+              libraryId={view.libraryId}
+              choice={choice}
+              number={i + 1}
+              pictured={pictured}
+              round={q.kind === 'members'}
+              state={view.choices[i]}
+            />
+          </li>
+        ))}
+      </ul>
+      <p
+        className={`h-[3vw] text-center font-display text-[2.4vw] font-bold ${view.verdict ? TONE_TEXT[view.verdict.tone] : ''}`}
+        aria-live="polite"
+      >
+        {view.verdict?.text}
+      </p>
+    </>
+  )
+}
+
+function QuizChoiceCard({
+  libraryId,
+  choice,
+  number,
+  pictured,
+  round,
+  state,
+}: {
+  libraryId: number
+  choice: QuizChoice
+  number: number
+  pictured: boolean
+  round: boolean
+  state: ChoiceState
+}) {
+  const picture = choice.photo ?? imageUrl(libraryId, choice.picture, 256)
+  const label = choice.country ? countryName(choice.country) : choice.label
+  return (
+    <div
+      className={`flex h-[7vw] items-center gap-[1.4vw] rounded-[1.2vw] border-[0.2vw] px-[1.4vw] transition-colors ${CHOICE_LOOKS[state]}`}
+      data-state={state}
+    >
+      <span className="w-[1.6vw] shrink-0 text-center text-[1.4vw] tabular-nums text-[#f1efe9]/50">{number}</span>
+      {pictured && (
+        <span
+          className={`flex size-[5vw] shrink-0 items-center justify-center overflow-hidden bg-white/10 ${round ? 'rounded-full' : 'rounded-[0.6vw]'}`}
+        >
+          {choice.country ? (
+            <span className="text-[3.4vw] leading-none">{countryFlag(choice.country)}</span>
+          ) : picture ? (
+            <img src={picture} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="font-display text-[2vw] font-semibold text-[#f1efe9]/50">{label.slice(0, 1).toUpperCase()}</span>
+          )}
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="block truncate text-[2.2vw] font-semibold">{label}</span>
+        {choice.sub && <span className="block truncate text-[1.5vw] text-[#f1efe9]/60">{choice.sub}</span>}
+      </span>
+    </div>
+  )
+}
+
+// --- Six degrees ------------------------------------------------------------------------------
+
+function Degrees({ view }: { view: TvDegrees }) {
+  const elapsed = useElapsed(view.clock)
+  if (view.over)
+    return (
+      <Over
+        name="Six degrees"
+        score={view.over.score}
+        line={`${view.over.reached.filter(Boolean).length} of ${view.of} reached`}
+        marks={view.over.reached}
+      />
+    )
+  const { round, end } = view
+  const at = round.path[round.path.length - 1]
+  return (
+    <>
+      <Top
+        name="Six degrees"
+        where={`Round ${view.number} of ${view.of} · ${round.clicks} ${round.clicks === 1 ? 'click' : 'clicks'}`}
+        score={view.score}
+      />
+      <Clock clock={view.clock} elapsed={elapsed} />
+      <div className="flex items-center justify-center gap-[3vw]">
+        <Face libraryId={view.libraryId} artist={round.start} label="From" />
+        <span className="text-[3vw] text-[#f1efe9]/50" aria-hidden>
+          →
+        </span>
+        <Face libraryId={view.libraryId} artist={round.goal} label="To" />
+      </div>
+      <Trail path={round.path} />
+      {end ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-[1.2vw] text-center">
+          <p className={`font-display text-[5vw] font-extrabold ${end.outcome === 'reached' ? 'text-ok' : 'text-danger'}`}>
+            {endHeadline(end)}
+          </p>
+          <p className="text-[2vw] text-[#f1efe9]/75">
+            {end.outcome === 'reached' ? `${end.clicks} ${end.clicks === 1 ? 'click' : 'clicks'}` : `${at.title} was as far as it got`}
+            {end.points ? ` · ${formatCount(end.points.total)} points` : ''}
+          </p>
+          {!(end.outcome === 'reached' && end.clicks === end.shortest) && (
+            <div className="space-y-[0.6vw]">
+              <p className="text-[1.3vw] uppercase tracking-[.18em] text-[#f1efe9]/55">The shortest way: {end.shortest} clicks</p>
+              <Trail path={end.way} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className={`flex flex-col gap-[1vw] rounded-[1.4vw] border-[0.25vw] p-[1.2vw] transition-colors duration-500 ${DIRECTION_LOOKS[view.direction ?? 'none']}`}
+        >
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-[2.4vw] font-bold">
+              Sounds like <span className="text-accent">{at.title}</span>
+            </h2>
+            {view.direction && (
+              <p className={`font-display text-[2.2vw] font-bold ${DIRECTION_TEXT[view.direction]}`} aria-live="polite">
+                {DIRECTION_WORDS[view.direction]}
+              </p>
+            )}
+          </div>
+          <ul className="grid grid-cols-5 gap-[0.7vw]">
+            {round.choices.map((artist) => (
+              <li
+                key={artist.key}
+                className={`flex h-[4vw] items-center gap-[0.7vw] rounded-[0.8vw] border-[0.15vw] px-[0.6vw] ${artist.key === round.goal.key ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/[.06]'}`}
+              >
+                <Picture libraryId={view.libraryId} artist={artist} className="size-[2.9vw] text-[1.2vw]" />
+                <span className="line-clamp-2 min-w-0 text-[1.2vw] font-semibold leading-tight">{artist.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Picture({ libraryId, artist, className }: { libraryId: number; artist: SixDegreesArtist; className: string }) {
+  const picture = imageUrl(libraryId, artist.thumb, 256)
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 ${className}`} aria-hidden>
+      {picture ? (
+        <img src={picture} alt="" className="size-full object-cover" />
+      ) : (
+        <span className="font-display font-semibold text-[#f1efe9]/50">{artist.title.slice(0, 1).toUpperCase()}</span>
+      )}
+    </span>
+  )
+}
+
+/** The round's start or goal: the picture, and the name beside it. */
+function Face({ libraryId, artist, label }: { libraryId: number; artist: SixDegreesArtist; label: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-[1.2vw]">
+      <Picture libraryId={libraryId} artist={artist} className="size-[6vw] text-[2.4vw] shadow-[0_1.5vw_3vw_rgba(0,0,0,.5)]" />
+      <div className="min-w-0">
+        <span className="block text-[1.1vw] font-bold uppercase tracking-[.18em] text-[#f1efe9]/55">{label}</span>
+        <span className="block max-w-[28vw] truncate font-display text-[2.6vw] font-bold">{artist.title}</span>
+      </div>
+    </div>
+  )
+}
+
+function Trail({ path }: { path: SixDegreesArtist[] }) {
+  if (path.length < 2) return <div className="h-[2vw]" />
+  return (
+    <ol className="flex flex-wrap items-center justify-center gap-x-[0.8vw] text-[1.6vw]" aria-label="The way">
+      {path.map((artist, i) => (
+        <li key={`${i}-${artist.key}`} className="flex items-center gap-[0.8vw]">
+          {i > 0 && (
+            <span className="text-[#f1efe9]/40" aria-hidden>
+              ›
+            </span>
+          )}
+          <span className={i === path.length - 1 ? 'font-semibold' : 'text-[#f1efe9]/60'}>{artist.title}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}

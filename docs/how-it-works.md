@@ -1033,6 +1033,30 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 - **The line** is woken through Postgres: making a command sends `NOTIFY humpback_player_commands`, and each web process has one connection that listens (`commands.Hub`, started with its first line), so a line hears whichever process the command was made in (WEB_WORKERS). The line takes no database connection while it waits: each look takes one for a moment. It says `: still here` every 20 seconds, for proxies, and closes after ten minutes. The player opens another at once, or after 3 seconds doubling to a minute when it failed or closed within five seconds (`player/commands.ts`).
 - **Names by device**: an app can say which device it's on (`X-Humpback-Device`, the name URL-encoded, sent to your server only). It's then "Humpback on Studio Mac" rather than "Humpback · macOS" (`own_plays.player_of`). The desktop app sends a Mac's own name (`scutil --get ComputerName`), else the host name (`clients/desktop/src/device.ts`). The iPhone app sends its name when iOS gives a real one, which needs Apple's user-assigned device name entitlement; until then it's "Humpback iOS v. X". People see "Humpback on …" as it is, "the iPhone app", "the desktop app on macOS", or "Firefox on macOS" (`player/playerName.ts`).
 
+## Games on a TV (23 Dec)
+
+The quiz and Six degrees show on the TV window (see "The TV window"), big and without
+controls, while the game's own window is the remote. Chromecast, taking turns, and the
+iPhone come later.
+
+- **A TV view.** Each game describes what it shows as a plain object (`player/tvGame.ts`:
+  `TvQuiz`, `TvDegrees`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
+  window's BroadcastChannel with the rest of its state, at once when it changes (compared as
+  JSON) and with every update after. Leaving the game sends none, and the TV window goes back
+  to what's playing.
+- **Nothing given away.** The view holds only what the player's screen already shows: the
+  quiz's choices as `ChoiceState`s (`choiceStates` in `api/quiz.ts`, which the game draws from
+  too), the right one only once answered; Six degrees' shortest way only in a round's end.
+- **The clock.** `performance.now()` differs per window, so a countdown goes as the wall-clock
+  time it started (`clockFrom`) and its length; the TV counts down on its own.
+- **The remote.** While the TV window is open (`useGameOnTv`), the game shows the choices only,
+  bigger and without pictures: the quiz's four answers, Six degrees' artists by name with the
+  colour, undo, the music switch, and give up. Closing the TV window brings the whole game back.
+  The Games page and both games have the TV window button (`TvWindowButton game`).
+- `components/TvGame.tsx` draws both games at TV size, always dark like the rest of the TV
+  window, in the games' colours. Six degrees' 20 artists fit a 16:9 screen in four rows.
+- Sound still comes from the game's window (the quiz has none; Six degrees' music).
+
 ## Six degrees (23 Dec)
 
 A game in Play → Games: get from one artist to another in as few clicks as possible, going only
