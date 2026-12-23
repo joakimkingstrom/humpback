@@ -1,11 +1,13 @@
-"""A better copy of an album, through Lidarr (see humpback.better_copy): how good the copy
-Lidarr has is, the better ones its indexers have, and asking it to look by itself."""
+"""A quality upgrade of an album, through Lidarr (see humpback.better_copy): how good the copy
+Lidarr has is, the better ones its indexers have, choosing one (put in place by the worker when
+Lidarr's profile won't), and asking Lidarr to look by itself."""
 
 from __future__ import annotations
 
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Response, status
+from sqlalchemy import func, select, update
 
 from humpback import better_copy, lidarr
 from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
@@ -14,7 +16,14 @@ from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.base import router
 from humpback.api.routes.library.liner import _files, _tracks
 from humpback.api.routes.lidarr import _release_out
-from humpback.api.schemas import LidarrCopyOut, LidarrDownloadOut, LidarrReleaseOut
+from humpback.api.schemas import (
+    LidarrCopyOut,
+    LidarrDownloadOut,
+    LidarrUpgradeGrabIn,
+    LidarrUpgradeOut,
+    LidarrUpgradeReleaseOut,
+)
+from humpback.db.models import QualityUpgrade
 
 
 async def _lidarr(db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep) -> lidarr.Lidarr:
@@ -81,6 +90,23 @@ async def album_copy(
             for q in queue
             if q.get("albumId") in (None, album_id)
         ]
+    upgrades = (
+        (
+            await db.scalars(
+                select(QualityUpgrade)
+                .where(
+                    QualityUpgrade.library_id == library_id,
+                    QualityUpgrade.album_key == item_key,
+                    QualityUpgrade.state.in_(("waiting", "importing"))
+                    | (QualityUpgrade.updated_at > func.now() - better_copy.SHOWN),
+                )
+                .order_by(QualityUpgrade.created_at.desc(), QualityUpgrade.id.desc())
+                .limit(3)
+            )
+        ).all()
+        if copy.state == "found"
+        else []
+    )
     return LidarrCopyOut(
         state=copy.state,
         album_id=album_id,
@@ -89,29 +115,92 @@ async def album_copy(
         aim=better_copy.aim(copy.profile) if copy.profile else None,
         wanted=copy.wanted(),
         downloading=downloading,
+        upgrades=[
+            LidarrUpgradeOut(title=u.title, quality=u.quality, state=u.state, note=u.note)
+            for u in upgrades
+        ],
     )
 
 
 @router.get(
     "/library/albums/{item_key}/better-copy/releases",
-    response_model=list[LidarrReleaseOut],
+    response_model=list[LidarrUpgradeReleaseOut],
     dependencies=[rate_limit("lidarr-releases", limit=20, window=60)],
 )
 async def better_releases(
     library_id: int, item_key: int, db: DbDep, user: UserDep, found: LidarrDep
-) -> list[LidarrReleaseOut]:
-    """The copies of the album Lidarr's indexers have that are better than its files, the
-    best first (slow: Lidarr asks them all). One is downloaded with POST /api/lidarr/releases,
-    and put in place of the old files when it arrives."""
+) -> list[LidarrUpgradeReleaseOut]:
+    """The copies of the album Lidarr's indexers have that are better than its files by their
+    format, the best first (slow: Lidarr asks them all). Those Lidarr turns down for anything
+    but their quality (another edition, say) are left out. One is chosen with
+    POST …/better-copy/grab."""
     copy = await _look(db, user, found, library_id, item_key)
     album_id = _found(copy)
     try:
         releases = await found.client.releases(album_id)
     except lidarr.LidarrError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    better = [r for r in releases if r.get("guid") and copy.better(r)]
-    better.sort(key=lambda r: (-copy.place(r), -(r.get("seeders") or 0), -(r.get("size") or 0)))
-    return [_release_out(r) for r in better]
+    better = [
+        r for r in releases if r.get("guid") and copy.better(r) and better_copy.only_quality(r)
+    ]
+    better.sort(
+        key=lambda r: (
+            tuple(-n for n in better_copy.format_rank(better_copy.quality_of(r)[1])),
+            -(r.get("seeders") or 0),
+            -(r.get("size") or 0),
+        )
+    )
+    return [
+        LidarrUpgradeReleaseOut(**_release_out(r).model_dump(), profile_takes=copy.profile_takes(r))
+        for r in better
+    ]
+
+
+@router.post(
+    "/library/albums/{item_key}/better-copy/grab",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[rate_limit("lidarr-grab", limit=30, window=60)],
+)
+async def grab_better_copy(
+    library_id: int,
+    item_key: int,
+    body: LidarrUpgradeGrabIn,
+    db: DbDep,
+    user: UserDep,
+    found: LidarrDep,
+) -> Response:
+    """Have Lidarr download one of the better copies found. It's kept until it's in place: when
+    Lidarr's profile doesn't rank it above the files, Lidarr holds the download back, and the
+    worker has Lidarr import it anyway (and then stops Lidarr watching the album, which would
+    swap it back). A copy chosen before for the album, not in place yet, is given up on."""
+    copy = await _look(db, user, found, library_id, item_key)
+    album_id = _found(copy)
+    try:
+        await found.client.grab(body.guid, body.indexer_id)
+    except lidarr.LidarrError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    await db.execute(
+        update(QualityUpgrade)
+        .where(
+            QualityUpgrade.library_id == library_id,
+            QualityUpgrade.album_key == item_key,
+            QualityUpgrade.state == "waiting",
+        )
+        .values(state="failed", note="Another copy was chosen.", updated_at=func.now())
+    )
+    db.add(
+        QualityUpgrade(
+            library_id=library_id,
+            album_key=item_key,
+            lidarr_album_id=album_id,
+            user_id=user.id,
+            title=body.title,
+            quality=body.quality,
+            state="waiting",
+        )
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

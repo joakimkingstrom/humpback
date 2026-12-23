@@ -218,6 +218,44 @@ class LidarrClient:
             "PUT", "/album/monitor", json={"albumIds": [album_id], "monitored": True}
         )
 
+    async def unmonitor(self, album_id: int) -> None:
+        await self._request(
+            "PUT", "/album/monitor", json={"albumIds": [album_id], "monitored": False}
+        )
+
+    async def manual_import_items(
+        self, download_id: str, artist_id: int | None
+    ) -> list[dict[str, Any]]:
+        """A download's files as Lidarr's manual import sees them: each with the album and
+        tracks it matched it to."""
+        params: dict[str, Any] = {
+            "downloadId": download_id,
+            "filterExistingFiles": "false",
+            "replaceExistingFiles": "true",
+        }
+        if artist_id is not None:
+            params["artistId"] = artist_id
+        return list(
+            await self._request(
+                "GET", "/manualimport", params=params, request_timeout=SEARCH_TIMEOUT
+            )
+            or []
+        )
+
+    async def manual_import(self, files: list[dict[str, Any]]) -> None:
+        """Import these files whatever the quality profile says, in place of the album's old
+        files."""
+        await self._request(
+            "POST",
+            "/command",
+            json={
+                "name": "ManualImport",
+                "files": files,
+                "importMode": "auto",
+                "replaceExistingFiles": True,
+            },
+        )
+
     async def search(self, album_id: int) -> None:
         """Ask Lidarr to look for the album on its indexers (and grab the best)."""
         await self._request(

@@ -24,7 +24,7 @@ export function SoundQualityDialog({ libraryId, onClose }: { libraryId: number; 
   return (
     <Dialog
       title="Sound quality (beta)"
-      subtitle="Albums that don’t sound as good as their format says, going by what Humpback’s own analysis has measured of each track. Nothing is changed: it’s a list of albums worth finding a better copy of."
+      subtitle="Albums that don’t sound as good as their format says, going by what Humpback’s own analysis has measured of each track. Nothing is changed: it’s a list of albums worth a quality upgrade."
       onClose={onClose}
     >
       <div className="space-y-4 text-sm">

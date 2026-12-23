@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "38"
+    "version": "39"
   },
   "components": {
     "schemas": {
@@ -3750,6 +3750,12 @@
             ],
             "type": "string"
           },
+          "upgrades": {
+            "items": {
+              "$ref": "#/components/schemas/LidarrUpgradeOut"
+            },
+            "type": "array"
+          },
           "wanted": {
             "type": "boolean"
           }
@@ -3761,7 +3767,8 @@
           "profile",
           "aim",
           "wanted",
-          "downloading"
+          "downloading",
+          "upgrades"
         ],
         "type": "object"
       },
@@ -3825,7 +3832,90 @@
         ],
         "type": "object"
       },
-      "LidarrReleaseOut": {
+      "LidarrStatusOut": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "type": "object"
+      },
+      "LidarrUpgradeGrabIn": {
+        "properties": {
+          "guid": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "indexer_id": {
+            "type": "integer"
+          },
+          "quality": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "guid",
+          "indexer_id",
+          "title",
+          "quality"
+        ],
+        "type": "object"
+      },
+      "LidarrUpgradeOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "importing",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "quality",
+          "state",
+          "note"
+        ],
+        "type": "object"
+      },
+      "LidarrUpgradeReleaseOut": {
         "properties": {
           "age_days": {
             "anyOf": [
@@ -3865,6 +3955,9 @@
                 "type": "null"
               }
             ]
+          },
+          "profile_takes": {
+            "type": "boolean"
           },
           "protocol": {
             "anyOf": [
@@ -3928,18 +4021,8 @@
           "leechers",
           "age_days",
           "approved",
-          "rejections"
-        ],
-        "type": "object"
-      },
-      "LidarrStatusOut": {
-        "properties": {
-          "available": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "available"
+          "rejections",
+          "profile_takes"
         ],
         "type": "object"
       },
@@ -13872,6 +13955,57 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/grab": {
+      "post": {
+        "operationId": "grab_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_grab_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LidarrUpgradeGrabIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/releases": {
       "get": {
         "operationId": "better_releases_api_libraries__library_id__library_albums__item_key__better_copy_releases_get",
@@ -13899,7 +14033,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/LidarrReleaseOut"
+                    "$ref": "#/components/schemas/LidarrUpgradeReleaseOut"
                   },
                   "type": "array"
                 }
@@ -20387,6 +20521,6 @@
       }
     }
   },
-  "x-humpback-api-level": 38,
+  "x-humpback-api-level": 39,
   "x-humpback-api-oldest": 38
 }

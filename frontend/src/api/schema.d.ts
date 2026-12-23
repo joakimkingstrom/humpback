@@ -1326,13 +1326,37 @@ export interface paths {
         };
         /**
          * Better Releases
-         * @description The copies of the album Lidarr's indexers have that are better than its files, the
-         *     best first (slow: Lidarr asks them all). One is downloaded with POST /api/lidarr/releases,
-         *     and put in place of the old files when it arrives.
+         * @description The copies of the album Lidarr's indexers have that are better than its files by their
+         *     format, the best first (slow: Lidarr asks them all). Those Lidarr turns down for anything
+         *     but their quality (another edition, say) are left out. One is chosen with
+         *     POST …/better-copy/grab.
          */
         get: operations["better_releases_api_libraries__library_id__library_albums__item_key__better_copy_releases_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/grab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grab Better Copy
+         * @description Have Lidarr download one of the better copies found. It's kept until it's in place: when
+         *     Lidarr's profile doesn't rank it above the files, Lidarr holds the download back, and the
+         *     worker has Lidarr import it anyway (and then stops Lidarr watching the album, which would
+         *     swap it back). A copy chosen before for the album, not in place yet, is given up on.
+         */
+        post: operations["grab_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_grab_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16795,7 +16819,7 @@ export interface components {
         };
         /**
          * LidarrCopyOut
-         * @description An album's files as Lidarr has them, for a better copy (humpback.better_copy).
+         * @description An album's files as Lidarr has them, for a quality upgrade (humpback.better_copy).
          */
         LidarrCopyOut: {
             /**
@@ -16831,6 +16855,11 @@ export interface components {
             wanted: boolean;
             /** Downloading */
             downloading: components["schemas"]["LidarrDownloadOut"][];
+            /**
+             * Upgrades
+             * @description The copies chosen for it lately, the latest first.
+             */
+            upgrades: components["schemas"]["LidarrUpgradeOut"][];
         };
         /** LidarrDownloadOut */
         LidarrDownloadOut: {
@@ -16954,6 +16983,79 @@ export interface components {
              * @description Lidarr is connected and you may use it.
              */
             available: boolean;
+        };
+        /**
+         * LidarrUpgradeGrabIn
+         * @description A better copy chosen for a quality upgrade: as found, with its title and quality.
+         */
+        LidarrUpgradeGrabIn: {
+            /** Guid */
+            guid: string;
+            /** Indexer Id */
+            indexer_id: number;
+            /** Title */
+            title: string;
+            /** Quality */
+            quality: string;
+        };
+        /**
+         * LidarrUpgradeOut
+         * @description A copy chosen for a quality upgrade, until a few days after it's in place.
+         */
+        LidarrUpgradeOut: {
+            /** Title */
+            title: string;
+            /** Quality */
+            quality: string | null;
+            /**
+             * State
+             * @description waiting: on its way; importing: Lidarr is putting it in place; done; failed (the note says why).
+             * @enum {string}
+             */
+            state: "waiting" | "importing" | "done" | "failed";
+            /** Note */
+            note: string | null;
+        };
+        /**
+         * LidarrUpgradeReleaseOut
+         * @description A better copy to choose for a quality upgrade.
+         */
+        LidarrUpgradeReleaseOut: {
+            /** Guid */
+            guid: string;
+            /** Indexer Id */
+            indexer_id: number;
+            /** Indexer */
+            indexer: string | null;
+            /** Title */
+            title: string;
+            /** Size */
+            size: number | null;
+            /** Quality */
+            quality: string | null;
+            /**
+             * Protocol
+             * @description torrent or usenet.
+             */
+            protocol: string | null;
+            /** Seeders */
+            seeders: number | null;
+            /** Leechers */
+            leechers: number | null;
+            /** Age Days */
+            age_days: number | null;
+            /**
+             * Approved
+             * @description Lidarr would take it (its profile allows it).
+             */
+            approved: boolean;
+            /** Rejections */
+            rejections: string[];
+            /**
+             * Profile Takes
+             * @description Lidarr's quality profile ranks it above the files, so Lidarr puts it in place by itself. When it doesn't, Humpback has Lidarr import it anyway once it's downloaded, and then stops Lidarr watching the album.
+             */
+            profile_takes: boolean;
         };
         /**
          * Limits
@@ -29854,8 +29956,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LidarrReleaseOut"][];
+                    "application/json": components["schemas"]["LidarrUpgradeReleaseOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grab_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_grab_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LidarrUpgradeGrabIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
