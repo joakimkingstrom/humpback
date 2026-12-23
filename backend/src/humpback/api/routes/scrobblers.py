@@ -14,7 +14,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from humpback import origins
-from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.deps import DbDep, HttpDep, NotDemo, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.schemas import (
     LastFmScrobblingOut,
@@ -63,7 +63,7 @@ async def list_targets(db: DbDep, user: UserDep) -> list[ScrobbleTargetOut]:
     "",
     response_model=ScrobbleTargetOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[rate_limit("scrobblers", 10, 60)],
+    dependencies=[NotDemo, rate_limit("scrobblers", 10, 60)],
 )
 async def add_target(
     body: ScrobbleTargetIn, db: DbDep, http: HttpDep, settings: SettingsDep, user: UserDep
@@ -178,7 +178,9 @@ def _back(**params: str) -> RedirectResponse:
     return RedirectResponse(f"{BACK}?{urlencode(params)}", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.get("/lastfm/connect", response_class=RedirectResponse, status_code=303)
+@router.get(
+    "/lastfm/connect", response_class=RedirectResponse, status_code=303, dependencies=[NotDemo]
+)
 async def lastfm_connect(
     request: Request, db: DbDep, settings: SettingsDep, user: UserDep
 ) -> RedirectResponse:
@@ -229,7 +231,7 @@ async def lastfm_callback(
     return _back(lastfm="connected")
 
 
-@router.delete("/{target_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{target_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NotDemo])
 async def remove_target(target_id: int, db: DbDep, user: UserDep) -> Response:
     target = await db.get(ScrobbleTarget, target_id)
     if target is None or target.user_id != user.id:

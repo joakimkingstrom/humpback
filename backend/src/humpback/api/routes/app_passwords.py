@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 
 from humpback import app_passwords, own_library
-from humpback.api.deps import CipherDep, DbDep, UserDep
+from humpback.api.deps import CipherDep, DbDep, NotDemo, UserDep
 from humpback.api.schemas import AppAccessOut, AppPasswordIn, AppPasswordOut
 from humpback.db.models import AppPassword
 
@@ -34,7 +34,9 @@ async def mine(db: DbDep, user: UserDep) -> AppAccessOut:
     )
 
 
-@router.post("", response_model=AppPasswordOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=AppPasswordOut, status_code=status.HTTP_201_CREATED, dependencies=[NotDemo]
+)
 async def make(body: AppPasswordIn, db: DbDep, user: UserDep, cipher: CipherDep) -> AppPasswordOut:
     """A new password for an app. It's in the answer, and nowhere after."""
     if len(await app_passwords.listed(db, user.id)) >= app_passwords.MOST:
@@ -47,7 +49,7 @@ async def make(body: AppPasswordIn, db: DbDep, user: UserDep, cipher: CipherDep)
     return _out(row, secret)
 
 
-@router.delete("/{password_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{password_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NotDemo])
 async def remove(password_id: int, db: DbDep, user: UserDep) -> None:
     row = await db.get(AppPassword, password_id)
     if row is not None and row.user_id == user.id:

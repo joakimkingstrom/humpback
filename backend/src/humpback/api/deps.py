@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import api_tokens
 from humpback.auth.sessions import SESSION_COOKIE, load_session, set_session_cookie
-from humpback.config import Settings, get_settings
+from humpback.config import Settings, get_settings, is_demo
 from humpback.db import get_db
 from humpback.db.models import User
 from humpback.plex.tv import PlexTvClient
@@ -111,3 +111,14 @@ async def require_admin(user: UserDep) -> User:
 
 
 AdminDep = Annotated[User, Depends(require_admin)]
+
+
+async def not_demo(user: UserDep, settings: SettingsDep) -> User:
+    """Refuses changes to how a shared demo account signs in (DEMO_USERS), so nobody can
+    lock the others out: its password, passkeys, sessions, tokens and the like."""
+    if is_demo(settings, user.username):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That can't be changed on the demo account.")
+    return user
+
+
+NotDemo = Depends(not_demo)
