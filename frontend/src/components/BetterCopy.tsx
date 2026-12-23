@@ -1,0 +1,192 @@
+import { useState } from 'react'
+import { errorMessage } from '../api/client'
+import { useBetterCopy, useBetterReleases, useGrabRelease, useSearchBetterCopy, type BetterCopy } from '../api/lidarr'
+import { Dialog } from './Dialog'
+import { ReleaseRow } from './LidarrDownload'
+import { Tooltip } from './Tooltip'
+import { Button, Notice, ProgressBar, Spinner } from './ui'
+
+/** Why there's no better copy to find (the album as Lidarr has it, or doesn't). */
+const WHY_NOT: Record<Exclude<BetterCopy['state'], 'found'>, string> = {
+  unknown: 'The files have no MusicBrainz tags, so Lidarr can’t tell which album this is.',
+  absent: 'Lidarr doesn’t have this album. A better copy is only for albums Lidarr has.',
+  no_files: 'Lidarr has this album, but none of its files.',
+  elsewhere: 'Lidarr’s files for this album are somewhere else, so a better copy wouldn’t change what plays here.',
+}
+
+const DOWNLOADING: Record<BetterCopy['downloading'][number]['state'], string> = {
+  queued: 'Waiting to download',
+  downloading: 'Downloading',
+  importing: 'Putting it in place of the old files',
+  failed: 'The download failed',
+}
+
+/** An arrow up to a line: a better copy. */
+function BetterIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+      <path
+        d="M8 14V5m0 0L4.5 8.5M8 5l3.5 3.5M3 2.5h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** The signal path panel's button for a better copy (admins, with Lidarr). */
+export function BetterCopyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Tooltip content="Find a better copy of this album through Lidarr">
+      <Button variant="ghost" size="xs" onClick={onClick} aria-label="Find a better copy">
+        <BetterIcon />
+      </Button>
+    </Tooltip>
+  )
+}
+
+/** A better copy of the album through Lidarr: how good its copy is, what's downloading, and
+ * the better copies its indexers have, to choose one. */
+export function BetterCopyDialog({
+  libraryId,
+  albumKey,
+  album,
+  artist,
+  onClose,
+}: {
+  libraryId: number
+  albumKey: number
+  album: string
+  artist: string | null
+  onClose: () => void
+}) {
+  const [chosen, setChosen] = useState<string | null>(null)
+  const copy = useBetterCopy(libraryId, albumKey, chosen !== null)
+  const found = copy.data?.state === 'found'
+  return (
+    <Dialog title="A better copy" subtitle={[album, artist].filter(Boolean).join(' · ')} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        {copy.isPending ? (
+          <p className="flex items-center gap-2 text-muted">
+            <Spinner small /> Asking Lidarr…
+          </p>
+        ) : copy.isError ? (
+          <Notice tone="error">{errorMessage(copy.error)}</Notice>
+        ) : !found ? (
+          <Notice>{WHY_NOT[copy.data.state as Exclude<BetterCopy['state'], 'found'>]}</Notice>
+        ) : (
+          <>
+            <Now copy={copy.data} />
+            {copy.data.downloading.map((d) => (
+              <div key={d.title} className="space-y-1.5 rounded-xl border border-border p-3">
+                <p className={d.state === 'failed' ? 'text-danger' : ''}>
+                  {DOWNLOADING[d.state]}
+                  {d.quality ? ` · ${d.quality}` : ''}
+                  {d.state === 'downloading' && d.progress !== null ? ` · ${Math.round(d.progress * 100)}%` : ''}
+                </p>
+                <p className="break-words text-xs text-muted">{d.title}</p>
+                {d.state === 'downloading' && <ProgressBar label={`Downloading ${d.title}`} done={d.progress ?? 0} total={1} />}
+              </div>
+            ))}
+            {copy.data.wanted && <LetLidarrLook libraryId={libraryId} albumKey={albumKey} aim={copy.data.aim} />}
+            <Better libraryId={libraryId} albumKey={albumKey} worst={copy.data.qualities[0] ?? null} chosen={chosen} onChosen={setChosen} />
+          </>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+function Now({ copy }: { copy: BetterCopy }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+      <dt className="text-muted">Lidarr has it as</dt>
+      <dd>{copy.qualities.join(', ') || 'Unknown'}</dd>
+      {copy.profile && (
+        <>
+          <dt className="text-muted">Its quality profile</dt>
+          <dd>{copy.aim ? `${copy.profile}, aiming for ${copy.aim}` : copy.profile}</dd>
+        </>
+      )}
+    </dl>
+  )
+}
+
+function LetLidarrLook({ libraryId, albumKey, aim }: { libraryId: number; albumKey: number; aim: string | null }) {
+  const search = useSearchBetterCopy(libraryId, albumKey)
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border p-3">
+      <p className="min-w-0 flex-1 text-muted">
+        {search.isSuccess
+          ? 'Lidarr is looking. It keeps the album monitored, so a better copy that turns up later comes too.'
+          : `The files are below what the profile aims for${aim ? ` (${aim})` : ''}, so Lidarr can look by itself.`}
+      </p>
+      {!search.isSuccess && (
+        <Button size="sm" busy={search.isPending} onClick={() => search.mutate()}>
+          Let Lidarr look
+        </Button>
+      )}
+      {search.isError && <Notice tone="error">{errorMessage(search.error)}</Notice>}
+    </div>
+  )
+}
+
+function Better({
+  libraryId,
+  albumKey,
+  worst,
+  chosen,
+  onChosen,
+}: {
+  libraryId: number
+  albumKey: number
+  worst: string | null
+  chosen: string | null
+  onChosen: (guid: string) => void
+}) {
+  const [asked, setAsked] = useState(false)
+  const releases = useBetterReleases(libraryId, albumKey, asked)
+  const grab = useGrabRelease()
+  if (!asked)
+    return (
+      <div className="flex items-start gap-3">
+        <p className="min-w-0 flex-1 text-muted">
+          See what Lidarr’s indexers have that’s better, and choose one. Asking them can take a minute.
+        </p>
+        <Button size="sm" variant="primary" onClick={() => setAsked(true)}>
+          Choose a better copy
+        </Button>
+      </div>
+    )
+  if (releases.isPending)
+    return (
+      <p className="flex items-center gap-2 text-muted">
+        <Spinner small /> Asking Lidarr’s indexers (this can take a minute)…
+      </p>
+    )
+  if (releases.isError) return <Notice tone="error">{errorMessage(releases.error)}</Notice>
+  if (releases.data.length === 0) return <Notice>The indexers have nothing better than {worst ?? 'these files'} right now.</Notice>
+  return (
+    <div className="space-y-2">
+      {chosen && <Notice>Sent to your download client. When it’s done, Lidarr puts it in place of the old files.</Notice>}
+      {grab.isError && <Notice tone="error">{errorMessage(grab.error)}</Notice>}
+      <ul className="max-h-[45dvh] divide-y divide-border overflow-y-auto rounded-xl border border-border" aria-label="Better copies found">
+        {releases.data.map((r, n) => (
+          <ReleaseRow
+            key={r.guid}
+            release={r}
+            reasons={false}
+            primary={n === 0}
+            busy={grab.isPending && grab.variables?.guid === r.guid}
+            done={chosen === r.guid}
+            onGrab={() => grab.mutate({ guid: r.guid, indexer_id: r.indexer_id }, { onSuccess: () => onChosen(r.guid) })}
+          />
+        ))}
+      </ul>
+      <p className="text-xs text-muted">The best quality first, then the most seeders.</p>
+    </div>
+  )
+}

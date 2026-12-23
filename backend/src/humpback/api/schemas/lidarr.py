@@ -93,6 +93,31 @@ class LidarrReleaseOut(BaseModel):
     rejections: list[str]
 
 
+class LidarrDownloadOut(BaseModel):
+    title: str
+    quality: str | None
+    state: Literal["queued", "downloading", "importing", "failed"]
+    progress: float | None = Field(description="How far it is, from 0 to 1.")
+
+
+class LidarrCopyOut(BaseModel):
+    """An album's files as Lidarr has them, for a better copy (humpback.better_copy)."""
+
+    state: Literal["unknown", "absent", "no_files", "elsewhere", "found"] = Field(
+        description="unknown: the files have no MusicBrainz tags to find it by; absent: "
+        "Lidarr doesn't have the album; no_files: it has the album but no files; elsewhere: "
+        "its files are somewhere else; found: its files are these."
+    )
+    album_id: int | None = Field(description="The album's id in Lidarr.")
+    qualities: list[str] = Field(description="The files' qualities, worst first.")
+    profile: str | None = Field(description="The quality profile's name.")
+    aim: str | None = Field(description="What the profile aims for (its cutoff).")
+    wanted: bool = Field(
+        description="The files are below the aim: Lidarr would take a better copy by itself."
+    )
+    downloading: list[LidarrDownloadOut]
+
+
 class LidarrGrabIn(BaseModel):
     guid: str = Field(min_length=1, max_length=2000)
     indexer_id: int

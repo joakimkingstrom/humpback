@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "36"
+    "version": "37"
   },
   "components": {
     "schemas": {
@@ -3693,6 +3693,242 @@
           "kind",
           "overview",
           "in_lidarr"
+        ],
+        "type": "object"
+      },
+      "LidarrCopyOut": {
+        "properties": {
+          "aim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "album_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "downloading": {
+            "items": {
+              "$ref": "#/components/schemas/LidarrDownloadOut"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "unknown",
+              "absent",
+              "no_files",
+              "elsewhere",
+              "found"
+            ],
+            "type": "string"
+          },
+          "wanted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "album_id",
+          "qualities",
+          "profile",
+          "aim",
+          "wanted",
+          "downloading"
+        ],
+        "type": "object"
+      },
+      "LidarrDownloadOut": {
+        "properties": {
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "downloading",
+              "importing",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "quality",
+          "state",
+          "progress"
+        ],
+        "type": "object"
+      },
+      "LidarrGrabIn": {
+        "properties": {
+          "guid": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "indexer_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "guid",
+          "indexer_id"
+        ],
+        "type": "object"
+      },
+      "LidarrReleaseOut": {
+        "properties": {
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "guid": {
+            "type": "string"
+          },
+          "indexer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indexer_id": {
+            "type": "integer"
+          },
+          "leechers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "seeders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "guid",
+          "indexer_id",
+          "indexer",
+          "title",
+          "size",
+          "quality",
+          "protocol",
+          "seeders",
+          "leechers",
+          "age_days",
+          "approved",
+          "rejections"
         ],
         "type": "object"
       },
@@ -13582,6 +13818,146 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy": {
+      "get": {
+        "operationId": "album_copy_api_libraries__library_id__library_albums__item_key__better_copy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LidarrCopyOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/releases": {
+      "get": {
+        "operationId": "better_releases_api_libraries__library_id__library_albums__item_key__better_copy_releases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LidarrReleaseOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/search": {
+      "post": {
+        "operationId": "search_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/library/albums/{item_key}/credits": {
       "get": {
         "operationId": "album_credits_api_libraries__library_id__library_albums__item_key__credits_get",
@@ -18852,6 +19228,39 @@
         ]
       }
     },
+    "/api/lidarr/releases": {
+      "post": {
+        "operationId": "grab_release_api_lidarr_releases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LidarrGrabIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "lidarr"
+        ]
+      }
+    },
     "/api/live/artists/{library_id}/{item_key}/gigs": {
       "get": {
         "operationId": "artist_gigs_api_live_artists__library_id___item_key__gigs_get",
@@ -19972,6 +20381,6 @@
       }
     }
   },
-  "x-humpback-api-level": 36,
+  "x-humpback-api-level": 37,
   "x-humpback-api-oldest": 8
 }

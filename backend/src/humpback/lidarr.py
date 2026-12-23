@@ -258,8 +258,37 @@ class LidarrClient:
         return list(await self._request("GET", "/track", params={"albumId": album_id}) or [])
 
     async def track_files(self, album_id: int) -> list[dict[str, Any]]:
-        """An album's files (`id`, `path`)."""
+        """An album's files (`id`, `path`, `quality`, `qualityCutoffNotMet`)."""
         return list(await self._request("GET", "/trackfile", params={"albumId": album_id}) or [])
+
+    # --- a better copy (humpback.better_copy) ----------------------------------------------
+
+    async def artist_albums(self, artist_id: int) -> list[dict[str, Any]]:
+        """An artist's albums in Lidarr, each with its releases (`foreignReleaseId`)."""
+        return list(await self._request("GET", "/album", params={"artistId": artist_id}) or [])
+
+    async def artist_by_id(self, artist_id: int) -> dict[str, Any] | None:
+        try:
+            found: dict[str, Any] = await self._request("GET", f"/artist/{artist_id}")
+        except LidarrError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return found
+
+    async def quality_profile(self, profile_id: int) -> dict[str, Any] | None:
+        try:
+            found: dict[str, Any] = await self._request("GET", f"/qualityprofile/{profile_id}")
+        except LidarrError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return found
+
+    async def queue(self, album_id: int) -> list[dict[str, Any]]:
+        """What's downloading for an album."""
+        found = await self._request("GET", "/queue/details", params={"albumIds": album_id})
+        return list(found or [])
 
     # --- artists -------------------------------------------------------------------------
 

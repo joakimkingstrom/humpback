@@ -1253,6 +1253,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/albums/{item_key}/liner-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liner Notes
+         * @description What the album's files say: each track's credits and file, the release's label,
+         *     barcode and dates, and the album's sound across its analysed tracks.
+         */
+        get: operations["liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Album Credits
+         * @description The credits MusicBrainz has for the album's release (the one its files' tags name):
+         *     the release's own, and each track's (who wrote, produced, mixed and played it, and where
+         *     it was recorded). Nothing when the files don't name a release.
+         */
+        get: operations["album_credits_api_libraries__library_id__library_albums__item_key__credits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Album Copy
+         * @description How good Lidarr's copy of the album is: the files' quality, what Lidarr's quality
+         *     profile aims for, and what's downloading for it.
+         */
+        get: operations["album_copy_api_libraries__library_id__library_albums__item_key__better_copy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Better Releases
+         * @description The copies of the album Lidarr's indexers have that are better than its files, the
+         *     best first (slow: Lidarr asks them all). One is downloaded with POST /api/lidarr/releases,
+         *     and put in place of the old files when it arrives.
+         */
+        get: operations["better_releases_api_libraries__library_id__library_albums__item_key__better_copy_releases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/library/albums/{item_key}/better-copy/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Better Copy
+         * @description Have Lidarr look for a better copy by itself (while the files are below what its
+         *     profile aims for): the album is monitored, so later ones come by themselves too.
+         */
+        post: operations["search_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/collections": {
         parameters: {
             query?: never;
@@ -1360,49 +1467,6 @@ export interface paths {
          *     Only Plex library artwork paths are accepted; this is not a general-purpose proxy.
          */
         get: operations["image_api_libraries__library_id__image_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/library/albums/{item_key}/liner-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Liner Notes
-         * @description What the album's files say: each track's credits and file, the release's label,
-         *     barcode and dates, and the album's sound across its analysed tracks.
-         */
-        get: operations["liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/library/albums/{item_key}/credits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Album Credits
-         * @description The credits MusicBrainz has for the album's release (the one its files' tags name):
-         *     the release's own, and each track's (who wrote, produced, mixed and played it, and where
-         *     it was recorded). Nothing when the files don't name a release.
-         */
-        get: operations["album_credits_api_libraries__library_id__library_albums__item_key__credits_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16728,6 +16792,62 @@ export interface components {
              */
             api_key?: string | null;
         };
+        /**
+         * LidarrCopyOut
+         * @description An album's files as Lidarr has them, for a better copy (humpback.better_copy).
+         */
+        LidarrCopyOut: {
+            /**
+             * State
+             * @description unknown: the files have no MusicBrainz tags to find it by; absent: Lidarr doesn't have the album; no_files: it has the album but no files; elsewhere: its files are somewhere else; found: its files are these.
+             * @enum {string}
+             */
+            state: "unknown" | "absent" | "no_files" | "elsewhere" | "found";
+            /**
+             * Album Id
+             * @description The album's id in Lidarr.
+             */
+            album_id: number | null;
+            /**
+             * Qualities
+             * @description The files' qualities, worst first.
+             */
+            qualities: string[];
+            /**
+             * Profile
+             * @description The quality profile's name.
+             */
+            profile: string | null;
+            /**
+             * Aim
+             * @description What the profile aims for (its cutoff).
+             */
+            aim: string | null;
+            /**
+             * Wanted
+             * @description The files are below the aim: Lidarr would take a better copy by itself.
+             */
+            wanted: boolean;
+            /** Downloading */
+            downloading: components["schemas"]["LidarrDownloadOut"][];
+        };
+        /** LidarrDownloadOut */
+        LidarrDownloadOut: {
+            /** Title */
+            title: string;
+            /** Quality */
+            quality: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "downloading" | "importing" | "failed";
+            /**
+             * Progress
+             * @description How far it is, from 0 to 1.
+             */
+            progress: number | null;
+        };
         /** LidarrFolderOut */
         LidarrFolderOut: {
             /** Path */
@@ -29621,6 +29741,164 @@ export interface operations {
             };
         };
     };
+    liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinerNotesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    album_credits_api_libraries__library_id__library_albums__item_key__credits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MbCreditsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    album_copy_api_libraries__library_id__library_albums__item_key__better_copy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LidarrCopyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    better_releases_api_libraries__library_id__library_albums__item_key__better_copy_releases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LidarrReleaseOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_better_copy_api_libraries__library_id__library_albums__item_key__better_copy_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_collections_api_libraries__library_id__collections_get: {
         parameters: {
             query?: never;
@@ -29873,70 +30151,6 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    liner_notes_api_libraries__library_id__library_albums__item_key__liner_notes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-                item_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinerNotesOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    album_credits_api_libraries__library_id__library_albums__item_key__credits_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                library_id: number;
-                item_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MbCreditsOut"];
                 };
             };
             /** @description Validation Error */

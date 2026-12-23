@@ -61,6 +61,8 @@ import {
   type MiniSize,
 } from '../player/shape'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
+import { BetterCopyButton, BetterCopyDialog } from './BetterCopy'
+import { useLidarrAvailable } from '../api/lidarr'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
@@ -516,8 +518,14 @@ export function FriendBadge({ item, big = false }: { item: QueueItem; big?: bool
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const player = usePlayer()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [copying, setCopying] = useState(false)
   const open = anchor !== null
   const label = formatLabel(item)
+  // A better copy of the album, through Lidarr: admins, for the library's own albums.
+  const lidarr = useLidarrAvailable()
+  const libraryId = player.libraryId
+  const albumKey = item.album_item_key
+  const better = lidarr && !item.friend && libraryId !== null && albumKey !== null
   useEqualiser() // (drawn again when it's changed)
   if (!label) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
@@ -543,7 +551,31 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
           {label}
         </button>
       </Tooltip>
-      {anchor && <SignalPathPanel item={item} anchor={anchor} onClose={() => setAnchor(null)} />}
+      {anchor && (
+        <SignalPathPanel
+          item={item}
+          anchor={anchor}
+          onClose={() => setAnchor(null)}
+          onBetterCopy={
+            better
+              ? () => {
+                  setAnchor(null)
+                  setCopying(true)
+                }
+              : null
+          }
+        />
+      )}
+      {/* (Beside the panel, not in it: the panel closes on a click outside it.) */}
+      {copying && better && (
+        <BetterCopyDialog
+          libraryId={libraryId}
+          albumKey={albumKey}
+          album={item.album ?? item.title}
+          artist={item.artist}
+          onClose={() => setCopying(false)}
+        />
+      )}
     </>
   )
 }
@@ -565,7 +597,18 @@ function outputOf(): { sampleRate: number | null; channels: number | null } {
   return outputInfo
 }
 
-function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: HTMLElement | null; onClose: () => void }) {
+function SignalPathPanel({
+  item,
+  anchor,
+  onClose,
+  onBetterCopy,
+}: {
+  item: QueueItem
+  anchor: HTMLElement | null
+  onClose: () => void
+  /** Admins with Lidarr: find a better copy of the album. */
+  onBetterCopy: (() => void) | null
+}) {
   const player = usePlayer()
   const box = useRef<HTMLDivElement>(null)
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
@@ -604,7 +647,10 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       className="fixed z-50 w-80 rounded-xl border border-border glass bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+        {onBetterCopy && <BetterCopyButton onClick={onBetterCopy} />}
+      </div>
       <ol className="relative space-y-3">
         <span className="absolute bottom-2 left-[5px] top-2 w-px bg-border" aria-hidden />
         {steps.map((step) => (
