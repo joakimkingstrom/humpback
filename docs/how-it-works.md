@@ -677,6 +677,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A Cast app is tied to one receiver page, not to an instance, so one receiver serves everyone: `https://gethumpback.app/cast/receiver.html`, registered and published with Google once (`casting.HOSTED_APP_ID`, 31F5A9DE, published; its address in Google's console moved there from plekstender.com on 23 Dec). The website keeps a copy of the receiver in its `public/cast/` (`frontend/public/cast/`, plus the games' `games.js` and `games.css` from a build's `dist/cast/`), updated whenever the receiver changes; it's self-contained (everything arrives in Cast messages: the track and cover as each instance's signed links, karaoke's lines, a game's view and pictures), so it needs nothing from the website but its files.
 - Settings → Play → Casting (admins) chooses the receiver: **Humpback's** (the default: nothing to set up, but the Chromecast needs to reach gethumpback.app and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
 - Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
+- **The look (23 Dec).** Waiting for something to play, the receiver shows Humpback's lockup (`cast/lockup.svg`: the on-dark lockup from `branding/` without its navy background) over a slow sea of soft blobs in Humpback's colours (sonar teals and krill corals on navy, `#sea`, CSS transforms only, still when reduced motion is asked for). The `idle` class on `body` marks that state; the first track takes it off for good (a game covers it with its own screen), and the sea fades out behind the cover's colours. While a track plays, the lockup sits small in the corner (`.bug`).
 
 ## The TV window (3 Dec)
 
@@ -1119,8 +1120,8 @@ TV as they do on the TV window, and the game's window is the remote.
   `{ type: 'clip', playing: id }` once its audio is playing (`hearFromReceiver` in
   `player/cast.ts`); a receiver that doesn't answer (an older copy) gets five seconds
   (`ROUND_WAIT_MS`), and then the clock starts anyway.
-- Updating the hosted copy (the website's `public/cast/`) means the four receiver files and the
-  two built ones from `npm run build` (`dist/cast/`).
+- Updating the hosted copy (the website's `public/cast/`) means the five receiver files (with `lockup.svg`) and
+  the two built ones from `npm run build` (`dist/cast/`).
 
 ## Six degrees (23 Dec)
 

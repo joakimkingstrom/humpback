@@ -2,9 +2,29 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0d; color: #eaf4f4; font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif; }
 #bg { position: absolute; inset: -10%; background-size: cover; background-position: center; filter: blur(70px) saturate(1.25); opacity: .75; transition: background-image 1s; }
 .shade { position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 40%, rgba(11,11,13,.35), rgba(11,11,13,.82)); }
-#idle { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; }
-#idle b { font-size: 6vh; font-weight: 800; letter-spacing: -.02em; }
-#idle span { color: rgba(241,239,233,.6); font-size: 2.4vh; }
+#idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3.2vh; text-align: center; }
+#idle img { width: 46vh; height: auto; filter: drop-shadow(0 1vh 4vh rgba(11,28,44,.6)); }
+#idle span { color: rgba(234,244,244,.72); font-size: 2.4vh; letter-spacing: .02em; }
+
+/* Before anything plays: Humpback's colours scattered over the abyss, drifting slowly (as the
+   app's Scattered background, in the brand's colours: frontend/src/brand.ts). Only transforms
+   and opacity move, so a Chromecast keeps up. */
+#sea { position: absolute; inset: 0; overflow: hidden; background: #0b1c2c; opacity: 0; transition: opacity 1.2s; }
+body.idle #sea { opacity: 1; }
+body.idle .shade, body.idle .bug { opacity: 0; }
+#sea i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; will-change: transform; animation: drift 38s ease-in-out infinite alternate; }
+#sea i:nth-child(1) { left: -22vmax; top: -30vmax; background: radial-gradient(closest-side, rgba(79,209,197,.55), rgba(79,209,197,0)); }
+#sea i:nth-child(2) { right: -26vmax; top: -18vmax; background: radial-gradient(closest-side, rgba(39,134,129,.7), rgba(39,134,129,0)); animation-duration: 46s; animation-delay: -12s; }
+#sea i:nth-child(3) { left: 18vw; bottom: -40vmax; background: radial-gradient(closest-side, rgba(28,95,98,.85), rgba(28,95,98,0)); animation-duration: 52s; animation-delay: -30s; }
+#sea i:nth-child(4) { right: -8vmax; bottom: -34vmax; width: 52vmax; height: 52vmax; background: radial-gradient(closest-side, rgba(255,122,92,.38), rgba(255,122,92,0)); animation-duration: 44s; animation-delay: -20s; }
+#sea i:nth-child(5) { left: -14vmax; bottom: -18vmax; width: 44vmax; height: 44vmax; background: radial-gradient(closest-side, rgba(255,180,159,.22), rgba(255,180,159,0)); animation-duration: 58s; animation-delay: -8s; }
+#sea i:nth-child(6) { left: 34vw; top: -26vmax; width: 50vmax; height: 50vmax; background: radial-gradient(closest-side, rgba(79,209,197,.3), rgba(79,209,197,0)); animation-duration: 40s; animation-delay: -26s; }
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, 4vmax) scale(1.12); }
+  100% { transform: translate(-5vmax, 7vmax) scale(.94); }
+}
+@media (prefers-reduced-motion: reduce) { #sea i { animation: none; } }
 #np { position: absolute; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6vw; padding: 0 8vw; }
 #np[hidden], #idle[hidden], #karaoke[hidden], #sing[hidden], #game[hidden] { display: none; }
 /* a game (games.js draws it), over everything else */
@@ -16,7 +36,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0d; col
 .bar { height: .6vh; border-radius: .3vh; background: rgba(255,255,255,.16); overflow: hidden; max-width: 60vh; }
 .bar i { display: block; height: 100%; width: 0; background: #4fd1c5; }
 .times { display: flex; justify-content: space-between; max-width: 60vh; margin-top: 1vh; font-size: 1.8vh; color: rgba(241,239,233,.6); font-variant-numeric: tabular-nums; }
-.bug { position: absolute; top: 4vh; right: 4vw; font-size: 1.5vh; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+.bug { position: absolute; top: 4vh; right: 4vw; height: 3.4vh; width: auto; opacity: .6; transition: opacity .6s; }
 
 /* karaoke and sing-along, as on the computer (frontend/src/components/karaoke/karaoke.css) */
 body { --size: 1; }

@@ -14,12 +14,13 @@
 <link rel="stylesheet" href="receiver.css">
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>
-<body>
+<body class="idle">
 <audio id="audio"></audio>
 <audio id="clip"></audio>
+<div id="sea" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="bg" aria-hidden="true"></div>
 <div class="shade" aria-hidden="true"></div>
-<div id="idle"><b>Humpback</b><span>Ready to play</span></div>
+<div id="idle"><img src="lockup.svg" alt="Humpback"><span>Ready to play</span></div>
 <main id="np" hidden>
   <img id="cover" alt="">
   <div class="meta">
@@ -40,7 +41,7 @@
   </div>
 </section>
 <section id="sing" hidden><div class="srows" id="srows"></div></section>
-<div class="bug" id="bug">Humpback</div>
+<img class="bug" id="bug" src="lockup.svg" alt="Humpback">
 <div id="game" hidden></div>
 <script src="games.js"></script>
 <script src="karaoke.js"></script>
