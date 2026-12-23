@@ -61,6 +61,7 @@ async def parties(db: DbDep, user: UserDep) -> list[PartyOut]:
             PartyOut(
                 game="six_degrees",
                 id=degrees.id,
+                level=degrees.level,
                 players=degrees.players,
                 scores=degrees_scores(degrees) or [],
                 finished_at=degrees.finished_at,

@@ -111,10 +111,12 @@ class SixDegreesGame(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
-    # [{start, goal, shortest, way: [keys], path: [keys from start], wasted (clicks out of
-    # time), undos, ms: [each click's time], to_goal: {key: clicks}, outcome (None: playing;
-    # reached | gave_up | out_of_clicks), points: {clicks, shortest, speed, undos} or None}]
+    # [{start, goal, shortest, way: [keys], path: [keys from start], shown: [the choices at
+    # each of the path's artists], wasted (clicks out of time), undos (backsies), ms: [each
+    # click's time], to_goal: {key: clicks}, outcome (None: playing; reached | gave_up |
+    # out_of_clicks), points: {clicks, shortest, speed, undos, total} or None}]
     rounds: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    level: Mapped[str] = mapped_column(String(8), server_default="medium")  # easy | medium | hard
     current: Mapped[int] = mapped_column(default=0)  # the round being played
     score: Mapped[int] = mapped_column(default=0)
     reached: Mapped[int] = mapped_column(default=0)  # rounds whose goal was reached

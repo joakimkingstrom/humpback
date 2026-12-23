@@ -8,6 +8,20 @@ export type SixDegreesArtist = Schemas['SixDegreesArtistOut']
 export type SixDegreesStep = Schemas['SixDegreesStepOut']
 export type SixDegreesEnd = Schemas['SixDegreesEndOut']
 export type SixDegreesLeaderboardRow = Schemas['SixDegreesLeaderboardRow']
+export type SixDegreesLevel = SixDegrees['level']
+
+/** The levels: how many choices a step shows, how many backsies a round has, and how long and
+ * how familiar the ways are. */
+export const DEGREES_LEVELS: [SixDegreesLevel, string][] = [
+  ['easy', 'Easy'],
+  ['medium', 'Medium'],
+  ['hard', 'Hard'],
+]
+export const DEGREES_LEVEL_HELP: Record<SixDegreesLevel, string> = {
+  easy: 'Three choices at each step and three backsies a round, on short ways between artists you know well. Up to 250 points a round.',
+  medium: 'Four choices at each step and two backsies a round, on longer ways. Up to 375 points a round.',
+  hard: 'Six choices at each step and one backsy a round, on the longest ways, between less familiar artists. Up to 500 points a round.',
+}
 
 /** Playing a bit of each artist as you reach them: a choice kept in this browser. */
 export const MUSIC_KEY = 'six-degrees-music'
@@ -41,15 +55,15 @@ export function useSixDegreesReady(libraryId: number) {
   })
 }
 
-/** A new game: five rounds, the first ready to play (the shortest ways stay on the server).
- * Taking turns: `each` rounds for each player, in turn. */
+/** A new game at a level: five rounds, the first ready to play (the shortest ways stay on the
+ * server). Taking turns: `each` rounds for each player, in turn. */
 export function useStartSixDegrees(libraryId: number) {
   return useMutation({
-    mutationFn: (turns: Turns | null = null) =>
+    mutationFn: ({ level, turns }: { level: SixDegreesLevel; turns: Turns | null }) =>
       unwrap(
         api.POST('/api/libraries/{library_id}/six-degrees', {
           params: { path: { library_id: libraryId } },
-          body: turns ?? {},
+          body: { level, ...turns },
         }),
       ),
   })

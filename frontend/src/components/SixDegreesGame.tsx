@@ -39,8 +39,9 @@ const DIRECTION_TEXT: Record<NonNullable<Direction>, string> = { closer: 'text-o
  * A game of Six degrees: get from one artist to another through what each sounds like.
  * Each click goes to one of the reached artist's Sounds like; the panel's colour says
  * whether it brought the goal nearer. Each click has its own countdown (out of time counts
- * as a click). Undo goes back one artist; after the free ones, each costs points. The
- * server keeps the shortest ways, and shows one when the round ends. On a TV (the TV window),
+ * as a click). A backsy goes back one artist: free, but the level gives each round only so
+ * many. The server picks each step's few choices (one always nearer the goal), keeps the
+ * shortest ways, and shows one when the round ends. On a TV (the TV window),
  * the round shows there and this is the remote: the artists' names only. Taking turns, each
  * round is one player's: before it, the game says whose turn it is and waits for Ready.
  */
@@ -213,7 +214,7 @@ export function SixDegreesGame({
     )
   }
 
-  const freeLeft = Math.max(0, game.free_undos - round.undos)
+  const backsiesLeft = Math.max(0, game.backsies - round.undos)
   const elapsed = waiting ? (now - shownAt) / 1000 : 0
   const at = round.path[round.path.length - 1]
   return (
@@ -267,7 +268,7 @@ export function SixDegreesGame({
                   {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Pick where to go first' : ''}
                 </p>
               </div>
-              <ul className={`grid gap-2 ${remote ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'}`}>
+              <ul className={`grid gap-2 ${round.choices.length === 4 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {round.choices.map((artist) => (
                   <li key={artist.key}>
                     <Choice
@@ -281,7 +282,7 @@ export function SixDegreesGame({
                   </li>
                 ))}
               </ul>
-              {round.choices.length === 0 && <p className="text-sm text-muted">Nothing sounds like them here. Undo, or give up.</p>}
+              {round.choices.length === 0 && <p className="text-sm text-muted">Nothing sounds like them here. Go back, or give up.</p>}
             </div>
           )}
           {!ended && (
@@ -289,19 +290,25 @@ export function SixDegreesGame({
               {step.isError && <Notice tone="error">{errorMessage(step.error)}</Notice>}
               <Tooltip
                 content={
-                  freeLeft > 0
-                    ? `Back to the artist before (${freeLeft} free ${freeLeft === 1 ? 'undo' : 'undos'} left this round)`
-                    : `Back to the artist before (costs ${game.undo_cost} points)`
+                  backsiesLeft > 0
+                    ? `Back to the artist before: ${backsiesLeft} ${backsiesLeft === 1 ? 'backsy' : 'backsies'} left this round`
+                    : 'No backsies left this round'
                 }
               >
                 <button
                   type="button"
-                  className={iconButton}
-                  aria-label="Undo"
-                  disabled={round.path.length < 2 || step.isPending}
+                  className={`${iconButton} relative`}
+                  aria-label={`Go back (${backsiesLeft} left)`}
+                  disabled={round.path.length < 2 || backsiesLeft === 0 || step.isPending}
                   onClick={undo}
                 >
                   <UndoIcon className="size-5" />
+                  <span
+                    className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-bg tabular-nums"
+                    aria-hidden
+                  >
+                    {backsiesLeft}
+                  </span>
                 </button>
               </Tooltip>
               <Tooltip content={music === 'on' ? 'Their music: on' : 'Their music: off'}>
@@ -391,12 +398,12 @@ function Choice({
       type="button"
       onClick={onChoose}
       disabled={disabled}
-      className={`flex w-full items-center gap-2.5 rounded-xl border-2 px-2 text-left transition-colors disabled:cursor-default ${big ? 'h-20 px-3' : 'h-16'} ${
+      className={`flex w-full items-center gap-3 rounded-xl border-2 px-3 text-left transition-colors disabled:cursor-default h-20 ${
         goal ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent hover:bg-accent/5'
       }`}
     >
       {!big && (
-        <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2" aria-hidden>
+        <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2" aria-hidden>
           {picture ? (
             <img src={picture} alt="" className="size-full object-cover" />
           ) : (
@@ -404,7 +411,7 @@ function Choice({
           )}
         </span>
       )}
-      <span className={`line-clamp-2 min-w-0 font-semibold leading-tight ${big ? 'text-lg' : 'text-sm'}`}>{artist.title}</span>
+      <span className={`line-clamp-2 min-w-0 font-semibold leading-tight ${big ? 'text-lg' : 'text-base'}`}>{artist.title}</span>
     </button>
   )
 }
@@ -424,7 +431,7 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
       </p>
       {points && (
         <dl className="mx-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-left text-sm">
-          <dt className="text-muted">For the clicks</dt>
+          <dt className="text-muted">For reaching it</dt>
           <dd className="text-right tabular-nums">{points.clicks}</dd>
           {points.shortest > 0 && (
             <>
@@ -434,12 +441,6 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
           )}
           <dt className="text-muted">Quick clicks</dt>
           <dd className="text-right tabular-nums">{points.speed}</dd>
-          {points.undos < 0 && (
-            <>
-              <dt className="text-muted">Undos</dt>
-              <dd className="text-right tabular-nums">{points.undos}</dd>
-            </>
-          )}
           <dt className="font-semibold">Points</dt>
           <dd className="text-right font-semibold tabular-nums">{points.total}</dd>
         </dl>

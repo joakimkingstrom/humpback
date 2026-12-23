@@ -1,5 +1,6 @@
-"""Six degrees: rounds only offered when they can be done in six clicks, the colours from
-how far each artist is from the goal, undos, and points in step with the quiz's."""
+"""Six degrees: rounds as long as the level says, a few choices at each step (one always
+nearer the goal), the colours from how far each artist is from the goal, backsies, and points
+by level and by the clicks more than the shortest way."""
 
 from __future__ import annotations
 
@@ -33,17 +34,20 @@ def test_ways_go_one_way() -> None:
     assert six_degrees.distances_to(LINE, 4) == {4: 0, 3: 1, 2: 2, 1: 3, 7: 4, 6: 5, 5: 6}
 
 
-def test_rounds_are_six_clicks_or_fewer_and_never_share_an_artist() -> None:
+def test_rounds_are_as_long_as_the_level_says_and_never_share_an_artist() -> None:
     # A ring of 60, each sounding like the next and the tenth after it.
     ring = {i: [(i + 1) % 60, (i + 10) % 60] for i in range(60)}
-    for seed in range(20):
-        pairs = six_degrees.pick_pairs(ring, list(range(60)), random.Random(seed))  # noqa: S311
-        assert len(pairs) == six_degrees.ROUNDS
-        ends = [a for p in pairs for a in (p.start, p.goal)]
-        assert len(set(ends)) == len(ends)
-        for p in pairs:
-            assert 4 <= p.shortest <= 6
-            assert len(six_degrees.shortest_way(ring, p.start, p.goal)) == p.shortest + 1
+    for level, (low, high) in (("easy", (2, 3)), ("medium", (3, 4)), ("hard", (4, 6))):
+        for seed in range(20):
+            rng = random.Random(seed)  # noqa: S311
+            shortest = six_degrees.RULES[level].shortest
+            pairs = six_degrees.pick_pairs(ring, list(range(60)), rng, shortest=shortest)
+            assert len(pairs) == six_degrees.ROUNDS
+            ends = [a for p in pairs for a in (p.start, p.goal)]
+            assert len(set(ends)) == len(ends)
+            for p in pairs:
+                assert low <= p.shortest <= high
+                assert len(six_degrees.shortest_way(ring, p.start, p.goal)) == p.shortest + 1
     # Too few to choose from: no game.
     assert six_degrees.pick_pairs(ring, [1, 2, 3], random.Random(1)) == []  # noqa: S311
 
@@ -58,22 +62,54 @@ def test_the_colours_say_whether_the_goal_came_nearer() -> None:
 
 def test_points() -> None:
     quick = [0, 0, 0]
-    # Fewer than six clicks: amazing; the shortest way and quick clicks on top.
-    got = six_degrees.points(3, 3, quick, 0)
-    assert (got.clicks, got.shortest, got.speed, got.undos, got.total) == (300, 100, 100, 0, 500)
-    assert six_degrees.points(5, 4, quick, 0).total == 400  # not the shortest
-    assert six_degrees.points(6, 6, quick, 0).clicks == 200  # six: great
-    assert six_degrees.points(7, 6, quick, 0).clicks == 100  # seven or eight: decent
-    assert six_degrees.points(8, 6, quick, 0).clicks == 100
-    assert six_degrees.points(9, 6, quick, 0).clicks == 50
-    assert [six_degrees.rating(n) for n in (5, 6, 8, 9)] == ["amazing", "great", "decent", "there"]
+    # The shortest way, quickly: the level's most, harder levels more.
+    got = six_degrees.points("hard", 5, 5, quick)
+    assert (got.clicks, got.speed, got.total) == (400, 100, 500)
+    assert six_degrees.points("medium", 4, 4, quick).total == 375
+    assert six_degrees.points("easy", 2, 2, quick).total == 250
+    # Each click more, a fifth less, down to a fifth.
+    assert [six_degrees.points("medium", n, 3, quick).clicks for n in (3, 4, 5, 7, 12)] == [
+        300,
+        240,
+        180,
+        60,
+        60,
+    ]
+    assert [six_degrees.rating(n, 3) for n in (3, 4, 6, 7)] == [
+        "amazing",
+        "great",
+        "decent",
+        "there",
+    ]
     # Half the time left on average: half the speed points.
-    assert six_degrees.points(5, 5, [15_000, 15_000], 0).speed == 50
-    assert six_degrees.points(5, 5, [30_000, 60_000], 0).speed == 0
-    # Two undos are free; each after costs 25.
-    assert six_degrees.points(5, 5, quick, 2).undos == 0
-    assert six_degrees.points(5, 5, quick, 4).undos == -50
-    assert six_degrees.points(9, 6, [30_000], 9).total == 0  # never below nothing
+    assert six_degrees.points("hard", 5, 5, [15_000, 15_000]).speed == 50
+    assert six_degrees.points("hard", 5, 5, [30_000, 60_000]).speed == 0
+
+
+def test_each_step_offers_a_few_with_one_nearer_and_no_dead_ends() -> None:
+    # From 1, three clicks from the goal: 2 and 3 are nearer (2 on the shortest way), 4, 5, and
+    # 9 just as near, 6 and 7 further, and 8 leads nowhere.
+    to_goal = {1: 3, 2: 2, 3: 2, 4: 3, 5: 3, 9: 3, 6: 4, 7: 5, 20: 1, 30: 0}
+    neighbours = [2, 3, 4, 5, 6, 7, 8, 9]
+    way = [1, 2, 20, 30]
+
+    def offer(level: six_degrees.Level, seen: frozenset[int] = frozenset()) -> list[int]:
+        rng = random.Random(7)  # noqa: S311
+        return six_degrees.offer(level, neighbours, to_goal, [1], way, set(seen), rng)
+
+    levels: tuple[tuple[six_degrees.Level, int], ...] = (("easy", 3), ("medium", 4), ("hard", 6))
+    for level, many in levels:
+        got = offer(level)
+        assert len(got) == many and len(set(got)) == many
+        assert 2 in got and 8 not in got  # the way's next, never the dead end
+    # Medium and Hard: one nearer only; Hard shows the just-as-near first.
+    assert 3 not in offer("medium") and 3 not in offer("hard")
+    assert {4, 5, 9} <= set(offer("hard"))
+    # The ones not shown yet come first.
+    assert 7 in offer("medium", frozenset({4, 5, 9, 6}))
+    # Off the shortest way: still one nearer.
+    off = six_degrees.offer("easy", [20, 4], to_goal, [1, 3], way, set(), random.Random(1))  # noqa: S311
+    assert sorted(off) == [4, 20]
 
 
 # --- a game ------------------------------------------------------------------------------
@@ -99,11 +135,12 @@ def _more() -> dict[int, dict[str, object]]:
 
 
 async def _sounds_like(sid: int) -> None:
-    """A ring: each artist sounds like the next one most, then the tenth after it."""
+    """A ring: each artist sounds like the next one most, then the tenth after it, then the
+    25th."""
     async with get_sessionmaker()() as db:
         await db.execute(delete(SonicNeighbour).where(SonicNeighbour.library_id == sid))
         for i in range(60):
-            for rank, step in enumerate((1, 10)):
+            for rank, step in enumerate((1, 10, 25)):
                 db.add(
                     SonicNeighbour(
                         library_id=sid,
@@ -141,18 +178,19 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
     resp = await owner.post(f"/api/libraries/{sid}/six-degrees", headers=CSRF)
     assert resp.status_code == 201, resp.text
     game = resp.json()
-    assert game["rounds"] == 5 and game["seconds"] == 30 and game["free_undos"] == 2
+    assert game["rounds"] == 5 and game["seconds"] == 30 and game["level"] == "medium"
+    assert game["backsies"] == 2 and game["undo_cost"] == 0
     first = game["round"]
     assert first["number"] == 0 and first["clicks"] == 0
     assert [a["key"] for a in first["path"]] == [first["start"]["key"]]
     start = first["start"]["key"] - 5000
-    assert [c["key"] for c in first["choices"]] == [
-        5000 + (start + 1) % 60,
-        5000 + (start + 10) % 60,
-    ]
-    assert first["choices"][0]["title"] == f"Artist {(start + 1) % 60}"
-    assert "way" not in first  # kept on the server
     ways = await _ways(game["id"])
+    assert all(3 <= len(w) - 1 <= 4 for w in ways)
+    # A few of the start's Sounds like (it has three), the shortest way's next among them.
+    near = {5000 + (start + step) % 60: f"Artist {(start + step) % 60}" for step in (1, 10, 25)}
+    assert {c["key"]: c["title"] for c in first["choices"]}.items() <= near.items()
+    assert ways[0][1] in [c["key"] for c in first["choices"]]
+    assert "way" not in first  # kept on the server
     moves = f"/api/six-degrees/{game['id']}/moves"
     score = 0
 
@@ -171,8 +209,8 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
     assert isinstance(end, dict)
     clicks = len(ways[0]) - 1
     assert end["outcome"] == "reached" and end["clicks"] == clicks == end["shortest"]
-    assert end["rating"] == six_degrees.rating(clicks)
-    assert end["points"]["shortest"] == 100 and end["points"]["speed"] == 100
+    assert end["rating"] == "amazing"
+    assert end["points"]["clicks"] == 300 and end["points"]["speed"] == 75
     score += end["points"]["total"]
     assert out["score"] == score and not out["finished"]
     following = out["next"]
@@ -190,23 +228,42 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
         await owner.post(moves, json={"round": 1, "artist": 5000 + 999, "ms": 1}, headers=CSRF)
     ).status_code == 422
 
-    # Round 2: a wrong turn undone three times (the third costs), then the shortest way.
+    # Round 2: a wrong turn taken back twice (the backsies, free), then no more; then the
+    # shortest way.
     undo = f"/api/six-degrees/{game['id']}/undo"
     assert (await owner.post(undo, json={"round": 1}, headers=CSRF)).status_code == 409
-    for _ in range(3):
+    for n in range(3):
         at = following["path"][-1]["key"]  # type: ignore[index]
         wrong = next(c["key"] for c in following["choices"] if c["key"] != ways[1][1])  # type: ignore[union-attr]
         resp = await owner.post(moves, json={"round": 1, "artist": wrong, "ms": 0}, headers=CSRF)
-        assert resp.json()["round"]["clicks"] == 1
+        moved = resp.json()
+        assert moved["round"]["clicks"] == 1
         resp = await owner.post(undo, json={"round": 1}, headers=CSRF)
+        if n == 2:
+            assert resp.status_code == 409 and "No backsies left" in resp.text
+            break
         assert resp.status_code == 200, resp.text
         back = resp.json()
         assert back["direction"] is None and back["round"]["clicks"] == 0
-        assert back["round"]["path"][-1]["key"] == at
-    out = await follow(1, ways[1])
+        assert back["round"]["undos"] == n + 1 and back["round"]["path"][-1]["key"] == at
+        assert back["round"]["choices"] == following["choices"]  # the same ones as before
+    # No backsies left: on from the wrong turn, always to the nearer choice there is.
+    async with get_sessionmaker()() as db:
+        saved = await db.get(SixDegreesGame, game["id"])
+        assert saved is not None
+        to_goal = {int(k): d for k, d in saved.rounds[1]["to_goal"].items()}
+    out = moved
+    while out["end"] is None:
+        here = out["round"]["path"][-1]["key"]
+        nearer = next(
+            c["key"] for c in out["round"]["choices"] if to_goal[c["key"]] < to_goal[here]
+        )
+        resp = await owner.post(moves, json={"round": 1, "artist": nearer, "ms": 0}, headers=CSRF)
+        assert resp.status_code == 200, resp.text
+        out = resp.json()
     end = out["end"]
-    assert isinstance(end, dict)
-    assert end["points"]["undos"] == -25
+    assert end["outcome"] == "reached" and end["points"]["undos"] == 0
+    assert end["clicks"] == 1 + to_goal[wrong]
     score += end["points"]["total"]
 
     # Round 3: out of time once (it counts, and stays put), then giving up.
@@ -271,5 +328,5 @@ async def test_taking_turns_at_six_degrees(app: FastAPI) -> None:
 
     assert (await owner.get("/api/six-degrees/leaderboard")).json() == []
     [party] = (await owner.get("/api/parties")).json()
-    assert party["game"] == "six_degrees" and party["level"] is None
+    assert party["game"] == "six_degrees" and party["level"] == "medium"
     assert party["players"] == ["Sam", "Alex", "Jo"] and party["scores"] == [0, alex, 0]

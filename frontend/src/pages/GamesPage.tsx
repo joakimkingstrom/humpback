@@ -15,7 +15,15 @@ import {
 } from '../api/quiz'
 import { useGameStats, type GameMode } from '../api/game'
 import { useParties, useStoredPlayers, turnsFrom, winnerLine, type Party } from '../api/parties'
-import { useSixDegreesLeaderboard, useSixDegreesReady, useStartSixDegrees, type SixDegrees } from '../api/sixDegrees'
+import {
+  DEGREES_LEVEL_HELP,
+  DEGREES_LEVELS,
+  useSixDegreesLeaderboard,
+  useSixDegreesReady,
+  useStartSixDegrees,
+  type SixDegrees,
+  type SixDegreesLevel,
+} from '../api/sixDegrees'
 import { unlockAudio } from '../audio'
 import { buttonClass } from '../components/looks'
 import { QuizGame } from '../components/QuizGame'
@@ -31,6 +39,7 @@ import { formatCount, formatRelative } from '../format'
 import { useStoredChoice } from '../storedChoice'
 
 const LEVEL_KEYS = LEVELS.map(([l]) => l)
+const DEGREES_LEVEL_KEYS = DEGREES_LEVELS.map(([l]) => l)
 const LEVEL_HELP: Record<QuizLevel, string> = {
   easy: 'What you play most, and what’s best known.',
   medium: 'A mix of what you know and what you don’t play much.',
@@ -75,6 +84,7 @@ function Games({ libraryId }: { libraryId: number }) {
   const [players, setPlayers] = useStoredPlayers()
   const [quizEach, setQuizEach] = useStoredChoice('quiz-each', QUIZ_EACH, '5')
   const [degreesEach, setDegreesEach] = useStoredChoice('six-degrees-each', DEGREES_EACH, '2')
+  const [degreesLevel, setDegreesLevel] = useStoredChoice<SixDegreesLevel>('six-degrees-level', DEGREES_LEVEL_KEYS, 'medium')
   const start = useStartQuiz(libraryId)
   const startDegrees = useStartSixDegrees(libraryId)
   const quizTurns = turnsFrom(players, Number(quizEach))
@@ -82,7 +92,7 @@ function Games({ libraryId }: { libraryId: number }) {
   // Taking turns with names that won't do: not until they're put right.
   const held = players.on && !quizTurns
   const play = () => start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
-  const playDegrees = () => startDegrees.mutate(degreesTurns, { onSuccess: setDegrees })
+  const playDegrees = () => startDegrees.mutate({ level: degreesLevel, turns: degreesTurns }, { onSuccess: setDegrees })
 
   if (degrees)
     return (
@@ -170,9 +180,16 @@ function Games({ libraryId }: { libraryId: number }) {
         </Card>
         <Card
           title="Six degrees"
-          help="Get from one artist to another through who they sound like, in as few clicks as you can. Fewer than six is amazing, six is great, and seven or eight is decent."
+          help="Get from one artist to another through who they sound like, in as few clicks as you can. The shortest way there is earns the most points, and each click more earns fewer. Harder levels earn more."
         >
           <div className="space-y-4">
+            <Segmented
+              label="Six degrees’ level"
+              value={degreesLevel}
+              options={DEGREES_LEVELS}
+              onChange={setDegreesLevel}
+              tips={DEGREES_LEVEL_HELP}
+            />
             <DegreesReady libraryId={libraryId} />
             {players.on && (
               <div>
@@ -216,11 +233,7 @@ function DegreesReady({ libraryId }: { libraryId: number }) {
   if (ready.isError) return <Notice tone="error">{errorMessage(ready.error)}</Notice>
   const { have, need } = ready.data
   if (have >= need)
-    return (
-      <p className="text-sm text-muted">
-        Five rounds, each six clicks or fewer apart, through the {formatCount(have)} artists with Sounds like artists.
-      </p>
-    )
+    return <p className="text-sm text-muted">Five rounds through the {formatCount(have)} artists with Sounds like artists.</p>
   return (
     <p className="text-sm text-muted">
       Playable once {formatCount(need)} artists have Sounds like artists: there {have === 1 ? 'is' : 'are'}{' '}

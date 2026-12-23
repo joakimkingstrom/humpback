@@ -1,6 +1,7 @@
-"""Six degrees (Play → Games): whether it can be played here, a game of five rounds, each
-click, undo and giving up, and everyone's scores. The rounds are made by
-`humpback.six_degrees` from the artists' "Sounds like"; the shortest ways stay on the server."""
+"""Six degrees (Play → Games): whether it can be played here, a game of five rounds at a
+level, each click, backsy (going back) and giving up, and everyone's scores. The rounds and
+each step's choices are made by `humpback.six_degrees` from the artists' "Sounds like"; the
+shortest ways stay on the server."""
 
 from __future__ import annotations
 
@@ -103,10 +104,10 @@ async def _graph(
     return six_degrees.from_rows(_ordered(list(rows), artists), set(artists.rows))
 
 
-async def _choices(
+async def _sounds_like(
     db: AsyncSession, conn: LibraryConnection, artists: _Artists, key: int
 ) -> list[int]:
-    """One artist's Sounds like: the next click's choices (the same as in the game's graph)."""
+    """One artist's Sounds like, as in the game's graph: what a step's choices come from."""
     rows = (
         await db.execute(
             select(
@@ -126,17 +127,44 @@ def _clicks(r: dict[str, Any]) -> int:
     return len(r["path"]) - 1 + int(r["wasted"])
 
 
+def _level(game: SixDegreesGame) -> six_degrees.Level:
+    return game.level if game.level in six_degrees.RULES else "medium"
+
+
+async def _offer(
+    db: AsyncSession,
+    conn: LibraryConnection,
+    artists: _Artists,
+    level: six_degrees.Level,
+    rounds: list[dict[str, Any]],
+    number: int,
+) -> None:
+    """Pick the choices at the end of round `number`'s path, unless they're picked already (a
+    backsy goes back to the ones shown before) or the round's over. The artists the game has
+    shown already, in any round, come last."""
+    r = rounds[number]
+    path = r["path"]
+    shown = [list(c) for c in r.get("shown", [])][: len(path)]
+    if len(shown) < len(path) and r["outcome"] is None:
+        shown += [[] for _ in range(len(path) - 1 - len(shown))]
+        seen = {k for other in rounds for choices in other.get("shown", []) for k in choices}
+        to_goal = {int(k): d for k, d in r["to_goal"].items()}
+        neighbours = await _sounds_like(db, conn, artists, path[-1])
+        rng = random.Random()  # noqa: S311 - a game
+        shown.append(six_degrees.offer(level, neighbours, to_goal, path, r["way"], seen, rng))
+    rounds[number] = {**r, "shown": shown}
+
+
 async def _round_out(
     db: AsyncSession, conn: LibraryConnection, artists: _Artists, number: int, r: dict[str, Any]
 ) -> SixDegreesRoundOut:
-    at = r["path"][-1]
     playing = r["outcome"] is None
     return SixDegreesRoundOut(
         number=number,
         start=artists.out(r["start"]),
         goal=artists.out(r["goal"]),
         path=[artists.out(k) for k in r["path"]],
-        choices=[artists.out(k) for k in await _choices(db, conn, artists, at)] if playing else [],
+        choices=[artists.out(k) for k in (r.get("shown") or [[]])[-1]] if playing else [],
         clicks=_clicks(r),
         undos=r["undos"],
     )
@@ -160,9 +188,11 @@ async def ready(library_id: int, db: DbDep, user: UserDep) -> SixDegreesReadyOut
 async def start(
     library_id: int, db: DbDep, user: UserDep, body: SixDegreesIn | None = None
 ) -> SixDegreesOut:
-    """A new game: five rounds, each a start and a goal six clicks apart or fewer, the first
-    one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn."""
+    """A new game: five rounds at the level, each a start and a goal a few clicks apart, the
+    first one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn."""
     conn = await get_connection(db, user, library_id)
+    level: six_degrees.Level = body.level if body else "medium"
+    rules = six_degrees.RULES[level]
     players = body.players if body else None
     each = ((body.each if body else None) or EACH) if players else None
     count = len(players) * each if players and each else six_degrees.ROUNDS
@@ -170,7 +200,8 @@ async def start(
     graph = await _graph(db, conn, artists)
     pairs: list[six_degrees.Pair] = []
     if len(graph) >= six_degrees.NEEDS:
-        # The ends: the better-known half, by the player's scrobbles and the artists' popularity.
+        # The ends: the better-known ones, by the player's scrobbles and the artists'
+        # popularity (the level says how far into the less known), or any, if too few.
         scrobbles = dict(
             (
                 await db.execute(
@@ -187,8 +218,11 @@ async def start(
                 scrobbles.get(artists.rows[k].name_key, 0), artists.rows[k].popularity or 0
             ),
         )
-        ends = [k for k, h in zip(keys, hardness, strict=True) if h <= 0.5]
-        pairs = six_degrees.pick_pairs(graph, ends, random.Random(), count)  # noqa: S311 - a game
+        rng = random.Random()  # noqa: S311 - a game
+        ends = [k for k, h in zip(keys, hardness, strict=True) if h <= rules.known]
+        pairs = six_degrees.pick_pairs(graph, ends, rng, count, rules.shortest) or (
+            six_degrees.pick_pairs(graph, keys, rng, count, rules.shortest)
+        )
     if not pairs:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -201,6 +235,7 @@ async def start(
             "shortest": p.shortest,
             "way": six_degrees.shortest_way(graph, p.start, p.goal),
             "path": [p.start],
+            "shown": [],
             "wasted": 0,
             "undos": 0,
             "ms": [],
@@ -214,6 +249,7 @@ async def start(
         }
         for p in pairs
     ]
+    await _offer(db, conn, artists, level, rounds, 0)
     await db.execute(
         delete(SixDegreesGame).where(
             SixDegreesGame.user_id == user.id,
@@ -225,6 +261,7 @@ async def start(
         user_id=user.id,
         library_id=conn.library_id,
         rounds=rounds,
+        level=level,
         current=0,
         score=0,
         reached=0,
@@ -235,10 +272,12 @@ async def start(
     await db.commit()
     return SixDegreesOut(
         id=game.id,
+        level=level,
         rounds=len(rounds),
         seconds=six_degrees.SECONDS,
-        free_undos=six_degrees.FREE_UNDOS,
-        undo_cost=six_degrees.UNDO_COST,
+        backsies=rules.backsies,
+        free_undos=rules.backsies,
+        undo_cost=0,
         most_clicks=six_degrees.MOST_CLICKS,
         round=await _round_out(db, conn, artists, 0, rounds[0]),
         players=players,
@@ -268,7 +307,9 @@ async def _playing(
         raise HTTPException(status.HTTP_409_CONFLICT, "That round is over.")
     conn = await get_connection(db, user, game.library_id)
     artists = await _artists(db, user.id, conn)
-    return game, conn, artists, dict(game.rounds[number])
+    rounds = list(game.rounds)
+    await _offer(db, conn, artists, _level(game), rounds, number)  # (a game from before them)
+    return game, conn, artists, rounds[number]
 
 
 async def _step(
@@ -281,8 +322,11 @@ async def _step(
 ) -> SixDegreesStepOut:
     """Keep the round, end it (and the game) when it's over, and say how it stands."""
     number = game.current
+    level = _level(game)
     rounds = list(game.rounds)
     rounds[number] = r
+    await _offer(db, conn, artists, level, rounds, number)
+    r = rounds[number]
     end: SixDegreesEndOut | None = None
     following: SixDegreesRoundOut | None = None
     if r["outcome"] is not None:
@@ -295,12 +339,13 @@ async def _step(
             clicks=_clicks(r),
             shortest=r["shortest"],
             way=[artists.out(k) for k in r["way"]],
-            rating=six_degrees.rating(_clicks(r)) if reached else None,
+            rating=six_degrees.rating(_clicks(r), r["shortest"]) if reached else None,
             points=SixDegreesPointsOut(**r["points"]) if r["points"] else None,
         )
-        r["to_goal"] = {}  # (not needed any more)
+        rounds[number] = r = {**r, "to_goal": {}}  # (not needed any more)
         if number + 1 < len(rounds):
             game.current = number + 1
+            await _offer(db, conn, artists, level, rounds, number + 1)
             following = await _round_out(db, conn, artists, number + 1, rounds[number + 1])
         else:
             game.finished_at = dt.datetime.now(dt.UTC)
@@ -320,13 +365,13 @@ async def _step(
 
 @games_router.post("/{game_id}/moves", response_model=SixDegreesStepOut)
 async def move(game_id: int, body: SixDegreesMoveIn, db: DbDep, user: UserDep) -> SixDegreesStepOut:
-    """A click: to one of the reached artist's Sounds like, or none (the time ran out: it
-    counts, and the round stays where it was)."""
+    """A click: to one of the choices, or none (the time ran out: it counts, and the round stays
+    where it was, with the same choices)."""
     game, conn, artists, r = await _playing(db, user, game_id, body.round)
     at = r["path"][-1]
     direction: Any = None
     if body.artist is not None:
-        if body.artist not in await _choices(db, conn, artists, at):
+        if body.artist not in (r["shown"] or [[]])[-1]:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not one of the choices")
         to_goal = {int(k): d for k, d in r["to_goal"].items()}
         direction = six_degrees.direction(to_goal, at, body.artist)
@@ -337,12 +382,12 @@ async def move(game_id: int, body: SixDegreesMoveIn, db: DbDep, user: UserDep) -
     clicks = _clicks(r)
     if body.artist == r["goal"]:
         r["outcome"] = "reached"
-        got = six_degrees.points(clicks, r["shortest"], r["ms"], r["undos"])
+        got = six_degrees.points(_level(game), clicks, r["shortest"], r["ms"])
         r["points"] = {
             "clicks": got.clicks,
-            "shortest": got.shortest,
+            "shortest": 0,
             "speed": got.speed,
-            "undos": got.undos,
+            "undos": 0,
             "total": got.total,
         }
     elif clicks >= six_degrees.MOST_CLICKS:
@@ -354,10 +399,13 @@ async def move(game_id: int, body: SixDegreesMoveIn, db: DbDep, user: UserDep) -
 async def undo(
     game_id: int, body: SixDegreesRoundIn, db: DbDep, user: UserDep
 ) -> SixDegreesStepOut:
-    """Back to the artist before the last click (after the free undos, each costs points)."""
+    """A backsy: back to the artist before the last click, and its choices. Free, but each
+    round has only the level's number of them."""
     game, conn, artists, r = await _playing(db, user, game_id, body.round)
     if len(r["path"]) < 2:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing to undo.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing to go back to.")
+    if r["undos"] >= six_degrees.RULES[_level(game)].backsies:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No backsies left this round.")
     r["path"] = r["path"][:-1]
     r["undos"] += 1
     return await _step(db, game, conn, artists, r)

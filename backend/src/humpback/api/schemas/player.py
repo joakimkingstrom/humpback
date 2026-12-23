@@ -376,6 +376,7 @@ class GameStatsOut(BaseModel):
 
 
 QuizLevel = Literal["easy", "medium", "hard", "adaptive"]
+SixDegreesLevel = Literal["easy", "medium", "hard"]
 QuizKind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
 
 
@@ -513,18 +514,23 @@ class SixDegreesRoundOut(BaseModel):
         description="The way so far, from the start to the artist reached (undos taken away)."
     )
     choices: list[SixDegreesArtistOut] = Field(
-        description="The reached artist's Sounds like, nearest first: the next click's choices."
+        description="The next click's choices: a few of the reached artist's Sounds like (the "
+        "level's number), one of them nearer the goal, in no telling order."
     )
     clicks: int = Field(description="Clicks so far, the ones out of time included.")
-    undos: int = Field(description="Undos so far.")
+    undos: int = Field(description="Backsies (goes back) so far.")
 
 
 class SixDegreesOut(BaseModel):
     id: int
+    level: SixDegreesLevel
     rounds: int = Field(description="How many rounds the game has.")
     seconds: int = Field(description="The time for each click.")
-    free_undos: int = Field(description="Undos each round without a cost.")
-    undo_cost: int = Field(description="Points each undo after those costs.")
+    backsies: int = Field(
+        description="Goes back each round: free, but no more (by level: 3, 2, 1)."
+    )
+    free_undos: int = Field(description="The same as backsies (for apps from before them).")
+    undo_cost: int = Field(description="Always 0: backsies are free (apps from before them).")
     most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
     round: SixDegreesRoundOut
     players: list[str] | None = Field(
@@ -534,7 +540,11 @@ class SixDegreesOut(BaseModel):
 
 
 class SixDegreesIn(TurnsIn):
-    """A new game: one player, or players taking turns."""
+    """A new game: one player, or players taking turns, at a level: Easy shows three choices a
+    step and has three backsies a round, Medium four and two, Hard six and one, with longer
+    ways between less familiar artists."""
+
+    level: SixDegreesLevel = "medium"
 
 
 class SixDegreesMoveIn(BaseModel):
@@ -548,10 +558,13 @@ class SixDegreesRoundIn(BaseModel):
 
 
 class SixDegreesPointsOut(BaseModel):
-    clicks: int = Field(description="For how many clicks it took.")
-    shortest: int = Field(description="For taking the shortest way there is.")
+    clicks: int = Field(
+        description="For reaching the goal: the level's most the shortest way, less for each "
+        "click more."
+    )
+    shortest: int = Field(description="Always 0 now (part of clicks).")
     speed: int = Field(description="For quick clicks.")
-    undos: int = Field(description="What the undos after the free ones cost (0 or less).")
+    undos: int = Field(description="Always 0 now: backsies are free.")
     total: int
 
 
@@ -563,8 +576,8 @@ class SixDegreesEndOut(BaseModel):
     shortest: int = Field(description="The clicks the shortest way takes.")
     way: list[SixDegreesArtistOut] = Field(description="One of the shortest ways.")
     rating: Literal["amazing", "great", "decent", "there"] | None = Field(
-        description="Reached in fewer than six clicks, six, seven or eight, or more; None: not "
-        "reached."
+        description="Reached the shortest way, in one click more, two or three more, or more; "
+        "None: not reached."
     )
     points: SixDegreesPointsOut | None
 
@@ -592,7 +605,7 @@ class PartyOut(BaseModel):
 
     game: Literal["quiz", "six_degrees"]
     id: int
-    level: QuizLevel | None = Field(default=None, description="The quiz's level.")
+    level: QuizLevel | None = Field(default=None, description="The game's level.")
     players: list[str]
     scores: list[int] = Field(description="Each player's score, in their order.")
     finished_at: dt.datetime
