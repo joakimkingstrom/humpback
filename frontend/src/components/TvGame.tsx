@@ -5,14 +5,21 @@ import { DIRECTION_WORDS, endHeadline, type SixDegreesArtist } from '../api/sixD
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
 import { TvPictures } from './tvPictures'
-import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvParty, type TvQuiz } from '../player/tvGame'
+import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvIntro, type TvParty, type TvQuiz } from '../player/tvGame'
 
 /**
- * A game on the TV window (player/tvGame.ts): the quiz or Six degrees, big, without controls.
+ * A game on the TV window (player/tvGame.ts): the quiz, Six degrees, or Guess the intro, big,
+ * without controls.
  * The game's own window plays it (the remote); this draws what it says, and runs the clock.
  * Always dark, like the rest of the TV window, so its colours are its own.
  */
 export function TvGameView({ view }: { view: TvGame }) {
+  if (view.game === 'intro')
+    return (
+      <div className="absolute inset-0 flex flex-col gap-[1.6vw] px-[6vw] py-[3vw]">
+        <Intro view={view} />
+      </div>
+    )
   const name = view.game === 'quiz' ? `The quiz · ${view.level}` : 'Six degrees'
   const party = view.party
   return (
@@ -110,7 +117,7 @@ function Top({ name, where, score, party }: { name: string; where: string; score
 }
 
 /** The points shown: the game's, or taking turns, the player's whose turn it is. */
-function turnScore(view: TvGame): number {
+function turnScore(view: TvQuiz | TvDegrees): number {
   const p = view.party
   return p ? (p.scores[(view.number - 1) % p.players.length] ?? 0) : view.score
 }
@@ -388,5 +395,69 @@ function Trail({ path }: { path: SixDegreesArtist[] }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+// --- Guess the intro --------------------------------------------------------------------------
+
+const INTRO_ASKS = { track: 'Which track is it?', album: 'Which album is it?', artist: 'Which artist is it?' } as const
+const INTRO_BLUR = 2.6 // vw at the start (the card's blur, for a picture this big), clear at the end
+const FEEDBACK_TEXT = { good: 'text-ok', bad: 'text-danger' } as const
+
+/** The card, big: its picture comes into focus as the clock runs down, the artist shows late in
+ * the round, and the answer once it's over. */
+function Intro({ view }: { view: TvIntro }) {
+  const elapsed = useElapsed(view.clock)
+  const picture = useContext(TvPictures)(view.libraryId, view.thumb, 1200)
+  const over = view.phase === 'won' || view.phase === 'lost'
+  const blur =
+    view.phase === 'loading' ? INTRO_BLUR : view.clock ? INTRO_BLUR * Math.max(0, 1 - elapsed / view.clock.seconds) : over ? 0 : INTRO_BLUR
+  const round = view.mode === 'artist'
+  return (
+    <>
+      <Top name="Guess the intro" where={`Streak ${formatCount(view.streak)}`} score={view.score} party={null} />
+      <Clock clock={view.clock} elapsed={elapsed} />
+      <div className="flex min-h-0 flex-1 items-center gap-[4vw]">
+        <div
+          className={`aspect-square h-full max-h-[36vw] shrink-0 overflow-hidden bg-white/5 shadow-[0_3vw_6vw_rgba(0,0,0,.55)] ${round ? 'rounded-full' : 'rounded-[1.4vw]'}`}
+        >
+          {picture && (
+            <img
+              src={picture}
+              alt=""
+              className="size-full object-cover"
+              style={blur > 0 ? { filter: `blur(${blur.toFixed(2)}vw)`, transform: 'scale(1.1)' } : undefined}
+            />
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-[1.4vw]">
+          {over ? (
+            <>
+              <p className={`font-display text-[2.4vw] font-bold ${view.phase === 'won' ? 'text-ok' : 'text-[#f1efe9]/60'}`} role="status">
+                {view.result}
+              </p>
+              <h1 className="font-display text-[4.4vw] font-extrabold leading-[1.05] tracking-tight">{view.title}</h1>
+            </>
+          ) : (
+            <h1 className="font-display text-[3.6vw] font-extrabold leading-[1.1] tracking-tight">
+              {view.phase === 'loading' ? 'Getting the track…' : INTRO_ASKS[view.mode]}
+            </h1>
+          )}
+          {view.details && <p className="text-[2.2vw] text-[#f1efe9]/75">{view.details}</p>}
+          {view.song && (
+            <p className="text-[2vw]">
+              <span className="text-[#f1efe9]/55">Playing: </span>
+              {view.song}
+            </p>
+          )}
+        </div>
+      </div>
+      <p
+        className={`h-[3vw] text-center font-display text-[2.4vw] font-bold ${view.feedback ? FEEDBACK_TEXT[view.feedback.tone] : ''}`}
+        aria-live="polite"
+      >
+        {!over && view.feedback?.text}
+      </p>
+    </>
   )
 }

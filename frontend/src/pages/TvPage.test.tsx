@@ -165,3 +165,57 @@ it('shows a game instead of what’s playing while one is on, without the switch
   expect(await screen.findByText('Monday Evening')).toBeTruthy()
   player.close()
 })
+
+it('shows Guess the intro’s card, and the answer only once the round’s over', async () => {
+  const player = new BroadcastChannel('humpback-tv')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TvPage />
+    </QueryClientProvider>,
+  )
+  const card = {
+    game: 'intro',
+    libraryId: 5,
+    mode: 'track',
+    score: 40,
+    streak: 2,
+    thumb: null,
+    phase: 'playing',
+    clock: { startedAt: Date.now(), seconds: 30 },
+    details: null,
+    song: null,
+    title: null,
+    feedback: { tone: 'bad', text: 'Not “Lucky”: −3 s' },
+    result: null,
+  } as const
+  const say = (game: TvState['game']) =>
+    act(() =>
+      player.postMessage({
+        type: 'state',
+        state: { libraryId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, game },
+      }),
+    )
+  say(card)
+  expect(await screen.findByRole('heading', { name: 'Which track is it?' })).toBeTruthy()
+  expect(screen.getByText('Streak 2', { exact: false })).toBeTruthy()
+  expect(screen.getByText('Not “Lucky”: −3 s')).toBeTruthy()
+  expect(screen.getByRole('timer')).toBeTruthy()
+  expect(screen.queryByText('Radiohead · OK Computer · 1997')).toBeNull()
+
+  say({ ...card, details: 'Radiohead · OK Computer · 1997' })
+  expect(await screen.findByText('Radiohead · OK Computer · 1997')).toBeTruthy()
+
+  say({
+    ...card,
+    phase: 'won',
+    clock: null,
+    details: 'Radiohead · OK Computer · 1997',
+    title: 'Airbag',
+    feedback: null,
+    result: 'Correct! +22',
+  })
+  expect(await screen.findByRole('heading', { name: 'Airbag' })).toBeTruthy()
+  expect(screen.getByRole('status')).toHaveTextContent('Correct! +22')
+  expect(screen.queryByRole('timer')).toBeNull()
+  player.close()
+})

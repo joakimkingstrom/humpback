@@ -1,16 +1,24 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { TvDegrees, TvQuiz } from './tvGame'
+import type { TvDegrees, TvIntro, TvQuiz } from './tvGame'
 
-// A Chromecast that shows games, without Google's library: what the computer tells it.
+// A Chromecast that shows games, without Google's library: what the computer tells it, and
+// what it says back.
 const told: unknown[] = []
-vi.mock('./cast', () => ({ castsGames: () => true, tellReceiver: (m: unknown) => told.push(m) }))
-const { castGame, picturesOf, playGameSample, stopGameSample } = await import('./castGame')
+type Said = { type?: string; playing?: string }
+const hearing: { match: (m: Said) => boolean; ms: number; heard: (said: boolean) => void }[] = []
+vi.mock('./cast', () => ({
+  castsGames: () => true,
+  tellReceiver: (m: unknown) => told.push(m),
+  hearFromReceiver: (match: (m: Said) => boolean, ms: number) => new Promise((heard) => hearing.push({ match, ms, heard })),
+}))
+const { castGame, picturesOf, playGameSample, playRoundClip, ROUND_WAIT_MS, stopGameSample } = await import('./castGame')
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let signedAsk: string[][] = []
 
 beforeEach(() => {
   told.length = 0
+  hearing.length = 0
   signedAsk = []
   vi.stubGlobal(
     'fetch',
@@ -99,4 +107,26 @@ it('plays a game’s music on the Chromecast, from where the music starts', asyn
   expect(told).toEqual([{ type: 'clip', url: 'https://music.example.com/api/cast/k/t', start: 1.8 }])
   stopGameSample()
   expect(told.at(-1)).toEqual({ type: 'clip', url: null })
+})
+
+it('asks for Guess the intro’s card picture', () => {
+  const card = { game: 'intro', thumb: '/library/metadata/7/thumb/1' } as unknown as TvIntro
+  expect(picturesOf(card)).toEqual(['/library/metadata/7/thumb/1'])
+})
+
+it('starts a round’s clock once the Chromecast says the music has', async () => {
+  let started = false
+  const round = playRoundClip(5, 'game:5:track:1', { item_key: 300, url: '/x', start_ms: 1800, quiet_intro: false }).then(() => {
+    started = true
+  })
+  await vi.waitFor(() => expect(hearing).toHaveLength(1))
+  const sent = told.at(-1) as { type: string; url: string; start: number; id: string }
+  expect(sent).toMatchObject({ type: 'clip', url: 'https://music.example.com/api/cast/k/t', start: 1.8 })
+  expect(hearing[0].ms).toBe(ROUND_WAIT_MS)
+  expect(hearing[0].match({ type: 'clip', playing: 'another' })).toBe(false)
+  expect(started).toBe(false)
+  expect(hearing[0].match({ type: 'clip', playing: sent.id })).toBe(true)
+  hearing[0].heard(true)
+  await round
+  expect(started).toBe(true)
 })
