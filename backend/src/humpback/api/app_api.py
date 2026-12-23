@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 34
+API_LEVEL = 35
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -167,6 +167,18 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),
+    # Games: the quiz (its kinds, a game, each answer, the scores) and Six degrees (whether it
+    # can be played, a game, each click, undo, giving up, the scores).
+    ("get", f"{L}/quiz/kinds"),
+    ("post", f"{L}/quiz"),
+    ("post", "/api/quiz/{game_id}/answers"),
+    ("get", "/api/quiz/leaderboard"),
+    ("get", f"{L}/six-degrees"),
+    ("post", f"{L}/six-degrees"),
+    ("post", "/api/six-degrees/{game_id}/moves"),
+    ("post", "/api/six-degrees/{game_id}/undo"),
+    ("post", "/api/six-degrees/{game_id}/give-up"),
+    ("get", "/api/six-degrees/leaderboard"),
 )
 
 # Words for people, not shapes: left out of the contract, so rewording a docstring isn't a change.
