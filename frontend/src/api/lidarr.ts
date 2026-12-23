@@ -111,3 +111,53 @@ export function useAddLidarrArtist() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['lidarr', 'artists'] }),
   })
 }
+
+export type BetterCopy = Schemas['LidarrCopyOut']
+
+const copyKey = (libraryId: number, albumKey: number) => ['lidarr', 'better-copy', libraryId, albumKey] as const
+
+/** Admins: how good Lidarr's copy of an album is (asked again every few seconds while
+ * something's downloading for it, or `watching` after choosing one). */
+export function useBetterCopy(libraryId: number, albumKey: number, watching: boolean) {
+  return useQuery({
+    queryKey: copyKey(libraryId, albumKey),
+    retry: false,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/libraries/{library_id}/library/albums/{item_key}/better-copy', {
+          params: { path: { library_id: libraryId, item_key: albumKey } },
+        }),
+      ),
+    refetchInterval: (q) => (watching || (q.state.data?.downloading.length ?? 0) > 0 ? 5_000 : false),
+  })
+}
+
+/** The better copies Lidarr's indexers have, the best first (slow: it asks them all). */
+export function useBetterReleases(libraryId: number, albumKey: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...copyKey(libraryId, albumKey), 'releases'],
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/libraries/{library_id}/library/albums/{item_key}/better-copy/releases', {
+          params: { path: { library_id: libraryId, item_key: albumKey } },
+        }),
+      ),
+  })
+}
+
+/** Have Lidarr look for a better copy by itself (while the files are below its aim). */
+export function useSearchBetterCopy(libraryId: number, albumKey: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/library/albums/{item_key}/better-copy/search', {
+          params: { path: { library_id: libraryId, item_key: albumKey } },
+        }),
+      ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: copyKey(libraryId, albumKey), exact: true }),
+  })
+}
