@@ -138,6 +138,7 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries/1/quiz' && input.method === 'POST') {
         const body = await input.json()
         started.push(body)
+        if (body.players) return json({ ...QUIZ, id: 9, count: 2, players: body.players }, 201)
         return json(body.level === 'adaptive' ? ADAPTIVE : QUIZ, 201)
       }
       if (url.pathname === '/api/quiz/8/answers') {
@@ -174,6 +175,24 @@ beforeEach(() => {
           ]
         return json({ correct, answer: ANSWERS[body.question], points, score, finished })
       }
+      if (url.pathname === '/api/quiz/9/answers') {
+        // Taking turns: Sam has the first question, Alex the second.
+        const body = await input.json()
+        answered.push(body)
+        const correct = body.choice === ANSWERS[body.question]
+        const points = correct ? 190 : 0
+        const scores = [0, 0]
+        answered.forEach((a, i) => (scores[i % 2] += a.choice === ANSWERS[a.question] ? 190 : 0))
+        return json({
+          correct,
+          answer: ANSWERS[body.question],
+          points,
+          score: scores[0] + scores[1],
+          finished: body.question === 1,
+          scores,
+        })
+      }
+      if (url.pathname === '/api/parties') return json([])
       if (url.pathname === '/api/quiz/leaderboard') return json(board)
       if (url.pathname === '/api/libraries/1/six-degrees' && input.method === 'POST') return json(DEGREES, 201)
       if (url.pathname === '/api/libraries/1/six-degrees') return json({ have: 60, need: 50 })
@@ -454,4 +473,49 @@ it('puts the quiz on the TV window while it’s open, and plays it from here as 
   await waitFor(() => expect(shown.at(-1)?.game).toBeNull())
   stop()
   tv.close()
+})
+
+it('takes turns at the quiz: each player has their own question, Ready starts it, and the scores are theirs', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Take turns' }))
+  fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Sam' } })
+  // Not until each has a name of their own.
+  fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'sam' } })
+  expect(screen.getByText('Each player needs a name of their own.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Start the quiz' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Alex' } })
+  fireEvent.click(within(screen.getByRole('group', { name: 'Questions each' })).getByRole('button', { name: '3' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'medium', players: ['Sam', 'Alex'], each: 3 }]))
+  expect(JSON.parse(localStorage.getItem('game-players')!)).toEqual({ on: true, names: ['Sam', 'Alex'] })
+
+  // Sam first: the question waits for Ready.
+  expect(await screen.findByRole('heading', { name: 'Sam' })).toBeTruthy()
+  expect(screen.queryByText('Who has been a member of Portishead?')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Beth Gibbons/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+  // Then Alex, with the scores so far.
+  expect(await screen.findByRole('heading', { name: 'Alex' })).toBeTruthy()
+  expect(
+    within(screen.getByRole('list', { name: 'The scores' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['🥇Sam190', 'Alex0'])
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }))
+  expect(await screen.findByText('Where are Radiohead from?')).toBeTruthy()
+  expect(screen.getByText('Alex', { selector: 'span' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Sweden/ }))
+  expect(await screen.findByText('Not that one')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Your score' }))
+  expect(await screen.findByText('Sam wins')).toBeTruthy()
 })

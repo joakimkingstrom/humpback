@@ -3638,7 +3638,8 @@ export interface paths {
          * Start Quiz
          * @description A new game: ten questions at the level asked for, without their answers. An adaptive
          *     game starts with one, at the player's level from their last adaptive game; each answer
-         *     brings the next.
+         *     brings the next. Taking turns (`players`): `each` questions for each of them, in turn
+         *     (an adaptive one starts everyone at the same level, and follows each on their own).
          */
         post: operations["start_quiz_api_libraries__library_id__quiz_post"];
         delete?: never;
@@ -3663,9 +3664,30 @@ export interface paths {
         /**
          * Start
          * @description A new game: five rounds, each a start and a goal six clicks apart or fewer, the first
-         *     one ready to play.
+         *     one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn.
          */
         post: operations["start_api_libraries__library_id__six_degrees_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parties
+         * @description Your latest finished games taken in turns (the quiz's and Six degrees'), the newest
+         *     first: who played, and each one's score.
+         */
+        get: operations["parties_api_parties_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20074,6 +20096,36 @@ export interface components {
             link: string;
         };
         /**
+         * PartyOut
+         * @description A finished game played taking turns.
+         */
+        PartyOut: {
+            /**
+             * Game
+             * @enum {string}
+             */
+            game: "quiz" | "six_degrees";
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @description The quiz's level.
+             */
+            level?: ("easy" | "medium" | "hard" | "adaptive") | null;
+            /** Players */
+            players: string[];
+            /**
+             * Scores
+             * @description Each player's score, in their order.
+             */
+            scores: number[];
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+        };
+        /**
          * PasskeyAnswer
          * @description What the browser's passkey prompt gave back (its `toJSON()`).
          */
@@ -22086,6 +22138,11 @@ export interface components {
              * @description An adaptive game: the player's level now (0 to 1).
              */
             skill?: number | null;
+            /**
+             * Scores
+             * @description Taking turns: each player's score so far, in their order.
+             */
+            scores?: number[] | null;
         };
         /** QuizChoiceOut */
         QuizChoiceOut: {
@@ -22114,6 +22171,16 @@ export interface components {
         };
         /** QuizIn */
         QuizIn: {
+            /**
+             * Players
+             * @description Taking turns: the players' names, in the order they play. None: one player.
+             */
+            players?: string[] | null;
+            /**
+             * Each
+             * @description Taking turns: how many questions or rounds each player has.
+             */
+            each?: number | null;
             /**
              * Level
              * @default medium
@@ -22199,6 +22266,11 @@ export interface components {
              * @description An adaptive game: the player's level as it starts (0 to 1).
              */
             skill?: number | null;
+            /**
+             * Players
+             * @description Taking turns: the players, in order (question i is player i % players).
+             */
+            players?: string[] | null;
         };
         /** QuizQuestionOut */
         QuizQuestionOut: {
@@ -24196,6 +24268,22 @@ export interface components {
             rating: ("amazing" | "great" | "decent" | "there") | null;
             points: components["schemas"]["SixDegreesPointsOut"] | null;
         };
+        /**
+         * SixDegreesIn
+         * @description A new game: one player, or players taking turns.
+         */
+        SixDegreesIn: {
+            /**
+             * Players
+             * @description Taking turns: the players' names, in the order they play. None: one player.
+             */
+            players?: string[] | null;
+            /**
+             * Each
+             * @description Taking turns: how many questions or rounds each player has.
+             */
+            each?: number | null;
+        };
         /** SixDegreesLeaderboardRow */
         SixDegreesLeaderboardRow: {
             /** User Id */
@@ -24275,6 +24363,11 @@ export interface components {
              */
             most_clicks: number;
             round: components["schemas"]["SixDegreesRoundOut"];
+            /**
+             * Players
+             * @description Taking turns: the players, in order (round i is player i % players).
+             */
+            players?: string[] | null;
         };
         /** SixDegreesPointsOut */
         SixDegreesPointsOut: {
@@ -24375,6 +24468,11 @@ export interface components {
             score: number;
             /** Finished */
             finished: boolean;
+            /**
+             * Scores
+             * @description Taking turns: each player's score so far, in their order.
+             */
+            scores?: number[] | null;
         };
         /** SkipAlbumsIn */
         SkipAlbumsIn: {
@@ -34078,7 +34176,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -34096,6 +34198,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parties_api_parties_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOut"][];
                 };
             };
         };

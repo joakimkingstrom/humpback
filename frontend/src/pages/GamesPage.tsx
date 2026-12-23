@@ -14,6 +14,7 @@ import {
   type QuizLevel,
 } from '../api/quiz'
 import { useGameStats, type GameMode } from '../api/game'
+import { useParties, useStoredPlayers, turnsFrom, winnerLine, type Party } from '../api/parties'
 import { useSixDegreesLeaderboard, useSixDegreesReady, useStartSixDegrees, type SixDegrees } from '../api/sixDegrees'
 import { unlockAudio } from '../audio'
 import { buttonClass } from '../components/looks'
@@ -22,6 +23,7 @@ import { SixDegreesGame } from '../components/SixDegreesGame'
 import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
+import { PartyScores, PlayersCard } from '../components/Turns'
 import { TvWindowButton } from '../components/TvWindowButton'
 import { Avatar, Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
@@ -54,6 +56,9 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
 }
 
 const MEDALS = ['🥇', '🥈', '🥉']
+// Taking turns: how many questions (the quiz) or rounds (Six degrees) each player has.
+const QUIZ_EACH = ['3', '5', '10'] as const
+const DEGREES_EACH = ['1', '2', '3'] as const
 
 /** Play's Games: the quiz, Guess the intro, Six degrees, and the scores. */
 export function GamesPage() {
@@ -67,10 +72,17 @@ function Games({ libraryId }: { libraryId: number }) {
   const [moveOn, setMoveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [game, setGame] = useState<Quiz | null>(null)
   const [degrees, setDegrees] = useState<SixDegrees | null>(null)
+  const [players, setPlayers] = useStoredPlayers()
+  const [quizEach, setQuizEach] = useStoredChoice('quiz-each', QUIZ_EACH, '5')
+  const [degreesEach, setDegreesEach] = useStoredChoice('six-degrees-each', DEGREES_EACH, '2')
   const start = useStartQuiz(libraryId)
   const startDegrees = useStartSixDegrees(libraryId)
-  const play = () => start.mutate(level, { onSuccess: setGame })
-  const playDegrees = () => startDegrees.mutate(undefined, { onSuccess: setDegrees })
+  const quizTurns = turnsFrom(players, Number(quizEach))
+  const degreesTurns = turnsFrom(players, Number(degreesEach))
+  // Taking turns with names that won't do: not until they're put right.
+  const held = players.on && !quizTurns
+  const play = () => start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  const playDegrees = () => startDegrees.mutate(degreesTurns, { onSuccess: setDegrees })
 
   if (degrees)
     return (
@@ -105,6 +117,7 @@ function Games({ libraryId }: { libraryId: number }) {
       <PageTitle help="Games made from your library and what you play." action={<TvWindowButton game />}>
         Games
       </PageTitle>
+      <PlayersCard players={players} onChange={setPlayers} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card
           title="The quiz"
@@ -112,10 +125,20 @@ function Games({ libraryId }: { libraryId: number }) {
         >
           <div className="space-y-4">
             <Segmented label="Level" value={level} options={LEVELS} onChange={setLevel} tips={LEVEL_HELP} />
+            {players.on && (
+              <Segmented
+                label="Questions each"
+                prefix="Questions each"
+                value={quizEach}
+                options={QUIZ_EACH.map((n) => [n, n])}
+                onChange={setQuizEach}
+                size="sm"
+              />
+            )}
             <QuizKinds libraryId={libraryId} />
             {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Button variant="primary" busy={start.isPending} onClick={play}>
+              <Button variant="primary" busy={start.isPending} disabled={held} onClick={play}>
                 Start the quiz
               </Button>
               <SwitchRow
@@ -151,11 +174,24 @@ function Games({ libraryId }: { libraryId: number }) {
         >
           <div className="space-y-4">
             <DegreesReady libraryId={libraryId} />
+            {players.on && (
+              <div>
+                <Segmented
+                  label="Rounds each"
+                  prefix="Rounds each"
+                  value={degreesEach}
+                  options={DEGREES_EACH.map((n) => [n, n])}
+                  onChange={setDegreesEach}
+                  size="sm"
+                />
+              </div>
+            )}
             {startDegrees.isError && <Notice tone="error">{errorMessage(startDegrees.error)}</Notice>}
             {/* (The tap also lets iPhones play the music.) */}
             <Button
               variant="primary"
               busy={startDegrees.isPending}
+              disabled={held}
               onClick={() => {
                 unlockAudio()
                 playDegrees()
@@ -166,6 +202,7 @@ function Games({ libraryId }: { libraryId: number }) {
           </div>
         </Card>
       </div>
+      <Parties />
       <Scores />
       <DegreesScores />
     </div>
@@ -246,6 +283,33 @@ function QuizKinds({ libraryId }: { libraryId: number }) {
         )
       })}
     </ul>
+  )
+}
+
+const GAME_NAMES: Record<Party['game'], string> = { quiz: 'The quiz', six_degrees: 'Six degrees' }
+
+/** Your latest games played taking turns: who won, and everyone's score. */
+function Parties() {
+  const parties = useParties()
+  if (!parties.data?.length) return null
+  return (
+    <section className="space-y-3" aria-label="Parties">
+      <h2 className="font-display text-lg font-semibold">Parties</h2>
+      <ol className="grid gap-3 md:grid-cols-2">
+        {parties.data.map((p) => (
+          <li key={`${p.game}-${p.id}`} className="space-y-2 rounded-2xl border border-border bg-surface p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">{winnerLine(p.players, p.scores)}</span>
+              <span className="text-xs text-muted">
+                {GAME_NAMES[p.game]}
+                {p.level ? ` · ${LEVELS.find(([l]) => l === p.level)?.[1] ?? p.level}` : ''} · {formatRelative(p.finished_at)}
+              </span>
+            </div>
+            <PartyScores players={p.players} scores={p.scores} />
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     PrimaryKeyConstraint,
+    SmallInteger,
     String,
     Text,
     func,
@@ -88,6 +89,12 @@ class QuizGame(Base):
     answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     score: Mapped[int] = mapped_column(default=0)
     correct: Mapped[int] = mapped_column(default=0)
+    # Taking turns: the players' names (question i is player i % len's), and how many
+    # questions each has. None: one player, the signed-in one. Such a game counts only among
+    # the parties, not on the leaderboard. (An adaptive one keeps each player's level in their
+    # answers, as "skill".)
+    players: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    each: Mapped[int | None] = mapped_column(SmallInteger)
     started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[dt.datetime | None]
 
@@ -111,6 +118,10 @@ class SixDegreesGame(Base):
     current: Mapped[int] = mapped_column(default=0)  # the round being played
     score: Mapped[int] = mapped_column(default=0)
     reached: Mapped[int] = mapped_column(default=0)  # rounds whose goal was reached
+    # Taking turns: the players' names (round i is player i % len's), and how many rounds each
+    # has. None: one player. Such a game counts only among the parties, not on the leaderboard.
+    players: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    each: Mapped[int | None] = mapped_column(SmallInteger)
     started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[dt.datetime | None]
 

@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 35
+API_LEVEL = 36
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -179,6 +179,7 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", "/api/six-degrees/{game_id}/undo"),
     ("post", "/api/six-degrees/{game_id}/give-up"),
     ("get", "/api/six-degrees/leaderboard"),
+    ("get", "/api/parties"),
 )
 
 # Words for people, not shapes: left out of the contract, so rewording a docstring isn't a change.

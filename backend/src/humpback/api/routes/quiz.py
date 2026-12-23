@@ -59,6 +59,8 @@ LYRIC_OTHERS = 120
 UNFINISHED = dt.timedelta(days=1)
 # A number one this long (or longer) is more likely a gap in Wikipedia's list: not asked about.
 LONGEST_RUN = dt.timedelta(days=365)
+# Taking turns: each player's questions, unless asked otherwise.
+EACH = 5
 
 
 async def _scrobbles(db: AsyncSession, user_id: int, *columns: Any) -> dict[Any, int]:
@@ -360,31 +362,37 @@ async def quiz_kinds(library_id: int, db: DbDep, user: UserDep) -> list[QuizKind
 async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) -> QuizOut:
     """A new game: ten questions at the level asked for, without their answers. An adaptive
     game starts with one, at the player's level from their last adaptive game; each answer
-    brings the next."""
+    brings the next. Taking turns (`players`): `each` questions for each of them, in turn
+    (an adaptive one starts everyone at the same level, and follows each on their own)."""
     conn = await get_connection(db, user, library_id)
     rng = random.Random()  # noqa: S311 - a game, not a secret
     data = await load(db, user, conn, body.level, rng)
+    each = (body.each or EACH) if body.players else None
+    count = len(body.players) * each if body.players and each else quiz.QUESTIONS
     bank: list[dict[str, Any]] | None = None
     skill: float | None = None
     if body.level == "adaptive":
         bank = [_stored(q) for q in quiz.make_bank(data, rng)]
-        enough = len(bank) >= quiz.QUESTIONS
-        skill = await db.scalar(
-            select(QuizGame.skill)
-            .where(
-                QuizGame.user_id == user.id,
-                QuizGame.level == "adaptive",
-                QuizGame.skill.is_not(None),
+        enough = len(bank) >= count
+        if not body.players:
+            skill = await db.scalar(
+                select(QuizGame.skill)
+                .where(
+                    QuizGame.user_id == user.id,
+                    QuizGame.level == "adaptive",
+                    QuizGame.skill.is_not(None),
+                    QuizGame.players.is_(None),
+                )
+                .order_by(QuizGame.started_at.desc())
+                .limit(1)
             )
-            .order_by(QuizGame.started_at.desc())
-            .limit(1)
-        )
-        skill = quiz.ADAPTIVE_START if skill is None else skill
-        first = quiz.pick_next(bank, skill, []) if enough else None
+        start_at = quiz.ADAPTIVE_START if skill is None else skill
+        skill = None if body.players else start_at
+        first = quiz.pick_next(bank, start_at, []) if enough else None
         stored = [bank.pop(first)] if first is not None else []
     else:
-        stored = [_stored(q) for q in quiz.make_quiz(data, body.level, rng)]
-        enough = len(stored) >= quiz.QUESTIONS
+        stored = [_stored(q) for q in quiz.make_quiz(data, body.level, rng, count=count)]
+        enough = len(stored) >= count
     if not enough:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "There isn't enough to ask about in this library yet."
@@ -406,6 +414,8 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         correct=0,
         bank=bank,
         skill=skill,
+        players=body.players,
+        each=each,
     )
     db.add(game)
     await db.commit()
@@ -413,10 +423,34 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         id=game.id,
         level=body.level,
         seconds=quiz.SECONDS,
-        count=quiz.QUESTIONS,
+        count=count,
         questions=[_public(q) for q in stored],
         skill=skill,
+        players=body.players,
     )
+
+
+def _count(game: QuizGame) -> int:
+    """How many questions the game has."""
+    return len(game.players) * game.each if game.players and game.each else quiz.QUESTIONS
+
+
+def quiz_scores(game: QuizGame) -> list[int] | None:
+    """Taking turns: each player's points so far, in their order."""
+    if not game.players:
+        return None
+    n = len(game.players)
+    scores = [0] * n
+    for i, a in enumerate(game.answers):
+        scores[i % n] += int(a["points"])
+    return scores
+
+
+def _player_skill(game: QuizGame, player: int) -> float:
+    """Taking turns, adaptive: a player's level after their latest answer."""
+    n = len(game.players or [])
+    mine = [a for i, a in enumerate(game.answers) if i % n == player and "skill" in a]
+    return float(mine[-1]["skill"]) if mine else quiz.ADAPTIVE_START
 
 
 def _stored(q: quiz.Question) -> dict[str, Any]:
@@ -443,20 +477,25 @@ async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> 
     correct = body.choice is not None and body.choice == question["answer"]
     ms = min(body.ms, quiz.SECONDS * 1000)
     got = quiz.points(correct, ms)
-    game.answers = [
-        *game.answers,
-        {"choice": body.choice, "ms": ms, "correct": correct, "points": got},
-    ]
+    given: dict[str, Any] = {"choice": body.choice, "ms": ms, "correct": correct, "points": got}
+    n = len(game.players) if game.players else 0
+    if game.level == "adaptive" and n:
+        # Each player's own level, kept with their answers.
+        given["skill"] = quiz.next_level(_player_skill(game, body.question % n), correct, ms)
+    game.answers = [*game.answers, given]
     game.score += got
     game.correct += int(correct)
     following: dict[str, Any] | None = None
     if game.level == "adaptive":
-        level = quiz.ADAPTIVE_START if game.skill is None else game.skill
-        game.skill = quiz.next_level(level, correct, ms)
+        if n:
+            next_skill = _player_skill(game, len(game.answers) % n)
+        else:
+            level = quiz.ADAPTIVE_START if game.skill is None else game.skill
+            game.skill = next_skill = quiz.next_level(level, correct, ms)
         bank = list(game.bank or [])
         pick = None
-        if len(game.answers) < quiz.QUESTIONS:
-            pick = quiz.pick_next(bank, game.skill, [q["kind"] for q in game.questions])
+        if len(game.answers) < _count(game):
+            pick = quiz.pick_next(bank, next_skill, [q["kind"] for q in game.questions])
         if pick is not None:
             following = bank.pop(pick)
             game.questions = [*game.questions, following]
@@ -474,6 +513,7 @@ async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> 
         finished=finished,
         next=_public(following) if following else None,
         skill=game.skill,
+        scores=quiz_scores(game),
     )
 
 
@@ -483,7 +523,11 @@ async def quiz_leaderboard(
 ) -> list[QuizLeaderboardRow]:
     """Everyone's finished games on this server (at one level, or all): the most points
     first, with their best and latest game."""
-    filters: list[ColumnElement[bool]] = [QuizGame.finished_at.is_not(None)]
+    # (A game played taking turns isn't one player's: it counts among the parties only.)
+    filters: list[ColumnElement[bool]] = [
+        QuizGame.finished_at.is_not(None),
+        QuizGame.players.is_(None),
+    ]
     if level:
         filters.append(QuizGame.level == level)
     totals = await db.execute(

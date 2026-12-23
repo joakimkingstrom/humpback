@@ -14,6 +14,7 @@ import {
   type SixDegreesRound,
   type SixDegreesStep,
 } from '../api/sixDegrees'
+import { turnOf } from '../api/parties'
 import { playSample, stopAudio } from '../audio'
 import { formatCount } from '../format'
 import { useGameOnTv, useTvClock, useTvGame } from '../player/tvGame'
@@ -21,6 +22,7 @@ import { useStoredChoice } from '../storedChoice'
 import { RoundClock } from './IntroGame'
 import { iconButton } from './looks'
 import { Tooltip } from './Tooltip'
+import { Handover, PartyOver } from './Turns'
 import { TvWindowButton } from './TvWindowButton'
 import { Button, Notice, UndoIcon } from './ui'
 
@@ -39,7 +41,8 @@ const DIRECTION_TEXT: Record<NonNullable<Direction>, string> = { closer: 'text-o
  * whether it brought the goal nearer. Each click has its own countdown (out of time counts
  * as a click). Undo goes back one artist; after the free ones, each costs points. The
  * server keeps the shortest ways, and shows one when the round ends. On a TV (the TV window),
- * the round shows there and this is the remote: the artists' names only.
+ * the round shows there and this is the remote: the artists' names only. Taking turns, each
+ * round is one player's: before it, the game says whose turn it is and waits for Ready.
  */
 export function SixDegreesGame({
   libraryId,
@@ -63,7 +66,11 @@ export function SixDegreesGame({
   const [music, setMusic] = useStoredChoice(MUSIC_KEY, MUSIC, 'on')
   const step = useSixDegreesStep()
   const limit = game.seconds * 1000
-  const waiting = ended === null && !over && !step.isPending
+  const players = game.players?.length ? game.players : null
+  const [ready, setReady] = useState(!players)
+  const [scores, setScores] = useState<number[]>(() => players?.map(() => 0) ?? [])
+  const turn = turnOf(players, round.number)
+  const waiting = ended === null && !over && !step.isPending && ready
   const remote = useGameOnTv()
   const clock = useTvClock(shownAt, game.seconds)
   useTvGame({
@@ -77,6 +84,7 @@ export function SixDegreesGame({
     end: ended?.end ?? null,
     clock: ended === null && !over ? clock : null,
     over: over ? { score, reached: ends.map((e) => e.outcome === 'reached') } : null,
+    party: players && turn ? { players, scores, turn, ready } : null,
   })
 
   const restartClock = () => {
@@ -96,6 +104,7 @@ export function SixDegreesGame({
     setRound(out.round)
     setDirection(out.direction)
     setScore(out.score)
+    if (out.scores) setScores(out.scores)
     if (out.end) {
       setEnded(out)
       setEnds((done) => [...done, out.end!])
@@ -117,13 +126,31 @@ export function SixDegreesGame({
   const undo = () => step.mutate({ game: game.id, kind: 'undo', round: round.number }, { onSuccess: took })
   const giveUp = () => step.mutate({ game: game.id, kind: 'give-up', round: round.number }, { onSuccess: took })
 
-  // The start's music as a round begins (the first after Start, the rest after Next).
+  // Taking turns: the next player has the screen, and the clock starts.
+  const begin = () => {
+    setReady(true)
+    restartClock()
+  }
+  useEffect(() => {
+    if (ready || over) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.target instanceof HTMLInputElement) return
+      setReady(true)
+      const at = performance.now()
+      setShownAt(at)
+      setNow(at)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [over, ready])
+
+  // The start's music as a round begins (the first after Start or Ready, the rest after Next).
   const heardStart = useRef<number | null>(null)
   useEffect(() => {
-    if (heardStart.current === round.number || ended || over) return
+    if (heardStart.current === round.number || ended || over || !ready) return
     heardStart.current = round.number
     hear(round.start)
-  }, [ended, hear, over, round.number, round.start])
+  }, [ended, hear, over, ready, round.number, round.start])
 
   // Music off stops it; leaving the game too.
   useEffect(() => {
@@ -152,8 +179,11 @@ export function SixDegreesGame({
     setRound(ended.next)
     setDirection(null)
     setEnded(null)
+    setReady(!players)
     restartClock()
   }
+
+  if (over && players) return <PartyOver title="Six degrees" players={players} scores={scores} onAgain={onAgain} onClose={onClose} />
 
   if (over) {
     const reached = ends.filter((e) => e.outcome === 'reached').length
@@ -190,94 +220,109 @@ export function SixDegreesGame({
     <section aria-label={`Round ${round.number + 1} of ${game.rounds}`} className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span className="tabular-nums">
-          Round {round.number + 1} of {game.rounds} · {round.clicks} {round.clicks === 1 ? 'click' : 'clicks'}
+          Round {round.number + 1} of {game.rounds}
+          {turn ? (
+            <>
+              {' '}
+              · <span className="font-semibold text-text">{turn}</span>&rsquo;s turn
+            </>
+          ) : null}{' '}
+          · {round.clicks} {round.clicks === 1 ? 'click' : 'clicks'}
         </span>
         <span className="ml-auto tabular-nums">
-          <span className="font-semibold text-text">{formatCount(score)}</span> points
+          <span className="font-semibold text-text">{formatCount(players ? scores[round.number % players.length] : score)}</span> points
         </span>
         <TvWindowButton game />
       </div>
-      {ended ? <div className="h-6" /> : <RoundClock elapsed={elapsed} length={game.seconds} loading={false} />}
-      {remote ? (
-        <p className="flex items-center justify-center gap-2 text-center font-display text-lg font-bold">
-          <span className="min-w-0 truncate">{round.start.title}</span>
-          <ArrowIcon />
-          <span className="min-w-0 truncate">{round.goal.title}</span>
-        </p>
+      {!ready && turn && players ? (
+        <Handover name={turn} players={players} scores={scores} first={round.number === 0} onReady={begin} />
       ) : (
-        <div className="flex items-center justify-center gap-3 sm:gap-6">
-          <End libraryId={libraryId} artist={round.start} label="From" />
-          <ArrowIcon />
-          <End libraryId={libraryId} artist={round.goal} label="To" />
-        </div>
-      )}
-      <Trail path={round.path} />
-      {ended?.end ? (
-        <RoundEnd end={ended.end} path={round.path} last={ended.finished || !ended.next} onNext={next} />
-      ) : (
-        <div className={`space-y-3 rounded-2xl border-2 p-3 transition-colors duration-500 sm:p-4 ${DIRECTION_LOOKS[direction ?? 'none']}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold">
-              Sounds like <span className="text-accent">{at.title}</span>
-            </h2>
-            <p className={`text-sm font-semibold ${direction ? DIRECTION_TEXT[direction] : 'text-muted'}`} aria-live="polite">
-              {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Pick where to go first' : ''}
+        <>
+          {ended ? <div className="h-6" /> : <RoundClock elapsed={elapsed} length={game.seconds} loading={false} />}
+          {remote ? (
+            <p className="flex items-center justify-center gap-2 text-center font-display text-lg font-bold">
+              <span className="min-w-0 truncate">{round.start.title}</span>
+              <ArrowIcon />
+              <span className="min-w-0 truncate">{round.goal.title}</span>
             </p>
-          </div>
-          <ul className={`grid gap-2 ${remote ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'}`}>
-            {round.choices.map((artist) => (
-              <li key={artist.key}>
-                <Choice
-                  libraryId={libraryId}
-                  artist={artist}
-                  goal={artist.key === round.goal.key}
-                  big={remote}
-                  disabled={!waiting}
-                  onChoose={() => click(artist)}
-                />
-              </li>
-            ))}
-          </ul>
-          {round.choices.length === 0 && <p className="text-sm text-muted">Nothing sounds like them here. Undo, or give up.</p>}
-        </div>
-      )}
-      {!ended && (
-        <div className="flex min-h-10 items-center justify-center gap-2" aria-live="polite">
-          {step.isError && <Notice tone="error">{errorMessage(step.error)}</Notice>}
-          <Tooltip
-            content={
-              freeLeft > 0
-                ? `Back to the artist before (${freeLeft} free ${freeLeft === 1 ? 'undo' : 'undos'} left this round)`
-                : `Back to the artist before (costs ${game.undo_cost} points)`
-            }
-          >
-            <button
-              type="button"
-              className={iconButton}
-              aria-label="Undo"
-              disabled={round.path.length < 2 || step.isPending}
-              onClick={undo}
+          ) : (
+            <div className="flex items-center justify-center gap-3 sm:gap-6">
+              <End libraryId={libraryId} artist={round.start} label="From" />
+              <ArrowIcon />
+              <End libraryId={libraryId} artist={round.goal} label="To" />
+            </div>
+          )}
+          <Trail path={round.path} />
+          {ended?.end ? (
+            <RoundEnd end={ended.end} path={round.path} last={ended.finished || !ended.next} onNext={next} />
+          ) : (
+            <div
+              className={`space-y-3 rounded-2xl border-2 p-3 transition-colors duration-500 sm:p-4 ${DIRECTION_LOOKS[direction ?? 'none']}`}
             >
-              <UndoIcon className="size-5" />
-            </button>
-          </Tooltip>
-          <Tooltip content={music === 'on' ? 'Their music: on' : 'Their music: off'}>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label="Their music"
-              aria-pressed={music === 'on'}
-              onClick={() => setMusic(music === 'on' ? 'off' : 'on')}
-            >
-              <SpeakerIcon off={music === 'off'} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Give up, and see the shortest way">
-            <button type="button" className={iconButton} aria-label="Give up" disabled={step.isPending} onClick={giveUp}>
-              <FlagIcon />
-            </button>
-          </Tooltip>
-        </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold">
+                  Sounds like <span className="text-accent">{at.title}</span>
+                </h2>
+                <p className={`text-sm font-semibold ${direction ? DIRECTION_TEXT[direction] : 'text-muted'}`} aria-live="polite">
+                  {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Pick where to go first' : ''}
+                </p>
+              </div>
+              <ul className={`grid gap-2 ${remote ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'}`}>
+                {round.choices.map((artist) => (
+                  <li key={artist.key}>
+                    <Choice
+                      libraryId={libraryId}
+                      artist={artist}
+                      goal={artist.key === round.goal.key}
+                      big={remote}
+                      disabled={!waiting}
+                      onChoose={() => click(artist)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {round.choices.length === 0 && <p className="text-sm text-muted">Nothing sounds like them here. Undo, or give up.</p>}
+            </div>
+          )}
+          {!ended && (
+            <div className="flex min-h-10 items-center justify-center gap-2" aria-live="polite">
+              {step.isError && <Notice tone="error">{errorMessage(step.error)}</Notice>}
+              <Tooltip
+                content={
+                  freeLeft > 0
+                    ? `Back to the artist before (${freeLeft} free ${freeLeft === 1 ? 'undo' : 'undos'} left this round)`
+                    : `Back to the artist before (costs ${game.undo_cost} points)`
+                }
+              >
+                <button
+                  type="button"
+                  className={iconButton}
+                  aria-label="Undo"
+                  disabled={round.path.length < 2 || step.isPending}
+                  onClick={undo}
+                >
+                  <UndoIcon className="size-5" />
+                </button>
+              </Tooltip>
+              <Tooltip content={music === 'on' ? 'Their music: on' : 'Their music: off'}>
+                <button
+                  type="button"
+                  className={iconButton}
+                  aria-label="Their music"
+                  aria-pressed={music === 'on'}
+                  onClick={() => setMusic(music === 'on' ? 'off' : 'on')}
+                >
+                  <SpeakerIcon off={music === 'off'} />
+                </button>
+              </Tooltip>
+              <Tooltip content="Give up, and see the shortest way">
+                <button type="button" className={iconButton} aria-label="Give up" disabled={step.isPending} onClick={giveUp}>
+                  <FlagIcon />
+                </button>
+              </Tooltip>
+            </div>
+          )}
+        </>
       )}
     </section>
   )

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { imageUrl } from '../api/library'
 import type { ChoiceState, QuizChoice } from '../api/quiz'
+import { medal, ranked, winnerLine } from '../api/parties'
 import { DIRECTION_WORDS, endHeadline, type SixDegreesArtist } from '../api/sixDegrees'
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
-import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvQuiz } from '../player/tvGame'
+import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvParty, type TvQuiz } from '../player/tvGame'
 
 /**
  * A game on the TV window (player/tvGame.ts): the quiz or Six degrees, big, without controls.
@@ -12,9 +13,60 @@ import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvQuiz } 
  * Always dark, like the rest of the TV window, so its colours are its own.
  */
 export function TvGameView({ view }: { view: TvGame }) {
+  const name = view.game === 'quiz' ? `The quiz · ${view.level}` : 'Six degrees'
+  const party = view.party
   return (
     <div className="absolute inset-0 flex flex-col gap-[1.6vw] px-[6vw] py-[3vw]">
-      {view.game === 'quiz' ? <Quiz view={view} /> : <Degrees view={view} />}
+      {party && view.over ? (
+        <PartyOver name={name} party={party} />
+      ) : party && !party.ready ? (
+        <Handover name={name} party={party} first={view.number === 1} />
+      ) : view.game === 'quiz' ? (
+        <Quiz view={view} />
+      ) : (
+        <Degrees view={view} />
+      )}
+    </div>
+  )
+}
+
+function Standings({ party }: { party: TvParty }) {
+  return (
+    <ol className="mx-auto w-[44vw] space-y-[0.6vw]" aria-label="The scores">
+      {ranked(party.players, party.scores).map((r) => (
+        <li key={r.name} className="flex items-center gap-[1.4vw] rounded-[1vw] bg-white/[.06] px-[1.4vw] py-[0.8vw] text-[2vw]">
+          <span className="w-[3vw] text-center">
+            {r.score > 0 && (medal(r) ?? <span className="tabular-nums text-[#f1efe9]/50">{r.place}</span>)}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left font-semibold">{r.name}</span>
+          <span className="tabular-nums">{formatCount(r.score)}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Between turns: whose turn it is, and the scores so far. */
+function Handover({ name, party, first }: { name: string; party: TvParty; first: boolean }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-[2.4vw] text-center">
+      <p className="text-[1.6vw] font-bold uppercase tracking-[.18em] text-accent">{name}</p>
+      <div>
+        <p className="text-[2vw] text-[#f1efe9]/65">{first ? 'First up' : 'Next up'}</p>
+        <h1 className="font-display text-[7vw] font-extrabold leading-none">{party.turn}</h1>
+      </div>
+      {!first && <Standings party={party} />}
+    </div>
+  )
+}
+
+/** The end of a game taken in turns: who won, and everyone's score. */
+function PartyOver({ name, party }: { name: string; party: TvParty }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-[2.4vw] text-center">
+      <p className="text-[1.6vw] font-bold uppercase tracking-[.18em] text-accent">{name}</p>
+      <h1 className="font-display text-[6vw] font-extrabold leading-none">{winnerLine(party.players, party.scores)}</h1>
+      <Standings party={party} />
     </div>
   )
 }
@@ -37,18 +89,30 @@ const DIRECTION_TEXT = { closer: 'text-ok', same: 'text-warn', further: 'text-da
 const TONE_TEXT = { ok: 'text-ok', danger: 'text-danger', muted: 'text-[#f1efe9]/60' } as const
 const COVER_BLUR = 40 // px at the start, clear by the last tenth (as in the game)
 
-function Top({ name, where, score }: { name: string; where: string; score: number }) {
+function Top({ name, where, score, party }: { name: string; where: string; score: number; party: TvParty | null }) {
   return (
     <div className="flex items-baseline justify-between text-[1.6vw]">
       <span>
         <b className="font-display font-bold text-accent">{name}</b>
         <span className="text-[#f1efe9]/65"> · {where}</span>
+        {party && (
+          <span className="text-[#f1efe9]/65">
+            {' '}
+            · <b className="text-[#f1efe9]">{party.turn}</b>&rsquo;s turn
+          </span>
+        )}
       </span>
       <span className="tabular-nums text-[#f1efe9]/65">
         <b className="font-display text-[2.4vw] font-bold text-[#f1efe9]">{formatCount(score)}</b> points
       </span>
     </div>
   )
+}
+
+/** The points shown: the game's, or taking turns, the player's whose turn it is. */
+function turnScore(view: TvGame): number {
+  const p = view.party
+  return p ? (p.scores[(view.number - 1) % p.players.length] ?? 0) : view.score
 }
 
 /** Seconds gone on the clock, a few times a second. */
@@ -116,7 +180,7 @@ function Quiz({ view }: { view: TvQuiz }) {
   const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
   return (
     <>
-      <Top name="The quiz" where={`Question ${view.number} of ${view.of}`} score={view.score} />
+      <Top name="The quiz" where={`Question ${view.number} of ${view.of}`} score={turnScore(view)} party={view.party} />
       <Clock clock={view.clock} elapsed={elapsed} />
       <div className="flex min-h-0 flex-1 items-center gap-[4vw]">
         {picture && (
@@ -222,7 +286,8 @@ function Degrees({ view }: { view: TvDegrees }) {
       <Top
         name="Six degrees"
         where={`Round ${view.number} of ${view.of} · ${round.clicks} ${round.clicks === 1 ? 'click' : 'clicks'}`}
-        score={view.score}
+        score={turnScore(view)}
+        party={view.party}
       />
       <Clock clock={view.clock} elapsed={elapsed} />
       <div className="flex items-center justify-center gap-[3vw]">

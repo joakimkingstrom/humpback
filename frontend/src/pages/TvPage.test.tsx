@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { TvState } from '../player/tv'
 import { TvPage } from './TvPage'
@@ -103,6 +103,7 @@ it('shows a game instead of what’s playing while one is on, without the switch
     verdict: { text: 'Not that one', tone: 'danger' },
     clock: null,
     over: null,
+    party: null,
   })
   expect(await screen.findByText('Where are Radiohead from?')).toBeTruthy()
   expect(screen.getByText('Question 3 of 10', { exact: false })).toBeTruthy()
@@ -122,6 +123,7 @@ it('shows a game instead of what’s playing while one is on, without the switch
     end: null,
     clock: { startedAt: Date.now(), seconds: 30 },
     over: null,
+    party: null,
   })
   expect(await screen.findByText('Closer')).toBeTruthy()
   expect(screen.getByRole('timer')).toBeTruthy()
@@ -136,8 +138,27 @@ it('shows a game instead of what’s playing while one is on, without the switch
     end: null,
     clock: null,
     over: { score: 1490, reached: [true, true, false, true, true] },
+    party: null,
   })
   expect(await screen.findByText('4 of 5 reached')).toBeTruthy()
+
+  // Taking turns: whose turn it is, then who won.
+  const party = { players: ['Sam', 'Alex'], scores: [300, 120], turn: 'Alex', ready: false }
+  const round = { number: 1, start: a, goal: c, path: [a], choices: [b], clicks: 0, undos: 0 }
+  const turn = { game: 'six-degrees', libraryId: 5, number: 2, of: 4, score: 420, round, direction: null, end: null, clock: null } as const
+  say({ ...turn, over: null, party })
+  expect(await screen.findByRole('heading', { name: 'Alex' })).toBeTruthy()
+  expect(screen.getByText('Next up')).toBeTruthy()
+  expect(
+    within(screen.getByRole('list', { name: 'The scores' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['🥇Sam300', '🥈Alex120'])
+  say({ ...turn, over: null, party: { ...party, ready: true } })
+  expect(await screen.findByText('Alex', { selector: 'b' })).toBeTruthy()
+  expect(screen.queryByText('Next up')).toBeNull()
+  say({ ...turn, over: { score: 420, reached: [true, false, false, false] }, party })
+  expect(await screen.findByRole('heading', { name: 'Sam wins' })).toBeTruthy()
 
   // The game over: back to what's playing.
   say(null)

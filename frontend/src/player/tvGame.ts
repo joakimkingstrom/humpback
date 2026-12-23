@@ -13,6 +13,10 @@ import { setTvGame, useTvWindowOpen } from './tv'
 /** A countdown: when it started (Date.now(), the same in every window) and how long it is. */
 export type TvClock = { startedAt: number; seconds: number }
 
+/** Taking turns: the players, their scores so far, whose turn it is, and whether they've said
+ * they're ready (until then, the TV shows whose turn it is, and the scores). */
+export type TvParty = { players: string[]; scores: number[]; turn: string; ready: boolean }
+
 export type TvQuiz = {
   game: 'quiz'
   libraryId: number
@@ -27,6 +31,7 @@ export type TvQuiz = {
   clock: TvClock | null
   /** The score at the end: right or wrong, each question. */
   over: { score: number; right: boolean[] } | null
+  party: TvParty | null
 }
 
 export type TvDegrees = {
@@ -42,6 +47,7 @@ export type TvDegrees = {
   clock: TvClock | null
   /** The score at the end: reached or not, each round. */
   over: { score: number; reached: boolean[] } | null
+  party: TvParty | null
 }
 
 export type TvGame = TvQuiz | TvDegrees

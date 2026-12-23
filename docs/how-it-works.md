@@ -1036,8 +1036,7 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 ## Games on a TV (23 Dec)
 
 The quiz and Six degrees show on the TV window (see "The TV window"), big and without
-controls, while the game's own window is the remote. Chromecast, taking turns, and the
-iPhone come later.
+controls, while the game's own window is the remote. Chromecast and the iPhone come later.
 
 - **A TV view.** Each game describes what it shows as a plain object (`player/tvGame.ts`:
   `TvQuiz`, `TvDegrees`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
@@ -1056,6 +1055,29 @@ iPhone come later.
 - `components/TvGame.tsx` draws both games at TV size, always dark like the rest of the TV
   window, in the games' colours. Six degrees' 20 artists fit a 16:9 screen in four rows.
 - Sound still comes from the game's window (the quiz has none; Six degrees' music).
+
+## Taking turns (23 Dec)
+
+Two to six people play one quiz or one game of Six degrees, passing the device (or the remote,
+with the TV window open) from one to the next.
+
+- **No parties table.** `quiz_games` and `six_degrees_games` have `players` (a JSON list of
+  names, `NULL` for a game played alone: `none_as_null`, so `IS NULL` finds the solo games) and
+  `each` (questions or rounds per player). Question or round `i` is player `i % n`'s, so the
+  scores are worked out from the answers and moves (`quiz_scores`, `degrees_scores`) and come
+  back with each one. Names are 1–30 characters, different ignoring case.
+- The quiz has five questions each by default (three, five, or ten), Six degrees two rounds each (one
+  to three). An adaptive quiz keeps a skill per player, stored with each answer: everyone
+  starts in the middle, and the next question is picked for the next player. It's never used
+  for anyone's solo skill.
+- **Not on the leaderboards.** Games taken in turns are left out of both; `GET /api/parties`
+  lists your latest ten finished ones instead, both games together (the Games page's
+  "Parties").
+- **The handover.** Before each turn the game shows whose it is and the scores so far; the
+  question (or the round, and its music) waits for Ready or Enter, and so does the clock. The
+  TV window shows the same (`TvParty` in the TV view), then who won.
+- The players' names are kept in the browser (`game-players`), so the next game starts with
+  the same people.
 
 ## Six degrees (23 Dec)
 

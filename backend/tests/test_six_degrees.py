@@ -238,3 +238,38 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
     row = board[0]
     assert row["you"] and row["games"] == 1 and row["points"] == score == row["best_score"]
     assert row["reached"] == 3 and row["rounds"] == 5
+
+
+@pytest.mark.db
+async def test_taking_turns_at_six_degrees(app: FastAPI) -> None:
+    """Players take turns, a round each in order, with a score each; it counts as a party."""
+    owner, sid = await owner_with_own_library(app, _more(), ARTISTS | RECORDS)
+    await _sounds_like(sid)
+    resp = await owner.post(
+        f"/api/libraries/{sid}/six-degrees",
+        json={"players": ["Sam", "Alex", "Jo"], "each": 2},
+        headers=CSRF,
+    )
+    assert resp.status_code == 201, resp.text
+    game = resp.json()
+    assert game["players"] == ["Sam", "Alex", "Jo"] and game["rounds"] == 6
+    ways = await _ways(game["id"])
+    moves = f"/api/six-degrees/{game['id']}/moves"
+    give_up = f"/api/six-degrees/{game['id']}/give-up"
+    alex = 0
+    for n in range(6):
+        if n % 3 == 1:  # Alex takes the shortest way; the others give up
+            for key in ways[n][1:]:
+                out = (
+                    await owner.post(moves, json={"round": n, "artist": key, "ms": 0}, headers=CSRF)
+                ).json()
+            alex += out["end"]["points"]["total"]
+        else:
+            out = (await owner.post(give_up, json={"round": n}, headers=CSRF)).json()
+        assert out["scores"] == [0, alex, 0]
+    assert out["finished"]
+
+    assert (await owner.get("/api/six-degrees/leaderboard")).json() == []
+    [party] = (await owner.get("/api/parties")).json()
+    assert party["game"] == "six_degrees" and party["level"] is None
+    assert party["players"] == ["Sam", "Alex", "Jo"] and party["scores"] == [0, alex, 0]

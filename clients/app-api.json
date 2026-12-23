@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "35"
+    "version": "36"
   },
   "components": {
     "schemas": {
@@ -4824,6 +4824,60 @@
         ],
         "type": "object"
       },
+      "PartyOut": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "game": {
+            "enum": [
+              "quiz",
+              "six_degrees"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "easy",
+                  "medium",
+                  "hard",
+                  "adaptive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "players": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "game",
+          "id",
+          "players",
+          "scores",
+          "finished_at"
+        ],
+        "type": "object"
+      },
       "PhoneSettings": {
         "properties": {
           "accent": {
@@ -6760,6 +6814,19 @@
           "score": {
             "type": "integer"
           },
+          "scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "skill": {
             "anyOf": [
               {
@@ -6833,6 +6900,18 @@
       },
       "QuizIn": {
         "properties": {
+          "each": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "level": {
             "default": "medium",
             "enum": [
@@ -6842,6 +6921,23 @@
               "adaptive"
             ],
             "type": "string"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 30,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object"
@@ -6963,6 +7059,19 @@
               "adaptive"
             ],
             "type": "string"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "questions": {
             "items": {
@@ -8913,6 +9022,40 @@
         ],
         "type": "object"
       },
+      "SixDegreesIn": {
+        "properties": {
+          "each": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "players": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 30,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SixDegreesLeaderboardRow": {
         "properties": {
           "best_score": {
@@ -9025,6 +9168,19 @@
           },
           "most_clicks": {
             "type": "integer"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "round": {
             "$ref": "#/components/schemas/SixDegreesRoundOut"
@@ -9190,6 +9346,19 @@
           },
           "score": {
             "type": "integer"
+          },
+          "scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -17574,6 +17743,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SixDegreesIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -18269,6 +18454,29 @@
         },
         "tags": [
           "news"
+        ]
+      }
+    },
+    "/api/parties": {
+      "get": {
+        "operationId": "parties_api_parties_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "parties"
         ]
       }
     },
@@ -19111,6 +19319,6 @@
       }
     }
   },
-  "x-humpback-api-level": 35,
+  "x-humpback-api-level": 36,
   "x-humpback-api-oldest": 8
 }
