@@ -11,7 +11,7 @@
   pm.setMediaElement($('audio'))
 
   const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-  // { mode: 'karaoke' | 'sing', ratingKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
+  // { mode: 'karaoke' | 'sing', itemKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
   let karaoke = null
   const K = globalThis.humpbackKaraoke
 
@@ -32,13 +32,15 @@
   pm.addEventListener(fw.events.EventType.PLAYER_LOAD_COMPLETE, show)
   pm.addEventListener(fw.events.EventType.MEDIA_FINISHED, () => {})
 
+  /** The track's key: itemKey (ratingKey from apps older than item keys). */
+  const keyOf = (o) => (o ? (o.itemKey ?? o.ratingKey ?? null) : null)
+
   /** The karaoke the computer sent, if it's for the song playing here (the next one's lines
    * come a moment after the song does). */
   function lyricsHere() {
     if (!karaoke) return null
     const info = pm.getMediaInformation()
-    const key = info && info.customData && info.customData.ratingKey
-    return key === karaoke.ratingKey ? karaoke : null
+    return info && keyOf(info.customData) === karaoke.itemKey ? karaoke : null
   }
 
   let shown = ''
@@ -163,8 +165,8 @@
     const msg = event.data || {}
     if (msg.type !== 'karaoke') return
     const open = (msg.mode === 'karaoke' || msg.mode === 'sing') && Array.isArray(msg.lines) && msg.lines.length > 0
-    const same = open && karaoke && karaoke.mode === msg.mode && karaoke.ratingKey === msg.ratingKey && karaoke.lines.length === msg.lines.length
-    karaoke = open ? { mode: msg.mode, ratingKey: msg.ratingKey, lines: msg.lines, nudge: Number(msg.nudge) || 0 } : null
+    const same = open && karaoke && karaoke.mode === msg.mode && karaoke.itemKey === keyOf(msg) && karaoke.lines.length === msg.lines.length
+    karaoke = open ? { mode: msg.mode, itemKey: keyOf(msg), lines: msg.lines, nudge: Number(msg.nudge) || 0 } : null
     document.body.style.setProperty('--size', String(Number(msg.size) || 1))
     $('kby').textContent = `Karaoke · lyrics ${msg.byWord ? 'by the word' : 'by the line'}`
     if (!same) shown = '-' // (drawn afresh)
