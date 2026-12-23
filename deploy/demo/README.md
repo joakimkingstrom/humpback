@@ -1,0 +1,62 @@
+# The demo server
+
+`demo.gethumpback.app`: the real Humpback with a small library of freely licensed music and one
+shared account. It's the public demo, and the server App Review signs in to for the iPhone app
+(private/plan-2026-12-23-app-store.md).
+
+It's an ordinary Humpback install, with four differences:
+
+- **One shared account**, named in `DEMO_USERS`. Anyone can use it, but nobody can change how it
+  signs in: its password, passkeys, picture, sessions, API tokens, app passwords and scrobbling
+  services are locked. So nobody can lock the others out.
+- **Read-only music.** The worker gets the music folder read-only, so no tags or files can
+  change.
+- **Off the network.** The echo container doesn't run.
+- **Reset every night** to a saved copy, so what visitors change doesn't pile up. Who's signed
+  in is kept, so App Review isn't signed out halfway through.
+
+It's reached through a Cloudflare Tunnel, with no port open on the machine. **No Cloudflare
+Access in front:** reviewers can't get past it.
+
+## Setting it up
+
+On the demo machine (about 4 cores and 8 GB of memory, for the sonic analysis):
+
+1. Clone Humpback and go to its folder.
+2. Copy the files in:
+   ```sh
+   cp deploy/demo/compose.override.yaml compose.override.yaml
+   cp deploy/demo/env.example .env
+   ```
+3. Fill in `.env`: the two secrets, the tunnel's token and the music folder. In Cloudflare
+   (Zero Trust → Networks → Tunnels), give the tunnel the public hostname `demo.gethumpback.app`
+   with the service `http://frontend:8080`.
+4. Start it: `docker compose up -d`. Open the address and make the admin account with the setup
+   code from `docker compose logs frontend`.
+5. As the admin:
+   - Add the music folder (Settings → Library → Folders) and wait for the library.
+   - Turn **Tag new arrivals** off for the folder: the music is read-only.
+   - Switch the sonic analysis on (Settings → Sonic analysis), and wait for it.
+   - Make an invite link, and use it for the shared account `demo`, with the password for App
+     Review.
+6. Sign in as `demo` and make it look lived in: a few playlists and stations, some ratings and
+   scrobbles.
+7. Save the copy the nightly reset goes back to: `deploy/demo/save.sh`. Save it again after
+   changing anything that should stay.
+8. Add the nightly reset and the health check to the machine's crontab (`crontab -e`), with your
+   own ping address:
+   ```
+   0 4 * * *   cd /path/to/humpback && deploy/demo/reset.sh >> /var/log/humpback-demo.log 2>&1
+   */5 * * * * PING_URL=https://hc-ping.com/... /path/to/humpback/deploy/demo/check.sh
+   ```
+
+## The health check
+
+`check.sh` asks the demo's health from outside, through Cloudflare, as a visitor would. When it
+answers, the script pings `PING_URL`: a dead man's switch, such as healthchecks.io, that tells
+you when the pings stop. That covers the machine being off too.
+
+## Updating
+
+`docker compose pull && docker compose up -d`, as any install. The nightly reset applies the
+new version's database changes to the saved copy before starting again.
