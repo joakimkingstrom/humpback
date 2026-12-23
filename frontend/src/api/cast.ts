@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
-/** Casting: whose Chromecast receiver (plekstender.com's, the admin's own, or Google's), and
+/** Casting: whose Chromecast receiver (gethumpback.app's, the admin's own, or Google's), and
  * where this app's own receiver is (to register it). */
 
 export type CastSettings = Schemas['CastOut']

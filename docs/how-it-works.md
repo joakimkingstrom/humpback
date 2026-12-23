@@ -672,10 +672,10 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - So while AirPlay is on (`webkitcurrentplaybacktargetiswirelesschanged`), the player asks once for a **grant** (`POST /api/libraries/{id}/airplay`: an HMAC key to the person's library for 12 hours, `casting.sign_grant`, kept apart from a track's cast link) and plays each track from `/api/cast/tv/{grant}/{item_key}.mp4` (`?l=1` for a lossless file): reloaded where it was when AirPlay starts, and back to the stream when it stops.
 - That's the track as a **still video** (`player/screen.py`): a 1080p picture (the cover big and blurred behind, the title, the artist and the album, the title in Faculty Glyphic and the rest in Bricolage Grotesque, from Google Fonts, or Pillow's own font without it), its sound as ALAC (lossless) or AAC 256, at 44.1/48 kHz (AirPlay's rates). The picture is encoded once as a 10-second clip (10 fps, so the track ends within a tenth of a second of its length), which the track then loops with `-c:v copy`: a 5-minute track takes about 1 s of CPU and a brief ~250 MB for the clip, then ~0.5 s (ALAC) or ~5 s (AAC) for the sound in under 30 MB, about 10 MB (CD-quality ALAC) to 40 MB (hi-res ALAC) on disk, cached with the transcodes. A speaker just plays its sound.
 
-## Casting: plekstender.com's receiver (3 Dec)
+## Casting: Humpback's receiver at gethumpback.app (3 Dec; moved from plekstender.com 23 Dec)
 
-- A Cast app is tied to one receiver page, not to an instance, so one receiver serves everyone: `https://plekstender.com/cast/receiver.html`, registered and published with Google once (`casting.HOSTED_APP_ID`, 31F5A9DE, published). The website's deploy copies the receiver (`frontend/public/cast/`) from the latest release, so it follows releases; it's self-contained (everything arrives in Cast messages: the track and cover as each instance's signed links, karaoke's lines), so it needs nothing from plekstender.com but its files.
-- Settings → Play → Casting (admins) chooses the receiver: **Humpback's** (the default: nothing to set up, but the Chromecast needs to reach plekstender.com and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
+- A Cast app is tied to one receiver page, not to an instance, so one receiver serves everyone: `https://gethumpback.app/cast/receiver.html`, registered and published with Google once (`casting.HOSTED_APP_ID`, 31F5A9DE, published; its address in Google's console moves there from plekstender.com, 23 Dec). The website keeps a copy of the receiver in its `public/cast/` (`frontend/public/cast/`, plus the games' `games.js` and `games.css` from a build's `dist/cast/`), updated with releases; it's self-contained (everything arrives in Cast messages: the track and cover as each instance's signed links, karaoke's lines, a game's view and pictures), so it needs nothing from the website but its files.
+- Settings → Play → Casting (admins) chooses the receiver: **Humpback's** (the default: nothing to set up, but the Chromecast needs to reach gethumpback.app and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
 - Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
 
 ## The TV window (3 Dec)
@@ -1036,7 +1036,8 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 ## Games on a TV (23 Dec)
 
 The quiz and Six degrees show on the TV window (see "The TV window"), big and without
-controls, while the game's own window is the remote. Chromecast and the iPhone come later.
+controls, while the game's own window is the remote. A Chromecast shows them too (see "Games
+on a Chromecast"); the iPhone comes later.
 
 - **A TV view.** Each game describes what it shows as a plain object (`player/tvGame.ts`:
   `TvQuiz`, `TvDegrees`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
@@ -1078,6 +1079,35 @@ with the TV window open) from one to the next.
   TV window shows the same (`TvParty` in the TV view), then who won.
 - The players' names are kept in the browser (`game-players`), so the next game starts with
   the same people.
+
+## Games on a Chromecast (23 Dec)
+
+While casting to Humpback's receiver, the quiz and Six degrees show on the TV as they do on the
+TV window, and the game's window is the remote.
+
+- **The same view.** The receiver loads `cast/games.js` and `cast/games.css`, built from the TV
+  window's own `TvGameView` (`src/cast/games.tsx`, by `vite.cast.config.ts` after the app's
+  build: one script with React in it, one stylesheet with the font inside). The app sends the
+  TV view (`player/castGame.ts`, from `useTvGame`) as `{ type: 'game', view, pictures, sentAt }`
+  on the cast namespace when it changes; `view: null` ends it. The countdown runs by the TV's
+  clock: `sentAt` moves the start by however far apart the two clocks are.
+- **Hello.** On connecting, the app says `{ type: 'hello' }`; a receiver with games answers
+  `{ type: 'hello', games: 1 }` (`CastState.games`). Without the answer (Google's receiver, or
+  an older copy of ours) the game stays where it's played, as before.
+- **Pictures.** The Chromecast can't sign in, so the app asks for signed links to the view's
+  library pictures (`POST /api/libraries/{id}/cast/pictures`, up to 64 at once, kept for the
+  game) and sends them with the view; the TV view takes its pictures from a context
+  (`TvPictures`), the image route in the app, those links on the TV. A link
+  (`/api/cast/p/{token}?size=`) is an HMAC of the path for 12 hours (`casting.sign_picture`,
+  apart from a track's) and shows the picture as the person who asked sees it
+  (`library_picture`, which the image route uses too). A band member's photo is a web address
+  already.
+- **Sound on the TV.** Six degrees' music plays on the Chromecast while the game is there
+  (`playGameSample`): `POST /api/libraries/{id}/cast/clip` makes the track's clip if need be
+  and signs it (`/api/cast/k/{token}`, a track's token), and `{ type: 'clip', url, start }`
+  plays it on an audio element of the receiver's own, pausing the music; `url: null` stops it.
+- Updating the hosted copy (the website's `public/cast/`) means the four receiver files and the
+  two built ones from `npm run build` (`dist/cast/`).
 
 ## Six degrees (23 Dec)
 

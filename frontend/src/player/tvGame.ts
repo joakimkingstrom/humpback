@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import type { ChoiceState, QuizQuestion } from '../api/quiz'
 import type { Direction, SixDegreesEnd, SixDegreesRound } from '../api/sixDegrees'
+import { useCast } from './cast'
+import { castGame } from './castGame'
 import { setTvGame, useTvWindowOpen } from './tv'
 
 /**
- * A game on the TV: what the game shows, as a plain object the TV window draws big (and, later,
- * the Chromecast receiver and the iPhone's TV screen). Only what the player may see goes in it:
+ * A game on the TV: what the game shows, as a plain object the TV window and a Chromecast draw
+ * big (and, later, the iPhone's TV screen). Only what the player may see goes in it:
  * a quiz answer once it's answered, Six degrees' shortest way once the round's over. While it's
  * on a TV, the game's own window becomes the remote (the choices only).
  */
@@ -70,11 +72,22 @@ export function clockElapsed(clock: TvClock, wall = Date.now()): number {
 
 /** Show this game on the TV while the game's open (null: nothing to show yet). */
 export function useTvGame(view: TvGame | null) {
-  useEffect(() => setTvGame(view))
-  useEffect(() => () => setTvGame(null), [])
+  useEffect(() => {
+    setTvGame(view)
+    void castGame(view)
+  })
+  useEffect(
+    () => () => {
+      setTvGame(null)
+      void castGame(null)
+    },
+    [],
+  )
 }
 
-/** Whether a TV shows the game, so this window is the remote. */
+/** Whether a TV shows the game (the TV window, or a Chromecast that shows games), so this
+ * window is the remote. */
 export function useGameOnTv(): boolean {
-  return useTvWindowOpen()
+  const cast = useCast()
+  return useTvWindowOpen() || (cast.connected && cast.games)
 }

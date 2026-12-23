@@ -1,0 +1,49 @@
+/* The app's theme tokens (Tailwind's @theme), shared by the app (index.css) and the games on a
+   Chromecast (cast/games.css). */
+
+/* Theme tokens. Dark is the default; light applies via [data-theme='light']. */
+@theme {
+  /* The app's colours are the brand's (branding/humpback): the deep navy (Abyss) and the
+     off-white (Foam) for the page and its text, the waves' teal (Sonar) for what's chosen or
+     pressed. The flipper's coral (Krill) stays the logo's. */
+  --color-bg: #0b1c2c;
+  --color-surface: #11263a;
+  --color-surface-2: #193349;
+  --color-border: #264559;
+  --color-text: #eaf4f4;
+  --color-muted: #94aab6;
+  --color-accent: #4fd1c5;
+  --color-accent-strong: #7cdfd5;
+  --color-on-accent: #0b1c2c;
+  /* Single-series chart marks (validated >= 3:1 against the surface in each theme). */
+  --color-chart: #4fd1c5;
+  /* (A yellower green than usual, to stand apart from the teal.) */
+  --color-ok: #8bd450;
+  --color-warn: #f5c451;
+  --color-danger: #f0616d;
+  /* Categorical chart slots, in this order (validated: adjacent pairs, colour-blind safe,
+     >= 3:1 against the surface), and a neutral "Other". */
+  --color-series-1: #3987e5;
+  --color-series-2: #d95926;
+  --color-series-3: #199e70;
+  --color-series-4: #c98500;
+  --color-series-other: #6b7f8a;
+  /* Kinds of lyrics: one hue, plain -> synced -> word-synced (an ordinal ramp), and neutrals
+     for instrumental and none. */
+  --color-lyrics-plain: #2a6f75;
+  --color-lyrics-synced: #38a39b;
+  --color-lyrics-word: #7cdfd5;
+  --color-lyrics-instrumental: #8497a3;
+  --color-lyrics-none: #264559;
+  /* How good something is, on the format and lyrics pills' borders: the best there is (green),
+     good (yellow), fair (orange). Blue is for "made better on the way" (loudness levelling)
+     and nothing else, as Plexamp has it. */
+  --color-grade-best: #8bd450;
+  --color-grade-good: #f5c451;
+  --color-grade-fair: #e8833a;
+  --color-grade-improved: #4a9cf0;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', var(--font-sans);
+  /* The logo's font: for headings (a page's or an item's title, a section's or a card's). */
+  --font-heading: 'Faculty Glyphic', var(--font-display);
+}

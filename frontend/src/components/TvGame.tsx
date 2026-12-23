@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { imageUrl } from '../api/library'
+import { useContext, useEffect, useState } from 'react'
 import type { ChoiceState, QuizChoice } from '../api/quiz'
 import { medal, ranked, winnerLine } from '../api/parties'
 import { DIRECTION_WORDS, endHeadline, type SixDegreesArtist } from '../api/sixDegrees'
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
+import { TvPictures } from './tvPictures'
 import { clockElapsed, type TvClock, type TvDegrees, type TvGame, type TvParty, type TvQuiz } from '../player/tvGame'
 
 /**
@@ -164,6 +164,7 @@ function Over({ name, score, line, marks }: { name: string; score: number; line:
 
 function Quiz({ view }: { view: TvQuiz }) {
   const elapsed = useElapsed(view.clock)
+  const pictureOf = useContext(TvPictures)
   if (view.over)
     return (
       <Over
@@ -174,7 +175,7 @@ function Quiz({ view }: { view: TvQuiz }) {
       />
     )
   const q = view.question
-  const picture = imageUrl(view.libraryId, q.picture, 1200)
+  const picture = pictureOf(view.libraryId, q.picture, 1200)
   const cover = q.kind === 'cover'
   const blur = cover && view.clock ? COVER_BLUR * Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
   const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
@@ -237,7 +238,8 @@ function QuizChoiceCard({
   round: boolean
   state: ChoiceState
 }) {
-  const picture = choice.photo ?? imageUrl(libraryId, choice.picture, 256)
+  const pictureOf = useContext(TvPictures)
+  const picture = choice.photo ?? pictureOf(libraryId, choice.picture, 256)
   const label = choice.country ? countryName(choice.country) : choice.label
   return (
     <div
@@ -346,7 +348,7 @@ function Degrees({ view }: { view: TvDegrees }) {
 }
 
 function Picture({ libraryId, artist, className }: { libraryId: number; artist: SixDegreesArtist; className: string }) {
-  const picture = imageUrl(libraryId, artist.thumb, 256)
+  const picture = useContext(TvPictures)(libraryId, artist.thumb, 256)
   return (
     <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 ${className}`} aria-hidden>
       {picture ? (
