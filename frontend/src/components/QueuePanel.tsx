@@ -27,7 +27,7 @@ import { Sizer } from './Sizer'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 import { Button } from './ui'
-import { barGlass } from './looks'
+import { frameGlass, panelBar } from './looks'
 
 /**
  * The queue: what's been played, what's playing and what's next (a station's rules may hide
@@ -75,7 +75,7 @@ export function QueueList({
     // A click on a row plays it, in Explore and 2-tap mode too, so the play pointer shows here.)
     <div data-pointers="" className="flex min-h-full flex-col">
       {heading && (
-        <div ref={head} className={`sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 ${barGlass} px-4 pb-1 pt-3`}>
+        <div ref={head} className={`sticky -top-2 z-[1] -mx-2 -mt-2 ${panelBar} px-4`}>
           <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
             {player.label ? `Queue · ${player.label}` : 'Queue'}
           </span>
@@ -121,7 +121,13 @@ export function QueueList({
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ adds more tracks automatically</p>}
-      {sidebar && now && <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />}
+      {sidebar && now && (
+        <>
+          {/* (Room between the last line and Save this session, however long the queue.) */}
+          <span aria-hidden className="h-4 shrink-0" />
+          <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />
+        </>
+      )}
     </div>
   )
 }
@@ -159,7 +165,7 @@ function SaveSession({ libraryId, onSaved }: { libraryId: number; onSaved: () =>
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
-    <div className={`pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-auto border-t border-border ${barGlass} p-2`}>
+    <div className={`pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-auto border-t border-border ${frameGlass} p-2`}>
       <Button
         variant="ghost"
         busy={busy}

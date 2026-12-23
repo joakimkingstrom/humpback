@@ -22,8 +22,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 37
-API_OLDEST = 8
+API_LEVEL = 39
+API_OLDEST = 38
 
 L = "/api/libraries/{library_id}"
 
@@ -143,11 +143,12 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/lidarr/artists/lookup"),
     ("post", "/api/lidarr/artists"),
     ("get", "/api/requests/me"),
-    # A better copy of an album through Lidarr (admins): how good Lidarr's is, the better
-    # copies its indexers have (one is downloaded through /api/lidarr/releases), or Lidarr
-    # looking by itself.
+    # A quality upgrade of an album through Lidarr (admins): how good Lidarr's copy is, the
+    # better copies its indexers have, choosing one (put in place by the worker when Lidarr's
+    # profile won't), or Lidarr looking by itself.
     ("get", f"{L}/library/albums/{{item_key}}/better-copy"),
     ("get", f"{L}/library/albums/{{item_key}}/better-copy/releases"),
+    ("post", f"{L}/library/albums/{{item_key}}/better-copy/grab"),
     ("post", f"{L}/library/albums/{{item_key}}/better-copy/search"),
     ("post", "/api/lidarr/releases"),
     # Collections and tags.

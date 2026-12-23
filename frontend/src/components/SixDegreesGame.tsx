@@ -433,12 +433,6 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
         <dl className="mx-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-left text-sm">
           <dt className="text-muted">For reaching it</dt>
           <dd className="text-right tabular-nums">{points.clicks}</dd>
-          {points.shortest > 0 && (
-            <>
-              <dt className="text-muted">The shortest way</dt>
-              <dd className="text-right tabular-nums">{points.shortest}</dd>
-            </>
-          )}
           <dt className="text-muted">Quick clicks</dt>
           <dd className="text-right tabular-nums">{points.speed}</dd>
           <dt className="font-semibold">Points</dt>

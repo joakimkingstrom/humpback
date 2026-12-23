@@ -21,6 +21,7 @@
     const m = info && info.metadata
     if (!m) return
     $('idle').hidden = true
+    document.body.classList.remove('idle')
     $('np').hidden = Boolean(lyricsHere())
     $('ktitle').textContent = m.title || ''
     $('kartist').textContent = m.artist || ''

@@ -521,7 +521,7 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const [copying, setCopying] = useState(false)
   const open = anchor !== null
   const label = formatLabel(item)
-  // A better copy of the album, through Lidarr: admins, for the library's own albums.
+  // A quality upgrade of the album, through Lidarr: admins, for the library's own albums.
   const lidarr = useLidarrAvailable()
   const libraryId = player.libraryId
   const albumKey = item.album_item_key
@@ -606,7 +606,7 @@ function SignalPathPanel({
   item: QueueItem
   anchor: HTMLElement | null
   onClose: () => void
-  /** Admins with Lidarr: find a better copy of the album. */
+  /** Admins with Lidarr: a quality upgrade of the album. */
   onBetterCopy: (() => void) | null
 }) {
   const player = usePlayer()
