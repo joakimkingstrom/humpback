@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "34"
+    "version": "35"
   },
   "components": {
     "schemas": {
@@ -6702,6 +6702,350 @@
         ],
         "type": "object"
       },
+      "QuizAnswerIn": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ms": {
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "question": {
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "choice",
+          "ms"
+        ],
+        "type": "object"
+      },
+      "QuizAnswerOut": {
+        "properties": {
+          "answer": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "correct",
+          "answer",
+          "points",
+          "score",
+          "finished"
+        ],
+        "type": "object"
+      },
+      "QuizChoiceOut": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sub": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
+      "QuizIn": {
+        "properties": {
+          "level": {
+            "default": "medium",
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "adaptive"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "QuizKindOut": {
+        "properties": {
+          "have": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "members",
+              "album_year",
+              "lyrics",
+              "country",
+              "started",
+              "cover",
+              "number_one"
+            ],
+            "type": "string"
+          },
+          "need": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "have",
+          "need"
+        ],
+        "type": "object"
+      },
+      "QuizLeaderboardRow": {
+        "properties": {
+          "best_score": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": "integer"
+          },
+          "games": {
+            "type": "integer"
+          },
+          "last_played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "integer"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "thumb_url",
+          "you",
+          "points",
+          "games",
+          "correct",
+          "questions",
+          "best_score",
+          "last_score",
+          "last_played_at"
+        ],
+        "type": "object"
+      },
+      "QuizOut": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "adaptive"
+            ],
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionOut"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "seconds",
+          "count",
+          "questions"
+        ],
+        "type": "object"
+      },
+      "QuizQuestionOut": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/QuizChoiceOut"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "members",
+              "album_year",
+              "lyrics",
+              "country",
+              "started",
+              "cover",
+              "number_one"
+            ],
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "prompt",
+          "quote",
+          "picture",
+          "choices"
+        ],
+        "type": "object"
+      },
       "RadioStationIn": {
         "properties": {
           "dials": {
@@ -8481,6 +8825,378 @@
         "required": [
           "name",
           "item_key"
+        ],
+        "type": "object"
+      },
+      "SixDegreesArtistOut": {
+        "properties": {
+          "key": {
+            "type": "integer"
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "thumb"
+        ],
+        "type": "object"
+      },
+      "SixDegreesEndOut": {
+        "properties": {
+          "clicks": {
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "gave_up",
+              "out_of_clicks"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SixDegreesPointsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "enum": [
+                  "amazing",
+                  "great",
+                  "decent",
+                  "there"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shortest": {
+            "type": "integer"
+          },
+          "way": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesArtistOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "clicks",
+          "shortest",
+          "way",
+          "rating",
+          "points"
+        ],
+        "type": "object"
+      },
+      "SixDegreesLeaderboardRow": {
+        "properties": {
+          "best_score": {
+            "type": "integer"
+          },
+          "games": {
+            "type": "integer"
+          },
+          "last_played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "reached": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "thumb_url",
+          "you",
+          "points",
+          "games",
+          "reached",
+          "rounds",
+          "best_score",
+          "last_score",
+          "last_played_at"
+        ],
+        "type": "object"
+      },
+      "SixDegreesMoveIn": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ms": {
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "round": {
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round",
+          "artist",
+          "ms"
+        ],
+        "type": "object"
+      },
+      "SixDegreesOut": {
+        "properties": {
+          "free_undos": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "most_clicks": {
+            "type": "integer"
+          },
+          "round": {
+            "$ref": "#/components/schemas/SixDegreesRoundOut"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "undo_cost": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "rounds",
+          "seconds",
+          "free_undos",
+          "undo_cost",
+          "most_clicks",
+          "round"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPointsOut": {
+        "properties": {
+          "clicks": {
+            "type": "integer"
+          },
+          "shortest": {
+            "type": "integer"
+          },
+          "speed": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "undos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clicks",
+          "shortest",
+          "speed",
+          "undos",
+          "total"
+        ],
+        "type": "object"
+      },
+      "SixDegreesReadyOut": {
+        "properties": {
+          "have": {
+            "type": "integer"
+          },
+          "need": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "have",
+          "need"
+        ],
+        "type": "object"
+      },
+      "SixDegreesRoundIn": {
+        "properties": {
+          "round": {
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round"
+        ],
+        "type": "object"
+      },
+      "SixDegreesRoundOut": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesArtistOut"
+            },
+            "type": "array"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/SixDegreesArtistOut"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesArtistOut"
+            },
+            "type": "array"
+          },
+          "start": {
+            "$ref": "#/components/schemas/SixDegreesArtistOut"
+          },
+          "undos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "start",
+          "goal",
+          "path",
+          "choices",
+          "clicks",
+          "undos"
+        ],
+        "type": "object"
+      },
+      "SixDegreesStepOut": {
+        "properties": {
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "closer",
+                  "same",
+                  "further"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SixDegreesEndOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SixDegreesRoundOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "$ref": "#/components/schemas/SixDegreesRoundOut"
+          },
+          "score": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round",
+          "direction",
+          "score",
+          "finished"
         ],
         "type": "object"
       },
@@ -15946,6 +16662,99 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/quiz": {
+      "post": {
+        "operationId": "start_quiz_api_libraries__library_id__quiz_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/quiz/kinds": {
+      "get": {
+        "operationId": "quiz_kinds_api_libraries__library_id__quiz_kinds_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuizKindOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/radio/stations": {
       "get": {
         "operationId": "list_stations_api_libraries__library_id__radio_stations_get",
@@ -16714,6 +17523,84 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/six-degrees": {
+      "get": {
+        "operationId": "ready_api_libraries__library_id__six_degrees_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesReadyOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_libraries__library_id__six_degrees_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/sonic": {
       "get": {
         "operationId": "sonic_status_api_libraries__library_id__sonic_get",
@@ -17385,6 +18272,112 @@
         ]
       }
     },
+    "/api/quiz/leaderboard": {
+      "get": {
+        "operationId": "quiz_leaderboard_api_quiz_leaderboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "easy",
+                    "medium",
+                    "hard",
+                    "adaptive"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuizLeaderboardRow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
+    "/api/quiz/{game_id}/answers": {
+      "post": {
+        "operationId": "answer_api_quiz__game_id__answers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAnswerOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
     "/api/requests/me": {
       "get": {
         "operationId": "my_requests_api_requests_me_get",
@@ -17567,6 +18560,179 @@
         },
         "tags": [
           "sharing"
+        ]
+      }
+    },
+    "/api/six-degrees/leaderboard": {
+      "get": {
+        "operationId": "leaderboard_api_six_degrees_leaderboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SixDegreesLeaderboardRow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
+    "/api/six-degrees/{game_id}/give-up": {
+      "post": {
+        "operationId": "give_up_api_six_degrees__game_id__give_up_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SixDegreesRoundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesStepOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
+    "/api/six-degrees/{game_id}/moves": {
+      "post": {
+        "operationId": "move_api_six_degrees__game_id__moves_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SixDegreesMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesStepOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
+    "/api/six-degrees/{game_id}/undo": {
+      "post": {
+        "operationId": "undo_api_six_degrees__game_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SixDegreesRoundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesStepOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
         ]
       }
     },
@@ -17945,6 +19111,6 @@
       }
     }
   },
-  "x-humpback-api-level": 34,
+  "x-humpback-api-level": 35,
   "x-humpback-api-oldest": 8
 }
