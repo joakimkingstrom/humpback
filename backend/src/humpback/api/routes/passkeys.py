@@ -33,7 +33,7 @@ from webauthn.helpers.structs import (
 )
 
 from humpback import origins
-from humpback.api.deps import DbDep, SettingsDep, SignerDep, UserDep
+from humpback.api.deps import DbDep, NotDemo, SettingsDep, SignerDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.auth import _signed_in
 from humpback.api.schemas import PasskeyAnswer, PasskeyOut, UserOut
@@ -108,7 +108,7 @@ async def mine(db: DbDep, user: UserDep) -> list[PasskeyOut]:
     return [_out(key) for key in rows]
 
 
-@router.post("/new/options")
+@router.post("/new/options", dependencies=[NotDemo])
 async def new_options(
     request: Request,
     response: Response,
@@ -139,7 +139,7 @@ async def new_options(
     return _ask(response, signer, settings, "new", options)
 
 
-@router.post("/new", response_model=PasskeyOut)
+@router.post("/new", response_model=PasskeyOut, dependencies=[NotDemo])
 async def new(
     body: PasskeyAnswer,
     request: Request,
@@ -178,7 +178,7 @@ async def new(
     return _out(key)
 
 
-@router.delete("/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NotDemo])
 async def remove(passkey_id: int, db: DbDep, user: UserDep) -> None:
     key = await db.get(Passkey, passkey_id)
     if key is not None and key.user_id == user.id:

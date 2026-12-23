@@ -15,6 +15,7 @@ from humpback import achievements, origins, profile_pictures
 from humpback.api.deps import (
     CipherDep,
     DbDep,
+    NotDemo,
     PlexTvDep,
     SettingsDep,
     SignerDep,
@@ -403,7 +404,9 @@ async def reset_password(
     return await _signed_in(request, response, db, settings, user)
 
 
-@router.put("/me/password", response_model=UserOut, dependencies=[rate_limit("password", 10, 60)])
+@router.put(
+    "/me/password", response_model=UserOut, dependencies=[NotDemo, rate_limit("password", 10, 60)]
+)
 async def set_password(body: PasswordIn, request: Request, db: DbDep, user: UserDep) -> UserOut:
     """Set a password (to sign in with the name, without plex.tv), or change it: the one in
     use is asked for. The account's other sessions end."""
@@ -453,7 +456,7 @@ async def signed_in_where(request: Request, db: DbDep, user: UserDep) -> list[Si
     return sorted(out, key=lambda s: not s.current)
 
 
-@router.delete("/sessions/{key}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/sessions/{key}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NotDemo])
 async def sign_out_there(key: str, request: Request, db: DbDep, user: UserDep) -> None:
     """Sign one of this account's other browsers or apps out. The one in use signs out
     with /logout."""
@@ -515,7 +518,7 @@ async def profile(db: DbDep, user: UserDep) -> ProfileOut:
 @router.post(
     "/me/picture",
     response_model=UserOut,
-    dependencies=[rate_limit("profile-picture", 20, 60)],
+    dependencies=[NotDemo, rate_limit("profile-picture", 20, 60)],
     openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
 )
 async def put_picture(request: Request, db: DbDep, user: UserDep, settings: SettingsDep) -> UserOut:
@@ -539,7 +542,7 @@ async def put_picture(request: Request, db: DbDep, user: UserDep, settings: Sett
     return user_out(user)
 
 
-@router.delete("/me/picture", response_model=UserOut)
+@router.delete("/me/picture", response_model=UserOut, dependencies=[NotDemo])
 async def delete_picture(db: DbDep, user: UserDep, settings: SettingsDep) -> UserOut:
     """Take the profile picture away; the first letter of the name is shown instead."""
     await asyncio.to_thread(profile_pictures.remove, settings.data_dir, user.id)

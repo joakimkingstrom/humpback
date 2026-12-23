@@ -8,7 +8,7 @@ import datetime as dt
 from fastapi import APIRouter, HTTPException, status
 
 from humpback import api_tokens
-from humpback.api.deps import DbDep, UserDep
+from humpback.api.deps import DbDep, NotDemo, UserDep
 from humpback.api.schemas import ApiTokenIn, ApiTokenOut
 from humpback.db.models import ApiToken
 from humpback.db.models.base import utcnow
@@ -35,7 +35,9 @@ async def mine(db: DbDep, user: UserDep) -> list[ApiTokenOut]:
     return [_out(row) for row in await api_tokens.listed(db, user.id)]
 
 
-@router.post("", response_model=ApiTokenOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=ApiTokenOut, status_code=status.HTTP_201_CREATED, dependencies=[NotDemo]
+)
 async def make(body: ApiTokenIn, db: DbDep, user: UserDep) -> ApiTokenOut:
     """A new token, with the areas chosen (an admin-only area only for admins). The token
     itself is in the answer, and nowhere after."""
@@ -52,7 +54,7 @@ async def make(body: ApiTokenIn, db: DbDep, user: UserDep) -> ApiTokenOut:
     return _out(row, token)
 
 
-@router.delete("/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{token_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[NotDemo])
 async def remove(token_id: int, db: DbDep, user: UserDep) -> None:
     row = await db.get(ApiToken, token_id)
     if row is not None and row.user_id == user.id:

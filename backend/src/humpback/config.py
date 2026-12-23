@@ -163,6 +163,10 @@ class Settings(BaseSettings):
     open_network_trial: bool = False
     # MODE=dev: settings still being tried out are shown and used (see private/dev-mode.md).
     mode: str = ""
+    # Accounts shared with anyone, such as a public demo's (deploy/demo/): comma-separated
+    # usernames whose password, passkeys, picture, sessions, API tokens, app passwords and
+    # scrobbling services can't be changed, so nobody can lock the others out.
+    demo_users: str = ""
     # In a trial only: a round's length in seconds (five minutes otherwise), so that hours
     # of the network's life fit in a minute.
     open_network_trial_round: int | None = Field(default=None, ge=1, le=300)
@@ -254,3 +258,9 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def is_demo(settings: Settings, username: str) -> bool:
+    """A demo account's (DEMO_USERS): its sign-in can't be changed."""
+    names = {n.strip().lower() for n in settings.demo_users.split(",")}
+    return username.lower() in names - {""}
