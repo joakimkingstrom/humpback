@@ -1,7 +1,7 @@
 import { api, unwrap } from '../api/client'
 import { fetchSample, type GameMode } from '../api/game'
-import { playSample, stopAudio } from '../audio'
-import { castsGames, tellReceiver } from './cast'
+import { playClip, playSample, stopAudio, type Preview } from '../audio'
+import { castsGames, hearFromReceiver, tellReceiver } from './cast'
 import type { TvGame } from './tvGame'
 
 /**
@@ -11,12 +11,18 @@ import type { TvGame } from './tvGame'
  * music plays there too, as a clip by signed link.
  */
 
+/** How long a round waits for the Chromecast to say its music has started (an older receiver
+ * never says): then the clock starts anyway. */
+export const ROUND_WAIT_MS = 5000
+
 /** The library's pictures a view shows (a band member's photo is a web address already). */
 export function picturesOf(view: TvGame): string[] {
   const paths =
     view.game === 'quiz'
       ? [view.question.picture, ...view.question.choices.map((c) => c.picture)]
-      : [view.round.start, view.round.goal, ...view.round.path, ...view.round.choices, ...(view.end?.way ?? [])].map((a) => a.thumb)
+      : view.game === 'intro'
+        ? [view.thumb]
+        : [view.round.start, view.round.goal, ...view.round.path, ...view.round.choices, ...(view.end?.way ?? [])].map((a) => a.thumb)
   return [...new Set(paths.filter((p): p is string => Boolean(p)))]
 }
 
@@ -82,6 +88,28 @@ export async function playGameSample(libraryId: number, mode: GameMode, itemKey:
   } catch {
     // The game goes on without it.
   }
+}
+
+/**
+ * A round's music (Guess the intro): on the Chromecast while the game's there, else here. Done
+ * once the music has started, so the round's clock starts with it: on a Chromecast, when the
+ * receiver says so (or after ROUND_WAIT_MS, if it doesn't).
+ */
+export async function playRoundClip(libraryId: number, key: string, preview: Preview): Promise<void> {
+  if (!castsGames()) return playClip(key, preview)
+  stopAudio()
+  const n = ++clipAsked
+  const clip = await unwrap(
+    api.POST('/api/libraries/{library_id}/cast/clip', {
+      params: { path: { library_id: libraryId } },
+      body: { item_key: preview.item_key },
+    }),
+  )
+  if (n !== clipAsked) return // another took over (the caller knows)
+  const id = `${key}#${n}`
+  const started = hearFromReceiver((msg) => msg.type === 'clip' && msg.playing === id, ROUND_WAIT_MS)
+  tellReceiver({ type: 'clip', url: clip.url, start: clip.start_ms / 1000, id })
+  await started
 }
 
 /** Stop a game's music, here and on the Chromecast. */

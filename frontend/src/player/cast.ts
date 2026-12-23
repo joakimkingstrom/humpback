@@ -153,14 +153,32 @@ function setUp(appId: string | null) {
   })
 }
 
+type ReceiverMessage = { type?: string; games?: number; playing?: string }
+const waiting = new Set<(msg: ReceiverMessage) => void>()
+
 /** A message from the receiver (a JSON string). */
 function heard(message: string) {
   try {
-    const msg = JSON.parse(message) as { type?: string; games?: number }
+    const msg = JSON.parse(message) as ReceiverMessage
     if (msg.type === 'hello' && Number(msg.games) >= 1) set({ games: true })
+    waiting.forEach((f) => f(msg))
   } catch {
     // not ours
   }
+}
+
+/** Wait for the receiver to say something (`match`), for at most `ms`: whether it did. */
+export function hearFromReceiver(match: (msg: ReceiverMessage) => boolean, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (said: boolean) => {
+      waiting.delete(listener)
+      window.clearTimeout(timer)
+      resolve(said)
+    }
+    const listener = (msg: ReceiverMessage) => match(msg) && done(true)
+    const timer = window.setTimeout(() => done(false), ms)
+    waiting.add(listener)
+  })
 }
 
 /** Whether games go to the Chromecast: one is on, and it shows them. */

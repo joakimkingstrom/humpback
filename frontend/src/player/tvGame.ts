@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import type { GameMode } from '../api/game'
 import type { ChoiceState, QuizQuestion } from '../api/quiz'
 import type { Direction, SixDegreesEnd, SixDegreesRound } from '../api/sixDegrees'
 import { useCast } from './cast'
@@ -8,8 +9,9 @@ import { setTvGame, useTvWindowOpen } from './tv'
 /**
  * A game on the TV: what the game shows, as a plain object the TV window and a Chromecast draw
  * big (and, later, the iPhone's TV screen). Only what the player may see goes in it:
- * a quiz answer once it's answered, Six degrees' shortest way once the round's over. While it's
- * on a TV, the game's own window becomes the remote (the choices only).
+ * a quiz answer once it's answered, Six degrees' shortest way once the round's over, Guess the
+ * intro's artist and answer once the round shows them. While it's on a TV, the game's own
+ * window becomes the remote (the choices, or the guess box, only).
  */
 
 /** A countdown: when it started (Date.now(), the same in every window) and how long it is. */
@@ -52,7 +54,32 @@ export type TvDegrees = {
   party: TvParty | null
 }
 
-export type TvGame = TvQuiz | TvDegrees
+/** Guess the intro: the card, big. Rounds go on until the player leaves, so it never ends. */
+export type TvIntro = {
+  game: 'intro'
+  libraryId: number
+  /** What's guessed: the track, the album it's from, or the artist (a round picture). */
+  mode: GameMode
+  score: number
+  streak: number
+  /** The card's picture: blurred while the round runs, clearer as the clock runs down. */
+  thumb: string | null
+  /** loading: the track's on its way, and the clock hasn't started. */
+  phase: 'loading' | 'playing' | 'won' | 'lost'
+  clock: TvClock | null
+  /** The artist (and album and year), once the round shows it. */
+  details: string | null
+  /** Album and artist modes: the track playing, late in the round. */
+  song: string | null
+  /** The answer, once the round's over. */
+  title: string | null
+  /** What the last guess got. */
+  feedback: { tone: 'good' | 'bad'; text: string } | null
+  /** How the round ended ("Correct! +12"). */
+  result: string | null
+}
+
+export type TvGame = TvQuiz | TvDegrees | TvIntro
 
 /** A countdown started at `shownAt` (performance.now(), which is this window's own) as a time
  * any window can count from. */

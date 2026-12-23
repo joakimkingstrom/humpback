@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { blockedByBrowser, interrupted, playClip, stopAudio, type Preview } from './audio'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { blockedByBrowser, interrupted, playClip, type Preview } from './audio'
 import { errorMessage, type Schemas } from './api/client'
 import { checkGuess, fetchRound, useRecordResult, type GameMode, type GameSearchItem } from './api/game'
 import { useMe } from './api/hooks'
+import { playRoundClip, stopGameSample } from './player/castGame'
+import { clockFrom } from './player/tvGame'
 
 export type GameSettings = Schemas['GameSettings']
 export const DEFAULT_GAME: GameSettings = {
@@ -125,7 +127,7 @@ export function useIntroRound({
         const preview = r.preview
         const songTitle = r.song_title ?? null
         try {
-          await playClip(`game:${key}`, preview)
+          await playRoundClip(libraryId, `game:${key}`, preview)
         } catch (e) {
           if (cancelled || interrupted(e)) return // another song took over: not a problem
           if (blockedByBrowser(e)) {
@@ -146,10 +148,10 @@ export function useIntroRound({
     }
   }, [active, key, libraryId, mode, itemKey, nextKey])
 
-  // Leaving the game stops the music.
+  // Leaving the game stops the music (here, or on the Chromecast).
   useEffect(() => {
     if (!active) return
-    return () => stopAudio()
+    return () => stopGameSample()
   }, [active])
 
   // The clock starts when the music does: nothing is revealed while the song loads.
@@ -159,6 +161,11 @@ export function useIntroRound({
       : current.phase === 'loading' || current.phase === 'blocked'
         ? 0
         : length
+  // The clock for a TV (player/tvGame.ts): wrong guesses move its start back.
+  const clock = useMemo(
+    () => (current.phase === 'playing' ? clockFrom(current.startedAt - current.penalty * 1000, length) : null),
+    [current.phase, current.startedAt, current.penalty, length],
+  )
   const bonus = (found: boolean) => (mode !== 'artist' && found ? ARTIST_BONUS : 0)
 
   const finish = (won: boolean, points: number, feedback: Feedback = null) => {
@@ -242,6 +249,7 @@ export function useIntroRound({
     playing,
     length,
     elapsed,
+    clock,
     points: current.points,
     reason: current.reason,
     error: current.error,

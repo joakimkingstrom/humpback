@@ -163,17 +163,25 @@
   requestAnimationFrame(frame)
 
   // Games: { type: 'game', view, pictures, sentAt } shows one (view null: it's over), and
-  // { type: 'clip', url, start } plays its music (url null: stop). A computer says hello to ask
-  // whether games show here: without games.js, they stay on the computer.
+  // { type: 'clip', url, start, id } plays its music (url null: stop). With an id, the receiver
+  // says { type: 'clip', playing: id } once the music has started (a round's clock starts then).
+  // A computer says hello to ask whether games show here: without games.js, they stay there.
   const games = globalThis.humpbackGames
   const clip = $('clip')
   function stopClip() {
+    clip.onplaying = null
     clip.pause()
     clip.removeAttribute('src')
   }
-  function playClip(url, start) {
+  function playClip(url, start, id, senderId) {
     if (!url) return stopClip()
     if (pm.getPlayerState() === fw.messages.PlayerState.PLAYING) pm.pause()
+    clip.onplaying = id
+      ? () => {
+          clip.onplaying = null
+          ctx.sendCustomMessage(NS, senderId, { type: 'clip', playing: String(id) })
+        }
+      : null
     clip.src = start > 0 ? `${url}#t=${Number(start).toFixed(2)}` : url
     clip.play().catch(() => {})
   }
@@ -190,7 +198,7 @@
       return
     }
     if (msg.type === 'game') return games && showGame(msg)
-    if (msg.type === 'clip') return playClip(msg.url, Number(msg.start) || 0)
+    if (msg.type === 'clip') return playClip(msg.url, Number(msg.start) || 0, msg.id, event.senderId)
     if (msg.type !== 'karaoke') return
     const open = (msg.mode === 'karaoke' || msg.mode === 'sing') && Array.isArray(msg.lines) && msg.lines.length > 0
     const same = open && karaoke && karaoke.mode === msg.mode && karaoke.itemKey === keyOf(msg) && karaoke.lines.length === msg.lines.length

@@ -1035,27 +1035,34 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 
 ## Games on a TV (23 Dec)
 
-The quiz and Six degrees show on the TV window (see "The TV window"), big and without
-controls, while the game's own window is the remote. A Chromecast shows them too (see "Games
-on a Chromecast"); the iPhone comes later.
+The quiz, Six degrees, and Guess the intro show on the TV window (see "The TV window"), big
+and without controls, while the game's own window is the remote. A Chromecast shows them too
+(see "Games on a Chromecast"); the iPhone comes later.
 
 - **A TV view.** Each game describes what it shows as a plain object (`player/tvGame.ts`:
-  `TvQuiz`, `TvDegrees`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
+  `TvQuiz`, `TvDegrees`, `TvIntro`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
   window's BroadcastChannel with the rest of its state, at once when it changes (compared as
   JSON) and with every update after. Leaving the game sends none, and the TV window goes back
   to what's playing.
 - **Nothing given away.** The view holds only what the player's screen already shows: the
   quiz's choices as `ChoiceState`s (`choiceStates` in `api/quiz.ts`, which the game draws from
-  too), the right one only once answered; Six degrees' shortest way only in a round's end.
+  too), the right one only once answered; Six degrees' shortest way only in a round's end;
+  Guess the intro's artist (and the playing track, in album and artist modes) only once the
+  round shows them, the answer only once it's over.
 - **The clock.** `performance.now()` differs per window, so a countdown goes as the wall-clock
-  time it started (`clockFrom`) and its length; the TV counts down on its own.
+  time it started (`clockFrom`) and its length; the TV counts down on its own. Guess the
+  intro's wrong guesses cost seconds, so its clock starts that much earlier
+  (`useIntroRound().clock`), and the TV's cover comes into focus by it.
 - **The remote.** While the TV window is open (`useGameOnTv`), the game shows the choices only,
   bigger and without pictures: the quiz's four answers, Six degrees' artists by name with the
   colour, undo, the music switch, and give up. Closing the TV window brings the whole game back.
-  The Games page and both games have the TV window button (`TvWindowButton game`).
-- `components/TvGame.tsx` draws both games at TV size, always dark like the rest of the TV
+  Guess the intro's card loses its picture, and keeps the guess box, the stars, and Next.
+  The Games page and the games have the TV window button (`TvWindowButton game`). Guess the
+  intro sends its view from `IntroOnTv` (in `RatePage.tsx`), so Rate's cards never go to a TV.
+- `components/TvGame.tsx` draws the games at TV size, always dark like the rest of the TV
   window, in the games' colours. Six degrees' 20 artists fit a 16:9 screen in four rows.
-- Sound still comes from the game's window (the quiz has none; Six degrees' music).
+- Sound still comes from the game's window (the quiz has none; Six degrees' and Guess the
+  intro's music).
 
 ## Taking turns (23 Dec)
 
@@ -1082,8 +1089,8 @@ with the TV window open) from one to the next.
 
 ## Games on a Chromecast (23 Dec)
 
-While casting to Humpback's receiver, the quiz and Six degrees show on the TV as they do on the
-TV window, and the game's window is the remote.
+While casting to Humpback's receiver, the quiz, Six degrees, and Guess the intro show on the
+TV as they do on the TV window, and the game's window is the remote.
 
 - **The same view.** The receiver loads `cast/games.js` and `cast/games.css`, built from the TV
   window's own `TvGameView` (`src/cast/games.tsx`, by `vite.cast.config.ts` after the app's
@@ -1106,6 +1113,11 @@ TV window, and the game's window is the remote.
   (`playGameSample`): `POST /api/libraries/{id}/cast/clip` makes the track's clip if need be
   and signs it (`/api/cast/k/{token}`, a track's token), and `{ type: 'clip', url, start }`
   plays it on an audio element of the receiver's own, pausing the music; `url: null` stops it.
+- **A round's clock.** Guess the intro's clock starts when the music does. On a Chromecast
+  (`playRoundClip`), the clip message carries an `id`, and the receiver answers
+  `{ type: 'clip', playing: id }` once its audio is playing (`hearFromReceiver` in
+  `player/cast.ts`); a receiver that doesn't answer (an older copy) gets five seconds
+  (`ROUND_WAIT_MS`), and then the clock starts anyway.
 - Updating the hosted copy (the website's `public/cast/`) means the four receiver files and the
   two built ones from `npm run build` (`dist/cast/`).
 

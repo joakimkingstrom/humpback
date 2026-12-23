@@ -19,6 +19,8 @@ import { Badge, Button, Card, Notice, PageTitle, Spinner, UndoIcon } from '../co
 import { formatCompact, formatCount, formatDuration } from '../format'
 import { swipeResult } from '../swipe'
 import { useLibrary } from '../components/useLibrary'
+import { TvWindowButton } from '../components/TvWindowButton'
+import { useGameOnTv, useTvGame, type TvIntro } from '../player/tvGame'
 
 type Layout = 'swipe' | 'desktop'
 type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layout; tag: number | null; game: boolean; autoplay: boolean }
@@ -443,6 +445,14 @@ function SwipeView({
   // While guessing, the card can't be swiped (rating comes after the answer).
   const guessing = game && round.playing
   const autoplay = settings.autoplay && !game
+  const over = game && (round.phase === 'won' || round.phase === 'lost')
+  const ending = over
+    ? round.phase === 'won'
+      ? `Correct! +${round.points}`
+      : `${round.feedback?.text.endsWith('No guesses left.') ? 'Out of guesses' : "Time's up"}${round.points ? ` · +${round.points} for the artist` : ''}`
+    : null
+  // While a TV shows the card (the TV window, or a Chromecast), this is the remote: no picture.
+  const onTv = useGameOnTv() && game
 
   // "Play songs": each card's song starts as the card comes up; the next one is prepared.
   const nextKey = next?.item_key ?? null
@@ -543,16 +553,38 @@ function SwipeView({
     // As wide as fits the screen's height too, so the card and the stars need no scrolling.
     <div className="mx-auto space-y-3" style={{ maxWidth: 'min(24rem, max(15rem, calc(100dvh - 21rem)))' }}>
       {game && (
+        <IntroOnTv
+          view={{
+            game: 'intro',
+            libraryId,
+            mode: settings.kind,
+            score: round.session.score,
+            streak: round.session.streak,
+            thumb: item.thumb ?? null,
+            phase: over ? (round.phase as 'won' | 'lost') : round.phase === 'playing' ? 'playing' : 'loading',
+            clock: round.clock,
+            details: round.reveal.artist ? details(item) || null : null,
+            song: round.reveal.song,
+            title: round.reveal.title ? item.title : null,
+            feedback: round.feedback,
+            result: ending,
+          }}
+        />
+      )}
+      {game && (
         <div className="flex items-center justify-between gap-2 text-xs text-muted" aria-live="polite">
           <span>
             Score <span className="font-semibold text-text tabular-nums">{round.session.score}</span> · Streak{' '}
             <span className="font-semibold text-text tabular-nums">{round.session.streak}</span>
           </span>
-          <span>
-            Best streak {best} ·{' '}
-            <Link to="/history/scores" className="underline hover:text-text">
-              Scores
-            </Link>
+          <span className="flex items-center gap-2">
+            <span>
+              Best streak {best} ·{' '}
+              <Link to="/history/scores" className="underline hover:text-text">
+                Scores
+              </Link>
+            </span>
+            <TvWindowButton game />
           </span>
         </div>
       )}
@@ -581,7 +613,7 @@ function SwipeView({
         </p>
       )}
       <div className="relative">
-        {next && (
+        {next && !onTv && (
           <div className="absolute inset-x-3 top-3 rounded-2xl border border-border bg-surface p-4 opacity-60" aria-hidden>
             {/* In the game the next card is a puzzle too: hidden like a new round. */}
             <div className={`overflow-hidden ${next.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
@@ -610,29 +642,31 @@ function SwipeView({
             transition: dragging ? 'none' : 'transform 180ms ease-out',
           }}
         >
-          <div className={`overflow-hidden ${item.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
-            <Artwork
-              libraryId={libraryId}
-              path={item.thumb}
-              title={game && !round.reveal.title ? '?' : item.title}
-              size={600}
-              round={item.kind === 'artist'}
-              className="pointer-events-none w-full"
-              style={
-                game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined
-              }
-            />
-          </div>
-          {game && (round.phase === 'won' || round.phase === 'lost') && (
+          {onTv ? (
+            <p className="py-6 text-center text-sm text-muted">The card is on the TV.</p>
+          ) : (
+            <div className={`overflow-hidden ${item.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
+              <Artwork
+                libraryId={libraryId}
+                path={item.thumb}
+                title={game && !round.reveal.title ? '?' : item.title}
+                size={600}
+                round={item.kind === 'artist'}
+                className="pointer-events-none w-full"
+                style={
+                  game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined
+                }
+              />
+            </div>
+          )}
+          {over && (
             <div
               className={`mt-3 rounded-lg px-3 py-2 text-center text-sm font-semibold ${
                 round.phase === 'won' ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-muted'
               }`}
               role="status"
             >
-              {round.phase === 'won'
-                ? `Correct! +${round.points}`
-                : `${round.feedback?.text.endsWith('No guesses left.') ? 'Out of guesses' : "Time's up"}${round.points ? ` · +${round.points} for the artist` : ''}`}
+              {ending}
             </div>
           )}
           <div className="mt-4 space-y-1">
@@ -749,6 +783,13 @@ function SwipeView({
       )}
     </div>
   )
+}
+
+/** Guess the intro on a TV (the TV window, or a Chromecast): the card, big. Only while the game
+ * plays: Rate never shows on a TV. */
+function IntroOnTv({ view }: { view: TvIntro }) {
+  useTvGame(view)
+  return null
 }
 
 // --- desktop: songs ----------------------------------------------------------------------
