@@ -2523,6 +2523,141 @@
         },
         "type": "object"
       },
+      "GameCheckIn": {
+        "properties": {
+          "guess": {
+            "type": "integer"
+          },
+          "guess_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "track",
+                  "album",
+                  "artist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "target",
+          "guess"
+        ],
+        "type": "object"
+      },
+      "GameCheckOut": {
+        "properties": {
+          "artist_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correct": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "correct",
+          "artist_correct"
+        ],
+        "type": "object"
+      },
+      "GamePlaylistIn": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "target"
+        ],
+        "type": "object"
+      },
+      "GamePlaylistOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "already": {
+            "type": "integer"
+          },
+          "playlist": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playlist",
+          "added",
+          "already"
+        ],
+        "type": "object"
+      },
+      "GameResultIn": {
+        "properties": {
+          "correct": {
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "streak": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "correct",
+          "points",
+          "streak"
+        ],
+        "type": "object"
+      },
       "GameRoundOut": {
         "properties": {
           "playable": {
@@ -2566,6 +2701,52 @@
         ],
         "type": "object"
       },
+      "GameSearchItem": {
+        "properties": {
+          "item_key": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "kind",
+          "title",
+          "subtitle",
+          "thumb"
+        ],
+        "type": "object"
+      },
       "GameSettings": {
         "properties": {
           "artist_feedback": {
@@ -2604,6 +2785,38 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "GameStatsOut": {
+        "properties": {
+          "best_streak": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "rounds",
+          "correct",
+          "points",
+          "best_streak"
+        ],
         "type": "object"
       },
       "GetStartedProgress": {
@@ -3126,6 +3339,86 @@
           "songs",
           "artist_keys",
           "album_key"
+        ],
+        "type": "object"
+      },
+      "LeaderboardRow": {
+        "properties": {
+          "best_streak": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": "integer"
+          },
+          "last_played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "thumb_url",
+          "you",
+          "points",
+          "rounds",
+          "correct",
+          "best_streak",
+          "last_score",
+          "last_rounds",
+          "last_played_at"
         ],
         "type": "object"
       },
@@ -12376,6 +12669,124 @@
         ]
       }
     },
+    "/api/game/leaderboard": {
+      "get": {
+        "operationId": "leaderboard_api_game_leaderboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "track",
+                    "album",
+                    "artist"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeaderboardRow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/game/results": {
+      "post": {
+        "operationId": "game_result_api_game_results_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameStatsOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/game/stats": {
+      "get": {
+        "operationId": "game_stats_api_game_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GameStatsOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
     "/api/gigs/artist/{library_id}/{item_key}": {
       "get": {
         "operationId": "artist_gigs_api_gigs_artist__library_id___item_key__get",
@@ -12558,6 +12969,248 @@
         },
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/check": {
+      "post": {
+        "operationId": "game_check_api_libraries__library_id__game_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameCheckOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/playlist": {
+      "post": {
+        "operationId": "add_to_game_playlist_api_libraries__library_id__game_playlist_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePlaylistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePlaylistOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/round": {
+      "get": {
+        "operationId": "game_round_api_libraries__library_id__game_round_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "enum": [
+                "track",
+                "album",
+                "artist"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRoundOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/search": {
+      "get": {
+        "operationId": "game_search_api_libraries__library_id__game_search_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "track",
+                "album",
+                "artist"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "artist",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GameSearchItem"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
         ]
       }
     },

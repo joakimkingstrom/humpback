@@ -97,6 +97,14 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/rate/sample"),
     ("get", f"{L}/tracks/{{item_key}}/preview.m4a"),
     ("post", f"{L}/ratings/undo"),
+    # Guess the intro: a round, the search for a guess, checking it, its playlist, and the scores.
+    ("get", f"{L}/game/round"),
+    ("get", f"{L}/game/search"),
+    ("post", f"{L}/game/check"),
+    ("post", f"{L}/game/playlist"),
+    ("get", "/api/game/stats"),
+    ("post", "/api/game/results"),
+    ("get", "/api/game/leaderboard"),
     # About and lyrics.
     ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
     ("post", f"{L}/player/tracks/{{item_key}}/lyrics/search"),
