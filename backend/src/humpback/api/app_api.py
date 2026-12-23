@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 33
+API_LEVEL = 34
 API_OLDEST = 8
 
 L = "/api/libraries/{library_id}"
@@ -157,8 +157,16 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # person's own, or one friend's: a friend's music is in the person's own library).
     ("get", "/api/shared-libraries"),
     ("put", f"{L}/shared"),
-    # Share links.
+    # Share links: made, listed, changed (what a soniverse's shows), and stopped; the
+    # address and default expiry they're made with.
+    ("get", "/api/sharing"),
     ("post", f"{L}/shares"),
+    ("get", "/api/shares"),
+    ("patch", "/api/shares/{share_id}"),
+    ("delete", "/api/shares/{share_id}"),
+    # The soniverse: the map, and the chosen artists' tracks to play.
+    ("get", f"{L}/soniverse"),
+    ("post", f"{L}/soniverse/tracks"),
 )
 
 # Words for people, not shapes: left out of the contract, so rewording a docstring isn't a change.
