@@ -1,0 +1,12 @@
+# The review server (deploy/demo/README.md): copied next to compose.yaml as compose.override.yaml,
+# which Compose reads with it. (Named apart here: compose.override.yaml is ignored by git.)
+
+services:
+  # The music can't be changed: the worker reads it like everything else does.
+  worker:
+    volumes:
+      - ${MUSIC_MOUNT:?set MUSIC_MOUNT in .env}:/music:ro
+
+  # Not on humpback.network: the echo container doesn't start.
+  echo:
+    profiles: ["off"]

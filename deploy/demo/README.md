@@ -6,12 +6,14 @@ licensed music and one account for the reviewers. Its address and the account go
 Review, in App Store Connect's sign-in details. It isn't a public demo, though it could become
 one later.
 
-It's an ordinary Humpback install, with four differences:
+It's an ordinary Humpback install, with five differences:
 
 - **A locked account**, named in `DEMO_USERS`. The reviewers can use everything, but they can't
   change how it signs in: its password, passkeys, picture, sessions, API tokens, app passwords
   and scrobbling services are locked. So a reviewer can't lock the next one out, and nobody
   else can either if the address gets around.
+- **Built here.** No images are published for this branch, so the server builds its own from
+  the checkout (`compose.build.yaml`, switched on in `.env`). The first start takes a while.
 - **Read-only music.** The worker gets the music folder read-only, so no tags or files can
   change.
 - **Off the network.** The echo container doesn't run.
@@ -27,10 +29,10 @@ machine a network of its own.
 
 On the demo machine (about 4 cores and 8 GB of memory, for the sonic analysis):
 
-1. Clone Humpback and go to its folder.
+1. Clone Humpback, go to its folder, and check out `apple-review`: the branch with this folder.
 2. Copy the files in:
    ```sh
-   cp deploy/demo/compose.override.yaml compose.override.yaml
+   cp deploy/demo/compose.demo.yaml compose.override.yaml
    cp deploy/demo/env.example .env
    ```
 3. Fill in `.env`: its address, the two secrets, the tunnel's token and the music folder. In
@@ -62,5 +64,5 @@ that tells you when the pings stop. That covers the machine being off too.
 
 ## Updating
 
-`docker compose pull && docker compose up -d`, as any install. The nightly reset applies the
-new version's database changes to the saved copy before starting again.
+`git pull && docker compose up -d --build`: the images are built from the checkout. The nightly
+reset applies the new version's database changes to the saved copy before starting again.
