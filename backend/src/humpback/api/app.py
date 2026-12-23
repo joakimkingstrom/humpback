@@ -82,6 +82,7 @@ from humpback.api.routes import (
     server_stats,
     shared_libraries,
     sharing,
+    six_degrees,
     sonic,
     soniverse,
     stats,
@@ -274,6 +275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         previews,
         game,
         quiz,
+        six_degrees,
         gigs,
         files,
         file_artwork,
@@ -320,6 +322,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(game.stats_router)
     app.include_router(game.sample_router)
     app.include_router(quiz.games_router)
+    app.include_router(six_degrees.games_router)
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)

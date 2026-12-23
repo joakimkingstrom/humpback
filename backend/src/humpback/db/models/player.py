@@ -1,4 +1,5 @@
-"""Play: track intros, the intro game, the quiz, saved sessions, radio stations, MOAR!"""
+"""Play: track intros, the games (Guess the intro, the quiz, Six degrees), saved sessions,
+radio stations, MOAR!"""
 
 from __future__ import annotations
 
@@ -87,6 +88,29 @@ class QuizGame(Base):
     answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     score: Mapped[int] = mapped_column(default=0)
     correct: Mapped[int] = mapped_column(default=0)
+    started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[dt.datetime | None]
+
+
+class SixDegreesGame(Base):
+    """A game of Six degrees (Play → Games): its rounds, each with its start and goal, the
+    shortest way, how far each artist is from the goal (for the colours), the clicks so far,
+    and what it scored. Kept here, so the player's browser never has the ways. A finished
+    game counts on the leaderboard."""
+
+    __tablename__ = "six_degrees_games"
+    __table_args__ = (Index("ix_six_degrees_games_user_time", "user_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
+    # [{start, goal, shortest, way: [keys], path: [keys from start], wasted (clicks out of
+    # time), undos, ms: [each click's time], to_goal: {key: clicks}, outcome (None: playing;
+    # reached | gave_up | out_of_clicks), points: {clicks, shortest, speed, undos} or None}]
+    rounds: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    current: Mapped[int] = mapped_column(default=0)  # the round being played
+    score: Mapped[int] = mapped_column(default=0)
+    reached: Mapped[int] = mapped_column(default=0)  # rounds whose goal was reached
     started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[dt.datetime | None]
 

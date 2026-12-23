@@ -1,4 +1,4 @@
-"""The player (Play mode), previews and the intro game, radio stations and MOAR!"""
+"""The player (Play mode), previews, the games, radio stations and MOAR!"""
 
 from __future__ import annotations
 
@@ -450,6 +450,108 @@ class QuizLeaderboardRow(BaseModel):
     games: int
     correct: int = Field(description="Questions answered right, in all.")
     questions: int
+    best_score: int
+    last_score: int | None
+    last_played_at: dt.datetime | None
+
+
+class SixDegreesReadyOut(BaseModel):
+    """Whether Six degrees can be played here: artists with "Sounds like" artists of their
+    own, and how many it needs."""
+
+    have: int
+    need: int
+
+
+class SixDegreesArtistOut(BaseModel):
+    key: int
+    title: str
+    thumb: str | None
+
+
+class SixDegreesRoundOut(BaseModel):
+    """A round as it stands: where it started, where it goes, the way taken so far, and the
+    artists the one reached sounds like (the choices for the next click)."""
+
+    number: int = Field(description="Which round, from 0.")
+    start: SixDegreesArtistOut
+    goal: SixDegreesArtistOut
+    path: list[SixDegreesArtistOut] = Field(
+        description="The way so far, from the start to the artist reached (undos taken away)."
+    )
+    choices: list[SixDegreesArtistOut] = Field(
+        description="The reached artist's Sounds like, nearest first: the next click's choices."
+    )
+    clicks: int = Field(description="Clicks so far, the ones out of time included.")
+    undos: int = Field(description="Undos so far.")
+
+
+class SixDegreesOut(BaseModel):
+    id: int
+    rounds: int = Field(description="How many rounds the game has.")
+    seconds: int = Field(description="The time for each click.")
+    free_undos: int = Field(description="Undos each round without a cost.")
+    undo_cost: int = Field(description="Points each undo after those costs.")
+    most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
+    round: SixDegreesRoundOut
+
+
+class SixDegreesMoveIn(BaseModel):
+    round: int = Field(ge=0, description="Which round, from 0.")
+    artist: int | None = Field(description="The artist clicked; None: the time ran out.")
+    ms: int = Field(ge=0, le=600_000, description="How long the click took.")
+
+
+class SixDegreesRoundIn(BaseModel):
+    round: int = Field(ge=0, description="Which round, from 0.")
+
+
+class SixDegreesPointsOut(BaseModel):
+    clicks: int = Field(description="For how many clicks it took.")
+    shortest: int = Field(description="For taking the shortest way there is.")
+    speed: int = Field(description="For quick clicks.")
+    undos: int = Field(description="What the undos after the free ones cost (0 or less).")
+    total: int
+
+
+class SixDegreesEndOut(BaseModel):
+    """How a round ended."""
+
+    outcome: Literal["reached", "gave_up", "out_of_clicks"]
+    clicks: int
+    shortest: int = Field(description="The clicks the shortest way takes.")
+    way: list[SixDegreesArtistOut] = Field(description="One of the shortest ways.")
+    rating: Literal["amazing", "great", "decent", "there"] | None = Field(
+        description="Reached in fewer than six clicks, six, seven or eight, or more; None: not "
+        "reached."
+    )
+    points: SixDegreesPointsOut | None
+
+
+class SixDegreesStepOut(BaseModel):
+    """After a click, an undo, or giving up: the round now, whether the click brought the goal
+    nearer, how the round ended (if it did), and the next round (if there is one)."""
+
+    round: SixDegreesRoundOut
+    direction: Literal["closer", "same", "further"] | None = Field(
+        description="Whether the click brought the goal nearer; None: no click (out of time, "
+        "an undo)."
+    )
+    end: SixDegreesEndOut | None = None
+    next: SixDegreesRoundOut | None = None
+    score: int = Field(description="The game's score so far.")
+    finished: bool
+
+
+class SixDegreesLeaderboardRow(BaseModel):
+    user_id: int
+    username: str
+    thumb_url: str | None
+    you: bool
+    points: int = Field(description="All finished games' points.")
+    games: int
+    reached: int = Field(description="Rounds whose goal was reached, in all.")
+    rounds: int
     best_score: int
     last_score: int | None
     last_played_at: dt.datetime | None

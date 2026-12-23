@@ -649,7 +649,107 @@ exploreRoutes.push(
   [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: QuizLevel }).level)],
   [/^\/api\/quiz\/\d+\/answers$/, 'POST', (body) => quizAnswer(body as { question: number; choice: number | null; ms: number })],
   [/^\/api\/quiz\/leaderboard$/, 'GET', () => quizScores],
+  [/^\/api\/libraries\/1\/six-degrees$/, 'GET', () => ({ have: 214, need: 50 })],
+  [/^\/api\/libraries\/1\/six-degrees$/, 'POST', () => degreesGame()],
+  [/^\/api\/six-degrees\/\d+\/moves$/, 'POST', (body) => degreesMove((body as { artist: number | null }).artist)],
+  [/^\/api\/six-degrees\/\d+\/undo$/, 'POST', () => degreesUndo()],
+  [/^\/api\/six-degrees\/\d+\/give-up$/, 'POST', () => degreesEnd('gave_up')],
+  [/^\/api\/six-degrees\/leaderboard$/, 'GET', () => degreesScores],
 )
+
+// Six degrees: the made-up library's artists (keys from 100, as their pages have them), each
+// sounding like ten others along a ring; the ways worked out here as the server would.
+const SOUNDS = [1, 4, 6, 9, 11, 15, 19, 22]
+const NAMES = [...new Set(ARTISTS)]
+const M = NAMES.length
+const degreesArtist = (i: number) => ({ key: 100 + i, title: NAMES[i], thumb: `/cover/${NAMES[i]}` })
+const soundsLike = (i: number) => SOUNDS.map((k) => (i + k) % M)
+function stepsTo(goal: number): Map<number, number> {
+  const far = new Map([[goal, 0]])
+  for (let d = 0; far.size < M && d < M; d++)
+    for (let i = 0; i < M; i++) if (!far.has(i) && soundsLike(i).some((j) => far.get(j) === d)) far.set(i, d + 1)
+  return far
+}
+let degrees = { round: 0, start: 0, goal: 0, path: [0], undos: 0, score: 0, far: new Map<number, number>() }
+const degreesScores = [
+  { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 3615, games: 2, reached: 9, rounds: 10, best_score: 1980 },
+  { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 1740, games: 1, reached: 4, rounds: 5, best_score: 1740 },
+].map((r, i) => ({ ...r, last_score: r.best_score, last_played_at: new Date(Date.now() - (i + 1) * 2 * DAY).toISOString() }))
+
+function degreesRound() {
+  const at = degrees.path[degrees.path.length - 1]
+  return {
+    number: degrees.round,
+    start: degreesArtist(degrees.start),
+    goal: degreesArtist(degrees.goal),
+    path: degrees.path.map(degreesArtist),
+    choices: soundsLike(at).map(degreesArtist),
+    clicks: degrees.path.length - 1,
+    undos: degrees.undos,
+  }
+}
+
+/** The artist furthest from `start` (the most clicks away). */
+function furthest(start: number): number {
+  let best = (start + 1) % M
+  for (let g = 0; g < M; g++) if (g !== start && (stepsTo(g).get(start) ?? 0) > (stepsTo(best).get(start) ?? 0)) best = g
+  return best
+}
+
+function degreesGame() {
+  const goal = furthest(0)
+  degrees = { round: 0, start: 0, goal, path: [0], undos: 0, score: 0, far: stepsTo(goal) }
+  return { id: 1, rounds: 5, seconds: 30, free_undos: 2, undo_cost: 25, most_clicks: 12, round: degreesRound() }
+}
+
+function degreesMove(artist: number | null) {
+  const before = degrees.path[degrees.path.length - 1]
+  if (artist === null) return { round: degreesRound(), direction: null, score: degrees.score, finished: false }
+  const i = artist - 100
+  degrees.path = [...degrees.path, i]
+  if (i === degrees.goal) return degreesEnd('reached')
+  const was = degrees.far.get(before) ?? 99
+  const now = degrees.far.get(i) ?? 99
+  const direction = now < was ? 'closer' : now === was ? 'same' : 'further'
+  return { round: degreesRound(), direction, score: degrees.score, finished: false }
+}
+
+function degreesUndo() {
+  degrees.path = degrees.path.slice(0, -1)
+  degrees.undos += 1
+  return { round: degreesRound(), direction: null, score: degrees.score, finished: false }
+}
+
+function degreesEnd(outcome: 'reached' | 'gave_up') {
+  const clicks = degrees.path.length - 1
+  const shortest = degrees.far.get(degrees.start) ?? 0
+  const way = [degrees.start]
+  while (way[way.length - 1] !== degrees.goal) {
+    const at = way[way.length - 1]
+    way.push(soundsLike(at).find((j) => degrees.far.get(j) === (degrees.far.get(at) ?? 0) - 1)!)
+  }
+  const base = clicks < 6 ? 300 : clicks === 6 ? 200 : clicks <= 8 ? 100 : 50
+  const points =
+    outcome === 'reached'
+      ? { clicks: base, shortest: clicks <= shortest ? 100 : 0, speed: 82, undos: -25 * Math.max(0, degrees.undos - 2), total: 0 }
+      : null
+  if (points) points.total = points.clicks + points.shortest + points.speed + points.undos
+  degrees.score += points?.total ?? 0
+  const rating = clicks < 6 ? 'amazing' : clicks === 6 ? 'great' : clicks <= 8 ? 'decent' : 'there'
+  const end = { outcome, clicks, shortest, way: way.map(degreesArtist), rating: outcome === 'reached' ? rating : null, points }
+  const done = degreesRound()
+  const next = (degrees.start + 7) % M
+  degrees = { ...degrees, round: degrees.round + 1, start: next, path: [next], undos: 0, goal: furthest(next) }
+  degrees.far = stepsTo(degrees.goal)
+  return {
+    round: { ...done, choices: [] },
+    direction: outcome === 'reached' ? 'closer' : null,
+    end,
+    next: degreesRound(),
+    score: degrees.score,
+    finished: false,
+  }
+}
 
 // The quiz: album years and covers (the made-up library's), each right answer kept here; an
 // adaptive game's questions handed out one at a time.

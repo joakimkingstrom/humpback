@@ -3647,6 +3647,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/six-degrees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description Whether there's enough to play: artists with Sounds like artists of their own.
+         */
+        get: operations["ready_api_libraries__library_id__six_degrees_get"];
+        put?: never;
+        /**
+         * Start
+         * @description A new game: five rounds, each a start and a goal six clicks apart or fewer, the first
+         *     one ready to play.
+         */
+        post: operations["start_api_libraries__library_id__six_degrees_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/gigs": {
         parameters: {
             query?: never;
@@ -9540,6 +9565,88 @@ export interface paths {
          *     first, with their best and latest game.
          */
         get: operations["quiz_leaderboard_api_quiz_leaderboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/six-degrees/{game_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move
+         * @description A click: to one of the reached artist's Sounds like, or none (the time ran out: it
+         *     counts, and the round stays where it was).
+         */
+        post: operations["move_api_six_degrees__game_id__moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/six-degrees/{game_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Back to the artist before the last click (after the free undos, each costs points).
+         */
+        post: operations["undo_api_six_degrees__game_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/six-degrees/{game_id}/give-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Up
+         * @description The round ends without points, and shows the shortest way.
+         */
+        post: operations["give_up_api_six_degrees__game_id__give_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/six-degrees/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leaderboard
+         * @description Everyone's finished games on this server: the most points first, with their best and
+         *     latest game.
+         */
+        get: operations["leaderboard_api_six_degrees_leaderboard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24051,6 +24158,224 @@ export interface components {
             /** Item Key */
             item_key: number | null;
         };
+        /** SixDegreesArtistOut */
+        SixDegreesArtistOut: {
+            /** Key */
+            key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+        };
+        /**
+         * SixDegreesEndOut
+         * @description How a round ended.
+         */
+        SixDegreesEndOut: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "reached" | "gave_up" | "out_of_clicks";
+            /** Clicks */
+            clicks: number;
+            /**
+             * Shortest
+             * @description The clicks the shortest way takes.
+             */
+            shortest: number;
+            /**
+             * Way
+             * @description One of the shortest ways.
+             */
+            way: components["schemas"]["SixDegreesArtistOut"][];
+            /**
+             * Rating
+             * @description Reached in fewer than six clicks, six, seven or eight, or more; None: not reached.
+             */
+            rating: ("amazing" | "great" | "decent" | "there") | null;
+            points: components["schemas"]["SixDegreesPointsOut"] | null;
+        };
+        /** SixDegreesLeaderboardRow */
+        SixDegreesLeaderboardRow: {
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** You */
+            you: boolean;
+            /**
+             * Points
+             * @description All finished games' points.
+             */
+            points: number;
+            /** Games */
+            games: number;
+            /**
+             * Reached
+             * @description Rounds whose goal was reached, in all.
+             */
+            reached: number;
+            /** Rounds */
+            rounds: number;
+            /** Best Score */
+            best_score: number;
+            /** Last Score */
+            last_score: number | null;
+            /** Last Played At */
+            last_played_at: string | null;
+        };
+        /** SixDegreesMoveIn */
+        SixDegreesMoveIn: {
+            /**
+             * Round
+             * @description Which round, from 0.
+             */
+            round: number;
+            /**
+             * Artist
+             * @description The artist clicked; None: the time ran out.
+             */
+            artist: number | null;
+            /**
+             * Ms
+             * @description How long the click took.
+             */
+            ms: number;
+        };
+        /** SixDegreesOut */
+        SixDegreesOut: {
+            /** Id */
+            id: number;
+            /**
+             * Rounds
+             * @description How many rounds the game has.
+             */
+            rounds: number;
+            /**
+             * Seconds
+             * @description The time for each click.
+             */
+            seconds: number;
+            /**
+             * Free Undos
+             * @description Undos each round without a cost.
+             */
+            free_undos: number;
+            /**
+             * Undo Cost
+             * @description Points each undo after those costs.
+             */
+            undo_cost: number;
+            /**
+             * Most Clicks
+             * @description A round ends, unreached, after this many clicks.
+             */
+            most_clicks: number;
+            round: components["schemas"]["SixDegreesRoundOut"];
+        };
+        /** SixDegreesPointsOut */
+        SixDegreesPointsOut: {
+            /**
+             * Clicks
+             * @description For how many clicks it took.
+             */
+            clicks: number;
+            /**
+             * Shortest
+             * @description For taking the shortest way there is.
+             */
+            shortest: number;
+            /**
+             * Speed
+             * @description For quick clicks.
+             */
+            speed: number;
+            /**
+             * Undos
+             * @description What the undos after the free ones cost (0 or less).
+             */
+            undos: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * SixDegreesReadyOut
+         * @description Whether Six degrees can be played here: artists with "Sounds like" artists of their
+         *     own, and how many it needs.
+         */
+        SixDegreesReadyOut: {
+            /** Have */
+            have: number;
+            /** Need */
+            need: number;
+        };
+        /** SixDegreesRoundIn */
+        SixDegreesRoundIn: {
+            /**
+             * Round
+             * @description Which round, from 0.
+             */
+            round: number;
+        };
+        /**
+         * SixDegreesRoundOut
+         * @description A round as it stands: where it started, where it goes, the way taken so far, and the
+         *     artists the one reached sounds like (the choices for the next click).
+         */
+        SixDegreesRoundOut: {
+            /**
+             * Number
+             * @description Which round, from 0.
+             */
+            number: number;
+            start: components["schemas"]["SixDegreesArtistOut"];
+            goal: components["schemas"]["SixDegreesArtistOut"];
+            /**
+             * Path
+             * @description The way so far, from the start to the artist reached (undos taken away).
+             */
+            path: components["schemas"]["SixDegreesArtistOut"][];
+            /**
+             * Choices
+             * @description The reached artist's Sounds like, nearest first: the next click's choices.
+             */
+            choices: components["schemas"]["SixDegreesArtistOut"][];
+            /**
+             * Clicks
+             * @description Clicks so far, the ones out of time included.
+             */
+            clicks: number;
+            /**
+             * Undos
+             * @description Undos so far.
+             */
+            undos: number;
+        };
+        /**
+         * SixDegreesStepOut
+         * @description After a click, an undo, or giving up: the round now, whether the click brought the goal
+         *     nearer, how the round ended (if it did), and the next round (if there is one).
+         */
+        SixDegreesStepOut: {
+            round: components["schemas"]["SixDegreesRoundOut"];
+            /**
+             * Direction
+             * @description Whether the click brought the goal nearer; None: no click (out of time, an undo).
+             */
+            direction: ("closer" | "same" | "further") | null;
+            end?: components["schemas"]["SixDegreesEndOut"] | null;
+            next?: components["schemas"]["SixDegreesRoundOut"] | null;
+            /**
+             * Score
+             * @description The game's score so far.
+             */
+            score: number;
+            /** Finished */
+            finished: boolean;
+        };
         /** SkipAlbumsIn */
         SkipAlbumsIn: {
             /** Album Keys */
@@ -33700,6 +34025,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuizOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ready_api_libraries__library_id__six_degrees_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesReadyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_libraries__library_id__six_degrees_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesOut"];
                 };
             };
             /** @description Validation Error */
@@ -44050,6 +44437,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_six_degrees__game_id__moves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesStepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_six_degrees__game_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesRoundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesStepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_up_api_six_degrees__game_id__give_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesRoundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesStepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leaderboard_api_six_degrees_leaderboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesLeaderboardRow"][];
                 };
             };
         };

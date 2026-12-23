@@ -1033,6 +1033,35 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 - **The line** is woken through Postgres: making a command sends `NOTIFY humpback_player_commands`, and each web process has one connection that listens (`commands.Hub`, started with its first line), so a line hears whichever process the command was made in (WEB_WORKERS). The line takes no database connection while it waits: each look takes one for a moment. It says `: still here` every 20 seconds, for proxies, and closes after ten minutes. The player opens another at once, or after 3 seconds doubling to a minute when it failed or closed within five seconds (`player/commands.ts`).
 - **Names by device**: an app can say which device it's on (`X-Humpback-Device`, the name URL-encoded, sent to your server only). It's then "Humpback on Studio Mac" rather than "Humpback · macOS" (`own_plays.player_of`). The desktop app sends a Mac's own name (`scutil --get ComputerName`), else the host name (`clients/desktop/src/device.ts`). The iPhone app sends its name when iOS gives a real one, which needs Apple's user-assigned device name entitlement; until then it's "Humpback iOS v. X". People see "Humpback on …" as it is, "the iPhone app", "the desktop app on macOS", or "Firefox on macOS" (`player/playerName.ts`).
 
+## Six degrees (23 Dec)
+
+A game in Play → Games: get from one artist to another in as few clicks as possible, going only
+by the artists each one sounds like (the artist page's "Sounds like", `sonic_neighbours`).
+`humpback/six_degrees.py` holds the rules; `api/routes/six_degrees.py` the game.
+
+- **The graph.** Each artist the player can see, with their Sounds like in the artist page's
+  order (nearest first), at most 20 (`SHOWN`). With 20, nearly every pair in a library of about
+  1,400 artists is six clicks apart or fewer; with ten, only two in three.
+- **The lists go one way.** B can be in A's list without A in B's. So a round is only offered
+  once its shortest way is worked out: five rounds (`ROUNDS`), each a start and a goal from the
+  player's better-known half (by scrobbles and popularity, as the quiz ranks them), six clicks
+  apart or fewer (four to six when there are enough). No artist is in two rounds.
+- **The colours.** With each round the server keeps how many clicks every artist is from the
+  goal (the lists followed backwards). A click is closer, no closer, or further away; the game's
+  panel turns green, amber, or red, with the words beside it.
+- **A click** must be one of the reached artist's Sounds like (422 otherwise). Each has 30
+  seconds; out of time counts as a click and stays put. After 12 clicks the round ends
+  unreached. Undo goes back one artist; two a round are free, then each costs 25 points.
+  Giving up ends the round without points. Each ending shows one of the shortest ways.
+- **Points**, in step with the quiz's: fewer than six clicks 300 (amazing), six 200 (great),
+  seven or eight 100 (decent), more 50; 100 more for the shortest way there is; up to 100 for
+  quick clicks. `six_degrees_games` keeps the rounds (the ways never go to the browser), and a
+  finished game counts on `GET /api/six-degrees/leaderboard`.
+- **Enough to play:** 50 artists with Sounds like of their own (`NEEDS`); the Games page says
+  how many there are until then.
+- The web plays a bit of each artist reached (Rate's sample, an artist's popular track); a
+  switch beside Undo turns it off.
+
 ## Scans that do less (11 Dec)
 
 Measured on the test server (101,000 tracks, 289,000 files over NFS): looking at every file takes 12 to 25 seconds, yet a scan that found nothing new took 18 minutes. The time was in what came after the look.
