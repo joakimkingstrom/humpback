@@ -154,7 +154,7 @@ async def test_new_arrivals_get_their_release_tags(
     )
     assert checked.status_code == 204
     assert (await owner.get(f"{base}/arrivals")).json()["check"] == []
-    assert await _told(owner) == [("warning", "New arrivals to check (1)", True)]
+    assert await _told(owner) == []  # (fixed: cleared from the bell)
 
     # Written files are read again, but they aren't new: nothing arrives.
     assert "arrived" not in await _scan(owner, sid)

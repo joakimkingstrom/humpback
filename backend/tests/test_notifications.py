@@ -103,3 +103,20 @@ async def test_notifications(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         ("SearXNG (image search) isn't working", False, None)
     ]
     assert back["unread"] == 1
+
+
+async def test_a_fixed_problem_leaves_the_bell(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
+    monkeypatch.setattr(statuses, "_searxng", None)
+    searxng = plex.router.get("http://searxng:8080/healthz").mock(return_value=httpx.Response(500))
+    owner, _ = await owner_with_own_library(app)
+    assert await run_check() == 1
+    [problem] = (await owner.get("/api/notifications")).json()["items"]
+    assert problem["title"] == "SearXNG (image search) isn't working"
+
+    searxng.mock(return_value=httpx.Response(200, text="OK"))
+    monkeypatch.setattr(statuses, "_searxng", None)
+    assert await run_check() == 0
+    assert (await owner.get("/api/notifications")).json() == {"items": [], "unread": 0}

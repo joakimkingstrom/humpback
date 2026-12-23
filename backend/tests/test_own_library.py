@@ -1906,5 +1906,6 @@ async def test_the_rest_of_a_first_read_that_fails_waits_for_the_schedule(
     week = dt.timedelta(hours=own_library.SCAN_EVERY_DEFAULT + 1)
     assert await schedule_due_folder_scans(now + week) is not None
     assert (await _scanned(owner, whole=False))["tags_only"] is False
+    # (Fixed: cleared from the bell.)
     told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
-    assert [n["resolved_at"] is not None for n in told] == [True]
+    assert told == []

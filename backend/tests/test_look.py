@@ -268,5 +268,6 @@ async def test_a_quick_scan_that_fails_isnt_tried_again_until_something_else_cha
     assert scan.status == "succeeded", scan.error
     assert {"Portishead/Third", "Radiohead/OK Computer"} <= set(scan.params["flat"])
     assert await _titles(sid) == (before | {"Silence"}) - {"Karma Police"}
+    # (Fixed: cleared from the bell.)
     told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
-    assert [n["resolved_at"] is not None for n in told] == [True]
+    assert told == []

@@ -48,18 +48,6 @@ beforeEach(() => {
             read: true,
           },
           {
-            id: 3,
-            level: 'error',
-            title: 'SearXNG (image search) isn’t working',
-            detail: null,
-            link: null,
-            instance: true,
-            first_at: now,
-            updated_at: now,
-            resolved_at: now,
-            read: false,
-          },
-          {
             id: 4,
             level: 'info',
             title: '2 new gigs',
@@ -112,8 +100,7 @@ describe('The bell', () => {
       '/settings/scrobbling',
       '/settings/services/gigs',
     ])
-    expect(screen.getByText('· fixed')).toBeInTheDocument()
-    // News (new gigs): shown, not fixed.
+    // News (new gigs): shown, with a way there.
     expect(screen.getByRole('link', { name: 'Show' })).toHaveAttribute('href', '/gigs?show=new')
     await vi.waitFor(() => expect(posted).toContain('/api/notifications/read {"ids":[1]}'))
 
