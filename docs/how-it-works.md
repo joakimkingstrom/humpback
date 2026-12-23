@@ -1159,8 +1159,7 @@ by the artists each one sounds like (the artist page's "Sounds like", `sonic_nei
   a fifth. Quick clicks add up to a quarter more, so a round earns at most 250, 375, or 500.
   The rating goes by clicks more than the fewest: none amazing, one great, two or three decent,
   more there. `six_degrees_games` keeps the rounds (the ways never go to the browser), and a
-  finished game counts on `GET /api/six-degrees/leaderboard`. The points' `shortest` and
-  `undos` are always 0 now; they stay for older apps (API 37 adds `level` and `backsies`).
+  finished game counts on `GET /api/six-degrees/leaderboard`.
 - **Enough to play:** 50 artists with Sounds like of their own (`NEEDS`); the Games page says
   how many there are until then.
 - The web plays a bit of each artist reached (Rate's sample, an artist's popular track); a

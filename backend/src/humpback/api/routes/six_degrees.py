@@ -144,10 +144,9 @@ async def _offer(
     shown already, in any round, come last."""
     r = rounds[number]
     path = r["path"]
-    shown = [list(c) for c in r.get("shown", [])][: len(path)]
+    shown = [list(c) for c in r["shown"]][: len(path)]
     if len(shown) < len(path) and r["outcome"] is None:
-        shown += [[] for _ in range(len(path) - 1 - len(shown))]
-        seen = {k for other in rounds for choices in other.get("shown", []) for k in choices}
+        seen = {k for other in rounds for choices in other["shown"] for k in choices}
         to_goal = {int(k): d for k, d in r["to_goal"].items()}
         neighbours = await _sounds_like(db, conn, artists, path[-1])
         rng = random.Random()  # noqa: S311 - a game
@@ -164,7 +163,7 @@ async def _round_out(
         start=artists.out(r["start"]),
         goal=artists.out(r["goal"]),
         path=[artists.out(k) for k in r["path"]],
-        choices=[artists.out(k) for k in (r.get("shown") or [[]])[-1]] if playing else [],
+        choices=[artists.out(k) for k in r["shown"][-1]] if playing else [],
         clicks=_clicks(r),
         undos=r["undos"],
     )
@@ -276,8 +275,6 @@ async def start(
         rounds=len(rounds),
         seconds=six_degrees.SECONDS,
         backsies=rules.backsies,
-        free_undos=rules.backsies,
-        undo_cost=0,
         most_clicks=six_degrees.MOST_CLICKS,
         round=await _round_out(db, conn, artists, 0, rounds[0]),
         players=players,
@@ -307,9 +304,7 @@ async def _playing(
         raise HTTPException(status.HTTP_409_CONFLICT, "That round is over.")
     conn = await get_connection(db, user, game.library_id)
     artists = await _artists(db, user.id, conn)
-    rounds = list(game.rounds)
-    await _offer(db, conn, artists, _level(game), rounds, number)  # (a game from before them)
-    return game, conn, artists, rounds[number]
+    return game, conn, artists, dict(game.rounds[number])  # a copy: the stored one stays as it was
 
 
 async def _step(
@@ -385,9 +380,7 @@ async def move(game_id: int, body: SixDegreesMoveIn, db: DbDep, user: UserDep) -
         got = six_degrees.points(_level(game), clicks, r["shortest"], r["ms"])
         r["points"] = {
             "clicks": got.clicks,
-            "shortest": 0,
             "speed": got.speed,
-            "undos": 0,
             "total": got.total,
         }
     elif clicks >= six_degrees.MOST_CLICKS:

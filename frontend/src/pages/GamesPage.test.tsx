@@ -91,8 +91,6 @@ const DEGREES = {
   rounds: 2,
   seconds: 30,
   backsies: 1,
-  free_undos: 1,
-  undo_cost: 0,
   most_clicks: 12,
   round: round(0, A, D, [A], [B, X], 0),
 }
@@ -241,7 +239,7 @@ beforeEach(() => {
             shortest: 2,
             way: [A, B, D],
             rating: 'amazing',
-            points: { clicks: 400, shortest: 0, speed: 95, undos: 0, total: 495 },
+            points: { clicks: 400, speed: 95, total: 495 },
           },
           next: round(1, E, G, [E], [F], 0),
           score: 495,
