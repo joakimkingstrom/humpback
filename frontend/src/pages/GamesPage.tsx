@@ -22,6 +22,7 @@ import { SixDegreesGame } from '../components/SixDegreesGame'
 import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
+import { TvWindowButton } from '../components/TvWindowButton'
 import { Avatar, Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatRelative } from '../format'
@@ -101,7 +102,9 @@ function Games({ libraryId }: { libraryId: number }) {
 
   return (
     <div className="space-y-8">
-      <PageTitle help="Games made from your library and what you play.">Games</PageTitle>
+      <PageTitle help="Games made from your library and what you play." action={<TvWindowButton game />}>
+        Games
+      </PageTitle>
       <div className="grid gap-4 md:grid-cols-2">
         <Card
           title="The quiz"

@@ -25,6 +25,27 @@ export function levelName(level: QuizLevel): string {
   return LEVELS.find(([l]) => l === level)?.[1] ?? level
 }
 
+/** How each choice shows: before the answer, only the one picked stands out; after it, the
+ * right one, and the one picked if it was wrong. (The answer comes from the server only once
+ * the question is answered.) */
+export type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
+export function choiceStates(count: number, chosen: number | null | undefined, result: QuizAnswer | null): ChoiceState[] {
+  return Array.from({ length: count }, (_, i) =>
+    result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other',
+  )
+}
+
+/** What an answer was, in a word or two. */
+export function verdict(
+  result: QuizAnswer,
+  chosen: number | null | undefined,
+  skipped: boolean,
+): { text: string; tone: 'ok' | 'danger' | 'muted' } {
+  if (result.correct) return { text: `Right: ${result.points} points`, tone: 'ok' }
+  if (skipped) return { text: 'Skipped', tone: 'muted' }
+  return { text: chosen === null ? 'Out of time' : 'Not that one', tone: 'danger' }
+}
+
 /** Each kind of question: what there is to ask about, and what it needs first. */
 export function useQuizKinds(libraryId: number) {
   return useQuery({

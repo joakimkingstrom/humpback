@@ -416,3 +416,42 @@ it('plays a game of Six degrees: colours by the way it goes, undo, and giving up
   const scores = await screen.findByRole('region', { name: 'Six degrees’ scores' })
   await waitFor(() => expect(within(scores).getByText('50% of 2')).toBeTruthy())
 })
+
+it('puts the quiz on the TV window while it’s open, and plays it from here as the remote', async () => {
+  const { serveTvWindow } = await import('../player/tv')
+  const stop = serveTvWindow()
+  // The TV window: it says hello, and hears what to show.
+  const tv = new BroadcastChannel('humpback-tv')
+  const shown: { game?: { game: string; number: number; question: { prompt: string }; choices: string[] } | null }[] = []
+  tv.onmessage = (e) => e.data.type === 'state' && shown.push(e.data.state)
+  tv.postMessage({ type: 'hello' })
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Show it in a TV window' })[0]).toHaveAttribute('aria-pressed', 'true'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Start the quiz' }))
+
+  // Here, the remote: the choices only, no question or pictures.
+  expect(await screen.findByText('The question is on the TV.')).toBeTruthy()
+  expect(screen.queryByText('Who has been a member of Portishead?')).toBeNull()
+  expect(document.querySelector('section img')).toBeNull()
+  // There, the question, with no answer yet.
+  const last = () => shown.at(-1)?.game
+  await waitFor(() => expect(last()?.question.prompt).toBe('Who has been a member of Portishead?'))
+  expect(last()).toMatchObject({ game: 'quiz', number: 1, choices: ['open', 'open', 'open', 'open'] })
+
+  fireEvent.click(screen.getByRole('button', { name: /Liam Gallagher/ }))
+  await waitFor(() => expect(last()?.choices).toEqual(['other', 'right', 'wrong', 'other']))
+  expect(await screen.findByText('Not that one')).toBeTruthy()
+
+  // Leaving the game takes it off the TV.
+  cleanup()
+  await waitFor(() => expect(shown.at(-1)?.game).toBeNull())
+  stop()
+  tv.close()
+})

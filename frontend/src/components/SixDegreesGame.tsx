@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { imageUrl } from '../api/library'
 import {
+  DIRECTION_WORDS,
   MUSIC,
   MUSIC_KEY,
+  endHeadline,
   useSixDegreesStep,
+  type Direction,
   type SixDegrees,
   type SixDegreesArtist,
   type SixDegreesEnd,
@@ -13,13 +16,13 @@ import {
 } from '../api/sixDegrees'
 import { playSample, stopAudio } from '../audio'
 import { formatCount } from '../format'
+import { useGameOnTv, useTvClock, useTvGame } from '../player/tvGame'
 import { useStoredChoice } from '../storedChoice'
 import { RoundClock } from './IntroGame'
 import { iconButton } from './looks'
 import { Tooltip } from './Tooltip'
+import { TvWindowButton } from './TvWindowButton'
 import { Button, Notice, UndoIcon } from './ui'
-
-type Direction = SixDegreesStep['direction']
 
 /** The panel's colour after a click: nearer the goal, no nearer, or further away. */
 const DIRECTION_LOOKS: Record<NonNullable<Direction> | 'none', string> = {
@@ -28,26 +31,15 @@ const DIRECTION_LOOKS: Record<NonNullable<Direction> | 'none', string> = {
   further: 'border-danger/60 bg-danger/10',
   none: 'border-border bg-surface',
 }
-const DIRECTION_WORDS: Record<NonNullable<Direction>, string> = {
-  closer: 'Closer',
-  same: 'No closer',
-  further: 'Further away',
-}
 const DIRECTION_TEXT: Record<NonNullable<Direction>, string> = { closer: 'text-ok', same: 'text-warn', further: 'text-danger' }
-
-const RATINGS: Record<NonNullable<SixDegreesEnd['rating']>, string> = {
-  amazing: 'Amazing',
-  great: 'Great',
-  decent: 'Decent',
-  there: 'There in the end',
-}
 
 /**
  * A game of Six degrees: get from one artist to another through what each sounds like.
  * Each click goes to one of the reached artist's Sounds like; the panel's colour says
  * whether it brought the goal nearer. Each click has its own countdown (out of time counts
  * as a click). Undo goes back one artist; after the free ones, each costs points. The
- * server keeps the shortest ways, and shows one when the round ends.
+ * server keeps the shortest ways, and shows one when the round ends. On a TV (the TV window),
+ * the round shows there and this is the remote: the artists' names only.
  */
 export function SixDegreesGame({
   libraryId,
@@ -72,6 +64,20 @@ export function SixDegreesGame({
   const step = useSixDegreesStep()
   const limit = game.seconds * 1000
   const waiting = ended === null && !over && !step.isPending
+  const remote = useGameOnTv()
+  const clock = useTvClock(shownAt, game.seconds)
+  useTvGame({
+    game: 'six-degrees',
+    libraryId,
+    number: round.number + 1,
+    of: game.rounds,
+    score,
+    round,
+    direction,
+    end: ended?.end ?? null,
+    clock: ended === null && !over ? clock : null,
+    over: over ? { score, reached: ends.map((e) => e.outcome === 'reached') } : null,
+  })
 
   const restartClock = () => {
     const at = performance.now()
@@ -182,20 +188,29 @@ export function SixDegreesGame({
   const at = round.path[round.path.length - 1]
   return (
     <section aria-label={`Round ${round.number + 1} of ${game.rounds}`} className="mx-auto max-w-4xl space-y-5">
-      <div className="flex items-center justify-between text-sm text-muted">
+      <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span className="tabular-nums">
           Round {round.number + 1} of {game.rounds} · {round.clicks} {round.clicks === 1 ? 'click' : 'clicks'}
         </span>
-        <span className="tabular-nums">
+        <span className="ml-auto tabular-nums">
           <span className="font-semibold text-text">{formatCount(score)}</span> points
         </span>
+        <TvWindowButton game />
       </div>
       {ended ? <div className="h-6" /> : <RoundClock elapsed={elapsed} length={game.seconds} loading={false} />}
-      <div className="flex items-center justify-center gap-3 sm:gap-6">
-        <End libraryId={libraryId} artist={round.start} label="From" />
-        <ArrowIcon />
-        <End libraryId={libraryId} artist={round.goal} label="To" />
-      </div>
+      {remote ? (
+        <p className="flex items-center justify-center gap-2 text-center font-display text-lg font-bold">
+          <span className="min-w-0 truncate">{round.start.title}</span>
+          <ArrowIcon />
+          <span className="min-w-0 truncate">{round.goal.title}</span>
+        </p>
+      ) : (
+        <div className="flex items-center justify-center gap-3 sm:gap-6">
+          <End libraryId={libraryId} artist={round.start} label="From" />
+          <ArrowIcon />
+          <End libraryId={libraryId} artist={round.goal} label="To" />
+        </div>
+      )}
       <Trail path={round.path} />
       {ended?.end ? (
         <RoundEnd end={ended.end} path={round.path} last={ended.finished || !ended.next} onNext={next} />
@@ -209,13 +224,14 @@ export function SixDegreesGame({
               {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Pick where to go first' : ''}
             </p>
           </div>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+          <ul className={`grid gap-2 ${remote ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'}`}>
             {round.choices.map((artist) => (
               <li key={artist.key}>
                 <Choice
                   libraryId={libraryId}
                   artist={artist}
                   goal={artist.key === round.goal.key}
+                  big={remote}
                   disabled={!waiting}
                   onChoose={() => click(artist)}
                 />
@@ -312,12 +328,15 @@ function Choice({
   libraryId,
   artist,
   goal,
+  big = false,
   disabled,
   onChoose,
 }: {
   libraryId: number
   artist: SixDegreesArtist
   goal: boolean
+  /** On the remote: the name only, bigger. */
+  big?: boolean
   disabled: boolean
   onChoose: () => void
 }) {
@@ -327,18 +346,20 @@ function Choice({
       type="button"
       onClick={onChoose}
       disabled={disabled}
-      className={`flex h-16 w-full items-center gap-2.5 rounded-xl border-2 px-2 text-left transition-colors disabled:cursor-default ${
+      className={`flex w-full items-center gap-2.5 rounded-xl border-2 px-2 text-left transition-colors disabled:cursor-default ${big ? 'h-20 px-3' : 'h-16'} ${
         goal ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent hover:bg-accent/5'
       }`}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2" aria-hidden>
-        {picture ? (
-          <img src={picture} alt="" className="size-full object-cover" />
-        ) : (
-          <span className="font-display text-lg font-semibold text-muted">{artist.title.slice(0, 1).toUpperCase()}</span>
-        )}
-      </span>
-      <span className="line-clamp-2 min-w-0 text-sm font-semibold leading-tight">{artist.title}</span>
+      {!big && (
+        <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          {picture ? (
+            <img src={picture} alt="" className="size-full object-cover" />
+          ) : (
+            <span className="font-display text-lg font-semibold text-muted">{artist.title.slice(0, 1).toUpperCase()}</span>
+          )}
+        </span>
+      )}
+      <span className={`line-clamp-2 min-w-0 font-semibold leading-tight ${big ? 'text-lg' : 'text-sm'}`}>{artist.title}</span>
     </button>
   )
 }
@@ -346,7 +367,7 @@ function Choice({
 /** How the round went: how many clicks, the points, and the shortest way there is. */
 function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDegreesArtist[]; last: boolean; onNext: () => void }) {
   const reached = end.outcome === 'reached'
-  const headline = reached ? RATINGS[end.rating!] : end.outcome === 'gave_up' ? 'Given up' : 'Out of clicks'
+  const headline = endHeadline(end)
   const points = end.points
   const same = reached && end.clicks === end.shortest
   return (

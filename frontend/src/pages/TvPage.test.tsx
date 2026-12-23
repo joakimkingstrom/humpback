@@ -63,3 +63,84 @@ it('shows what the player plays, then karaoke, as the player tells it', async ()
   await vi.waitFor(() => expect(asked).toEqual(['sing', null]))
   player.close()
 })
+
+const artist = (key: number, title: string) => ({ key, title, thumb: null })
+
+it('shows a game instead of what’s playing while one is on, without the switch', async () => {
+  const player = new BroadcastChannel('humpback-tv')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TvPage />
+    </QueryClientProvider>,
+  )
+  const say = (game: TvState['game']) =>
+    act(() =>
+      player.postMessage({
+        type: 'state',
+        state: { libraryId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, game },
+      }),
+    )
+  say({
+    game: 'quiz',
+    libraryId: 5,
+    number: 3,
+    of: 10,
+    level: 'Medium',
+    score: 380,
+    question: {
+      kind: 'country',
+      prompt: 'Where are Radiohead from?',
+      quote: null,
+      picture: null,
+      choices: [
+        { label: 'SE', country: 'SE' },
+        { label: 'GB', country: 'GB' },
+        { label: 'US', country: 'US' },
+        { label: 'NO', country: 'NO' },
+      ],
+    } as never,
+    choices: ['other', 'right', 'wrong', 'other'],
+    verdict: { text: 'Not that one', tone: 'danger' },
+    clock: null,
+    over: null,
+  })
+  expect(await screen.findByText('Where are Radiohead from?')).toBeTruthy()
+  expect(screen.getByText('Question 3 of 10', { exact: false })).toBeTruthy()
+  expect(screen.getByText('Not that one')).toBeTruthy()
+  expect(screen.getByText('United Kingdom').closest('[data-state]')).toHaveAttribute('data-state', 'right')
+  expect(screen.queryByRole('radio', { name: 'Karaoke' })).toBeNull()
+
+  const [a, b, c] = [artist(1, 'Alabama Shakes'), artist(2, 'Black Pumas'), artist(4, 'Son Little')]
+  say({
+    game: 'six-degrees',
+    libraryId: 5,
+    number: 1,
+    of: 5,
+    score: 0,
+    round: { number: 0, start: a, goal: c, path: [a, b], choices: [c], clicks: 1, undos: 0 },
+    direction: 'closer',
+    end: null,
+    clock: { startedAt: Date.now(), seconds: 30 },
+    over: null,
+  })
+  expect(await screen.findByText('Closer')).toBeTruthy()
+  expect(screen.getByRole('timer')).toBeTruthy()
+  say({
+    game: 'six-degrees',
+    libraryId: 5,
+    number: 5,
+    of: 5,
+    score: 1490,
+    round: { number: 4, start: a, goal: c, path: [a, b, c], choices: [], clicks: 2, undos: 0 },
+    direction: 'closer',
+    end: null,
+    clock: null,
+    over: { score: 1490, reached: [true, true, false, true, true] },
+  })
+  expect(await screen.findByText('4 of 5 reached')).toBeTruthy()
+
+  // The game over: back to what's playing.
+  say(null)
+  expect(await screen.findByText('Monday Evening')).toBeTruthy()
+  player.close()
+})

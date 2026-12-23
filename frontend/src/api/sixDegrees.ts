@@ -12,6 +12,25 @@ export type SixDegreesLeaderboardRow = Schemas['SixDegreesLeaderboardRow']
 export const MUSIC_KEY = 'six-degrees-music'
 export const MUSIC = ['on', 'off'] as const
 
+export type Direction = SixDegreesStep['direction']
+/** Whether a click brought the goal nearer. */
+export const DIRECTION_WORDS: Record<NonNullable<Direction>, string> = {
+  closer: 'Closer',
+  same: 'No closer',
+  further: 'Further away',
+}
+export const RATINGS: Record<NonNullable<SixDegreesEnd['rating']>, string> = {
+  amazing: 'Amazing',
+  great: 'Great',
+  decent: 'Decent',
+  there: 'There in the end',
+}
+
+/** A round's end in a word or two. */
+export function endHeadline(end: SixDegreesEnd): string {
+  return end.outcome === 'reached' ? RATINGS[end.rating!] : end.outcome === 'gave_up' ? 'Given up' : 'Out of clicks'
+}
+
 /** Whether there's enough to play: artists with Sounds like artists of their own. */
 export function useSixDegreesReady(libraryId: number) {
   return useQuery({

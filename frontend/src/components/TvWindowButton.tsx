@@ -10,13 +10,20 @@ const SEEN = 'humpback-tv-window-help'
  * Now playing's TV-window button: what's playing in its own window, for a TV or a second
  * screen. On a Mac, the first time, it first says how to put that window on a TV with AirPlay
  * (as a separate display, not mirrored); after that a small "?" at its corner says it again.
+ * The games have it too (`game`): a game shows there, and the game's window is the remote.
  */
-export function TvWindowButton() {
+export function TvWindowButton({ game = false }: { game?: boolean }) {
   const open = useTvWindowOpen()
   const mac = isMac()
   const [help, setHelp] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const label = open ? 'The TV window is open (bring it forward)' : 'Show what’s playing in its own window, for a TV or a second screen'
+  const label = open
+    ? game
+      ? 'The game is on the TV window, and this is the remote (bring it forward)'
+      : 'The TV window is open (bring it forward)'
+    : game
+      ? 'Show the game in its own window, for a TV, and play it from here'
+      : 'Show what’s playing in its own window, for a TV or a second screen'
   useEffect(() => {
     if (!help) return
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setHelp(false)
@@ -70,13 +77,13 @@ export function TvWindowButton() {
           </button>
         </Tooltip>
       )}
-      {help && <AirPlayHelp onOpen={() => (setHelp(false), openTvWindow())} />}
+      {help && <AirPlayHelp game={game} onOpen={() => (setHelp(false), openTvWindow())} />}
     </div>
   )
 }
 
 /** How to show the TV window on a TV with AirPlay, from a Mac: as a separate display. */
-function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
+function AirPlayHelp({ game, onOpen }: { game: boolean; onOpen: () => void }) {
   return (
     <div
       role="dialog"
@@ -86,7 +93,7 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
       <p className="font-semibold">Showing it on a TV</p>
       <p className="mt-1.5 text-muted">
         To show it on a TV with AirPlay, choose <b className="text-text">Use as separate display</b>, not Mirror. You keep using your Mac
-        while the TV shows only what&rsquo;s playing. Then drag the window to the TV and double-click it for full screen.
+        while the TV shows only {game ? 'the game' : 'what’s playing'}. Then drag the window to the TV and double-click it for full screen.
       </p>
       <ol className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted">
         <li>

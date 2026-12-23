@@ -1,0 +1,74 @@
+import { useEffect, useMemo } from 'react'
+import type { ChoiceState, QuizQuestion } from '../api/quiz'
+import type { Direction, SixDegreesEnd, SixDegreesRound } from '../api/sixDegrees'
+import { setTvGame, useTvWindowOpen } from './tv'
+
+/**
+ * A game on the TV: what the game shows, as a plain object the TV window draws big (and, later,
+ * the Chromecast receiver and the iPhone's TV screen). Only what the player may see goes in it:
+ * a quiz answer once it's answered, Six degrees' shortest way once the round's over. While it's
+ * on a TV, the game's own window becomes the remote (the choices only).
+ */
+
+/** A countdown: when it started (Date.now(), the same in every window) and how long it is. */
+export type TvClock = { startedAt: number; seconds: number }
+
+export type TvQuiz = {
+  game: 'quiz'
+  libraryId: number
+  /** 1 to `of`. */
+  number: number
+  of: number
+  level: string
+  score: number
+  question: QuizQuestion
+  choices: ChoiceState[]
+  verdict: { text: string; tone: 'ok' | 'danger' | 'muted' } | null
+  clock: TvClock | null
+  /** The score at the end: right or wrong, each question. */
+  over: { score: number; right: boolean[] } | null
+}
+
+export type TvDegrees = {
+  game: 'six-degrees'
+  libraryId: number
+  /** 1 to `of`. */
+  number: number
+  of: number
+  score: number
+  round: SixDegreesRound
+  direction: Direction
+  end: SixDegreesEnd | null
+  clock: TvClock | null
+  /** The score at the end: reached or not, each round. */
+  over: { score: number; reached: boolean[] } | null
+}
+
+export type TvGame = TvQuiz | TvDegrees
+
+/** A countdown started at `shownAt` (performance.now(), which is this window's own) as a time
+ * any window can count from. */
+export function clockFrom(shownAt: number, seconds: number, now = performance.now(), wall = Date.now()): TvClock {
+  return { startedAt: wall - (now - shownAt), seconds }
+}
+
+/** A countdown's TV clock, the same object for as long as it runs. */
+export function useTvClock(shownAt: number, seconds: number): TvClock {
+  return useMemo(() => clockFrom(shownAt, seconds), [shownAt, seconds])
+}
+
+/** Seconds gone on a TV clock. */
+export function clockElapsed(clock: TvClock, wall = Date.now()): number {
+  return Math.max(0, (wall - clock.startedAt) / 1000)
+}
+
+/** Show this game on the TV while the game's open (null: nothing to show yet). */
+export function useTvGame(view: TvGame | null) {
+  useEffect(() => setTvGame(view))
+  useEffect(() => () => setTvGame(null), [])
+}
+
+/** Whether a TV shows the game, so this window is the remote. */
+export function useGameOnTv(): boolean {
+  return useTvWindowOpen()
+}

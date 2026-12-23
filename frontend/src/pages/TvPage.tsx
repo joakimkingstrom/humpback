@@ -3,6 +3,7 @@ import { imageUrl } from '../api/library'
 import { Covers, KaraokeLines, SingAlong, useCovers } from '../components/karaoke/Karaoke'
 import '../components/karaoke/karaoke.css'
 import { Mark } from '../components/Mark'
+import { TvGameView } from '../components/TvGame'
 import { askKaraoke, tvTime, useTvState, type TvState } from '../player/tv'
 import type { KaraokeMode } from '../player/karaoke'
 
@@ -10,7 +11,8 @@ import type { KaraokeMode } from '../player/karaoke'
  * The TV window (player/tv.ts): what's playing, or karaoke and sing-along, big and without
  * controls, following the player in the window that opened it. Made to be put on a TV (an Apple
  * TV as a display over AirPlay) or a second screen and made full screen there: a double click
- * (or the button a mouse move shows) does that.
+ * (or the button a mouse move shows) does that. While a game's on (Play → Games), it shows the
+ * game instead, and the player's window is the remote.
  */
 export function TvPage() {
   const state = useTvState()
@@ -31,6 +33,7 @@ export function TvPage() {
     void (document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.())?.catch(() => undefined)
   const item = state?.item
   const k = state?.karaoke
+  const game = state?.game ?? null
   return (
     <div
       className={`ko ${k?.mode === 'sing' || !k ? 'is-sing' : ''} ${awake ? 'is-awake' : ''}`}
@@ -38,7 +41,9 @@ export function TvPage() {
       onMouseMove={wake}
       onDoubleClick={full}
     >
-      {!state || !item || state.libraryId === null ? (
+      {game ? (
+        <TvGameView view={game} />
+      ) : !state || !item || state.libraryId === null ? (
         <Waiting connected={Boolean(state)} />
       ) : (
         <Showing state={state} libraryId={state.libraryId} t={t} />
@@ -47,7 +52,7 @@ export function TvPage() {
         className={`absolute right-5 top-5 flex items-center gap-2 transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         {/* What it shows: asked of the player's window (karaoke's lines come from there). */}
-        {state?.item && (
+        {state?.item && !game && (
           <div role="radiogroup" aria-label="Show" className="flex rounded-full bg-white/10 p-1 backdrop-blur">
             {(
               [
