@@ -3,7 +3,9 @@ links for a Chromecast, and those links working without a login until they run o
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -14,6 +16,8 @@ from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.own import owner_with_own_library
+from tests.test_game import audio
+from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
@@ -90,5 +94,68 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     # Not someone else's song, nor one that isn't there.
     missing = await owner.post(
         f"/api/libraries/{sid}/cast/media", json={"item_key": 999}, headers=CSRF
+    )
+    assert missing.status_code == 404
+
+
+def test_picture_links_are_signed_and_run_out() -> None:
+    settings = get_settings()
+    path = "/library/metadata/300/thumb/1700000000"
+    token = casting.sign_picture(settings, 3, path, now=1000)
+    assert casting.verify_picture(settings, token, now=1000 + 60) == (3, path)
+    assert casting.verify_picture(settings, token, now=1000 + casting.LINK_FOR + 1) is None
+    conn, until, _coded, mac = token.split(".")
+    other = base64.urlsafe_b64encode(b"/library/metadata/301/thumb/1").decode().rstrip("=")
+    assert casting.verify_picture(settings, f"{conn}.{until}.{other}.{mac}", now=1000) is None
+    # A track's link isn't a picture's, nor the other way round.
+    assert casting.verify_picture(settings, casting.sign(settings, 3, 300), now=1000) is None
+    assert casting.verify(settings, token, now=1000) is None
+
+
+async def test_a_games_pictures_for_a_chromecast(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    cover = "/library/metadata/200/thumb/1700000000"
+    signed = await owner.post(
+        f"/api/libraries/{sid}/cast/pictures",
+        json={"paths": [cover, "https://example.com/elsewhere.jpg"]},
+        headers=CSRF,
+    )
+    assert signed.status_code == 200, signed.text
+    link, elsewhere = signed.json()["urls"]
+    assert link.startswith("http://testserver/api/cast/p/") and elsewhere is None
+    too_many = await owner.post(
+        f"/api/libraries/{sid}/cast/pictures", json={"paths": [cover] * 65}, headers=CSRF
+    )
+    assert too_many.status_code == 422
+
+    # A Chromecast (no login) shows it, sized.
+    tv = client_for(app)
+    picture = await tv.get(link.removeprefix("http://testserver"), params={"size": 600})
+    assert picture.status_code == 200, picture.text
+    assert picture.headers["content-type"] == "image/jpeg"
+    assert picture.headers["access-control-allow-origin"] == "*"
+    assert (await tv.get("/api/cast/p/3.99999999999.Zm9v.forged")).status_code == 404
+
+
+async def test_a_games_clips_for_a_chromecast(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    plex.library.part_files = {300: audio(tmp_path, "a", 2.0, 12.0)}
+    owner, sid = await owner_with_own_library(app)
+    clip = await owner.post(f"/api/libraries/{sid}/cast/clip", json={"item_key": 300}, headers=CSRF)
+    assert clip.status_code == 200, clip.text
+    out = clip.json()
+    assert out["url"].startswith("http://testserver/api/cast/k/")
+    assert 1500 <= out["start_ms"] <= 2000  # just before the music starts at 2 s
+
+    tv = client_for(app)
+    played = await tv.get(out["url"].removeprefix("http://testserver"))
+    assert played.status_code == 200
+    assert played.headers["content-type"] == "audio/mp4" and played.content[4:8] == b"ftyp"
+    part = await tv.get(
+        out["url"].removeprefix("http://testserver"), headers={"Range": "bytes=0-99"}
+    )
+    assert part.status_code == 206 and len(part.content) == 100
+    assert (await tv.get("/api/cast/k/3.300.99999999999.forged")).status_code == 404
+    missing = await owner.post(
+        f"/api/libraries/{sid}/cast/clip", json={"item_key": 999}, headers=CSRF
     )
     assert missing.status_code == 404

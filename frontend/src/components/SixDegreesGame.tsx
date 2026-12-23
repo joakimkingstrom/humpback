@@ -15,7 +15,7 @@ import {
   type SixDegreesStep,
 } from '../api/sixDegrees'
 import { turnOf } from '../api/parties'
-import { playSample, stopAudio } from '../audio'
+import { playGameSample, stopGameSample } from '../player/castGame'
 import { formatCount } from '../format'
 import { useGameOnTv, useTvClock, useTvGame } from '../player/tvGame'
 import { useStoredChoice } from '../storedChoice'
@@ -95,7 +95,7 @@ export function SixDegreesGame({
 
   const hear = useCallback(
     (artist: SixDegreesArtist) => {
-      if (music === 'on') void playSample(libraryId, 'artist', artist.key)
+      if (music === 'on') void playGameSample(libraryId, 'artist', artist.key)
     },
     [libraryId, music],
   )
@@ -154,9 +154,9 @@ export function SixDegreesGame({
 
   // Music off stops it; leaving the game too.
   useEffect(() => {
-    if (music === 'off') stopAudio()
+    if (music === 'off') stopGameSample()
   }, [music])
-  useEffect(() => () => stopAudio(), [])
+  useEffect(() => () => stopGameSample(), [])
 
   // The countdown: out of time is a click too.
   useEffect(() => {
@@ -173,7 +173,7 @@ export function SixDegreesGame({
     if (!ended) return
     if (ended.finished || !ended.next) {
       setOver(true)
-      stopAudio()
+      stopGameSample()
       return
     }
     setRound(ended.next)

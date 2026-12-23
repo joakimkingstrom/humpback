@@ -2,6 +2,7 @@
 // (each song a signed link, its cover too); this draws it. A message on our namespace opens
 // karaoke or sing-along: the song's timed lines (karaoke.js times them as the computer does),
 // drawn against the song's time here, so the words fill in step with what the TV plays.
+// Others show a game the computer is playing (games.js draws it) and play its music.
 ;(() => {
   const NS = 'urn:x-cast:com.plekstender.app'
   const $ = (id) => document.getElementById(id)
@@ -161,8 +162,35 @@
   }
   requestAnimationFrame(frame)
 
+  // Games: { type: 'game', view, pictures, sentAt } shows one (view null: it's over), and
+  // { type: 'clip', url, start } plays its music (url null: stop). A computer says hello to ask
+  // whether games show here: without games.js, they stay on the computer.
+  const games = globalThis.humpbackGames
+  const clip = $('clip')
+  function stopClip() {
+    clip.pause()
+    clip.removeAttribute('src')
+  }
+  function playClip(url, start) {
+    if (!url) return stopClip()
+    if (pm.getPlayerState() === fw.messages.PlayerState.PLAYING) pm.pause()
+    clip.src = start > 0 ? `${url}#t=${Number(start).toFixed(2)}` : url
+    clip.play().catch(() => {})
+  }
+  function showGame(msg) {
+    $('game').hidden = !msg.view
+    games.show($('game'), msg)
+    if (!msg.view) stopClip()
+  }
+
   ctx.addCustomMessageListener(NS, (event) => {
     const msg = event.data || {}
+    if (msg.type === 'hello') {
+      if (games) ctx.sendCustomMessage(NS, event.senderId, { type: 'hello', games: 1 })
+      return
+    }
+    if (msg.type === 'game') return games && showGame(msg)
+    if (msg.type === 'clip') return playClip(msg.url, Number(msg.start) || 0)
     if (msg.type !== 'karaoke') return
     const open = (msg.mode === 'karaoke' || msg.mode === 'sing') && Array.isArray(msg.lines) && msg.lines.length > 0
     const same = open && karaoke && karaoke.mode === msg.mode && karaoke.itemKey === keyOf(msg) && karaoke.lines.length === msg.lines.length

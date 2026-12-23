@@ -120,3 +120,33 @@ def verify_grant(settings: Settings, grant: str, now: float | None = None) -> in
     if int(until) < (now or time.time()):
         return None
     return int(conn)
+
+
+def sign_picture(
+    settings: Settings, connection_id: int, path: str, now: float | None = None
+) -> str:
+    """A key to one of the library's pictures for a Chromecast (it can't log in), such as a
+    game's covers and artists' photos. ("pic." keeps it apart from a track's link.)"""
+    until = int((now or time.time()) + LINK_FOR)
+    coded = base64.urlsafe_b64encode(path.encode()).decode().rstrip("=")
+    body = f"pic.{connection_id}.{until}.{coded}"
+    mac = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
+    return f"{connection_id}.{until}.{coded}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
+
+
+def verify_picture(
+    settings: Settings, token: str, now: float | None = None
+) -> tuple[int, str] | None:
+    """(user server, picture's path) if the token is ours and still works, else None."""
+    try:
+        conn, until, coded, mac = token.split(".")
+        body = f"pic.{int(conn)}.{int(until)}.{coded}"
+        path = base64.urlsafe_b64decode(coded + "=" * (-len(coded) % 4)).decode()
+    except ValueError:
+        return None
+    want = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
+    if not hmac.compare_digest(base64.urlsafe_b64encode(want).decode().rstrip("="), mac):
+        return None
+    if int(until) < (now or time.time()):
+        return None
+    return int(conn), path

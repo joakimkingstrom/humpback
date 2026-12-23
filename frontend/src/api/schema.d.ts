@@ -10181,6 +10181,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/cast/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast Pictures
+         * @description Links a Chromecast can show a game's pictures from (covers, artists' photos): it can't
+         *     sign in. Each shows the picture as the person who asked sees it.
+         */
+        post: operations["cast_pictures_api_libraries__library_id__cast_pictures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/cast/clip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast Clip
+         * @description A track's clip for a Chromecast to play in a game (Six degrees' music, on the TV): made
+         *     first if it isn't yet, so the TV can start it at once.
+         */
+        post: operations["cast_clip_api_libraries__library_id__cast_clip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cast/s/{token}": {
         parameters: {
             query?: never;
@@ -10233,6 +10275,46 @@ export interface paths {
          * @description A track as a still now-playing video, for an Apple TV, in ranges.
          */
         get: operations["airplay_screen_api_cast_tv__grant___item_key__mp4_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cast/p/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cast Picture
+         * @description One of a game's pictures, for a Chromecast.
+         */
+        get: operations["cast_picture_api_cast_p__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cast/k/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cast Clip File
+         * @description A track's clip, for a Chromecast, in ranges.
+         */
+        get: operations["cast_clip_file_api_cast_k__token__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13192,6 +13274,24 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** CastClipIn */
+        CastClipIn: {
+            /** Item Key */
+            item_key: number;
+        };
+        /** CastClipOut */
+        CastClipOut: {
+            /**
+             * Url
+             * @description The track's clip (AAC in MP4), for 12 hours.
+             */
+            url: string;
+            /**
+             * Start Ms
+             * @description Where the music starts in the clip (after silence).
+             */
+            start_ms: number;
+        };
         /** CastMediaIn */
         CastMediaIn: {
             /** Item Key */
@@ -13242,6 +13342,22 @@ export interface components {
              * @description This app's own receiver at each of its https addresses (to register).
              */
             receivers: string[];
+        };
+        /** CastPicturesIn */
+        CastPicturesIn: {
+            /**
+             * Paths
+             * @description The library's pictures, as the game has them.
+             */
+            paths: string[];
+        };
+        /** CastPicturesOut */
+        CastPicturesOut: {
+            /**
+             * Urls
+             * @description Each picture's link for the Chromecast, for 12 hours (add ?size=); None for a path that isn't one of the library's pictures.
+             */
+            urls: (string | null)[];
         };
         /** CastSettings */
         CastSettings: {
@@ -45553,6 +45669,76 @@ export interface operations {
             };
         };
     };
+    cast_pictures_api_libraries__library_id__cast_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastPicturesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CastPicturesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cast_clip_api_libraries__library_id__cast_clip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastClipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CastClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cast_stream_api_cast_s__token__get: {
         parameters: {
             query?: never;
@@ -45642,6 +45828,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cast_picture_api_cast_p__token__get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cast_clip_file_api_cast_k__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mp4": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

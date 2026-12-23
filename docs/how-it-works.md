@@ -1036,7 +1036,8 @@ Each of Humpback's own players (a browser, the desktop app, the iPhone app) is a
 ## Games on a TV (23 Dec)
 
 The quiz and Six degrees show on the TV window (see "The TV window"), big and without
-controls, while the game's own window is the remote. Chromecast and the iPhone come later.
+controls, while the game's own window is the remote. A Chromecast shows them too (see "Games
+on a Chromecast"); the iPhone comes later.
 
 - **A TV view.** Each game describes what it shows as a plain object (`player/tvGame.ts`:
   `TvQuiz`, `TvDegrees`) and hands it to `useTvGame`. `player/tv.ts` sends it on the TV
@@ -1078,6 +1079,35 @@ with the TV window open) from one to the next.
   TV window shows the same (`TvParty` in the TV view), then who won.
 - The players' names are kept in the browser (`game-players`), so the next game starts with
   the same people.
+
+## Games on a Chromecast (23 Dec)
+
+While casting to Humpback's receiver, the quiz and Six degrees show on the TV as they do on the
+TV window, and the game's window is the remote.
+
+- **The same view.** The receiver loads `cast/games.js` and `cast/games.css`, built from the TV
+  window's own `TvGameView` (`src/cast/games.tsx`, by `vite.cast.config.ts` after the app's
+  build: one script with React in it, one stylesheet with the font inside). The app sends the
+  TV view (`player/castGame.ts`, from `useTvGame`) as `{ type: 'game', view, pictures, sentAt }`
+  on the cast namespace when it changes; `view: null` ends it. The countdown runs by the TV's
+  clock: `sentAt` moves the start by however far apart the two clocks are.
+- **Hello.** On connecting, the app says `{ type: 'hello' }`; a receiver with games answers
+  `{ type: 'hello', games: 1 }` (`CastState.games`). Without the answer (Google's receiver, or
+  an older copy of ours) the game stays where it's played, as before.
+- **Pictures.** The Chromecast can't sign in, so the app asks for signed links to the view's
+  library pictures (`POST /api/libraries/{id}/cast/pictures`, up to 64 at once, kept for the
+  game) and sends them with the view; the TV view takes its pictures from a context
+  (`TvPictures`), the image route in the app, those links on the TV. A link
+  (`/api/cast/p/{token}?size=`) is an HMAC of the path for 12 hours (`casting.sign_picture`,
+  apart from a track's) and shows the picture as the person who asked sees it
+  (`library_picture`, which the image route uses too). A band member's photo is a web address
+  already.
+- **Sound on the TV.** Six degrees' music plays on the Chromecast while the game is there
+  (`playGameSample`): `POST /api/libraries/{id}/cast/clip` makes the track's clip if need be
+  and signs it (`/api/cast/k/{token}`, a track's token), and `{ type: 'clip', url, start }`
+  plays it on an audio element of the receiver's own, pausing the music; `url: null` stops it.
+- Updating the hosted copy (the website's `public/cast/`) means the four receiver files and the
+  two built ones from `npm run build` (`dist/cast/`).
 
 ## Six degrees (23 Dec)
 
