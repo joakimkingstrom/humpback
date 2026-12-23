@@ -27,9 +27,9 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
   return `inline-flex items-center justify-center ${round ? 'rounded-full' : 'rounded-lg'} font-semibold transition-colors ${sizes[size]} ${variants[variant]}`
 }
 
-/** The glass of what frames the page: the header and the sidebar beside it, see-through,
- * with the glow and the page blurred under them. (On a layer of its own, index.css, so the
- * popovers that open from them blur the page too.) */
+/** The glass of what frames the page: the header, the sidebar beside it, and the bar of About
+ * and lyrics' tabs, see-through, with the glow and the page blurred under them. (On a layer of
+ * its own, index.css, so the popovers that open from them blur the page too.) */
 export const frameGlass = 'frame-glass'
 
 /** The glass of the bars along a foot or a top: the play bar, and the queue's strips (its title
