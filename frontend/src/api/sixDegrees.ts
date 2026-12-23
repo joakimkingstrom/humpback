@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
+import type { Turns } from './parties'
 
 export type SixDegrees = Schemas['SixDegreesOut']
 export type SixDegreesRound = Schemas['SixDegreesRoundOut']
@@ -40,10 +41,17 @@ export function useSixDegreesReady(libraryId: number) {
   })
 }
 
-/** A new game: five rounds, the first ready to play (the shortest ways stay on the server). */
+/** A new game: five rounds, the first ready to play (the shortest ways stay on the server).
+ * Taking turns: `each` rounds for each player, in turn. */
 export function useStartSixDegrees(libraryId: number) {
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/libraries/{library_id}/six-degrees', { params: { path: { library_id: libraryId } } })),
+    mutationFn: (turns: Turns | null = null) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/six-degrees', {
+          params: { path: { library_id: libraryId } },
+          body: turns ?? {},
+        }),
+      ),
   })
 }
 
@@ -65,7 +73,7 @@ export function useSixDegreesStep() {
       return unwrap(api.POST('/api/six-degrees/{game_id}/give-up', { ...params, body: { round: step.round } }))
     },
     onSuccess: (out) => {
-      if (out.finished) void qc.invalidateQueries({ queryKey: ['six-degrees', 'leaderboard'] })
+      if (out.finished) void qc.invalidateQueries({ queryKey: out.scores ? ['parties'] : ['six-degrees', 'leaderboard'] })
     },
   })
 }

@@ -108,6 +108,7 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/game", "history"),
     ("/api/quiz", "history"),
     ("/api/six-degrees", "history"),
+    ("/api/parties", "history"),
     # Tags and files.
     ("/api/libraries/{}/files", "files"),
     ("/api/merges", "files"),

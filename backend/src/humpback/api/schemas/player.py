@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from humpback.api.schemas.library import CoverOf, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
@@ -385,7 +385,33 @@ class QuizKindOut(BaseModel):
     need: int = Field(description="What it needs before it's asked.")
 
 
-class QuizIn(BaseModel):
+PlayerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+class TurnsIn(BaseModel):
+    """Taking turns: two to six players on one screen, each with their own questions or rounds."""
+
+    players: list[PlayerName] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=6,
+        description="Taking turns: the players' names, in the order they play. None: one player.",
+    )
+    each: int | None = Field(
+        default=None,
+        ge=1,
+        le=10,
+        description="Taking turns: how many questions or rounds each player has.",
+    )
+
+    @model_validator(mode="after")
+    def _different_names(self) -> TurnsIn:
+        if self.players and len({p.casefold() for p in self.players}) < len(self.players):
+            raise ValueError("Each player needs a name of their own.")
+        return self
+
+
+class QuizIn(TurnsIn):
     level: QuizLevel = "medium"
 
 
@@ -419,6 +445,10 @@ class QuizOut(BaseModel):
     skill: float | None = Field(
         default=None, description="An adaptive game: the player's level as it starts (0 to 1)."
     )
+    players: list[str] | None = Field(
+        default=None,
+        description="Taking turns: the players, in order (question i is player i % players).",
+    )
 
 
 class QuizAnswerIn(BaseModel):
@@ -438,6 +468,9 @@ class QuizAnswerOut(BaseModel):
     )
     skill: float | None = Field(
         default=None, description="An adaptive game: the player's level now (0 to 1)."
+    )
+    scores: list[int] | None = Field(
+        default=None, description="Taking turns: each player's score so far, in their order."
     )
 
 
@@ -494,6 +527,14 @@ class SixDegreesOut(BaseModel):
     undo_cost: int = Field(description="Points each undo after those costs.")
     most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
     round: SixDegreesRoundOut
+    players: list[str] | None = Field(
+        default=None,
+        description="Taking turns: the players, in order (round i is player i % players).",
+    )
+
+
+class SixDegreesIn(TurnsIn):
+    """A new game: one player, or players taking turns."""
 
 
 class SixDegreesMoveIn(BaseModel):
@@ -541,6 +582,20 @@ class SixDegreesStepOut(BaseModel):
     next: SixDegreesRoundOut | None = None
     score: int = Field(description="The game's score so far.")
     finished: bool
+    scores: list[int] | None = Field(
+        default=None, description="Taking turns: each player's score so far, in their order."
+    )
+
+
+class PartyOut(BaseModel):
+    """A finished game played taking turns."""
+
+    game: Literal["quiz", "six_degrees"]
+    id: int
+    level: QuizLevel | None = Field(default=None, description="The quiz's level.")
+    players: list[str]
+    scores: list[int] = Field(description="Each player's score, in their order.")
+    finished_at: dt.datetime
 
 
 class SixDegreesLeaderboardRow(BaseModel):

@@ -19,6 +19,7 @@ from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     SixDegreesArtistOut,
     SixDegreesEndOut,
+    SixDegreesIn,
     SixDegreesLeaderboardRow,
     SixDegreesMoveIn,
     SixDegreesOut,
@@ -44,6 +45,8 @@ games_router = APIRouter(prefix="/api/six-degrees", tags=["six degrees"])
 VARIOUS = {"various artists", "various", "va"}
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
+# Taking turns: each player's rounds, unless asked otherwise.
+EACH = 2
 
 
 class _Artists:
@@ -154,10 +157,15 @@ async def ready(library_id: int, db: DbDep, user: UserDep) -> SixDegreesReadyOut
     status_code=status.HTTP_201_CREATED,
     dependencies=[rate_limit("six-degrees", limit=30, window=60)],
 )
-async def start(library_id: int, db: DbDep, user: UserDep) -> SixDegreesOut:
+async def start(
+    library_id: int, db: DbDep, user: UserDep, body: SixDegreesIn | None = None
+) -> SixDegreesOut:
     """A new game: five rounds, each a start and a goal six clicks apart or fewer, the first
-    one ready to play."""
+    one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn."""
     conn = await get_connection(db, user, library_id)
+    players = body.players if body else None
+    each = ((body.each if body else None) or EACH) if players else None
+    count = len(players) * each if players and each else six_degrees.ROUNDS
     artists = await _artists(db, user.id, conn)
     graph = await _graph(db, conn, artists)
     pairs: list[six_degrees.Pair] = []
@@ -180,7 +188,7 @@ async def start(library_id: int, db: DbDep, user: UserDep) -> SixDegreesOut:
             ),
         )
         ends = [k for k, h in zip(keys, hardness, strict=True) if h <= 0.5]
-        pairs = six_degrees.pick_pairs(graph, ends, random.Random())  # noqa: S311 - a game
+        pairs = six_degrees.pick_pairs(graph, ends, random.Random(), count)  # noqa: S311 - a game
     if not pairs:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -214,7 +222,14 @@ async def start(library_id: int, db: DbDep, user: UserDep) -> SixDegreesOut:
         )
     )
     game = SixDegreesGame(
-        user_id=user.id, library_id=conn.library_id, rounds=rounds, current=0, score=0, reached=0
+        user_id=user.id,
+        library_id=conn.library_id,
+        rounds=rounds,
+        current=0,
+        score=0,
+        reached=0,
+        players=players,
+        each=each,
     )
     db.add(game)
     await db.commit()
@@ -226,7 +241,20 @@ async def start(library_id: int, db: DbDep, user: UserDep) -> SixDegreesOut:
         undo_cost=six_degrees.UNDO_COST,
         most_clicks=six_degrees.MOST_CLICKS,
         round=await _round_out(db, conn, artists, 0, rounds[0]),
+        players=players,
     )
+
+
+def degrees_scores(game: SixDegreesGame) -> list[int] | None:
+    """Taking turns: each player's points so far, in their order."""
+    if not game.players:
+        return None
+    n = len(game.players)
+    scores = [0] * n
+    for i, r in enumerate(game.rounds):
+        if r.get("points"):
+            scores[i % n] += int(r["points"]["total"])
+    return scores
 
 
 async def _playing(
@@ -284,6 +312,7 @@ async def _step(
         next=following,
         score=game.score,
         finished=game.finished_at is not None,
+        scores=degrees_scores(game),
     )
     await db.commit()
     return out
@@ -348,7 +377,8 @@ async def give_up(
 async def leaderboard(db: DbDep, user: UserDep) -> list[SixDegreesLeaderboardRow]:
     """Everyone's finished games on this server: the most points first, with their best and
     latest game."""
-    finished = SixDegreesGame.finished_at.is_not(None)
+    # (A game played taking turns isn't one player's: it counts among the parties only.)
+    finished = SixDegreesGame.finished_at.is_not(None) & SixDegreesGame.players.is_(None)
     totals = await db.execute(
         select(
             User.id,

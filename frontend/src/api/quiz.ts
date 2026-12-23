@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
+import type { Turns } from './parties'
 
 export type QuizLevel = Schemas['QuizIn']['level']
 export type QuizKind = Schemas['QuizKindOut']['kind']
@@ -56,11 +57,14 @@ export function useQuizKinds(libraryId: number) {
 }
 
 /** A new game: ten questions at the level chosen (their answers stay on the server). An
- * adaptive game comes with its first question; each answer brings the next. */
+ * adaptive game comes with its first question; each answer brings the next. Taking turns:
+ * `each` questions for each player, in turn. */
 export function useStartQuiz(libraryId: number) {
   return useMutation({
-    mutationFn: (level: QuizLevel) =>
-      unwrap(api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level } })),
+    mutationFn: ({ level, turns = null }: { level: QuizLevel; turns?: Turns | null }) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level, ...(turns ?? {}) } }),
+      ),
   })
 }
 
@@ -71,7 +75,7 @@ export function useAnswerQuiz() {
     mutationFn: ({ game, ...body }: { game: number; question: number; choice: number | null; ms: number }) =>
       unwrap(api.POST('/api/quiz/{game_id}/answers', { params: { path: { game_id: game } }, body })),
     onSuccess: (out) => {
-      if (out.finished) void qc.invalidateQueries({ queryKey: ['quiz', 'leaderboard'] })
+      if (out.finished) void qc.invalidateQueries({ queryKey: out.scores ? ['parties'] : ['quiz', 'leaderboard'] })
     },
   })
 }

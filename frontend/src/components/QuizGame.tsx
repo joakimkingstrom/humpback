@@ -14,12 +14,14 @@ import {
   type QuizChoice,
   type QuizQuestion,
 } from '../api/quiz'
+import { turnOf } from '../api/parties'
 import { formatCount } from '../format'
 import { countryFlag, countryName } from '../places'
 import { useGameOnTv, useTvClock, useTvGame } from '../player/tvGame'
 import { RoundClock } from './IntroGame'
 import { useStoredChoice } from '../storedChoice'
 import { Tooltip } from './Tooltip'
+import { Handover, PartyOver } from './Turns'
 import { TvWindowButton } from './TvWindowButton'
 import { Button, Notice } from './ui'
 
@@ -37,7 +39,8 @@ const PICTURE_SIZE = 'size-[clamp(9rem,calc(100dvh-40rem),28rem)] sm:size-[clamp
  * after each (from the server, which keeps them; a skip shows it too), and the score at the
  * end. Next moves on (or it moves on by itself, if chosen). An adaptive game's questions come
  * one at a time, each with the answer before it. On a TV (the TV window), the question shows
- * there and this is the remote: the choices only.
+ * there and this is the remote: the choices only. Taking turns, each question is one player's:
+ * before it, the game says whose turn it is and waits for Ready.
  */
 export function QuizGame({
   libraryId,
@@ -64,7 +67,11 @@ export function QuizGame({
   const limit = quiz.seconds * 1000
   const question = questions[index]
   const finished = over
-  const waiting = chosen === undefined && !over
+  const players = quiz.players?.length ? quiz.players : null
+  const [ready, setReady] = useState(!players)
+  const turn = turnOf(players, index)
+  const scores = results.at(-1)?.scores ?? players?.map(() => 0) ?? []
+  const waiting = chosen === undefined && !over && ready
   const remote = useGameOnTv()
   const states = choiceStates(question.choices.length, chosen, result)
   const said = result ? verdict(result, chosen, skipped) : null
@@ -82,7 +89,16 @@ export function QuizGame({
     verdict: said,
     clock: waiting ? clock : null,
     over: over ? { score: doneScore, right: results.map((r) => r.correct) } : null,
+    party: players && turn ? { players, scores, turn, ready } : null,
   })
+
+  // Taking turns: the next player has the screen, and the clock starts.
+  const begin = useCallback(() => {
+    setReady(true)
+    const at = performance.now()
+    setShownAt(at)
+    setNow(at)
+  }, [])
 
   const send = useCallback(
     (choice: number | null, skip = false) => {
@@ -126,10 +142,11 @@ export function QuizGame({
     setChosen(undefined)
     setSkipped(false)
     setResult(null)
+    setReady(!players)
     const at = performance.now()
     setShownAt(at)
     setNow(at)
-  }, [result])
+  }, [players, result])
 
   // Moving on by itself: after the answer shows a moment, on to the next question.
   useEffect(() => {
@@ -146,10 +163,14 @@ export function QuizGame({
       if (waiting && n >= 1 && n <= question.choices.length) send(n - 1)
       else if (waiting && e.key.toLowerCase() === 's') send(null, true)
       else if (e.key === 'Enter' && result) next()
+      else if (e.key === 'Enter' && !ready && !over) begin()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [next, question, result, send, waiting])
+  }, [begin, next, over, question, ready, result, send, waiting])
+
+  if (finished && players)
+    return <PartyOver title={`The quiz · ${levelName(quiz.level)}`} players={players} scores={scores} onAgain={onAgain} onClose={onClose} />
 
   if (finished) {
     const score = results.at(-1)?.score ?? 0
@@ -195,72 +216,86 @@ export function QuizGame({
   // A cover clears as the time runs down, and shows whole once answered.
   const blur = cover && waiting ? COVER_BLUR * Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
   const skill = results.at(-1)?.skill ?? quiz.skill
+  const mine = players ? scores[index % players.length] : score
   return (
     <section aria-label={`Question ${index + 1} of ${quiz.count}`} className="mx-auto max-w-2xl space-y-5">
       <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span className="tabular-nums">
           Question {index + 1} of {quiz.count}
-          {skill != null && <> · Level {levelNumber(skill)}</>}
+          {turn ? (
+            <>
+              {' '}
+              · <span className="font-semibold text-text">{turn}</span>&rsquo;s turn
+            </>
+          ) : (
+            skill != null && <> · Level {levelNumber(skill)}</>
+          )}
         </span>
         <span className="ml-auto tabular-nums">
-          <span className="font-semibold text-text">{formatCount(score)}</span> points
+          <span className="font-semibold text-text">{formatCount(mine)}</span> points
         </span>
         <TvWindowButton game />
       </div>
-      {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
-      {remote ? (
-        <p className="text-center text-sm text-muted">The question is on the TV.</p>
+      {!ready && turn && players ? (
+        <Handover name={turn} players={players} scores={scores} first={index === 0} onReady={begin} />
       ) : (
-        <div className="flex flex-col items-center gap-4 text-center">
-          {picture && (
-            <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
-              <img
-                src={picture}
-                alt={cover ? 'An album cover' : ''}
-                className="size-full object-cover"
-                style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
-              />
+        <>
+          {waiting ? <RoundClock elapsed={elapsed} length={quiz.seconds} loading={false} /> : <div className="h-6" />}
+          {remote ? (
+            <p className="text-center text-sm text-muted">The question is on the TV.</p>
+          ) : (
+            <div className="flex flex-col items-center gap-4 text-center">
+              {picture && (
+                <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
+                  <img
+                    src={picture}
+                    alt={cover ? 'An album cover' : ''}
+                    className="size-full object-cover"
+                    style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
+                  />
+                </div>
+              )}
+              <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
+              {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
             </div>
           )}
-          <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
-          {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
-        </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {question.choices.map((choice, i) => (
+              <li key={i}>
+                <ChoiceButton
+                  libraryId={libraryId}
+                  question={question}
+                  choice={choice}
+                  number={i + 1}
+                  pictured={pictured && !remote}
+                  big={remote}
+                  state={states[i]}
+                  disabled={!waiting}
+                  onChoose={() => send(i)}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="flex min-h-10 items-center justify-center gap-3" aria-live="polite">
+            {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
+            {waiting && (
+              <Tooltip content="Shows the answer, without points (S)">
+                <Button variant="ghost" onClick={() => send(null, true)}>
+                  Skip
+                </Button>
+              </Tooltip>
+            )}
+            {result && said && (
+              <>
+                <p className={`font-semibold ${VERDICT_TEXT[said.tone]}`}>{said.text}</p>
+                <Button variant="primary" onClick={next}>
+                  {result.finished ? 'Your score' : 'Next'}
+                </Button>
+              </>
+            )}
+          </div>
+        </>
       )}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {question.choices.map((choice, i) => (
-          <li key={i}>
-            <ChoiceButton
-              libraryId={libraryId}
-              question={question}
-              choice={choice}
-              number={i + 1}
-              pictured={pictured && !remote}
-              big={remote}
-              state={states[i]}
-              disabled={!waiting}
-              onChoose={() => send(i)}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="flex min-h-10 items-center justify-center gap-3" aria-live="polite">
-        {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
-        {waiting && (
-          <Tooltip content="Shows the answer, without points (S)">
-            <Button variant="ghost" onClick={() => send(null, true)}>
-              Skip
-            </Button>
-          </Tooltip>
-        )}
-        {result && said && (
-          <>
-            <p className={`font-semibold ${VERDICT_TEXT[said.tone]}`}>{said.text}</p>
-            <Button variant="primary" onClick={next}>
-              {result.finished ? 'Your score' : 'Next'}
-            </Button>
-          </>
-        )}
-      </div>
     </section>
   )
 }
