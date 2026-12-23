@@ -128,7 +128,12 @@ export function useBetterCopy(libraryId: number, albumKey: number, watching: boo
           params: { path: { library_id: libraryId, item_key: albumKey } },
         }),
       ),
-    refetchInterval: (q) => (watching || (q.state.data?.downloading.length ?? 0) > 0 ? 5_000 : false),
+    refetchInterval: (q) => {
+      const data = q.state.data
+      const moving =
+        (data?.downloading.length ?? 0) > 0 || (data?.upgrades ?? []).some((u) => u.state === 'waiting' || u.state === 'importing')
+      return watching || moving ? 5_000 : false
+    },
   })
 }
 
@@ -145,6 +150,24 @@ export function useBetterReleases(libraryId: number, albumKey: number, enabled: 
           params: { path: { library_id: libraryId, item_key: albumKey } },
         }),
       ),
+  })
+}
+
+export type UpgradeRelease = Schemas['LidarrUpgradeReleaseOut']
+
+/** Choose a better copy for Lidarr to download: kept until it's in place (the worker puts it
+ * there when Lidarr's profile won't). */
+export function useGrabUpgrade(libraryId: number, albumKey: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['LidarrUpgradeGrabIn']) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/library/albums/{item_key}/better-copy/grab', {
+          params: { path: { library_id: libraryId, item_key: albumKey } },
+          body,
+        }),
+      ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: copyKey(libraryId, albumKey), exact: true }),
   })
 }
 

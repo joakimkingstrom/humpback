@@ -188,8 +188,8 @@ function Releases({ albumId }: { albumId: number | null }) {
 }
 
 /** A release found, with Download. `reasons`: Lidarr's reasons it wouldn't take it itself,
- * under it (left out where they don't help, as for a better copy, which Lidarr's aim already
- * meets); `primary`: the button stands out (else only for releases Lidarr would take). */
+ * under it (left out where they don't help, as for a quality upgrade, which Lidarr's aim
+ * already meets); `primary`: the button stands out (else only for releases Lidarr would take). */
 export function ReleaseRow({
   release: r,
   busy,

@@ -1,6 +1,7 @@
-"""A better copy of an album, through Lidarr (humpback.better_copy): found by the files'
-MusicBrainz tags, its quality beside the profile's aim, the better copies to choose from, and
-Lidarr looking by itself while the files are below the aim."""
+"""A quality upgrade of an album, through Lidarr (humpback.better_copy): found by the files'
+MusicBrainz tags, its quality beside the profile's aim, the better copies to choose from (by
+their format, whatever the profile ranks higher), the worker putting a chosen copy in place
+when Lidarr holds it back, and Lidarr looking by itself while the files are below the aim."""
 
 from __future__ import annotations
 
@@ -41,12 +42,14 @@ PROFILE = {
 }  # fmt: skip
 
 
-def _release(guid: str, quality: int, name: str, seeders: int) -> dict[str, Any]:
+def _release(
+    guid: str, quality: int, name: str, seeders: int, why: str = "Existing file meets cutoff"
+) -> dict[str, Any]:
     return {
         "guid": guid, "indexerId": 3, "indexer": "Indexer", "title": f"OK Computer ({name})",
         "size": 100_000_000, "quality": {"quality": {"id": quality, "name": name}},
         "protocol": "torrent", "seeders": seeders, "leechers": 0, "age": 10,
-        "approved": False, "rejections": ["Existing file meets cutoff"],
+        "approved": False, "rejections": [why],
     }  # fmt: skip
 
 
@@ -55,7 +58,29 @@ RELEASES = [
     _release("flac", 6, "FLAC", 12),
     _release("hires", 21, "FLAC 24bit", 3),
     _release("flac-more", 6, "FLAC", 40),
+    # Another edition: Lidarr turns it down for more than its quality.
+    _release("anniversary", 6, "FLAC", 99, "Wrong album"),
 ]
+
+# A profile that ranks lossy above lossless (worst first), aiming for MP3-320.
+LOSSY = {
+    "id": 1,
+    "name": "Lossy",
+    "upgradeAllowed": True,
+    "cutoff": 4,
+    "items": [
+        {"quality": {"id": 0, "name": "Unknown"}, "items": [], "allowed": False},
+        {
+            "id": 1000, "name": "Lossless", "allowed": False,
+            "items": [
+                {"quality": {"id": 6, "name": "FLAC"}, "items": [], "allowed": False},
+                {"quality": {"id": 21, "name": "FLAC 24bit"}, "items": [], "allowed": False},
+            ],
+        },
+        {"quality": {"id": 2, "name": "MP3-192"}, "items": [], "allowed": True},
+        {"quality": {"id": 4, "name": "MP3-320"}, "items": [], "allowed": True},
+    ],
+}  # fmt: skip
 
 
 class CopyLidarr(FakeLidarr):
@@ -64,6 +89,7 @@ class CopyLidarr(FakeLidarr):
     def __init__(self, router: respx.MockRouter) -> None:
         self.files: list[dict[str, Any]] = []
         self.queue: list[dict[str, Any]] = []
+        self.importable: list[dict[str, Any]] = []
         self.profile = dict(PROFILE)
         super().__init__(router)
 
@@ -77,6 +103,9 @@ class CopyLidarr(FakeLidarr):
                 return httpx.Response(200, json=self.profile)
             if path == "/queue/details":
                 return httpx.Response(200, json=self.queue)
+            if path == "/manualimport":
+                found = [i for i in self.importable if i["downloadId"] == params["downloadId"]]
+                return httpx.Response(200, json=found)
             if path == "/release" and request.method == "GET":
                 return httpx.Response(200, json=RELEASES)
             if path == "/album" and "artistId" in params:
@@ -148,21 +177,32 @@ async def test_a_better_copy_of_an_album(
     copy = (await owner.get(url)).json()
     assert copy == {
         "state": "found", "album_id": 7, "qualities": ["MP3-320"], "profile": "Any",
-        "aim": "MP3-320", "wanted": False, "downloading": [],
+        "aim": "MP3-320", "wanted": False, "downloading": [], "upgrades": [],
     }  # fmt: skip
     search = await owner.post(f"{url}/search", headers=CSRF)
     assert search.status_code == 409 and "choose a copy" in search.json()["detail"]
-    # (FLAC and FLAC 24bit are one group in the profile: as good as each other to Lidarr.)
+    # By their format, the best first (hi-res, then FLAC by seeders); not the MP3-320 (no
+    # better), nor the other edition.
     found = (await owner.get(f"{url}/releases")).json()
-    assert [r["guid"] for r in found] == ["flac-more", "flac", "hires"]
-    assert [r["quality"] for r in found] == ["FLAC", "FLAC", "FLAC 24bit"]
+    assert [r["guid"] for r in found] == ["hires", "flac-more", "flac"]
+    assert [r["quality"] for r in found] == ["FLAC 24bit", "FLAC", "FLAC"]
+    assert all(r["profile_takes"] for r in found)
 
-    # Chosen: Lidarr downloads it, and what's downloading is shown.
-    grabbed = await owner.post(
-        "/api/lidarr/releases", json={"guid": "flac-more", "indexer_id": 3}, headers=CSRF
-    )
-    assert grabbed.status_code == 204
+    # A profile that ranks FLAC below MP3: still offered, but Lidarr won't put it in place.
+    fake_lidarr.profile = dict(LOSSY)
+    found = (await owner.get(f"{url}/releases")).json()
+    assert [r["guid"] for r in found] == ["hires", "flac-more", "flac"]
+    assert not any(r["profile_takes"] for r in found)
+    fake_lidarr.profile = dict(PROFILE)
+
+    # Chosen: Lidarr downloads it, it's kept until it's in place, and what's downloading is
+    # shown.
+    grab = {"guid": "flac-more", "indexer_id": 3, "title": "OK Computer (FLAC)", "quality": "FLAC"}
+    assert (await owner.post(f"{url}/grab", json=grab, headers=CSRF)).status_code == 204
     assert fake_lidarr.grabbed == [{"guid": "flac-more", "indexerId": 3}]
+    assert (await owner.get(url)).json()["upgrades"] == [
+        {"title": "OK Computer (FLAC)", "quality": "FLAC", "state": "waiting", "note": None}
+    ]
     fake_lidarr.queue = [
         {
             "albumId": 7, "title": "OK Computer (FLAC)", "status": "downloading",
@@ -236,6 +276,9 @@ def test_qualities_by_the_profile() -> None:
     # Better than the worst file: MP3-320 replaces the MP3-192 one.
     assert copy.better(RELEASES[0]) and copy.better(RELEASES[1])
     assert not copy.better({"quality": {"quality": {"id": 2, "name": "MP3-192"}}})
+    # The profile puts the FLAC 24bit in place by itself only above every file (the FLAC).
+    assert not copy.profile_takes(RELEASES[2])
+    assert better_copy.cutoff_place(PROFILE) == 2 and better_copy.cutoff_place(LOSSY) == 3
 
 
 def test_where_a_download_is() -> None:
@@ -253,3 +296,150 @@ def test_same_files() -> None:
     assert better_copy.same_files(["C:\\Music\\A\\B\\01.flac"], ["A/B/01.flac"])
     assert not better_copy.same_files(["/data/music/A/C/01.flac"], ["A/B/01.flac"])
     assert not better_copy.same_files(["/data/music/A/B/101.flac"], ["B/01.flac"])
+
+
+def _held(download_id: str = "dl-1") -> dict[str, Any]:
+    """A FLAC download Lidarr holds back: its profile doesn't rank it above the files."""
+    return {
+        "albumId": 7, "downloadId": download_id, "title": "OK Computer (FLAC)",
+        "status": "completed", "trackedDownloadState": "importPending",
+        "trackedDownloadStatus": "warning", "size": 400, "sizeleft": 0,
+        "quality": {"quality": {"id": 6, "name": "FLAC"}},
+        "statusMessages": [{"messages": ["Not an upgrade for existing track file(s)"]}],
+    }  # fmt: skip
+
+
+@pytest.mark.db
+async def test_a_copy_lidarr_holds_back_is_put_in_place(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    fake_lidarr: CopyLidarr,
+) -> None:
+    from humpback import lidarr
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+
+    _tagged(
+        music,
+        musicbrainz_releasegroupid=GROUP,
+        musicbrainz_albumid=RELEASE,
+        musicbrainz_albumartistid=RADIOHEAD,
+    )
+    owner, sid = await owner_with_files(app, music)
+    url = f"/api/libraries/{sid}/library/albums/200/better-copy"
+    assert (await owner.put("/api/admin/lidarr", json=SETUP, headers=CSRF)).status_code == 200
+    fake_lidarr.has(monitored=True)
+    fake_lidarr.profile = dict(LOSSY)
+    fake_lidarr.holds("/data/music", 4, "MP3-320", below=False)
+    grab = {"guid": "flac", "indexer_id": 3, "title": "OK Computer (FLAC)", "quality": "FLAC"}
+    assert (await owner.post(f"{url}/grab", json=grab, headers=CSRF)).status_code == 204
+
+    async def run() -> dict[str, int]:
+        async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+            found = await lidarr.connected(db, get_settings(), http)
+            assert found is not None
+            return dict(await better_copy.finish(db, found.client))
+
+    async def upgrade() -> dict[str, Any]:
+        upgrades: list[dict[str, Any]] = (await owner.get(url)).json()["upgrades"]
+        return upgrades[0]
+
+    # Still downloading: nothing to do.
+    fake_lidarr.queue = [{**_held(), "status": "downloading", "trackedDownloadState": "downloading",
+                          "trackedDownloadStatus": "ok", "sizeleft": 100}]  # fmt: skip
+    assert await run() == {}
+    assert (await upgrade())["state"] == "waiting"
+
+    # Downloaded, and held back: Lidarr is told to import it in place of the old files (only
+    # the files it could match to the album's tracks).
+    fake_lidarr.queue = [_held()]
+    fake_lidarr.importable = [
+        {
+            "path": "/downloads/OK Computer/01.flac", "downloadId": "dl-1", "artist": {"id": 1},
+            "album": {"id": 7}, "albumReleaseId": 70, "tracks": [{"id": 300}],
+            "quality": {"quality": {"id": 6, "name": "FLAC"}},
+        },
+        {
+            "path": "/downloads/OK Computer/cover.flac", "downloadId": "dl-1",
+            "artist": {"id": 1}, "album": None, "tracks": [],
+        },
+    ]  # fmt: skip
+    assert await run() == {"importing": 1}
+    command = fake_lidarr.commands[-1]
+    assert command["name"] == "ManualImport" and command["replaceExistingFiles"] is True
+    assert [f["path"] for f in command["files"]] == ["/downloads/OK Computer/01.flac"]
+    assert command["files"][0]["trackIds"] == [300] and command["files"][0]["albumId"] == 7
+    assert (await upgrade())["state"] == "importing"
+
+    # In place: done, and Lidarr stops watching the album, or its profile would swap it back.
+    fake_lidarr.queue = []
+    fake_lidarr.holds("/data/music", 6, "FLAC", below=True)
+    assert await run() == {"done": 1}
+    done = await upgrade()
+    assert done["state"] == "done" and "no longer watches" in (done["note"] or "")
+    assert fake_lidarr.albums[7]["monitored"] is False
+    assert await run() == {}
+
+
+@pytest.mark.db
+async def test_a_copy_lidarr_couldnt_match_or_that_failed(
+    app: FastAPI,
+    plex: FakePlex,
+    music: Path,  # noqa: F811
+    fake_lidarr: CopyLidarr,
+) -> None:
+    from humpback import lidarr
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+
+    _tagged(
+        music,
+        musicbrainz_releasegroupid=GROUP,
+        musicbrainz_albumid=RELEASE,
+        musicbrainz_albumartistid=RADIOHEAD,
+    )
+    owner, sid = await owner_with_files(app, music)
+    url = f"/api/libraries/{sid}/library/albums/200/better-copy"
+    assert (await owner.put("/api/admin/lidarr", json=SETUP, headers=CSRF)).status_code == 200
+    fake_lidarr.has(monitored=True)
+    fake_lidarr.profile = dict(LOSSY)
+    fake_lidarr.holds("/data/music", 4, "MP3-320", below=False)
+
+    async def run() -> None:
+        async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+            found = await lidarr.connected(db, get_settings(), http)
+            assert found is not None
+            await better_copy.finish(db, found.client)
+
+    grab = {"guid": "flac", "indexer_id": 3, "title": "OK Computer (FLAC)", "quality": "FLAC"}
+    assert (await owner.post(f"{url}/grab", json=grab, headers=CSRF)).status_code == 204
+    # Choosing another gives up on the first.
+    assert (await owner.post(f"{url}/grab", json=grab, headers=CSRF)).status_code == 204
+    first, second = reversed((await owner.get(url)).json()["upgrades"])
+    assert first["state"] == "failed" and first["note"] == "Another copy was chosen."
+    assert second["state"] == "waiting"
+
+    # Lidarr couldn't match the files to the album: left to import in Lidarr.
+    fake_lidarr.queue = [_held()]
+    fake_lidarr.importable = []
+    await run()
+    failed = (await owner.get(url)).json()["upgrades"][0]
+    assert failed["state"] == "failed" and "Activity" in (failed["note"] or "")
+    assert fake_lidarr.albums[7]["monitored"] is True
+
+
+def test_qualities_by_their_format() -> None:
+    rank = better_copy.format_rank
+    order = ["Unknown", "MP3-192", "MP3-VBR-V0", "AAC-256", "MP3-320", "FLAC", "FLAC 24bit"]
+    assert sorted(order, key=rank) == order
+    assert rank("ALAC") == rank("FLAC") and rank("OGG Vorbis Q10") > rank("MP3-320")
+    assert rank(None) == (0, 0)
+    assert better_copy.only_quality({"rejections": []})
+    assert better_copy.only_quality({"rejections": ["FLAC is not wanted in profile"]})
+    assert not better_copy.only_quality(
+        {"rejections": ["FLAC is not wanted in profile", "Wrong album"]}
+    )
+    assert better_copy.held_back(_held())
+    assert not better_copy.held_back({**_held(), "trackedDownloadStatus": "ok"})
+    assert better_copy.held_back({"trackedDownloadState": "importBlocked"})
