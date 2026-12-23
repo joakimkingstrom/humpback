@@ -14,9 +14,11 @@ import {
   type QuizLevel,
 } from '../api/quiz'
 import { useGameStats, type GameMode } from '../api/game'
+import { useSixDegreesLeaderboard, useSixDegreesReady, useStartSixDegrees, type SixDegrees } from '../api/sixDegrees'
 import { unlockAudio } from '../audio'
 import { buttonClass } from '../components/looks'
 import { QuizGame } from '../components/QuizGame'
+import { SixDegreesGame } from '../components/SixDegreesGame'
 import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
@@ -52,7 +54,7 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
-/** Play's Games: the quiz, Guess the intro, and the quiz's scores. */
+/** Play's Games: the quiz, Guess the intro, Six degrees, and the scores. */
 export function GamesPage() {
   const { active, blocker } = useLibrary()
   if (blocker) return blocker
@@ -63,8 +65,25 @@ function Games({ libraryId }: { libraryId: number }) {
   const [level, setLevel] = useStoredChoice<QuizLevel>('quiz-level', LEVEL_KEYS, 'medium')
   const [moveOn, setMoveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [game, setGame] = useState<Quiz | null>(null)
+  const [degrees, setDegrees] = useState<SixDegrees | null>(null)
   const start = useStartQuiz(libraryId)
+  const startDegrees = useStartSixDegrees(libraryId)
   const play = () => start.mutate(level, { onSuccess: setGame })
+  const playDegrees = () => startDegrees.mutate(undefined, { onSuccess: setDegrees })
+
+  if (degrees)
+    return (
+      <SixDegreesGame
+        key={degrees.id}
+        libraryId={libraryId}
+        game={degrees}
+        onAgain={() => {
+          setDegrees(null)
+          playDegrees()
+        }}
+        onClose={() => setDegrees(null)}
+      />
+    )
 
   if (game)
     return (
@@ -123,9 +142,50 @@ function Games({ libraryId }: { libraryId: number }) {
             </div>
           </div>
         </Card>
+        <Card
+          title="Six degrees"
+          help="Get from one artist to another through who they sound like, in as few clicks as you can. Fewer than six is amazing, six is great, and seven or eight is decent."
+        >
+          <div className="space-y-4">
+            <DegreesReady libraryId={libraryId} />
+            {startDegrees.isError && <Notice tone="error">{errorMessage(startDegrees.error)}</Notice>}
+            {/* (The tap also lets iPhones play the music.) */}
+            <Button
+              variant="primary"
+              busy={startDegrees.isPending}
+              onClick={() => {
+                unlockAudio()
+                playDegrees()
+              }}
+            >
+              Play Six degrees
+            </Button>
+          </div>
+        </Card>
       </div>
       <Scores />
+      <DegreesScores />
     </div>
+  )
+}
+
+/** What Six degrees goes by, and whether there's enough of it yet. */
+function DegreesReady({ libraryId }: { libraryId: number }) {
+  const ready = useSixDegreesReady(libraryId)
+  if (ready.isPending) return <Spinner small />
+  if (ready.isError) return <Notice tone="error">{errorMessage(ready.error)}</Notice>
+  const { have, need } = ready.data
+  if (have >= need)
+    return (
+      <p className="text-sm text-muted">
+        Five rounds, each six clicks or fewer apart, through the {formatCount(have)} artists with Sounds like artists.
+      </p>
+    )
+  return (
+    <p className="text-sm text-muted">
+      Playable once {formatCount(need)} artists have Sounds like artists: there {have === 1 ? 'is' : 'are'}{' '}
+      {have === 0 ? 'none' : formatCount(have)} so far. They come from the sonic analysis.
+    </p>
   )
 }
 
@@ -203,38 +263,78 @@ function Scores() {
       ) : board.data.length === 0 ? (
         <p className="text-sm text-muted">No scores yet{level === 'all' ? '' : ' at this level'}.</p>
       ) : (
-        <ol className={`space-y-2 ${board.isPlaceholderData ? 'opacity-70' : ''}`}>
-          {board.data.map((row, i) => (
-            <li
-              key={row.user_id}
-              className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border p-3 ${row.you ? 'bg-accent/5' : 'bg-surface'}`}
-            >
-              <span className="w-7 text-center text-sm text-muted tabular-nums">{MEDALS[i] ?? i + 1}</span>
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Avatar url={row.thumb_url} name={row.username} />
-                <span className="truncate font-medium">{row.username}</span>
-                {row.you && <Badge tone="accent">You</Badge>}
-              </span>
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <Stat label="Points" value={formatCount(row.points)} strong />
-                <Stat label="Best game" value={formatCount(row.best_score)} />
-                <Stat label="Latest game" value={<Latest row={row} />} />
-                <Stat label="Right" value={right(row)} />
-              </dl>
-            </li>
-          ))}
-        </ol>
+        <ScoreRows rows={board.data} faded={board.isPlaceholderData} last="Right" share={(row) => share(row.correct, row.questions)} />
       )}
     </section>
   )
 }
 
-function right(row: QuizLeaderboardRow): string {
-  if (!row.questions) return '–'
-  return `${Math.round((row.correct / row.questions) * 100)}% of ${formatCount(row.questions)}`
+function DegreesScores() {
+  const board = useSixDegreesLeaderboard()
+  return (
+    <section className="space-y-3" aria-label="Six degrees’ scores">
+      <h2 className="font-display text-lg font-semibold">Six degrees’ scores</h2>
+      {board.isPending ? (
+        <Spinner />
+      ) : board.isError ? (
+        <Notice tone="error">{errorMessage(board.error)}</Notice>
+      ) : board.data.length === 0 ? (
+        <p className="text-sm text-muted">No scores yet.</p>
+      ) : (
+        <ScoreRows rows={board.data} faded={false} last="Reached" share={(row) => share(row.reached, row.rounds)} />
+      )}
+    </section>
+  )
 }
 
-function Latest({ row }: { row: QuizLeaderboardRow }) {
+type ScoreRow = Pick<
+  QuizLeaderboardRow,
+  'user_id' | 'username' | 'thumb_url' | 'you' | 'points' | 'best_score' | 'last_score' | 'last_played_at'
+>
+
+/** A game's scoreboard: each player's points, best and latest game, and a share of their own. */
+function ScoreRows<R extends ScoreRow>({
+  rows,
+  faded,
+  last,
+  share,
+}: {
+  rows: R[]
+  faded: boolean
+  last: string
+  share: (row: R) => string
+}) {
+  return (
+    <ol className={`space-y-2 ${faded ? 'opacity-70' : ''}`}>
+      {rows.map((row, i) => (
+        <li
+          key={row.user_id}
+          className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border p-3 ${row.you ? 'bg-accent/5' : 'bg-surface'}`}
+        >
+          <span className="w-7 text-center text-sm text-muted tabular-nums">{MEDALS[i] ?? i + 1}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <Avatar url={row.thumb_url} name={row.username} />
+            <span className="truncate font-medium">{row.username}</span>
+            {row.you && <Badge tone="accent">You</Badge>}
+          </span>
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <Stat label="Points" value={formatCount(row.points)} strong />
+            <Stat label="Best game" value={formatCount(row.best_score)} />
+            <Stat label="Latest game" value={<Latest row={row} />} />
+            <Stat label={last} value={share(row)} />
+          </dl>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function share(some: number, of: number): string {
+  if (!of) return '–'
+  return `${Math.round((some / of) * 100)}% of ${formatCount(of)}`
+}
+
+function Latest({ row }: { row: ScoreRow }) {
   if (row.last_score === null || row.last_score === undefined) return '–'
   return (
     <>
