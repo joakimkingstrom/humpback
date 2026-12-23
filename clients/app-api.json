@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "37"
+    "version": "38"
   },
   "components": {
     "schemas": {
@@ -9701,9 +9701,6 @@
           "backsies": {
             "type": "integer"
           },
-          "free_undos": {
-            "type": "integer"
-          },
           "id": {
             "type": "integer"
           },
@@ -9739,9 +9736,6 @@
           },
           "seconds": {
             "type": "integer"
-          },
-          "undo_cost": {
-            "type": "integer"
           }
         },
         "required": [
@@ -9750,8 +9744,6 @@
           "rounds",
           "seconds",
           "backsies",
-          "free_undos",
-          "undo_cost",
           "most_clicks",
           "round"
         ],
@@ -9762,24 +9754,16 @@
           "clicks": {
             "type": "integer"
           },
-          "shortest": {
-            "type": "integer"
-          },
           "speed": {
             "type": "integer"
           },
           "total": {
             "type": "integer"
-          },
-          "undos": {
-            "type": "integer"
           }
         },
         "required": [
           "clicks",
-          "shortest",
           "speed",
-          "undos",
           "total"
         ],
         "type": "object"
@@ -20403,6 +20387,6 @@
       }
     }
   },
-  "x-humpback-api-level": 37,
-  "x-humpback-api-oldest": 8
+  "x-humpback-api-level": 38,
+  "x-humpback-api-oldest": 38
 }

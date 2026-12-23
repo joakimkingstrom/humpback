@@ -179,7 +179,7 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
     assert resp.status_code == 201, resp.text
     game = resp.json()
     assert game["rounds"] == 5 and game["seconds"] == 30 and game["level"] == "medium"
-    assert game["backsies"] == 2 and game["undo_cost"] == 0
+    assert game["backsies"] == 2 and "undo_cost" not in game
     first = game["round"]
     assert first["number"] == 0 and first["clicks"] == 0
     assert [a["key"] for a in first["path"]] == [first["start"]["key"]]
@@ -262,7 +262,7 @@ async def test_a_game_of_six_degrees(app: FastAPI) -> None:
         assert resp.status_code == 200, resp.text
         out = resp.json()
     end = out["end"]
-    assert end["outcome"] == "reached" and end["points"]["undos"] == 0
+    assert end["outcome"] == "reached" and set(end["points"]) == {"clicks", "speed", "total"}
     assert end["clicks"] == 1 + to_goal[wrong]
     score += end["points"]["total"]
 

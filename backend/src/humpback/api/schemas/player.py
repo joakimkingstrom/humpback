@@ -529,8 +529,6 @@ class SixDegreesOut(BaseModel):
     backsies: int = Field(
         description="Goes back each round: free, but no more (by level: 3, 2, 1)."
     )
-    free_undos: int = Field(description="The same as backsies (for apps from before them).")
-    undo_cost: int = Field(description="Always 0: backsies are free (apps from before them).")
     most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
     round: SixDegreesRoundOut
     players: list[str] | None = Field(
@@ -562,9 +560,7 @@ class SixDegreesPointsOut(BaseModel):
         description="For reaching the goal: the level's most the shortest way, less for each "
         "click more."
     )
-    shortest: int = Field(description="Always 0 now (part of clicks).")
     speed: int = Field(description="For quick clicks.")
-    undos: int = Field(description="Always 0 now: backsies are free.")
     total: int
 
 

@@ -24603,16 +24603,6 @@ export interface components {
              */
             backsies: number;
             /**
-             * Free Undos
-             * @description The same as backsies (for apps from before them).
-             */
-            free_undos: number;
-            /**
-             * Undo Cost
-             * @description Always 0: backsies are free (apps from before them).
-             */
-            undo_cost: number;
-            /**
              * Most Clicks
              * @description A round ends, unreached, after this many clicks.
              */
@@ -24632,20 +24622,10 @@ export interface components {
              */
             clicks: number;
             /**
-             * Shortest
-             * @description Always 0 now (part of clicks).
-             */
-            shortest: number;
-            /**
              * Speed
              * @description For quick clicks.
              */
             speed: number;
-            /**
-             * Undos
-             * @description Always 0 now: backsies are free.
-             */
-            undos: number;
             /** Total */
             total: number;
         };

@@ -726,8 +726,6 @@ function degreesGame({ players, each, level }: Partial<Turns> & { level?: keyof 
     rounds,
     seconds: 30,
     backsies,
-    free_undos: backsies,
-    undo_cost: 0,
     most_clicks: 12,
     round: degreesRound(),
     players: degreesPlayers,
@@ -764,7 +762,7 @@ function degreesEnd(outcome: 'reached' | 'gave_up') {
   const more = Math.max(0, clicks - shortest)
   const points =
     outcome === 'reached'
-      ? { clicks: Math.round(top * Math.max(0.2, 1 - 0.2 * more)), shortest: 0, speed: Math.round(top * 0.25 * 0.82), undos: 0, total: 0 }
+      ? { clicks: Math.round(top * Math.max(0.2, 1 - 0.2 * more)), speed: Math.round(top * 0.25 * 0.82), total: 0 }
       : null
   if (points) points.total = points.clicks + points.speed
   degrees.score += points?.total ?? 0
