@@ -5,7 +5,7 @@ import { infoTab, INFO_SECONDS, showInfo, usePanels, useWidth } from '../player/
 import { About, LyricsView } from './AboutLyrics'
 import { PinIcon } from './QueuePanel'
 import { FlagArea } from './Flag'
-import { frameGlass } from './looks'
+import { panelBar } from './looks'
 import { Sizer } from './Sizer'
 import { PanelTabs } from './TabNav'
 import { Tooltip } from './Tooltip'
@@ -68,8 +68,7 @@ export function InfoSide() {
               style={{ animationDuration: `${INFO_SECONDS}s` }}
             />
           )}
-          {/* (The header's glass.) */}
-          <div className={`relative flex items-center gap-1 ${frameGlass} p-3`}>
+          <div className={`relative ${panelBar} px-3`}>
             <PanelTabs tabs={INFO_TABS} value={info.tab} onChange={infoTab} />
             <span className="flex-1" />
             <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>

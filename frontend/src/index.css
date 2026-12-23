@@ -98,10 +98,10 @@
   background-color: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
 }
 /* The glass of what holds menus and popovers (looks.ts: frameGlass for the header, the
-   sidebar and About and lyrics' bar, barGlass for the play bar and the queue's strips), drawn on
-   a layer of its own under what's in it. Blurring on the element itself would stop everything inside from blurring what's
-   behind: a popover opened from the header would only see the header, and show the page under
-   it sharp, as if it were hardly there. */
+   sidebar and the side panels' strips, barGlass for the play bar), drawn on a layer of its own
+   under what's in it. Blurring on the element itself would stop everything inside from blurring
+   what's behind: a popover opened from the header would only see the header, and show the page
+   under it sharp, as if it were hardly there. */
 .frame-glass,
 .bar-glass {
   isolation: isolate;

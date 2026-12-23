@@ -27,14 +27,18 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
   return `inline-flex items-center justify-center ${round ? 'rounded-full' : 'rounded-lg'} font-semibold transition-colors ${sizes[size]} ${variants[variant]}`
 }
 
-/** The glass of what frames the page: the header, the sidebar beside it, and the bar of About
- * and lyrics' tabs, see-through, with the glow and the page blurred under them. (On a layer of
- * its own, index.css, so the popovers that open from them blur the page too.) */
+/** The glass of what frames the page: the header, the sidebar beside it, and the side panels'
+ * strips (About and lyrics' tabs, the queue's title and Save this session), see-through, with
+ * the glow and the page blurred under them. (On a layer of its own, index.css, so the popovers
+ * that open from them blur the page too.) */
 export const frameGlass = 'frame-glass'
 
-/** The glass of the bars along a foot or a top: the play bar, and the queue's strips (its title
- * and Save this session), with what scrolls under them blurred. (On a layer of its own, as
- * frameGlass is.) */
+/** The bar at the top of a side panel (About and lyrics' tabs, the queue's title): the header's
+ * glass, and one height, so the two line up side by side. */
+export const panelBar = `flex h-15 shrink-0 items-center gap-1 ${frameGlass}`
+
+/** The glass of the play bar along the foot, with what scrolls under it blurred. (On a layer of
+ * its own, as frameGlass is.) */
 export const barGlass = 'bar-glass'
 
 /** A round icon button over a picture (now playing's controls), frosted: add its colours
