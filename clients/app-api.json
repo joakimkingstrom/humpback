@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "33"
+    "version": "34"
   },
   "components": {
     "schemas": {
@@ -8316,6 +8316,92 @@
         ],
         "type": "object"
       },
+      "SharingAddress": {
+        "properties": {
+          "https": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "source",
+          "https"
+        ],
+        "type": "object"
+      },
+      "SharingOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/SharingAddress"
+            },
+            "type": "array"
+          },
+          "bandwidth_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_enable": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expiry": {
+            "enum": [
+              "never",
+              "1",
+              "7",
+              "30"
+            ],
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "original",
+              "cd",
+              "320",
+              "256",
+              "192",
+              "128",
+              "96"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "can_enable",
+          "addresses",
+          "address",
+          "expiry",
+          "bandwidth_mb",
+          "quality"
+        ],
+        "type": "object"
+      },
       "SidebarLayout": {
         "properties": {
           "hidden": {
@@ -8677,6 +8763,104 @@
         ],
         "type": "object"
       },
+      "SoniverseArtistOut": {
+        "properties": {
+          "crowd2": {
+            "type": "number"
+          },
+          "crowd3": {
+            "type": "number"
+          },
+          "genre": {
+            "type": "string"
+          },
+          "key": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "near": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "p2": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "p3": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "tracks",
+          "genre",
+          "p3",
+          "p2",
+          "crowd3",
+          "crowd2"
+        ],
+        "type": "object"
+      },
+      "SoniverseOut": {
+        "properties": {
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/SoniverseArtistOut"
+            },
+            "type": "array"
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "default": 0,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "waiting",
+              "unavailable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "SoniverseShareOptions": {
         "properties": {
           "names": {
@@ -8688,6 +8872,36 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "SoniverseTracksIn": {
+        "properties": {
+          "artists": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "artists"
+        ],
+        "type": "object"
+      },
+      "SoniverseTracksOut": {
+        "properties": {
+          "item_keys": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_keys"
+        ],
         "type": "object"
       },
       "Sound": {
@@ -16674,6 +16888,96 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/soniverse": {
+      "get": {
+        "operationId": "soniverse_api_libraries__library_id__soniverse_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoniverseOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "soniverse"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/soniverse/tracks": {
+      "post": {
+        "operationId": "tracks_of_api_libraries__library_id__soniverse_tracks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoniverseTracksIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoniverseTracksOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "soniverse"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/tracks/{item_key}/preview.m4a": {
       "get": {
         "operationId": "preview_file_api_libraries__library_id__tracks__item_key__preview_m4a_get",
@@ -17121,6 +17425,151 @@
         ]
       }
     },
+    "/api/shares": {
+      "get": {
+        "operationId": "list_shares_api_shares_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShareLinkOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/{share_id}": {
+      "delete": {
+        "operationId": "revoke_share_api_shares__share_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      },
+      "patch": {
+        "operationId": "change_share_api_shares__share_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoniverseShareOptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing": {
+      "get": {
+        "operationId": "get_sharing_api_sharing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingOut"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/stats/activity": {
       "get": {
         "operationId": "activity_api_stats_activity_get",
@@ -17496,6 +17945,6 @@
       }
     }
   },
-  "x-humpback-api-level": 33,
+  "x-humpback-api-level": 34,
   "x-humpback-api-oldest": 8
 }
