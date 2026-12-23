@@ -2,14 +2,19 @@
 going only by the artists each one sounds like (the artist page's "Sounds like", from
 `sonic_neighbours`).
 
-A round is a start and a goal that can be reached in six clicks or fewer. Each click goes to
-one of the artist's "Sounds like" artists; the colour says whether it brought the goal
-nearer. Reaching it in fewer than six clicks is amazing, in six great, and in seven or
-eight decent. Points are in step with the quiz's (about 100 to 500 a round).
+A round is a start and a goal that can be reached in a few clicks: the level says how many,
+and how well known the two are. Each step shows a few of the artist's "Sounds like" artists
+(three, four, or six, by level), always one of them a click nearer the goal and none a dead
+end, the ones not shown yet in the game first; the colour says whether a click brought the
+goal nearer. Going back (a backsy) is free, but each round has only so many.
+
+Reaching the goal in the fewest clicks there are earns the level's most points; each click
+more earns less. Harder levels earn more. Points are in step with the quiz's (up to 250, 375,
+or 500 a round).
 
 What sounds like what goes one way: B can be in A's list without A in B's. So every
 round's shortest way is worked out before it's offered, and how far each artist is from
-the goal (for the colours) with it.
+the goal (for the colours and the choices) with it.
 """
 
 from __future__ import annotations
@@ -23,30 +28,40 @@ from typing import Literal
 # A game's rounds, and the time for each click (s).
 ROUNDS = 5
 SECONDS = 30
-# The "Sounds like" artists shown at each step: as many as the artist page shows. (With 20,
-# nearly every pair is six clicks apart or fewer; with ten, only two in three.)
+# The "Sounds like" artists the ways go through: as many as the artist page shows. (With 20,
+# nearly every pair is six clicks apart or fewer; with ten, only two in three.) Each step
+# shows a few of them (the level's `choices`).
 SHOWN = 20
-# The shortest ways a round is picked from: the most first, fewer when there aren't enough.
-SHORTEST = ((4, 6), (3, 6), (2, 6))
 # A round ends, unreached, after this many clicks.
 MOST_CLICKS = 12
-# Undos: free ones a round, then each costs this many points.
-FREE_UNDOS = 2
-UNDO_COST = 25
-# Points for reaching the goal, by clicks: fewer than six, six, seven or eight, more.
-AMAZING = 300
-GREAT = 200
-DECENT = 100
-THERE = 50
-# Points for the shortest way there is, and at most for quick clicks.
-SHORTEST_BONUS = 100
-SPEED = 100
+# Points: each click more than the shortest way takes this share off reaching the goal, down
+# to the least share; quick clicks add up to a quarter more.
+CLICK_SHARE = 0.2
+LEAST_SHARE = 0.2
+SPEED_SHARE = 0.25
 # Enough to play: artists with "Sounds like" artists of their own.
 NEEDS = 50
 
 Graph = Mapping[int, Sequence[int]]
 Rating = Literal["amazing", "great", "decent", "there"]
 Direction = Literal["closer", "same", "further"]
+Level = Literal["easy", "medium", "hard"]
+
+
+@dataclass(frozen=True)
+class Rules:
+    choices: int  # artists shown at each step
+    backsies: int  # goes back a round (free, but no more)
+    shortest: tuple[tuple[int, int], ...]  # the rounds' shortest ways (clicks), preferred first
+    known: float  # the rounds' ends: from the most familiar (0) to this far towards the least (1)
+    top: int  # points for reaching the goal the shortest way
+
+
+RULES: dict[Level, Rules] = {
+    "easy": Rules(choices=3, backsies=3, shortest=((2, 3), (2, 4)), known=0.35, top=200),
+    "medium": Rules(choices=4, backsies=2, shortest=((3, 4), (3, 5), (2, 5)), known=0.5, top=300),
+    "hard": Rules(choices=6, backsies=1, shortest=((4, 6), (3, 6), (3, 5)), known=0.7, top=400),
+}
 
 
 def from_rows(
@@ -114,18 +129,22 @@ class Pair:
 
 
 def pick_pairs(
-    graph: Graph, ends: Sequence[int], rng: random.Random, rounds: int = ROUNDS
+    graph: Graph,
+    ends: Sequence[int],
+    rng: random.Random,
+    rounds: int = ROUNDS,
+    shortest: Sequence[tuple[int, int]] = RULES["medium"].shortest,
 ) -> list[Pair]:
-    """`rounds` pairs, each artist in one only, with a shortest way within SHORTEST (the
-    longest range first). `ends`: the artists that may start or end a round (the player's
-    better-known ones)."""
+    """`rounds` pairs, each artist in one only, with a shortest way within one of `shortest`'s
+    ranges (the first that gives enough). `ends`: the artists that may start or end a round
+    (the player's better-known ones)."""
     usable = [a for a in ends if graph.get(a)]
     if len(usable) < 2 * rounds:
         return []
     starts = list(usable)
     rng.shuffle(starts)
     reach = {s: distances_from(graph, s) for s in starts[: max(4 * rounds, 40)]}
-    for low, high in SHORTEST:
+    for low, high in shortest:
         used: set[int] = set()
         pairs: list[Pair] = []
         for start, dist in reach.items():
@@ -154,39 +173,84 @@ def direction(to_goal: Mapping[int, int], before: int, after: int) -> Direction:
     return "same" if now == was else "further"
 
 
-def rating(clicks: int) -> Rating:
-    if clicks < 6:
+def offer(
+    level: Level,
+    neighbours: Sequence[int],
+    to_goal: Mapping[int, int],
+    path: Sequence[int],
+    way: Sequence[int],
+    seen: set[int],
+    rng: random.Random,
+) -> list[int]:
+    """The choices at the path's end, from its Sounds like (`neighbours`), in no telling order.
+
+    One brings the goal a click nearer: the shortest way's next artist when the path is at one
+    of the way's, so the way shown at the end was there to take. The rest never lead nowhere
+    (each can still reach the goal): any of them on Easy; on Medium, ones no nearer first; on
+    Hard, ones just as near first, which look as good. Within each, the artists the game hasn't
+    shown yet (`seen`) come first, and the ones the path has been through last."""
+    rules = RULES[level]
+    at = path[-1]
+    here = to_goal.get(at)
+    usable = [n for n in neighbours if n in to_goal and n != at]
+    if here is None or not usable:
+        return []
+    passed = set(path)
+
+    def fresh(pool: Iterable[int]) -> list[int]:
+        return sorted(pool, key=lambda n: (n in passed, n in seen, rng.random()))
+
+    nearer = [n for n in usable if to_goal[n] == here - 1]
+    picked: list[int] = []
+    if nearer:
+        i = way.index(at) if at in way else -1
+        following = way[i + 1] if 0 <= i < len(way) - 1 else None
+        picked.append(following if following in nearer else fresh(nearer)[0])
+    rest = [n for n in usable if n not in picked]
+    if level == "easy":
+        order = fresh(rest)
+    else:
+        same = [n for n in rest if to_goal[n] == here]
+        further = [n for n in rest if to_goal[n] > here]
+        also_nearer = [n for n in rest if to_goal[n] < here]
+        if level == "medium":
+            order = fresh(same + further) + fresh(also_nearer)
+        else:
+            order = fresh(same) + fresh(further) + fresh(also_nearer)
+    picked += order[: rules.choices - len(picked)]
+    rng.shuffle(picked)
+    return picked
+
+
+def rating(clicks: int, shortest: int) -> Rating:
+    """How a reached round went, by the clicks more than the shortest way there is."""
+    more = clicks - shortest
+    if more <= 0:
         return "amazing"
-    if clicks == 6:
+    if more == 1:
         return "great"
-    if clicks <= 8:
+    if more <= 3:
         return "decent"
     return "there"
 
 
 @dataclass(frozen=True)
 class Points:
-    clicks: int  # for how many clicks it took
-    shortest: int  # the shortest way there is
-    speed: int
-    undos: int  # what the undos cost (0 or less)
+    clicks: int  # for reaching the goal, by the clicks it took
+    speed: int  # for quick clicks
 
     @property
     def total(self) -> int:
-        return max(0, self.clicks + self.shortest + self.speed + self.undos)
+        return self.clicks + self.speed
 
 
-def points(clicks: int, shortest: int, ms: Sequence[int], undos: int) -> Points:
-    """A round's points once the goal is reached: for the clicks it took, the shortest way
-    if it was that, how quick the clicks were (each's time left, on average), and the undos
-    after the free ones."""
-    base = {"amazing": AMAZING, "great": GREAT, "decent": DECENT, "there": THERE}[rating(clicks)]
+def points(level: Level, clicks: int, shortest: int, ms: Sequence[int]) -> Points:
+    """A round's points once the goal is reached: the level's most for the shortest way there
+    is, a share less for each click more (down to the least share), and up to a quarter more
+    for quick clicks (each's time left, on average)."""
+    top = RULES[level].top
+    more = max(0, clicks - shortest)
     limit = SECONDS * 1000
     left = [max(0.0, 1 - min(max(0, m), limit) / limit) for m in ms]
-    quick = round(SPEED * sum(left) / len(left)) if left else 0
-    return Points(
-        clicks=base,
-        shortest=SHORTEST_BONUS if clicks <= shortest else 0,
-        speed=quick,
-        undos=-UNDO_COST * max(0, undos - FREE_UNDOS),
-    )
+    quick = round(top * SPEED_SHARE * sum(left) / len(left)) if left else 0
+    return Points(clicks=round(top * max(LEAST_SHARE, 1 - CLICK_SHARE * more)), speed=quick)

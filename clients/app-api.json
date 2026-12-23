@@ -9565,6 +9565,15 @@
               }
             ]
           },
+          "level": {
+            "default": "medium",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
+          },
           "players": {
             "anyOf": [
               {
@@ -9689,11 +9698,22 @@
       },
       "SixDegreesOut": {
         "properties": {
+          "backsies": {
+            "type": "integer"
+          },
           "free_undos": {
             "type": "integer"
           },
           "id": {
             "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
           },
           "most_clicks": {
             "type": "integer"
@@ -9726,8 +9746,10 @@
         },
         "required": [
           "id",
+          "level",
           "rounds",
           "seconds",
+          "backsies",
           "free_undos",
           "undo_cost",
           "most_clicks",

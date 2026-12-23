@@ -673,6 +673,17 @@ function stepsTo(goal: number): Map<number, number> {
   return far
 }
 let degrees = { round: 0, start: 0, goal: 0, path: [0], undos: 0, score: 0, far: new Map<number, number>() }
+// The level: how many choices a step shows, backsies a round, and points for the shortest way.
+const DEGREES_RULES = { easy: [3, 3, 200], medium: [4, 2, 300], hard: [6, 1, 400] } as const
+let degreesLevel: keyof typeof DEGREES_RULES = 'medium'
+/** A step's few choices: one nearer the goal, then the rest, in a mixed order. */
+function degreesChoices(at: number): number[] {
+  const all = soundsLike(at)
+  const here = degrees.far.get(at) ?? 99
+  const nearer = all.find((j) => degrees.far.get(j) === here - 1)
+  const picked = [...(nearer === undefined ? [] : [nearer]), ...all.filter((j) => j !== nearer)].slice(0, DEGREES_RULES[degreesLevel][0])
+  return picked.sort((a, b) => ((a * 7) % M) - ((b * 7) % M))
+}
 let degreesPlayers: string[] | null = null
 let degreesPoints: number[] = []
 const degreesTurnScores = () => degreesPlayers && turnScores(degreesPlayers, degreesPoints)
@@ -688,7 +699,7 @@ function degreesRound() {
     start: degreesArtist(degrees.start),
     goal: degreesArtist(degrees.goal),
     path: degrees.path.map(degreesArtist),
-    choices: soundsLike(at).map(degreesArtist),
+    choices: degreesChoices(at).map(degreesArtist),
     clicks: degrees.path.length - 1,
     undos: degrees.undos,
   }
@@ -701,13 +712,26 @@ function furthest(start: number): number {
   return best
 }
 
-function degreesGame({ players, each }: Partial<Turns>) {
+function degreesGame({ players, each, level }: Partial<Turns> & { level?: keyof typeof DEGREES_RULES }) {
+  degreesLevel = level ?? 'medium'
   const goal = furthest(0)
   degrees = { round: 0, start: 0, goal, path: [0], undos: 0, score: 0, far: stepsTo(goal) }
   degreesPlayers = players ?? null
   degreesPoints = []
   const rounds = players && each ? players.length * each : 5
-  return { id: 1, rounds, seconds: 30, free_undos: 2, undo_cost: 25, most_clicks: 12, round: degreesRound(), players: degreesPlayers }
+  const backsies = DEGREES_RULES[degreesLevel][1]
+  return {
+    id: 1,
+    level: degreesLevel,
+    rounds,
+    seconds: 30,
+    backsies,
+    free_undos: backsies,
+    undo_cost: 0,
+    most_clicks: 12,
+    round: degreesRound(),
+    players: degreesPlayers,
+  }
 }
 
 function degreesMove(artist: number | null) {
@@ -736,15 +760,16 @@ function degreesEnd(outcome: 'reached' | 'gave_up') {
     const at = way[way.length - 1]
     way.push(soundsLike(at).find((j) => degrees.far.get(j) === (degrees.far.get(at) ?? 0) - 1)!)
   }
-  const base = clicks < 6 ? 300 : clicks === 6 ? 200 : clicks <= 8 ? 100 : 50
+  const top = DEGREES_RULES[degreesLevel][2]
+  const more = Math.max(0, clicks - shortest)
   const points =
     outcome === 'reached'
-      ? { clicks: base, shortest: clicks <= shortest ? 100 : 0, speed: 82, undos: -25 * Math.max(0, degrees.undos - 2), total: 0 }
+      ? { clicks: Math.round(top * Math.max(0.2, 1 - 0.2 * more)), shortest: 0, speed: Math.round(top * 0.25 * 0.82), undos: 0, total: 0 }
       : null
-  if (points) points.total = points.clicks + points.shortest + points.speed + points.undos
+  if (points) points.total = points.clicks + points.speed
   degrees.score += points?.total ?? 0
   degreesPoints[degrees.round] = points?.total ?? 0
-  const rating = clicks < 6 ? 'amazing' : clicks === 6 ? 'great' : clicks <= 8 ? 'decent' : 'there'
+  const rating = more === 0 ? 'amazing' : more === 1 ? 'great' : more <= 3 ? 'decent' : 'there'
   const end = { outcome, clicks, shortest, way: way.map(degreesArtist), rating: outcome === 'reached' ? rating : null, points }
   const done = degreesRound()
   const next = (degrees.start + 7) % M

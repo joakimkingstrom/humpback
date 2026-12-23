@@ -3727,8 +3727,8 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description A new game: five rounds, each a start and a goal six clicks apart or fewer, the first
-         *     one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn.
+         * @description A new game: five rounds at the level, each a start and a goal a few clicks apart, the
+         *     first one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn.
          */
         post: operations["start_api_libraries__library_id__six_degrees_post"];
         delete?: never;
@@ -9670,8 +9670,8 @@ export interface paths {
         put?: never;
         /**
          * Move
-         * @description A click: to one of the reached artist's Sounds like, or none (the time ran out: it
-         *     counts, and the round stays where it was).
+         * @description A click: to one of the choices, or none (the time ran out: it counts, and the round stays
+         *     where it was, with the same choices).
          */
         post: operations["move_api_six_degrees__game_id__moves_post"];
         delete?: never;
@@ -9691,7 +9691,8 @@ export interface paths {
         put?: never;
         /**
          * Undo
-         * @description Back to the artist before the last click (after the free undos, each costs points).
+         * @description A backsy: back to the artist before the last click, and its choices. Free, but each
+         *     round has only the level's number of them.
          */
         post: operations["undo_api_six_degrees__game_id__undo_post"];
         delete?: never;
@@ -20345,7 +20346,7 @@ export interface components {
             id: number;
             /**
              * Level
-             * @description The quiz's level.
+             * @description The game's level.
              */
             level?: ("easy" | "medium" | "hard" | "adaptive") | null;
             /** Players */
@@ -24499,14 +24500,16 @@ export interface components {
             way: components["schemas"]["SixDegreesArtistOut"][];
             /**
              * Rating
-             * @description Reached in fewer than six clicks, six, seven or eight, or more; None: not reached.
+             * @description Reached the shortest way, in one click more, two or three more, or more; None: not reached.
              */
             rating: ("amazing" | "great" | "decent" | "there") | null;
             points: components["schemas"]["SixDegreesPointsOut"] | null;
         };
         /**
          * SixDegreesIn
-         * @description A new game: one player, or players taking turns.
+         * @description A new game: one player, or players taking turns, at a level: Easy shows three choices a
+         *     step and has three backsies a round, Medium four and two, Hard six and one, with longer
+         *     ways between less familiar artists.
          */
         SixDegreesIn: {
             /**
@@ -24519,6 +24522,12 @@ export interface components {
              * @description Taking turns: how many questions or rounds each player has.
              */
             each?: number | null;
+            /**
+             * Level
+             * @default medium
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
         };
         /** SixDegreesLeaderboardRow */
         SixDegreesLeaderboardRow: {
@@ -24574,6 +24583,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
+            /**
              * Rounds
              * @description How many rounds the game has.
              */
@@ -24584,13 +24598,18 @@ export interface components {
              */
             seconds: number;
             /**
+             * Backsies
+             * @description Goes back each round: free, but no more (by level: 3, 2, 1).
+             */
+            backsies: number;
+            /**
              * Free Undos
-             * @description Undos each round without a cost.
+             * @description The same as backsies (for apps from before them).
              */
             free_undos: number;
             /**
              * Undo Cost
-             * @description Points each undo after those costs.
+             * @description Always 0: backsies are free (apps from before them).
              */
             undo_cost: number;
             /**
@@ -24609,12 +24628,12 @@ export interface components {
         SixDegreesPointsOut: {
             /**
              * Clicks
-             * @description For how many clicks it took.
+             * @description For reaching the goal: the level's most the shortest way, less for each click more.
              */
             clicks: number;
             /**
              * Shortest
-             * @description For taking the shortest way there is.
+             * @description Always 0 now (part of clicks).
              */
             shortest: number;
             /**
@@ -24624,7 +24643,7 @@ export interface components {
             speed: number;
             /**
              * Undos
-             * @description What the undos after the free ones cost (0 or less).
+             * @description Always 0 now: backsies are free.
              */
             undos: number;
             /** Total */
@@ -24669,7 +24688,7 @@ export interface components {
             path: components["schemas"]["SixDegreesArtistOut"][];
             /**
              * Choices
-             * @description The reached artist's Sounds like, nearest first: the next click's choices.
+             * @description The next click's choices: a few of the reached artist's Sounds like (the level's number), one of them nearer the goal, in no telling order.
              */
             choices: components["schemas"]["SixDegreesArtistOut"][];
             /**
@@ -24679,7 +24698,7 @@ export interface components {
             clicks: number;
             /**
              * Undos
-             * @description Undos so far.
+             * @description Backsies (goes back) so far.
              */
             undos: number;
         };

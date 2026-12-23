@@ -1131,21 +1131,36 @@ by the artists each one sounds like (the artist page's "Sounds like", `sonic_nei
 - **The graph.** Each artist the player can see, with their Sounds like in the artist page's
   order (nearest first), at most 20 (`SHOWN`). With 20, nearly every pair in a library of about
   1,400 artists is six clicks apart or fewer; with ten, only two in three.
+- **Levels** (`RULES`): Easy, Medium, or Hard, chosen on the Games page and kept on the game
+  (`six_degrees_games.level`). Each says how many artists a step shows (three, four, or six),
+  how many backsies a round has (three, two, or one), how far apart a round's ends are
+  (Easy two or three clicks, Medium three or four, Hard four to six, wider when too few), how
+  well known the ends are (the better-known 35, 50, or 70 per cent), and the most points a
+  round can earn.
 - **The lists go one way.** B can be in A's list without A in B's. So a round is only offered
   once its shortest way is worked out: five rounds (`ROUNDS`), each a start and a goal from the
-  player's better-known half (by scrobbles and popularity, as the quiz ranks them), six clicks
-  apart or fewer (four to six when there are enough). No artist is in two rounds.
+  level's share of the player's better-known artists (by scrobbles and popularity, as the quiz
+  ranks them). No artist is in two rounds.
 - **The colours.** With each round the server keeps how many clicks every artist is from the
   goal (the lists followed backwards). A click is closer, no closer, or further away; the game's
   panel turns green, amber, or red, with the words beside it.
-- **A click** must be one of the reached artist's Sounds like (422 otherwise). Each has 30
-  seconds; out of time counts as a click and stays put. After 12 clicks the round ends
-  unreached. Undo goes back one artist; two a round are free, then each costs 25 points.
-  Giving up ends the round without points. Each ending shows one of the shortest ways.
-- **Points**, in step with the quiz's: fewer than six clicks 300 (amazing), six 200 (great),
-  seven or eight 100 (decent), more 50; 100 more for the shortest way there is; up to 100 for
-  quick clicks. `six_degrees_games` keeps the rounds (the ways never go to the browser), and a
-  finished game counts on `GET /api/six-degrees/leaderboard`.
+- **What a step shows** (`offer`): a few of the reached artist's Sounds like, never a dead end
+  (only artists the goal can be reached from). One is always a click nearer: the next one on the
+  shortest way while the player is on it. The rest: Easy takes any; Medium prefers no nearer
+  ones; Hard prefers the same distance, then further. Artists not shown yet in the game come
+  first. The round keeps what each step showed (`shown`, one list per artist on the way), so
+  going back shows the same artists again.
+- **A click** must be one of the artists shown (422 otherwise). Each has 30 seconds; out of time
+  counts as a click and stays put. After 12 clicks the round ends unreached. Going back (a
+  backsy) is free, but a round has only the level's number (409 after that). Giving up ends the
+  round without points. Each ending shows one of the shortest ways.
+- **Points** (`points`), in step with the quiz's: reaching the goal in the round's fewest clicks
+  earns the level's most (200, 300, or 400); each click more takes a fifth of that off, down to
+  a fifth. Quick clicks add up to a quarter more, so a round earns at most 250, 375, or 500.
+  The rating goes by clicks more than the fewest: none amazing, one great, two or three decent,
+  more there. `six_degrees_games` keeps the rounds (the ways never go to the browser), and a
+  finished game counts on `GET /api/six-degrees/leaderboard`. The points' `shortest` and
+  `undos` are always 0 now; they stay for older apps (API 37 adds `level` and `backsies`).
 - **Enough to play:** 50 artists with Sounds like of their own (`NEEDS`); the Games page says
   how many there are until then.
 - The web plays a bit of each artist reached (Rate's sample, an artist's popular track); a

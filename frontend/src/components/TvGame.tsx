@@ -337,14 +337,14 @@ function Degrees({ view }: { view: TvDegrees }) {
               </p>
             )}
           </div>
-          <ul className="grid grid-cols-5 gap-[0.7vw]">
+          <ul className={`grid gap-[1.2vw] ${round.choices.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
             {round.choices.map((artist) => (
               <li
                 key={artist.key}
-                className={`flex h-[4vw] items-center gap-[0.7vw] rounded-[0.8vw] border-[0.15vw] px-[0.6vw] ${artist.key === round.goal.key ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/[.06]'}`}
+                className={`flex h-[7vw] items-center gap-[1.2vw] rounded-[1.2vw] border-[0.2vw] px-[1.2vw] ${artist.key === round.goal.key ? 'border-accent bg-accent/20' : 'border-white/10 bg-white/[.06]'}`}
               >
-                <Picture libraryId={view.libraryId} artist={artist} className="size-[2.9vw] text-[1.2vw]" />
-                <span className="line-clamp-2 min-w-0 text-[1.2vw] font-semibold leading-tight">{artist.title}</span>
+                <Picture libraryId={view.libraryId} artist={artist} className="size-[5vw] text-[2vw]" />
+                <span className="line-clamp-2 min-w-0 text-[2.2vw] font-semibold leading-tight">{artist.title}</span>
               </li>
             ))}
           </ul>

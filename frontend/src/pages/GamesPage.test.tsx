@@ -87,10 +87,12 @@ const round = (number: number, start: typeof A, goal: typeof A, path: (typeof A)
 })
 const DEGREES = {
   id: 3,
+  level: 'hard',
   rounds: 2,
   seconds: 30,
-  free_undos: 2,
-  undo_cost: 25,
+  backsies: 1,
+  free_undos: 1,
+  undo_cost: 0,
   most_clicks: 12,
   round: round(0, A, D, [A], [B, X], 0),
 }
@@ -194,7 +196,10 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/parties') return json([])
       if (url.pathname === '/api/quiz/leaderboard') return json(board)
-      if (url.pathname === '/api/libraries/1/six-degrees' && input.method === 'POST') return json(DEGREES, 201)
+      if (url.pathname === '/api/libraries/1/six-degrees' && input.method === 'POST') {
+        started.push(await input.json())
+        return json(DEGREES, 201)
+      }
       if (url.pathname === '/api/libraries/1/six-degrees') return json({ have: 60, need: 50 })
       if (url.pathname === '/api/six-degrees/leaderboard') return json(degreesBoard)
       if (url.pathname.startsWith('/api/six-degrees/3/')) {
@@ -236,7 +241,7 @@ beforeEach(() => {
             shortest: 2,
             way: [A, B, D],
             rating: 'amazing',
-            points: { clicks: 300, shortest: 100, speed: 95, undos: 0, total: 495 },
+            points: { clicks: 400, shortest: 0, speed: 95, undos: 0, total: 495 },
           },
           next: round(1, E, G, [E], [F], 0),
           score: 495,
@@ -384,7 +389,7 @@ it('opens Guess the intro from its card, with your points in each mode', async (
   expect(screen.getByRole('link', { name: 'Play Guess the intro' }).getAttribute('href')).toBe('/play/games/intro')
 })
 
-it('plays a game of Six degrees: colours by the way it goes, undo, and giving up', async () => {
+it('plays a game of Six degrees at a level: colours by the way it goes, a backsy, and giving up', async () => {
   localStorage.setItem('six-degrees-music', 'off')
   HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
   HTMLMediaElement.prototype.pause = vi.fn()
@@ -397,20 +402,24 @@ it('plays a game of Six degrees: colours by the way it goes, undo, and giving up
     </QueryClientProvider>,
   )
   expect(await screen.findByText(/through the 60 artists with Sounds like artists/)).toBeTruthy()
+  fireEvent.click(within(screen.getByRole('group', { name: 'Six degrees’ level' })).getByRole('button', { name: 'Hard' }))
   fireEvent.click(screen.getByRole('button', { name: 'Play Six degrees' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'hard' }]))
+  expect(localStorage.getItem('six-degrees-level')).toContain('hard')
 
   // From one to the other, through who each sounds like.
   const game = await screen.findByRole('region', { name: 'Round 1 of 2' })
   expect(within(game).getByText('Alabama Shakes', { selector: 'span.truncate' })).toBeTruthy()
   expect(within(game).getByRole('heading', { name: 'Sounds like Alabama Shakes' })).toBeTruthy()
 
-  // The wrong way: further away; then undone.
+  // The wrong way: further away; then back, with the one backsy Hard has.
   fireEvent.click(within(game).getByRole('button', { name: 'Kyuss' }))
   expect(await within(game).findByText('Further away')).toBeTruthy()
   expect(steps[0]).toMatchObject({ url: '/api/six-degrees/3/moves', body: { round: 0, artist: 9 } })
-  fireEvent.click(within(game).getByRole('button', { name: 'Undo' }))
+  fireEvent.click(within(game).getByRole('button', { name: 'Go back (1 left)' }))
   await waitFor(() => expect(steps[1]).toMatchObject({ url: '/api/six-degrees/3/undo', body: { round: 0 } }))
   expect(await within(game).findByRole('heading', { name: 'Sounds like Alabama Shakes' })).toBeTruthy()
+  expect(within(game).getByRole('button', { name: 'Go back (0 left)' })).toBeDisabled()
 
   // The right way: closer, and there in two clicks.
   fireEvent.click(within(game).getByRole('button', { name: 'Black Pumas' }))
