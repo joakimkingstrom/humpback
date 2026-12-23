@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every night: the demo's database goes back to the saved copy (save.sh), so what visitors
+# Every night: the database goes back to the saved copy (save.sh), so what the reviewers
 # changed doesn't pile up. Who's signed in is kept, so App Review isn't signed out halfway
 # through. The new version's database changes are applied to the copy before starting again.
 set -eu

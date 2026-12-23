@@ -261,6 +261,6 @@ def get_settings() -> Settings:
 
 
 def is_demo(settings: Settings, username: str) -> bool:
-    """A shared demo account's (DEMO_USERS): its sign-in can't be changed."""
+    """A demo account's (DEMO_USERS): its sign-in can't be changed."""
     names = {n.strip().lower() for n in settings.demo_users.split(",")}
     return username.lower() in names - {""}
