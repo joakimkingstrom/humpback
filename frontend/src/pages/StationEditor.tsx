@@ -27,7 +27,7 @@ import { Button, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
-import { startStation } from '../player/engine'
+import { startStation } from '../player/playingOn'
 import { DJ_ABOUT, DJ_NAMES, NO_ANALYSIS_ABOUT, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText, stationDjs } from '../player/stations'
 
 /**

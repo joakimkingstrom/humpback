@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
-import { cycleRepeat, start, radioLike, type PlayerState, setItemRating } from '../player/engine'
+import { cycleRepeat, radioLike, type PlayerState, setItemRating } from '../player/engine'
 import {
   jumpTo,
   nameOf,
@@ -11,6 +11,7 @@ import {
   previous,
   seek,
   setVolume,
+  start,
   toggle,
   toggleMute,
   toggleShuffle,

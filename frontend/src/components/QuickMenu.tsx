@@ -5,7 +5,10 @@ import { useDevPart } from '../devOptions'
 import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
-import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
+import { canEditQueue, setItemRating } from '../player/engine'
+import { useOtherPlayers } from '../player/commands'
+import { nameOf, onNow, playOn, thisKind, thisName, useControlled, useShownPlayer } from '../player/playingOn'
+import { PlayerIcon } from './PlayingOn'
 import { useItemRating, useRate } from '../api/ratings'
 import { StarRating } from './StarRating'
 import { closeNowPlaying } from '../player/nowPlaying'
@@ -178,7 +181,9 @@ function Menu({
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const player = usePlayer()
+  const player = useShownPlayer()
+  const others = useOtherPlayers().filter((p) => p.there)
+  const controlled = useControlled()
   const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
   const loudness = useDevPart('loudness')
@@ -190,11 +195,12 @@ function Menu({
   const me = useMe()
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.libraryId}:${t.key}` && audio.status !== 'idle'
-  // Its pages: the actions, or the playlists to add it to.
-  const [page, setPage] = useState<'main' | 'addto' | 'collect'>('main')
+  // Its pages: the actions, the playlists to add it to, the collections, or the players to play it on.
+  const [page, setPage] = useState<'main' | 'addto' | 'collect' | 'playon'>('main')
   const play = usePlayMode()
   const items = menuItems(t, {
     addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
+    playOn: others.length ? () => setPage('playon') : undefined,
     // (Not in Play: nothing there edits the library.)
     collect: (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && !play ? () => setPage('collect') : undefined,
     share:
@@ -355,6 +361,29 @@ function Menu({
         <AddTo target={t} onBack={() => setPage('main')} />
       ) : page === 'collect' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') ? (
         <CollectTo target={t} onBack={() => setPage('main')} />
+      ) : page === 'playon' ? (
+        <>
+          <Item icon="m15 18-6-6 6-6" more={false} onClick={() => setPage('main')}>
+            Back
+          </Item>
+          <div className="my-1 border-t border-border" />
+          {(controlled ? [null, ...others] : others).map((p) => (
+            <Item
+              key={p?.player ?? 'here'}
+              glyph={<PlayerIcon kind={p ? p.kind : thisKind()} className="size-[17px] shrink-0 text-muted" />}
+              onClick={() => {
+                const play = items.find((x) => x.id === 'play')
+                closeQuickMenu()
+                if (play) void playOn(p?.player ?? null, play.action)
+              }}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{p ? nameOf(p) : thisName()}</span>
+                {p && <span className="block truncate text-xs text-muted">{onNow(p)}</span>}
+              </span>
+            </Item>
+          ))}
+        </>
       ) : (
         items.map((item) => (
           <Item
@@ -632,14 +661,17 @@ function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 
 }
 
 function Item({
-  icon,
+  icon = '',
+  glyph,
   onClick,
   more = false,
   out = false,
   disabled = false,
   children,
 }: {
-  icon: string
+  icon?: string
+  /** Drawn in place of the `icon` path (a player's own icon). */
+  glyph?: ReactNode
   onClick: () => void
   more?: boolean
   out?: boolean
@@ -655,18 +687,20 @@ function Item({
       onClick={onClick}
       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50"
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-[17px] shrink-0 text-muted"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d={icon} />
-      </svg>
+      {glyph ?? (
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[17px] shrink-0 text-muted"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d={icon} />
+        </svg>
+      )}
       {children}
       {more && (
         <svg

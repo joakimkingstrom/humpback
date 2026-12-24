@@ -231,6 +231,13 @@ it('the music moved here: carries on, and takes over from the one that sent it',
   expect(tookOver).toEqual(['firefox-1'])
 })
 
+it('something new to play here: plays it, and the one that sent it plays on', async () => {
+  const engine = await import('../player/engine')
+  const said = await answer(engine, told(23, 'carry_on', { queue_id: 9, item_id: 90, ms: 0, playing: true, moved: false }), 1)
+  expect(said).toMatchObject({ failed: null, timeline: { state: 'playing', item_id: 90 } })
+  expect(tookOver).toEqual([])
+})
+
 it('a tab nobody has clicked: says it needs a click, and the music stays where it was', async () => {
   HTMLMediaElement.prototype.play = vi.fn(() => Promise.reject(new DOMException('Not allowed', 'NotAllowedError')))
   const engine = await import('../player/engine')

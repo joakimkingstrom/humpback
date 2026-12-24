@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "41"
+    "version": "42"
   },
   "components": {
     "schemas": {
@@ -5710,6 +5710,16 @@
               }
             ]
           },
+          "moved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ms": {
             "anyOf": [
               {
@@ -5823,6 +5833,16 @@
                 "maximum": 1.0,
                 "minimum": 0.0,
                 "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -21158,6 +21178,6 @@
       }
     }
   },
-  "x-humpback-api-level": 41,
+  "x-humpback-api-level": 42,
   "x-humpback-api-oldest": 38
 }

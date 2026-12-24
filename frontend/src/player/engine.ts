@@ -1479,24 +1479,35 @@ export async function resumeSession(libraryId: number, s: Resumable): Promise<vo
     autoplayed: false,
   })
   try {
+    const { queue, itemId, made } = await sessionQueue(libraryId, s)
+    if (made) source = made
+    take(queue, itemId)
+  } catch (error) {
+    set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
+    return
+  }
+  await playIndex(state.index, { at: s.position })
+}
+
+/** A saved session's queue: the one it played, if it's still there with its track (`itemId`),
+ * or else a new one of its tracks, from the one that was playing (`itemId` null; `made`: what
+ * it's made of). A station goes on from that track, with what it had played. */
+export async function sessionQueue(
+  libraryId: number,
+  s: Resumable,
+): Promise<{ queue: Queue; itemId: number | null; made: QueueSource | null }> {
+  const st = s.station
+  try {
     const q = await fetchQueue(libraryId, s.queueId, s.itemId, WINDOW)
     if (!q.items.some((x) => x.item_id === s.itemId)) throw new Error('gone')
     // (A station's queue from before the server kept its stations: started again, below.)
     if (st && !q.station) throw new Error('not kept')
-    take(q, s.itemId)
+    return { queue: q, itemId: s.itemId, made: null }
   } catch {
-    try {
-      const songs: QueueSource = { kind: 'songs', item_keys: s.songs }
-      if (!st) source = songs
-      // (A station goes on from the track that was playing, with what it had played.)
-      const made = st ? { kind: 'station' as const, item_keys: s.songs, station: { ...st, spec: specOf(st.spec) } } : songs
-      take(await createQueue(libraryId, made), null)
-    } catch (error) {
-      set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
-      return
-    }
+    const songs: QueueSource = { kind: 'songs', item_keys: s.songs }
+    const made = st ? { kind: 'station' as const, item_keys: s.songs, station: { ...st, spec: specOf(st.spec) } } : songs
+    return { queue: await createQueue(libraryId, made), itemId: null, made: st ? null : songs }
   }
-  await playIndex(state.index, { at: s.position })
 }
 
 /** Carry on here from another of the person's players (the iPhone app, another browser): the
@@ -1578,11 +1589,7 @@ export function setAnalysed(next: boolean) {
 
 /** Start one of Humpback's stations (or a draft of one): its first song, and it keeps a few
  * ahead as it plays. */
-export async function startStation(
-  libraryId: number,
-  station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
-  autoplayed = false,
-): Promise<void> {
+export async function startStation(libraryId: number, station: Station, autoplayed = false): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = null
@@ -1604,10 +1611,7 @@ export async function startStation(
     // none, or it started by itself.)
     if (!analysed && !autoplayed && usesSound(playing.spec)) showNote(NO_ANALYSIS_NOTE)
     // (The server picks only the first track, so it plays sooner: the rest come once it does.)
-    const q = await createQueue(libraryId, {
-      kind: 'station',
-      station: { id: station.id, name: station.name, spec: playing.spec, rules: station.rules, played: [], elapsed_s: 0 },
-    })
+    const q = await createQueue(libraryId, stationSource(station))
     take(q, null)
     await playIndex(state.index)
   } catch (error) {
@@ -1627,6 +1631,14 @@ export async function startStation(
   }
 }
 
+/** What a station's queue is made of, from its start. */
+export function stationSource(station: Station): QueueSource {
+  const spec = specOf(station.spec)
+  return { kind: 'station', station: { id: station.id, name: station.name, spec, rules: station.rules, played: [], elapsed_s: 0 } }
+}
+
+type Station = { id: number | null; name: string; spec: StationSpec; rules: StationRules }
+
 /** An artist's, an album's or a track's radio: a station that starts there and goes on to
  * what sounds like it. It isn't kept: its dials can be turned while it plays. */
 export function startItemRadio(
@@ -1636,6 +1648,11 @@ export function startItemRadio(
   title: string,
   autoplayed = false,
 ): Promise<void> {
+  return startStation(libraryId, itemRadio(kind, key, title), autoplayed)
+}
+
+/** The station of an artist's, an album's or a track's radio. */
+export function itemRadio(kind: 'artist' | 'album' | 'song', key: number, title: string): Station {
   const spec: StationSpec = {
     source: { kind, ref: key },
     dj: 'bridge',
@@ -1645,7 +1662,7 @@ export function startItemRadio(
     instrument: null,
     without: [],
   }
-  return startStation(libraryId, { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }, autoplayed)
+  return { id: null, name: `${title} radio`, spec, rules: { queue: 'shown', skip: true, back: true } }
 }
 
 /** The station's next tracks, now (the queue ran out before the server put more in). */
@@ -1831,8 +1848,9 @@ async function obey(c: PlayerCommand, libraryId: number | null): Promise<string 
       if (!(await carryOn(libraryId, c.queue_id, c.item_id, (c.ms ?? 0) / 1000, null, autoplay))) return NOT_IN_QUEUE
       await until(STARTED, 5000)
       if (refused) return NEEDS_A_CLICK
-      // The one that sent it pauses now, and stops as this one plays: the music's moved here.
-      if (c.by_player) {
+      // The one that sent it pauses now, and stops as this one plays: the music's moved here
+      // (unless it's something new to play here: that one plays on).
+      if (c.by_player && c.moved !== false) {
         await takeOver(libraryId, c.by_player).catch(() => undefined)
         if (state.status === 'playing') timeline('playing')
       }

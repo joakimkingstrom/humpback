@@ -104,6 +104,15 @@ async def test_only_an_open_player_can_be_told(
     ]
     assert (told["command"], told["level"]) == ("volume", 0.4)
 
+    # Something new to play there: the one that sent it plays on (`moved` false).
+    started = await owner.post(
+        f"{base}/players/{PLAYER}/commands",
+        json={"command": "carry_on", "queue_id": 7, "item_id": 70, "moved": False},
+        headers=PHONE_HEAD,
+    )
+    assert started.status_code == 200, started.text
+    assert (started.json()["moved"], started.json()["by_player"]) == (False, PHONE)
+
 
 @pytest.mark.db
 async def test_a_tab_nobody_clicked_says_so(

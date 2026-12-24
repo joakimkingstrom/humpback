@@ -1,6 +1,6 @@
 import { menuProps } from '../../player/quickMenu'
 import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../../components/heroSize'
-import { start as startPlaying } from '../../player/engine'
+import { start as startPlaying } from '../../player/playingOn'
 import { usePlayerSettings, useSetPreferences } from '../../api/hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { ArtistHeaderButton } from '../ArtistLogosPage'

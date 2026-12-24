@@ -2,18 +2,8 @@ import { useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerE
 import { api, errorMessage, unwrap } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import type { RadioStation } from '../api/radio'
-import {
-  canEditQueue,
-  getPlayerState,
-  moveQueueItem,
-  queueSongs,
-  removeWithUndo,
-  showError,
-  showNote,
-  start,
-  startItemRadio,
-  startStation,
-} from './engine'
+import { canEditQueue, showError, showNote } from './engine'
+import { getShownPlayer, moveQueueItem, queueSongs, removeWithUndo, start, startItemRadio, startStation } from './playingOn'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -97,7 +87,7 @@ export function setHolding(next: Holding | null) {
 const holdMs = () => holding?.ms ?? HOLD_MS
 
 const playingOn = (libraryId: number) => {
-  const p = getPlayerState()
+  const p = getShownPlayer()
   return p.status !== 'idle' && p.libraryId === libraryId
 }
 
@@ -138,7 +128,7 @@ export function holdAction(
     showNote(!playingOn(t.libraryId) ? `Playing: ${title}` : action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
   if (t.kind === 'song' && t.queueItem !== undefined) {
     // (In the queue already: moved up to play next.)
-    const p = getPlayerState()
+    const p = getShownPlayer()
     const now = p.items[p.index]
     if (action !== 'next' || !now || t.queueItem === now.item_id || !canEditQueue(p)) return null
     const item = t.queueItem
@@ -348,6 +338,8 @@ export function menuItems(
     addTo?: () => void
     /** Songs, albums and artists, outside Play: the page of collections to add it to. */
     collect?: () => void
+    /** Another of your players is open: the page of players to play it on. */
+    playOn?: () => void
     /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
      * the item playing. */
     queue?: { playingItem: number } | null
@@ -363,6 +355,9 @@ export function menuItems(
   const addTo = () => {
     if (ctx.addTo) add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+  }
+  const playOn = () => {
+    if (ctx.playOn) add('playon', 'Play on…', ICONS.speaker, ctx.playOn, true)
   }
   const pin = () => {
     if (ctx.togglePin)
@@ -382,6 +377,7 @@ export function menuItems(
   if (t.kind === 'radio') {
     const st = t.station
     add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
+    playOn()
     if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the station', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
     return pin()
   }
@@ -390,6 +386,7 @@ export function menuItems(
     if (key !== null) {
       add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'playlist', key }, t.title))
       add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'playlist', key, shuffle: true }, t.title))
+      playOn()
     }
     if (t.id !== null && ctx.path !== `/library/playlists/${t.id}/songs`)
       add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
@@ -403,6 +400,7 @@ export function menuItems(
   if (t.kind === 'collection') {
     add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'collection', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
+    playOn()
     if (ctx.path !== `/library/collections/${t.key}`)
       add('collection', 'Go to the collection', ICONS.collection, () => ctx.go(`/library/collections/${t.key}`))
     return items
@@ -410,6 +408,7 @@ export function menuItems(
   if (t.kind === 'album') {
     add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'album', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'album', key: t.key, shuffle: true }, t.title))
+    playOn()
     if (ctx.playing) {
       add('next', 'Play next', ICONS.next, async () => queueSongs(t.libraryId, await albumSongs(t.libraryId, t.key), 'next', t.title))
       add('queue', 'Add to the queue', ICONS.queue, async () =>
@@ -429,6 +428,7 @@ export function menuItems(
   if (t.kind === 'artist') {
     add('play', 'Play', ICONS.play, () => start(t.libraryId, { kind: 'artist', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.libraryId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
+    playOn()
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
     if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
@@ -444,6 +444,7 @@ export function menuItems(
     ICONS.play,
     t.play ?? (() => start(t.libraryId, { kind: 'songs', item_keys: songs, start_item_key: t.key }, t.album ?? t.title)),
   )
+  playOn()
   if (t.queueItem !== undefined) {
     // (In the queue already: moved up, or taken out.)
     if (ctx.queue) {
@@ -483,6 +484,8 @@ export const INFO_ICON = 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v5M12 7
 
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
+  // Play on another player: a speaker, as the Playing on button.
+  speaker: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM12 14m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 6h.01',
   loudness: 'M3 12h2M7 8v8M11 4v16M15 9v6M19 11v2',
   // A preview: a note (not a play icon: the song's own play button is beside it).
   note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
