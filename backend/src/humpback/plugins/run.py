@@ -1,6 +1,7 @@
 """Asking the plugins that are on, for each kind, where that kind's built-in sources are asked:
 gigs in humpback.live.refresh, album ratings in humpback.album_ratings, lyrics in
-humpback.tags.lyrics (after LRCLIB), and texts in humpback.about."""
+humpback.tags.lyrics (after LRCLIB), texts in humpback.about, and pictures in
+humpback.plugins.pictures (a tab of their own where pictures are chosen)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import logging
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from humpback.artwork.sources import Candidate
 from humpback.live.events import Event, Performer
 from humpback.plugins import asking, kinds
 from humpback.plugins.store import Active
@@ -140,3 +142,33 @@ async def text(plugin: Active, values: dict[str, str]) -> dict[str, Any] | None:
             "licence": str(result["licence"])[:40] if result.get("licence") else None,
         }
     return None
+
+
+MOST_PICTURES = 60  # offered from one answer
+
+
+def _side(value: Any) -> int | None:
+    return int(value) if isinstance(value, float) and 0 < value < 100_000 else None
+
+
+async def pictures(plugin: Active, values: dict[str, str]) -> list[Candidate]:
+    """A plugin's pictures for an artist or an album, each once, in its order (only those on
+    its hosts). Raises asking.AskError."""
+    answer = await asking.ask(plugin.manifest, values, plugin.key)
+    if answer is None:
+        return []
+    out: dict[str, Candidate] = {}
+    for result in kinds.results(plugin.manifest, answer):
+        url = str(result["url"])
+        if url in out:
+            continue
+        out[url] = Candidate(
+            url=url,
+            thumb_url=result.get("thumb"),
+            label=result.get("label"),
+            width=_side(result.get("width")),
+            height=_side(result.get("height")),
+        )
+        if len(out) >= MOST_PICTURES:
+            break
+    return list(out.values())

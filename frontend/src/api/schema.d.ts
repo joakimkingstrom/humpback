@@ -5624,6 +5624,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/artwork/albums/{item_key}/plugins/{plugin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Covers
+         * @description Covers for the album from a picture plugin that's on (one of its day's requests), to
+         *     choose from like the other sources'.
+         */
+        get: operations["plugin_covers_api_libraries__library_id__artwork_albums__item_key__plugins__plugin_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/artwork/albums/{item_key}/preview": {
         parameters: {
             query?: never;
@@ -6170,6 +6191,27 @@ export interface paths {
         };
         /** Get Candidates */
         get: operations["get_candidates_api_libraries__library_id__artwork_artists__item_key__candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/plugins/{plugin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Pictures Of
+         * @description Header pictures or logos for the artist from a picture plugin that's on (one of its
+         *     day's requests): `token` goes back as a found picture's does.
+         */
+        get: operations["plugin_pictures_of_api_libraries__library_id__artwork_artists__item_key__plugins__plugin_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11590,7 +11632,8 @@ export interface paths {
         post?: never;
         /**
          * Remove
-         * @description The plugin, and everything it found.
+         * @description The plugin, and everything it found (but not pictures chosen from it: those are the
+         *     library's).
          */
         delete: operations["remove_api_admin_plugins__plugin_id__delete"];
         options?: never;
@@ -21982,7 +22025,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news" | "picture";
+            /**
+             * Pictures
+             * @description A picture plugin's: what its pictures are.
+             */
+            pictures?: ("cover" | "header" | "logo") | null;
             /** Attribution */
             attribution: string;
             /** Homepage */
@@ -22013,7 +22061,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news" | "picture";
+            /**
+             * Pictures
+             * @description A picture plugin's: what its pictures are.
+             */
+            pictures?: ("cover" | "header" | "logo") | null;
             /**
              * By
              * @enum {string}
@@ -22206,6 +22259,16 @@ export interface components {
              * @description Album covers: the sources' tabs in this order (others after them).
              */
             cover_tabs?: ("deezer" | "itunes" | "coverartarchive" | "tidal" | "fanart" | "search" | "upload" | "servers")[];
+            /**
+             * Cover Plugin Default
+             * @description Album covers: a picture plugin's tab (plugin:<id>) an album opens on, while the plugin's on; else cover_source.
+             */
+            cover_plugin_default?: string | null;
+            /**
+             * Cover Plugin Tabs
+             * @description Album covers: picture plugins' tabs in this order, before Search.
+             */
+            cover_plugin_tabs?: string[];
             /**
              * Cover Low Px
              * @description Album covers: low resolution is under this many pixels on the shorter side (None: not chosen, 600). Covers under it are replaced by a bigger one from a paired server album covers are taken from (the highest of the library's owners).
@@ -38306,6 +38369,39 @@ export interface operations {
             };
         };
     };
+    plugin_covers_api_libraries__library_id__artwork_albums__item_key__plugins__plugin_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_api_libraries__library_id__artwork_albums__item_key__preview_post: {
         parameters: {
             query?: never;
@@ -39306,6 +39402,39 @@ export interface operations {
             path: {
                 library_id: number;
                 item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_pictures_of_api_libraries__library_id__artwork_artists__item_key__plugins__plugin_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+                plugin_id: string;
             };
             cookie?: never;
         };

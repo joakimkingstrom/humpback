@@ -1116,6 +1116,19 @@ adaptive level.
   is believed (it's your own server), but within the pack's lifetime. A game sent twice is 409;
   one let go is 404: the phone drops it either way.
 
+## Pictures from plugins (24 Dec)
+
+A plugin of the `picture` kind (`humpback.plugins.pictures`) finds album covers, or artists' header pictures or logos: `answer.pictures` says which, and the manifest is refused unless it asks by album for covers and by artist for the others. Each one that's on is a tab of its own, by the plugin's name, after the built-in sources:
+
+- **Covers**: Album covers (and an album's page), before Web search. Asked with the album's release group (`album.mbid`, found by name when the library has none, as fanart.tv's tab does), its title, and its artist. The cover saved keeps the plugin as its source (`album_covers.source`, `plugin:<id>`, so the column is 48 long now), and the page says "from" the plugin's name, or "a plugin" once it's removed. A plugin's tab can be the one albums open on, and the plugins' tabs can be put in any order among themselves. They're kept apart from the built-in sources' (`cover_plugin_default`, `cover_plugin_tabs`), because the iPhone app reads `cover_source` and `cover_tabs` as fixed lists. Adding them raised the API level to 46; the oldest stays at 38.
+- **Header pictures and logos**: the header editor, after Search. **Logos** are on Artist pictures too, where they're made into round pictures.
+
+A plugin is asked only when its tab is opened (`GET …/artwork/albums/{key}/plugins/{id}`, `GET …/artwork/artists/{key}/plugins/{id}`), within its day's requests. A field it can't fill (an artist with no MusicBrainz ID, for one) gives a note, not a request. Only pictures over https on the plugin's own hosts are offered; the rest of an answer is left out (`kinds.fields_of`). Sizes it doesn't give are read from the start of each picture, as the Cover Art Archive's are.
+
+What's chosen is fetched and kept the way a picture the image search found is (a signed token), so it's the library's then: removing the plugin leaves it. It's never passed on: paired servers get covers from the built-in sources only (`friends_artwork.SOURCES`), and humpback.network only fanart.tv's choices.
+
+`answer.items` can be a list of up to ten paths now, for any kind: their results one after the other. TheAudioDB keeps an artist's four header pictures under four keys, so `docs/plugins/theaudiodb-headers.json` lists them, each result being the address itself (`"url": "$"`). `docs/plugins/theaudiodb-covers.json` does the same with an album's two covers.
+
 ## Talk at the edges of tracks (24 Dec)
 
 Settings → Play → Between tracks, **Skip talk at the start and end** (`skip_talk`, per account, off to start with): spoken intros and outros (a DJ, the band talking) are skipped, so a track starts and ends with its music.

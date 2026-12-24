@@ -20,6 +20,12 @@ function what(p: PluginInfo): string {
   if (p.kind === 'album_rating') return 'Album ratings, asked for each album'
   if (p.kind === 'news') return 'News stories, asked every hour with the news feeds'
   if (p.kind === 'lyrics') return 'Lyrics, asked for each track LRCLIB has none for'
+  if (p.kind === 'picture')
+    return p.pictures === 'cover'
+      ? 'Album covers, a tab of its own where covers are chosen'
+      : p.pictures === 'logo'
+        ? 'Artists’ logos, a tab of its own where logos are chosen'
+        : 'Artists’ header pictures, a tab of its own in the header editor'
   if (p.kind === 'text') return p.by === 'album' ? 'Texts about albums, shown in About' : 'Texts about artists, shown in About'
   return p.by === 'artist' ? 'Gigs, asked for each artist people follow' : 'Gigs, asked once for everything near each person'
 }

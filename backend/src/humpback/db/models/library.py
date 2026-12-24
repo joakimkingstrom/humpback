@@ -438,7 +438,7 @@ class AlbumCover(Base):
     mbid: Mapped[str | None] = mapped_column(String(64))
     # "This one's fine": left out of the lists of covers to improve.
     kept: Mapped[bool] = mapped_column(default=False)
-    source: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str | None] = mapped_column(String(48))  # (a plugin's: "plugin:<id>")
     source_url: Mapped[str | None] = mapped_column(Text)
     applied_at: Mapped[dt.datetime | None]
     applied_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

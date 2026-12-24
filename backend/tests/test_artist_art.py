@@ -836,3 +836,38 @@ def test_a_logos_adjustments() -> None:
     assert pixels(contrast=2.0)[:2] == [(255, 88, 0, 255), (88, 88, 88, 128)]
     assert pixels(tint="#0000ff")[0] == (80, 40, 50, 255)
     assert pixels(white=True, invert=True)[2][3] == 0  # (see-through stays so)
+
+
+async def test_header_pictures_from_a_picture_plugin(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plugin of header pictures is asked by the artist's MusicBrainz ID, and one of its
+    pictures is chosen as a found one is."""
+    from tests.test_plugins import PICTURES, _file
+
+    owner, url = await _radiohead(app, monkeypatch)
+    sid, key = url.split("/")[3], url.split("/")[6]
+    headers = {
+        **PICTURES,
+        "id": "example-headers",
+        "name": "Example Headers",
+        "ask": {"url": "https://covers.example.net/artist/{artist.mbid}", "by": "artist"},
+        "answer": {"pictures": "header", "items": "$.pictures[*]", "fields": {"url": "$"}},
+    }
+    plex.router.get(f"https://covers.example.net/artist/{RADIOHEAD}").mock(
+        return_value=httpx.Response(200, json={"pictures": ["https://img.example.net/wide.jpg"]})
+    )
+    out = io.BytesIO()
+    Image.new("RGB", (1920, 1080), (20, 40, 60)).save(out, "JPEG")
+    plex.router.get("https://img.example.net/wide.jpg").mock(
+        return_value=httpx.Response(200, content=out.getvalue())
+    )
+    await owner.post("/api/admin/plugins/file", json={"text": _file(headers)}, headers=CSRF)
+    await owner.put("/api/admin/plugins/example-headers", json={"on": True}, headers=CSRF)
+
+    asked = f"/api/libraries/{sid}/artwork/artists/{key}/plugins/example-headers"
+    found = (await owner.get(asked)).json()["candidates"]
+    assert [(c["width"], c["height"]) for c in found] == [(1920, 1080)]
+    chose = await owner.put(f"{url}/background", json={"token": found[0]["token"]}, headers=CSRF)
+    assert chose.status_code == 204
+    assert (await owner.get(f"{url}/background/choices")).json()["chosen"] == "search"

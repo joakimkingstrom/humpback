@@ -20,7 +20,10 @@ class PluginOut(BaseModel):
     author: str
     about: str
     homepage: str | None
-    kind: Literal["gigs", "album_rating", "lyrics", "text", "news"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+    pictures: Literal["cover", "header", "logo"] | None = Field(
+        default=None, description="A picture plugin's: what its pictures are."
+    )
     by: Literal["artist", "place", "album", "track", "all"]
     hosts: list[str]
     attribution: str
@@ -70,6 +73,9 @@ class PluginInUseOut(BaseModel):
     id: str
     source: str = Field(description='Where what it found is kept: "plugin:<id>".')
     name: str
-    kind: Literal["gigs", "album_rating", "lyrics", "text", "news"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+    pictures: Literal["cover", "header", "logo"] | None = Field(
+        default=None, description="A picture plugin's: what its pictures are."
+    )
     attribution: str
     homepage: str | None

@@ -12,11 +12,13 @@ const portishead = { ...radiohead, item_key: 101, title: 'Portishead' }
 const sigur = { ...radiohead, item_key: 102, title: 'Sigur Rós' }
 let owner = true
 let locked = false
+let plugins: unknown[] = []
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
   owner = true
   locked = false
+  plugins = []
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => undefined }))
   fetchMock = vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>(async (input) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
@@ -82,6 +84,13 @@ beforeEach(() => {
           },
           201,
         )
+      case '/api/about/plugins':
+        return json(plugins)
+      case '/api/libraries/1/artwork/artists/100/plugins/example-logos':
+        return json({
+          candidates: [{ token: 'tok-p', thumb: '/thumb/p', label: 'From Example', likes: null, width: 800, height: 310, up_to: null }],
+          note: null,
+        })
       case '/api/libraries/1/artwork/artists/100/candidates':
         return json({
           candidates: [
@@ -198,6 +207,24 @@ describe('ArtworkPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
+  })
+
+  it('has a tab for each logo plugin that’s on, after the search', async () => {
+    plugins = [
+      { id: 'example-logos', source: 'plugin:example-logos', name: 'Example Logos', kind: 'picture', pictures: 'logo', attribution: 'Logos from Example', homepage: null },
+    ] // prettier-ignore
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Radiohead' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Example Logos' }))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'fanart.tv',
+      'Search',
+      'Example Logos',
+      'Upload',
+      'Text',
+      'Previous versions',
+    ])
+    expect(await screen.findByText('From Example · 800×310')).toBeInTheDocument()
   })
 
   it('offers popular logos with their recipe, unlocks, and uses a picture made before', async () => {

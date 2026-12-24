@@ -1,0 +1,26 @@
+{
+  "humpback_plugin": 1,
+  "id": "theaudiodb-covers",
+  "name": "TheAudioDB covers",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "Album covers from TheAudioDB, the high-quality one first.",
+  "homepage": "https://www.theaudiodb.com",
+  "kind": "picture",
+  "hosts": ["www.theaudiodb.com", "r2.theaudiodb.com"],
+  "key": { "label": "API key", "where": "https://www.theaudiodb.com/free_music_api" },
+  "ask": {
+    "url": "https://www.theaudiodb.com/api/v1/json/{key}/album-mb.php?i={album.mbid}",
+    "by": "album",
+    "most_per_day": 1000
+  },
+  "answer": {
+    "pictures": "cover",
+    "items": ["$.album[0].strAlbumThumbHQ", "$.album[0].strAlbumThumb"],
+    "fields": {
+      "url": "$"
+    }
+  },
+  "shared": { "may_pass_on": false, "terms": "https://www.theaudiodb.com/free_music_api" },
+  "attribution": "Covers from TheAudioDB"
+}

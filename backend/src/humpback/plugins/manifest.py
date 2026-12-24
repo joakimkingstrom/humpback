@@ -18,8 +18,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from humpback.plugins import paths
 
 FORMAT = 1  # `humpback_plugin`: this file's format
-Kind = Literal["gigs", "album_rating", "lyrics", "text", "news"]
-KINDS: tuple[Kind, ...] = ("gigs", "album_rating", "lyrics", "text", "news")
+Kind = Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+KINDS: tuple[Kind, ...] = ("gigs", "album_rating", "lyrics", "text", "news", "picture")
+# What a picture plugin's pictures are, and what it's asked by for them.
+Pictures = Literal["cover", "header", "logo"]
+PICTURES_BY: dict[str, str] = {"cover": "album", "header": "artist", "logo": "artist"}
 
 # Each kind's fields: name -> (type, needed). The types are checked as each answer comes in
 # (humpback.plugins.kinds).
@@ -65,6 +68,13 @@ FIELDS: dict[str, dict[str, tuple[FieldType, bool]]] = {
         "image": ("url", False),
         "id": ("text", False),  # (the story's own; else its link)
     },
+    "picture": {
+        "url": ("url", True),  # (https, on one of the plugin's hosts: others are left out)
+        "thumb": ("url", False),  # a smaller one to show while choosing
+        "width": ("number", False),
+        "height": ("number", False),
+        "label": ("text", False),
+    },
 }
 
 # What can be put into the address and headers, by kind (and, for gigs, by what it's asked
@@ -85,6 +95,8 @@ PLACEHOLDERS: dict[str, tuple[str, ...]] = {
     "text:artist": ("artist.name", "artist.mbid"),
     "text:album": ("album.mbid", "album.title", "artist.name", "artist.mbid"),
     "news:all": ("date.from",),
+    "picture:artist": ("artist.name", "artist.mbid"),
+    "picture:album": ("album.mbid", "album.title", "artist.name", "artist.mbid"),
 }
 KEY = "key"
 _PLACEHOLDER = re.compile(r"\{([a-z_.]+)\}")
@@ -111,7 +123,8 @@ class Ask(_Strict):
     )
     by: Literal["artist", "place", "album", "track", "all"] = Field(
         description="What one request is for: an album for album_rating, a track for lyrics, "
-        "an artist or an album for text, everything at once for news (`all`, every hour); for "
+        "an artist or an album for text, everything at once for news (`all`, every hour), an "
+        "album for covers and an artist for headers and logos (picture); for "
         "gigs, an artist (one request each) or a place (everything near it, matched to the "
         "artists followed by the performers' names)."
     )
@@ -121,16 +134,22 @@ class Ask(_Strict):
 
 
 class Answer(_Strict):
-    items: str | None = Field(
+    items: str | list[Annotated[str, Field(max_length=200)]] | None = Field(
         default=None,
         max_length=200,
-        description="Where the list of results is (JSONPath). Left out: the answer is one.",
+        description="Where the list of results is (JSONPath), or several places, each a "
+        "result or a list of them (at most ten). Left out: the answer is one.",
     )
     fields: dict[str, Annotated[str, Field(max_length=200)]] = Field(
         description="Each of the kind's fields, and where it is in a result (JSONPath)."
     )
     out_of: float | None = Field(
         default=None, gt=0, le=1000, description="album_rating: the best rating there is."
+    )
+    pictures: Pictures | None = Field(
+        default=None,
+        description="picture: what its pictures are: album covers, or artists' header "
+        "pictures or logos.",
     )
 
 
@@ -208,7 +227,10 @@ def _problems(m: Manifest) -> list[str]:
     for name, (_, needed) in fields.items():
         if needed and name not in m.answer.fields:
             out.append(f'the field "{name}" is needed')
-    for path in (m.answer.items, *m.answer.fields.values()):
+    items = m.answer.items if isinstance(m.answer.items, list) else [m.answer.items]
+    if len(items) > 10 or not items:
+        out.append("answer.items can be one to ten places")
+    for path in (*items, *m.answer.fields.values()):
         if path is not None and (problem := paths.problem(path)):
             out.append(problem)
     if m.kind == "album_rating" and m.answer.out_of is None:
@@ -219,6 +241,16 @@ def _problems(m: Manifest) -> list[str]:
         out.append("answer.items is needed: where the list of gigs is")
     if m.kind == "news" and m.answer.items is None:
         out.append("answer.items is needed: where the list of stories is")
+    if m.kind == "picture":
+        if m.answer.pictures is None:
+            out.append("answer.pictures is needed: cover, header, or logo")
+        elif m.ask.by != PICTURES_BY[m.answer.pictures]:
+            out.append(
+                f'a plugin with {m.answer.pictures} pictures asks by "'
+                f'{PICTURES_BY[m.answer.pictures]}"'
+            )
+    elif m.answer.pictures is not None:
+        out.append("answer.pictures is only for picture plugins")
     return out
 
 

@@ -73,6 +73,7 @@ from humpback.db.models import (
 from humpback.library.queries import like_pattern, visible
 from humpback.library_client import LibraryClient
 from humpback.plex.server import READ_ONLY
+from humpback.plugins import pictures as plugin_pictures
 from humpback.worker import (
     ACTIVE,
     enqueue_artwork_job,
@@ -384,6 +385,31 @@ async def get_candidates(
         counts = await artist_art.counted(db, mbid, round_art.KIND) if mbid else {}
         found.sort(key=lambda c: -counts.get(str(c.extra.get("id")), (0, None))[0])
     return candidates_out(settings, library_id, found, note, counts)
+
+
+@router.get("/artists/{item_key}/plugins/{plugin_id}", response_model=CandidatesOut)
+async def plugin_pictures_of(
+    library_id: int,
+    item_key: int,
+    plugin_id: str,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> CandidatesOut:
+    """Header pictures or logos for the artist from a picture plugin that's on (one of its
+    day's requests): `token` goes back as a found picture's does."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    values = {
+        "artist.name": artist.title or "",
+        "artist.mbid": await art.artist_mbid(db, http, settings, artist) or "",
+    }
+    try:
+        found, note = await plugin_pictures.find(db, http, settings, plugin_id, "artist", values)
+    except plugin_pictures.NotOn as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return candidates_out(settings, library_id, found, note)
 
 
 def candidates_out(

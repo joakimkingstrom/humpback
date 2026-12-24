@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, postRaw, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
+import { pluginPictures, type PluginTab } from './plugins'
 
 /** The two pictures of an artist's header. */
 export type HeaderPicture = 'background' | 'logo'
@@ -37,6 +38,15 @@ export function useHeaderSearch(libraryId: number, artist: number, kind: HeaderP
           : api.GET('/api/libraries/{library_id}/library/artists/{item_key}/fanart/background/search', params),
       )
     },
+  })
+}
+
+/** A picture plugin's header pictures or logos for the artist (asked when its tab opens). */
+export function useHeaderPlugin(libraryId: number, artist: number, kind: HeaderPicture, tab: PluginTab) {
+  return useQuery({
+    queryKey: [...key(libraryId, artist, kind), 'plugin', tab],
+    staleTime: 10 * 60_000,
+    queryFn: () => pluginPictures(libraryId, tab, { artist }),
   })
 }
 

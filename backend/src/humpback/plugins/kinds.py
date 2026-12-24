@@ -1,6 +1,6 @@
 """A plugin's results as its kind's fields, each checked: text is plain and short, addresses
 are http(s), numbers are numbers, dates are dates. A result without a field its kind needs
-is left out."""
+is left out, and so is a picture that isn't on one of the plugin's hosts over https."""
 
 from __future__ import annotations
 
@@ -121,9 +121,15 @@ CHECKS: dict[FieldType, Any] = {
 
 def results(manifest: Manifest, answer: Any) -> list[dict[str, Any]]:
     """Each result in an answer, as the kind's checked fields."""
-    found = (
-        paths.find(answer, manifest.answer.items) if manifest.answer.items is not None else [answer]
-    )
+    items = manifest.answer.items
+    if items is None:
+        found = [answer]
+    else:
+        found = [
+            r
+            for path in ([items] if isinstance(items, str) else items)
+            for r in paths.find(answer, path)
+        ]
     out = []
     for result in found[:MOST_RESULTS]:
         if (values := fields_of(manifest, result)) is not None:
@@ -131,7 +137,28 @@ def results(manifest: Manifest, answer: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _on_hosts(manifest: Manifest, url: Any) -> bool:
+    """A picture's address: https, on one of the plugin's hosts (as all it asks)."""
+    if not isinstance(url, str):
+        return False
+    parts = urlsplit(url)
+    return (
+        parts.scheme == "https" and parts.hostname in manifest.hosts and parts.port in (None, 443)
+    )
+
+
 def fields_of(manifest: Manifest, result: Any) -> dict[str, Any] | None:
+    values = _fields_of(manifest, result)
+    if values is None or manifest.kind != "picture":
+        return values
+    if not _on_hosts(manifest, values["url"]):
+        return None
+    if "thumb" in values and not _on_hosts(manifest, values["thumb"]):
+        del values["thumb"]
+    return values
+
+
+def _fields_of(manifest: Manifest, result: Any) -> dict[str, Any] | None:
     values: dict[str, Any] = {}
     for name, (kind, needed) in FIELDS[manifest.kind].items():
         path = manifest.answer.fields.get(name)

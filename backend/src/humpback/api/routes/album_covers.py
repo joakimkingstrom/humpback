@@ -44,6 +44,8 @@ from humpback.db.models import Album, AlbumCover, Artist, LibraryConnection, Pee
 from humpback.federation import friends, friends_artwork
 from humpback.library.queries import like_pattern, visible
 from humpback.plex.server import AnyClient
+from humpback.plugins import pictures as plugin_pictures
+from humpback.plugins import store as plugin_store
 from humpback.worker import enqueue_cover_sizes
 
 router = APIRouter(prefix="/api/libraries/{library_id}/artwork/albums", tags=["artwork"])
@@ -201,9 +203,11 @@ async def list_covers(
 
 
 async def _servers(db: DbDep) -> dict[str, str]:
-    """Paired servers' names, by the source a cover from one is saved with (`friend:<id>`)."""
+    """Paired servers' and plugins' names, by the source a cover from one is saved with
+    (`friend:<id>`, `plugin:<id>`)."""
     rows = await db.execute(select(Peer.id, Peer.name))
-    return {f"{friends_artwork.FROM}{pid}": name for pid, name in rows}
+    names = {f"{friends_artwork.FROM}{pid}": name for pid, name in rows}
+    return names | await plugin_store.names(db)
 
 
 def _listed(
@@ -410,6 +414,49 @@ async def candidates(
     return candidates_out(settings, library_id, found, note)
 
 
+@router.get("/{item_key}/plugins/{plugin_id}", response_model=CandidatesOut)
+async def plugin_covers(
+    library_id: int,
+    item_key: int,
+    plugin_id: str,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> CandidatesOut:
+    """Covers for the album from a picture plugin that's on (one of its day's requests), to
+    choose from like the other sources'."""
+    conn = await owner_connection(db, user, library_id)
+    album, artist = await _album(db, user, conn, item_key)
+    try:
+        group = await covers.release_group(
+            db,
+            http,
+            settings,
+            await _cover_row(db, album),
+            AlbumRef(album.title, artist, album.mbid),
+        )
+    except SourceError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    await db.commit()
+    artist_mbid = await db.scalar(
+        select(Artist.mbid).where(
+            Artist.library_id == album.library_id, Artist.item_key == album.artist_item_key
+        )
+    )
+    values = {
+        "album.mbid": group or "",
+        "album.title": album.title or "",
+        "artist.name": artist or "",
+        "artist.mbid": artist_mbid or "",
+    }
+    try:
+        found, note = await plugin_pictures.find(db, http, settings, plugin_id, "album", values)
+    except plugin_pictures.NotOn as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return candidates_out(settings, library_id, found, note)
+
+
 async def _render(
     db: DbDep,
     body: CoverRenderIn,
@@ -442,6 +489,8 @@ async def _render(
             raise CoverError(str(exc)) from exc
         data = await covers.picture_bytes(db, http, settings, client, ref)
         source = covers.source_of(ref)
+        if source == "search":  # (or one of a picture plugin's)
+            source = await plugin_pictures.source_of(db, settings, ref) or source
         url = None if ref.startswith(("library:", friends_artwork.FROM)) else ref
     jpeg, size = covers.cover_jpeg(data, body.square)
     return jpeg, size, source, url
