@@ -72,6 +72,35 @@ it('names the file as Plex has it', () => {
   expect(formatLabel({ ...item, codec: null })).toBeNull()
 })
 
+it('stays in Play with nothing playing, with Play on there to reach your other players', async () => {
+  const { NowPlayingBar } = await import('./NowPlayingBar')
+  const bar = (path: string) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <NowPlayingBar />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { unmount } = render(bar('/play'))
+  expect(screen.getByLabelText('Nothing playing')).toHaveTextContent('Nothing playing')
+  expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+  // The mini player, as chosen, stays with nothing playing: Play on and back to the bar in it.
+  fireEvent.click(screen.getByRole('button', { name: 'Mini player' }))
+  expect(localStorage.getItem('humpback-mini-player')).toBe('1')
+  expect(screen.getByLabelText('Nothing playing')).toHaveStyle({ width: '104px', height: '104px' })
+  expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the bar' }))
+  expect(localStorage.getItem('humpback-mini-player')).toBe('0')
+  expect(screen.getByRole('button', { name: 'Mini player' })).toBeInTheDocument()
+  unmount()
+  // (Elsewhere, nothing until something plays.)
+  render(bar('/library/artists'))
+  expect(screen.queryByLabelText('Nothing playing')).not.toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
+})
+
 it('shows nothing until something plays, then the track, its controls and the queue', async () => {
   const { NowPlayingBar } = await import('./NowPlayingBar')
   const engine = await import('../player/engine')
