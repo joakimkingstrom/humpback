@@ -3807,6 +3807,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/quiz/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pack
+         * @description Games to play offline (the iPhone app): each with its answers, for the phone to mark
+         *     itself, and the rules to play by. Played, a game's answers come back with `…/played`, and
+         *     it counts like any other. Unplayed games are kept for 30 days; a player keeps at most 30,
+         *     so making more lets the oldest go.
+         */
+        post: operations["make_pack_api_libraries__library_id__quiz_packs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/six-degrees": {
         parameters: {
             query?: never;
@@ -9707,6 +9730,28 @@ export interface paths {
         get: operations["rate_sample_api_libraries__library_id__rate_sample_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quiz/{game_id}/played": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Played
+         * @description A pack's game, played offline: all its answers at once. Marked here again, by the same
+         *     rules as the phone's, and counted like a game played here, when it was finished. Sent
+         *     twice, it's 409 the second time; let go (over 30 days, or past the 30 kept), 404.
+         */
+        post: operations["played_api_quiz__game_id__played_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22828,6 +22873,200 @@ export interface components {
              */
             players?: string[] | null;
         };
+        /** QuizPackGameOut */
+        QuizPackGameOut: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "adaptive";
+            /**
+             * Questions
+             * @description A fixed level's questions, in order. An adaptive game's bank: the phone picks each next one as the server does (`QuizPackRules`), and says which it asked.
+             */
+            questions: components["schemas"]["QuizPackQuestionOut"][];
+            /**
+             * Kept Until
+             * Format: date-time
+             * @description Played after this, it's no longer taken.
+             */
+            kept_until: string;
+        };
+        /** QuizPackIn */
+        QuizPackIn: {
+            /**
+             * Level
+             * @default medium
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "adaptive";
+            /**
+             * Games
+             * @description How many games to make.
+             * @default 3
+             */
+            games: number;
+        };
+        /** QuizPackOut */
+        QuizPackOut: {
+            /** Games */
+            games: components["schemas"]["QuizPackGameOut"][];
+            /**
+             * Skill
+             * @description Adaptive: the player's level now (0 to 1), for the first offline game. Each game after it starts where the one before ended.
+             */
+            skill: number | null;
+            rules: components["schemas"]["QuizPackRules"];
+            /**
+             * Pictures
+             * @description The library pictures the questions show (paths).
+             */
+            pictures: string[];
+            /**
+             * Photos
+             * @description The band members' photos they show (addresses).
+             */
+            photos: string[];
+        };
+        /** QuizPackQuestionOut */
+        QuizPackQuestionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            /** Prompt */
+            prompt: string;
+            /**
+             * Quote
+             * @description A lyric line, for 'Which track has this line?'.
+             */
+            quote: string | null;
+            /**
+             * Picture
+             * @description The artist's picture or the album's cover (path). A cover question's is shown blurred, clearing as the time runs out.
+             */
+            picture: string | null;
+            /** Choices */
+            choices: components["schemas"]["QuizChoiceOut"][];
+            /**
+             * Answer
+             * @description The right choice: the phone marks the answers itself.
+             */
+            answer: number;
+            /**
+             * Hardness
+             * @description 0 (the easiest) to 1: an adaptive game picks each next question by it.
+             */
+            hardness: number;
+        };
+        /**
+         * QuizPackRules
+         * @description The rules the server plays by, for the phone to play the same way offline.
+         */
+        QuizPackRules: {
+            /**
+             * Questions
+             * @description Questions in a game.
+             */
+            questions: number;
+            /**
+             * Seconds
+             * @description The time for each question.
+             */
+            seconds: number;
+            /**
+             * Right
+             * @description Points for a right answer...
+             */
+            right: number;
+            /**
+             * Speed
+             * @description ...and up to this many more, by the share of time left.
+             */
+            speed: number;
+            /**
+             * Adaptive Start
+             * @description Where an adaptive player starts (0 to 1)...
+             */
+            adaptive_start: number;
+            /**
+             * Adaptive Down
+             * @description ...down this much for a wrong answer...
+             */
+            adaptive_down: number;
+            /**
+             * Adaptive Up
+             * @description ...up this much for a right one...
+             */
+            adaptive_up: number;
+            /**
+             * Quick
+             * @description ...or, answered within this share of the time...
+             */
+            quick: number;
+            /**
+             * Quick Up
+             * @description ...up this much.
+             */
+            quick_up: number;
+            /**
+             * Kind Asked
+             * @description Picking the next question: the one nearest the player's level, a kind asked already counting this much further for each time, and not the kind just asked while there's another.
+             */
+            kind_asked: number;
+        };
+        /** QuizPlayedAnswerIn */
+        QuizPlayedAnswerIn: {
+            /**
+             * Question
+             * @description Which of the game's questions: a fixed level's in order; an adaptive game's, which of its bank, in the order asked, each once.
+             */
+            question: number;
+            /**
+             * Choice
+             * @description None: skipped, or the time ran out.
+             */
+            choice: number | null;
+            /**
+             * Ms
+             * @description How long it took.
+             */
+            ms: number;
+        };
+        /**
+         * QuizPlayedIn
+         * @description A game from a pack, played offline: every answer, sent once the phone is back online.
+         */
+        QuizPlayedIn: {
+            /** Answers */
+            answers: components["schemas"]["QuizPlayedAnswerIn"][];
+            /**
+             * Finished At
+             * Format: date-time
+             * @description When the last question was answered.
+             */
+            finished_at: string;
+            /**
+             * Skill
+             * @description Adaptive: the level the game started at (the pack's, or where the game before it ended).
+             */
+            skill?: number | null;
+        };
+        /** QuizPlayedOut */
+        QuizPlayedOut: {
+            /** Score */
+            score: number;
+            /** Correct */
+            correct: number;
+            /**
+             * Skill
+             * @description Adaptive: the player's level after it.
+             */
+            skill: number | null;
+        };
         /** QuizQuestionOut */
         QuizQuestionOut: {
             /**
@@ -34941,6 +35180,41 @@ export interface operations {
             };
         };
     };
+    make_pack_api_libraries__library_id__quiz_packs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizPackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizPackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ready_api_libraries__library_id__six_degrees_get: {
         parameters: {
             query?: never;
@@ -45289,6 +45563,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameRoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    played_api_quiz__game_id__played_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizPlayedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizPlayedOut"];
                 };
             };
             /** @description Validation Error */

@@ -718,3 +718,111 @@ async def test_taking_turns_at_the_quiz(app: FastAPI) -> None:
     alone = await owner.post(start, json={"level": "adaptive"}, headers=CSRF)
     assert alone.json()["skill"] == quiz.ADAPTIVE_START
     assert len((await owner.get("/api/parties")).json()) == 2
+
+
+@pytest.mark.db
+async def test_offline_packs(app: FastAPI) -> None:
+    """Games for the iPhone app to play offline: with their answers and the rules, marked
+    here again when they come back, and counted like games played here."""
+    owner, sid = await owner_with_own_library(app, _more(), BANDS | ALBUMS)
+    await _facts(sid)
+    packs = f"/api/libraries/{sid}/quiz/packs"
+    resp = await owner.post(packs, json={"level": "hard", "games": 2}, headers=CSRF)
+    assert resp.status_code == 201, resp.text
+    pack = resp.json()
+    assert len(pack["games"]) == 2 and pack["skill"] is None
+    assert pack["rules"]["questions"] == 10 and pack["rules"]["seconds"] == 20
+    first, second = pack["games"]
+    assert len(first["questions"]) == 10
+    assert all(0 <= q["answer"] < 4 for q in first["questions"])  # the phone marks them
+    pictures = {q["picture"] for g in pack["games"] for q in g["questions"] if q["picture"]}
+    assert pictures <= set(pack["pictures"])
+
+    # Not played here, one answer at a time.
+    url = f"/api/quiz/{first['id']}/answers"
+    assert (
+        await owner.post(url, json={"question": 0, "choice": 0, "ms": 1}, headers=CSRF)
+    ).status_code == 409
+    # Nor does it count before it's played.
+    assert (await owner.get("/api/quiz/leaderboard")).json() == []
+
+    # Back online: every answer at once, in order, marked again here.
+    played = f"/api/quiz/{first['id']}/played"
+    when = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    answers = [
+        {"question": i, "choice": q["answer"] if i % 2 else (q["answer"] + 1) % 4, "ms": 0}
+        for i, q in enumerate(first["questions"])
+    ]
+    shuffled = {"answers": answers[::-1], "finished_at": when.isoformat()}
+    assert (await owner.post(played, json=shuffled, headers=CSRF)).status_code == 422
+    friend = await signed_in(app, "friend", admin=owner)
+    body = {"answers": answers, "finished_at": when.isoformat()}
+    assert (await friend.post(played, json=body, headers=CSRF)).status_code == 404
+    resp = await owner.post(played, json=body, headers=CSRF)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"score": 1000, "correct": 5, "skill": None}
+    assert (await owner.post(played, json=body, headers=CSRF)).status_code == 409
+    [row] = (await owner.get("/api/quiz/leaderboard")).json()
+    assert row["games"] == 1 and row["points"] == 1000 and row["questions"] == 10
+    assert dt.datetime.fromisoformat(row["last_played_at"]) < dt.datetime.now(dt.UTC)
+
+    # Unplayed ones are kept a while, up to 30: more lets the oldest go.
+    async with get_sessionmaker()() as db:
+        kept = await db.get(QuizGame, second["id"])
+        assert kept is not None and kept.finished_at is None and kept.kept_until is not None
+    for _ in range(3):
+        resp = await owner.post(packs, json={"level": "easy", "games": 10}, headers=CSRF)
+        assert resp.status_code == 201, resp.text
+    async with get_sessionmaker()() as db:
+        assert await db.get(QuizGame, second["id"]) is None
+        waiting = await db.scalar(text("SELECT count(*) FROM quiz_games WHERE finished_at IS NULL"))
+        assert waiting == 30
+    gone = f"/api/quiz/{second['id']}/played"
+    assert (await owner.post(gone, json=body, headers=CSRF)).status_code == 404
+
+
+@pytest.mark.db
+async def test_an_adaptive_offline_pack(app: FastAPI) -> None:
+    """An adaptive game offline: the phone picks from the bank by the rules, says which it
+    asked, and its level carries on from the game before."""
+    owner, sid = await owner_with_own_library(app, _more(), BANDS | ALBUMS)
+    await _facts(sid)
+    resp = await owner.post(
+        f"/api/libraries/{sid}/quiz/packs", json={"level": "adaptive", "games": 1}, headers=CSRF
+    )
+    assert resp.status_code == 201, resp.text
+    pack = resp.json()
+    assert pack["skill"] == quiz.ADAPTIVE_START
+    rules = pack["rules"]
+    assert rules["adaptive_down"] == quiz.ADAPTIVE_DOWN and rules["kind_asked"] == quiz.KIND_ASKED
+    [game] = pack["games"]
+    bank = game["questions"]
+    assert len(bank) >= 10
+
+    # Played as the phone would: the nearest to its level each time, by the same rules.
+    left = [{**q, "at": i} for i, q in enumerate(bank)]
+    level, kinds, answers = 0.7, [], []
+    for i in range(10):
+        pick = left.pop(quiz.pick_next(left, level, kinds) or 0)
+        right = i % 5 != 4
+        choice = pick["answer"] if right else (pick["answer"] + 1) % 4
+        answers.append({"question": pick["at"], "choice": choice, "ms": 1000})
+        kinds.append(pick["kind"])
+        level = quiz.next_level(level, right, 1000)
+    body = {
+        "answers": answers,
+        "finished_at": dt.datetime.now(dt.UTC).isoformat(),
+        "skill": 0.7,
+    }
+    resp = await owner.post(f"/api/quiz/{game['id']}/played", json=body, headers=CSRF)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["correct"] == 8 and resp.json()["skill"] == pytest.approx(level)
+    async with get_sessionmaker()() as db:
+        stored = await db.get(QuizGame, game["id"])
+        assert stored is not None and stored.bank is None
+        assert [q["prompt"] for q in stored.questions] == [
+            bank[a["question"]]["prompt"] for a in answers
+        ]
+    # The next game, online or in a pack, starts where it ended.
+    again = await owner.post(f"/api/libraries/{sid}/quiz", json={"level": "adaptive"}, headers=CSRF)
+    assert again.json()["skill"] == pytest.approx(level)
