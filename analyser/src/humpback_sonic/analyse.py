@@ -15,6 +15,10 @@ Three levels, for how much of each track is heard (`level`):
 A track analysed at one level is done again when a better one is asked for, never for a
 lower one.
 
+At every level, the first and last minute are heard for talk (humpback_sonic.talk). Tracks
+analysed before that was done are topped up: only their edges are read, about a second a
+track, after anything new has been analysed.
+
 The models run in worker processes, one track per core (more cores on one track hardly
 help). Only this process writes to the results file, so it's safe on a network share, where
 SQLite can't have several writers.
@@ -37,8 +41,10 @@ from pathlib import Path
 
 import numpy as np
 
-from humpback_sonic import audio, measure, mel, models
+from humpback_sonic import audio, measure, mel, models, talk
 from humpback_sonic.store import LEVELS, NOT_AUDIO, Analysis, Store
+
+TALK = "talk_share"  # (the measure every track heard for talk has)
 
 TOP_STYLES = 10
 # The quick level's stretch: the loudest this long.
@@ -70,6 +76,7 @@ def analyse_file(path: Path, analyser: models.Analyser, level: str = "thorough")
         **(decoded.bounds if decoded.excerpt else measure.bounds(decoded.mono48)),
         **measure.rhythm(frames),
     }
+    measures.update(_talk(path, analyser, decoded))
     if decoded.excerpt and "loudness_lufs" in measures:
         # (The loudest part's loudness, less what the whole track is quieter by.)
         measures["loudness_lufs"] = float(measures["loudness_lufs"]) - decoded.quieter_db
@@ -104,6 +111,23 @@ def analyse_file(path: Path, analyser: models.Analyser, level: str = "thorough")
     )
 
 
+def _talk(path: Path, analyser: models.Analyser, decoded: audio.Decoded) -> dict[str, float]:
+    """Talk at the edges: from the sound in hand, or (when only some of it was kept: the quick
+    level's stretch, or a track cut short at 30 minutes) from the edges read again."""
+    if not decoded.excerpt and not decoded.truncated:
+        return talk.measures(analyser, *talk.edges(decoded.mono16))
+    try:
+        return talk.measures(analyser, *audio.edges(path, talk.EDGE_S, decoded.duration_s))
+    except audio.Unreadable:
+        return {}
+
+
+def talk_of(path: Path, analyser: models.Analyser, duration: float | None) -> dict[str, float]:
+    """Only the talk measures, for a track analysed before they were (its edges alone are
+    read). Raises audio.Unreadable."""
+    return talk.measures(analyser, *audio.edges(path, talk.EDGE_S, duration))
+
+
 def _start_worker(folder: str | None) -> None:
     global _analyser
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # the main process stops the work
@@ -120,6 +144,16 @@ def _work(path: str, level: str = "thorough") -> Analysis | str:
         return analyse_file(Path(path), _analyser, level)
     except audio.NotAudio:
         return NOT_AUDIO
+    except audio.Unreadable as e:
+        return f"unreadable: {e}"
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
+def _top_up(path: str, duration: float | None) -> dict[str, float] | str:
+    assert _analyser is not None
+    try:
+        return talk_of(Path(path), _analyser, duration)
     except audio.Unreadable as e:
         return f"unreadable: {e}"
     except Exception as e:
@@ -157,6 +191,8 @@ class Progress:
     stopped: bool = False
     # Cut short because the caller said so (`interrupt`): what was in hand is finished.
     interrupted: bool = False
+    # Analysed before talk was listened for, and now topped up with it (talk.py).
+    topped_up: int = 0
 
     @property
     def todo(self) -> int:
@@ -223,7 +259,12 @@ def analyse_folder(
         todo.sort(key=lambda item: str(item[0]) not in changed)
     if limit is not None:
         todo = todo[:limit]
-    if not todo:
+    # Analysed before there was talk to listen for: only their edges are read, after the rest.
+    doing = {str(path) for path, _, _ in todo}
+    top_up = [row for row in store.without(TALK, seen) if row[1] not in doing]
+    if limit is not None:
+        top_up = top_up[: max(0, limit - len(todo))]
+    if not todo and not top_up:
         progress.seconds = time.monotonic() - started
         return progress
 
@@ -250,6 +291,19 @@ def analyse_folder(
         progress.working = time.monotonic() - working
         if report:
             report(progress, f"{path.name}: {result}" if isinstance(result, str) else path.name)
+
+    def topped(audio_id: str, path: str, result: dict[str, float] | str) -> None:
+        if isinstance(result, str):
+            # (Not a failure of the file's: it's tried again next time.)
+            if report:
+                report(progress, f"{Path(path).name}: {result}")
+            return
+        # (Nothing heard at all: no measures, but done, so it isn't tried again.)
+        store.put_measures(audio_id, result or {TALK: 0.0})
+        progress.topped_up += 1
+        progress.seconds = time.monotonic() - started
+        if report:
+            report(progress, f"{Path(path).name} (heard for talk at its edges)")
 
     def retagged(path: Path, size: int) -> str | None:
         """The record of a changed file's audio, going by its packets (read through,
@@ -295,6 +349,14 @@ def analyse_folder(
                 break
             if not moved(item):
                 record(item, _work(str(item[0]), level))
+            store.commit()
+        for audio_id, file, duration in top_up:
+            if cut():
+                break
+            topped(audio_id, file, _top_up(file, duration))
+            store.commit()
+        if progress.topped_up:
+            store.raise_revision()
             store.commit()
         progress.seconds = time.monotonic() - started
         return progress
@@ -353,6 +415,29 @@ def analyse_folder(
             if time.monotonic() - last_commit > 5:
                 store.commit()
                 last_commit = time.monotonic()
+        # Then the top-up: the same workers, a track's edges at a time. (Should one die, the
+        # rest is left for next time.)
+        edging: dict[Future[dict[str, float] | str], tuple[str, str]] = {}
+        rest = iter(top_up)
+        try:
+            while True:
+                while len(edging) < jobs * 2 and not cut():
+                    if (row := next(rest, None)) is None:
+                        break
+                    edging[pool.submit(_top_up, row[1], row[2])] = (row[0], row[1])
+                if not edging:
+                    break
+                finished, _ = wait(edging, return_when=FIRST_COMPLETED)
+                for job in finished:
+                    topped(*edging.pop(job), job.result())
+                if time.monotonic() - last_commit > 5:
+                    store.commit()
+                    last_commit = time.monotonic()
+        except BrokenProcessPool:
+            pool.shutdown(wait=False, cancel_futures=True)
+            pool = workers(1)
+        if progress.topped_up:
+            store.raise_revision()
     except KeyboardInterrupt:
         progress.stopped = True
         pool.shutdown(wait=False, cancel_futures=True)
