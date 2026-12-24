@@ -248,6 +248,12 @@ class PlayerSettings(BaseModel):
     skip_fade_seconds: int = Field(
         default=3, ge=1, le=10, description="How long a fade when you skip takes."
     )
+    skip_talk: bool = Field(
+        default=False,
+        description="Talk at the start and end of a track (a spoken intro, a word to the "
+        "crowd, a skit at the end) is skipped: it starts where the music does and ends where "
+        "the talk begins. Not between tracks that follow each other on an album.",
+    )
     autoplay: bool = Field(
         default=True,
         description="When what you started ends (an album, a playlist, an artist, a mix; not "

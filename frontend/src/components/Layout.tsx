@@ -214,6 +214,7 @@ export function Layout() {
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
+        skipTalk: playerSettings.skip_talk,
       }),
     [
       dev,
@@ -225,6 +226,7 @@ export function Layout() {
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
+      playerSettings.skip_talk,
     ],
   )
   // The engine follows the levelling chosen (and downmixing).

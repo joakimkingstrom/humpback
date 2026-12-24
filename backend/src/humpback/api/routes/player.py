@@ -79,6 +79,7 @@ from humpback.db.models import (
     Peer,
     SharedItem,
     Track,
+    TrackAnalysis,
     TrackLyrics,
     User,
 )
@@ -87,7 +88,7 @@ from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import commands, queue_djs, radio, transcode
+from humpback.player import commands, queue_djs, radio, talk_edges, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -183,6 +184,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -199,6 +201,8 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "music_from": talk.get(i.item_key, (None, None))[0],
+                    "music_until": talk.get(i.item_key, (None, None))[1],
                 }
             )
             for i in queue.items
@@ -207,6 +211,28 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
         dj=queue.dj,
         close=[CloseEnoughOut(after=a, next=b) for a, b in queue.close],
     )
+
+
+async def _talk_of(
+    db: AsyncSession, library_id: int, durations: dict[int, int | None]
+) -> dict[int, tuple[float | None, float | None]]:
+    """Talk at the edges of these tracks, to skip (humpback.player.talk_edges): where the music
+    starts and where talk at the end begins, for those with any."""
+    if not durations:
+        return {}
+    rows = await db.execute(
+        select(TrackAnalysis.item_key, TrackAnalysis.measures).where(
+            TrackAnalysis.library_id == library_id,
+            TrackAnalysis.item_key.in_(durations),
+            TrackAnalysis.measures.has_key("talk_share"),
+        )
+    )
+    out: dict[int, tuple[float | None, float | None]] = {}
+    for key, measures in rows.all():
+        found = talk_edges.music_between(measures or {}, (durations[key] or 0) / 1000)
+        if found != (None, None):
+            out[key] = found
+    return out
 
 
 async def _friends_of(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, str]:

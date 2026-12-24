@@ -34,8 +34,11 @@ import {
   fadePlan,
   gapless,
   handoverAfter,
+  musicFrom,
+  musicUntil,
   quietSpan,
   skipFade,
+  talkTrimmed,
   type FadeOptions,
   type FadePlan,
   type Press,
@@ -223,7 +226,16 @@ export function current(): QueueItem | null {
 
 // `gain` is the deck's fade (0 to 1), under the volume.
 /** `item`: the track last loaded on it (what it plays while it's still `itemId`). */
-type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number; item?: QueueItem }
+/** `talkHeard`: the track whose talk at the end plays (skipped already, or moved into on
+ * purpose); `talkTimer`: its end, timed closely as it nears. */
+type Deck = {
+  el: HTMLAudioElement
+  itemId: number | null
+  gain: number
+  item?: QueueItem
+  talkHeard?: number | null
+  talkTimer?: ReturnType<typeof setTimeout>
+}
 let decks: [Deck, Deck] | null = null
 let live = 0 // which deck is playing
 
@@ -278,10 +290,11 @@ function wire(deck: Deck, n: number) {
   const mine = () => n === live
   el.addEventListener('timeupdate', () => {
     if (handover && Date.now() >= handover.at) settleHandover()
-    if (!mine()) return
+    if (watchTalk(deck) || !mine()) return
     set({ position: el.currentTime })
-    if (Number.isFinite(el.duration) && el.duration - el.currentTime < preloadLead()) preloadNext()
-    maybeFade(el)
+    const end = endOf(deck)
+    if (Number.isFinite(end) && end - el.currentTime < preloadLead()) preloadNext()
+    maybeFade(deck)
     positionToMediaSession()
   })
   el.addEventListener('durationchange', () => {
@@ -754,6 +767,7 @@ function ticking(fn: () => void): () => void {
 /** Let go of a deck (its song stops, its fade ends). */
 function release(deck: Deck) {
   stopRamp(deck)
+  clearTimeout(deck.talkTimer)
   deck.el.pause()
   deck.el.removeAttribute('src')
   deck.itemId = null
@@ -770,14 +784,15 @@ function dropFading() {
 
 /** In the playing track's quiet ending, the next one starts (if it's loaded and they aren't
  * gapless on an album). Neither one's volume changes. */
-function maybeFade(el: HTMLAudioElement) {
-  if (!fades.on || handover || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
+function maybeFade(deck: Deck) {
+  const end = endOf(deck)
+  if (!fades.on || handover || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(end)) return
   const now = current()
   const next = state.items[state.index + 1]
   if (!now || !next || spare().itemId !== next.item_id || lateSeek === now.item_id) return
-  const [from, to] = [withRamps(now), withRamps(next)]
+  const [from, to] = [shaped(state.index), shaped(state.index + 1)]
   const plan = fadePlan(from, to, fades)
-  if (!plan || el.duration - el.currentTime > plan.start) return
+  if (!plan || end - deck.el.currentTime > plan.start) return
   const shownAfter = handoverAfter(plan, from, to)
   log(
     `In the quiet ending of ${named(now)}: ${named(next)} starts ${secs(plan.start)} before the end ` +
@@ -809,12 +824,12 @@ export function fadeOutlook(): FadeOutlook {
   if (!fades.on) return none('Smooth fades are off: the next starts as this one ends.')
   if (gapless(now, next)) return none('From the same album: gapless, no fade.')
   if (state.repeat === 'one') return none('Repeating this track.')
-  const [from, to] = [withRamps(now), withRamps(next)]
+  const [from, to] = [shaped(state.index), shaped(state.index + 1)]
   const tail = quietSpan(from.end_ramp, fades.quietEnd)
   const intro = quietSpan(to.start_ramp, fades.quietStart)
   const plan = fadePlan(from, to, fades)
-  const el = decks ? playing().el : null
-  const left = el && Number.isFinite(el.duration) ? el.duration - el.currentTime : null
+  const end = decks ? endOf(playing()) : NaN
+  const left = Number.isFinite(end) ? end - playing().el.currentTime : null
   return {
     next,
     tail,
@@ -834,7 +849,7 @@ export function fadeOutlook(): FadeOutlook {
  * a long quiet ending's too. */
 function preloadLead(): number {
   const now = current()
-  const tail = now && fades.on ? (quietSpan(withRamps(now).end_ramp, fades.quietEnd) ?? 0) : 0
+  const tail = now && fades.on ? (quietSpan(shaped(state.index).end_ramp, fades.quietEnd) ?? 0) : 0
   return Math.max(PRELOAD_LEFT_S, fades.seconds + 20, tail + fades.seconds + 20)
 }
 
@@ -935,6 +950,73 @@ function withRamps(item: QueueItem): QueueItem {
   if (item.start_ramp?.length || item.end_ramp?.length) return item
   const found = measured.get(item.item_key)
   return found ? { ...item, start_ramp: found.start, end_ramp: found.end } : item
+}
+
+// --- talk at the edges of tracks, skipped (Settings → Play) ---------------------------------
+
+/** Talk at the end of a track goes out over this long as it's skipped (no click). */
+const TALK_OUT_S = 0.3
+
+/** The track at `index` in the queue as its fades take it: with its ramps, trimmed to its
+ * music. */
+function shaped(index: number): QueueItem {
+  return talkTrimmed(withRamps(state.items[index]), state.items[index - 1], state.items[index + 1], fades)
+}
+
+/** Where the track at `index` starts playing (seconds): where its music does. */
+function startAt(index: number): number {
+  const item = state.items[index]
+  return item ? musicFrom(item, state.items[index - 1], fades) : 0
+}
+
+/** Where talk at the end of the track at `index` begins (None: it plays to its end). */
+function untilAt(index: number): number | null {
+  const item = state.items[index]
+  return item ? musicUntil(item, state.items[index + 1], fades) : null
+}
+
+/** A deck's track's place in the queue, by the playing one (-1: not there). */
+function placeOf(deck: Deck): number {
+  if (deck.itemId === null) return -1
+  for (const i of [state.index, state.index + 1, state.index - 1]) if (state.items[i]?.item_id === deck.itemId) return i
+  return -1
+}
+
+/** Where a deck's track ends as it plays (seconds): where talk at its end begins, else its end. */
+function endOf(deck: Deck): number {
+  const i = placeOf(deck)
+  return (i >= 0 ? untilAt(i) : null) ?? deck.el.duration
+}
+
+/** Talk at the end of a deck's track, skipped as it begins: the track ends there (the talk
+ * going out quickly), as at its end. Timed closely as it nears. Whether it ended. */
+function watchTalk(deck: Deck): boolean {
+  if (deck.itemId === null || deck.el.paused || deck.talkHeard === deck.itemId) return false
+  const i = placeOf(deck)
+  const until = i >= 0 ? untilAt(i) : null
+  if (until === null) return false
+  const left = (until - deck.el.currentTime) / (deck.el.playbackRate || 1)
+  if (left > 0.5) return false
+  clearTimeout(deck.talkTimer)
+  if (left > 0.02) {
+    deck.talkTimer = setTimeout(() => watchTalk(deck), left * 1000)
+    return false
+  }
+  deck.talkHeard = deck.itemId
+  log(`Talk at the end of ${named(deck.item)}: skipped`)
+  if (handover?.from === deck) settleHandover()
+  if (deck === playing()) {
+    void songEnded({ out: TALK_OUT_S, in: 0.1 })
+  } else {
+    const was = deck.gain
+    ramp(
+      deck,
+      TALK_OUT_S,
+      (p) => was * fadeOut(p),
+      () => deck !== playing() && release(deck),
+    )
+  }
+  return true
 }
 
 /** Ask for a track's ramps, ahead of its fades (once a track; read from the file the first
@@ -1078,6 +1160,8 @@ function watchStuck(deck: Deck) {
 let ownPause = false
 
 function load(deck: Deck, item: QueueItem, at = 0) {
+  deck.talkHeard = null
+  clearTimeout(deck.talkTimer)
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
     deck.item = item
@@ -1113,6 +1197,8 @@ async function playIndex(
     settleHandover()
     if (item.item_id === incoming.item_id && at === 0 && current()?.item_id === item.item_id) return
   }
+  // (From its start: where its music starts, past talk at its start when that's skipped.)
+  if (!at) at = startAt(index)
   const outgoing = remote || oneDeck ? null : playing()
   // An overlap: the outgoing track stays shown until the incoming one is the louder.
   const deferring = Boolean(
@@ -1206,15 +1292,16 @@ function preloadNext() {
   if (oneDeck) return
   const next = state.items[state.index + 1]
   if (!next || spare().itemId === next.item_id) return
-  load(spare(), next)
+  load(spare(), next, startAt(state.index + 1))
 }
 
-async function songEnded(): Promise<void> {
+/** The playing track ended (`fade`: it's cut short, before talk at its end, and goes out so). */
+async function songEnded(fade?: { out: number; in: number }): Promise<void> {
   const [now, next] = [current(), state.items[state.index + 1]]
   log(`${named(now)} ended${now && next && gapless(now, next) ? ': the next from the same album follows gapless' : ''}`)
   timeline('stopped', state.duration)
-  if (state.repeat === 'one') return playIndex(state.index)
-  return advance(1)
+  if (state.repeat === 'one') return playIndex(state.index, { fade })
+  return advance(1, fade)
 }
 
 // Songs that failed in a row: a few and it stops (the server is likely down), rather
@@ -2096,15 +2183,20 @@ export function seek(seconds: number) {
   // Moved to near its end, it plays out: the next starts as it ends, not at once with a fade.
   const now = current()
   const next = state.items[state.index + 1]
-  const plan = now && next ? fadePlan(withRamps(now), withRamps(next), fades) : null
-  lateSeek = now && plan && state.duration - to <= plan.start + 1 ? now.item_id : null
+  const plan = now && next ? fadePlan(shaped(state.index), shaped(state.index + 1), fades) : null
+  const until = untilAt(state.index)
+  lateSeek = now && plan && (until ?? state.duration) - to <= plan.start + 1 ? now.item_id : null
   log(`Moved to ${secs(to)}${lateSeek !== null ? ': near the end, so it plays out with no fade' : ''}`)
   if (remote) {
     remote.seek(to)
     heard = { t: to, at: performance.now() }
   } else {
     const deck = playing()
-    if (deck.itemId === current()?.item_id) deck.el.currentTime = to
+    if (deck.itemId === current()?.item_id) {
+      deck.el.currentTime = to
+      // (Moved into talk at its end: it's heard, as chosen.)
+      deck.talkHeard = until !== null && to >= until ? deck.itemId : null
+    }
   }
   set({ position: to })
   timeline(state.status === 'playing' ? 'playing' : 'paused')

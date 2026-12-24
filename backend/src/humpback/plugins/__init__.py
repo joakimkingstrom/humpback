@@ -15,7 +15,8 @@ every field (`kinds`) before using it. A kind plugs into the place its built-in 
 - `news`: one more of the server's news feeds (humpback.news), asked every hour with them, for
   the last two weeks' stories. Not one of the feeds admins choose: it's on while the plugin is.
 
-Removing a plugin forgets what it found (its lyrics, texts, and stories), so those are asked for again.
+Removing a plugin forgets what it found (its lyrics, texts, and stories), so those are asked
+for again.
 
 What a plugin finds stays on this server: it isn't passed on to other servers (their sharing
 only takes the built-in sources by name). See private/plan-2026-12-17-plugins.md.

@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "44"
+    "version": "45"
   },
   "components": {
     "schemas": {
@@ -6333,6 +6333,10 @@
             "minimum": 1.0,
             "type": "integer"
           },
+          "skip_talk": {
+            "default": false,
+            "type": "boolean"
+          },
           "sound_curve": {
             "default": false,
             "type": "boolean"
@@ -7502,6 +7506,26 @@
             "type": "integer"
           },
           "loudness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "music_from": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "music_until": {
             "anyOf": [
               {
                 "type": "number"
@@ -21583,6 +21607,6 @@
       }
     }
   },
-  "x-humpback-api-level": 44,
+  "x-humpback-api-level": 45,
   "x-humpback-api-oldest": 38
 }
