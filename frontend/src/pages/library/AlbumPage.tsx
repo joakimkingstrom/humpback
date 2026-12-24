@@ -1,6 +1,6 @@
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps } from '../../player/quickMenu'
-import { start as startPlaying } from '../../player/engine'
+import { start as startPlaying } from '../../player/playingOn'
 import { usePlayMode } from '../../player/mode'
 import { SongSources } from '../../components/SongSources'
 import { VideoCover } from '../../components/VideoCover'

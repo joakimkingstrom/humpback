@@ -32,8 +32,20 @@ vi.mock('./commands', () => ({
   useOtherPlayers: () => line.list,
 }))
 
-const api = vi.hoisted(() => ({ sendCommand: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})) }))
-vi.mock('../api/player', async (original) => ({ ...(await original<object>()), sendCommand: api.sendCommand }))
+const api = vi.hoisted(() => {
+  const queue = (queue_id: number) => ({ queue_id, version: 1, items: [{ item_id: queue_id * 10, item_key: 1 }], selected_item_id: null })
+  return {
+    sendCommand: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
+    createQueue: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => queue(30)),
+    addToQueue: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ...queue(7), version: 4 })),
+  }
+})
+vi.mock('../api/player', async (original) => ({
+  ...(await original<object>()),
+  sendCommand: api.sendCommand,
+  createQueue: api.createQueue,
+  addToQueue: api.addToQueue,
+}))
 
 // This player (player/engine.ts), as far as these use it.
 const here = vi.hoisted(() => {
@@ -51,6 +63,8 @@ const here = vi.hoisted(() => {
     showNote: vi.fn(),
     showError: vi.fn(),
     carryOn: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
+    start: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
+    queueSongs: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
     current: vi.fn(() => ({ item_id: 90 })),
     playingTime: vi.fn(() => 42.5),
   }
@@ -64,6 +78,8 @@ vi.mock('./engine', async (original) => ({
   showNote: here.showNote,
   showError: here.showError,
   carryOn: here.carryOn,
+  start: here.start,
+  queueSongs: here.queueSongs,
   current: here.current,
   playingTime: here.playingTime,
   getPlayerState: () => here.state,
@@ -105,7 +121,10 @@ const told = () => api.sendCommand.mock.calls.map((c) => c[2])
 beforeEach(() => {
   api.sendCommand.mockClear()
   api.sendCommand.mockImplementation(async () => ({}))
-  for (const f of [here.toggle, here.next, here.seek, here.setVolume, here.showNote, here.carryOn]) f.mockClear()
+  for (const f of [here.toggle, here.next, here.seek, here.setVolume, here.showNote, here.carryOn, here.start, here.queueSongs])
+    f.mockClear()
+  api.createQueue.mockClear()
+  api.addToQueue.mockClear()
   line.heard = Date.now()
   line.set([mac()])
   on.control(null)
@@ -204,7 +223,7 @@ describe('playing on another player', () => {
     off()
   })
 
-  it('lets go when it closes (not while its line opens again), or when something starts here', () => {
+  it('lets go when it closes (not while its line opens again, nor when something starts here)', () => {
     vi.useFakeTimers()
     const off = on.followChosen()
     on.control('mac')
@@ -219,12 +238,52 @@ describe('playing on another player', () => {
     vi.advanceTimersByTime(9_000)
     expect(on.controlling()).toBeNull()
     expect(here.showNote).toHaveBeenCalledWith('Studio Mac closed')
-    // Something new starts here.
+    // (Something new here, a carry-on, say: it's still the one the controls are for.)
     on.control('mac')
     here.state = { ...here.state, queueId: 12 }
     for (const l of here.listeners) l()
-    expect(on.controlling()).toBeNull()
+    expect(on.controlling()).toBe('mac')
     here.state = { ...here.state, queueId: 9 }
     off()
+  })
+
+  it('with none chosen, what starts something plays it here', async () => {
+    await on.start(1, { kind: 'album', key: 5 }, 'Low Tide Songs')
+    await on.queueSongs(1, [11], 'next')
+    expect(here.start).toHaveBeenCalledWith(1, { kind: 'album', key: 5 }, 'Low Tide Songs')
+    expect(here.queueSongs).toHaveBeenCalledWith(1, [11], 'next', null)
+    expect(api.sendCommand).not.toHaveBeenCalled()
+  })
+
+  it('chosen: it plays there, and what plays here plays on', async () => {
+    on.control('mac')
+    await on.start(1, { kind: 'album', key: 5 }, 'Low Tide Songs')
+    expect(api.createQueue).toHaveBeenCalledWith(1, { kind: 'album', key: 5 })
+    expect(told()).toEqual([{ command: 'carry_on', queue_id: 30, item_id: 300, ms: 0, playing: true, moved: false }])
+    expect(here.start).not.toHaveBeenCalled()
+    // (A station's queue is made as one.)
+    await on.startItemRadio(1, 'artist', 8, 'Saltwater Choir')
+    expect(api.createQueue.mock.calls[1][1]).toMatchObject({ kind: 'station', station: { name: 'Saltwater Choir radio' } })
+    expect(on.controlling()).toBe('mac')
+  })
+
+  it('chosen: Play next goes into its queue, right after its track', async () => {
+    on.control('mac')
+    await on.queueSongs(1, [11, 12], 'next')
+    expect(api.addToQueue).toHaveBeenCalledWith(1, 7, [11, 12], 70)
+    expect(told()).toEqual([{ command: 'queue', queue_id: 7, version: 4 }])
+    // (With nothing loaded there, they play.)
+    line.set([mac({ queue_id: null, item_id: null, item_key: null })])
+    await on.queueSongs(1, [11], 'end')
+    expect(told()[1]).toMatchObject({ command: 'carry_on', queue_id: 30, moved: false })
+  })
+
+  it('Play on…: plays it on the one picked, and controls it', async () => {
+    await on.playOn('mac', () => on.start(1, { kind: 'song', key: 3 } as never))
+    expect(on.controlling()).toBe('mac')
+    expect(told()[0]).toMatchObject({ command: 'carry_on', moved: false })
+    await on.playOn(null, () => on.start(1, { kind: 'song', key: 3 } as never))
+    expect(on.controlling()).toBeNull()
+    expect(here.start).toHaveBeenCalledTimes(1)
   })
 })

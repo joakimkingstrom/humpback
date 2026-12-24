@@ -30,7 +30,7 @@ import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { countryName } from '../places'
-import { start, usePlayer } from '../player/engine'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { PlayRound, ShuffleRound } from './PlayPages'
 import { ColumnFilter } from './TrackColumnFilter'
@@ -1130,8 +1130,7 @@ function Row({
   onToggle?: () => void
   onPlay: () => void
 }) {
-  const player = usePlayer()
-  const playing = player.libraryId === libraryId && player.items[player.index]?.item_key === r.item_key
+  const playing = usePlayingKey(libraryId) === r.item_key
   const target = (): MenuTarget => ({
     kind: 'song',
     libraryId,

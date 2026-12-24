@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { OtherPlayer } from '../api/player'
-import { nativeBridge } from '../player/native'
 import { usePlayer } from '../player/engine'
 import { useOtherPlayers } from '../player/commands'
-import { control, moveMusicHere, moveMusicTo, nameOf, useControlled } from '../player/playingOn'
+import { control, moveMusicHere, moveMusicTo, nameOf, onNow, thisKind, thisName, useControlled } from '../player/playingOn'
 import { usePopover } from './popover'
 import { Tooltip } from './Tooltip'
 import { roundButton } from './looks'
@@ -73,15 +72,6 @@ function MoveIcon() {
 }
 
 /** This player, in the list: "This browser", or "This computer" in the desktop app. */
-const thisKind = (): Kind => (nativeBridge() ? 'desktop' : 'browser')
-const thisName = () => (nativeBridge() ? 'This computer' : 'This browser')
-
-/** What a player's on, in words. */
-function onNow(p: { title?: string | null; artist?: string | null; playing: boolean } | null): string {
-  if (!p?.title) return 'Nothing playing'
-  const what = [p.artist, p.title].filter(Boolean).join(' · ')
-  return p.playing ? what : `Paused: ${what}`
-}
 
 /**
  * "Playing on": the speaker button (in the bar and Now Playing) and the list of your players

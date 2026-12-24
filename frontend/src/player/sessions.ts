@@ -1,6 +1,7 @@
 import { deleteSession, postSession, type SavedSession } from '../api/sessions'
 import { NO_DIALS } from '../dials'
-import { current, getPlayerState, playingSource, playingStation, resumeSession, stop, type StationSnapshot } from './engine'
+import { current, getPlayerState, playingSource, playingStation, stop, type StationSnapshot } from './engine'
+import { resumeSession } from './playingOn'
 
 /**
  * Sessions (Play): "Save this session" keeps what's playing for later (a week): the queue,

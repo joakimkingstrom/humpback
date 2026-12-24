@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 41
+API_LEVEL = 42
 API_OLDEST = 38
 
 L = "/api/libraries/{library_id}"
@@ -83,6 +83,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # Remote control: your other players, telling one what to do, and the line that says what
     # it's told, what the others do and the answers (level 40). Level 41: the line says
     # whether the player can start sound (`can_start`), and a command who sent it (`by_player`).
+    # Level 42: a carry_on can be something new to play there (`moved` false): the player
+    # that sent it plays on.
     ("get", f"{L}/player/players"),
     ("post", f"{L}/player/players/{{player}}/commands"),
     ("get", f"{L}/player/line"),

@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ApiError, errorMessage } from '../api/client'
 import {
   addToQueue,
+  createQueue,
   fetchQueue,
   moveInQueue,
   removeFromQueue,
@@ -11,10 +12,12 @@ import {
   type OtherPlayer,
   type Queue,
   type QueueItem,
+  type QueueSource,
 } from '../api/player'
 import type { Schemas } from '../api/client'
 import { heardAt, lineLibrary, onCommandAnswer, otherPlayers, subscribeOtherPlayers, useOtherPlayers } from './commands'
 import * as engine from './engine'
+import { nativeBridge } from './native'
 import { playerName } from './playerName'
 
 /**
@@ -23,10 +26,12 @@ import { playerName } from './playerName'
  * do (POST …/players/{player}/commands). What plays here goes on playing.
  *
  * The UI calls this module's controls in place of the engine's: they tell the chosen player,
- * or, with none chosen, do it here. The chosen player's state comes down the line
- * (player/commands.ts); a press shows at once, until the player says what it did.
+ * or, with none chosen, do it here. So does what starts something (an album's Play, a
+ * station, Play next): the chosen player plays it, until you choose this one again. The
+ * chosen player's state comes down the line (player/commands.ts); a press shows at once,
+ * until the player says what it did.
  *
- * It lets go of the other player when that one closes, and when something new starts here.
+ * It lets go of the other player when that one closes.
  */
 
 const QUEUE_WINDOW = 30
@@ -80,6 +85,17 @@ export function nameOf(p: Pick<OtherPlayer, 'client'>): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
+/** This player's kind, and what it's called in the list of players. */
+export const thisKind = (): OtherPlayer['kind'] => (nativeBridge() ? 'desktop' : 'browser')
+export const thisName = () => (nativeBridge() ? 'This computer' : 'This browser')
+
+/** What a player's on, in words. */
+export function onNow(p: { title?: string | null; artist?: string | null; playing: boolean } | null): string {
+  if (!p?.title) return 'Nothing playing'
+  const what = [p.artist, p.title].filter(Boolean).join(' · ')
+  return p.playing ? what : `Paused: ${what}`
+}
+
 // --- what's shown ----------------------------------------------------------------------------
 
 /** What the bar, Now Playing and the queue show: this player, or the one chosen. */
@@ -98,6 +114,15 @@ export function useShownPlayer(): engine.PlayerState {
   const now = useClock(other !== null)
   if (!other || libraryId === null) return own
   return shownState(own, other, libraryId, queue.data ?? null, now)
+}
+
+/** The track on the player the controls are for (its key), in this library: what lists
+ * mark as playing. (Lighter than useShownPlayer, for each row of a list.) */
+export function usePlayingKey(libraryId: number): number | null {
+  const own = engine.usePlayer()
+  const other = useControlled()
+  if (other) return lineLibrary() === libraryId ? (other.item_key ?? null) : null
+  return own.libraryId === libraryId ? (own.items[own.index]?.item_key ?? null) : null
 }
 
 /** Now, every half a second while `on` (a playing player's place moves on, and a press
@@ -233,15 +258,9 @@ function followAnswers(): () => void {
  * minutes, and it's not open for a moment then. */
 const GONE_FOR_MS = 8_000
 
-/** Let go of the chosen player when it closes, or when something new starts here. */
+/** Let go of the chosen player when it closes. */
 export function followChosen(): () => void {
   let gone: ReturnType<typeof setTimeout> | undefined
-  let ownQueue = engine.getPlayerState().queueId
-  const offEngine = engine.subscribePlayer(() => {
-    const q = engine.getPlayerState().queueId
-    if (q !== ownQueue && q !== null && chosen) control(null)
-    ownQueue = q
-  })
   const offOthers = subscribeOtherPlayers(() => {
     const p = chosen ? otherPlayers().find((x) => x.player === chosen) : null
     if (!chosen || p?.there) {
@@ -260,7 +279,6 @@ export function followChosen(): () => void {
   const offAnswers = followAnswers()
   return () => {
     clearTimeout(gone)
-    offEngine()
     offOthers()
     offAnswers()
   }
@@ -344,9 +362,15 @@ export async function moveQueueItem(itemId: number, after: number | null): Promi
 export async function removeWithUndo(itemId: number, items: QueueItem[] = []): Promise<void> {
   const p = shown()
   if (!p) return engine.removeWithUndo(itemId)
-  const at = items.findIndex((x) => x.item_id === itemId)
-  const gone = items[at]
-  const after = at > 0 ? items[at - 1].item_id : null
+  const libraryId = lineLibrary()
+  // (Not among those given, the quick menu's: the tracks around it, to put it back.)
+  const around =
+    items.some((x) => x.item_id === itemId) || libraryId === null || p.queue_id == null
+      ? items
+      : ((await fetchQueue(libraryId, p.queue_id, itemId, 3).catch(() => null))?.items ?? [])
+  const at = around.findIndex((x) => x.item_id === itemId)
+  const gone = around[at]
+  const after = at > 0 ? around[at - 1].item_id : null
   await onTheirQueue((lib, queueId) => removeFromQueue(lib, queueId, itemId))
   if (!gone) return
   engine.showNote(`Took “${gone.title}” out of the queue on ${nameOf(p)}`, {
@@ -397,4 +421,83 @@ export async function moveMusicTo(p: OtherPlayer): Promise<void> {
     if (error instanceof ApiError && error.status === 409) engine.showNote(`${nameOf(p)} isn’t open any more`)
     else engine.showError(errorMessage(error))
   }
+}
+
+// --- starting something ------------------------------------------------------------------------
+
+type Made = { queue: Queue; itemId?: number | null; at?: number }
+
+/** Play a new queue on another player, from its first track (or `itemId`, `at` seconds in):
+ * what plays here plays on. */
+async function playThere(p: OtherPlayer, libraryId: number, make: () => Promise<Made>): Promise<void> {
+  pressed = { status: 'loading', at: Date.now() }
+  changed()
+  try {
+    const { queue, itemId, at = 0 } = await make()
+    const item = itemId ?? queue.selected_item_id ?? queue.items[0]?.item_id
+    if (item == null) throw new Error('There’s nothing in it to play.')
+    await sendCommand(libraryId, p.player, {
+      command: 'carry_on',
+      queue_id: queue.queue_id,
+      item_id: item,
+      ms: Math.round(at * 1000),
+      playing: true,
+      moved: false,
+    })
+  } catch (error) {
+    pressed = null
+    changed()
+    if (error instanceof ApiError && error.status === 409) {
+      engine.showNote(`${nameOf(p)} isn’t open any more`)
+      control(null)
+    } else engine.showError(errorMessage(error))
+  }
+}
+
+/** Play something (as engine.start): songs, an album, a playlist, an artist. */
+export function start(libraryId: number, what: QueueSource, label: string | null = null): Promise<void> {
+  const p = shown()
+  if (!p) return engine.start(libraryId, what, label)
+  return playThere(p, libraryId, async () => ({ queue: await createQueue(libraryId, what) }))
+}
+
+/** Start one of Humpback's stations (as engine.startStation). */
+export function startStation(libraryId: number, station: Parameters<typeof engine.startStation>[1]): Promise<void> {
+  const p = shown()
+  if (!p) return engine.startStation(libraryId, station)
+  return playThere(p, libraryId, async () => ({ queue: await createQueue(libraryId, engine.stationSource(station)) }))
+}
+
+/** An artist's, an album's or a track's radio (as engine.startItemRadio). */
+export function startItemRadio(libraryId: number, kind: 'artist' | 'album' | 'song', key: number, title: string): Promise<void> {
+  if (!shown()) return engine.startItemRadio(libraryId, kind, key, title)
+  return startStation(libraryId, engine.itemRadio(kind, key, title))
+}
+
+/** Tracks right after the playing one, or at the end of the queue (as engine.queueSongs); with
+ * nothing loaded, they play. */
+export async function queueSongs(libraryId: number, itemKeys: number[], where: 'next' | 'end', label: string | null = null): Promise<void> {
+  const p = shown()
+  if (!p) return engine.queueSongs(libraryId, itemKeys, where, label)
+  if (p.queue_id == null || p.item_id == null || lineLibrary() !== libraryId || !itemKeys.length) {
+    return start(libraryId, { kind: 'songs', item_keys: itemKeys }, label)
+  }
+  const after = where === 'next' ? p.item_id : null
+  await onTheirQueue((lib, queueId) => addToQueue(lib, queueId, itemKeys, after))
+}
+
+/** Carry on a saved session (as engine.resumeSession). */
+export function resumeSession(libraryId: number, s: engine.Resumable): Promise<void> {
+  const p = shown()
+  if (!p) return engine.resumeSession(libraryId, s)
+  return playThere(p, libraryId, async () => {
+    const { queue, itemId } = await engine.sessionQueue(libraryId, s)
+    return { queue, itemId, at: s.position }
+  })
+}
+
+/** Play on another player (or this one: null), and control it: Play on… in the quick menu. */
+export function playOn(player: string | null, play: () => void | Promise<void>): Promise<void> {
+  control(player)
+  return Promise.resolve(play())
 }

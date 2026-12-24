@@ -21005,13 +21005,16 @@ export interface components {
             version?: number | null;
             /** Playing */
             playing?: boolean | null;
+            /** Moved */
+            moved?: boolean | null;
             /**
              * Command
              * @description play, pause: at once. stop: let the queue go (another plays it now). next,
              *     previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
              *     `muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
              *     (`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
-             *     playing or paused (`playing`).
+             *     playing or paused (`playing`); the music moved from the player that sent it, which stops once
+             *     this one plays, unless `moved` is false (something new to play there: that one plays on).
              * @enum {string}
              */
             command: "play" | "pause" | "stop" | "next" | "previous" | "seek" | "volume" | "jump" | "queue" | "carry_on";
@@ -21039,6 +21042,8 @@ export interface components {
             version?: number | null;
             /** Playing */
             playing?: boolean | null;
+            /** Moved */
+            moved?: boolean | null;
             /** Id */
             id: number;
             /**
@@ -21047,7 +21052,8 @@ export interface components {
              *     previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
              *     `muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
              *     (`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
-             *     playing or paused (`playing`).
+             *     playing or paused (`playing`); the music moved from the player that sent it, which stops once
+             *     this one plays, unless `moved` is false (something new to play there: that one plays on).
              * @enum {string}
              */
             command: "play" | "pause" | "stop" | "next" | "previous" | "seek" | "volume" | "jump" | "queue" | "carry_on";

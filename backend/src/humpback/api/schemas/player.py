@@ -300,7 +300,8 @@ COMMAND_KINDS = """play, pause: at once. stop: let the queue go (another plays i
 previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
 `muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
 (`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
-playing or paused (`playing`)."""
+playing or paused (`playing`); the music moved from the player that sent it, which stops once
+this one plays, unless `moved` is false (something new to play there: that one plays on)."""
 
 
 class PlayerCommandArgs(BaseModel):
@@ -313,6 +314,7 @@ class PlayerCommandArgs(BaseModel):
     queue_id: int | None = None
     version: int | None = None
     playing: bool | None = None
+    moved: bool | None = None
 
 
 class PlayerCommandIn(PlayerCommandArgs):
