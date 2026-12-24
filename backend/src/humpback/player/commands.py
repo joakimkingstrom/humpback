@@ -1,11 +1,19 @@
-"""Telling one of a person's players what to do, from another of theirs: for now, to pause and
-then stop when another carries on from it (`take_over`); in time, remote control.
+"""Telling one of a person's players what to do, from another of theirs (remote control), or
+from a script with a token: play, pause, stop, next, previous, a place in the track, the
+volume, an item of its queue, that its queue changed, or to carry on a queue from a place.
 
-A command is a row (PlayerCommand). The player hears of it at once on its open line (the route
-GET …/player/commands, server-sent events), woken through Postgres (NOTIFY on CHANNEL) whichever
-web process the line is open in (WEB_WORKERS); without a line open, in the answer to its next
-timeline. It says when it's done one (`done`), and is told it again until then, for as long as
-the command counts (FRESH).
+A command is a row (PlayerCommand). The player hears of it at once on its open line (GET
+…/player/line or …/player/commands, server-sent events), woken through Postgres (NOTIFY on
+CHANNEL) whichever web process the line is open in (WEB_WORKERS); without a line open, in the
+answer to its next timeline. It says when it's done one (`done`), with what it's doing then,
+or why it couldn't ("needs a click": a browser tab nobody has clicked can't start sound), and
+is told it again until then, for as long as the command counts (`fresh_for`): a play that
+comes a minute late would be a surprise. Quick presses of the same kind make one command, the
+last (MERGED), so a slow player doesn't replay every step of a volume slider.
+
+The same NOTIFY carries a player's changes to the person's other lines (`changed`): what it
+plays, where, its volume, and whether its line is open (`line_seen_at`: what makes a player
+one you can choose).
 
 A take-over: the new player says which it carried on from (`take_over`), which is told to pause
 at once. Once the new one plays (its timeline, `played`), the old one is told to stop: it lets
@@ -20,10 +28,10 @@ import datetime as dt
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import Literal
+from typing import Any, Literal, get_args
 
 import psycopg
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import PlayerCommand
@@ -31,12 +39,48 @@ from humpback.db.models.base import utcnow
 
 log = logging.getLogger(__name__)
 
-Command = Literal["pause", "stop"]
+Command = Literal[
+    "play", "pause", "stop", "next", "previous", "seek", "volume", "jump", "queue", "carry_on"
+]
+COMMANDS: frozenset[str] = frozenset(get_args(Command))
 
 CHANNEL = "humpback_player_commands"
-FRESH = dt.timedelta(minutes=2)  # not done by then: dropped, the moment's passed
+FRESH = dt.timedelta(minutes=2)  # the longest any command counts: a take-over's pause, a stop
+MOVE_FRESH = dt.timedelta(seconds=10)  # play, pause, next, previous, seek, volume, jump
+QUEUE_FRESH = dt.timedelta(seconds=30)  # the queue changed; carry on from here
+MOVES = frozenset({"play", "pause", "next", "previous", "seek", "volume", "jump"})
+# A new command of a kind replaces those of these kinds not done yet (a stop never does).
+MERGED: dict[str, frozenset[str]] = {
+    "play": frozenset({"play", "pause"}),
+    "pause": frozenset({"play", "pause"}),
+    "seek": frozenset({"seek"}),
+    "volume": frozenset({"volume"}),
+    "queue": frozenset({"queue"}),
+}
+REPLACED = "replaced"  # `failed` of a command a newer one took the place of
 FOLLOW_WITHIN = dt.timedelta(minutes=5)  # a take-over's stop: if the new one plays by then
 KEPT = dt.timedelta(days=1)
+
+
+def fresh_for(command: str, take_over: bool = False) -> dt.timedelta:
+    """How long a command counts: not done by then, it's dropped (the moment's passed)."""
+    if command == "stop" or take_over:
+        return FRESH
+    if command in MOVES:
+        return MOVE_FRESH
+    return QUEUE_FRESH
+
+
+async def _notify(db: AsyncSession, user_id: int, player: str | None) -> None:
+    """Wakes the lines of `player` (None: every line of the person's) once committed."""
+    payload = json.dumps({"user": user_id, "player": player})
+    await db.execute(select(func.pg_notify(CHANNEL, payload)))
+
+
+async def changed(db: AsyncSession, user_id: int) -> None:
+    """One of the person's players changed (what it plays, its volume, its line): each of
+    their lines looks again, once the transaction is committed."""
+    await _notify(db, user_id, None)
 
 
 async def send(
@@ -45,53 +89,93 @@ async def send(
     player: str,
     command: Command,
     *,
+    args: dict[str, Any] | None = None,
     by: str | None = None,
     by_client: str | None = None,
     take_over: bool = False,
 ) -> PlayerCommand:
-    """Tell `player` to do `command`: it hears once the transaction is committed."""
-    await db.execute(delete(PlayerCommand).where(PlayerCommand.made_at < utcnow() - KEPT))
+    """Tell `player` to do `command`: it hears once the transaction is committed. One of a
+    kind that merges takes the place of those not done yet."""
+    now = utcnow()
+    await db.execute(delete(PlayerCommand).where(PlayerCommand.made_at < now - KEPT))
+    if command in MERGED and not take_over:
+        await db.execute(
+            update(PlayerCommand)
+            .where(
+                PlayerCommand.user_id == user_id,
+                PlayerCommand.player == player,
+                PlayerCommand.done_at.is_(None),
+                PlayerCommand.take_over.is_(False),
+                PlayerCommand.command.in_(MERGED[command]),
+            )
+            .values(done_at=now, failed=REPLACED)
+        )
     row = PlayerCommand(
         user_id=user_id,
         player=player,
         command=command,
+        args=args or {},
         by_player=by,
         by_client=by_client,
         take_over=take_over,
-        made_at=utcnow(),
+        made_at=now,
     )
     db.add(row)
     await db.flush()
-    payload = json.dumps({"user": user_id, "player": player})
-    await db.execute(select(func.pg_notify(CHANNEL, payload)))
+    await _notify(db, user_id, player)
     return row
 
 
 async def waiting(
     db: AsyncSession, user_id: int, player: str, now: dt.datetime | None = None
 ) -> list[PlayerCommand]:
-    """What `player` has been told and hasn't done yet, the oldest first."""
+    """What `player` has been told and hasn't done yet, while it counts, the oldest first."""
+    now = now or utcnow()
     rows = await db.scalars(
         select(PlayerCommand)
         .where(
             PlayerCommand.user_id == user_id,
             PlayerCommand.player == player,
             PlayerCommand.done_at.is_(None),
-            PlayerCommand.made_at >= (now or utcnow()) - FRESH,
+            PlayerCommand.made_at >= now - FRESH,
         )
         .order_by(PlayerCommand.id)
     )
-    return list(rows)
+    return [r for r in rows if r.made_at >= now - fresh_for(r.command, r.take_over)]
 
 
-async def done(db: AsyncSession, user_id: int, player: str, command_id: int) -> bool:
-    """`player` has done what it was told: it isn't told it again. False: no such command."""
+async def done(
+    db: AsyncSession, user_id: int, player: str, command_id: int, failed: str | None = None
+) -> PlayerCommand | None:
+    """`player` has done what it was told (or couldn't: `failed`): it isn't told it again, and
+    the player that asked hears. None: no such command for this player."""
     row = await db.get(PlayerCommand, command_id)
     if row is None or row.user_id != user_id or row.player != player:
-        return False
+        return None
     if row.done_at is None:
         row.done_at = utcnow()
-    return True
+        row.failed = failed
+        if row.by_player is not None:
+            await _notify(db, user_id, row.by_player)
+    return row
+
+
+async def answered(
+    db: AsyncSession, user_id: int, by: str, since: dt.datetime
+) -> list[PlayerCommand]:
+    """What `by` asked of others that's been done (or couldn't be) since `since`, the oldest
+    first: for its line. Those a newer one took the place of are left out."""
+    rows = await db.scalars(
+        select(PlayerCommand)
+        .where(
+            PlayerCommand.user_id == user_id,
+            PlayerCommand.by_player == by,
+            PlayerCommand.done_at > since,
+            PlayerCommand.failed.is_distinct_from(REPLACED),
+        )
+        .order_by(PlayerCommand.done_at)
+    )
+    return list(rows)
 
 
 async def take_over(
@@ -139,8 +223,9 @@ class Hub:
 
     @contextlib.asynccontextmanager
     async def line(self, user_id: int, player: str) -> AsyncIterator[asyncio.Event]:
-        """A line open for `player`: the event is set when it's been told something (and when
-        the listening starts again after a break, in case it was told meanwhile)."""
+        """A line open for `player`: the event is set when it's been told something, when another
+        of the person's players changed or answered it (and when the listening starts again
+        after a break, in case of something meanwhile)."""
         woken = asyncio.Event()
         key = (user_id, player)
         self._lines.setdefault(key, set()).add(woken)
@@ -154,9 +239,16 @@ class Hub:
                 if not lines:
                     del self._lines[key]
 
-    def wake(self, user_id: int, player: str) -> None:
-        for woken in self._lines.get((user_id, player), ()):
-            woken.set()
+    def wake(self, user_id: int, player: str | None) -> None:
+        """Wakes `player`'s lines; None: every line of the person's."""
+        for (user, line_player), lines in self._lines.items():
+            if user == user_id and (player is None or line_player == player):
+                for woken in lines:
+                    woken.set()
+
+    def open_here(self, user_id: int, player: str) -> int:
+        """How many lines `player` has open in this process."""
+        return len(self._lines.get((user_id, player), ()))
 
     def _wake_all(self) -> None:
         for lines in self._lines.values():
@@ -183,7 +275,8 @@ class Hub:
                     async for note in conn.notifies():
                         try:
                             said = json.loads(note.payload)
-                            self.wake(int(said["user"]), str(said["player"]))
+                            player = said.get("player")
+                            self.wake(int(said["user"]), None if player is None else str(player))
                         except ValueError, KeyError, TypeError:
                             continue
             except asyncio.CancelledError:

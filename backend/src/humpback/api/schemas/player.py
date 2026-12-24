@@ -266,6 +266,13 @@ class TimelineIn(BaseModel):
     state: Literal["buffering", "playing", "paused", "stopped"]
     time_ms: int = Field(ge=0)
     duration_ms: int = Field(ge=0)
+    volume: float | None = Field(default=None, ge=0, le=1, description="The player's own volume.")
+    muted: bool | None = None
+    can_start: bool | None = Field(
+        default=None,
+        description="Whether it can start sound without a click (a browser tab nobody has "
+        "clicked can't). The apps always can.",
+    )
 
 
 class ElsewhereOut(BaseModel):
@@ -286,16 +293,105 @@ class ElsewhereOut(BaseModel):
     reported_at: dt.datetime
 
 
-class PlayerCommandOut(BaseModel):
-    """Something the player is told to do by another of the person's players. It says when
-    it's done it (POST …/player/commands/{id}/done), and is told it again until then."""
+PlayerCommandKind = Literal[
+    "play", "pause", "stop", "next", "previous", "seek", "volume", "jump", "queue", "carry_on"
+]
+COMMAND_KINDS = """play, pause: at once. stop: let the queue go (another plays it now). next,
+previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
+`muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
+(`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
+playing or paused (`playing`)."""
+
+
+class PlayerCommandArgs(BaseModel):
+    """What goes with a command, as its kind needs (see PlayerCommandOut's `command`)."""
+
+    ms: int | None = Field(default=None, ge=0)
+    level: float | None = Field(default=None, ge=0, le=1)
+    muted: bool | None = None
+    item_id: int | None = None
+    queue_id: int | None = None
+    version: int | None = None
+    playing: bool | None = None
+
+
+class PlayerCommandIn(PlayerCommandArgs):
+    """Something to tell another of your players (remote control). Quick presses of the same
+    kind make one command, the last (a volume slider's steps, a seek's)."""
+
+    command: PlayerCommandKind = Field(description=COMMAND_KINDS)
+
+    @model_validator(mode="after")
+    def _says_enough(self) -> PlayerCommandIn:
+        needs = {
+            "seek": self.ms is not None,
+            "volume": self.level is not None or self.muted is not None,
+            "jump": self.item_id is not None,
+            "carry_on": self.queue_id is not None and self.item_id is not None,
+        }
+        if not needs.get(self.command, True):
+            raise ValueError(f"A {self.command} command needs more: see `command`.")
+        return self
+
+    def args(self) -> dict[str, object]:
+        return self.model_dump(exclude={"command"}, exclude_none=True)
+
+
+class PlayerCommandOut(PlayerCommandArgs):
+    """Something the player is told to do by another of the person's players (or a script
+    with a token). It says when it's done it (POST …/player/commands/{id}/done), and is told
+    it again until then, while it counts: ten seconds for the player's moves (play, pause,
+    next, previous, seek, volume, jump), 30 for queue and carry_on, two minutes for stop and a
+    take-over's pause."""
 
     id: int
-    command: Literal["pause", "stop"] = Field(
-        description="pause: at once. stop: let the queue go (another plays it now)."
-    )
+    command: PlayerCommandKind = Field(description=COMMAND_KINDS)
     by: str | None = Field(description="The player that asked, as ElsewhereOut's `client`.")
     take_over: bool = Field(description="Because that player carried on from this one.")
+
+
+class PlayerCommandDoneIn(BaseModel):
+    """Done, or not: `failed` says why ("needs a click": a browser tab nobody has clicked
+    can't start sound). `timeline`: what the player's doing now, so the one that asked shows
+    it at once."""
+
+    failed: str | None = Field(default=None, max_length=40)
+    timeline: TimelineIn | None = None
+
+
+class CommandAnswerOut(BaseModel):
+    """A command this player sent has been done by the other (or couldn't be: `failed`)."""
+
+    id: int
+    player: str
+    command: PlayerCommandKind
+    failed: str | None
+
+
+class PlayerOut(BaseModel):
+    """Another of the person's players, for a remote: what it is, whether it's open now (only
+    an open one can be told anything), and what it's playing, as it last said."""
+
+    player: str
+    client: str | None = Field(description="What it is, for example Firefox · macOS.")
+    kind: Literal["browser", "desktop", "phone"] = Field(description="For its icon.")
+    there: bool = Field(description="Open now: it hears commands as they're sent.")
+    state: Literal["buffering", "playing", "paused", "stopped"]
+    playing: bool = Field(description="Playing now (it's said so lately).")
+    can_start: bool = Field(description="Can start sound without a click.")
+    volume: float | None
+    muted: bool | None
+    queue_id: int | None
+    queue_version: int | None
+    item_id: int | None
+    item_key: int | None
+    title: str | None
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    position_ms: int = Field(description="Where it is now, counted on while it plays.")
+    duration_ms: int | None
+    reported_at: dt.datetime
 
 
 class TakeOverIn(BaseModel):

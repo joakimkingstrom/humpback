@@ -59,7 +59,10 @@ class NowPlaying(Base):
     """What one of a person's players is doing, as it last said (the player's timeline, about
     every 15 seconds while it plays) or, for a Subsonic app, as it last asked for a track.
     `streams`: the quality each of its last few tracks was sent in ({item key: target, null
-    for the original}). Gone a day after it last said anything."""
+    for the original}). For remote control (humpback.player.commands): its `volume` and
+    `muted`, whether it can start sound without a click (`can_start`), the queue version it
+    holds, what it is (`kind`: browser, desktop or phone) and when its line was last seen open
+    (`line_seen_at`; cleared as it closes). Gone a day after it last said anything."""
 
     __tablename__ = "now_playing"
 
@@ -83,14 +86,21 @@ class NowPlaying(Base):
     network: Mapped[str | None] = mapped_column(String(8))  # lan | wan
     location: Mapped[str | None] = mapped_column(Text)
     country_code: Mapped[str | None] = mapped_column(String(2))
+    volume: Mapped[float | None] = mapped_column(Float)
+    muted: Mapped[bool | None]
+    can_start: Mapped[bool | None]
+    queue_version: Mapped[int | None] = mapped_column(Integer)
+    kind: Mapped[str | None] = mapped_column(String(8))
+    line_seen_at: Mapped[dt.datetime | None]
 
 
 class PlayerCommand(Base):
-    """What one of a person's players is told to do by another of theirs: pause, or stop
-    (humpback.player.commands). `by`: the player that asked, and what it is (`by_client`, as
-    NowPlaying's `client`). `take_over`: a pause because `by` carried on from it, which a stop
-    follows once `by` plays (`followed_at`). `done_at`: when the player said it had done it.
-    Kept a day."""
+    """What one of a person's players is told to do by another of theirs, or by a script with
+    a token (humpback.player.commands): its `command` and what goes with it (`args`, such as
+    a seek's place). `by`: the player that asked, and what it is (`by_client`, as NowPlaying's
+    `client`). `take_over`: a pause because `by` carried on from it, which a stop follows once
+    `by` plays (`followed_at`). `done_at`: when the player said it had done it, and `failed`
+    why it couldn't (such as "needs a click"). Kept a day."""
 
     __tablename__ = "player_commands"
     __table_args__ = (
@@ -101,10 +111,12 @@ class PlayerCommand(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     player: Mapped[str] = mapped_column(String(80))
-    command: Mapped[str] = mapped_column(String(16))  # pause | stop
+    command: Mapped[str] = mapped_column(String(16))  # humpback.player.commands.Command
+    args: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     by_player: Mapped[str | None] = mapped_column(String(80))
     by_client: Mapped[str | None] = mapped_column(Text)
     take_over: Mapped[bool] = mapped_column(default=False, server_default="false")
     made_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     done_at: Mapped[dt.datetime | None]
     followed_at: Mapped[dt.datetime | None]
+    failed: Mapped[str | None] = mapped_column(String(40))

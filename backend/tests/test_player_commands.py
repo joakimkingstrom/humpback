@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from humpback.api.routes.player import player_commands
+from humpback.api.routes.player_remote import player_commands
 from humpback.db import get_sessionmaker
 from humpback.db.models import User
 from humpback.own_plays import device_name, player_of
@@ -176,7 +176,7 @@ async def test_the_line_says_what_the_player_hasnt_done_yet(
         )
         await db.commit()
     monkeypatch.setattr(
-        "humpback.api.routes.player.get_connection",
+        "humpback.api.routes.player_remote.get_connection",
         lambda *_: asyncio.sleep(0, SimpleNamespace(library_id=1)),
     )
     async with get_sessionmaker()() as db:
