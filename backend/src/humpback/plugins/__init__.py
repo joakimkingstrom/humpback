@@ -14,9 +14,12 @@ every field (`kinds`) before using it. A kind plugs into the place its built-in 
   About while the plugin is on. Lines are kept, HTML is refused.
 - `news`: one more of the server's news feeds (humpback.news), asked every hour with them, for
   the last two weeks' stories. Not one of the feeds admins choose: it's on while the plugin is.
+- `picture`: album covers, or artists' header pictures or logos (`answer.pictures`), a tab of
+  their own where those are chosen (humpback.plugins.pictures), asked when it's opened. Only
+  pictures on the plugin's own hosts, over https, are offered.
 
 Removing a plugin forgets what it found (its lyrics, texts, and stories), so those are asked
-for again.
+for again. A picture chosen from one stays: it's the library's then.
 
 What a plugin finds stays on this server: it isn't passed on to other servers (their sharing
 only takes the built-in sources by name). See private/plan-2026-12-17-plugins.md.

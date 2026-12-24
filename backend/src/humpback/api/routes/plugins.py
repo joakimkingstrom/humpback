@@ -69,6 +69,7 @@ def _out(row: Plugin) -> PluginOut:
         about=m.about,
         homepage=m.homepage,
         kind=m.kind,
+        pictures=m.answer.pictures,
         by=m.ask.by,
         hosts=m.hosts,
         attribution=m.attribution,
@@ -199,7 +200,8 @@ async def change(
 
 @router.delete("/{plugin_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove(plugin_id: str, db: DbDep, _: AdminDep) -> None:
-    """The plugin, and everything it found."""
+    """The plugin, and everything it found (but not pictures chosen from it: those are the
+    library's)."""
     row = await _found(db, plugin_id)
     source = f"plugin:{plugin_id}"
     await db.execute(delete(AlbumRating).where(AlbumRating.source == source))
@@ -238,9 +240,11 @@ async def check(
     if manifest.key is not None and key is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Give it its {manifest.key.label} first.")
     plugin = store.Active(row, manifest, key)
-    if manifest.kind == "album_rating" or (manifest.kind == "text" and manifest.ask.by == "album"):
+    if manifest.kind == "album_rating" or (
+        manifest.kind in ("text", "picture") and manifest.ask.by == "album"
+    ):
         values, asked_for = CHECK_ALBUM, "Radiohead · OK Computer"
-    elif manifest.kind == "text":
+    elif manifest.kind in ("text", "picture"):
         values, asked_for = CHECK_ARTIST, "Radiohead"
     elif manifest.kind == "lyrics":
         values, asked_for = CHECK_TRACK, "Radiohead · Karma Police"
@@ -293,6 +297,7 @@ async def in_use(db: DbDep, _: UserDep) -> list[PluginInUseOut]:
                 source=m.source,
                 name=m.name,
                 kind=m.kind,
+                pictures=m.answer.pictures,
                 attribution=m.attribution,
                 homepage=m.homepage,
             )

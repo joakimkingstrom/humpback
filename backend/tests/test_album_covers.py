@@ -322,6 +322,57 @@ async def test_album_covers(
     assert (await friend.get(base)).status_code in (403, 404)
 
 
+async def test_covers_from_a_picture_plugin(
+    app: FastAPI, plex: FakePlex, web: dict[str, list[httpx.Request]]
+) -> None:
+    """A cover plugin that's on is one more tab, asked for the album by its release group,
+    its covers measured (only those on its own hosts). One chosen is saved as the plugin's,
+    by its name, and stays when the plugin is removed."""
+    from tests.test_plugins import PICTURES, _file
+
+    owner, sid = await library(app)
+    base = f"/api/libraries/{sid}/artwork/albums"
+    plex.router.get(f"https://covers.example.net/album/{RG}").mock(
+        return_value=httpx.Response(200, json={
+            "best": {"image": "https://img.example.net/big.jpg"},
+            "more": [{"image": "https://elsewhere.example.org/x.jpg"}],
+        })
+    )  # fmt: skip
+    plex.router.get("https://img.example.net/big.jpg").mock(
+        return_value=httpx.Response(
+            200, content=jpeg(1400, 1400), headers={"content-type": "image/jpeg"}
+        )
+    )
+    asked = f"{base}/201/plugins/example-covers"
+    assert (await owner.get(asked)).status_code == 404  # (not added)
+    await owner.post("/api/admin/plugins/file", json={"text": _file(PICTURES)}, headers=CSRF)
+    assert (await owner.get(asked)).status_code == 404  # (not on)
+    await owner.put("/api/admin/plugins/example-covers", json={"on": True}, headers=CSRF)
+    on = (await owner.get("/api/about/plugins")).json()
+    assert [(p["source"], p["pictures"]) for p in on] == [("plugin:example-covers", "cover")]
+
+    found = (await owner.get(asked)).json()
+    assert [(c["width"], c["height"]) for c in found["candidates"]] == [(1400, 1400)]
+    token = found["candidates"][0]["token"]
+    saved = await owner.post(
+        f"{base}/201/apply", json={"source": {"kind": "candidate", "token": token}}, headers=CSRF
+    )
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["source"], saved.json()["source_name"]) == (
+        "plugin:example-covers",
+        "Example Covers",
+    )
+    # Asked about an artist, a cover plugin says what it finds.
+    wrong = await owner.get(f"/api/libraries/{sid}/artwork/artists/100/plugins/example-covers")
+    assert wrong.status_code == 404 and "finds covers" in wrong.json()["detail"]
+
+    assert (
+        await owner.delete("/api/admin/plugins/example-covers", headers=CSRF)
+    ).status_code == 204
+    kept = (await owner.get(f"{base}/201")).json()
+    assert (kept["source"], kept["state"]) == ("plugin:example-covers", "ok")
+
+
 async def test_best_match(
     app: FastAPI,
     plex: FakePlex,
@@ -349,6 +400,24 @@ async def test_best_match(
     assert (
         await owner.put("/api/auth/me/preferences", json=none_chosen, headers=CSRF)
     ).status_code == 422
+    # A picture plugin's tab is kept apart: the built-in sources' lists stay as apps know them.
+    plugin_tab = {**prefs, "cover_source": "plugin:example-covers"}
+    assert (
+        await owner.put("/api/auth/me/preferences", json=plugin_tab, headers=CSRF)
+    ).status_code == 422
+    with_plugin = {
+        **prefs,
+        "cover_plugin_default": "plugin:example-covers",
+        "cover_plugin_tabs": ["plugin:example-covers", "plugin:more-covers"],
+    }
+    kept = (await owner.put("/api/auth/me/preferences", json=with_plugin, headers=CSRF)).json()
+    assert (kept["preferences"]["cover_source"], kept["preferences"]["cover_plugin_default"]) == (
+        "itunes", "plugin:example-covers",
+    )  # fmt: skip
+    prefs = {**prefs, "cover_plugin_default": None, "cover_plugin_tabs": []}
+    assert (await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)).json()[
+        "preferences"
+    ]["cover_plugin_default"] is None
     # Without iTunes: the archive's 1200 px front cover.
     archive = (await owner.post(f"{base}/201/best", headers=CSRF)).json()
     assert (archive["outcome"], archive["source"], archive["width"]) == (

@@ -33,6 +33,7 @@ import {
 } from '../api/artwork'
 import { useCoverSources } from '../api/albumCovers'
 import { errorMessage, type Schemas } from '../api/client'
+import { usePicturePlugins } from '../api/plugins'
 import { useMe, useOwnLibrary } from '../api/hooks'
 import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
@@ -272,9 +273,16 @@ export function ArtistEditor({
   className?: string
 }) {
   const qc = useQueryClient()
-  const [tab, setTab] = useState<Tab>('fanart')
+  const [picked, setTab] = useState<Tab>('fanart')
   // (An admin can turn the web search and uploads off: Settings → Services → Artwork.)
   const allowed = useCoverSources(libraryId).data ?? { upload: true, search: true }
+  // The logo plugins that are on, after the image search.
+  const plugins = usePicturePlugins('logo').map(({ tab, name }): [Tab, string] => [tab, name])
+  const builtIn = TABS.filter(([key]) => (key === 'upload' ? allowed.upload : key === 'search' ? allowed.search : true))
+  const after = builtIn.findIndex(([key]) => key === 'upload' || key === 'text')
+  const tabs = [...builtIn.slice(0, after), ...plugins, ...builtIn.slice(after)]
+  // (A plugin's tab, once the plugin is off: back to fanart.tv.)
+  const tab = tabs.some(([key]) => key === picked) ? picked : 'fanart'
   const [source, setSource] = useState<SourceSpec | null>(null)
   const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
   const [notice, setNotice] = useState<string | null>(null)
@@ -443,7 +451,7 @@ export function ArtistEditor({
         className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
         <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
-          {TABS.filter(([key]) => (key === 'upload' ? allowed.upload : key === 'search' ? allowed.search : true)).map(([key, label]) => (
+          {tabs.map(([key, label]) => (
             <button
               key={key}
               type="button"

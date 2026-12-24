@@ -130,6 +130,24 @@ NEWS: dict[str, Any] = {
 }
 
 
+PICTURES: dict[str, Any] = {
+    "humpback_plugin": 1,
+    "id": "example-covers",
+    "name": "Example Covers",
+    "version": "1.0",
+    "author": "Someone",
+    "kind": "picture",
+    "hosts": ["covers.example.net", "img.example.net"],
+    "ask": {"url": "https://covers.example.net/album/{album.mbid}", "by": "album"},
+    "answer": {
+        "pictures": "cover",
+        "items": ["$.best", "$.more[*]"],
+        "fields": {"url": "$.image", "thumb": "$.small", "width": "$.w", "height": "$.h"},
+    },
+    "attribution": "Covers from Example",
+}
+
+
 def _file(manifest: dict[str, Any], **changes: Any) -> str:
     return json.dumps({**manifest, **changes})
 
@@ -214,6 +232,52 @@ def test_lyrics_and_texts_keep_their_lines_and_never_html() -> None:
         read(_file(LYRICS, ask={**LYRICS["ask"], "by": "album"}))
     with pytest.raises(ManifestError, match="can't be used here"):
         read(_file(TEXTS, ask={"url": "https://bios.example.net/{track.title}", "by": "artist"}))
+
+
+@pytest.mark.parametrize(
+    ("answer", "by", "said"),
+    [
+        ({**PICTURES["answer"], "pictures": None}, "album", "answer.pictures is needed"),
+        (PICTURES["answer"], "artist", 'asks by "album"'),
+        ({**PICTURES["answer"], "pictures": "logo"}, "album", 'asks by "artist"'),
+        ({**PICTURES["answer"], "items": [f"$.a{i}" for i in range(11)]}, "album", "one to ten"),
+        ({**PICTURES["answer"], "items": []}, "album", "one to ten"),
+    ],
+)
+def test_a_picture_plugin_says_what_its_pictures_are(
+    answer: dict[str, Any], by: str, said: str
+) -> None:
+    ask = {**PICTURES["ask"], "by": by}
+    if by == "artist":
+        ask["url"] = "https://covers.example.net/artist/{artist.mbid}"
+    with pytest.raises(ManifestError, match=said):
+        read(_file(PICTURES, ask=ask, answer=answer))
+    with pytest.raises(ManifestError, match="only for picture plugins"):
+        read(_file(TEXTS, answer={**TEXTS["answer"], "pictures": "cover"}))
+
+
+def test_a_picture_is_only_one_on_the_plugins_hosts() -> None:
+    """Several places for the results, each found in turn; a picture elsewhere (or not over
+    https) is left out, and so is a small one elsewhere."""
+    manifest, _ = read(_file(PICTURES))
+    found = kinds.results(
+        manifest,
+        {
+            "best": {"image": "https://img.example.net/1.jpg", "w": 1200, "h": "1200"},
+            "more": [
+                {"image": "https://img.example.net/2.jpg", "small": "https://cdn.other.com/2.jpg"},
+                {"image": "https://cdn.other.com/3.jpg"},
+                {"image": "http://img.example.net/4.jpg"},
+                {"image": "https://img.example.net:8443/5.jpg"},
+                {"image": "https://img.example.net/6.jpg", "small": "https://img.example.net/6s"},
+            ],
+        },
+    )
+    assert found == [
+        {"url": "https://img.example.net/1.jpg", "width": 1200.0, "height": 1200.0},
+        {"url": "https://img.example.net/2.jpg"},
+        {"url": "https://img.example.net/6.jpg", "thumb": "https://img.example.net/6s"},
+    ]
 
 
 def test_news_times_are_moments_and_news_needs_its_list() -> None:

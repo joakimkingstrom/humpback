@@ -97,6 +97,8 @@ describe('AccentCard', () => {
         server_stats_count: true,
         cover_source: 'deezer',
         cover_tabs: [],
+        cover_plugin_default: null,
+        cover_plugin_tabs: [],
         square_covers: false,
         cover_colours: false,
       })
