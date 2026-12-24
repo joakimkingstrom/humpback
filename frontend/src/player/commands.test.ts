@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readEvents, retryAfter } from './commands'
+import type { OtherPlayer } from '../api/player'
+import { readEvents, retryAfter, withPlayer } from './commands'
 import { playerName } from './playerName'
 
 describe('the line from the server', () => {
@@ -12,6 +13,26 @@ describe('the line from the server', () => {
     const next = readEvents(`${rest}and\ndata: {"id":5,"command":"stop","by":null,"take_over":false}\n\n`)
     expect(next.commands.map((c) => c.command)).toEqual(['stop'])
     expect(next.rest).toBe('')
+  })
+
+  it('reads the other players and the answers', () => {
+    const { players, answers, commands } = readEvents(
+      'event: player\ndata: {"player":"iphone-1","there":true}\n\nevent: answer\ndata: {"id":3,"player":"iphone-1","command":"next","failed":null}\n\n',
+    )
+    expect(commands).toEqual([])
+    expect(players.map((p) => p.player)).toEqual(['iphone-1'])
+    expect(answers).toEqual([{ id: 3, player: 'iphone-1', command: 'next', failed: null }])
+  })
+
+  it('keeps one of each player, the open ones first, then the latest', () => {
+    const p = (player: string, there: boolean, at: string) => ({ player, there, reported_at: at }) as OtherPlayer
+    let list = [p('mac', false, '2026-12-24T09:00:00Z'), p('phone', true, '2026-12-24T08:00:00Z')].reduce(withPlayer, [] as OtherPlayer[])
+    expect(list.map((x) => x.player)).toEqual(['phone', 'mac'])
+    list = withPlayer(list, p('tab', false, '2026-12-24T10:00:00Z'))
+    expect(list.map((x) => x.player)).toEqual(['phone', 'tab', 'mac'])
+    // (The phone's line closed: it's no longer first.)
+    list = withPlayer(list, p('phone', false, '2026-12-24T08:00:00Z'))
+    expect(list.map((x) => x.player)).toEqual(['tab', 'mac', 'phone'])
   })
 
   it('leaves out what it does not understand', () => {

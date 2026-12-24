@@ -347,6 +347,11 @@ class PlayerCommandOut(PlayerCommandArgs):
     id: int
     command: PlayerCommandKind = Field(description=COMMAND_KINDS)
     by: str | None = Field(description="The player that asked, as ElsewhereOut's `client`.")
+    by_player: str | None = Field(
+        default=None,
+        description="The player that asked (its id): the one a carry_on takes over from. None "
+        "for a script with a token.",
+    )
     take_over: bool = Field(description="Because that player carried on from this one.")
 
 

@@ -12,7 +12,7 @@ import time
 from collections.abc import AsyncIterator, Iterable
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,6 +56,7 @@ def command_out(row: PlayerCommand) -> PlayerCommandOut:
         id=row.id,
         command=row.command,
         by=row.by_client,
+        by_player=row.by_player,
         take_over=row.take_over,
         **{k: args.get(k) for k in PlayerCommandOut.model_fields if k in args},
     )
@@ -251,6 +252,14 @@ async def player_line(
     user: UserDep,
     request: Request,
     x_humpback_player: PlayerHeader,
+    can_start: Annotated[
+        bool | None,
+        Query(
+            description="Whether this player can start sound without a click (a browser tab "
+            "nobody has clicked can't): kept for it, as its timelines' `can_start` is. A tab "
+            "opens another line once someone clicks in it."
+        ),
+    ] = None,
 ) -> StreamingResponse:
     """This player's line (server-sent events), open while it is: what makes it one the
     others can choose. Down it come `command` events (a PlayerCommandOut: what it's told, the
@@ -268,7 +277,9 @@ async def player_line(
 
     async def seen(opening: bool) -> None:
         async with sessions() as s:
-            await now_playing.line_open(s, user_id, me, library, client, kind)
+            await now_playing.line_open(
+                s, user_id, me, library, client, kind, can_start if opening else None
+            )
             if opening:
                 await commands.changed(s, user_id)
             await s.commit()
