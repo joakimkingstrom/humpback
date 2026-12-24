@@ -71,6 +71,13 @@ It takes each album's own MP3, Ogg, Opus or AAC files, with its cover, and leave
 radio shows and albums with no tags. Run it again to add more. Who to credit for each album is
 in `CREDITS.tsv` in the music folder.
 
+## Saving and resetting
+
+`save.sh` and `reset.sh` find the containers by the folder they were started from, so they work
+however the server was started: `docker compose up -d` here, or a tool such as Komodo, which
+names the project itself. The reset reads the saved copy through before anything is dropped,
+and puts it back in one transaction: if anything goes wrong, the database is left as it was.
+
 ## The health check
 
 `check.sh` asks the server's health from outside, through Cloudflare, as App Review would.
