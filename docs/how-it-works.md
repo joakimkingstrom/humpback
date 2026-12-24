@@ -1116,6 +1116,15 @@ adaptive level.
   is believed (it's your own server), but within the pack's lifetime. A game sent twice is 409;
   one let go is 404: the phone drops it either way.
 
+## Talk at the edges of tracks (24 Dec)
+
+Settings → Play → Between tracks, **Skip talk at the start and end** (`skip_talk`, per account, off to start with): spoken intros and outros (a DJ, the band talking) are skipped, so a track starts and ends with its music.
+
+- **Hearing it** (the analyser, `humpback_sonic/talk.py`): YAMNet (`audioset-yamnet-1`, AudioSet's 521 sounds) listens to the first and last minute of each track, in patches of about a second every 0.48 s, at 16 kHz. Each patch is talk, singing, a crowd, music or quiet. Talk at an edge must begin within its first five patches and goes on until four patches of music or singing; quiet and a crowd don't end it; at least three patches of talk count. That gives three measures: `talk_start_s` (how long the talk at the start lasts), `talk_end_s` (how long before the end the talk at the end begins), and `talk_share` (how much of what was heard was talk). Tracks analysed before this are heard again for talk alone (`store.without`, about a second a track), and the results file's `revision` is raised so the server reads them.
+- **What's cut** (`player/talk_edges.py`): an edge of at least 3 s; nothing in a skit (talk in more than 80 % of what was heard); never so much that under 30 s of the track is left. The queue gives each track `music_from` and `music_until` (seconds from its start; none for an edge with nothing to cut).
+- **Playing** (`player/fades.ts`, `player/engine.ts`): with the setting on, a track starts at `music_from`, and as it reaches `music_until` it ends there, the talk going out over 0.3 s. Not between tracks that follow each other on an album (`gapless`): the talk is the album's. A cut edge's ramp is the talk's, so the fades take it as loud right up to the cut (`talkTrimmed`). Moving into talk at the end on purpose plays it. The progress bar still shows the whole track.
+- **Not yet**: casting and controlling another player skip a spoken intro but play talk at the end; the Subsonic apps play tracks whole.
+
 ## Games on a Chromecast (23 Dec)
 
 While casting to Humpback's receiver, the quiz, Six degrees, and Guess the intro show on the

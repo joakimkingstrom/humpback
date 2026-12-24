@@ -490,6 +490,7 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   skip_fade: false,
   hold_fade: true,
   skip_fade_seconds: 3,
+  skip_talk: false,
 }
 
 /** The player's settings (Settings → Play), with their defaults. */

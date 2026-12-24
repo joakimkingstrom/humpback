@@ -21323,6 +21323,12 @@ export interface components {
              */
             skip_fade_seconds: number;
             /**
+             * Skip Talk
+             * @description Talk at the start and end of a track (a spoken intro, a word to the crowd, a skit at the end) is skipped: it starts where the music does and ends where the talk begins. Not between tracks that follow each other on an album.
+             * @default false
+             */
+            skip_talk: boolean;
+            /**
              * Autoplay
              * @description When what you started ends (an album, a playlist, an artist, a mix; not tracks picked one by one), something carries on: see autoplay_albums.
              * @default true
@@ -22596,6 +22602,16 @@ export interface components {
              * @description The ending's level falling: (dB, seconds back from the end) pairs.
              */
             end_ramp: number[][];
+            /**
+             * Music From
+             * @description Where the music starts after talk at the start (seconds), when there's talk there to skip (Settings → Play: skip_talk).
+             */
+            music_from?: number | null;
+            /**
+             * Music Until
+             * @description Where talk at the end begins (seconds from the start), when there's talk there to skip.
+             */
+            music_until?: number | null;
             /**
              * Friend
              * @description The paired server it plays from, when it's from a friend's library.
