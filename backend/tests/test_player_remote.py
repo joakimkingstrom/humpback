@@ -1,7 +1,8 @@
 """Remote control between a person's players (humpback.player.commands and
 humpback.api.routes.player_remote): only an open player can be told anything, each command
 counts for as long as its kind, quick presses make one, the one that asked hears the answer,
-a tab nobody clicked says so, and each player's line shows the others as they change."""
+a tab nobody clicked says so, each player's line shows the others as they change, and a line
+stays open (and seen) however often the others wake it."""
 
 from __future__ import annotations
 
@@ -288,3 +289,70 @@ async def test_the_line_shows_the_others_and_says_as_they_change(
         await commands.hub.stop()
     # Closed: the phone isn't open any more.
     assert (await _row(PHONE)).line_seen_at is None
+
+
+@pytest.mark.db
+async def test_a_line_is_seen_while_the_others_play(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each timeline wakes every line; one that plays says so more often than a line's
+    keep-alive. The line is still seen, and still sends something, on time: else the player
+    stops being one the others can choose."""
+    owner, base, queue = await _queue(app, plex, folder)
+    await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)
+    library_id = (await _row(PLAYER)).library_id
+    assert library_id is not None
+    monkeypatch.setattr(
+        "humpback.api.routes.player_remote.get_connection",
+        lambda *_: asyncio.sleep(0, SimpleNamespace(library_id=library_id)),
+    )
+    monkeypatch.setattr("humpback.api.routes.player_remote.STILL_HERE_S", 0.6)
+    phone = SimpleNamespace(headers={"user-agent": "HumpbackiOS/0.5"})
+    async with get_sessionmaker()() as db:
+        user = await db.scalar(select(User))
+        assert user is not None
+        answer = await player_line(library_id, db, user, phone, PHONE)  # type: ignore[arg-type]
+    lines = answer.body_iterator
+
+    async def playing() -> None:
+        # (The browser plays on, waking the line far more often than its keep-alive.)
+        while True:
+            await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)
+            await asyncio.sleep(0.05)
+
+    heard: list[str] = []
+
+    async def reading() -> None:
+        async for line in lines:
+            heard.append(str(line))
+
+    reader = asyncio.create_task(reading())
+    plays: asyncio.Task[None] | None = None
+    try:
+        # (Open: seen once, the browser said.)
+        for _ in range(100):
+            if len(heard) >= 2:
+                break
+            await asyncio.sleep(0.05)
+        assert heard[0] == "retry: 3000\n\n" and heard[1].startswith("event: player\n")
+        opened = (await _row(PHONE)).line_seen_at
+        assert opened is not None
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+        plays = asyncio.create_task(playing())
+        # Within a few of its keep-alives: something sent, and seen again.
+        for _ in range(60):
+            await asyncio.sleep(0.05)
+            if ": still here\n\n" in heard:
+                break
+        assert ": still here\n\n" in heard
+        seen = (await _row(PHONE)).line_seen_at
+        assert seen is not None and seen > opened
+    finally:
+        for task in (plays, reader):
+            if task is not None:
+                task.cancel()
+        await asyncio.wait({t for t in (plays, reader) if t is not None}, timeout=5)
+        await commands.hub.stop()
