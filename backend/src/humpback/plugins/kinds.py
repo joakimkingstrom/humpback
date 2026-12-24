@@ -25,6 +25,22 @@ def _text(value: Any) -> str | None:
     return text[:300] or None
 
 
+LONGEST = 20_000  # letters kept of a long text (lyrics, a biography)
+_HTML = re.compile(r"</?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?/?>")
+
+
+def _long_text(value: Any) -> str | None:
+    """Text with its lines kept (lyrics, a biography): never HTML, which is refused."""
+    if not isinstance(value, str):
+        return None
+    text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    if _HTML.search(text):
+        return None
+    text = _CONTROL.sub(" ", text)
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in text.split("\n")))
+    return text.strip()[:LONGEST] or None
+
+
 def _number(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
@@ -79,6 +95,7 @@ CHECKS: dict[FieldType, Any] = {
     "date": _date,
     "bool": _bool,
     "texts": _texts,
+    "long_text": _long_text,
 }
 
 

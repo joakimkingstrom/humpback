@@ -18,6 +18,8 @@ import { Button, Card, Columns, Notice, Spinner } from './ui'
 /** What a plugin supplies and how it's asked, in a few words. */
 function what(p: PluginInfo): string {
   if (p.kind === 'album_rating') return 'Album ratings, asked for each album'
+  if (p.kind === 'lyrics') return 'Lyrics, asked for each track LRCLIB has none for'
+  if (p.kind === 'text') return p.by === 'album' ? 'Texts about albums, shown in About' : 'Texts about artists, shown in About'
   return p.by === 'artist' ? 'Gigs, asked for each artist people follow' : 'Gigs, asked once for everything near each person'
 }
 

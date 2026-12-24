@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "43"
+    "version": "44"
   },
   "components": {
     "schemas": {
@@ -5048,6 +5048,16 @@
       },
       "LyricsOut": {
         "properties": {
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "instrumental": {
             "default": false,
             "type": "boolean"
@@ -21573,6 +21583,6 @@
       }
     }
   },
-  "x-humpback-api-level": 43,
+  "x-humpback-api-level": 44,
   "x-humpback-api-oldest": 38
 }

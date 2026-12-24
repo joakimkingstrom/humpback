@@ -18,12 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from humpback.plugins import paths
 
 FORMAT = 1  # `humpback_plugin`: this file's format
-Kind = Literal["gigs", "album_rating"]
-KINDS: tuple[Kind, ...] = ("gigs", "album_rating")
+Kind = Literal["gigs", "album_rating", "lyrics", "text"]
+KINDS: tuple[Kind, ...] = ("gigs", "album_rating", "lyrics", "text")
 
 # Each kind's fields: name -> (type, needed). The types are checked as each answer comes in
 # (humpback.plugins.kinds).
-FieldType = Literal["text", "date", "number", "url", "bool", "texts"]
+FieldType = Literal["text", "date", "number", "url", "bool", "texts", "long_text"]
 FIELDS: dict[str, dict[str, tuple[FieldType, bool]]] = {
     "gigs": {
         "title": ("text", True),
@@ -45,6 +45,18 @@ FIELDS: dict[str, dict[str, tuple[FieldType, bool]]] = {
         "votes": ("number", False),
         "link": ("url", False),
     },
+    "lyrics": {
+        "synced": ("long_text", False),  # LRC, with [mm:ss.xx] times
+        "plain": ("long_text", False),
+        "instrumental": ("bool", False),
+        "link": ("url", False),
+    },
+    "text": {
+        "text": ("long_text", True),
+        "language": ("text", False),
+        "licence": ("text", False),
+        "link": ("url", False),
+    },
 }
 
 # What can be put into the address and headers, by kind (and, for gigs, by what it's asked
@@ -54,6 +66,16 @@ PLACEHOLDERS: dict[str, tuple[str, ...]] = {
     "gigs:artist": ("artist.name", "artist.mbid", *PLACE),
     "gigs:place": PLACE,
     "album_rating:album": ("album.mbid", "album.title", "artist.name", "artist.mbid"),
+    "lyrics:track": (
+        "track.title",
+        "track.mbid",
+        "track.duration_s",
+        "artist.name",
+        "artist.mbid",
+        "album.title",
+    ),
+    "text:artist": ("artist.name", "artist.mbid"),
+    "text:album": ("album.mbid", "album.title", "artist.name", "artist.mbid"),
 }
 KEY = "key"
 _PLACEHOLDER = re.compile(r"\{([a-z_.]+)\}")
@@ -78,10 +100,10 @@ class Ask(_Strict):
     headers: dict[str, Annotated[str, Field(max_length=300)]] = Field(
         default_factory=dict, max_length=8
     )
-    by: Literal["artist", "place", "album"] = Field(
-        description="What one request is for: an artist and an album for their kinds; for "
-        "gigs, an artist (one request each) or a place (everything near it, matched to the "
-        "artists followed by the performers' names)."
+    by: Literal["artist", "place", "album", "track"] = Field(
+        description="What one request is for: an album for album_rating, a track for lyrics, "
+        "an artist or an album for text; for gigs, an artist (one request each) or a place "
+        "(everything near it, matched to the artists followed by the performers' names)."
     )
     most_per_day: int = Field(
         default=500, ge=1, le=5000, description="Requests a day, at most (Humpback's cap)."
@@ -181,6 +203,8 @@ def _problems(m: Manifest) -> list[str]:
             out.append(problem)
     if m.kind == "album_rating" and m.answer.out_of is None:
         out.append("answer.out_of is needed: the best rating there is")
+    if m.kind == "lyrics" and not {"synced", "plain"} & set(m.answer.fields):
+        out.append('the field "synced" or "plain" is needed')
     if m.kind == "gigs" and m.answer.items is None:
         out.append("answer.items is needed: where the list of gigs is")
     return out
