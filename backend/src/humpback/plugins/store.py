@@ -128,12 +128,26 @@ async def answered(db: AsyncSession, plugin_id: str, error: str | None) -> None:
     await db.commit()
 
 
-async def names(db: AsyncSession) -> dict[str, str]:
-    """Each added plugin's name, by the source what it found is kept under ("plugin:<id>")."""
+async def names(db: AsyncSession, *, on: bool = False) -> dict[str, str]:
+    """Each added plugin's name (`on`: only those switched on), by the source what it found
+    is kept under ("plugin:<id>")."""
+    out = {}
+    for row in await listed(db):
+        if on and not row.on:
+            continue
+        try:
+            out[f"plugin:{row.id}"] = manifest_of(row).name
+        except ValueError:
+            continue
+    return out
+
+
+async def attributions(db: AsyncSession) -> dict[str, str]:
+    """Each added plugin's attribution ("Lyrics from …"), by its source ("plugin:<id>")."""
     out = {}
     for row in await listed(db):
         try:
-            out[f"plugin:{row.id}"] = manifest_of(row).name
+            out[f"plugin:{row.id}"] = manifest_of(row).attribution
         except ValueError:
             continue
     return out

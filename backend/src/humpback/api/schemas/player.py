@@ -59,6 +59,16 @@ class QueueItemOut(BaseModel):
     end_ramp: list[list[float]] = Field(
         description="The ending's level falling: (dB, seconds back from the end) pairs."
     )
+    music_from: float | None = Field(
+        default=None,
+        description="Where the music starts after talk at the start (seconds), when there's "
+        "talk there to skip (Settings → Play: skip_talk).",
+    )
+    music_until: float | None = Field(
+        default=None,
+        description="Where talk at the end begins (seconds from the start), when there's talk "
+        "there to skip.",
+    )
     friend: str | None = Field(
         default=None,
         description="The paired server it plays from, when it's from a friend's library.",
@@ -149,6 +159,9 @@ class LyricsOut(BaseModel):
     # No lyrics, and LRCLIB is worth asking now (not asked yet, or not lately): Play looks
     # them up for the track playing.
     look_up: bool = False
+    credit: str | None = Field(
+        default=None, description="Found by a plugin: its attribution, to show with them."
+    )
 
 
 class HubItemOut(BaseModel):

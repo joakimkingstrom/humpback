@@ -375,7 +375,7 @@ class AboutText(Base):
     __tablename__ = "about_texts"
 
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
-    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    source: Mapped[str] = mapped_column(String(48), primary_key=True)
     text: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[str | None] = mapped_column(String(40))

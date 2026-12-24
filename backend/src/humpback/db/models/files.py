@@ -295,6 +295,8 @@ class TrackLyrics(Base):
     lyricsfile: Mapped[str | None] = mapped_column(Text)
     word_synced: Mapped[bool] = mapped_column(default=False, server_default="false")
     lrclib_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Who found them, when it wasn't LRCLIB: a plugin ("plugin:<id>").
+    source: Mapped[str | None] = mapped_column(String(48))
     existing_lrc: Mapped[str | None] = mapped_column(Text)
     existing_txt: Mapped[str | None] = mapped_column(Text)
     existing_lyricsfile: Mapped[str | None] = mapped_column(Text)

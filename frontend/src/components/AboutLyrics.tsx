@@ -399,30 +399,36 @@ export function LyricsView({ libraryId, item, player }: { libraryId: number; ite
   if (lyrics.isPending) return <p className="text-muted">Searching for lyrics…</p>
   if (!lines.length)
     return lyrics.data?.instrumental ? (
-      <p className="text-muted">No lyrics: LRCLIB lists it as instrumental.</p>
+      <p className="text-muted">
+        {lyrics.data.credit ? `No lyrics: it’s instrumental. ${lyrics.data.credit}.` : 'No lyrics: LRCLIB lists it as instrumental.'}
+      </p>
     ) : (
       <FindLyrics key={item.item_key} libraryId={libraryId} itemKey={item.item_key} />
     )
   return (
-    <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
-      {lines.map((line, i) => (
-        <li key={i}>
-          <button
-            type="button"
-            disabled={!timed}
-            onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
-            className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
-          >
-            {line.words.length && i === now
-              ? line.words.map((w, j) => (
-                  <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
-                    {w.text}{' '}
-                  </span>
-                ))
-              : line.text || '♪'}
-          </button>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
+        {lines.map((line, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              disabled={!timed}
+              onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
+              className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
+            >
+              {line.words.length && i === now
+                ? line.words.map((w, j) => (
+                    <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
+                      {w.text}{' '}
+                    </span>
+                  ))
+                : line.text || '♪'}
+            </button>
+          </li>
+        ))}
+      </ol>
+      {/* (Found by a plugin: who to thank, at the end, as the source asks.) */}
+      {lyrics.data?.credit && <p className="-mt-[28vh] pb-6 text-sm text-muted">{lyrics.data.credit}</p>}
+    </>
   )
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { fadeIn, fadeOut, fadePlan, gapless, handoverAfter, quietSpan, rampAt, skipFade } from './fades'
+import { fadeIn, fadeOut, fadePlan, gapless, handoverAfter, musicFrom, musicUntil, quietSpan, rampAt, skipFade, talkTrimmed } from './fades'
 
 const song = (over: Partial<QueueItem>): QueueItem =>
   ({ item_id: 1, item_key: 1, title: 'x', album_item_key: 200, start_ramp: [], end_ramp: [], ...over }) as QueueItem
@@ -218,4 +218,41 @@ it('shows the incoming track once it’s the louder of the two', () => {
     ],
   })
   expect(handoverAfter({ start: 4 }, out, silent)).toBe(4)
+})
+
+it('skips talk at a track’s edges only when set, and never between tracks from one album', () => {
+  const talky = song({ album_item_key: 201, music_from: 8, music_until: 180 })
+  const [before, after] = [song({ album_item_key: 200 }), song({ album_item_key: 202 })]
+  const skip = { skipTalk: true }
+  expect(musicFrom(talky, before, skip)).toBe(8)
+  expect(musicUntil(talky, after, skip)).toBe(180)
+  expect(musicFrom(talky, null, skip)).toBe(8) // (first in the queue)
+  // Off: it plays whole.
+  expect(musicFrom(talky, before, {})).toBe(0)
+  expect(musicUntil(talky, after, { skipTalk: false })).toBeNull()
+  // Its album's track before it and after it: the talk is the album's.
+  expect(musicFrom(talky, song({ album_item_key: 201 }), skip)).toBe(0)
+  expect(musicUntil(talky, song({ album_item_key: 201 }), skip)).toBeNull()
+  // Nothing heard: nothing cut.
+  expect(musicFrom(song({ album_item_key: 201 }), before, skip)).toBe(0)
+  expect(musicUntil(song({ album_item_key: 201 }), after, skip)).toBeNull()
+})
+
+it('takes a cut edge as loud right up to the cut, so the fades go by the music', () => {
+  const quiet = [
+    [-40, 0],
+    [-30, 6],
+  ]
+  const talky = song({ album_item_key: 201, music_from: 8, music_until: 180, start_ramp: quiet, end_ramp: quiet })
+  const [before, after] = [song({ album_item_key: 200 }), song({ album_item_key: 202 })]
+  const cut = talkTrimmed(talky, before, after, { skipTalk: true })
+  expect(quietSpan(cut.start_ramp)).toBe(0)
+  expect(quietSpan(cut.end_ramp)).toBe(0)
+  // Only the edge that's cut.
+  const end = talkTrimmed(talky, song({ album_item_key: 201 }), after, { skipTalk: true })
+  expect(end.start_ramp).toBe(quiet)
+  expect(quietSpan(end.end_ramp)).toBe(0)
+  expect(talkTrimmed(talky, before, after, {})).toBe(talky)
+  // A track with its talk cut: the next starts as its music ends, with no overlap to make.
+  expect(fadePlan(cut, song({ album_item_key: 202 }), on)).toBeNull()
 })

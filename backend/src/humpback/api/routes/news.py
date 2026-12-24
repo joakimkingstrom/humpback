@@ -26,7 +26,15 @@ from humpback.api.schemas import (
 )
 from humpback.artwork.fetch import FetchError, fetch
 from humpback.db.models import Artist, NewsFeed, NewsItem, UserItemState
-from humpback.news import SUGGESTED, NewsError, artists_in, enabled, read_feed, set_enabled
+from humpback.news import (
+    PLUGIN,
+    SUGGESTED,
+    NewsError,
+    artists_in,
+    enabled,
+    read_feed,
+    set_enabled,
+)
 from humpback.sync.parse import normalise_artist
 
 router = APIRouter(prefix="/api/news", tags=["news"])
@@ -229,6 +237,8 @@ async def add_feed(body: NewsFeedIn, db: DbDep, user: UserDep, http: HttpDep) ->
 @router.delete("/feeds/{feed_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_feed(feed_id: int, db: DbDep, user: UserDep) -> Response:
     feed = await db.get(NewsFeed, feed_id)
+    if feed is not None and feed.url.startswith(PLUGIN):
+        feed = None  # (a plugin's: it goes with the plugin, in Plugins)
     mine_ = feed is not None and feed.user_id == user.id
     everyone = feed is not None and feed.user_id is None and user.is_admin
     if feed is None or not (mine_ or everyone):
@@ -243,7 +253,12 @@ async def remove_feed(feed_id: int, db: DbDep, user: UserDep) -> Response:
 
 async def _admin_out(db: DbDep) -> NewsAdminOut:
     feeds = list(
-        await db.scalars(select(NewsFeed).where(NewsFeed.user_id.is_(None)).order_by(NewsFeed.id))
+        await db.scalars(
+            select(NewsFeed)
+            # (Not the plugins': they're switched on and off in Plugins.)
+            .where(NewsFeed.user_id.is_(None), NewsFeed.url.not_like(f"{PLUGIN}%"))
+            .order_by(NewsFeed.id)
+        )
     )
     counts = await _counts(db, [f.id for f in feeds])
     by_key = {f.suggested: f for f in feeds if f.suggested}

@@ -3083,8 +3083,9 @@ export interface paths {
         put?: never;
         /**
          * Search Lyrics
-         * @description Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
-         *     then on, and writing lyrics to the files (Edit → Lyrics) writes it too.
+         * @description Look up a track's lyrics now: on LRCLIB, then with the lyrics plugins that are on.
+         *     What's found is kept: the track shows it from then on, and writing lyrics to the files
+         *     (Edit → Lyrics) writes it too.
          */
         post: operations["search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post"];
         delete?: never;
@@ -17979,6 +17980,11 @@ export interface components {
              * @default false
              */
             look_up: boolean;
+            /**
+             * Credit
+             * @description Found by a plugin: its attribution, to show with them.
+             */
+            credit?: string | null;
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {
@@ -21323,6 +21329,12 @@ export interface components {
              */
             skip_fade_seconds: number;
             /**
+             * Skip Talk
+             * @description Talk at the start and end of a track (a spoken intro, a word to the crowd, a skit at the end) is skipped: it starts where the music does and ends where the talk begins. Not between tracks that follow each other on an album.
+             * @default false
+             */
+            skip_talk: boolean;
+            /**
              * Autoplay
              * @description When what you started ends (an album, a playlist, an artist, a mix; not tracks picked one by one), something carries on: see autoplay_albums.
              * @default true
@@ -21970,7 +21982,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /** Attribution */
             attribution: string;
             /** Homepage */
@@ -22001,12 +22013,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /**
              * By
              * @enum {string}
              */
-            by: "artist" | "place" | "album";
+            by: "artist" | "place" | "album" | "track" | "all";
             /** Hosts */
             hosts: string[];
             /** Attribution */
@@ -22596,6 +22608,16 @@ export interface components {
              * @description The ending's level falling: (dB, seconds back from the end) pairs.
              */
             end_ramp: number[][];
+            /**
+             * Music From
+             * @description Where the music starts after talk at the start (seconds), when there's talk there to skip (Settings → Play: skip_talk).
+             */
+            music_from?: number | null;
+            /**
+             * Music Until
+             * @description Where talk at the end begins (seconds from the start), when there's talk there to skip.
+             */
+            music_until?: number | null;
             /**
              * Friend
              * @description The paired server it plays from, when it's from a friend's library.

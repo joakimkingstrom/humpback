@@ -395,6 +395,18 @@ export function Fades() {
                   </span>
                 </span>
               </label>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-medium">
+                  <Help text="Spoken intros and outros, like a DJ or the band talking, are skipped, so each track starts and ends with its music. Talk under three seconds, tracks that are mostly talk, and tracks in a row from one album are left as they are. It needs the sound analysis.">
+                    Skip talk at the start and end
+                  </Help>
+                </span>
+                <Switch
+                  on={settings.skip_talk ?? false}
+                  onChange={(skip_talk) => put({ skip_talk })}
+                  label="Skip talk at the start and end"
+                />
+              </div>
               {dev && (
                 <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
                   <FoldChevron open={advanced} />

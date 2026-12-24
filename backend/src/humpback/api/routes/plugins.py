@@ -23,7 +23,16 @@ from humpback.api.schemas import (
     PluginOut,
 )
 from humpback.artwork import fetch
-from humpback.db.models import AlbumRating, LiveSeen, LiveSettings, LiveShow, Plugin
+from humpback.db.models import (
+    AboutText,
+    AlbumRating,
+    LiveSeen,
+    LiveSettings,
+    LiveShow,
+    NewsFeed,
+    Plugin,
+    TrackLyrics,
+)
 from humpback.plugins import asking, kinds, run, store
 from humpback.plugins.manifest import ManifestError
 
@@ -39,6 +48,13 @@ CHECK_ALBUM = {
     "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
 }
 CHECK_ARTIST = {"artist.name": "Radiohead", "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711"}
+CHECK_TRACK = {
+    **CHECK_ARTIST,
+    "track.title": "Karma Police",
+    "track.mbid": "",  # (none to hand: a plugin asking by it finds nothing here)
+    "track.duration_s": "264",
+    "album.title": "OK Computer",
+}
 LONDON = (51.5074, -0.1278, 100)
 
 
@@ -173,6 +189,10 @@ async def change(
         if not body.on:
             await notifications.unstuck(db, f"plugin:{plugin_id}")
     await db.commit()
+    if body.on is not None and store.manifest_of(row).kind == "news":
+        from humpback.worker import enqueue_news_refresh
+
+        await enqueue_news_refresh()  # (its stories now, or gone now)
     await db.refresh(row)
     return _out(row)
 
@@ -185,6 +205,10 @@ async def remove(plugin_id: str, db: DbDep, _: AdminDep) -> None:
     await db.execute(delete(AlbumRating).where(AlbumRating.source == source))
     await db.execute(delete(LiveShow).where(LiveShow.source == source))
     await db.execute(delete(LiveSeen).where(LiveSeen.source == source))
+    await db.execute(delete(AboutText).where(AboutText.source == source))
+    # (Lyrics it found are looked up again, as if never found.)
+    await db.execute(delete(TrackLyrics).where(TrackLyrics.source == source))
+    await db.execute(delete(NewsFeed).where(NewsFeed.url == source))  # (and its stories)
     await notifications.unstuck(db, source)
     await db.delete(row)
     await db.commit()
@@ -214,8 +238,15 @@ async def check(
     if manifest.key is not None and key is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Give it its {manifest.key.label} first.")
     plugin = store.Active(row, manifest, key)
-    if manifest.kind == "album_rating":
+    if manifest.kind == "album_rating" or (manifest.kind == "text" and manifest.ask.by == "album"):
         values, asked_for = CHECK_ALBUM, "Radiohead · OK Computer"
+    elif manifest.kind == "text":
+        values, asked_for = CHECK_ARTIST, "Radiohead"
+    elif manifest.kind == "lyrics":
+        values, asked_for = CHECK_TRACK, "Radiohead · Karma Police"
+    elif manifest.kind == "news":
+        since = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=14)
+        values, asked_for = {"date.from": since.isoformat()}, "the last two weeks"
     else:
         live = await db.get(LiveSettings, admin.id)
         lat, lon, radius = (

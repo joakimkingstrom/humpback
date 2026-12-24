@@ -43,6 +43,7 @@ from humpback.db.models import (
 from humpback.gigs.seen_live import seen_live, times_seen
 from humpback.history import stats
 from humpback.library.queries import plays_of, visible
+from humpback.plugins import store as plugin_store
 from humpback.sync.parse import core_title, normalise_artist
 from humpback.tags.lyrics_kinds import Kind, best
 from humpback.tags.read import LYRICS_READER
@@ -500,7 +501,8 @@ async def about_for(
         if any(about.due(rows.get(source), now) for source in asked):
             await worker.enqueue_about(kind, mbid)
         looking = any(source not in rows for source in asked)
-    for place in places:
+    plugins = await plugin_store.names(db, on=True)  # (a plugin's text shows while it's on)
+    for place in [*places, *(p for p in rows if p in plugins)]:
         if place in off:
             continue
         if place == about.NFO:
@@ -527,7 +529,7 @@ async def about_for(
             return (
                 AboutTextOut(
                     text=row.text,
-                    source=about.NAMES.get(row.source, row.source),
+                    source=about.NAMES.get(row.source) or plugins.get(row.source, row.source),
                     url=row.url,
                     licence=row.licence,
                 ),

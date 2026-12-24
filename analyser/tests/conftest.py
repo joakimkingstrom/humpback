@@ -11,6 +11,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from humpback_sonic import talk
+
 Floats = NDArray[np.float32]
 
 
@@ -79,6 +81,24 @@ class FakeAnalyser:
         out = np.ones((windows, 512), np.float32)
         out[:, 0] = float(np.abs(mono48).mean()) * 100
         return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+    # YAMNet's classes that talk.py reads, and what it hears: talk where the sound is quiet
+    # (a level under 0.05), music elsewhere.
+    event_index: ClassVar[dict[str, int]] = {
+        name: i for i, name in enumerate((*talk.TALK, *talk.SINGING, *talk.CROWD, talk.MUSIC))
+    }
+
+    def events(self, mono16: Floats) -> Floats:
+        from humpback_sonic import mel
+
+        hop = mel.YAMNET_PATCH_HOP * mel.YAMNET_HOP
+        size = mel.YAMNET_PATCH * mel.YAMNET_HOP
+        count = max(0, 1 + (len(mono16) - size) // hop)
+        out = np.zeros((count, len(self.event_index)), np.float32)
+        for i in range(count):
+            level = float(np.abs(mono16[i * hop : i * hop + size]).max())
+            out[i, self.event_index["Speech" if 0 < level < 0.05 else "Music"]] = 0.9
+        return out
 
 
 @pytest.fixture

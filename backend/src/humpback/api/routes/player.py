@@ -66,9 +66,8 @@ from humpback.api.schemas import (
     TimelineIn,
     TimelineOut,
 )
-from humpback.config import Settings
+from humpback.config import Settings, get_settings
 from humpback.db import release
-from humpback.db.instance import get_services_off
 from humpback.db.models import (
     Album,
     AlbumColour,
@@ -80,6 +79,7 @@ from humpback.db.models import (
     Peer,
     SharedItem,
     Track,
+    TrackAnalysis,
     TrackLyrics,
     User,
 )
@@ -88,7 +88,7 @@ from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import commands, queue_djs, radio, transcode
+from humpback.player import commands, queue_djs, radio, talk_edges, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -103,6 +103,7 @@ from humpback.player.queues import (
     queue_of,
     songs_uri,
 )
+from humpback.plugins import store as plugin_store
 from humpback.security.crypto import TokenCipher
 from humpback.server_stats import counting
 from humpback.server_stats import playing as now_playing
@@ -183,6 +184,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -199,6 +201,8 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "music_from": talk.get(i.item_key, (None, None))[0],
+                    "music_until": talk.get(i.item_key, (None, None))[1],
                 }
             )
             for i in queue.items
@@ -207,6 +211,28 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
         dj=queue.dj,
         close=[CloseEnoughOut(after=a, next=b) for a, b in queue.close],
     )
+
+
+async def _talk_of(
+    db: AsyncSession, library_id: int, durations: dict[int, int | None]
+) -> dict[int, tuple[float | None, float | None]]:
+    """Talk at the edges of these tracks, to skip (humpback.player.talk_edges): where the music
+    starts and where talk at the end begins, for those with any."""
+    if not durations:
+        return {}
+    rows = await db.execute(
+        select(TrackAnalysis.item_key, TrackAnalysis.measures).where(
+            TrackAnalysis.library_id == library_id,
+            TrackAnalysis.item_key.in_(durations),
+            TrackAnalysis.measures.has_key("talk_share"),
+        )
+    )
+    out: dict[int, tuple[float | None, float | None]] = {}
+    for key, measures in rows.all():
+        found = talk_edges.music_between(measures or {}, (durations[key] or 0) / 1000)
+        if found != (None, None):
+            out[key] = found
+    return out
 
 
 async def _friends_of(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, str]:
@@ -571,7 +597,11 @@ async def lyrics(
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
     return _lyrics_out(
-        found.kind, found.lines, instrumental=found.instrumental, look_up=found.look_up
+        found.kind,
+        found.lines,
+        instrumental=found.instrumental,
+        look_up=found.look_up,
+        credit=found.credit,
     )
 
 
@@ -584,10 +614,17 @@ class TrackLyricsFound:
     lines: list[LyricLine]
     instrumental: bool = False
     look_up: bool = False
+    credit: str | None = None  # a plugin found them: its attribution
+
+
+async def _credit(db: AsyncSession, source: str | None) -> str | None:
+    """A plugin's attribution, for what it found (None: LRCLIB, or a plugin gone since)."""
+    return (await plugin_store.attributions(db)).get(source) if source else None
 
 
 async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> TrackLyricsFound:
-    """The track's lyrics from its own files, or else what was found for it on LRCLIB."""
+    """The track's lyrics from its own files, or else what was found for it on LRCLIB or by a
+    lyrics plugin."""
     found = await _media_file(db, library_id, item_key)
     if found is None:
         return TrackLyricsFound("none", [])
@@ -599,14 +636,17 @@ async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> Trac
     if row is not None:
         kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
         if kind != "none" or row.status == "instrumental":
-            return TrackLyricsFound(kind, lines, instrumental=kind == "none")
+            return TrackLyricsFound(
+                kind, lines, instrumental=kind == "none", credit=await _credit(db, row.source)
+            )
     # Not asked yet, asked when LRCLIB failed, or asked a while ago and it had none.
     due = (
         row is None
         or row.status == "error"
         or dt.datetime.now(dt.UTC) - row.looked_up_at > tag_lyrics.LOOK_AGAIN_AFTER
     )
-    return TrackLyricsFound("none", [], look_up=due and "lrclib" not in await get_services_off(db))
+    asked = await tag_lyrics.sources(db, get_settings())
+    return TrackLyricsFound("none", [], look_up=due and asked.any)
 
 
 @router.post("/tracks/{item_key}/lyrics/search", response_model=LyricsOut)
@@ -619,11 +659,13 @@ async def search_lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
-    then on, and writing lyrics to the files (Edit → Lyrics) writes it too."""
+    """Look up a track's lyrics now: on LRCLIB, then with the lyrics plugins that are on.
+    What's found is kept: the track shows it from then on, and writing lyrics to the files
+    (Edit → Lyrics) writes it too."""
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
-    if "lrclib" in await get_services_off(db):
+    asked = await tag_lyrics.sources(db, settings)
+    if not asked.any:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "LRCLIB is turned off (Settings → Services → Music)."
         )
@@ -634,7 +676,7 @@ async def search_lyrics(
             "Lyrics can only be looked up for tracks in the music folder (Settings → Library).",
         )
     media, root = found
-    row, failed = await tag_lyrics.look_up(http, settings, root, media)
+    row, failed = await tag_lyrics.look_up(http, settings, root, media, db=db, asked=asked)
     if failed:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"LRCLIB: {row['error']}")
     if row["status"] == "untagged":
@@ -647,6 +689,7 @@ async def search_lyrics(
     return _lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
+        credit=await _credit(db, row["source"]),
     )
 
 
@@ -684,10 +727,16 @@ def _found_lyrics(
 
 
 def _lyrics_out(
-    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False, look_up: bool = False
+    kind: LyricsKind,
+    lines: list[LyricLine],
+    *,
+    instrumental: bool = False,
+    look_up: bool = False,
+    credit: str | None = None,
 ) -> LyricsOut:
     return LyricsOut(
         kind=kind,
+        credit=credit if kind != "none" or instrumental else None,
         lines=[
             LyricLineOut(
                 time_ms=line.time_ms,

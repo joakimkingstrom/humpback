@@ -1,5 +1,6 @@
 """Asking the plugins that are on, for each kind, where that kind's built-in sources are asked:
-gigs in humpback.live.refresh, album ratings in humpback.album_ratings."""
+gigs in humpback.live.refresh, album ratings in humpback.album_ratings, lyrics in
+humpback.tags.lyrics (after LRCLIB), and texts in humpback.about."""
 
 from __future__ import annotations
 
@@ -108,5 +109,34 @@ async def album_rating(plugin: Active, values: dict[str, str]) -> dict[str, Any]
             "rating": rating,
             "votes": int(votes) if isinstance(votes, float) and votes >= 0 else None,
             "url": result.get("link"),
+        }
+    return None
+
+
+async def lyrics(plugin: Active, values: dict[str, str]) -> dict[str, Any] | None:
+    """A plugin's lyrics for a track (synced, plain, or none: instrumental), or None when it
+    has none. Raises asking.AskError."""
+    answer = await asking.ask(plugin.manifest, values, plugin.key)
+    if answer is None:
+        return None
+    for result in kinds.results(plugin.manifest, answer):
+        synced, plain = result.get("synced"), result.get("plain")
+        if synced or plain or result.get("instrumental"):
+            return {"synced": synced, "plain": plain, "instrumental": not (synced or plain)}
+    return None
+
+
+async def text(plugin: Active, values: dict[str, str]) -> dict[str, Any] | None:
+    """What a plugin has written about an artist or an album, or None when it has nothing.
+    Raises asking.AskError."""
+    answer = await asking.ask(plugin.manifest, values, plugin.key)
+    if answer is None:
+        return None
+    for result in kinds.results(plugin.manifest, answer):
+        return {
+            "text": result["text"],
+            "url": result.get("link"),
+            "language": str(result.get("language") or "en")[:12],
+            "licence": str(result["licence"])[:40] if result.get("licence") else None,
         }
     return None

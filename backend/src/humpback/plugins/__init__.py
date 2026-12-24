@@ -8,6 +8,15 @@ every field (`kinds`) before using it. A kind plugs into the place its built-in 
 - `gigs`: beside JamBase and Ticketmaster (humpback.live.refresh), asked for each followed
   artist, or once for everything near the person's place.
 - `album_rating`: beside Discogs and CritiqueBrainz (humpback.album_ratings).
+- `lyrics`: after LRCLIB (humpback.tags.lyrics.look_up), asked for a track it has none for;
+  the row keeps the plugin as its source, and the player shows the plugin's attribution.
+- `text`: after the built-in places (humpback.about), for an artist or an album; shown in
+  About while the plugin is on. Lines are kept, HTML is refused.
+- `news`: one more of the server's news feeds (humpback.news), asked every hour with them, for
+  the last two weeks' stories. Not one of the feeds admins choose: it's on while the plugin is.
+
+Removing a plugin forgets what it found (its lyrics, texts, and stories), so those are asked
+for again.
 
 What a plugin finds stays on this server: it isn't passed on to other servers (their sharing
 only takes the built-in sources by name). See private/plan-2026-12-17-plugins.md.
