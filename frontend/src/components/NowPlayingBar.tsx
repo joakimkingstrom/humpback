@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { menuProps } from '../player/quickMenu'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { BUILD_VERSION, isStaging } from '../version'
@@ -57,6 +57,7 @@ import { BetterCopyButton, BetterCopyDialog } from './BetterCopy'
 import { useLidarrAvailable } from '../api/lidarr'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
+import { modeFor } from '../player/mode'
 import { next, previous, seek, setVolume, toggle, toggleMute, toggleShuffle, useControlled, useShownPlayer } from '../player/playingOn'
 import { PlayingOnButton } from './PlayingOn'
 import { nextTip, useLongPress } from './longPress'
@@ -81,12 +82,27 @@ export function NowPlayingBar() {
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
   const item = player.items[player.index] ?? null
+  const playing = Boolean(item) && player.libraryId !== null
+  // In Play (or controlling another player), the bar stays with nothing playing: its Play on
+  // button is how to reach your other players.
+  const inPlay = modeFor(useLocation().pathname) === 'play'
+  const controlling = useControlled() !== null
+  const idle = !playing && (inPlay || controlling)
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
-  const barShown = Boolean(item) && player.libraryId !== null && !mini
+  const barShown = (playing && !mini) || idle
   useEffect(() => {
     document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
     return () => document.documentElement.style.setProperty('--np-bottom', '0px')
   }, [barShown])
+  if (idle) {
+    return (
+      <>
+        <CarryOnOffer />
+        <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
+        <IdleBar error={player.error} />
+      </>
+    )
+  }
   if (!item || player.libraryId === null) {
     // Nothing playing (a radio that couldn't start, say): the message on its own.
     return (
@@ -106,6 +122,27 @@ export function NowPlayingBar() {
       <div className={`shrink-0 max-md:hidden ${mini ? '' : 'h-[76px]'}`} aria-hidden />
       <Frame player={player} item={item} mini={mini} setMini={setMini} />
     </>
+  )
+}
+
+/** The bar with nothing playing: an empty cover, and Play on (always the full bar, even with
+ * the mini player chosen: there's nothing for a mini player to show). */
+function IdleBar({ error }: { error: string | null }) {
+  return (
+    <section aria-label="Nothing playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
+      <div className={`pop-bar ${barGlass} absolute inset-0 border-t border-border pb-[env(safe-area-inset-bottom)]`}>
+        <div className="flex h-[76px] items-center gap-3 pl-2.5 pr-4">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+            <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+          </div>
+          <p className="text-sm text-muted">Nothing playing</p>
+          <div className="flex flex-1 items-center justify-end gap-1">
+            <PlayingOnButton />
+          </div>
+        </div>
+      </div>
+      {error && <ErrorLine text={error} mini={false} />}
+    </section>
   )
 }
 

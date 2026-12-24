@@ -72,6 +72,26 @@ it('names the file as Plex has it', () => {
   expect(formatLabel({ ...item, codec: null })).toBeNull()
 })
 
+it('stays in Play with nothing playing, with Play on there to reach your other players', async () => {
+  const { NowPlayingBar } = await import('./NowPlayingBar')
+  const bar = (path: string) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <NowPlayingBar />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { unmount } = render(bar('/play'))
+  expect(screen.getByLabelText('Nothing playing')).toHaveTextContent('Nothing playing')
+  expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+  unmount()
+  // (Elsewhere, nothing until something plays.)
+  render(bar('/library/artists'))
+  expect(screen.queryByLabelText('Nothing playing')).not.toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
+})
+
 it('shows nothing until something plays, then the track, its controls and the queue', async () => {
   const { NowPlayingBar } = await import('./NowPlayingBar')
   const engine = await import('../player/engine')
