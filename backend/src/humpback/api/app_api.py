@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 39
+API_LEVEL = 40
 API_OLDEST = 38
 
 L = "/api/libraries/{library_id}"
@@ -80,6 +80,11 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/take-over"),
     ("get", f"{L}/player/commands"),
     ("post", f"{L}/player/commands/{{command_id}}/done"),
+    # Remote control: your other players, telling one what to do, and the line that says what
+    # it's told, what the others do and the answers (level 40).
+    ("get", f"{L}/player/players"),
+    ("post", f"{L}/player/players/{{player}}/commands"),
+    ("get", f"{L}/player/line"),
     # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
     ("put", f"{L}/player/queues/{{queue_id}}/dj"),
     ("post", f"{L}/player/queues/{{queue_id}}/station"),

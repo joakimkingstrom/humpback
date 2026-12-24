@@ -3241,7 +3241,8 @@ export interface paths {
         put?: never;
         /**
          * Timeline
-         * @description What the player is doing (about every 15 s while playing): where plays are counted.
+         * @description What the player is doing (as it changes, and about every 15 s while playing): where
+         *     plays are counted, and what the person's other players hear of it (their lines).
          *     With history off (the player's settings) nothing is: no play in the history, and nothing
          *     scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
          *     is the queue's version after, to read it again when it's newer.
@@ -3268,69 +3269,6 @@ export interface paths {
         get: operations["elsewhere_api_libraries__library_id__player_elsewhere_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/player/take-over": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Take Over
-         * @description This player carries on from another of yours (one from GET …/player/elsewhere): that
-         *     one pauses at once, and stops (lets the queue go) once this one plays.
-         */
-        post: operations["take_over_api_libraries__library_id__player_take_over_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/player/commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Player Commands
-         * @description A line open to this player, down which it's told what to do as it's asked (server-sent
-         *     events): each a `command` event, its data a PlayerCommandOut. What it's been told and
-         *     hasn't done comes first. Closed after ten minutes: the player opens another.
-         */
-        get: operations["player_commands_api_libraries__library_id__player_commands_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/libraries/{library_id}/player/commands/{command_id}/done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Player Command Done
-         * @description This player has done what it was told: it isn't told it again.
-         */
-        post: operations["player_command_done_api_libraries__library_id__player_commands__command_id__done_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3398,6 +3336,139 @@ export interface paths {
          *     new to add.
          */
         post: operations["queue_moar_api_libraries__library_id__player_queues__queue_id__moar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Players
+         * @description Your other players of this library, the open ones first: those you can tell what to do
+         *     (`there`), and those that played lately (kept a day). The line (GET …/player/line) says
+         *     as they change.
+         */
+        get: operations["players_api_libraries__library_id__player_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/players/{player}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Command
+         * @description Tell another of your players what to do (remote control): it hears at once on its line,
+         *     and its answer comes down yours (an `answer` event). Only a player that's open (`there`)
+         *     can be told; quick presses of the same kind make one command, the last.
+         */
+        post: operations["send_command_api_libraries__library_id__player_players__player__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Over
+         * @description This player carries on from another of yours (one from GET …/player/elsewhere): that
+         *     one pauses at once, and stops (lets the queue go) once this one plays.
+         */
+        post: operations["take_over_api_libraries__library_id__player_take_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/commands/{command_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Player Command Done
+         * @description This player has done what it was told (or couldn't: `failed`): it isn't told it again,
+         *     and the player that asked hears, with what this one's doing now (`timeline`).
+         */
+        post: operations["player_command_done_api_libraries__library_id__player_commands__command_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Line
+         * @description This player's line (server-sent events), open while it is: what makes it one the
+         *     others can choose. Down it come `command` events (a PlayerCommandOut: what it's told, the
+         *     ones not done yet first), `player` events (a PlayerOut: another of your players, each at
+         *     first and again as it changes: what it plays, its volume, whether it's open) and `answer`
+         *     events (a CommandAnswerOut: a command this player sent has been done). Closed after ten
+         *     minutes: the player opens another.
+         */
+        get: operations["player_line_api_libraries__library_id__player_line_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/player/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Commands
+         * @description A line open to this player down which it's told what to do (server-sent events): each
+         *     a `command` event, its data a PlayerCommandOut. Kept while the players move to GET
+         *     …/player/line, which says this and more.
+         */
+        get: operations["player_commands_api_libraries__library_id__player_commands_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20904,19 +20975,82 @@ export interface components {
             attribution: string;
         };
         /**
+         * PlayerCommandDoneIn
+         * @description Done, or not: `failed` says why ("needs a click": a browser tab nobody has clicked
+         *     can't start sound). `timeline`: what the player's doing now, so the one that asked shows
+         *     it at once.
+         */
+        PlayerCommandDoneIn: {
+            /** Failed */
+            failed?: string | null;
+            timeline?: components["schemas"]["TimelineIn"] | null;
+        };
+        /**
+         * PlayerCommandIn
+         * @description Something to tell another of your players (remote control). Quick presses of the same
+         *     kind make one command, the last (a volume slider's steps, a seek's).
+         */
+        PlayerCommandIn: {
+            /** Ms */
+            ms?: number | null;
+            /** Level */
+            level?: number | null;
+            /** Muted */
+            muted?: boolean | null;
+            /** Item Id */
+            item_id?: number | null;
+            /** Queue Id */
+            queue_id?: number | null;
+            /** Version */
+            version?: number | null;
+            /** Playing */
+            playing?: boolean | null;
+            /**
+             * Command
+             * @description play, pause: at once. stop: let the queue go (another plays it now). next,
+             *     previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
+             *     `muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
+             *     (`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
+             *     playing or paused (`playing`).
+             * @enum {string}
+             */
+            command: "play" | "pause" | "stop" | "next" | "previous" | "seek" | "volume" | "jump" | "queue" | "carry_on";
+        };
+        /**
          * PlayerCommandOut
-         * @description Something the player is told to do by another of the person's players. It says when
-         *     it's done it (POST …/player/commands/{id}/done), and is told it again until then.
+         * @description Something the player is told to do by another of the person's players (or a script
+         *     with a token). It says when it's done it (POST …/player/commands/{id}/done), and is told
+         *     it again until then, while it counts: ten seconds for the player's moves (play, pause,
+         *     next, previous, seek, volume, jump), 30 for queue and carry_on, two minutes for stop and a
+         *     take-over's pause.
          */
         PlayerCommandOut: {
+            /** Ms */
+            ms?: number | null;
+            /** Level */
+            level?: number | null;
+            /** Muted */
+            muted?: boolean | null;
+            /** Item Id */
+            item_id?: number | null;
+            /** Queue Id */
+            queue_id?: number | null;
+            /** Version */
+            version?: number | null;
+            /** Playing */
+            playing?: boolean | null;
             /** Id */
             id: number;
             /**
              * Command
-             * @description pause: at once. stop: let the queue go (another plays it now).
+             * @description play, pause: at once. stop: let the queue go (another plays it now). next,
+             *     previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
+             *     `muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
+             *     (`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
+             *     playing or paused (`playing`).
              * @enum {string}
              */
-            command: "pause" | "stop";
+            command: "play" | "pause" | "stop" | "next" | "previous" | "seek" | "volume" | "jump" | "queue" | "carry_on";
             /**
              * By
              * @description The player that asked, as ElsewhereOut's `client`.
@@ -20927,6 +21061,78 @@ export interface components {
              * @description Because that player carried on from this one.
              */
             take_over: boolean;
+        };
+        /**
+         * PlayerOut
+         * @description Another of the person's players, for a remote: what it is, whether it's open now (only
+         *     an open one can be told anything), and what it's playing, as it last said.
+         */
+        PlayerOut: {
+            /** Player */
+            player: string;
+            /**
+             * Client
+             * @description What it is, for example Firefox · macOS.
+             */
+            client: string | null;
+            /**
+             * Kind
+             * @description For its icon.
+             * @enum {string}
+             */
+            kind: "browser" | "desktop" | "phone";
+            /**
+             * There
+             * @description Open now: it hears commands as they're sent.
+             */
+            there: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "buffering" | "playing" | "paused" | "stopped";
+            /**
+             * Playing
+             * @description Playing now (it's said so lately).
+             */
+            playing: boolean;
+            /**
+             * Can Start
+             * @description Can start sound without a click.
+             */
+            can_start: boolean;
+            /** Volume */
+            volume: number | null;
+            /** Muted */
+            muted: boolean | null;
+            /** Queue Id */
+            queue_id: number | null;
+            /** Queue Version */
+            queue_version: number | null;
+            /** Item Id */
+            item_id: number | null;
+            /** Item Key */
+            item_key: number | null;
+            /** Title */
+            title: string | null;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Position Ms
+             * @description Where it is now, counted on while it plays.
+             */
+            position_ms: number;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
         };
         /**
          * PlayerSettings
@@ -26815,6 +27021,18 @@ export interface components {
             time_ms: number;
             /** Duration Ms */
             duration_ms: number;
+            /**
+             * Volume
+             * @description The player's own volume.
+             */
+            volume?: number | null;
+            /** Muted */
+            muted?: boolean | null;
+            /**
+             * Can Start
+             * @description Whether it can start sound without a click (a browser tab nobody has clicked can't). The apps always can.
+             */
+            can_start?: boolean | null;
         };
         /**
          * TimelineOut
@@ -33728,106 +33946,6 @@ export interface operations {
             };
         };
     };
-    take_over_api_libraries__library_id__player_take_over_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-humpback-player": string;
-            };
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TakeOverIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    player_commands_api_libraries__library_id__player_commands_get: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-humpback-player": string;
-            };
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Server-sent events. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    player_command_done_api_libraries__library_id__player_commands__command_id__done_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-humpback-player": string;
-            };
-            path: {
-                library_id: number;
-                command_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     set_queue_dj_api_libraries__library_id__player_queues__queue_id__dj_put: {
         parameters: {
             query?: never;
@@ -33925,6 +34043,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueueMoarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    players_api_libraries__library_id__player_players_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-humpback-player"?: string | null;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_command_api_libraries__library_id__player_players__player__commands_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-humpback-player"?: string | null;
+            };
+            path: {
+                library_id: number;
+                player: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerCommandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerCommandOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_over_api_libraries__library_id__player_take_over_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    player_command_done_api_libraries__library_id__player_commands__command_id__done_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+                command_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlayerCommandDoneIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    player_line_api_libraries__library_id__player_line_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    player_commands_api_libraries__library_id__player_commands_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

@@ -6,6 +6,7 @@ history, and it's gone a day after the player last said anything."""
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -43,6 +44,22 @@ async def _where(
     return {k: found.get(k) for k in ("client", "address", "network", "location", "country_code")}
 
 
+@dataclasses.dataclass(frozen=True)
+class Remote:
+    """What a player says for remote control, beside what it plays: its volume (0 to 1),
+    whether it's muted, whether it can start sound without a click, the queue version it holds
+    and what kind of player it is (humpback.own_plays.kind_of). None: not said."""
+
+    volume: float | None = None
+    muted: bool | None = None
+    can_start: bool | None = None
+    queue_version: int | None = None
+    kind: str | None = None
+
+    def values(self) -> dict[str, Any]:
+        return {k: v for k, v in dataclasses.asdict(self).items() if v is not None}
+
+
 async def told(
     db: AsyncSession,
     settings: Settings,
@@ -57,8 +74,10 @@ async def told(
     where: Where | None = None,
     queue_id: int | None = None,
     item_id: int | None = None,
+    remote: Remote | None = None,
 ) -> None:
-    """A player said what it's doing (its timeline), and in which queue."""
+    """A player said what it's doing (its timeline), in which queue, and (for remote control)
+    its volume and the rest of `remote`."""
     row = await db.get(NowPlaying, (user_id, player))
     values: dict[str, Any] = {
         "library_id": library_id,
@@ -70,6 +89,7 @@ async def told(
         "duration_ms": duration_ms or None,
         "reported_at": utcnow(),
         **await _where(db, settings, row, library_id, where),
+        **(remote.values() if remote else {}),
     }
     stmt = insert(NowPlaying).values(user_id=user_id, player=player, streams={}, **values)
     await db.execute(stmt.on_conflict_do_update(index_elements=["user_id", "player"], set_=values))
@@ -189,6 +209,57 @@ async def elsewhere(
         .order_by(NowPlaying.reported_at.desc())
     )
     return list(rows)
+
+
+THERE_FOR = dt.timedelta(seconds=45)  # a line not seen this long: the player isn't open
+
+
+async def line_open(
+    db: AsyncSession,
+    user_id: int,
+    player: str,
+    library_id: int,
+    client: str | None,
+    kind: str,
+) -> None:
+    """`player`'s line is open (or still is: each keep-alive): a player you can choose, even
+    one that hasn't played anything yet."""
+    now = utcnow()
+    seen: dict[str, Any] = {"line_seen_at": now, "kind": kind, "library_id": library_id}
+    if client:
+        seen["client"] = client[:200]
+    stmt = insert(NowPlaying).values(
+        user_id=user_id, player=player, state="stopped", reported_at=now, streams={}, **seen
+    )
+    await db.execute(stmt.on_conflict_do_update(index_elements=["user_id", "player"], set_=seen))
+
+
+async def line_closed(db: AsyncSession, user_id: int, player: str) -> None:
+    """`player`'s line closed: it isn't open any more (until it opens another)."""
+    row = await db.get(NowPlaying, (user_id, player))
+    if row is not None:
+        row.line_seen_at = None
+
+
+def there(row: NowPlaying, now: dt.datetime | None = None) -> bool:
+    """Its line is open: it hears commands as they're sent."""
+    return row.line_seen_at is not None and (now or utcnow()) - row.line_seen_at <= THERE_FOR
+
+
+async def players(db: AsyncSession, user_id: int, library_id: int) -> list[NowPlaying]:
+    """The person's players of this library to show a remote: Humpback's own (not Subsonic
+    apps), those open now and those that played lately (kept a day), the open ones first,
+    then the latest."""
+    rows = await db.scalars(
+        select(NowPlaying).where(
+            NowPlaying.user_id == user_id,
+            NowPlaying.library_id == library_id,
+            NowPlaying.subsonic.is_(False),
+            (NowPlaying.line_seen_at.is_not(None)) | (NowPlaying.queue_id.is_not(None)),
+        )
+    )
+    now = utcnow()
+    return sorted(rows, key=lambda r: (not there(r, now), -r.reported_at.timestamp()))
 
 
 def still(row: NowPlaying, now: dt.datetime | None = None) -> bool:
