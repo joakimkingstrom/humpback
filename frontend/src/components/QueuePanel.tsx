@@ -6,17 +6,8 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
-import {
-  canEditQueue,
-  closeEnoughBefore,
-  jumpTo,
-  moveQueueItem,
-  removeWithUndo,
-  setItemRating,
-  showError,
-  usePlayer,
-  type PlayerState,
-} from '../player/engine'
+import { canEditQueue, closeEnoughBefore, setItemRating, showError, type PlayerState } from '../player/engine'
+import { jumpTo, moveQueueItem, removeWithUndo, useShownPlayer } from '../player/playingOn'
 import { openQuickMenu } from '../player/quickMenu'
 import { RateStars } from './RateStars'
 import { useSlideBeside } from './pageGlide'
@@ -134,7 +125,7 @@ export function QueueList({
 
 /** The queue beside the page, when it's pinned and shown (and something's playing). */
 export function QueueSide() {
-  const player = usePlayer()
+  const player = useShownPlayer()
   const { queue } = usePanels()
   const width = useWidth('queue')
   const playing = player.index >= 0 && player.items.length > 0 && player.libraryId !== null
@@ -256,7 +247,7 @@ function Ahead({ player, now, after, close }: { player: PlayerState; now: QueueI
               drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)
             }
             dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
-            onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
+            onRemove={editable ? () => void removeWithUndo(x.item_id, player.items) : undefined}
           />
         </Fragment>
       ))}

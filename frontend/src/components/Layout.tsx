@@ -27,6 +27,7 @@ import { HeaderSearch } from './HeaderSearch'
 import { frameGlass, iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
 import { MarkedNav } from './MarkedNav'
 import { followLine, setLineLibrary } from '../player/commands'
+import { followChosen } from '../player/playingOn'
 import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
@@ -196,6 +197,9 @@ export function Layout() {
   // it hears about them (player/commands.ts).
   useEffect(() => followLine(), [])
   useEffect(() => setLineLibrary(active?.id ?? null), [active?.id])
+  // Controlling another of your players: let go of it as it closes, or as something starts
+  // here; a word when it couldn't do as told (player/playingOn.ts).
+  useEffect(() => followChosen(), [])
   const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(

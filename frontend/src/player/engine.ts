@@ -1337,15 +1337,16 @@ function take(q: Queue, itemId: number | null) {
 }
 
 /** What the server says plays the queue: a station (its dials as turned here while a turn is
- * on its way), or the DJ on anything; and who put each track in. */
-function whatPlaysIt(q: Queue): Partial<PlayerState> {
+ * on its way), or the DJ on anything; and who put each track in. `own`: this player's queue
+ * (not another's, shown by its remote: player/playingOn.ts). */
+export function whatPlaysIt(q: Queue, own = true): Partial<PlayerState> {
   const st = q.station
   const station: PlayingStation | null = st
     ? {
         id: st.id,
         name: st.name,
         // (The server sends it whole: as saved, with its defaults.)
-        spec: turning && state.station ? state.station.spec : specOf(st.spec as StationSpec),
+        spec: own && turning && state.station ? state.station.spec : specOf(st.spec as StationSpec),
         rules: st.rules,
         startedAt: Date.parse(st.started_at),
       }
@@ -1353,7 +1354,7 @@ function whatPlaysIt(q: Queue): Partial<PlayerState> {
   return {
     station,
     radio: station !== null,
-    guestDj: station ? state.guestDj : (q.dj ?? null),
+    guestDj: station ? (own ? state.guestDj : null) : (q.dj ?? null),
     dj: q.items.filter((x) => x.added_by === 'dj').map((x) => x.item_id),
     moar: q.items.filter((x) => x.added_by === 'moar').map((x) => x.item_id),
     close: q.close ?? [],

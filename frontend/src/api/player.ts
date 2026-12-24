@@ -100,6 +100,17 @@ export type OtherPlayer = Schemas['PlayerOut']
  * server's CommandAnswerOut, which comes only down the line (so isn't among the API's). */
 export type CommandAnswer = { id: number; player: string; command: PlayerCommand['command']; failed: string | null }
 
+/** Tell another of your players what to do (it has to be open: 409 if not). Its answer comes
+ * down this player's line. */
+export function sendCommand(libraryId: number, player: string, command: Schemas['PlayerCommandIn']): Promise<PlayerCommand> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/players/{player}/commands', {
+      params: { path: { library_id: libraryId, player }, header: headers() },
+      body: command,
+    }),
+  )
+}
+
 /** This player carries on from `player` (another of yours): it pauses now, and stops once
  * this one plays. */
 export function takeOver(libraryId: number, player: string): Promise<void> {
