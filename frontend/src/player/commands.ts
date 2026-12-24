@@ -62,11 +62,11 @@ let others: OtherPlayer[] = []
 const othersListeners = new Set<() => void>()
 
 /** The person's other players of the line's library: the open ones first, then the latest. */
-function otherPlayers(): OtherPlayer[] {
+export function otherPlayers(): OtherPlayer[] {
   return others
 }
 
-function subscribeOtherPlayers(listener: () => void): () => void {
+export function subscribeOtherPlayers(listener: () => void): () => void {
   othersListeners.add(listener)
   return () => othersListeners.delete(listener)
 }
@@ -80,6 +80,13 @@ export function useOtherPlayers(): OtherPlayer[] {
 export function withPlayer(list: OtherPlayer[], p: OtherPlayer): OtherPlayer[] {
   const next = [...list.filter((x) => x.player !== p.player), p]
   return next.sort((a, b) => Number(b.there) - Number(a.there) || Date.parse(b.reported_at) - Date.parse(a.reported_at))
+}
+
+/** When the line last said something of each player (this browser's clock): a playing one's
+ * place is counted on from then. */
+const heard = new Map<string, number>()
+export function heardAt(player: string): number {
+  return heard.get(player) ?? 0
 }
 
 function setOthers(next: OtherPlayer[]) {
@@ -105,6 +112,11 @@ let failures = 0
 let again: ReturnType<typeof setTimeout> | undefined
 
 const wanted = (): number | null => getPlayerState().libraryId ?? chosenLibrary
+
+/** The library the line's for (its players are that library's). */
+export function lineLibrary(): number | null {
+  return line?.libraryId ?? wanted()
+}
 
 function follow() {
   const libraryId = wanted()
@@ -138,19 +150,25 @@ async function listen(libraryId: number, replacing: AbortController | null = nul
     const text = new TextDecoder()
     let rest = ''
     let first = true
+    // (The others are said afresh as it opens: their first word replaces the list, so a
+    // player chosen in it isn't lost each time the line opens again.)
+    let fresh = true
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
       if (first) {
-        // (Open: the one it replaces goes, and the others are said afresh.)
+        // (Open: the one it replaces goes.)
         first = false
         replacing?.abort()
-        setOthers([])
       }
       const read = readEvents(rest + text.decode(value, { stream: true }))
       rest = read.rest
       if (read.commands.length) told(read.commands, libraryId)
-      if (read.players.length) setOthers(read.players.reduce(withPlayer, others))
+      if (read.players.length) {
+        for (const p of read.players) heard.set(p.player, Date.now())
+        setOthers(read.players.reduce(withPlayer, fresh ? [] : others))
+        fresh = false
+      }
       for (const a of read.answers) for (const l of answerListeners) l(a)
     }
     if (Date.now() - opened < SHORTEST_MS) failures += 1

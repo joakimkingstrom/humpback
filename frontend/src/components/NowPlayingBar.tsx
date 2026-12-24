@@ -24,21 +24,13 @@ import { SoundBars } from './SoundBars'
 import { useEqualiser } from '../player/equaliser'
 import {
   browserPlays,
-  current,
   cycleRepeat,
   dismissError,
   equalised,
   levelOfTrack,
-  next,
-  previous,
   restore,
-  seek,
-  setVolume,
   stop,
   streamTarget,
-  toggle,
-  toggleMute,
-  toggleShuffle,
   radioLike,
   usePlayer,
   type PlayerState,
@@ -65,6 +57,8 @@ import { BetterCopyButton, BetterCopyDialog } from './BetterCopy'
 import { useLidarrAvailable } from '../api/lidarr'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
+import { next, previous, seek, setVolume, toggle, toggleMute, toggleShuffle, useControlled, useShownPlayer } from '../player/playingOn'
+import { PlayingOnButton } from './PlayingOn'
 import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
@@ -83,10 +77,10 @@ import { CarryOnOffer } from './CarryOn'
  * play or pause, or to go back to the bar. Desktop only: on a phone the app stays as it is.
  */
 export function NowPlayingBar() {
-  const player = usePlayer()
+  const player = useShownPlayer()
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
-  const item = current()
+  const item = player.items[player.index] ?? null
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
   const barShown = Boolean(item) && player.libraryId !== null && !mini
   useEffect(() => {
@@ -254,6 +248,8 @@ function Frame({
 
   const busy = player.status === 'playing' || player.status === 'loading'
   const src = imageUrl(player.libraryId!, item.thumb, 320)
+  // (Controlling another player: MOAR!, the DJ, scrobbling and casting are this one's.)
+  const remote = useControlled() !== null
   return (
     <section
       ref={frame}
@@ -269,12 +265,17 @@ function Frame({
           <SongText item={item} libraryId={player.libraryId} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
-            <MoarButton className="mr-2" />
-            <DjButton />
-            <HistoryButton />
+            {!remote && (
+              <>
+                <MoarButton className="mr-2" />
+                <DjButton />
+                <HistoryButton />
+              </>
+            )}
             <QueueButton player={player} />
             <InfoButton />
-            <CastButton />
+            <PlayingOnButton />
+            {!remote && <CastButton />}
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
               <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
@@ -517,6 +518,8 @@ export function FriendBadge({ item, big = false }: { item: QueueItem; big?: bool
 /** The file's format; a click shows the signal path (in the bar and in now playing). */
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const player = usePlayer()
+  // (The signal path is this player's: not for a track another plays.)
+  const remote = useControlled() !== null
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [copying, setCopying] = useState(false)
   const open = anchor !== null
@@ -527,7 +530,7 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const albumKey = item.album_item_key
   const better = lidarr && !item.friend && libraryId !== null && albumKey !== null
   useEqualiser() // (drawn again when it's changed)
-  if (!label) return null
+  if (!label || remote) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
   // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
@@ -757,6 +760,8 @@ function HistoryButton() {
 
 function Controls({ player }: { player: PlayerState }) {
   const settings = usePlayerSettings()
+  // (Repeat and Stop are this player's own: not while controlling another.)
+  const remote = useControlled() !== null
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
     player.repeat === 'off'
@@ -804,21 +809,25 @@ function Controls({ player }: { player: PlayerState }) {
       >
         <Icon d="m5 4 10 8-10 8V4ZM19 5v14" />
       </IconButton>
-      <IconButton
-        label="Repeat"
-        tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
-        pressed={player.repeat !== 'off'}
-        disabled={radioLike(player)}
-        onClick={cycleRepeat}
-      >
-        <Icon d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
-        {player.repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
-      </IconButton>
-      <IconButton label="Stop and close the player" onClick={stop}>
-        <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-          <rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor" />
-        </svg>
-      </IconButton>
+      {!remote && (
+        <IconButton
+          label="Repeat"
+          tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
+          pressed={player.repeat !== 'off'}
+          disabled={radioLike(player)}
+          onClick={cycleRepeat}
+        >
+          <Icon d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
+          {player.repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
+        </IconButton>
+      )}
+      {!remote && (
+        <IconButton label="Stop and close the player" onClick={stop}>
+          <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+            <rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor" />
+          </svg>
+        </IconButton>
+      )}
     </div>
   )
 }

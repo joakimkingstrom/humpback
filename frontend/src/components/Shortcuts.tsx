@@ -1,6 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
-import { cycleRepeat, getPlayerState, next, previous, seek, setVolume, toggle, toggleMute, toggleShuffle } from '../player/engine'
+import { cycleRepeat } from '../player/engine'
+// (The player shown: another of yours while it's controlled from here.)
+import {
+  getShownPlayer as getPlayerState,
+  next,
+  previous,
+  seek,
+  setVolume,
+  toggle,
+  toggleMute,
+  toggleShuffle,
+  controlling,
+} from '../player/playingOn'
 import { openKaraoke, useKaraoke } from '../player/karaoke'
 import { usePlayMode } from '../player/mode'
 import { closeNowPlaying, openNowPlaying, useNowPlayingView } from '../player/nowPlaying'
@@ -65,7 +77,7 @@ export function Shortcuts() {
         case 'shuffle':
           return playing && void toggleShuffle()
         case 'repeat':
-          return playing && cycleRepeat()
+          return playing && !controlling() && cycleRepeat()
         case 'queue': {
           const q = getPanels().queue
           return q.pinned ? showQueue(!q.shown) : pinQueue(true)
