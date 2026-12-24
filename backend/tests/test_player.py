@@ -270,12 +270,19 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
         ],
         "instrumental": False,
         "look_up": False,
+        "credit": None,
     }
     plain = await owner.get(f"/api/libraries/{sid}/player/tracks/301/lyrics")
     assert plain.json()["kind"] == "plain"
     assert [line["text"] for line in plain.json()["lines"]] == ["Just words"]
     none = await owner.get(f"/api/libraries/{sid}/player/tracks/302/lyrics")
-    assert none.json() == {"kind": "none", "lines": [], "instrumental": False, "look_up": True}
+    assert none.json() == {
+        "kind": "none",
+        "lines": [],
+        "instrumental": False,
+        "look_up": True,
+        "credit": None,
+    }
     assert (await owner.get(f"/api/libraries/{sid}/player/tracks/999/lyrics")).status_code == 404
 
 

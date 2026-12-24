@@ -3083,8 +3083,9 @@ export interface paths {
         put?: never;
         /**
          * Search Lyrics
-         * @description Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
-         *     then on, and writing lyrics to the files (Edit → Lyrics) writes it too.
+         * @description Look up a track's lyrics now: on LRCLIB, then with the lyrics plugins that are on.
+         *     What's found is kept: the track shows it from then on, and writing lyrics to the files
+         *     (Edit → Lyrics) writes it too.
          */
         post: operations["search_lyrics_api_libraries__library_id__player_tracks__item_key__lyrics_search_post"];
         delete?: never;
@@ -17979,6 +17980,11 @@ export interface components {
              * @default false
              */
             look_up: boolean;
+            /**
+             * Credit
+             * @description Found by a plugin: its attribution, to show with them.
+             */
+            credit?: string | null;
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {
@@ -21970,7 +21976,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /** Attribution */
             attribution: string;
             /** Homepage */
@@ -22001,12 +22007,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /**
              * By
              * @enum {string}
              */
-            by: "artist" | "place" | "album";
+            by: "artist" | "place" | "album" | "track" | "all";
             /** Hosts */
             hosts: string[];
             /** Attribution */

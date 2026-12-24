@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders
 from humpback.config import Settings
+from humpback.db.instance import get_services_off
 from humpback.db.models import (
     FileScan,
     Library,
@@ -41,6 +42,9 @@ from humpback.db.models import (
 )
 from humpback.jobs import JobStopped, check_stop
 from humpback.music_folders import Roots
+from humpback.plugins import asking as plugin_asking
+from humpback.plugins import run as plugin_run
+from humpback.plugins import store as plugin_store
 from humpback.tags import embedded_lyrics, lrclib
 from humpback.tags.lyrics_kinds import LYRICSFILE, SIDECARS, best, of_sidecar, of_text
 from humpback.tags.lyrics_kinds import sidecar_path as sidecar
@@ -73,6 +77,26 @@ class Destinations:
 
 _TIME = re.compile(r"\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
 _META = re.compile(r"^\[[a-z]+:[^\]]*\]$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Sources:
+    """Where lyrics are looked up: LRCLIB (unless it's switched off), then each lyrics plugin
+    that's on, in turn, for a track LRCLIB has nothing for."""
+
+    lrclib: bool = True
+    plugins: tuple[plugin_store.Active, ...] = ()
+
+    @property
+    def any(self) -> bool:
+        return self.lrclib or bool(self.plugins)
+
+
+async def sources(db: AsyncSession, settings: Settings) -> Sources:
+    return Sources(
+        lrclib="lrclib" not in await get_services_off(db),
+        plugins=tuple(await plugin_store.active(db, settings, "lyrics")),
+    )
 
 
 class LookupStopped(Exception):
@@ -223,6 +247,7 @@ async def run_lookup(
         if server is None or not server.local_path_prefix:
             raise LookupStopped("Set up the music folder first (Settings → Library).")
         roots = await music_folders.resolved(db, server)
+        asked = await sources(db, settings)
         write = job.params.get("write")
         if write:
             if not server.tag_editing:
@@ -273,7 +298,9 @@ async def run_lookup(
                 if media.id not in due:
                     continue
                 await _check_stop(db, job.id)
-                row, failed = await look_up(http, settings, roots.of(media.folder_id), media)
+                row, failed = await look_up(
+                    http, settings, roots.of(media.folder_id), media, db=db, asked=asked
+                )
                 errors = errors + 1 if failed else 0
                 await keep(db, row)
                 progress["looked_up"] += 1
@@ -503,9 +530,18 @@ async def keep(db: AsyncSession, row: dict[str, Any]) -> None:
 
 
 async def look_up(
-    http: httpx.AsyncClient, settings: Settings, root: Path, media: MediaFile
+    http: httpx.AsyncClient,
+    settings: Settings,
+    root: Path,
+    media: MediaFile,
+    *,
+    db: AsyncSession | None = None,
+    asked: Sources | None = None,
 ) -> tuple[dict[str, Any], bool]:
-    """One file's row for `track_lyrics`, and whether LRCLIB failed."""
+    """One file's row for `track_lyrics`, and whether looking it up failed. LRCLIB first;
+    then, for a track it has nothing for, each lyrics plugin in turn (`asked`, with `db` for
+    their day's requests)."""
+    asked = asked or Sources()
     row: dict[str, Any] = {
         "media_file_id": media.id,
         "library_id": media.library_id,
@@ -514,6 +550,7 @@ async def look_up(
         "lyricsfile": None,
         "word_synced": False,
         "lrclib_id": None,
+        "source": None,
         "error": None,
         "looked_up_at": dt.datetime.now(dt.UTC),
     }
@@ -523,29 +560,66 @@ async def look_up(
     title = tags.get("title")
     if not artist or not title:
         return row | {"status": "untagged"}, False
+    error: str | None = None
+    if asked.lrclib:
+        try:
+            found = await lrclib.find(
+                http,
+                settings.lrclib_url,
+                artist=str(artist),
+                title=str(title),
+                album=tags.get("album"),
+                duration_ms=media.duration_ms,
+            )
+        except lrclib.LrclibError as exc:
+            error, found = str(exc), None
+        if found is not None:
+            status = "synced" if found.synced else "plain" if found.plain else "instrumental"
+            return row | {
+                "status": status,
+                "synced": normalise(found.synced),
+                # Plain text too (from the synced lyrics when that's all there is), for the tags.
+                "plain": normalise(found.plain) or without_times(found.synced),
+                "lyricsfile": normalise(found.lyricsfile),
+                "word_synced": found.word_synced,
+                "lrclib_id": found.id,
+            }, False
+    if db is not None:
+        values = {
+            "track.title": str(title),
+            "track.mbid": str(tags.get("musicbrainz_trackid") or ""),
+            "track.duration_s": str(round((media.duration_ms or 0) / 1000)),
+            "artist.name": str(artist),
+            "artist.mbid": str(tags.get("musicbrainz_artistid") or ""),
+            "album.title": str(tags.get("album") or ""),
+        }
+        for plugin in asked.plugins:
+            if (got := await _from_plugin(db, plugin, values)) is not None:
+                synced, plain = normalise(got["synced"]), normalise(got["plain"])
+                return row | {
+                    "status": "synced" if synced else "plain" if plain else "instrumental",
+                    "synced": synced,
+                    "plain": plain or without_times(synced),
+                    "source": plugin.manifest.source,
+                }, False
+    if error is not None:
+        return row | {"status": "error", "error": error}, True
+    return row | {"status": "none"}, False
+
+
+async def _from_plugin(
+    db: AsyncSession, plugin: plugin_store.Active, values: dict[str, str]
+) -> dict[str, Any] | None:
+    """A lyrics plugin's lyrics for a track, within its day's requests. Committed."""
+    if not await plugin_store.reserve(db, plugin, dt.date.today()):
+        return None
     try:
-        found = await lrclib.find(
-            http,
-            settings.lrclib_url,
-            artist=str(artist),
-            title=str(title),
-            album=tags.get("album"),
-            duration_ms=media.duration_ms,
-        )
-    except lrclib.LrclibError as exc:
-        return row | {"status": "error", "error": str(exc)}, True
-    if found is None:
-        return row | {"status": "none"}, False
-    status = "synced" if found.synced else "plain" if found.plain else "instrumental"
-    return row | {
-        "status": status,
-        "synced": normalise(found.synced),
-        # Plain text too (from the synced lyrics when that's all there is), for the tags.
-        "plain": normalise(found.plain) or without_times(found.synced),
-        "lyricsfile": normalise(found.lyricsfile),
-        "word_synced": found.word_synced,
-        "lrclib_id": found.id,
-    }, False
+        got = await plugin_run.lyrics(plugin, values)
+    except plugin_asking.AskError as exc:
+        await plugin_store.answered(db, plugin.row.id, str(exc))
+        return None
+    await plugin_store.answered(db, plugin.row.id, None)
+    return got
 
 
 # --- planning the edit (web app, in the database) ------------------------------------------

@@ -20,8 +20,8 @@ class PluginOut(BaseModel):
     author: str
     about: str
     homepage: str | None
-    kind: Literal["gigs", "album_rating"]
-    by: Literal["artist", "place", "album"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news"]
+    by: Literal["artist", "place", "album", "track", "all"]
     hosts: list[str]
     attribution: str
     key: PluginKeyOut | None = Field(description="The key it needs, if any.")
@@ -70,6 +70,6 @@ class PluginInUseOut(BaseModel):
     id: str
     source: str = Field(description='Where what it found is kept: "plugin:<id>".')
     name: str
-    kind: Literal["gigs", "album_rating"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news"]
     attribution: str
     homepage: str | None
