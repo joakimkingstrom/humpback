@@ -578,6 +578,88 @@ class QuizAnswerOut(BaseModel):
     )
 
 
+class QuizPackIn(BaseModel):
+    level: QuizLevel = "medium"
+    games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
+
+
+class QuizPackQuestionOut(QuizQuestionOut):
+    answer: int = Field(description="The right choice: the phone marks the answers itself.")
+    hardness: float = Field(
+        description="0 (the easiest) to 1: an adaptive game picks each next question by it."
+    )
+
+
+class QuizPackGameOut(BaseModel):
+    id: int
+    level: QuizLevel
+    questions: list[QuizPackQuestionOut] = Field(
+        description="A fixed level's questions, in order. An adaptive game's bank: the phone "
+        "picks each next one as the server does (`QuizPackRules`), and says which it asked."
+    )
+    kept_until: dt.datetime = Field(description="Played after this, it's no longer taken.")
+
+
+class QuizPackRules(BaseModel):
+    """The rules the server plays by, for the phone to play the same way offline."""
+
+    questions: int = Field(description="Questions in a game.")
+    seconds: int = Field(description="The time for each question.")
+    right: int = Field(description="Points for a right answer...")
+    speed: int = Field(description="...and up to this many more, by the share of time left.")
+    adaptive_start: float = Field(description="Where an adaptive player starts (0 to 1)...")
+    adaptive_down: float = Field(description="...down this much for a wrong answer...")
+    adaptive_up: float = Field(description="...up this much for a right one...")
+    quick: float = Field(description="...or, answered within this share of the time...")
+    quick_up: float = Field(description="...up this much.")
+    kind_asked: float = Field(
+        description="Picking the next question: the one nearest the player's level, a kind "
+        "asked already counting this much further for each time, and not the kind just asked "
+        "while there's another."
+    )
+
+
+class QuizPackOut(BaseModel):
+    games: list[QuizPackGameOut]
+    skill: float | None = Field(
+        description="Adaptive: the player's level now (0 to 1), for the first offline game. "
+        "Each game after it starts where the one before ended."
+    )
+    rules: QuizPackRules
+    pictures: list[str] = Field(description="The library pictures the questions show (paths).")
+    photos: list[str] = Field(description="The band members' photos they show (addresses).")
+
+
+class QuizPlayedAnswerIn(BaseModel):
+    question: int = Field(
+        ge=0,
+        description="Which of the game's questions: a fixed level's in order; an adaptive "
+        "game's, which of its bank, in the order asked, each once.",
+    )
+    choice: int | None = Field(ge=0, le=3, description="None: skipped, or the time ran out.")
+    ms: int = Field(ge=0, le=600_000, description="How long it took.")
+
+
+class QuizPlayedIn(BaseModel):
+    """A game from a pack, played offline: every answer, sent once the phone is back online."""
+
+    answers: list[QuizPlayedAnswerIn] = Field(min_length=1, max_length=50)
+    finished_at: dt.datetime = Field(description="When the last question was answered.")
+    skill: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="Adaptive: the level the game started at (the pack's, or where the game "
+        "before it ended).",
+    )
+
+
+class QuizPlayedOut(BaseModel):
+    score: int
+    correct: int
+    skill: float | None = Field(description="Adaptive: the player's level after it.")
+
+
 class QuizLeaderboardRow(BaseModel):
     user_id: int
     username: str

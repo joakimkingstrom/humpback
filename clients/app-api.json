@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "42"
+    "version": "43"
   },
   "components": {
     "schemas": {
@@ -8127,6 +8127,301 @@
           "seconds",
           "count",
           "questions"
+        ],
+        "type": "object"
+      },
+      "QuizPackGameOut": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kept_until": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "adaptive"
+            ],
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuizPackQuestionOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "questions",
+          "kept_until"
+        ],
+        "type": "object"
+      },
+      "QuizPackIn": {
+        "properties": {
+          "games": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          "level": {
+            "default": "medium",
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "adaptive"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "QuizPackOut": {
+        "properties": {
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/QuizPackGameOut"
+            },
+            "type": "array"
+          },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pictures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/QuizPackRules"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "games",
+          "skill",
+          "rules",
+          "pictures",
+          "photos"
+        ],
+        "type": "object"
+      },
+      "QuizPackQuestionOut": {
+        "properties": {
+          "answer": {
+            "type": "integer"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/QuizChoiceOut"
+            },
+            "type": "array"
+          },
+          "hardness": {
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "members",
+              "album_year",
+              "lyrics",
+              "country",
+              "started",
+              "cover",
+              "number_one"
+            ],
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "prompt",
+          "quote",
+          "picture",
+          "choices",
+          "answer",
+          "hardness"
+        ],
+        "type": "object"
+      },
+      "QuizPackRules": {
+        "properties": {
+          "adaptive_down": {
+            "type": "number"
+          },
+          "adaptive_start": {
+            "type": "number"
+          },
+          "adaptive_up": {
+            "type": "number"
+          },
+          "kind_asked": {
+            "type": "number"
+          },
+          "questions": {
+            "type": "integer"
+          },
+          "quick": {
+            "type": "number"
+          },
+          "quick_up": {
+            "type": "number"
+          },
+          "right": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "speed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "questions",
+          "seconds",
+          "right",
+          "speed",
+          "adaptive_start",
+          "adaptive_down",
+          "adaptive_up",
+          "quick",
+          "quick_up",
+          "kind_asked"
+        ],
+        "type": "object"
+      },
+      "QuizPlayedAnswerIn": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ms": {
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "question": {
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "choice",
+          "ms"
+        ],
+        "type": "object"
+      },
+      "QuizPlayedIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuizPlayedAnswerIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "answers",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "QuizPlayedOut": {
+        "properties": {
+          "correct": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "correct",
+          "skill"
         ],
         "type": "object"
       },
@@ -18750,6 +19045,56 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/quiz/packs": {
+      "post": {
+        "operationId": "make_pack_api_libraries__library_id__quiz_packs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizPackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizPackOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/radio/stations": {
       "get": {
         "operationId": "list_stations_api_libraries__library_id__radio_stations_get",
@@ -20445,6 +20790,56 @@
         ]
       }
     },
+    "/api/quiz/{game_id}/played": {
+      "post": {
+        "operationId": "played_api_quiz__game_id__played_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizPlayedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizPlayedOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
     "/api/requests/me": {
       "get": {
         "operationId": "my_requests_api_requests_me_get",
@@ -21178,6 +21573,6 @@
       }
     }
   },
-  "x-humpback-api-level": 42,
+  "x-humpback-api-level": 43,
   "x-humpback-api-oldest": 38
 }

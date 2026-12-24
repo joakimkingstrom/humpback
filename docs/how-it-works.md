@@ -1094,6 +1094,28 @@ with the TV window open) from one to the next.
 - The players' names are kept in the browser (`game-players`), so the next game starts with
   the same people.
 
+## Offline quiz packs (24 Dec)
+
+The iPhone app keeps games of the quiz ready, to play with no connection, and sends them back
+when it's online again. They count like any other game: on the leaderboard, and for the
+adaptive level.
+
+- **A pack** (`POST /api/libraries/{id}/quiz/packs`, level and one to ten games) is made like
+  online games, from one `load`. Each game's questions go to the phone with their answers and
+  how hard each is, with the rules to play by (`QuizPackRules`: the time, the points, and the
+  adaptive level's steps), and every picture and photo the questions show, for the phone to
+  fetch while it can. An adaptive game sends its whole bank, plus the player's level now; the
+  phone picks each next question by `pick_next`'s rule and carries the level from one game to
+  the next.
+- **Kept, unplayed**, in `quiz_games` with `kept_until` (30 days on). A player keeps at most
+  30: a new pack lets the oldest go. They can't be played here one answer at a time (409), and
+  they don't count until they're played.
+- **Played** (`POST /api/quiz/{game_id}/played`): every answer at once, with when the game
+  ended and, if adaptive, the level it started at. The server marks it again from the answers
+  it kept, by the same rules, and stores the questions in the order asked. The phone's clock
+  is believed (it's your own server), but within the pack's lifetime. A game sent twice is 409;
+  one let go is 404: the phone drops it either way.
+
 ## Games on a Chromecast (23 Dec)
 
 While casting to Humpback's receiver, the quiz, Six degrees, and Guess the intro show on the
