@@ -89,7 +89,7 @@ export function NowPlayingBar() {
   const controlling = useControlled() !== null
   const idle = !playing && (inPlay || controlling)
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
-  const barShown = (playing && !mini) || idle
+  const barShown = (playing || idle) && !mini
   useEffect(() => {
     document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
     return () => document.documentElement.style.setProperty('--np-bottom', '0px')
@@ -98,8 +98,8 @@ export function NowPlayingBar() {
     return (
       <>
         <CarryOnOffer />
-        <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
-        <IdleBar error={player.error} />
+        {!mini && <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />}
+        {mini ? <IdleMini size={mini} setMini={setMini} error={player.error} /> : <IdleBar setMini={setMini} error={player.error} />}
       </>
     )
   }
@@ -125,9 +125,8 @@ export function NowPlayingBar() {
   )
 }
 
-/** The bar with nothing playing: an empty cover, and Play on (always the full bar, even with
- * the mini player chosen: there's nothing for a mini player to show). */
-function IdleBar({ error }: { error: string | null }) {
+/** The bar with nothing playing: an empty cover, Play on, and the mini player. */
+function IdleBar({ setMini, error }: { setMini: (on: boolean) => void; error: string | null }) {
   return (
     <section aria-label="Nothing playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
       <div className={`pop-bar ${barGlass} absolute inset-0 border-t border-border pb-[env(safe-area-inset-bottom)]`}>
@@ -138,10 +137,44 @@ function IdleBar({ error }: { error: string | null }) {
           <p className="text-sm text-muted">Nothing playing</p>
           <div className="flex flex-1 items-center justify-end gap-1">
             <PlayingOnButton />
+            <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
+              <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+            </IconButton>
           </div>
         </div>
       </div>
       {error && <ErrorLine text={error} mini={false} />}
+    </section>
+  )
+}
+
+/** The mini player with nothing playing (it stays as it was chosen): an empty cover; hover it
+ * for Play on, or to go back to the bar. */
+function IdleMini({ size, setMini, error }: { size: MiniSize; setMini: (on: boolean) => void; error: string | null }) {
+  const s = MINI_SIZES[size]
+  return (
+    <section
+      aria-label="Nothing playing"
+      className="np-in group/mini fixed bottom-4 left-4 z-30 rounded-xl bg-surface-2 text-muted shadow max-md:hidden"
+      style={{ width: s, height: s }}
+    >
+      <div className="flex size-full items-center justify-center">
+        <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/35 opacity-0 transition-opacity group-hover/mini:opacity-100 focus-within:opacity-100">
+        <PlayingOnButton round />
+        <Tooltip content="Back to the bar" className="absolute right-1 top-1">
+          <button
+            type="button"
+            aria-label="Back to the bar"
+            onClick={() => setMini(false)}
+            className="flex size-6 items-center justify-center rounded-full bg-black/50 text-white"
+          >
+            <Icon d="M15 3h6v6M21 3l-7 7" className="size-3.5" />
+          </button>
+        </Tooltip>
+      </div>
+      {error && <ErrorLine text={error} mini />}
     </section>
   )
 }
