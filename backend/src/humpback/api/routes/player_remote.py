@@ -293,6 +293,9 @@ async def player_line(
             await seen(opening=True)
             try:
                 yield "retry: 3000\n\n"
+                # (Seen, and something sent, on a clock of their own: the others' timelines
+                # wake the line more often than this while they play, every 15 seconds.)
+                still_at = time.monotonic() + STILL_HERE_S
                 while time.monotonic() < until:
                     woken.clear()
                     now = utcnow()
@@ -316,9 +319,13 @@ async def player_line(
                         if shown.get(out.player) != (key := _shown(out)):
                             shown[out.player] = key
                             yield f"event: player\ndata: {out.model_dump_json()}\n\n"
-                    try:
-                        await asyncio.wait_for(woken.wait(), STILL_HERE_S)
-                    except TimeoutError:
+                    if (wait := still_at - time.monotonic()) > 0:
+                        try:
+                            await asyncio.wait_for(woken.wait(), wait)
+                        except TimeoutError:
+                            pass
+                    if time.monotonic() >= still_at:
+                        still_at = time.monotonic() + STILL_HERE_S
                         await seen(opening=False)
                         yield ": still here\n\n"
             finally:
