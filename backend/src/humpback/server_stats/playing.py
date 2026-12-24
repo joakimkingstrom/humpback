@@ -221,13 +221,17 @@ async def line_open(
     library_id: int,
     client: str | None,
     kind: str,
+    can_start: bool | None = None,
 ) -> None:
     """`player`'s line is open (or still is: each keep-alive): a player you can choose, even
-    one that hasn't played anything yet."""
+    one that hasn't played anything yet. `can_start`: whether it can start sound without a
+    click, as the line said when it opened (None: as it last said)."""
     now = utcnow()
     seen: dict[str, Any] = {"line_seen_at": now, "kind": kind, "library_id": library_id}
     if client:
         seen["client"] = client[:200]
+    if can_start is not None:
+        seen["can_start"] = can_start
     stmt = insert(NowPlaying).values(
         user_id=user_id, player=player, state="stopped", reported_at=now, streams={}, **seen
     )

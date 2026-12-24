@@ -1,7 +1,7 @@
 """Remote control between a person's players (humpback.player.commands and
 humpback.api.routes.player_remote): only an open player can be told anything, each command
 counts for as long as its kind, quick presses make one, the one that asked hears the answer,
-and each player's line shows the others as they change."""
+a tab nobody clicked says so, and each player's line shows the others as they change."""
 
 from __future__ import annotations
 
@@ -82,11 +82,12 @@ async def test_only_an_open_player_can_be_told(
         headers=PHONE_HEAD,
     )
     assert sent.status_code == 200, sent.text
-    assert (sent.json()["command"], sent.json()["level"], sent.json()["by"]) == (
-        "volume",
-        0.4,
-        PHONE_NAME,
-    )
+    assert (
+        sent.json()["command"],
+        sent.json()["level"],
+        sent.json()["by"],
+        sent.json()["by_player"],
+    ) == ("volume", 0.4, PHONE_NAME, PHONE)
     # (A seek needs its place; a player can't tell itself.)
     unsaid = await owner.post(
         f"{base}/players/{PLAYER}/commands", json={"command": "seek"}, headers=PHONE_HEAD
@@ -102,6 +103,43 @@ async def test_only_an_open_player_can_be_told(
         "commands"
     ]
     assert (told["command"], told["level"]) == ("volume", 0.4)
+
+
+@pytest.mark.db
+async def test_a_tab_nobody_clicked_says_so(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, base, queue = await _queue(app, plex, folder)
+    await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)
+    library_id = (await _row(PLAYER)).library_id or 0
+
+    async def can_start() -> bool:
+        [browser] = (await owner.get(f"{base}/players", headers=PHONE_HEAD)).json()
+        assert browser["player"] == PLAYER
+        return bool(browser["can_start"])
+
+    async def line(said: bool | None) -> None:
+        async with get_sessionmaker()() as db:
+            me = await _me()
+            await now_playing.line_open(db, me, PLAYER, library_id, None, "browser", said)
+            await db.commit()
+
+    # (Unsaid, a player can: it's told, and answers if it couldn't.)
+    assert await can_start()
+    await line(False)
+    assert not await can_start()
+    # Each keep-alive leaves it as the line said; someone clicks, and the tab opens another.
+    await line(None)
+    assert not await can_start()
+    await line(True)
+    assert await can_start()
+    # Its timelines say so too.
+    await owner.post(
+        f"{base}/timeline", json={**_timeline(queue), "can_start": False}, headers=HEAD
+    )
+    assert not await can_start()
 
 
 @pytest.mark.db

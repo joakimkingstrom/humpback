@@ -1,25 +1,38 @@
-import { openCommands, type PlayerCommand } from '../api/player'
+import { useSyncExternalStore } from 'react'
+import { openLine, type CommandAnswer, type OtherPlayer, type PlayerCommand } from '../api/player'
+import { canStartSound } from './startSound'
 import { getPlayerState, subscribePlayer, told } from './engine'
 
 /**
- * The line down which this player is told what to do by another of yours (pause; stop, once
- * another has carried on with the queue): server-sent events, open while something's loaded
- * here. When it drops it's opened again, at once after the server closes it (every ten
- * minutes), and after a few seconds when it fails (or closes at once), longer each time, up to
- * a minute. What it's
- * told while the line is down comes in the timeline's answer instead (engine.ts).
+ * This player's line to the server (server-sent events, GET …/player/line): open while the
+ * app is, it's a player the person's others can choose, and tell what to do. Down it come
+ * what it's told (`command`), the person's other players as they change (`player`), and
+ * answers to what it told them (`answer`).
+ *
+ * It's opened for the library that's playing here, or else the one chosen. When it drops it's
+ * opened again, at once after the server closes it (every ten minutes), and after a few
+ * seconds when it fails (or closes at once), longer each time, up to a minute. What it's told
+ * while the line is down comes in the timeline's answer instead (engine.ts).
+ *
+ * The line says whether this player can start sound without a click: once someone clicks in a
+ * tab that couldn't, it opens another that can.
  */
 
 const RETRY_MS = 3_000
 const SHORTEST_MS = 5_000 // a line closed sooner than this counts as failing
 const RETRY_MOST_MS = 60_000
 
-/** The `command` events in what's come down the line so far, and what's left of an event
- * still coming. */
-export function readEvents(text: string): { commands: PlayerCommand[]; rest: string } {
+/** What's come down the line so far, by kind of event, and what's left of an event still
+ * coming. Events it doesn't know are left out. */
+export function readEvents(text: string): {
+  commands: PlayerCommand[]
+  players: OtherPlayer[]
+  answers: CommandAnswer[]
+  rest: string
+} {
   const blocks = text.replace(/\r\n?/g, '\n').split('\n\n')
   const rest = blocks.pop() ?? ''
-  const commands: PlayerCommand[] = []
+  const read = { commands: [] as PlayerCommand[], players: [] as OtherPlayer[], answers: [] as CommandAnswer[], rest }
   for (const block of blocks) {
     let event = 'message'
     const data: string[] = []
@@ -27,14 +40,15 @@ export function readEvents(text: string): { commands: PlayerCommand[]; rest: str
       if (line.startsWith('event:')) event = line.slice(6).trim()
       else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
     }
-    if (event !== 'command' || !data.length) continue
+    const into = event === 'command' ? read.commands : event === 'player' ? read.players : event === 'answer' ? read.answers : null
+    if (!into || !data.length) continue
     try {
-      commands.push(JSON.parse(data.join('\n')) as PlayerCommand)
+      into.push(JSON.parse(data.join('\n')))
     } catch {
       // (Not one this player understands.)
     }
   }
-  return { commands, rest }
+  return read
 }
 
 /** How long to wait before opening the line again, after `failures` failures in a row. */
@@ -42,14 +56,55 @@ export function retryAfter(failures: number): number {
   return failures ? Math.min(RETRY_MOST_MS, RETRY_MS * 2 ** (failures - 1)) : 0
 }
 
-let line: { libraryId: number; stop: AbortController } | null = null
+// --- the person's other players, as the line says ---------------------------------------------
+
+let others: OtherPlayer[] = []
+const othersListeners = new Set<() => void>()
+
+/** The person's other players of the line's library: the open ones first, then the latest. */
+function otherPlayers(): OtherPlayer[] {
+  return others
+}
+
+function subscribeOtherPlayers(listener: () => void): () => void {
+  othersListeners.add(listener)
+  return () => othersListeners.delete(listener)
+}
+
+export function useOtherPlayers(): OtherPlayer[] {
+  return useSyncExternalStore(subscribeOtherPlayers, otherPlayers)
+}
+
+/** The list with one the line says changed in its place: the open ones first, then the
+ * latest. */
+export function withPlayer(list: OtherPlayer[], p: OtherPlayer): OtherPlayer[] {
+  const next = [...list.filter((x) => x.player !== p.player), p]
+  return next.sort((a, b) => Number(b.there) - Number(a.there) || Date.parse(b.reported_at) - Date.parse(a.reported_at))
+}
+
+function setOthers(next: OtherPlayer[]) {
+  if (next === others || (!next.length && !others.length)) return
+  others = next
+  for (const l of othersListeners) l()
+}
+
+const answerListeners = new Set<(answer: CommandAnswer) => void>()
+
+/** Hear the answers to what this player tells the others (POST …/players/{player}/commands). */
+export function onCommandAnswer(listener: (answer: CommandAnswer) => void): () => void {
+  answerListeners.add(listener)
+  return () => answerListeners.delete(listener)
+}
+
+// --- the line ---------------------------------------------------------------------------------
+
+type Line = { libraryId: number; canStart: boolean; stop: AbortController }
+let line: Line | null = null
+let chosenLibrary: number | null = null
 let failures = 0
 let again: ReturnType<typeof setTimeout> | undefined
 
-const wanted = (): number | null => {
-  const s = getPlayerState()
-  return s.libraryId !== null && s.items.length ? s.libraryId : null
-}
+const wanted = (): number | null => getPlayerState().libraryId ?? chosenLibrary
 
 function follow() {
   const libraryId = wanted()
@@ -59,31 +114,51 @@ function follow() {
   line = null
   clearTimeout(again)
   again = undefined
+  setOthers([])
   if (libraryId !== null) void listen(libraryId)
 }
 
-async function listen(libraryId: number) {
+/** Someone's clicked in a tab whose line said it can't start sound: one that says it can takes
+ * its place (the old one closes once the new one's open, so the others don't see it go). */
+function clicked() {
+  if (!line || line.canStart || !canStartSound()) return
+  void listen(line.libraryId, line.stop)
+}
+
+async function listen(libraryId: number, replacing: AbortController | null = null) {
   const stop = new AbortController()
-  line = { libraryId, stop }
+  const canStart = canStartSound()
+  line = { libraryId, canStart, stop }
   const opened = Date.now()
   try {
-    const answer = await openCommands(libraryId, stop.signal)
+    const answer = await openLine(libraryId, canStart, stop.signal)
     if (!answer.ok || !answer.body) throw new Error(`The line wasn't opened (${answer.status}).`)
     failures = 0
     const reader = answer.body.getReader()
     const text = new TextDecoder()
     let rest = ''
+    let first = true
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
+      if (first) {
+        // (Open: the one it replaces goes, and the others are said afresh.)
+        first = false
+        replacing?.abort()
+        setOthers([])
+      }
       const read = readEvents(rest + text.decode(value, { stream: true }))
       rest = read.rest
-      if (read.commands.length) told(read.commands)
+      if (read.commands.length) told(read.commands, libraryId)
+      if (read.players.length) setOthers(read.players.reduce(withPlayer, others))
+      for (const a of read.answers) for (const l of answerListeners) l(a)
     }
     if (Date.now() - opened < SHORTEST_MS) failures += 1
   } catch {
     if (stop.signal.aborted) return
     failures += 1
+  } finally {
+    replacing?.abort()
   }
   if (line?.stop !== stop) return
   line = null
@@ -93,15 +168,25 @@ async function listen(libraryId: number) {
   }, retryAfter(failures))
 }
 
-/** Keep the line open while something's loaded here; the returned function lets it go. */
-export function followCommands(): () => void {
+/** The library chosen in the app: the line's, while nothing's loaded here. */
+export function setLineLibrary(libraryId: number | null) {
+  chosenLibrary = libraryId
+  follow()
+}
+
+/** Keep the line open while the app is; the returned function lets it go. */
+export function followLine(): () => void {
   const unsubscribe = subscribePlayer(follow)
+  const events = ['pointerdown', 'keydown'] as const
+  for (const e of events) globalThis.addEventListener?.(e, clicked, true)
   follow()
   return () => {
     unsubscribe()
+    for (const e of events) globalThis.removeEventListener?.(e, clicked, true)
     line?.stop.abort()
     line = null
     clearTimeout(again)
     again = undefined
+    setOthers([])
   }
 }

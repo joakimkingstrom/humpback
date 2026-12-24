@@ -21057,6 +21057,11 @@ export interface components {
              */
             by: string | null;
             /**
+             * By Player
+             * @description The player that asked (its id): the one a carry_on takes over from. None for a script with a token.
+             */
+            by_player?: string | null;
+            /**
              * Take Over
              * @description Because that player carried on from this one.
              */
@@ -34200,7 +34205,10 @@ export interface operations {
     };
     player_line_api_libraries__library_id__player_line_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether this player can start sound without a click (a browser tab nobody has clicked can't): kept for it, as its timelines' `can_start` is. A tab opens another line once someone clicks in it. */
+                can_start?: boolean | null;
+            };
             header: {
                 "x-humpback-player": string;
             };
