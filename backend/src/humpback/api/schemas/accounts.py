@@ -269,7 +269,10 @@ class AdminUserOut(BaseModel):
     last_login_at: dt.datetime | None
     server_count: int
     has_password: bool = False
-    plex: bool = True
+    openid: list[str] = Field(
+        description="The OpenID providers linked to the account, by name (OpenID, when it isn't "
+        "the one set up here). Cloudflare Access isn't counted.",
+    )
 
 
 class AdminUserIn(BaseModel):

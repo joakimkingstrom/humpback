@@ -192,6 +192,9 @@ async def test_signing_in_with_an_openid_provider(app: FastAPI, plex: FakePlex) 
     assert await _through(friend, provider, "person-1", link="true") == (
         "/settings/you/account?oidc=taken"
     )
+    # Admins see who's linked, by the provider's name (the Users list's pill).
+    users = (await owner.get("/api/admin/users")).json()
+    assert {u["username"]: u["openid"] for u in users} == {"owner": ["Authentik"], "friend": []}
 
     # What doesn't check out signs nobody in.
     late = client_for(app)

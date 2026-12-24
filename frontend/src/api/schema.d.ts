@@ -11847,10 +11847,10 @@ export interface components {
              */
             has_password: boolean;
             /**
-             * Plex
-             * @default true
+             * Openid
+             * @description The OpenID providers linked to the account, by name (OpenID, when it isn't the one set up here). Cloudflare Access isn't counted.
              */
-            plex: boolean;
+            openid: string[];
         };
         /** AirPlayOut */
         AirPlayOut: {

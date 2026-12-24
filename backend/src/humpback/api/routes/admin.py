@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from humpback import acoustid, cover_songs, musicbrainz, profile_pictures, tidal, unsplash
-from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
+from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
     AboutSourcesSettings,
@@ -59,7 +59,7 @@ from humpback.api.schemas import (
 from humpback.artwork.catalogue import catalogue, find
 from humpback.artwork.sources import SourceError, fanart_logos
 from humpback.artwork.text import FontError, check_font
-from humpback.auth import invites
+from humpback.auth import identities, invites
 from humpback.db.instance import (
     OPEN_COVER_SOURCES,
     SERVICES,
@@ -108,7 +108,7 @@ from humpback.db.instance import (
     set_tidal_client,
     set_unsplash_access_key,
 )
-from humpback.db.models import Invite, Library, LibraryConnection, User
+from humpback.db.models import Invite, Library, LibraryConnection, User, UserIdentity
 from humpback.history import scrobblers
 from humpback.history.lastfm import (
     INVALID_API_KEY,
@@ -166,7 +166,7 @@ async def update_library(
     )
 
 
-def _admin_user_out(u: User, server_count: int) -> AdminUserOut:
+def _admin_user_out(u: User, server_count: int, openid: list[str]) -> AdminUserOut:
     return AdminUserOut(
         id=u.id,
         username=u.username,
@@ -177,23 +177,53 @@ def _admin_user_out(u: User, server_count: int) -> AdminUserOut:
         last_login_at=u.last_login_at,
         server_count=server_count,
         has_password=u.password_hash is not None,
-        plex=u.plex_account_id is not None,
+        openid=openid,
     )
+
+
+async def _openid_of(
+    db: DbDep, settings: SettingsDep, cipher: CipherDep, user_ids: list[int]
+) -> dict[int, list[str]]:
+    """The OpenID providers each of these users has linked, by name."""
+    names = await identities.naming(db, settings, cipher)
+    found: dict[int, list[str]] = {}
+    for user_id, issuer in await db.execute(
+        select(UserIdentity.user_id, UserIdentity.issuer)
+        .where(UserIdentity.user_id.in_(user_ids))
+        .order_by(UserIdentity.id)
+    ):
+        if names.kind(issuer) == "oidc":
+            name = names.name(issuer) or "OpenID"
+            if name not in found.setdefault(user_id, []):
+                found[user_id].append(name)
+    return found
 
 
 @router.get("/users", response_model=list[AdminUserOut])
-async def list_users(db: DbDep, _: AdminDep) -> list[AdminUserOut]:
-    rows = await db.execute(
-        select(User, func.count(LibraryConnection.id))
-        .outerjoin(LibraryConnection)
-        .group_by(User.id)
-        .order_by(User.created_at)
-    )
-    return [_admin_user_out(u, count) for u, count in rows.all()]
+async def list_users(
+    db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> list[AdminUserOut]:
+    rows = (
+        await db.execute(
+            select(User, func.count(LibraryConnection.id))
+            .outerjoin(LibraryConnection)
+            .group_by(User.id)
+            .order_by(User.created_at)
+        )
+    ).all()
+    openid = await _openid_of(db, settings, cipher, [u.id for u, _ in rows])
+    return [_admin_user_out(u, count, openid.get(u.id, [])) for u, count in rows]
 
 
 @router.put("/users/{user_id}", response_model=AdminUserOut)
-async def update_user(user_id: int, body: AdminUserIn, db: DbDep, admin: AdminDep) -> AdminUserOut:
+async def update_user(
+    user_id: int,
+    body: AdminUserIn,
+    db: DbDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+    admin: AdminDep,
+) -> AdminUserOut:
     if user_id == admin.id and not body.is_admin:
         raise HTTPException(status.HTTP_409_CONFLICT, "You can't remove your own admin role")
     user = await db.get(User, user_id)
@@ -204,7 +234,8 @@ async def update_user(user_id: int, body: AdminUserIn, db: DbDep, admin: AdminDe
     count = await db.scalar(
         select(func.count(LibraryConnection.id)).where(LibraryConnection.user_id == user.id)
     )
-    return _admin_user_out(user, count or 0)
+    openid = await _openid_of(db, settings, cipher, [user.id])
+    return _admin_user_out(user, count or 0, openid.get(user.id, []))
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

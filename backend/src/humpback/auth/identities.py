@@ -5,16 +5,52 @@ signed in; it never makes a user, and one identity belongs to one user."""
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback.auth import access, oidc
 from humpback.auth.access import Claimed
+from humpback.config import Settings
 from humpback.db.models import User, UserIdentity
+from humpback.security.crypto import TokenCipher
 
 
 class Taken(Exception):
     """Linked to someone else."""
+
+
+@dataclass(frozen=True)
+class Naming:
+    """What a linked identity is, by its issuer: Cloudflare Access's (the team set up here),
+    or an OpenID provider's, named when it's the one set up here."""
+
+    team: str | None
+    provider_issuer: str | None
+    provider_name: str | None
+
+    def kind(self, issuer: str) -> Literal["access", "oidc"]:
+        return "access" if self.team and issuer == self.team else "oidc"
+
+    def name(self, issuer: str) -> str | None:
+        if self.kind(issuer) == "access":
+            return "Cloudflare Access"
+        same = self.provider_issuer is not None and issuer.rstrip("/") == (
+            self.provider_issuer.rstrip("/")
+        )
+        return self.provider_name if same else None
+
+
+async def naming(db: AsyncSession, settings: Settings, cipher: TokenCipher) -> Naming:
+    team = await access.config(db, settings)
+    provider = await oidc.config(db, settings, cipher)
+    return Naming(
+        team=team.team if team else None,
+        provider_issuer=provider.issuer if provider else None,
+        provider_name=provider.name if provider else None,
+    )
 
 
 async def user_of(db: AsyncSession, claimed: Claimed) -> User | None:
