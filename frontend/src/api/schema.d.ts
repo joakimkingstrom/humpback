@@ -21976,7 +21976,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating" | "lyrics" | "text";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /** Attribution */
             attribution: string;
             /** Homepage */
@@ -22007,12 +22007,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "gigs" | "album_rating" | "lyrics" | "text";
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news";
             /**
              * By
              * @enum {string}
              */
-            by: "artist" | "place" | "album" | "track";
+            by: "artist" | "place" | "album" | "track" | "all";
             /** Hosts */
             hosts: string[];
             /** Attribution */

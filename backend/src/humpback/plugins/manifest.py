@@ -18,12 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from humpback.plugins import paths
 
 FORMAT = 1  # `humpback_plugin`: this file's format
-Kind = Literal["gigs", "album_rating", "lyrics", "text"]
-KINDS: tuple[Kind, ...] = ("gigs", "album_rating", "lyrics", "text")
+Kind = Literal["gigs", "album_rating", "lyrics", "text", "news"]
+KINDS: tuple[Kind, ...] = ("gigs", "album_rating", "lyrics", "text", "news")
 
 # Each kind's fields: name -> (type, needed). The types are checked as each answer comes in
 # (humpback.plugins.kinds).
-FieldType = Literal["text", "date", "number", "url", "bool", "texts", "long_text"]
+FieldType = Literal["text", "date", "datetime", "number", "url", "bool", "texts", "long_text"]
 FIELDS: dict[str, dict[str, tuple[FieldType, bool]]] = {
     "gigs": {
         "title": ("text", True),
@@ -57,6 +57,14 @@ FIELDS: dict[str, dict[str, tuple[FieldType, bool]]] = {
         "licence": ("text", False),
         "link": ("url", False),
     },
+    "news": {
+        "title": ("text", True),
+        "link": ("url", True),
+        "published": ("datetime", True),
+        "summary": ("text", False),
+        "image": ("url", False),
+        "id": ("text", False),  # (the story's own; else its link)
+    },
 }
 
 # What can be put into the address and headers, by kind (and, for gigs, by what it's asked
@@ -76,6 +84,7 @@ PLACEHOLDERS: dict[str, tuple[str, ...]] = {
     ),
     "text:artist": ("artist.name", "artist.mbid"),
     "text:album": ("album.mbid", "album.title", "artist.name", "artist.mbid"),
+    "news:all": ("date.from",),
 }
 KEY = "key"
 _PLACEHOLDER = re.compile(r"\{([a-z_.]+)\}")
@@ -100,10 +109,11 @@ class Ask(_Strict):
     headers: dict[str, Annotated[str, Field(max_length=300)]] = Field(
         default_factory=dict, max_length=8
     )
-    by: Literal["artist", "place", "album", "track"] = Field(
+    by: Literal["artist", "place", "album", "track", "all"] = Field(
         description="What one request is for: an album for album_rating, a track for lyrics, "
-        "an artist or an album for text; for gigs, an artist (one request each) or a place "
-        "(everything near it, matched to the artists followed by the performers' names)."
+        "an artist or an album for text, everything at once for news (`all`, every hour); for "
+        "gigs, an artist (one request each) or a place (everything near it, matched to the "
+        "artists followed by the performers' names)."
     )
     most_per_day: int = Field(
         default=500, ge=1, le=5000, description="Requests a day, at most (Humpback's cap)."
@@ -207,6 +217,8 @@ def _problems(m: Manifest) -> list[str]:
         out.append('the field "synced" or "plain" is needed')
     if m.kind == "gigs" and m.answer.items is None:
         out.append("answer.items is needed: where the list of gigs is")
+    if m.kind == "news" and m.answer.items is None:
+        out.append("answer.items is needed: where the list of stories is")
     return out
 
 

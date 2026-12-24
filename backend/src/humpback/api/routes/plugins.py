@@ -29,6 +29,7 @@ from humpback.db.models import (
     LiveSeen,
     LiveSettings,
     LiveShow,
+    NewsFeed,
     Plugin,
     TrackLyrics,
 )
@@ -188,6 +189,10 @@ async def change(
         if not body.on:
             await notifications.unstuck(db, f"plugin:{plugin_id}")
     await db.commit()
+    if body.on is not None and store.manifest_of(row).kind == "news":
+        from humpback.worker import enqueue_news_refresh
+
+        await enqueue_news_refresh()  # (its stories now, or gone now)
     await db.refresh(row)
     return _out(row)
 
@@ -203,6 +208,7 @@ async def remove(plugin_id: str, db: DbDep, _: AdminDep) -> None:
     await db.execute(delete(AboutText).where(AboutText.source == source))
     # (Lyrics it found are looked up again, as if never found.)
     await db.execute(delete(TrackLyrics).where(TrackLyrics.source == source))
+    await db.execute(delete(NewsFeed).where(NewsFeed.url == source))  # (and its stories)
     await notifications.unstuck(db, source)
     await db.delete(row)
     await db.commit()
@@ -238,6 +244,9 @@ async def check(
         values, asked_for = CHECK_ARTIST, "Radiohead"
     elif manifest.kind == "lyrics":
         values, asked_for = CHECK_TRACK, "Radiohead · Karma Police"
+    elif manifest.kind == "news":
+        since = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=14)
+        values, asked_for = {"date.from": since.isoformat()}, "the last two weeks"
     else:
         live = await db.get(LiveSettings, admin.id)
         lat, lon, radius = (

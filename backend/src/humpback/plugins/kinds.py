@@ -5,6 +5,7 @@ is left out."""
 from __future__ import annotations
 
 import datetime as dt
+import email.utils
 import math
 import re
 from typing import Any
@@ -74,6 +75,24 @@ def _date(value: Any) -> tuple[dt.date, str | None] | None:
     return day, f"{time[1]}:{time[2]}" if time else None
 
 
+def _datetime(value: Any) -> dt.datetime | None:
+    """A moment, in UTC when it says no zone: seconds (or milliseconds) since 1970, ISO 8601,
+    or as RSS has it ("Tue, 24 Dec 2026 09:30:00 GMT")."""
+    if isinstance(value, int | float) and not isinstance(value, bool) and value > 0:
+        return dt.datetime.fromtimestamp(value / 1000 if value > 1e11 else value, dt.UTC)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    try:
+        found = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            found = email.utils.parsedate_to_datetime(text)
+        except TypeError, ValueError:
+            return None
+    return found if found.tzinfo else found.replace(tzinfo=dt.UTC)
+
+
 def _bool(value: Any) -> bool | None:
     if isinstance(value, bool):
         return value
@@ -93,6 +112,7 @@ CHECKS: dict[FieldType, Any] = {
     "number": _number,
     "url": _url,
     "date": _date,
+    "datetime": _datetime,
     "bool": _bool,
     "texts": _texts,
     "long_text": _long_text,

@@ -107,6 +107,28 @@ TEXTS: dict[str, Any] = {
     "attribution": "Biography from Example",
 }
 
+NEWS: dict[str, Any] = {
+    "humpback_plugin": 1,
+    "id": "example-news",
+    "name": "Example News",
+    "version": "1.0",
+    "author": "Someone",
+    "kind": "news",
+    "hosts": ["news.example.net"],
+    "ask": {"url": "https://news.example.net/music?since={date.from}", "by": "all"},
+    "answer": {
+        "items": "$.stories[*]",
+        "fields": {
+            "title": "$.headline",
+            "link": "$.url",
+            "published": "$.at",
+            "summary": "$.standfirst",
+            "id": "$.id",
+        },
+    },
+    "attribution": "News from Example",
+}
+
 
 def _file(manifest: dict[str, Any], **changes: Any) -> str:
     return json.dumps({**manifest, **changes})
@@ -192,6 +214,23 @@ def test_lyrics_and_texts_keep_their_lines_and_never_html() -> None:
         read(_file(LYRICS, ask={**LYRICS["ask"], "by": "album"}))
     with pytest.raises(ManifestError, match="can't be used here"):
         read(_file(TEXTS, ask={"url": "https://bios.example.net/{track.title}", "by": "artist"}))
+
+
+def test_news_times_are_moments_and_news_needs_its_list() -> None:
+    at = dt.datetime(2026, 12, 24, 9, 30, tzinfo=dt.UTC)
+    for value in (
+        "2026-12-24T09:30:00Z",
+        "2026-12-24T10:30:00+01:00",
+        "Thu, 24 Dec 2026 09:30:00 GMT",
+    ):
+        assert kinds.CHECKS["datetime"](value) == at
+    assert kinds.CHECKS["datetime"](int(at.timestamp() * 1000)) == at
+    assert kinds.CHECKS["datetime"]("2026-12-24T09:30") == at  # (no zone: UTC)
+    assert kinds.CHECKS["datetime"]("soon") is None
+    with pytest.raises(ManifestError, match=r"answer\.items is needed"):
+        read(_file(NEWS, answer={"fields": NEWS["answer"]["fields"]}))
+    with pytest.raises(ManifestError, match="can't be used here"):
+        read(_file(NEWS, ask={"url": "https://news.example.net/{artist.name}", "by": "all"}))
 
 
 @pytest.fixture
@@ -524,3 +563,71 @@ async def test_a_text_plugin_writes_after_the_built_in_sources(
         assert (
             await db.get(AboutText, (about.key("artist", radiohead), "plugin:example-bios")) is None
         )
+
+
+@pytest.mark.db
+async def test_a_news_plugin_is_one_more_of_the_servers_feeds(
+    app: FastAPI, plex: FakePlex, public_hosts: None
+) -> None:
+    """A news plugin is asked with the feeds, its stories named by it; it isn't one of the
+    feeds the admins choose, and it goes with the plugin."""
+    from humpback import news
+    from humpback.db.models import NewsFeed
+    from tests.own import owner_with_own_library
+
+    now = dt.datetime.now(dt.UTC)
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "stories": [
+                    {
+                        "id": "a1",
+                        "headline": "Radiohead announce a tour",
+                        "url": "https://news.example.net/a1",
+                        "at": (now - dt.timedelta(hours=2)).isoformat(),
+                        "standfirst": "<b>Dates</b> in May.",
+                    },
+                    {"headline": "No address, so left out", "at": now.isoformat()},
+                    {
+                        "headline": "Too old to keep",
+                        "url": "https://news.example.net/old",
+                        "at": int((now - dt.timedelta(days=20)).timestamp()),
+                    },
+                ]
+            },
+        )
+
+    plex.router.get(url__startswith="https://news.example.net/music").mock(side_effect=answer)
+    owner, sid = await owner_with_own_library(app)
+    await owner.put("/api/news/admin", json={"enabled": True}, headers=CSRF)
+    await owner.post("/api/admin/plugins/file", json={"text": _file(NEWS)}, headers=CSRF)
+    await owner.put("/api/admin/plugins/example-news", json={"on": True}, headers=CSRF)
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        assert await news.refresh(db, http) == 1
+    since = (now - dt.timedelta(days=14)).date().isoformat()
+    assert asked[-1].url.params["since"] == since
+    [story] = (await owner.get("/api/news", params={"library_id": sid})).json()["stories"]
+    assert (story["title"], story["site"], story["link"]) == (
+        "Radiohead announce a tour",
+        "Example News",
+        "https://news.example.net/a1",
+    )
+    assert story["summary"] == "Dates in May."  # (no HTML, as in the feeds)
+    assert [s["name"] for s in (await owner.get("/api/news/sources")).json()] == ["Example News"]
+    # (Not one of the feeds admins choose: it's switched on and off in Plugins.)
+    admin = (await owner.get("/api/news/admin")).json()["feeds"]
+    assert "Example News" not in [f["title"] for f in admin]
+
+    # Off: its stories aren't shown; removed, they're gone.
+    await owner.put("/api/admin/plugins/example-news", json={"on": False}, headers=CSRF)
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        await news.refresh(db, http)
+    assert (await owner.get("/api/news", params={"library_id": sid})).json()["stories"] == []
+    await owner.delete("/api/admin/plugins/example-news", headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert list(await db.scalars(select(NewsFeed.id))) == []
