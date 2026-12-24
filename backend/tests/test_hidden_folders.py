@@ -1,5 +1,6 @@
-"""Folders and files whose names start with a dot are left out of every look at the disk:
-the full scan, a small scan's folders, and the folder dates a small scan starts from."""
+"""Folders and files whose names start with a dot, and folders starting with @ (a NAS's own,
+such as Synology's @eaDir), are left out of every look at the disk: the full scan, a small
+scan's folders, and the folder dates a small scan starts from."""
 
 from pathlib import Path
 
@@ -14,6 +15,8 @@ FILES = [
     "Artist/.Album/01 Song.flac",  # a hidden album folder
     ".stfolder/01 Song.flac",  # a sync tool's folder at the top
     ".Trash-1000/Artist/Album/01 Song.flac",  # a deleted album, deep in a hidden folder
+    "Artist/Album/@eaDir/01 Song.flac",  # Synology's thumbnails folder, inside an album
+    "@Recycle/Artist/Album/01 Song.flac",  # a NAS's recycle bin at the top
 ]
 
 
