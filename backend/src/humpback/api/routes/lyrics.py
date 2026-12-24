@@ -23,7 +23,7 @@ from humpback.api.schemas import (
     LyricsStopIn,
     TagChangeSetOut,
 )
-from humpback.db.instance import get_services_off
+from humpback.config import get_settings
 from humpback.db.models import FileScan, Library, MediaFile, TagChangeSet
 from humpback.jobs import abandoned
 from humpback.tags import lyrics
@@ -69,7 +69,7 @@ async def look_up_lyrics(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Set up the music folder first (Settings → Library)."
         )
-    if "lrclib" in await get_services_off(db):
+    if not (await lyrics.sources(db, get_settings())).any:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "LRCLIB is turned off (Settings → Services → Music).",

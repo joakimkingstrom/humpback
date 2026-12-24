@@ -2,6 +2,9 @@
 only for what's changed) and kept two weeks. The instance's feeds are an admin's choice (some
 suggested), once an admin has switched news on; anyone can add feeds of their own, shown only
 to them. Stories about artists in someone's library are found by their names in the titles.
+
+A news plugin is one more of the server's feeds (its `url` the plugin's source, "plugin:<id>"),
+asked at the same hour as the rest, on while the plugin is.
 """
 
 from __future__ import annotations
@@ -25,6 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.artwork.fetch import FetchError, fetch_feed
 from humpback.db.instance import _get, _put
 from humpback.db.models import NewsFeed, NewsItem
+from humpback.plugins import asking, kinds
+from humpback.plugins import store as plugin_store
 from humpback.sync.parse import normalise_artist
 
 log = logging.getLogger(__name__)
@@ -33,6 +38,7 @@ SETTING = "news"
 KEEP = dt.timedelta(days=14)
 AT_ONCE = 4
 MOST_ITEMS = 100  # a feed's newest, each time
+PLUGIN = "plugin:"  # (a feed that's a plugin: its url begins so)
 
 # Suggested feeds (key, name, address): each switched on or off by an admin.
 SUGGESTED: list[tuple[str, str, str]] = [
@@ -197,16 +203,68 @@ async def read_feed(http: httpx.AsyncClient, url: str) -> tuple[str | None, list
     return parse(body or b"")
 
 
+async def _plugin_feeds(db: AsyncSession) -> dict[int, plugin_store.Active]:
+    """Each news plugin that's on, by its feed (made the first time); the feeds of plugins that
+    are off, switched off."""
+    from humpback.config import get_settings
+
+    on = {p.manifest.source: p for p in await plugin_store.active(db, get_settings(), "news")}
+    rows = {
+        f.url: f for f in await db.scalars(select(NewsFeed).where(NewsFeed.url.startswith(PLUGIN)))
+    }
+    for source, plugin in on.items():
+        if (feed := rows.get(source)) is None:
+            feed = rows[source] = NewsFeed(user_id=None, url=source)
+            db.add(feed)
+        feed.enabled = True
+        feed.title = plugin.manifest.name
+    for source, feed in rows.items():
+        if source not in on:
+            feed.enabled = False
+    await db.flush()
+    return {rows[source].id: plugin for source, plugin in on.items()}
+
+
+async def _ask_plugin(plugin: plugin_store.Active, now: dt.datetime) -> list[Story]:
+    """A news plugin's stories (since two weeks ago). Raises asking.AskError."""
+    since = (now - KEEP).date().isoformat()
+    answer = await asking.ask(plugin.manifest, {"date.from": since}, plugin.key)
+    if answer is None:
+        return []
+    return [
+        Story(
+            guid=r.get("id") or r["link"],
+            title=r["title"],
+            link=r["link"],
+            summary=_plain(r["summary"]) if r.get("summary") else None,
+            image=r.get("image"),
+            published=r["published"],
+        )
+        for r in kinds.results(plugin.manifest, answer)[:MOST_ITEMS]
+    ]
+
+
 async def refresh(db: AsyncSession, http: httpx.AsyncClient) -> int:
     """Fetch every feed that's on (only while news is on), keep their new stories, and let go
     of those two weeks old. Returns how many stories were new."""
     if not await enabled(db):
         return 0
+    plugins = await _plugin_feeds(db)
     feeds = list(await db.scalars(select(NewsFeed).where(NewsFeed.enabled.is_(True))))
     sem = asyncio.Semaphore(AT_ONCE)
     now = dt.datetime.now(dt.UTC)
+    # (A plugin's request is one of its day's: taken first, one at a time.)
+    asked = {i for i, p in plugins.items() if await plugin_store.reserve(db, p, now.date())}
 
     async def one(feed: NewsFeed) -> tuple[NewsFeed, list[Story] | None, str | None, Any]:
+        if feed.id in plugins:
+            if feed.id not in asked:
+                return feed, None, "!Today's requests are used up.", (None, None)
+            async with sem:
+                try:
+                    return feed, await _ask_plugin(plugins[feed.id], now), None, (None, None)
+                except asking.AskError as exc:
+                    return feed, None, f"!{exc}", (None, None)
         async with sem:
             try:
                 body, etag, modified = await fetch_feed(
@@ -254,6 +312,9 @@ async def refresh(db: AsyncSession, http: httpx.AsyncClient) -> int:
             added += len(list(new))
     await db.execute(delete(NewsItem).where(NewsItem.published_at < now - KEEP))
     await db.commit()
+    for feed in feeds:
+        if feed.id in asked:  # (how it went: an error tells the admins)
+            await plugin_store.answered(db, plugins[feed.id].row.id, feed.error)
     return added
 
 

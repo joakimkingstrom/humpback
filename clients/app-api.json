@@ -5048,6 +5048,16 @@
       },
       "LyricsOut": {
         "properties": {
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "instrumental": {
             "default": false,
             "type": "boolean"

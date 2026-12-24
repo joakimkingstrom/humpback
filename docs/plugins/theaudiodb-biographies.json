@@ -1,0 +1,24 @@
+{
+  "humpback_plugin": 1,
+  "id": "theaudiodb-biographies",
+  "name": "TheAudioDB biographies",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "Artist biographies from TheAudioDB, in English.",
+  "homepage": "https://www.theaudiodb.com",
+  "kind": "text",
+  "hosts": ["www.theaudiodb.com"],
+  "key": { "label": "API key", "where": "https://www.theaudiodb.com/free_music_api" },
+  "ask": {
+    "url": "https://www.theaudiodb.com/api/v1/json/{key}/artist-mb.php?i={artist.mbid}",
+    "by": "artist",
+    "most_per_day": 1000
+  },
+  "answer": {
+    "fields": {
+      "text": "$.artists[0].strBiographyEN"
+    }
+  },
+  "shared": { "may_pass_on": false, "terms": "https://www.theaudiodb.com/free_music_api" },
+  "attribution": "Biography from TheAudioDB"
+}

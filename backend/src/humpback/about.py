@@ -10,8 +10,9 @@ its revision and its licence, so the page can name it and a newer one can replac
 - **CritiqueBrainz**: an album's most popular review in English (many are the BBC's).
 
 Which are asked, and which comes first where several have a text, is an admin's choice
-(`order`, `set_order`; the music folder's own .nfo is one of the places). Looked up the
-first time a page with nothing of its own is opened, and once a month after that."""
+(`order`, `set_order`; the music folder's own .nfo is one of the places). Text plugins that
+are on (humpback.plugins) are asked too, and come after all of them. Looked up the first time
+a page with nothing of its own is opened, and once a month after that."""
 
 from __future__ import annotations
 
@@ -30,6 +31,9 @@ from humpback import musicbrainz
 from humpback.band_members import _english_title, _get_json, _wiki_links
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import AboutText
+from humpback.plugins import asking as plugin_asking
+from humpback.plugins import run as plugin_run
+from humpback.plugins import store as plugin_store
 
 log = logging.getLogger(__name__)
 
@@ -155,7 +159,7 @@ async def set_order(db: AsyncSession, first: list[str], off: set[str]) -> None:
 
 async def asked(db: AsyncSession, kind: Kind) -> list[str]:
     """The sources asked about an artist or an album here: those not switched off (Last.fm
-    only with a key)."""
+    only with a key), then the text plugins that are on and write about it."""
     from humpback.config import get_settings
     from humpback.db.instance import get_lastfm_api_key
 
@@ -163,7 +167,45 @@ async def asked(db: AsyncSession, kind: Kind) -> list[str]:
     out = [s for s in ASKED if s not in off and kind in ABOUT[s]]
     if LASTFM in out and not (await get_lastfm_api_key(db, get_settings()))[0]:
         out.remove(LASTFM)
-    return out
+    return out + [p.manifest.source for p in await _plugins(db, kind)]
+
+
+async def _plugins(db: AsyncSession, kind: Kind) -> list[plugin_store.Active]:
+    """The text plugins that are on, and write about this kind."""
+    from humpback.config import get_settings
+
+    found = await plugin_store.active(db, get_settings(), "text")
+    return [p for p in found if p.manifest.ask.by == kind]
+
+
+async def _from_plugin(
+    db: AsyncSession, http: httpx.AsyncClient, kind: Kind, mbid: str, source: str
+) -> dict[str, Any] | None:
+    """What a text plugin has written about it, within its day's requests. Raises
+    plugin_asking.AskError, and musicbrainz's errors."""
+    plugin = next((p for p in await _plugins(db, kind) if p.manifest.source == source), None)
+    if plugin is None:
+        return None
+    entry = await _links(http, kind, mbid)
+    values = {"artist.mbid": mbid, "artist.name": str(entry.get("name") or "")}
+    if kind == "album":
+        values = {
+            "album.mbid": str(entry.get("id") or mbid),
+            "album.title": str(entry.get("title") or ""),
+            "artist.name": "",
+            "artist.mbid": "",
+        }
+        asks = (plugin.manifest.ask.url, *plugin.manifest.ask.headers.values())
+        if any("{artist." in where for where in asks):
+            group = await musicbrainz.lookup(
+                http, "release-group", values["album.mbid"], "artist-credits"
+            )
+            credit = (group.get("artist-credit") or [{}])[0] or {}
+            values["artist.name"] = str(credit.get("name") or "")
+            values["artist.mbid"] = str((credit.get("artist") or {}).get("id") or "")
+    if not await plugin_store.reserve(db, plugin, dt.date.today()):
+        return None  # (today's requests are used up: asked again when it's due)
+    return await plugin_run.text(plugin, values)
 
 
 def _plain(text: str) -> str:
@@ -301,9 +343,12 @@ async def look_up(
         "given_by": None,
         "sha256": None,
     }
+    plugin = source.startswith("plugin:")
     try:
         agent = musicbrainz.user_agent(await musicbrainz.contact())
-        if source == LASTFM:
+        if plugin:
+            values |= await _from_plugin(db, http, kind, mbid, source) or {}
+        elif source == LASTFM:
             values |= await _lastfm(db, http, agent, kind, mbid) or {}
         else:
             entry = await _links(http, kind, mbid)
@@ -324,6 +369,10 @@ async def look_up(
     except musicbrainz.MusicBrainzError as exc:
         values["error"] = str(exc)
         log.info("About %s %s: %s", kind, mbid, exc)
+    except plugin_asking.AskError as exc:
+        values["error"] = str(exc)
+    if plugin:
+        await plugin_store.answered(db, source.removeprefix("plugin:"), values["error"])
     stmt = insert(AboutText).values(key=key(kind, mbid), source=source, **values)
     keep = {"error": values["error"], "checked_at": now} if values["error"] else values
     stmt = stmt.on_conflict_do_update(index_elements=[AboutText.key, AboutText.source], set_=keep)

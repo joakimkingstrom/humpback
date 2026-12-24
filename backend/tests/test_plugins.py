@@ -1,6 +1,6 @@
 """Plugins: described sources. A manifest is checked whole when it's added, its answers are
-mapped and checked field by field, and its gigs and album ratings go where the built-in
-sources' do. Nothing of it goes to other servers."""
+mapped and checked field by field, and its gigs, album ratings, lyrics and texts go where the
+built-in sources' do. Nothing of it goes to other servers."""
 
 from __future__ import annotations
 
@@ -16,11 +16,12 @@ from sqlalchemy import select
 from humpback import about, album_ratings
 from humpback.artwork import fetch as fetch_mod
 from humpback.db import get_sessionmaker
-from humpback.db.models import AlbumRating, LiveShow, Notification, Plugin
+from humpback.db.models import AboutText, AlbumRating, LiveShow, Notification, Plugin
 from humpback.plugins import kinds, paths
 from humpback.plugins.manifest import ManifestError, read
 from tests.fakes import CSRF, FakePlex
-from tests.own import signed_in
+from tests.own import owner_with_files, signed_in
+from tests.test_files import music  # noqa: F401 - the music folder fixture
 from tests.test_live import RADIOHEAD_MBID, STOCKHOLM, owner_listening, refresh
 
 OK_COMPUTER = "b1392450-e666-3926-a536-22c65f834433"
@@ -73,6 +74,59 @@ RATINGS: dict[str, Any] = {
         "out_of": 100,
     },
     "attribution": "Ratings from Example",
+}
+
+
+LYRICS: dict[str, Any] = {
+    "humpback_plugin": 1,
+    "id": "example-lyrics",
+    "name": "Example Lyrics",
+    "version": "1.0",
+    "author": "Someone",
+    "kind": "lyrics",
+    "hosts": ["lyrics.example.net"],
+    "ask": {
+        "url": "https://lyrics.example.net/find?artist={artist.name}&title={track.title}"
+        "&seconds={track.duration_s}",
+        "by": "track",
+    },
+    "answer": {"fields": {"synced": "$.lrc", "plain": "$.text", "instrumental": "$.none"}},
+    "attribution": "Lyrics from Example",
+}
+
+TEXTS: dict[str, Any] = {
+    "humpback_plugin": 1,
+    "id": "example-bios",
+    "name": "Example Bios",
+    "version": "1.0",
+    "author": "Someone",
+    "kind": "text",
+    "hosts": ["bios.example.net"],
+    "ask": {"url": "https://bios.example.net/artist/{artist.mbid}", "by": "artist"},
+    "answer": {"fields": {"text": "$.bio", "link": "$.page", "licence": "$.licence"}},
+    "attribution": "Biography from Example",
+}
+
+NEWS: dict[str, Any] = {
+    "humpback_plugin": 1,
+    "id": "example-news",
+    "name": "Example News",
+    "version": "1.0",
+    "author": "Someone",
+    "kind": "news",
+    "hosts": ["news.example.net"],
+    "ask": {"url": "https://news.example.net/music?since={date.from}", "by": "all"},
+    "answer": {
+        "items": "$.stories[*]",
+        "fields": {
+            "title": "$.headline",
+            "link": "$.url",
+            "published": "$.at",
+            "summary": "$.standfirst",
+            "id": "$.id",
+        },
+    },
+    "attribution": "News from Example",
 }
 
 
@@ -147,6 +201,36 @@ def test_fields_are_checked_as_they_come() -> None:
     assert gig["starts"] == (dt.date(2027, 3, 1), "20:00")
     assert "link" not in gig  # (only http and https)
     assert gig["latitude"] == 59.29 and gig["performers"] == ["Radiohead", "Support"]
+
+
+def test_lyrics_and_texts_keep_their_lines_and_never_html() -> None:
+    lyrics, _ = read(_file(LYRICS))
+    [found] = kinds.results(lyrics, {"text": "Rain down\r\n\r\n\r\nCome on\x07 rain  "})
+    assert found["plain"] == "Rain down\n\nCome on  rain"
+    assert kinds.results(lyrics, {"text": "Rain<br>down"}) == [{}]  # (refused, not cleaned)
+    with pytest.raises(ManifestError, match='"synced" or "plain" is needed'):
+        read(_file(LYRICS, answer={"fields": {"instrumental": "$.none"}}))
+    with pytest.raises(ManifestError, match="can't ask by"):
+        read(_file(LYRICS, ask={**LYRICS["ask"], "by": "album"}))
+    with pytest.raises(ManifestError, match="can't be used here"):
+        read(_file(TEXTS, ask={"url": "https://bios.example.net/{track.title}", "by": "artist"}))
+
+
+def test_news_times_are_moments_and_news_needs_its_list() -> None:
+    at = dt.datetime(2026, 12, 24, 9, 30, tzinfo=dt.UTC)
+    for value in (
+        "2026-12-24T09:30:00Z",
+        "2026-12-24T10:30:00+01:00",
+        "Thu, 24 Dec 2026 09:30:00 GMT",
+    ):
+        assert kinds.CHECKS["datetime"](value) == at
+    assert kinds.CHECKS["datetime"](int(at.timestamp() * 1000)) == at
+    assert kinds.CHECKS["datetime"]("2026-12-24T09:30") == at  # (no zone: UTC)
+    assert kinds.CHECKS["datetime"]("soon") is None
+    with pytest.raises(ManifestError, match=r"answer\.items is needed"):
+        read(_file(NEWS, answer={"fields": NEWS["answer"]["fields"]}))
+    with pytest.raises(ManifestError, match="can't be used here"):
+        read(_file(NEWS, ask={"url": "https://news.example.net/{artist.name}", "by": "all"}))
 
 
 @pytest.fixture
@@ -377,3 +461,173 @@ def test_the_example_plugins_are_fine() -> None:
     for path in examples:
         found, _ = read(path.read_bytes())
         assert found.id == path.stem
+
+
+@pytest.mark.db
+async def test_a_lyrics_plugin_is_asked_when_lrclib_has_none(
+    app: FastAPI,
+    plex: FakePlex,
+    public_hosts: None,
+    music: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LRCLIB first; a lyrics plugin after it, for a track it has nothing for. What the
+    plugin found says so; it's asked with LRCLIB off too, and removed, it's forgotten."""
+    from humpback.tags import lrclib
+    from humpback.worker import scan_music_files
+
+    monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
+    plex.router.get("https://lrclib.net/api/get").mock(return_value=httpx.Response(404))
+    plex.router.get("https://lrclib.net/api/search").mock(return_value=httpx.Response(200, json=[]))
+    asked = plex.router.get("https://lyrics.example.net/find").mock(
+        return_value=httpx.Response(200, json={"lrc": "[00:12.30] Rain down"})
+    )
+    owner, sid = await owner_with_files(app, music)
+    scan = (await owner.post(f"/api/libraries/{sid}/files/scans", headers=CSRF)).json()
+    await scan_music_files.func(scan_id=scan["id"])
+    lyrics = f"/api/libraries/{sid}/player/tracks/300/lyrics"
+
+    # Added but off: only LRCLIB is asked.
+    await owner.post("/api/admin/plugins/file", json={"text": _file(LYRICS)}, headers=CSRF)
+    found = (await owner.post(f"{lyrics}/search", headers=CSRF)).json()
+    assert found["kind"] == "none" and not asked.called
+
+    await owner.put("/api/admin/plugins/example-lyrics", json={"on": True}, headers=CSRF)
+    await owner.put("/api/admin/services/lrclib", json={"enabled": False}, headers=CSRF)
+    found = (await owner.post(f"{lyrics}/search", headers=CSRF)).json()
+    assert found["kind"] == "synced" and found["credit"] == "Lyrics from Example"
+    assert [line["text"] for line in found["lines"]] == ["Rain down"]
+    assert asked.calls.last.request.url.params["title"] == "Paranoid Android"
+    assert (await owner.get(lyrics)).json() == found
+
+    removed = await owner.delete("/api/admin/plugins/example-lyrics", headers=CSRF)
+    assert removed.status_code == 204
+    assert (await owner.get(lyrics)).json()["kind"] == "none"
+
+
+@pytest.mark.db
+async def test_a_text_plugin_writes_after_the_built_in_sources(
+    app: FastAPI, plex: FakePlex, public_hosts: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A text plugin is asked about artists beside Wikipedia and the rest, and its text
+    shows after theirs, named, while it's on. It isn't given to other servers."""
+    from humpback.federation import texts
+
+    owner = await signed_in(app)
+    radiohead = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+    plex.router.get(f"https://bios.example.net/artist/{radiohead}").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "bio": "Radiohead are an English rock band.\n\nFormed in Abingdon.",
+                "page": "https://bios.example.net/radiohead",
+                "licence": "CC BY 4.0",
+            },
+        )
+    )
+
+    async def links(_: Any, kind: str, mbid: str) -> dict[str, Any]:
+        return {"id": mbid, "name": "Radiohead"}
+
+    monkeypatch.setattr(about, "_links", links)
+    await owner.post("/api/admin/plugins/file", json={"text": _file(TEXTS)}, headers=CSRF)
+    await owner.put("/api/admin/plugins/example-bios", json={"on": True}, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        await about.set_order(db, [], set(about.ASKED))  # (only the plugin is asked)
+        await db.commit()
+        assert await about.asked(db, "artist") == ["plugin:example-bios"]
+        assert await about.asked(db, "album") == []  # (it writes about artists)
+        async with httpx.AsyncClient() as http:
+            [row] = await about.look_up_all(db, http, "artist", radiohead)
+        assert (row.source, row.licence, row.url) == (
+            "plugin:example-bios",
+            "CC BY 4.0",
+            "https://bios.example.net/radiohead",
+        )
+        assert row.text == "Radiohead are an English rock band.\n\nFormed in Abingdon."
+
+        from humpback.api.routes.library.parts import about_for
+
+        shown, looking = await about_for(db, "artist", radiohead, None)
+        assert shown is not None and not looking
+        assert (shown.source, shown.licence) == ("Example Bios", "CC BY 4.0")
+        # (Never given to other servers: not one of the sources they can check.)
+        given = await db.scalars(select(AboutText.source).where(*texts._ours()))
+        assert list(given) == []
+
+    await owner.put("/api/admin/plugins/example-bios", json={"on": False}, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert (await about_for(db, "artist", radiohead, None))[0] is None
+    await owner.delete("/api/admin/plugins/example-bios", headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert (
+            await db.get(AboutText, (about.key("artist", radiohead), "plugin:example-bios")) is None
+        )
+
+
+@pytest.mark.db
+async def test_a_news_plugin_is_one_more_of_the_servers_feeds(
+    app: FastAPI, plex: FakePlex, public_hosts: None
+) -> None:
+    """A news plugin is asked with the feeds, its stories named by it; it isn't one of the
+    feeds the admins choose, and it goes with the plugin."""
+    from humpback import news
+    from humpback.db.models import NewsFeed
+    from tests.own import owner_with_own_library
+
+    now = dt.datetime.now(dt.UTC)
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "stories": [
+                    {
+                        "id": "a1",
+                        "headline": "Radiohead announce a tour",
+                        "url": "https://news.example.net/a1",
+                        "at": (now - dt.timedelta(hours=2)).isoformat(),
+                        "standfirst": "<b>Dates</b> in May.",
+                    },
+                    {"headline": "No address, so left out", "at": now.isoformat()},
+                    {
+                        "headline": "Too old to keep",
+                        "url": "https://news.example.net/old",
+                        "at": int((now - dt.timedelta(days=20)).timestamp()),
+                    },
+                ]
+            },
+        )
+
+    plex.router.get(url__startswith="https://news.example.net/music").mock(side_effect=answer)
+    owner, sid = await owner_with_own_library(app)
+    await owner.put("/api/news/admin", json={"enabled": True}, headers=CSRF)
+    await owner.post("/api/admin/plugins/file", json={"text": _file(NEWS)}, headers=CSRF)
+    await owner.put("/api/admin/plugins/example-news", json={"on": True}, headers=CSRF)
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        assert await news.refresh(db, http) == 1
+    since = (now - dt.timedelta(days=14)).date().isoformat()
+    assert asked[-1].url.params["since"] == since
+    [story] = (await owner.get("/api/news", params={"library_id": sid})).json()["stories"]
+    assert (story["title"], story["site"], story["link"]) == (
+        "Radiohead announce a tour",
+        "Example News",
+        "https://news.example.net/a1",
+    )
+    assert story["summary"] == "Dates in May."  # (no HTML, as in the feeds)
+    assert [s["name"] for s in (await owner.get("/api/news/sources")).json()] == ["Example News"]
+    # (Not one of the feeds admins choose: it's switched on and off in Plugins.)
+    admin = (await owner.get("/api/news/admin")).json()["feeds"]
+    assert "Example News" not in [f["title"] for f in admin]
+
+    # Off: its stories aren't shown; removed, they're gone.
+    await owner.put("/api/admin/plugins/example-news", json={"on": False}, headers=CSRF)
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        await news.refresh(db, http)
+    assert (await owner.get("/api/news", params={"library_id": sid})).json()["stories"] == []
+    await owner.delete("/api/admin/plugins/example-news", headers=CSRF)
+    async with get_sessionmaker()() as db:
+        assert list(await db.scalars(select(NewsFeed.id))) == []
