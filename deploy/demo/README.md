@@ -35,7 +35,8 @@ On the demo machine (about 4 cores and 8 GB of memory, for the sonic analysis):
    cp deploy/demo/compose.demo.yaml compose.override.yaml
    cp deploy/demo/env.example .env
    ```
-3. Fill in `.env`: its address, the two secrets, the tunnel's token and the music folder. In
+3. Fetch the music (see below), then fill in `.env`: its address, the two secrets, the tunnel's
+   token and the music folder. In
    Cloudflare (Zero Trust → Networks → Tunnels), give the tunnel that address as its public
    hostname, with the service `http://frontend:8080`.
 4. Start it: `docker compose up -d`. Open the address and make the admin account with the setup
@@ -55,6 +56,20 @@ On the demo machine (about 4 cores and 8 GB of memory, for the sonic analysis):
    0 4 * * *   cd /path/to/humpback && deploy/demo/reset.sh >> /var/log/humpback-review.log 2>&1
    */5 * * * * DEMO_URL=https://... PING_URL=https://hc-ping.com/... /path/to/humpback/deploy/demo/check.sh
    ```
+
+## The music
+
+`music.sh` fetches albums at random from the Internet Archive's netlabels collection: only those
+licensed CC BY, CC BY-SA or CC0, which may be played to anyone as long as they're credited. It
+needs `ia` (`uv tool install internetarchive`) and jq:
+
+```sh
+deploy/demo/music.sh 100 /srv/demo-music
+```
+
+It takes each album's own MP3, Ogg, Opus or AAC files, with its cover, and leaves out singles,
+radio shows and albums with no tags. Run it again to add more. Who to credit for each album is
+in `CREDITS.tsv` in the music folder.
 
 ## The health check
 
