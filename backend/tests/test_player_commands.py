@@ -13,9 +13,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from humpback.api.routes.player_remote import player_commands
+from humpback.api.routes.player_remote import player_line
 from humpback.db import get_sessionmaker
-from humpback.db.models import User
+from humpback.db.models import Library, User
 from humpback.own_plays import device_name, player_of
 from humpback.player import commands
 from tests.fakes import CSRF, FakePlex
@@ -163,24 +163,27 @@ async def test_an_open_line_hears_at_once(app: FastAPI) -> None:
 
 @pytest.mark.db
 async def test_the_line_says_what_the_player_hasnt_done_yet(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tests.own import signed_in
-
-    await signed_in(app)
+    await _queue(app, plex, folder)
     async with get_sessionmaker()() as db:
         user = await db.scalar(select(User))
-        assert user is not None
+        library_id = await db.scalar(select(Library.id).where(Library.kind == "own"))
+        assert user is not None and library_id is not None
         await commands.send(
             db, user.id, PLAYER, "pause", by_client="Humpback on Studio Mac", take_over=True
         )
         await db.commit()
     monkeypatch.setattr(
         "humpback.api.routes.player_remote.get_connection",
-        lambda *_: asyncio.sleep(0, SimpleNamespace(library_id=1)),
+        lambda *_: asyncio.sleep(0, SimpleNamespace(library_id=library_id)),
     )
+    browser = SimpleNamespace(headers={"user-agent": "Mozilla/5.0 (Macintosh) Firefox/133.0"})
     async with get_sessionmaker()() as db:
-        answer = await player_commands(1, db, user, PLAYER)
+        answer = await player_line(library_id, db, user, browser, PLAYER)  # type: ignore[arg-type]
     lines = answer.body_iterator
     assert await anext(lines) == "retry: 3000\n\n"
     event = await anext(lines)

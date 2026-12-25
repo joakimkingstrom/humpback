@@ -3456,28 +3456,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/libraries/{library_id}/player/commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Player Commands
-         * @description A line open to this player down which it's told what to do (server-sent events): each
-         *     a `command` event, its data a PlayerCommandOut. Kept while the players move to GET
-         *     …/player/line, which says this and more.
-         */
-        get: operations["player_commands_api_libraries__library_id__player_commands_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/libraries/{library_id}/player/moar/seen": {
         parameters: {
             query?: never;
@@ -27881,7 +27859,7 @@ export interface components {
          * @description The queue's version once the server has seen to what started (a DJ's tracks put in, a
          *     station kept ten ahead): when it's newer than the player's, the player reads it again.
          *     And what the player's been told and hasn't done, for one with no line open (GET
-         *     …/player/commands).
+         *     …/player/line).
          */
         TimelineOut: {
             /**
@@ -35046,39 +35024,6 @@ export interface operations {
                 /** @description Whether this player can start sound without a click (a browser tab nobody has clicked can't): kept for it, as its timelines' `can_start` is. A tab opens another line once someone clicks in it. */
                 can_start?: boolean | null;
             };
-            header: {
-                "x-humpback-player": string;
-            };
-            path: {
-                library_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Server-sent events. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    player_commands_api_libraries__library_id__player_commands_get: {
-        parameters: {
-            query?: never;
             header: {
                 "x-humpback-player": string;
             };
