@@ -156,6 +156,37 @@ async def test_a_station_plays_on_from_the_server(
     ).status_code == 409
 
 
+async def test_a_new_dj_is_a_new_version(
+    app: FastAPI,
+    plex: FakePlex,
+    picks: dict[str, Any],
+) -> None:
+    # Every player playing the queue shows its DJ: a change of DJ is a new version (so a
+    # player told by another reads the queue again), even when no track comes or goes.
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/player"
+    made = await owner.post(
+        f"{base}/queues", json={"kind": "songs", "item_keys": [300, 301]}, headers=HEAD
+    )
+    queue = made.json()
+    await _started(owner, base, queue, 0)
+    queue = await _queue(owner, base, queue["queue_id"])
+    picks["dj"] = {300: "close"}
+    url = f"{base}/queues/{queue['queue_id']}/dj"
+
+    on = (await owner.put(url, json={"dj": "freeze"}, headers=HEAD)).json()
+    assert on["dj"] == "freeze" and _by(on) == ["you", "you"]
+    assert on["version"] > queue["version"]
+    assert (await _queue(owner, base, queue["queue_id"]))["version"] == on["version"]
+
+    off = (await owner.put(url, json={"dj": None}, headers=HEAD)).json()
+    assert off["dj"] is None and _by(off) == ["you", "you"]
+    assert off["version"] > on["version"]
+    # The same again changes nothing.
+    again = (await owner.put(url, json={"dj": None}, headers=HEAD)).json()
+    assert again["version"] == off["version"]
+
+
 async def test_a_dj_on_anything_follows_the_person(
     app: FastAPI,
     plex: FakePlex,
