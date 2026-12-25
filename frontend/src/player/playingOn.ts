@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ApiError, errorMessage } from '../api/client'
 import {
@@ -15,7 +15,16 @@ import {
   type QueueSource,
 } from '../api/player'
 import type { Schemas } from '../api/client'
-import { heardAt, lineLibrary, onCommandAnswer, otherPlayers, subscribeOtherPlayers, useOtherPlayers } from './commands'
+import {
+  heardAt,
+  lineLibrary,
+  onCommandAnswer,
+  onRated,
+  otherPlayers,
+  subscribeOtherPlayers,
+  useOtherPlayers,
+  type Rated,
+} from './commands'
 import * as engine from './engine'
 import { nativeBridge } from './native'
 import { playerName } from './playerName'
@@ -111,6 +120,12 @@ export function useShownPlayer(): engine.PlayerState {
     placeholderData: (before) => before,
     staleTime: Infinity,
   })
+  // (A track rated, here or elsewhere: the other player's queue as read here follows.)
+  const qc = useQueryClient()
+  useEffect(
+    () => onRated((r) => qc.setQueriesData<Queue>({ queryKey: ['player', libraryId, 'remote-queue'] }, (q) => q && withRating(q, r))),
+    [qc, libraryId],
+  )
   const now = useClock(other !== null)
   if (!other || libraryId === null) return own
   return shownState(own, other, libraryId, queue.data ?? null, now)
@@ -136,6 +151,12 @@ function useClock(on: boolean): number {
     return () => clearInterval(timer)
   }, [on])
   return now
+}
+
+/** A queue with a track's new rating (the same queue when it hasn't the track). */
+export function withRating(q: Queue, r: Rated): Queue {
+  if (!q.items.some((x) => x.item_key === r.item_key)) return q
+  return { ...q, items: q.items.map((x) => (x.item_key === r.item_key ? { ...x, user_rating: r.user_rating } : x)) }
 }
 
 /** Another player's state, as this player's is kept: its queue around the track it's on, its

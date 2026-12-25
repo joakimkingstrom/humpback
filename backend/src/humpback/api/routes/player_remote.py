@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import time
 from collections.abc import AsyncIterator, Iterable
 from typing import Annotated
@@ -264,8 +265,10 @@ async def player_line(
     """This player's line (server-sent events), open while it is: what makes it one the
     others can choose. Down it come `command` events (a PlayerCommandOut: what it's told, the
     ones not done yet first), `player` events (a PlayerOut: another of your players, each at
-    first and again as it changes: what it plays, its volume, whether it's open) and `answer`
-    events (a CommandAnswerOut: a command this player sent has been done). Closed after ten
+    first and again as it changes: what it plays, its volume, whether it's open), `answer`
+    events (a CommandAnswerOut: a command this player sent has been done) and `rated` events
+    (`{"item_key": …, "user_rating": …}`, 0 to 10 or null: you rated a track, here or on
+    another of your players or pages). Closed after ten
     minutes: the player opens another."""
     conn = await get_connection(db, user, library_id)
     user_id, library, me = user.id, conn.library_id, x_humpback_player
@@ -315,6 +318,8 @@ async def player_line(
                         if answer.done_at is not None:
                             since = max(since, answer.done_at)
                         yield f"event: answer\ndata: {_answer_out(answer).model_dump_json()}\n\n"
+                    for rating in commands.hub.ratings(woken):
+                        yield f"event: rated\ndata: {json.dumps(rating)}\n\n"
                     for out in others:
                         if shown.get(out.player) != (key := _shown(out)):
                             shown[out.player] = key

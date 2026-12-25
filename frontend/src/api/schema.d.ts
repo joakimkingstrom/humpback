@@ -3441,8 +3441,10 @@ export interface paths {
          * @description This player's line (server-sent events), open while it is: what makes it one the
          *     others can choose. Down it come `command` events (a PlayerCommandOut: what it's told, the
          *     ones not done yet first), `player` events (a PlayerOut: another of your players, each at
-         *     first and again as it changes: what it plays, its volume, whether it's open) and `answer`
-         *     events (a CommandAnswerOut: a command this player sent has been done). Closed after ten
+         *     first and again as it changes: what it plays, its volume, whether it's open), `answer`
+         *     events (a CommandAnswerOut: a command this player sent has been done) and `rated` events
+         *     (`{"item_key": …, "user_rating": …}`, 0 to 10 or null: you rated a track, here or on
+         *     another of your players or pages). Closed after ten
          *     minutes: the player opens another.
          */
         get: operations["player_line_api_libraries__library_id__player_line_get"];

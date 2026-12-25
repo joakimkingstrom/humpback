@@ -356,3 +356,63 @@ async def test_a_line_is_seen_while_the_others_play(
                 task.cancel()
         await asyncio.wait({t for t in (plays, reader) if t is not None}, timeout=5)
         await commands.hub.stop()
+
+
+@pytest.mark.db
+async def test_a_rating_comes_down_every_line(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rated on one player (or the iPhone, controlling another): each line says so, so the
+    stars of the player that plays it follow, and the remote's of the one controlling it. An
+    undo says the rating it went back to."""
+    owner, base, queue = await _queue(app, plex, folder)
+    await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)
+    library_id = (await _row(PLAYER)).library_id
+    assert library_id is not None
+    monkeypatch.setattr(
+        "humpback.api.routes.player_remote.get_connection",
+        lambda *_: asyncio.sleep(0, SimpleNamespace(library_id=library_id)),
+    )
+    phone = SimpleNamespace(headers={"user-agent": "HumpbackiOS/0.5"})
+    async with get_sessionmaker()() as db:
+        user = await db.scalar(select(User))
+        assert user is not None
+        answer = await player_line(library_id, db, user, phone, PHONE)  # type: ignore[arg-type]
+    lines = answer.body_iterator
+    heard: list[str] = []
+
+    async def reading() -> None:
+        async for line in lines:
+            heard.append(str(line))
+
+    async def said(what: str) -> list[str]:
+        for _ in range(100):
+            if found := [x for x in heard if x.startswith(what)]:
+                return found
+            await asyncio.sleep(0.05)
+        return []
+
+    reader = asyncio.create_task(reading())
+    ratings = base.removesuffix("/player") + "/ratings"
+    try:
+        assert await said("event: player\n")
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+        rating = {"item_key": queue["key"], "rating": 8}
+        rated = await owner.post(ratings, json=rating, headers=HEAD)
+        assert rated.status_code == 200, rated.text
+        [first] = await said("event: rated\n")
+        assert first == (
+            f'event: rated\ndata: {{"item_key": {queue["key"]}, "user_rating": 8.0}}\n\n'
+        )
+        heard.clear()
+        undone = await owner.post(f"{ratings}/undo", headers=HEAD)
+        assert undone.status_code == 200, undone.text
+        [back] = await said("event: rated\n")
+        assert f'"item_key": {queue["key"]}, "user_rating": null' in back
+    finally:
+        reader.cancel()
+        await asyncio.wait({reader}, timeout=5)
+        await commands.hub.stop()
