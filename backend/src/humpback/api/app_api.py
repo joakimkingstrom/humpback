@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 46
+API_LEVEL = 47
 API_OLDEST = 38
 
 L = "/api/libraries/{library_id}"
@@ -112,6 +112,9 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/game/playlist"),
     ("get", "/api/game/stats"),
     ("post", "/api/game/results"),
+    # Guess the intro offline: rounds made ahead with their answers, and the names to guess from.
+    ("post", f"{L}/game/packs"),
+    ("get", f"{L}/game/names"),
     ("get", "/api/game/leaderboard"),
     # About and lyrics.
     ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
@@ -206,6 +209,9 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", "/api/six-degrees/{game_id}/undo"),
     ("post", "/api/six-degrees/{game_id}/give-up"),
     ("get", "/api/six-degrees/leaderboard"),
+    # Offline Six degrees packs: games with their ways to play offline, and each one played.
+    ("post", f"{L}/six-degrees/packs"),
+    ("post", "/api/six-degrees/{game_id}/played"),
     ("get", "/api/parties"),
 )
 

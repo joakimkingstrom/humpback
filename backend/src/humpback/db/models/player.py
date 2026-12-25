@@ -127,6 +127,9 @@ class SixDegreesGame(Base):
     # has. None: one player. Such a game counts only among the parties, not on the leaderboard.
     players: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     each: Mapped[int | None] = mapped_column(SmallInteger)
+    # A game made for playing offline (a pack, for the iPhone app): its rounds went to the phone
+    # with their ways, and it's kept unplayed until then. None: played here.
+    kept_until: Mapped[dt.datetime | None]
     started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[dt.datetime | None]
 

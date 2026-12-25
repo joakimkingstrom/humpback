@@ -396,3 +396,64 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
     assert await check(301, 990) == {"correct": True, "artist_correct": True}
     assert await check(990, 301) == {"correct": True, "artist_correct": True}
     assert await check(990, 303) == {"correct": False, "artist_correct": True}  # Lucky
+
+
+async def test_guess_the_intro_offline(
+    app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
+) -> None:
+    """Rounds made ahead for the iPhone app, each with its answer, and the names to guess from:
+    a guess is right offline when its `core` and `by` match the answer's, as `…/check` has it."""
+    import datetime as dt
+
+    from humpback.api.routes.game import core_title
+
+    lib = plex.library
+    lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/game"
+    resp = await owner.post(
+        f"{base}/packs", json={"mode": "track", "item_keys": [300, 301, 99999]}, headers=CSRF
+    )
+    assert resp.status_code == 200, resp.text
+    paranoid, karma, gone = resp.json()
+    assert paranoid["item_key"] == 300 and paranoid["playable"] is True
+    assert paranoid["preview"]["item_key"] == 300 and paranoid["answer"]["by"] == "radiohead"
+    assert (karma["playable"], karma["reason"], karma["answer"]) == (False, "quiet-intro", None)
+    assert (gone["item_key"], gone["playable"], gone["answer"]) == (99999, False, None)
+    [album] = (
+        await owner.post(f"{base}/packs", json={"mode": "album", "item_keys": [200]}, headers=CSRF)
+    ).json()
+    assert album["answer"]["core"] == core_title("OK Computer")
+    [artist] = (
+        await owner.post(f"{base}/packs", json={"mode": "artist", "item_keys": [100]}, headers=CSRF)
+    ).json()
+    assert artist["answer"] == {"core": None, "by": "radiohead"}
+
+    resp = await owner.get(f"{base}/names")
+    assert resp.status_code == 200, resp.text
+    names = resp.json()
+    assert {a["title"] for a in names["artists"]} >= {"Radiohead", "Portishead"}
+    assert [t["title"] for t in names["tracks"]].count("Karma Police") == 1  # once
+    same = next(t for t in names["tracks"] if t["item_key"] == 300)
+    assert (same["core"], same["by"]) == (paranoid["answer"]["core"], paranoid["answer"]["by"])
+    assert same["subtitle"] == "Radiohead" and same["artist"] == 100
+    ok = next(a for a in names["albums"] if a["item_key"] == 200)
+    assert (ok["core"], ok["by"]) == (album["answer"]["core"], album["answer"]["by"])
+
+    # A round played offline is counted when it was played.
+    when = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    resp = await owner.post(
+        "/api/game/results",
+        json={
+            "mode": "track",
+            "correct": True,
+            "points": 20,
+            "streak": 1,
+            "played_at": when.isoformat(),
+        },
+        headers=CSRF,
+    )
+    assert resp.status_code == 200, resp.text
+    [row] = (await owner.get("/api/game/leaderboard")).json()
+    played = dt.datetime.fromisoformat(row["last_played_at"])
+    assert abs((played - when).total_seconds()) < 1

@@ -481,6 +481,57 @@ class GameResultIn(BaseModel):
     correct: bool
     points: int = Field(ge=0, le=100)
     streak: int = Field(ge=0, le=100_000)
+    played_at: dt.datetime | None = Field(
+        default=None,
+        description="When the round was played, for one played offline and sent later (at "
+        "most 30 days back); None: now.",
+    )
+
+
+class GamePackIn(BaseModel):
+    mode: GameMode
+    item_keys: list[int] = Field(
+        min_length=1, max_length=10, description="The cards to make rounds for, in order."
+    )
+
+
+class GameAnswerOut(BaseModel):
+    """What a guess is checked against, for the phone to check guesses offline as `…/check`
+    does: the same `by` (or the same item), and for tracks and albums the same `core` too."""
+
+    core: str | None = Field(
+        description="Tracks and albums: the title as guesses are compared (versions and "
+        "editions left out)."
+    )
+    by: str | None = Field(description="Who it's by, as guesses are compared.")
+
+
+class GamePackRoundOut(GameRoundOut):
+    """A round made ahead, to play offline: its music, and its answer."""
+
+    item_key: int = Field(description="The card it's for.")
+    answer: GameAnswerOut | None = Field(description="None: not playable.")
+
+
+class GameNameOut(BaseModel):
+    """An artist, album or track as a guess: the name, and what it's compared by."""
+
+    item_key: int
+    title: str
+    subtitle: str | None = Field(description="Albums and tracks: who it's by, as shown.")
+    artist: int | None = Field(description="Tracks: the artist's key.")
+    core: str | None = Field(description="Albums and tracks: the title as compared.")
+    by: str | None = Field(description="Who it's by, as compared.")
+
+
+class GameNamesOut(BaseModel):
+    """Every artist, album and track a guess can be (as `…/search` finds them), the best known
+    first, for guessing offline: the iPhone app keeps them with the rounds it takes along.
+    Each track is here once, however many releases have it."""
+
+    artists: list[GameNameOut]
+    albums: list[GameNameOut]
+    tracks: list[GameNameOut]
 
 
 class GameStatsOut(BaseModel):
@@ -792,6 +843,87 @@ class SixDegreesStepOut(BaseModel):
     scores: list[int] | None = Field(
         default=None, description="Taking turns: each player's score so far, in their order."
     )
+
+
+class SixDegreesPackIn(BaseModel):
+    level: SixDegreesLevel = "medium"
+    games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
+
+
+class SixDegreesPackRoundOut(BaseModel):
+    """A round to play offline, with everything the server keeps to itself online."""
+
+    start: int
+    goal: int
+    shortest: int = Field(description="The clicks the shortest way takes.")
+    way: list[int] = Field(description="One of the shortest ways, the start and goal included.")
+    to_goal: dict[int, int] = Field(
+        description="Every artist that can reach the goal in `most_clicks` or fewer, and how "
+        "many clicks from it: for the colours, and for what each step can offer."
+    )
+
+
+class SixDegreesPackGameOut(BaseModel):
+    id: int
+    level: SixDegreesLevel
+    rounds: list[SixDegreesPackRoundOut]
+    kept_until: dt.datetime = Field(description="Played after this, it's no longer taken.")
+
+
+class SixDegreesPackRules(BaseModel):
+    """The rules the server plays by, for the phone to play the same way offline: each step
+    offers `choices` of the artist's Sounds like that can still reach the goal, one of them a
+    click nearer (the way's next artist while on it); the rest on Easy any, on Medium ones no
+    nearer first, on Hard ones just as near first, then ones further; the artists not shown yet
+    in the game first, and the ones the path has been through last."""
+
+    rounds: int = Field(description="Rounds in a game.")
+    seconds: int = Field(description="The time for each click.")
+    most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
+    choices: int = Field(description="Artists offered at each step.")
+    backsies: int = Field(description="Goes back each round.")
+    top: int = Field(description="Points for reaching the goal the shortest way...")
+    click_share: float = Field(description="...this share less for each click more...")
+    least_share: float = Field(description="...down to this share...")
+    speed_share: float = Field(
+        description="...and up to this share more for quick clicks (each click's share of the "
+        "time left, on average). Points round half to even."
+    )
+
+
+class SixDegreesPackOut(BaseModel):
+    games: list[SixDegreesPackGameOut]
+    rules: SixDegreesPackRules
+    artists: list[SixDegreesArtistOut] = Field(description="Every artist the rounds can reach.")
+    sounds_like: dict[int, list[int]] = Field(
+        description="Each of those artists' Sounds like, nearest first (only ones among them)."
+    )
+
+
+class SixDegreesPlayedStepIn(BaseModel):
+    artist: int | None = Field(
+        default=None, description="The artist clicked; None: the time ran out (or a backsy)."
+    )
+    ms: int = Field(default=0, ge=0, le=600_000, description="How long the click took.")
+    back: bool = Field(default=False, description="A backsy: back to the artist before.")
+
+
+class SixDegreesPlayedRoundIn(BaseModel):
+    steps: list[SixDegreesPlayedStepIn] = Field(max_length=200, description="In order.")
+    gave_up: bool = Field(default=False, description="It ended by giving up.")
+
+
+class SixDegreesPlayedIn(BaseModel):
+    """A game from a pack, played offline: every round's steps, sent once the phone is back
+    online."""
+
+    rounds: list[SixDegreesPlayedRoundIn] = Field(min_length=1, max_length=20)
+    finished_at: dt.datetime = Field(description="When the last round ended.")
+
+
+class SixDegreesPlayedOut(BaseModel):
+    score: int
+    reached: int = Field(description="Rounds whose goal was reached.")
 
 
 class PartyOut(BaseModel):

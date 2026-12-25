@@ -4,6 +4,7 @@ by level and by the clicks more than the shortest way."""
 
 from __future__ import annotations
 
+import datetime as dt
 import random
 
 import pytest
@@ -330,3 +331,107 @@ async def test_taking_turns_at_six_degrees(app: FastAPI) -> None:
     [party] = (await owner.get("/api/parties")).json()
     assert party["game"] == "six_degrees" and party["level"] == "medium"
     assert party["players"] == ["Sam", "Alex", "Jo"] and party["scores"] == [0, alex, 0]
+
+
+def test_a_round_played_offline_is_played_again_here() -> None:
+    # The line 1 → 2 → ... → 7 → 1, the goal 4: 1 is three clicks from it.
+    to_goal = six_degrees.distances_to(LINE, 4)
+    step = six_degrees.Step
+    quick = [step(2), step(3), step(4)]
+    done = six_degrees.replay("medium", 1, 4, 3, to_goal, quick, gave_up=False)
+    assert done.outcome == "reached" and done.path == [1, 2, 3, 4] and done.clicks == 3
+    assert done.points == six_degrees.points("medium", 3, 3, [0, 0, 0])
+    # A backsy takes a click back; the time running out counts as one.
+    slow = [step(2, 30_000), step(back=True), step(None, 30_000), step(2), step(3), step(4)]
+    done = six_degrees.replay("medium", 1, 4, 3, to_goal, slow, gave_up=False)
+    assert done.undos == 1 and done.wasted == 1 and done.clicks == 4
+    assert done.ms == [30_000, 30_000, 0, 0, 0]
+    assert done.points == six_degrees.points("medium", 4, 3, done.ms)
+    # Given up: no points.
+    done = six_degrees.replay("medium", 1, 4, 3, to_goal, [step(2)], gave_up=True)
+    assert done.outcome == "gave_up" and done.points is None
+    # Out of clicks.
+    out = [step(None)] * six_degrees.MOST_CLICKS
+    assert six_degrees.replay("medium", 1, 4, 3, to_goal, out, gave_up=False).outcome == (
+        "out_of_clicks"
+    )
+    # What couldn't have been played so.
+    for steps, gave_up in (
+        ([step(4)], False),  # straight to the goal, three clicks away
+        ([step(99)], False),  # an artist that can't reach it
+        ([step(back=True)], False),  # nothing to go back to
+        ([step(2), step(back=True)] * 3 + [step(2), step(3), step(4)], False),  # 3 backsies
+        ([step(2)], False),  # it didn't end
+        (quick, True),  # given up after it ended
+        ([*quick, step(None)], False),  # a step after the end
+    ):
+        with pytest.raises(ValueError):
+            six_degrees.replay("medium", 1, 4, 3, to_goal, steps, gave_up=gave_up)
+
+
+@pytest.mark.db
+async def test_offline_packs_of_six_degrees(app: FastAPI) -> None:
+    """Games for the iPhone app to play offline: the ways and distances go along, the steps
+    come back and are played again here, and the game counts like one played here."""
+    owner, sid = await owner_with_own_library(app, _more(), ARTISTS | RECORDS)
+    await _sounds_like(sid)
+    packs = f"/api/libraries/{sid}/six-degrees/packs"
+    resp = await owner.post(packs, json={"level": "hard", "games": 2}, headers=CSRF)
+    assert resp.status_code == 201, resp.text
+    pack = resp.json()
+    rules = pack["rules"]
+    assert (rules["rounds"], rules["choices"], rules["backsies"], rules["top"]) == (5, 6, 1, 400)
+    assert len(pack["games"]) == 2
+    first, second = pack["games"]
+    assert len(first["rounds"]) == 5
+    names = {a["key"]: a["title"] for a in pack["artists"]}
+    sounds_like = {int(k): v for k, v in pack["sounds_like"].items()}
+    for r in first["rounds"]:
+        to_goal = {int(k): d for k, d in r["to_goal"].items()}
+        assert to_goal[r["start"]] == r["shortest"] == len(r["way"]) - 1
+        assert to_goal[r["goal"]] == 0 and set(to_goal) <= set(names)
+        # Each step of the way is one of the one before's Sounds like.
+        assert all(b in sounds_like[a] for a, b in zip(r["way"], r["way"][1:], strict=False))
+
+    # Not played here a click at a time, and it doesn't count until it's played.
+    moves = f"/api/six-degrees/{first['id']}/moves"
+    click = {"round": 0, "artist": None, "ms": 1}
+    assert (await owner.post(moves, json=click, headers=CSRF)).status_code == 409
+    assert (await owner.get("/api/six-degrees/leaderboard")).json() == []
+
+    # Back online: the shortest way each round but the last, given up.
+    played = f"/api/six-degrees/{first['id']}/played"
+    rounds = [{"steps": [{"artist": k, "ms": 0} for k in r["way"][1:]]} for r in first["rounds"]]
+    rounds[-1] = {"steps": [], "gave_up": True}
+    when = dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)
+    body = {"rounds": rounds, "finished_at": when.isoformat()}
+    short = {"rounds": rounds[:4], "finished_at": when.isoformat()}
+    assert (await owner.post(played, json=short, headers=CSRF)).status_code == 422
+    cheat = {
+        "rounds": [{"steps": [{"artist": r["goal"]}]} for r in first["rounds"]],
+        "finished_at": when.isoformat(),
+    }
+    assert (await owner.post(played, json=cheat, headers=CSRF)).status_code == 422
+    friend = await signed_in(app, "friend", admin=owner)
+    assert (await friend.post(played, json=body, headers=CSRF)).status_code == 404
+    resp = await owner.post(played, json=body, headers=CSRF)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"score": 4 * 500, "reached": 4}
+    assert (await owner.post(played, json=body, headers=CSRF)).status_code == 409
+    [row] = (await owner.get("/api/six-degrees/leaderboard")).json()
+    assert row["points"] == 2000 and row["reached"] == 4 and row["rounds"] == 5
+    assert dt.datetime.fromisoformat(row["last_played_at"]) < dt.datetime.now(dt.UTC)
+
+    # Unplayed ones are kept a while, and an online game started meanwhile leaves them be.
+    assert (await owner.post(f"/api/libraries/{sid}/six-degrees", headers=CSRF)).status_code == 201
+    async with get_sessionmaker()() as db:
+        kept = await db.get(SixDegreesGame, second["id"])
+        assert kept is not None and kept.finished_at is None and kept.kept_until is not None
+    # Up to 30: more lets the oldest go.
+    for _ in range(3):
+        resp = await owner.post(packs, json={"level": "easy", "games": 10}, headers=CSRF)
+        assert resp.status_code == 201, resp.text
+    async with get_sessionmaker()() as db:
+        assert await db.get(SixDegreesGame, second["id"]) is None
+    gone = f"/api/six-degrees/{second['id']}/played"
+    assert (await owner.post(gone, json=body, headers=CSRF)).status_code == 404

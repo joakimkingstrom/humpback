@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "46"
+    "version": "47"
   },
   "components": {
     "schemas": {
@@ -2523,6 +2523,35 @@
         },
         "type": "object"
       },
+      "GameAnswerOut": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "core": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "core",
+          "by"
+        ],
+        "type": "object"
+      },
       "GameCheckIn": {
         "properties": {
           "guess": {
@@ -2584,6 +2613,176 @@
         ],
         "type": "object"
       },
+      "GameNameOut": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "core": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "title",
+          "subtitle",
+          "artist",
+          "core",
+          "by"
+        ],
+        "type": "object"
+      },
+      "GameNamesOut": {
+        "properties": {
+          "albums": {
+            "items": {
+              "$ref": "#/components/schemas/GameNameOut"
+            },
+            "type": "array"
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/GameNameOut"
+            },
+            "type": "array"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/GameNameOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "artists",
+          "albums",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "GamePackIn": {
+        "properties": {
+          "item_keys": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "track",
+              "album",
+              "artist"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "item_keys"
+        ],
+        "type": "object"
+      },
+      "GamePackRoundOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "playable": {
+            "type": "boolean"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "song_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "playable",
+          "reason",
+          "preview",
+          "item_key",
+          "answer"
+        ],
+        "type": "object"
+      },
       "GamePlaylistIn": {
         "properties": {
           "mode": {
@@ -2638,6 +2837,17 @@
               "artist"
             ],
             "type": "string"
+          },
+          "played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "points": {
             "maximum": 100.0,
@@ -10596,6 +10806,249 @@
         ],
         "type": "object"
       },
+      "SixDegreesPackGameOut": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kept_until": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesPackRoundOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "rounds",
+          "kept_until"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPackIn": {
+        "properties": {
+          "games": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          "level": {
+            "default": "medium",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SixDegreesPackOut": {
+        "properties": {
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesArtistOut"
+            },
+            "type": "array"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesPackGameOut"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/SixDegreesPackRules"
+          },
+          "sounds_like": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "games",
+          "rules",
+          "artists",
+          "sounds_like"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPackRoundOut": {
+        "properties": {
+          "goal": {
+            "type": "integer"
+          },
+          "shortest": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "to_goal": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "way": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "goal",
+          "shortest",
+          "way",
+          "to_goal"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPackRules": {
+        "properties": {
+          "backsies": {
+            "type": "integer"
+          },
+          "choices": {
+            "type": "integer"
+          },
+          "click_share": {
+            "type": "number"
+          },
+          "least_share": {
+            "type": "number"
+          },
+          "most_clicks": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "speed_share": {
+            "type": "number"
+          },
+          "top": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rounds",
+          "seconds",
+          "most_clicks",
+          "choices",
+          "backsies",
+          "top",
+          "click_share",
+          "least_share",
+          "speed_share"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPlayedIn": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesPlayedRoundIn"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rounds",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPlayedOut": {
+        "properties": {
+          "reached": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "reached"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPlayedRoundIn": {
+        "properties": {
+          "gave_up": {
+            "default": false,
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SixDegreesPlayedStepIn"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "type": "object"
+      },
+      "SixDegreesPlayedStepIn": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "back": {
+            "default": false,
+            "type": "boolean"
+          },
+          "ms": {
+            "default": 0,
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "SixDegreesPointsOut": {
         "properties": {
           "clicks": {
@@ -14122,6 +14575,99 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GameCheckOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/names": {
+      "get": {
+        "operationId": "game_names_api_libraries__library_id__game_names_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNamesOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "game"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/game/packs": {
+      "post": {
+        "operationId": "game_pack_api_libraries__library_id__game_packs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GamePackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GamePackRoundOut"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -20010,6 +20556,56 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/six-degrees/packs": {
+      "post": {
+        "operationId": "make_pack_api_libraries__library_id__six_degrees_packs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SixDegreesPackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesPackOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/sonic": {
       "get": {
         "operationId": "sonic_status_api_libraries__library_id__sonic_get",
@@ -21201,6 +21797,56 @@
         ]
       }
     },
+    "/api/six-degrees/{game_id}/played": {
+      "post": {
+        "operationId": "played_api_six_degrees__game_id__played_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SixDegreesPlayedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SixDegreesPlayedOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "six degrees"
+        ]
+      }
+    },
     "/api/six-degrees/{game_id}/undo": {
       "post": {
         "operationId": "undo_api_six_degrees__game_id__undo_post",
@@ -21626,6 +22272,6 @@
       }
     }
   },
-  "x-humpback-api-level": 46,
+  "x-humpback-api-level": 47,
   "x-humpback-api-oldest": 38
 }
