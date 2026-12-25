@@ -165,8 +165,10 @@ export const TABS: Tab[] = [
               {
                 slug: 'plugins',
                 label: 'Plugins',
-                about: 'Sources other people describe, for gigs and album ratings: added from an address or a file.',
-                keywords: 'plugins plugin sources add install manifest JSON gigs concerts album ratings scores',
+                about:
+                  'Sources other people describe, for gigs, album ratings, lyrics, texts, news, and pictures: added from the plugin index, an address, or a file.',
+                keywords:
+                  'plugins plugin sources add install manifest JSON index update gigs concerts album ratings scores lyrics texts biographies news pictures covers logos',
               },
               {
                 slug: 'other',

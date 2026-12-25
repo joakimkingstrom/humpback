@@ -7,9 +7,12 @@ import { api, unwrap, type Schemas } from './client'
 
 export type PluginInfo = Schemas['PluginOut']
 export type PluginCheck = Schemas['PluginCheckOut']
+export type PluginIndex = Schemas['PluginIndexOut']
+export type PluginIndexEntry = Schemas['PluginIndexEntryOut']
 
 const admin = ['admin', 'plugins'] as const
 const inUse = ['plugins', 'in-use'] as const
+const index = ['admin', 'plugins', 'index'] as const
 
 export function usePlugins() {
   return useQuery({ queryKey: admin, queryFn: () => unwrap(api.GET('/api/admin/plugins')) })
@@ -20,12 +23,35 @@ export function usePluginsInUse() {
   return useQuery({ queryKey: inUse, queryFn: () => unwrap(api.GET('/api/about/plugins')), staleTime: 5 * 60_000 })
 }
 
+/** What the plugin index lists, each with whether it's added here and has an update (the
+ * server fetches the index at most every ten minutes). */
+export function usePluginIndex() {
+  return useQuery({ queryKey: index, queryFn: () => unwrap(api.GET('/api/admin/plugins/index')), staleTime: 5 * 60_000 })
+}
+
 function useChanged() {
   const qc = useQueryClient()
   return () => {
-    void qc.invalidateQueries({ queryKey: admin })
+    void qc.invalidateQueries({ queryKey: admin }) // (the index's "added" and "update" too)
     void qc.invalidateQueries({ queryKey: inUse })
   }
+}
+
+export function useAddFromIndex() {
+  const changed = useChanged()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.POST('/api/admin/plugins/index', { body: { id } })),
+    onSuccess: changed,
+  })
+}
+
+/** The version the index lists now, in place of the one added. */
+export function useUpdatePlugin(id: string) {
+  const changed = useChanged()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/admin/plugins/{plugin_id}/update', { params: { path: { plugin_id: id } } })),
+    onSuccess: changed,
+  })
 }
 
 export function useAddPlugin() {

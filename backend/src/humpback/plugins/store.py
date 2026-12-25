@@ -60,6 +60,30 @@ async def add(db: AsyncSession, body: str | bytes, origin: str, url: str | None 
     return row
 
 
+def replace(row: Plugin, body: str | bytes, origin: str, url: str | None) -> None:
+    """Another version of an added plugin (an update from the index): its key and switch are
+    kept, but it's switched off when it now needs a key it hasn't been given, and a key it
+    no longer asks for goes. Raises ManifestError."""
+    manifest, sha = read(body)
+    was = manifest_of(row)
+    if manifest.id != row.id:
+        raise ManifestError(f"That's another plugin ({manifest.id}), not {row.id}.")
+    if (manifest.kind, manifest.answer.pictures) != (was.kind, was.answer.pictures):
+        raise ManifestError(
+            f"The new version of {manifest.name} supplies something else: remove it and add it"
+            " again."
+        )
+    row.manifest = json.loads(body)
+    row.sha256 = sha
+    row.origin = origin
+    row.origin_url = url
+    row.error = None
+    if manifest.key is None:
+        row.key_enc = None
+    elif not row.key_enc:
+        row.on = False
+
+
 def set_key(row: Plugin, settings: Settings, key: str | None) -> None:
     row.key_enc = token_cipher(settings).encrypt(key, purpose=PURPOSE) if key else None
 

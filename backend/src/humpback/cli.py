@@ -181,13 +181,23 @@ def cmd_import_plekstender(args: argparse.Namespace) -> int:
 
 
 def cmd_plugin(args: argparse.Namespace) -> int:
-    """Check a plugin's file (humpback.plugins.manifest), or print the format's JSON Schema."""
+    """Check a plugin's file (humpback.plugins.manifest), print the format's JSON Schema, or
+    print the index of a folder of plugins (humpback.plugins.index)."""
     import json
+    from pathlib import Path
 
-    from humpback.plugins import manifest
+    from humpback.plugins import index, manifest
 
     if args.action == "schema":
         print(json.dumps(manifest.schema(), indent=2))
+        return 0
+    if args.action == "index":
+        try:
+            built = index.build(Path(args.file or "."))
+        except manifest.ManifestError as exc:
+            print(f"Not a plugin Humpback can use: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(built, indent=2, ensure_ascii=False))
         return 0
     if not args.file:
         print("Name the plugin's file: humpback plugin check FILE", file=sys.stderr)
@@ -232,9 +242,16 @@ def main(argv: list[str] | None = None) -> None:
     took.add_argument("--user", required=True, help="Whose it becomes here: their name")
     took.set_defaults(func=cmd_import_plekstender)
 
-    plugin = sub.add_parser("plugin", help="Check a plugin's file, or print its JSON Schema")
-    plugin.add_argument("action", choices=["check", "schema"])
-    plugin.add_argument("file", nargs="?", help="The plugin's file (for check)")
+    plugin = sub.add_parser(
+        "plugin",
+        help="Check a plugin's file, print its JSON Schema, or print a plugin index",
+    )
+    plugin.add_argument("action", choices=["check", "schema", "index"])
+    plugin.add_argument(
+        "file",
+        nargs="?",
+        help="The plugin's file (check), or the folder with plugins/ in it (index; default .)",
+    )
     plugin.set_defaults(func=cmd_plugin)
 
     args = parser.parse_args(argv)
