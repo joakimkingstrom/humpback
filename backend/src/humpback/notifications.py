@@ -13,6 +13,7 @@ admins.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import httpx
@@ -32,6 +33,57 @@ SHARED_OFFER = "shared:offer:"  # + the offer's id (a PeerShare)
 # Something that stopped trying by itself, for admins (who look after the library) to fix:
 # + what (scan:<folder id or "all">, arrivals, tags).
 STUCK = "stuck:"
+NEW_MUSIC = "new-music:"  # + the library's id + ":" + when
+NEW_IN_LIBRARY = "New in your library"  # its title, + ": 2 albums"
+
+
+@dataclass(frozen=True)
+class Together:
+    """A type whose notifications are shown as one when they came close together: what the one
+    is called ("{n}": how many there are), and what each one's own title says around the part
+    that's its own (left out in the one's list)."""
+
+    title: str
+    before: str = ""
+    after: str = ""
+
+    def part(self, title: str) -> str:
+        return title.removeprefix(self.before).removesuffix(self.after)
+
+
+# By how their keys start. (Not here: what has a fix or an answer of its own, such as a
+# service that isn't working or a library offered.)
+TOGETHER = {
+    NEW_MUSIC: Together(NEW_IN_LIBRARY, before=f"{NEW_IN_LIBRARY}: "),
+    "top:": Together("News from your top 10s"),
+    DID_YOU_GO: Together("Did you go to these {n} gigs?", "Did you go to ", "?"),
+    "requests:decided:": Together("News of {n} music requests"),
+    f"{STUCK}plugin-update:": Together("Updates for {n} plugins", "An update for "),
+    f"{STUCK}plugin:": Together("{n} plugins aren't working", "The plugin ", " isn't working"),
+    f"{STUCK}scan:": Together("{n} scans failed"),
+}
+# Close together: each no longer than this after the one before.
+CLOSE = dt.timedelta(hours=6)
+
+
+def together(found: Sequence[Notification]) -> list[tuple[Together | None, list[Notification]]]:
+    """Notifications (the newest first) as they're shown: those of one type that came close
+    together as one, where its newest is; the rest each alone."""
+    out: list[tuple[Together | None, list[Notification]]] = []
+    latest: dict[tuple[str, int | None, str], list[Notification]] = {}
+    for n in found:
+        prefix = next((p for p in TOGETHER if n.key.startswith(p)), None)
+        if prefix is None:
+            out.append((None, [n]))
+            continue
+        same = (prefix, n.user_id, n.level)
+        group = latest.get(same)
+        if group is not None and group[-1].updated_at - n.updated_at <= CLOSE:
+            group.append(n)
+            continue
+        latest[same] = [n]
+        out.append((TOGETHER[prefix], latest[same]))
+    return out
 
 
 @dataclass(frozen=True)

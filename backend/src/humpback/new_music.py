@@ -43,7 +43,7 @@ from humpback.db.models import (
     Track,
     User,
 )
-from humpback.notifications import Problem, raise_problem
+from humpback.notifications import NEW_IN_LIBRARY, NEW_MUSIC, Problem, raise_problem
 
 log = logging.getLogger(__name__)
 
@@ -243,10 +243,10 @@ async def act(
     await raise_problem(
         db,
         Problem(
-            key=f"new-music:{library_id}:{now.isoformat()}",
+            key=f"{NEW_MUSIC}{library_id}:{now.isoformat()}",
             user_id=conn.user_id,
             level="info",
-            title=f"New in your library: {what}",
+            title=f"{NEW_IN_LIBRARY}: {what}",
             detail=" ".join([f"{detail}. {action}.", *notes]),
             link="/settings/about/jobs",
         ),

@@ -330,13 +330,25 @@ class ConnectionStatus(BaseModel):
     link: str | None = Field(default=None, description="Where it's set up or fixed.")
 
 
+class NotificationPart(BaseModel):
+    title: str
+    detail: str | None
+
+
 class NotificationOut(BaseModel):
     id: int
+    ids: list[int] = Field(
+        description="All it stands for: more than one when several of a type that came close "
+        "together are shown as one. Read, dismiss, and hide each of them."
+    )
     level: Literal["warning", "error", "info"] = Field(
         description="warning / error: something needs a look; info: news (new gigs)."
     )
     title: str
     detail: str | None
+    parts: list[NotificationPart] = Field(
+        description="What each of several shown as one says, the newest first; empty for one alone."
+    )
     link: str | None
     instance: bool = Field(description="About this Humpback (for admins), not just you.")
     first_at: dt.datetime

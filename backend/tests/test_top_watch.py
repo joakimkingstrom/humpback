@@ -60,7 +60,13 @@ async def test_top_10_news(app: FastAPI, plex: FakePlex) -> None:
 
     async def news() -> list[tuple[str, str | None, bool]]:
         items = (await owner.get("/api/notifications")).json()["items"]
-        return [(i["title"], i["detail"], i["read"]) for i in items if i["level"] == "info"]
+        # (Several at once are shown as one, listing what each says.)
+        return [
+            (p["title"], p["detail"], i["read"])
+            for i in items
+            if i["level"] == "info"
+            for p in i["parts"] or [i]
+        ]
 
     # Ten artists (30 listens down to 12, no ties), and one further down.
     for i in range(10):
@@ -81,6 +87,8 @@ async def test_top_10_news(app: FastAPI, plex: FakePlex) -> None:
         ("Hit by Zola Jesus is in your top 10 tracks", "#5 of all time, with 23 scrobbles.", False),
         ("Zola Jesus is in your top 10 artists", "#5 of all time, with 23 scrobbles.", False),
     ]
+    shown = (await owner.get("/api/notifications")).json()
+    assert [i["title"] for i in shown["items"]] == ["News from your top 10s"]
     assert await check() == 0  # no newer listens: nothing to do
 
     # Artist 02 overtakes Artist 01.
