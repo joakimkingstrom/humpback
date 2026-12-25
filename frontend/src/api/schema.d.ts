@@ -3704,6 +3704,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/game/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Game Pack
+         * @description Rounds to play offline (the iPhone app), one for each card, as `…/round` makes them, each
+         *     with its answer, for the phone to check guesses itself (with `…/names`). A card that's gone,
+         *     or can't be played, comes back not playable.
+         */
+        post: operations["game_pack_api_libraries__library_id__game_packs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/game/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Game Names
+         * @description Every artist, album and track a guess can be, the best known first, with what guesses
+         *     are compared by: for the iPhone app to guess offline as `…/search` and `…/check` would.
+         */
+        get: operations["game_names_api_libraries__library_id__game_names_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/game/check": {
         parameters: {
             query?: never;
@@ -3852,6 +3895,30 @@ export interface paths {
          *     first one ready to play. Taking turns (`players`): `each` rounds for each of them, in turn.
          */
         post: operations["start_api_libraries__library_id__six_degrees_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/six-degrees/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pack
+         * @description Games to play offline (the iPhone app): each round with its shortest way and how far
+         *     every artist is from the goal, the artists the rounds can reach with their Sounds like, and
+         *     the rules to play by. Played, a game's steps come back with `…/played`, and it counts like
+         *     any other. Unplayed games are kept for 30 days; a player keeps at most 30, so making more
+         *     lets the oldest go.
+         */
+        post: operations["make_pack_api_libraries__library_id__six_degrees_packs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9730,7 +9797,8 @@ export interface paths {
         put?: never;
         /**
          * Game Result
-         * @description Record a finished round: totals and the best streak per mode.
+         * @description Record a finished round: totals and the best streak per mode. One played offline says
+         *     when (`played_at`), so it falls in the right game on the scores page.
          */
         post: operations["game_result_api_game_results_post"];
         delete?: never;
@@ -9900,6 +9968,29 @@ export interface paths {
          * @description The round ends without points, and shows the shortest way.
          */
         post: operations["give_up_api_six_degrees__game_id__give_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/six-degrees/{game_id}/played": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Played
+         * @description A pack's game, played offline: every round's steps at once. Played again here, step by
+         *     step (`six_degrees.replay`), and counted like a game played here, when it was finished.
+         *     Sent twice, it's 409 the second time; let go (over 30 days, or past the 30 kept), 404; a
+         *     round that couldn't have been played so, 422.
+         */
+        post: operations["played_api_six_degrees__game_id__played_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15422,6 +15513,23 @@ export interface components {
             /** Bold Italic */
             bold_italic: boolean;
         };
+        /**
+         * GameAnswerOut
+         * @description What a guess is checked against, for the phone to check guesses offline as `…/check`
+         *     does: the same `by` (or the same item), and for tracks and albums the same `core` too.
+         */
+        GameAnswerOut: {
+            /**
+             * Core
+             * @description Tracks and albums: the title as guesses are compared (versions and editions left out).
+             */
+            core: string | null;
+            /**
+             * By
+             * @description Who it's by, as guesses are compared.
+             */
+            by: string | null;
+        };
         /** GameCheckIn */
         GameCheckIn: {
             /**
@@ -15451,6 +15559,90 @@ export interface components {
              * @description Song and album modes: whether the guess is by the right artist.
              */
             artist_correct: boolean | null;
+        };
+        /**
+         * GameNameOut
+         * @description An artist, album or track as a guess: the name, and what it's compared by.
+         */
+        GameNameOut: {
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /**
+             * Subtitle
+             * @description Albums and tracks: who it's by, as shown.
+             */
+            subtitle: string | null;
+            /**
+             * Artist
+             * @description Tracks: the artist's key.
+             */
+            artist: number | null;
+            /**
+             * Core
+             * @description Albums and tracks: the title as compared.
+             */
+            core: string | null;
+            /**
+             * By
+             * @description Who it's by, as compared.
+             */
+            by: string | null;
+        };
+        /**
+         * GameNamesOut
+         * @description Every artist, album and track a guess can be (as `…/search` finds them), the best known
+         *     first, for guessing offline: the iPhone app keeps them with the rounds it takes along.
+         *     Each track is here once, however many releases have it.
+         */
+        GameNamesOut: {
+            /** Artists */
+            artists: components["schemas"]["GameNameOut"][];
+            /** Albums */
+            albums: components["schemas"]["GameNameOut"][];
+            /** Tracks */
+            tracks: components["schemas"]["GameNameOut"][];
+        };
+        /** GamePackIn */
+        GamePackIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "track" | "album" | "artist";
+            /**
+             * Item Keys
+             * @description The cards to make rounds for, in order.
+             */
+            item_keys: number[];
+        };
+        /**
+         * GamePackRoundOut
+         * @description A round made ahead, to play offline: its music, and its answer.
+         */
+        GamePackRoundOut: {
+            /** Playable */
+            playable: boolean;
+            /**
+             * Reason
+             * @description Why not: short-title, quiet-intro, no-file.
+             */
+            reason: string | null;
+            /** @description The song to play for this round. */
+            preview: components["schemas"]["PreviewOut"] | null;
+            /**
+             * Song Title
+             * @description Its title (a hint, late in a round).
+             */
+            song_title?: string | null;
+            /**
+             * Item Key
+             * @description The card it's for.
+             */
+            item_key: number;
+            /** @description None: not playable. */
+            answer: components["schemas"]["GameAnswerOut"] | null;
         };
         /** GamePlaylistIn */
         GamePlaylistIn: {
@@ -15493,6 +15685,11 @@ export interface components {
             points: number;
             /** Streak */
             streak: number;
+            /**
+             * Played At
+             * @description When the round was played, for one played offline and sent later (at most 30 days back); None: now.
+             */
+            played_at?: string | null;
         };
         /** GameRoundOut */
         GameRoundOut: {
@@ -25375,6 +25572,198 @@ export interface components {
              */
             players?: string[] | null;
         };
+        /** SixDegreesPackGameOut */
+        SixDegreesPackGameOut: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
+            /** Rounds */
+            rounds: components["schemas"]["SixDegreesPackRoundOut"][];
+            /**
+             * Kept Until
+             * Format: date-time
+             * @description Played after this, it's no longer taken.
+             */
+            kept_until: string;
+        };
+        /** SixDegreesPackIn */
+        SixDegreesPackIn: {
+            /**
+             * Level
+             * @default medium
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard";
+            /**
+             * Games
+             * @description How many games to make.
+             * @default 3
+             */
+            games: number;
+        };
+        /** SixDegreesPackOut */
+        SixDegreesPackOut: {
+            /** Games */
+            games: components["schemas"]["SixDegreesPackGameOut"][];
+            rules: components["schemas"]["SixDegreesPackRules"];
+            /**
+             * Artists
+             * @description Every artist the rounds can reach.
+             */
+            artists: components["schemas"]["SixDegreesArtistOut"][];
+            /**
+             * Sounds Like
+             * @description Each of those artists' Sounds like, nearest first (only ones among them).
+             */
+            sounds_like: {
+                [key: string]: number[];
+            };
+        };
+        /**
+         * SixDegreesPackRoundOut
+         * @description A round to play offline, with everything the server keeps to itself online.
+         */
+        SixDegreesPackRoundOut: {
+            /** Start */
+            start: number;
+            /** Goal */
+            goal: number;
+            /**
+             * Shortest
+             * @description The clicks the shortest way takes.
+             */
+            shortest: number;
+            /**
+             * Way
+             * @description One of the shortest ways, the start and goal included.
+             */
+            way: number[];
+            /**
+             * To Goal
+             * @description Every artist that can reach the goal in `most_clicks` or fewer, and how many clicks from it: for the colours, and for what each step can offer.
+             */
+            to_goal: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * SixDegreesPackRules
+         * @description The rules the server plays by, for the phone to play the same way offline: each step
+         *     offers `choices` of the artist's Sounds like that can still reach the goal, one of them a
+         *     click nearer (the way's next artist while on it); the rest on Easy any, on Medium ones no
+         *     nearer first, on Hard ones just as near first, then ones further; the artists not shown yet
+         *     in the game first, and the ones the path has been through last.
+         */
+        SixDegreesPackRules: {
+            /**
+             * Rounds
+             * @description Rounds in a game.
+             */
+            rounds: number;
+            /**
+             * Seconds
+             * @description The time for each click.
+             */
+            seconds: number;
+            /**
+             * Most Clicks
+             * @description A round ends, unreached, after this many clicks.
+             */
+            most_clicks: number;
+            /**
+             * Choices
+             * @description Artists offered at each step.
+             */
+            choices: number;
+            /**
+             * Backsies
+             * @description Goes back each round.
+             */
+            backsies: number;
+            /**
+             * Top
+             * @description Points for reaching the goal the shortest way...
+             */
+            top: number;
+            /**
+             * Click Share
+             * @description ...this share less for each click more...
+             */
+            click_share: number;
+            /**
+             * Least Share
+             * @description ...down to this share...
+             */
+            least_share: number;
+            /**
+             * Speed Share
+             * @description ...and up to this share more for quick clicks (each click's share of the time left, on average). Points round half to even.
+             */
+            speed_share: number;
+        };
+        /**
+         * SixDegreesPlayedIn
+         * @description A game from a pack, played offline: every round's steps, sent once the phone is back
+         *     online.
+         */
+        SixDegreesPlayedIn: {
+            /** Rounds */
+            rounds: components["schemas"]["SixDegreesPlayedRoundIn"][];
+            /**
+             * Finished At
+             * Format: date-time
+             * @description When the last round ended.
+             */
+            finished_at: string;
+        };
+        /** SixDegreesPlayedOut */
+        SixDegreesPlayedOut: {
+            /** Score */
+            score: number;
+            /**
+             * Reached
+             * @description Rounds whose goal was reached.
+             */
+            reached: number;
+        };
+        /** SixDegreesPlayedRoundIn */
+        SixDegreesPlayedRoundIn: {
+            /**
+             * Steps
+             * @description In order.
+             */
+            steps: components["schemas"]["SixDegreesPlayedStepIn"][];
+            /**
+             * Gave Up
+             * @description It ended by giving up.
+             * @default false
+             */
+            gave_up: boolean;
+        };
+        /** SixDegreesPlayedStepIn */
+        SixDegreesPlayedStepIn: {
+            /**
+             * Artist
+             * @description The artist clicked; None: the time ran out (or a backsy).
+             */
+            artist?: number | null;
+            /**
+             * Ms
+             * @description How long the click took.
+             * @default 0
+             */
+            ms: number;
+            /**
+             * Back
+             * @description A backsy: back to the artist before.
+             * @default false
+             */
+            back: boolean;
+        };
         /** SixDegreesPointsOut */
         SixDegreesPointsOut: {
             /**
@@ -35216,6 +35605,72 @@ export interface operations {
             };
         };
     };
+    game_pack_api_libraries__library_id__game_packs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GamePackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamePackRoundOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    game_names_api_libraries__library_id__game_names_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameNamesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     game_check_api_libraries__library_id__game_check_post: {
         parameters: {
             query?: never;
@@ -35471,6 +35926,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SixDegreesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pack_api_libraries__library_id__six_degrees_packs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesPackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesPackOut"];
                 };
             };
             /** @description Validation Error */
@@ -46038,6 +46528,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SixDegreesStepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    played_api_six_degrees__game_id__played_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SixDegreesPlayedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SixDegreesPlayedOut"];
                 };
             };
             /** @description Validation Error */

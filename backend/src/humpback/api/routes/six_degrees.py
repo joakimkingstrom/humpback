@@ -1,7 +1,8 @@
 """Six degrees (Play → Games): whether it can be played here, a game of five rounds at a
 level, each click, backsy (going back) and giving up, and everyone's scores. The rounds and
 each step's choices are made by `humpback.six_degrees` from the artists' "Sounds like"; the
-shortest ways stay on the server."""
+shortest ways stay on the server. Packs (for the iPhone app) are games to play offline: the
+phone has the ways and plays by the same rules, and the steps come back once it's online."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import random
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import quiz, six_degrees
@@ -24,6 +25,13 @@ from humpback.api.schemas import (
     SixDegreesLeaderboardRow,
     SixDegreesMoveIn,
     SixDegreesOut,
+    SixDegreesPackGameOut,
+    SixDegreesPackIn,
+    SixDegreesPackOut,
+    SixDegreesPackRoundOut,
+    SixDegreesPackRules,
+    SixDegreesPlayedIn,
+    SixDegreesPlayedOut,
     SixDegreesPointsOut,
     SixDegreesReadyOut,
     SixDegreesRoundIn,
@@ -48,6 +56,10 @@ VARIOUS = {"various artists", "various", "va"}
 UNFINISHED = dt.timedelta(days=1)
 # Taking turns: each player's rounds, unless asked otherwise.
 EACH = 2
+# Offline packs (the iPhone app): a game is kept unplayed this long, and a player keeps at most
+# this many.
+PACK_KEPT = dt.timedelta(days=30)
+PACK_MOST = 30
 
 
 class _Artists:
@@ -169,6 +181,95 @@ async def _round_out(
     )
 
 
+NOT_ENOUGH = "There aren't enough artists with Sounds like artists in this library yet."
+
+
+async def _ends(
+    db: AsyncSession,
+    user: User,
+    artists: _Artists,
+    graph: six_degrees.Graph,
+    level: six_degrees.Level,
+) -> list[int]:
+    """The artists rounds may start and end at: the better-known ones, by the player's
+    scrobbles and the artists' popularity (the level says how far into the less known)."""
+    if len(graph) < six_degrees.NEEDS:
+        return []
+    scrobbles = dict(
+        (
+            await db.execute(
+                select(Listen.artist_key, func.count())
+                .where(Listen.user_id == user.id, Listen.duplicate_of.is_(None))
+                .group_by(Listen.artist_key)
+            )
+        ).all()
+    )
+    keys = sorted(graph)
+    hardness = quiz.unfamiliarity(
+        keys,
+        lambda k: quiz.Familiar(
+            scrobbles.get(artists.rows[k].name_key, 0), artists.rows[k].popularity or 0
+        ),
+    )
+    known = six_degrees.RULES[level].known
+    return [k for k, h in zip(keys, hardness, strict=True) if h <= known]
+
+
+def _pairs(
+    graph: six_degrees.Graph,
+    ends: list[int],
+    rng: random.Random,
+    count: int,
+    level: six_degrees.Level,
+) -> list[six_degrees.Pair]:
+    """A game's rounds: between the better-known artists, or any, if too few."""
+    if len(graph) < six_degrees.NEEDS:
+        return []
+    shortest = six_degrees.RULES[level].shortest
+    return six_degrees.pick_pairs(graph, ends, rng, count, shortest) or (
+        six_degrees.pick_pairs(graph, sorted(graph), rng, count, shortest)
+    )
+
+
+def _new_round(graph: six_degrees.Graph, p: six_degrees.Pair) -> dict[str, Any]:
+    """A round, kept as a game keeps it, not started yet."""
+    return {
+        "start": p.start,
+        "goal": p.goal,
+        "shortest": p.shortest,
+        "way": six_degrees.shortest_way(graph, p.start, p.goal),
+        "path": [p.start],
+        "shown": [],
+        "wasted": 0,
+        "undos": 0,
+        "ms": [],
+        "to_goal": {
+            str(k): d
+            for k, d in six_degrees.distances_to(graph, p.goal).items()
+            if d <= six_degrees.MOST_CLICKS
+        },
+        "outcome": None,
+        "points": None,
+    }
+
+
+async def _let_go(db: AsyncSession, user_id: int) -> None:
+    """Games that never will count: unfinished here for a day, or a pack's unplayed in time."""
+    await db.execute(
+        delete(SixDegreesGame).where(
+            SixDegreesGame.user_id == user_id,
+            SixDegreesGame.finished_at.is_(None),
+            or_(
+                and_(
+                    SixDegreesGame.kept_until.is_(None),
+                    SixDegreesGame.started_at < func.now() - UNFINISHED,
+                ),
+                SixDegreesGame.kept_until < func.now(),
+            ),
+        )
+    )
+
+
 @router.get("", response_model=SixDegreesReadyOut)
 async def ready(library_id: int, db: DbDep, user: UserDep) -> SixDegreesReadyOut:
     """Whether there's enough to play: artists with Sounds like artists of their own."""
@@ -197,65 +298,14 @@ async def start(
     count = len(players) * each if players and each else six_degrees.ROUNDS
     artists = await _artists(db, user.id, conn)
     graph = await _graph(db, conn, artists)
-    pairs: list[six_degrees.Pair] = []
-    if len(graph) >= six_degrees.NEEDS:
-        # The ends: the better-known ones, by the player's scrobbles and the artists'
-        # popularity (the level says how far into the less known), or any, if too few.
-        scrobbles = dict(
-            (
-                await db.execute(
-                    select(Listen.artist_key, func.count())
-                    .where(Listen.user_id == user.id, Listen.duplicate_of.is_(None))
-                    .group_by(Listen.artist_key)
-                )
-            ).all()
-        )
-        keys = sorted(graph)
-        hardness = quiz.unfamiliarity(
-            keys,
-            lambda k: quiz.Familiar(
-                scrobbles.get(artists.rows[k].name_key, 0), artists.rows[k].popularity or 0
-            ),
-        )
-        rng = random.Random()  # noqa: S311 - a game
-        ends = [k for k, h in zip(keys, hardness, strict=True) if h <= rules.known]
-        pairs = six_degrees.pick_pairs(graph, ends, rng, count, rules.shortest) or (
-            six_degrees.pick_pairs(graph, keys, rng, count, rules.shortest)
-        )
+    ends = await _ends(db, user, artists, graph, level)
+    rng = random.Random()  # noqa: S311 - a game
+    pairs = _pairs(graph, ends, rng, count, level)
     if not pairs:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "There aren't enough artists with Sounds like artists in this library yet.",
-        )
-    rounds = [
-        {
-            "start": p.start,
-            "goal": p.goal,
-            "shortest": p.shortest,
-            "way": six_degrees.shortest_way(graph, p.start, p.goal),
-            "path": [p.start],
-            "shown": [],
-            "wasted": 0,
-            "undos": 0,
-            "ms": [],
-            "to_goal": {
-                str(k): d
-                for k, d in six_degrees.distances_to(graph, p.goal).items()
-                if d <= six_degrees.MOST_CLICKS
-            },
-            "outcome": None,
-            "points": None,
-        }
-        for p in pairs
-    ]
+        raise HTTPException(status.HTTP_409_CONFLICT, NOT_ENOUGH)
+    rounds = [_new_round(graph, p) for p in pairs]
     await _offer(db, conn, artists, level, rounds, 0)
-    await db.execute(
-        delete(SixDegreesGame).where(
-            SixDegreesGame.user_id == user.id,
-            SixDegreesGame.finished_at.is_(None),
-            SixDegreesGame.started_at < func.now() - UNFINISHED,
-        )
-    )
+    await _let_go(db, user.id)
     game = SixDegreesGame(
         user_id=user.id,
         library_id=conn.library_id,
@@ -300,6 +350,8 @@ async def _playing(
     game = await db.get(SixDegreesGame, game_id, with_for_update=True)
     if game is None or game.user_id != user.id or game.library_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game")
+    if game.kept_until is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That game is played offline.")
     if game.finished_at is not None or number != game.current:
         raise HTTPException(status.HTTP_409_CONFLICT, "That round is over.")
     conn = await get_connection(db, user, game.library_id)
@@ -412,6 +464,173 @@ async def give_up(
     game, conn, artists, r = await _playing(db, user, game_id, body.round)
     r["outcome"] = "gave_up"
     return await _step(db, game, conn, artists, r)
+
+
+@router.post(
+    "/packs",
+    response_model=SixDegreesPackOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("six-degrees-pack", limit=10, window=60)],
+)
+async def make_pack(
+    library_id: int, body: SixDegreesPackIn, db: DbDep, user: UserDep
+) -> SixDegreesPackOut:
+    """Games to play offline (the iPhone app): each round with its shortest way and how far
+    every artist is from the goal, the artists the rounds can reach with their Sounds like, and
+    the rules to play by. Played, a game's steps come back with `…/played`, and it counts like
+    any other. Unplayed games are kept for 30 days; a player keeps at most 30, so making more
+    lets the oldest go."""
+    conn = await get_connection(db, user, library_id)
+    level = body.level
+    rules = six_degrees.RULES[level]
+    artists = await _artists(db, user.id, conn)
+    graph = await _graph(db, conn, artists)
+    ends = await _ends(db, user, artists, graph, level)
+    rng = random.Random()  # noqa: S311 - a game
+    made: list[list[dict[str, Any]]] = []
+    for _ in range(body.games):
+        pairs = _pairs(graph, ends, rng, six_degrees.ROUNDS, level)
+        if not pairs:
+            break
+        made.append([_new_round(graph, p) for p in pairs])
+    if not made:
+        raise HTTPException(status.HTTP_409_CONFLICT, NOT_ENOUGH)
+    await _let_go(db, user.id)
+    kept = list(
+        await db.scalars(
+            select(SixDegreesGame.id)
+            .where(
+                SixDegreesGame.user_id == user.id,
+                SixDegreesGame.kept_until.is_not(None),
+                SixDegreesGame.finished_at.is_(None),
+            )
+            .order_by(SixDegreesGame.started_at.desc(), SixDegreesGame.id.desc())
+        )
+    )
+    if len(kept) + len(made) > PACK_MOST:
+        gone = kept[max(0, PACK_MOST - len(made)) :]
+        await db.execute(delete(SixDegreesGame).where(SixDegreesGame.id.in_(gone)))
+    until = dt.datetime.now(dt.UTC) + PACK_KEPT
+    games = [
+        SixDegreesGame(
+            user_id=user.id,
+            library_id=conn.library_id,
+            rounds=rounds,
+            level=level,
+            current=0,
+            score=0,
+            reached=0,
+            kept_until=until,
+        )
+        for rounds in made
+    ]
+    db.add_all(games)
+    await db.commit()
+    # Only the artists a round can reach: a step offers only artists that can still reach its
+    # goal, so the rest are never shown.
+    reach = {int(k) for rounds in made for r in rounds for k in r["to_goal"]}
+    return SixDegreesPackOut(
+        games=[
+            SixDegreesPackGameOut(
+                id=game.id,
+                level=level,
+                rounds=[
+                    SixDegreesPackRoundOut(
+                        start=r["start"],
+                        goal=r["goal"],
+                        shortest=r["shortest"],
+                        way=r["way"],
+                        to_goal={int(k): d for k, d in r["to_goal"].items()},
+                    )
+                    for r in rounds
+                ],
+                kept_until=until,
+            )
+            for game, rounds in zip(games, made, strict=True)
+        ],
+        rules=SixDegreesPackRules(
+            rounds=six_degrees.ROUNDS,
+            seconds=six_degrees.SECONDS,
+            most_clicks=six_degrees.MOST_CLICKS,
+            choices=rules.choices,
+            backsies=rules.backsies,
+            top=rules.top,
+            click_share=six_degrees.CLICK_SHARE,
+            least_share=six_degrees.LEAST_SHARE,
+            speed_share=six_degrees.SPEED_SHARE,
+        ),
+        artists=[artists.out(k) for k in sorted(reach)],
+        sounds_like={
+            k: [n for n in graph.get(k, ()) if n in reach] for k in sorted(reach) if graph.get(k)
+        },
+    )
+
+
+@games_router.post("/{game_id}/played", response_model=SixDegreesPlayedOut)
+async def played(
+    game_id: int, body: SixDegreesPlayedIn, db: DbDep, user: UserDep
+) -> SixDegreesPlayedOut:
+    """A pack's game, played offline: every round's steps at once. Played again here, step by
+    step (`six_degrees.replay`), and counted like a game played here, when it was finished.
+    Sent twice, it's 409 the second time; let go (over 30 days, or past the 30 kept), 404; a
+    round that couldn't have been played so, 422."""
+    game = await db.get(SixDegreesGame, game_id, with_for_update=True)
+    if game is None or game.user_id != user.id or game.kept_until is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game")
+    if game.finished_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That game has been sent.")
+    if len(body.rounds) != len(game.rounds):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"All the game's {len(game.rounds)} rounds, in order.",
+        )
+    level = _level(game)
+    rounds: list[dict[str, Any]] = []
+    clicks = 0
+    for number, (stored, sent) in enumerate(zip(game.rounds, body.rounds, strict=True)):
+        try:
+            done = six_degrees.replay(
+                level,
+                stored["start"],
+                stored["goal"],
+                stored["shortest"],
+                {int(k): d for k, d in stored["to_goal"].items()},
+                [six_degrees.Step(s.artist, s.ms, s.back) for s in sent.steps],
+                sent.gave_up,
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"Round {number + 1}: {e}"
+            ) from e
+        clicks += len(done.ms)
+        got = done.points
+        rounds.append(
+            {
+                **stored,
+                "path": done.path,
+                "shown": [],
+                "wasted": done.wasted,
+                "undos": done.undos,
+                "ms": done.ms,
+                "to_goal": {},
+                "outcome": done.outcome,
+                "points": {"clicks": got.clicks, "speed": got.speed, "total": got.total}
+                if got
+                else None,
+            }
+        )
+    now = dt.datetime.now(dt.UTC)
+    finished = min(max(body.finished_at, game.started_at), now)
+    game.rounds = rounds
+    game.current = len(rounds) - 1
+    game.score = sum(int(r["points"]["total"]) for r in rounds if r["points"])
+    game.reached = sum(int(r["outcome"] == "reached") for r in rounds)
+    game.started_at = max(
+        game.started_at, finished - dt.timedelta(seconds=six_degrees.SECONDS * clicks)
+    )
+    game.finished_at = finished
+    await db.commit()
+    return SixDegreesPlayedOut(score=game.score, reached=game.reached)
 
 
 @games_router.get("/leaderboard", response_model=list[SixDegreesLeaderboardRow])

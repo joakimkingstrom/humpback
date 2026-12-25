@@ -1,8 +1,10 @@
 """Guess the intro: a game in the Rate cards. A song plays with the card hidden; the player
-guesses the song, album or artist from the library."""
+guesses the song, album or artist from the library. The iPhone app takes rounds along to play
+offline (`…/packs`), with the library's names to guess from (`…/names`)."""
 
 from __future__ import annotations
 
+import datetime as dt
 import random
 import re
 from typing import Annotated, Any
@@ -24,9 +26,14 @@ from humpback.api.routes.libraries import (
 )
 from humpback.api.routes.previews import preview_out, visible_track
 from humpback.api.schemas import (
+    GameAnswerOut,
     GameCheckIn,
     GameCheckOut,
     GameMode,
+    GameNameOut,
+    GameNamesOut,
+    GamePackIn,
+    GamePackRoundOut,
     GamePlaylistIn,
     GamePlaylistOut,
     GameResultIn,
@@ -373,6 +380,151 @@ MODELS: dict[str, Any] = {  # song, album or artist model by game mode
 }
 
 
+@router.post(
+    "/packs",
+    response_model=list[GamePackRoundOut],
+    dependencies=[rate_limit("game-pack", limit=30, window=60)],
+)
+async def game_pack(
+    library_id: int,
+    body: GamePackIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[GamePackRoundOut]:
+    """Rounds to play offline (the iPhone app), one for each card, as `…/round` makes them, each
+    with its answer, for the phone to check guesses itself (with `…/names`). A card that's gone,
+    or can't be played, comes back not playable."""
+    conn = await get_connection(db, user, library_id)
+    popularity = load_preferences(user).game.popularity
+    out = []
+    for key in body.item_keys:
+        target = await db.get(MODELS[body.mode], (conn.library_id, key))
+        try:
+            found = await pick_song(
+                db,
+                user,
+                conn,
+                settings,
+                http,
+                cipher,
+                body.mode,
+                key,
+                for_game=True,
+                popularity=popularity,
+            )
+        except HTTPException, LibraryError:
+            found = GameRoundOut(playable=False, reason="no-file", preview=None)
+        playable = target is not None and found.playable
+        answer = (
+            GameAnswerOut(
+                core=None if isinstance(target, Artist) else core_title(target.title),
+                by=await performer(db, conn.library_id, target),
+            )
+            if playable and target is not None
+            else None
+        )
+        out.append(
+            GamePackRoundOut(
+                **found.model_dump(exclude={"playable"}),
+                playable=playable,
+                item_key=key,
+                answer=answer,
+            )
+        )
+    return out
+
+
+@router.get(
+    "/names",
+    response_model=GameNamesOut,
+    dependencies=[rate_limit("game-names", limit=6, window=60)],
+)
+async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
+    """Every artist, album and track a guess can be, the best known first, with what guesses
+    are compared by: for the iPhone app to guess offline as `…/search` and `…/check` would."""
+    conn = await get_connection(db, user, library_id)
+    state, cond, where = visible(Artist, user.id, conn)
+    artist_rows = list(
+        await db.scalars(
+            select(Artist)
+            .join(state, cond)
+            .where(*where, func.lower(func.btrim(Artist.title)).not_in(VARIOUS))
+            .order_by(Artist.popularity.desc().nulls_last(), Artist.title, Artist.item_key)
+        )
+    )
+    by_key = {a.item_key: core_artist(a.title) for a in artist_rows}
+    names = {a.item_key: a.title for a in artist_rows}
+    artists = [
+        GameNameOut(
+            item_key=a.item_key,
+            title=a.title,
+            subtitle=None,
+            artist=None,
+            core=None,
+            by=by_key[a.item_key],
+        )
+        for a in artist_rows
+    ]
+    owner = aliased(Artist)
+    state, cond, where = visible(Album, user.id, conn)
+    album_rows = await db.execute(
+        select(Album, owner.title)
+        .join(state, cond)
+        .outerjoin(
+            owner,
+            (owner.library_id == Album.library_id) & (owner.item_key == Album.artist_item_key),
+        )
+        .where(*where)
+        .order_by(Album.popularity.desc().nulls_last(), Album.title, Album.item_key)
+    )
+    albums = [
+        GameNameOut(
+            item_key=a.item_key,
+            title=a.title,
+            subtitle=name,
+            artist=a.artist_item_key,
+            core=core_title(a.title),
+            by=core_artist(name),
+        )
+        for a, name in album_rows.all()
+    ]
+    state, cond, where = visible(Track, user.id, conn)
+    track_rows = await db.execute(
+        select(Track)
+        .join(state, cond)
+        .where(*where)
+        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
+    )
+    # (A song once, however many releases: as `…/search` has them.)
+    seen: set[tuple[str | int | None, str]] = set()
+    tracks = []
+    for (track,) in track_rows.all():
+        key = (track.artist_key or track.artist_item_key, track.title_norm)
+        if key in seen:
+            continue
+        seen.add(key)
+        shown = track.original_title or names.get(track.artist_item_key or -1)
+        by = (
+            core_artist(track.original_title)
+            if track.original_title
+            else by_key.get(track.artist_item_key or -1)
+        )
+        tracks.append(
+            GameNameOut(
+                item_key=track.item_key,
+                title=track.title,
+                subtitle=shown,
+                artist=track.artist_item_key,
+                core=core_title(track.title),
+                by=by,
+            )
+        )
+    return GameNamesOut(artists=artists, albums=albums, tracks=tracks)
+
+
 @router.post("/check", response_model=GameCheckOut)
 async def game_check(library_id: int, body: GameCheckIn, db: DbDep, user: UserDep) -> GameCheckOut:
     """Whether a guess is right: the same song on any release, the same album (or a release
@@ -489,6 +641,10 @@ async def add_to_game_playlist(
         ) from exc
 
 
+# A round played offline is counted when it was played, at most this far back.
+PLAYED_BACK = dt.timedelta(days=30)
+
+
 def _stats_out(row: GameStats) -> GameStatsOut:
     return GameStatsOut(
         mode=row.mode,
@@ -507,7 +663,12 @@ async def game_stats(db: DbDep, user: UserDep) -> list[GameStatsOut]:
 
 @stats_router.post("/results", response_model=GameStatsOut)
 async def game_result(body: GameResultIn, db: DbDep, user: UserDep) -> GameStatsOut:
-    """Record a finished round: totals and the best streak per mode."""
+    """Record a finished round: totals and the best streak per mode. One played offline says
+    when (`played_at`), so it falls in the right game on the scores page."""
+    now = dt.datetime.now(dt.UTC)
+    played_at = (
+        min(max(body.played_at, now - PLAYED_BACK), now) if body.played_at is not None else None
+    )
     stmt = insert(GameStats).values(
         user_id=user.id,
         mode=body.mode,
@@ -535,6 +696,7 @@ async def game_result(body: GameResultIn, db: DbDep, user: UserDep) -> GameStats
             correct=body.correct,
             points=body.points,
             streak=body.streak,
+            **({"created_at": played_at} if played_at is not None else {}),
         )
     )
     await db.commit()

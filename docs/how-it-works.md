@@ -1116,6 +1116,33 @@ adaptive level.
   is believed (it's your own server), but within the pack's lifetime. A game sent twice is 409;
   one let go is 404: the phone drops it either way.
 
+## Offline Six degrees and Guess the intro (25 Dec)
+
+The iPhone app's Offline mode takes games of all three along at once: the quiz (above), Six
+degrees and Guess the intro.
+
+- **Six degrees packs** (`POST /api/libraries/{id}/six-degrees/packs`, level and one to ten
+  games) are made like online games: each round's start, goal, shortest way and `to_goal` (how
+  many clicks every artist that can reach the goal is from it, at most `MOST_CLICKS`) go to the
+  phone, with every artist those reach, their Sounds like among them, and the rules
+  (`SixDegreesPackRules`). The phone offers each step's choices by `offer`'s rule itself. Kept
+  in `six_degrees_games` with `kept_until`, like quiz packs (30 days, at most 30 a player);
+  not playable here a click at a time (409).
+- **Played** (`POST /api/six-degrees/{game_id}/played`): every round's steps (clicks, the time
+  running out, backsies) and whether it was given up. `six_degrees.replay` plays them again.
+  The choices shown aren't known here, but a click can bring the goal only one nearer, and
+  only to an artist that can still reach it, so a click that couldn't have been offered is
+  422, as are too many backsies and rounds that didn't end. Sent twice, 409; let go, 404.
+- **Guess the intro rounds** (`POST /api/libraries/{id}/game/packs`, a mode and up to ten
+  cards): each card's round as `…/round` makes it, with its answer (`core`, `by`: what
+  `…/check` compares). The phone picks the cards from the rate queue as online, and downloads
+  each clip. Nothing is kept here: the rounds are the phone's.
+- **Names** (`GET /api/libraries/{id}/game/names`): every artist, album and track a guess can
+  be, the best known first, each track once (as `…/search` has them), with `core` and `by`, so
+  typed guesses and their suggestions work offline as online.
+- **Results** played offline go to `POST /api/game/results` as before, with `played_at`, so
+  they fall in the right game on the scores page (at most 30 days back).
+
 ## Pictures from plugins (24 Dec)
 
 A plugin of the `picture` kind (`humpback.plugins.pictures`) finds album covers, or artists' header pictures or logos: `answer.pictures` says which, and the manifest is refused unless it asks by album for covers and by artist for the others. Each one that's on is a tab of its own, by the plugin's name, after the built-in sources:
