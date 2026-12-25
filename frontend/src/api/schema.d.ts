@@ -8015,7 +8015,8 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description Open problems and news, the newest first. A problem that's been fixed isn't listed.
+         * @description Open problems and news, the newest first; several of a type that came close together as
+         *     one. A problem that's been fixed isn't listed.
          */
         get: operations["list_notifications_api_notifications_get"];
         put?: never;
@@ -19880,6 +19881,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Ids
+             * @description All it stands for: more than one when several of a type that came close together are shown as one. Read, dismiss, and hide each of them.
+             */
+            ids: number[];
+            /**
              * Level
              * @description warning / error: something needs a look; info: news (new gigs).
              * @enum {string}
@@ -19889,6 +19895,11 @@ export interface components {
             title: string;
             /** Detail */
             detail: string | null;
+            /**
+             * Parts
+             * @description What each of several shown as one says, the newest first; empty for one alone.
+             */
+            parts: components["schemas"]["NotificationPart"][];
             /** Link */
             link: string | null;
             /**
@@ -19918,6 +19929,13 @@ export interface components {
              * @description A library a paired server offers you: its id in Shared with you, to add it from here (or ignore this: dismiss).
              */
             offer?: number | null;
+        };
+        /** NotificationPart */
+        NotificationPart: {
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string | null;
         };
         /** NotificationsOut */
         NotificationsOut: {
