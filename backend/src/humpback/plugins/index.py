@@ -10,18 +10,22 @@ import hashlib
 import json
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urljoin
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import notifications
-from humpback.config import Settings
-from humpback.plugins import store
-from humpback.plugins.download import DownloadError, download
 from humpback.plugins.manifest import Kind, ManifestError, Pictures
 from humpback.plugins.manifest import read as read_manifest
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from humpback.config import Settings
+
+# (What `humpback plugin index` needs is only pydantic, as `humpback plugin check`: it runs
+# from Humpback's base install, with no database or HTTP packages. Those are imported where
+# they're used.)
 
 FORMAT = 1
 MOST = 500  # entries read from an index
@@ -127,6 +131,8 @@ async def entries(settings: Settings, *, fresh: bool = False) -> list[Entry]:
     kept = _kept.get(url)
     if not fresh and kept is not None and time.monotonic() - kept[0] < FRESH_FOR:
         return kept[1]
+    from humpback.plugins.download import download
+
     found = read(await download(url, INDEX_MOST, "The plugin index"))
     _kept[url] = (time.monotonic(), found)
     return found
@@ -147,6 +153,8 @@ async def fetch(settings: Settings, plugin_id: str) -> tuple[Entry, bytes, str]:
     entry = next((e for e in await entries(settings, fresh=True) if e.id == plugin_id), None)
     if entry is None:
         raise IndexProblem("The plugin index doesn't list that plugin.")
+    from humpback.plugins.download import download
+
     url = file_url(settings, entry)
     body = await download(url)
     if hashlib.sha256(body).hexdigest() != entry.sha256:
@@ -161,6 +169,10 @@ async def tell_of_updates(db: AsyncSession, settings: Settings) -> int:
     """Tell the admins of each added plugin the index has another version of (once, until
     it's updated or removed). An index that can't be read changes nothing. Returns how many
     there are. Committed."""
+    from humpback import notifications
+    from humpback.plugins import store
+    from humpback.plugins.download import DownloadError
+
     rows = await store.listed(db)
     if not rows or url_of(settings) is None:
         return 0

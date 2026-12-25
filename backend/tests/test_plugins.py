@@ -866,3 +866,16 @@ async def test_without_an_index_plugins_come_only_from_addresses_and_files(
     assert listed == {"url": None, "plugins": [], "error": None}
     refused = await owner.post("/api/admin/plugins/index", json={"id": "anything"}, headers=CSRF)
     assert refused.status_code == 409 and "no plugin index" in refused.json()["detail"]
+
+
+def test_the_index_command_needs_only_the_base_install() -> None:
+    # The index repository's check installs Humpback without its server's packages.
+    import subprocess
+    import sys
+
+    said = subprocess.run(
+        [sys.executable, "-c", "import sys, humpback.cli, humpback.plugins.index; "
+         "print(sorted(m for m in ('sqlalchemy', 'httpx') if m in sys.modules))"],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert said.stdout.strip() == "[]"
