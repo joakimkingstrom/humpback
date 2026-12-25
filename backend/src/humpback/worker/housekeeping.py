@@ -31,6 +31,7 @@ __all__ = [
     "cleanup_sessions",
     "close_stalled_jobs",
     "heartbeat",
+    "look_for_plugin_updates",
     "prune_history",
 ]
 
@@ -97,6 +98,23 @@ async def prune_history(timestamp: int) -> None:
         log.info("removed %d edits older than 90 days from Tag history", edits_gone)
     if any(removed.values()):
         log.info("pruned old task records: %s", removed)
+
+
+@app.periodic(cron="23 4 * * *", periodic_id="plugin-updates")
+@app.task(
+    name="humpback.worker.look_for_plugin_updates",
+    queue="maintenance",
+    queueing_lock="plugin-updates",
+)
+async def look_for_plugin_updates(timestamp: int) -> None:
+    """Daily: the plugin index asked whether it has other versions of the plugins added
+    here; the admins are told of each once (nothing is updated by itself)."""
+    from humpback.plugins import index
+
+    async with get_sessionmaker()() as db:
+        told = await index.tell_of_updates(db, get_settings())
+    if told:
+        log.info("the plugin index has updates for %d plugins", told)
 
 
 @app.periodic(cron="17 * * * *", periodic_id="cleanup-sessions")

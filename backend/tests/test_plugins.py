@@ -695,3 +695,188 @@ async def test_a_news_plugin_is_one_more_of_the_servers_feeds(
     await owner.delete("/api/admin/plugins/example-news", headers=CSRF)
     async with get_sessionmaker()() as db:
         assert list(await db.scalars(select(NewsFeed.id))) == []
+
+
+INDEX_URL = "https://raw.githubusercontent.com/joakimkingstrom/humpback-plugins/main/index.json"
+FILES_URL = "https://raw.githubusercontent.com/joakimkingstrom/humpback-plugins/main/plugins/"
+
+
+def _indexed(folder: Any, *manifests: dict[str, Any]) -> dict[str, Any]:
+    """An index of these plugins, as the index repository's check builds it."""
+    from humpback.plugins import index
+
+    (folder / "plugins").mkdir(exist_ok=True)
+    for old in (folder / "plugins").glob("*.json"):
+        old.unlink()
+    for m in manifests:
+        (folder / "plugins" / f"{m['id']}.json").write_text(json.dumps(m))
+    return index.build(folder)
+
+
+def test_an_index_leaves_out_what_this_version_cant_use(tmp_path: Any) -> None:
+    from humpback.plugins import index
+
+    built = _indexed(tmp_path, RATINGS, GIGS)
+    assert [(e["id"], e["kind"], e["key"]) for e in built["plugins"]] == [
+        ("example-gigs", "gigs", True),
+        ("example-ratings", "album_rating", False),
+    ]
+    later = {**built["plugins"][0], "id": "later", "file": "plugins/later.json", "kind": "video"}
+    elsewhere = {**built["plugins"][1], "id": "elsewhere"}  # (its file isn't elsewhere.json)
+    twice = built["plugins"][1]
+    found = index.read(
+        json.dumps({**built, "plugins": [*built["plugins"], later, elsewhere, twice]}).encode()
+    )
+    assert [e.id for e in found] == ["example-gigs", "example-ratings"]
+    with pytest.raises(index.IndexProblem, match="isn't a plugin index"):
+        index.read(b'{"plugins": []}')
+    # A file named for another id isn't one the index can list.
+    (tmp_path / "plugins" / "misnamed.json").write_text(_file(RATINGS))
+    with pytest.raises(ManifestError, match=r"example-ratings\.json"):
+        index.build(tmp_path)
+
+
+def test_the_command_line_prints_the_index_of_a_folder(
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from humpback import cli
+
+    built = _indexed(tmp_path, RATINGS)
+    with pytest.raises(SystemExit) as done:
+        cli.main(["plugin", "index", str(tmp_path)])
+    assert done.value.code == 0
+    assert json.loads(capsys.readouterr().out) == built
+
+
+@pytest.fixture
+def fresh_index(monkeypatch: pytest.MonkeyPatch) -> None:
+    from humpback.plugins import index
+
+    monkeypatch.setattr(index, "_kept", {})
+
+
+def _serve(plex: FakePlex, built: dict[str, Any], *manifests: dict[str, Any]) -> None:
+    plex.router.get(INDEX_URL).mock(return_value=httpx.Response(200, json=built))
+    for m in manifests:
+        plex.router.get(f"{FILES_URL}{m['id']}.json").mock(
+            return_value=httpx.Response(200, text=json.dumps(m))
+        )
+
+
+@pytest.mark.db
+async def test_a_plugin_from_the_index_is_pinned_and_updated_only_when_asked(
+    app: FastAPI, plex: FakePlex, public_hosts: None, fresh_index: None, tmp_path: Any
+) -> None:
+    from humpback.config import get_settings
+    from humpback.plugins import index
+
+    owner = await signed_in(app)
+    friend = await signed_in(app, "friend", admin=owner)
+    _serve(plex, _indexed(tmp_path, RATINGS), RATINGS)
+    assert (await friend.get("/api/admin/plugins/index")).status_code == 403
+    listed = (await owner.get("/api/admin/plugins/index")).json()
+    assert listed["url"] == INDEX_URL and listed["error"] is None
+    assert [(p["id"], p["added"], p["update"]) for p in listed["plugins"]] == [
+        ("example-ratings", False, False)
+    ]
+
+    added = await owner.post(
+        "/api/admin/plugins/index", json={"id": "example-ratings"}, headers=CSRF
+    )
+    assert added.status_code == 201, added.text
+    assert added.json()["origin"] == "index"
+    assert added.json()["origin_url"] == f"{FILES_URL}example-ratings.json"
+    on = await owner.put("/api/admin/plugins/example-ratings", json={"on": True}, headers=CSRF)
+    assert on.json()["on"]
+    missing = await owner.post("/api/admin/plugins/index", json={"id": "nothing"}, headers=CSRF)
+    assert missing.status_code == 409 and "doesn't list" in missing.json()["detail"]
+
+    # A new version in the index: nothing changes until an admin updates it.
+    newer = {**RATINGS, "version": "0.2", "key": {"label": "Token"},
+             "ask": {**RATINGS["ask"], "headers": {"Authorization": "Token {key}"}}}  # fmt: skip
+    _serve(plex, _indexed(tmp_path, newer), newer)
+    async with get_sessionmaker()() as db:
+        assert await index.tell_of_updates(db, get_settings()) == 1
+        told = await db.scalar(
+            select(Notification).where(Notification.key == "stuck:plugin-update:example-ratings")
+        )
+        assert told is not None and told.title == "An update for Example Ratings"
+        assert told.level == "info" and told.resolved_at is None
+    listed = (await owner.get("/api/admin/plugins")).json()
+    assert listed[0]["version"] == "0.1" and listed[0]["on"]
+
+    # The index and its file not agreeing (one changed a moment before the other): refused.
+    plex.router.get(f"{FILES_URL}example-ratings.json").mock(
+        return_value=httpx.Response(200, text=_file(RATINGS, version="0.3"))
+    )
+    odd = await owner.post("/api/admin/plugins/example-ratings/update", headers=CSRF)
+    assert odd.status_code == 409 and "isn't the one the index lists" in odd.json()["detail"]
+
+    _serve(plex, _indexed(tmp_path, newer), newer)
+    updated = await owner.post("/api/admin/plugins/example-ratings/update", headers=CSRF)
+    assert updated.status_code == 200, updated.text
+    # It now needs a key it hasn't been given: switched off till it has one.
+    assert updated.json()["version"] == "0.2" and not updated.json()["on"]
+    assert updated.json()["key"] == {"label": "Token", "where": None}
+    async with get_sessionmaker()() as db:
+        told = await db.scalar(
+            select(Notification).where(Notification.key == "stuck:plugin-update:example-ratings")
+        )
+        assert told is not None and told.resolved_at is not None
+        assert await index.tell_of_updates(db, get_settings()) == 0
+
+
+@pytest.mark.db
+async def test_an_update_keeps_the_plugin_on_and_what_it_supplies(
+    app: FastAPI, plex: FakePlex, public_hosts: None, fresh_index: None, tmp_path: Any
+) -> None:
+    owner = await signed_in(app)
+    # Added from a file, before the index had it: updating takes the index's version.
+    await owner.post("/api/admin/plugins/file", json={"text": _file(GIGS)}, headers=CSRF)
+    await owner.put(
+        "/api/admin/plugins/example-gigs", json={"key": "secret", "on": True}, headers=CSRF
+    )
+    newer = {**GIGS, "version": "1.1.0", "hosts": [*GIGS["hosts"], "cdn.example-gigs.com"]}
+    _serve(plex, _indexed(tmp_path, newer), newer)
+    listed = (await owner.get("/api/admin/plugins/index")).json()["plugins"]
+    assert [(p["id"], p["added"], p["update"]) for p in listed] == [("example-gigs", True, True)]
+    updated = (await owner.post("/api/admin/plugins/example-gigs/update", headers=CSRF)).json()
+    assert updated["version"] == "1.1.0" and updated["on"] and updated["has_key"]
+    assert updated["origin"] == "index"
+    assert updated["hosts"] == ["api.example-gigs.com", "cdn.example-gigs.com"]
+
+    # One that supplies something else now: removed and added again, not updated.
+    other = {**newer, "version": "2.0.0", "kind": "album_rating", "key": None,
+             "ask": {"url": "https://api.example-gigs.com/{album.mbid}", "by": "album"},
+             "answer": {"fields": {"rating": "$.score"}, "out_of": 5}}  # fmt: skip
+    other.pop("key")
+    _serve(plex, _indexed(tmp_path, other), other)
+    refused = await owner.post("/api/admin/plugins/example-gigs/update", headers=CSRF)
+    assert refused.status_code == 422 and "supplies something else" in refused.json()["detail"]
+
+
+@pytest.mark.db
+async def test_without_an_index_plugins_come_only_from_addresses_and_files(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from humpback.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "plugin_index_url", "")
+    owner = await signed_in(app)
+    listed = (await owner.get("/api/admin/plugins/index")).json()
+    assert listed == {"url": None, "plugins": [], "error": None}
+    refused = await owner.post("/api/admin/plugins/index", json={"id": "anything"}, headers=CSRF)
+    assert refused.status_code == 409 and "no plugin index" in refused.json()["detail"]
+
+
+def test_the_index_command_needs_only_the_base_install() -> None:
+    # The index repository's check installs Humpback without its server's packages.
+    import subprocess
+    import sys
+
+    said = subprocess.run(
+        [sys.executable, "-c", "import sys, humpback.cli, humpback.plugins.index; "
+         "print(sorted(m for m in ('sqlalchemy', 'httpx') if m in sys.modules))"],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert said.stdout.strip() == "[]"

@@ -1,22 +1,26 @@
 import { useRef, useState } from 'react'
 import { errorMessage } from '../api/client'
 import {
+  useAddFromIndex,
   useAddPlugin,
   useChangePlugin,
   useCheckPlugin,
+  usePluginIndex,
   usePlugins,
   useRemovePlugin,
+  useUpdatePlugin,
   type PluginCheck,
+  type PluginIndexEntry,
   type PluginInfo,
 } from '../api/plugins'
 import { formatCount, formatCountInText } from '../format'
 import { useConfirm } from './Confirm'
 import { fieldClass } from './looks'
 import { Switch } from './Switch'
-import { Button, Card, Columns, Notice, Spinner } from './ui'
+import { Badge, Button, Card, Columns, Notice, Spinner } from './ui'
 
 /** What a plugin supplies and how it's asked, in a few words. */
-function what(p: PluginInfo): string {
+function what(p: Pick<PluginInfo, 'kind' | 'pictures' | 'by'>): string {
   if (p.kind === 'album_rating') return 'Album ratings, asked for each album'
   if (p.kind === 'news') return 'News stories, asked every hour with the news feeds'
   if (p.kind === 'lyrics') return 'Lyrics, asked for each track LRCLIB has none for'
@@ -48,10 +52,24 @@ function CheckResult({ result }: { result: PluginCheck }) {
   )
 }
 
-function PluginCard({ plugin }: { plugin: PluginInfo }) {
+/** What an update changes, said before it's made. */
+function updateSays(plugin: PluginInfo, next: PluginIndexEntry): string {
+  const said: string[] = []
+  const more = next.hosts.filter((h) => !plugin.hosts.includes(h))
+  const fewer = plugin.hosts.filter((h) => !next.hosts.includes(h))
+  if (more.length) said.push(`It will also ask ${more.join(', ')}.`)
+  if (fewer.length) said.push(`It won’t ask ${fewer.join(', ')} any more.`)
+  if (next.key && !plugin.has_key) said.push('It needs a key of your own now, so it’s switched off until you give it one.')
+  else if (!next.key && plugin.key) said.push('It doesn’t need a key any more, so yours is forgotten.')
+  else said.push(plugin.on ? 'It stays on.' : 'It stays off.')
+  return said.join(' ')
+}
+
+function PluginCard({ plugin, update }: { plugin: PluginInfo; update?: PluginIndexEntry }) {
   const change = useChangePlugin(plugin.id)
   const check = useCheckPlugin(plugin.id)
   const remove = useRemovePlugin(plugin.id)
+  const updating = useUpdatePlugin(plugin.id)
   const [key, setKey] = useState('')
   const [ask, asking] = useConfirm()
   const needsKey = plugin.key != null && !plugin.has_key
@@ -87,6 +105,28 @@ function PluginCard({ plugin }: { plugin: PluginInfo }) {
             {formatCount(plugin.used_today)} of {formatCount(plugin.most_per_day)} requests today
           </p>
         </div>
+        {update && (
+          <Notice>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>Version {update.version} is in the plugin index.</span>
+              <Button
+                variant="primary"
+                busy={updating.isPending}
+                onClick={() =>
+                  ask({
+                    title: `Update ${plugin.name} to version ${update.version}?`,
+                    body: updateSays(plugin, update),
+                    yes: 'Update',
+                    then: () => updating.mutate(),
+                  })
+                }
+              >
+                Update
+              </Button>
+            </div>
+          </Notice>
+        )}
+        {updating.isError && <Notice tone="error">{errorMessage(updating.error)}</Notice>}
         {plugin.origin !== 'index' && (
           <Notice tone="warn">
             {plugin.origin === 'file' ? 'Added from a file' : `Added from ${plugin.origin_url}`}, not from the plugin index: switch it on
@@ -134,7 +174,7 @@ function PluginCard({ plugin }: { plugin: PluginInfo }) {
             onClick={() =>
               ask({
                 title: `Remove ${plugin.name}?`,
-                body: plugin.kind === 'gigs' ? 'The gigs it found go too.' : 'The album ratings it found go too.',
+                body: plugin.kind === 'picture' ? 'Pictures already chosen from it stay.' : 'What it found goes too.',
                 yes: 'Remove',
                 danger: true,
                 then: () => remove.mutate(),
@@ -153,14 +193,72 @@ function PluginCard({ plugin }: { plugin: PluginInfo }) {
   )
 }
 
+/** One plugin the index lists: what it is, and Add (or that it's added). */
+function IndexEntry({ entry }: { entry: PluginIndexEntry }) {
+  const add = useAddFromIndex()
+  return (
+    <li className="space-y-1 py-3 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-medium">{entry.name}</p>
+          {entry.about && <p className="text-muted">{entry.about}</p>}
+          <p className="text-xs text-muted">
+            {what(entry)}. Version {entry.version} by {entry.author}. Asks {entry.hosts.join(', ')}.
+            {entry.key && ' Needs a key of your own.'}
+          </p>
+        </div>
+        {entry.added ? (
+          <Badge tone={entry.update ? 'accent' : 'ok'} className="shrink-0">
+            {entry.update ? 'Update ready' : 'Added'}
+          </Badge>
+        ) : (
+          <Button className="shrink-0" busy={add.isPending} onClick={() => add.mutate(entry.id)}>
+            Add
+          </Button>
+        )}
+      </div>
+      {add.isError && (
+        <Notice tone="error">
+          <span className="whitespace-pre-line">{errorMessage(add.error)}</span>
+        </Notice>
+      )}
+    </li>
+  )
+}
+
+function IndexCard() {
+  const index = usePluginIndex()
+  if (index.isPending) return null
+  if (index.isError) return <Notice tone="error">{errorMessage(index.error)}</Notice>
+  if (index.data.url == null) return null
+  return (
+    <Card
+      title="From the plugin index"
+      help="Plugins listed in the plugin index. Each one is pinned, so what you add is exactly what the index lists, and a new version is offered as an update, never applied by itself."
+    >
+      {index.data.error ? (
+        <Notice tone="warn">Couldn’t read the plugin index: {index.data.error}</Notice>
+      ) : index.data.plugins.length === 0 ? (
+        <p className="text-sm text-muted">The plugin index lists nothing yet.</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {index.data.plugins.map((entry) => (
+            <IndexEntry key={entry.id} entry={entry} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
 function AddPluginCard() {
   const add = useAddPlugin()
   const [url, setUrl] = useState('')
   const file = useRef<HTMLInputElement>(null)
   return (
     <Card
-      title="Add a plugin"
-      help="Plugins are sources other people describe, for gigs and album ratings. Humpback asks only the sites a plugin names, and what it finds stays on this server."
+      title="Add a plugin from elsewhere"
+      help="Plugins are sources other people describe: gigs, album ratings, lyrics, texts, news, and pictures. Humpback asks only the sites a plugin names, and what it finds stays on this server."
     >
       <form
         className="flex flex-wrap items-end gap-2 text-sm"
@@ -216,10 +314,19 @@ function AddPluginCard() {
   )
 }
 
-/** Settings → Services → Plugins: each added plugin, and adding one. */
+/** Settings → Services → Plugins: each added plugin (with an update when the index has one),
+ * and adding one from the index or elsewhere. */
 export function PluginsPage() {
   const plugins = usePlugins()
+  const index = usePluginIndex()
   if (plugins.isPending) return <Spinner />
-  const cards = (plugins.data ?? []).map((p) => <PluginCard key={p.id} plugin={p} />)
-  return <Columns left={cards.length ? cards : <AddPluginCard />} right={cards.length ? <AddPluginCard /> : null} />
+  const updates = new Map((index.data?.plugins ?? []).filter((e) => e.update).map((e) => [e.id, e]))
+  const cards = (plugins.data ?? []).map((p) => <PluginCard key={p.id} plugin={p} update={updates.get(p.id)} />)
+  const adding = (
+    <>
+      <IndexCard />
+      <AddPluginCard />
+    </>
+  )
+  return <Columns left={cards.length ? cards : adding} right={cards.length ? adding : null} />
 }

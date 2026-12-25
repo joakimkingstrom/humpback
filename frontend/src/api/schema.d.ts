@@ -11618,6 +11618,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/plugins/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Index
+         * @description What the plugin index lists (fetched at most every ten minutes), each with whether
+         *     it's added here and whether the index has another version of it.
+         */
+        get: operations["plugin_index_api_admin_plugins_index_get"];
+        put?: never;
+        /**
+         * Add From Index
+         * @description A plugin from the index, as it lists it now (off until it's switched on).
+         */
+        post: operations["add_from_index_api_admin_plugins_index_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plugins/{plugin_id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update From Index
+         * @description The version the index lists now, in place of the one added (from the index or not).
+         *     Its key and switch are kept; it's switched off if it now needs a key it hasn't got.
+         */
+        post: operations["update_from_index_api_admin_plugins__plugin_id__update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/plugins/{plugin_id}": {
         parameters: {
             query?: never;
@@ -22009,6 +22055,14 @@ export interface components {
              */
             text: string;
         };
+        /** PluginFromIndexIn */
+        PluginFromIndexIn: {
+            /**
+             * Id
+             * @description The plugin's id in the index.
+             */
+            id: string;
+        };
         /**
          * PluginInUseOut
          * @description A plugin that's on, as everyone sees it: to name what it found.
@@ -22037,6 +22091,68 @@ export interface components {
             attribution: string;
             /** Homepage */
             homepage: string | null;
+        };
+        /**
+         * PluginIndexEntryOut
+         * @description A plugin the index lists, and how it stands here.
+         */
+        PluginIndexEntryOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Author */
+            author: string;
+            /** About */
+            about: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "gigs" | "album_rating" | "lyrics" | "text" | "news" | "picture";
+            /** Pictures */
+            pictures: ("cover" | "header" | "logo") | null;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "artist" | "place" | "album" | "track" | "all";
+            /** Hosts */
+            hosts: string[];
+            /**
+             * Key
+             * @description It needs a key of the admin's own.
+             */
+            key: boolean;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Added
+             * @description A plugin with its id is added here.
+             */
+            added: boolean;
+            /**
+             * Update
+             * @description Added, and the index has another version of it.
+             */
+            update: boolean;
+        };
+        /** PluginIndexOut */
+        PluginIndexOut: {
+            /**
+             * Url
+             * @description Where the index is; null: this server has none.
+             */
+            url: string | null;
+            /** Plugins */
+            plugins: components["schemas"]["PluginIndexEntryOut"][];
+            /**
+             * Error
+             * @description Why it couldn't be read, if it couldn't.
+             */
+            error: string | null;
         };
         /** PluginKeyOut */
         PluginKeyOut: {
@@ -48762,6 +48878,90 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_index_api_admin_plugins_index_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginIndexOut"];
+                };
+            };
+        };
+    };
+    add_from_index_api_admin_plugins_index_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginFromIndexIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_from_index_api_admin_plugins__plugin_id__update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
