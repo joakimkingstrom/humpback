@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { openLine, type CommandAnswer, type OtherPlayer, type PlayerCommand } from '../api/player'
 import { canStartSound } from './startSound'
-import { getPlayerState, subscribePlayer, told } from './engine'
+import { getPlayerState, setItemRating, subscribePlayer, told } from './engine'
 
 /**
  * This player's line to the server (server-sent events, GET …/player/line): open while the
  * app is, it's a player the person's others can choose, and tell what to do. Down it come
- * what it's told (`command`), the person's other players as they change (`player`), and
- * answers to what it told them (`answer`).
+ * what it's told (`command`), the person's other players as they change (`player`), answers
+ * to what it told them (`answer`), and tracks the person rated, here or elsewhere (`rated`):
+ * this player's stars follow, and its remote's for the player it controls.
  *
  * It's opened for the library that's playing here, or else the one chosen. When it drops it's
  * opened again, at once after the server closes it (every ten minutes), and after a few
@@ -22,17 +23,27 @@ const RETRY_MS = 3_000
 const SHORTEST_MS = 5_000 // a line closed sooner than this counts as failing
 const RETRY_MOST_MS = 60_000
 
+/** A track the person rated (0 to 10; null: no rating now). */
+export type Rated = { item_key: number; user_rating: number | null }
+
 /** What's come down the line so far, by kind of event, and what's left of an event still
  * coming. Events it doesn't know are left out. */
 export function readEvents(text: string): {
   commands: PlayerCommand[]
   players: OtherPlayer[]
   answers: CommandAnswer[]
+  rated: Rated[]
   rest: string
 } {
   const blocks = text.replace(/\r\n?/g, '\n').split('\n\n')
   const rest = blocks.pop() ?? ''
-  const read = { commands: [] as PlayerCommand[], players: [] as OtherPlayer[], answers: [] as CommandAnswer[], rest }
+  const read = {
+    commands: [] as PlayerCommand[],
+    players: [] as OtherPlayer[],
+    answers: [] as CommandAnswer[],
+    rated: [] as Rated[],
+    rest,
+  }
   for (const block of blocks) {
     let event = 'message'
     const data: string[] = []
@@ -40,7 +51,16 @@ export function readEvents(text: string): {
       if (line.startsWith('event:')) event = line.slice(6).trim()
       else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
     }
-    const into = event === 'command' ? read.commands : event === 'player' ? read.players : event === 'answer' ? read.answers : null
+    const into: unknown[] | null =
+      event === 'command'
+        ? read.commands
+        : event === 'player'
+          ? read.players
+          : event === 'answer'
+            ? read.answers
+            : event === 'rated'
+              ? read.rated
+              : null
     if (!into || !data.length) continue
     try {
       into.push(JSON.parse(data.join('\n')))
@@ -93,6 +113,14 @@ function setOthers(next: OtherPlayer[]) {
   if (next === others || (!next.length && !others.length)) return
   others = next
   for (const l of othersListeners) l()
+}
+
+const ratedListeners = new Set<(rated: Rated) => void>()
+
+/** Hear the tracks the person rates, here or on another of their players or pages. */
+export function onRated(listener: (rated: Rated) => void): () => void {
+  ratedListeners.add(listener)
+  return () => ratedListeners.delete(listener)
 }
 
 const answerListeners = new Set<(answer: CommandAnswer) => void>()
@@ -170,6 +198,10 @@ async function listen(libraryId: number, replacing: AbortController | null = nul
         fresh = false
       }
       for (const a of read.answers) for (const l of answerListeners) l(a)
+      for (const r of read.rated) {
+        setItemRating(r.item_key, r.user_rating)
+        for (const l of ratedListeners) l(r)
+      }
     }
     if (Date.now() - opened < SHORTEST_MS) failures += 1
   } catch {

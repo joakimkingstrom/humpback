@@ -24,6 +24,7 @@ vi.mock('./commands', () => ({
     line.answer = l
     return () => undefined
   },
+  onRated: () => () => undefined,
   otherPlayers: () => line.list,
   subscribeOtherPlayers: (l: () => void) => {
     line.listeners.add(l)
@@ -285,5 +286,25 @@ describe('playing on another player', () => {
     await on.playOn(null, () => on.start(1, { kind: 'song', key: 3 } as never))
     expect(on.controlling()).toBeNull()
     expect(here.start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a rating given elsewhere', () => {
+  it("changes the track's rating in the other player's queue, as read here", () => {
+    const q = {
+      queue_id: 7,
+      version: 2,
+      items: [
+        { item_id: 1, item_key: 40, user_rating: null },
+        { item_id: 2, item_key: 41, user_rating: 6 },
+      ],
+    } as never
+    const rated = on.withRating(q, { item_key: 41, user_rating: 9 }) as { items: { item_key: number; user_rating: number | null }[] }
+    expect(rated.items.map((x) => [x.item_key, x.user_rating])).toEqual([
+      [40, null],
+      [41, 9],
+    ])
+    // (Not in this part of the queue: the same queue, read again as it is.)
+    expect(on.withRating(q, { item_key: 99, user_rating: 2 })).toBe(q)
   })
 })

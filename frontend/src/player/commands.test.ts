@@ -15,6 +15,17 @@ describe('the line from the server', () => {
     expect(next.rest).toBe('')
   })
 
+  it('reads the tracks the person rated, here or elsewhere', () => {
+    const { rated, commands } = readEvents(
+      'event: rated\ndata: {"item_key": 41, "user_rating": 8.0}\n\nevent: rated\ndata: {"item_key": 41, "user_rating": null}\n\n',
+    )
+    expect(commands).toEqual([])
+    expect(rated).toEqual([
+      { item_key: 41, user_rating: 8 },
+      { item_key: 41, user_rating: null },
+    ])
+  })
+
   it('reads the other players and the answers', () => {
     const { players, answers, commands } = readEvents(
       'event: player\ndata: {"player":"iphone-1","there":true}\n\nevent: answer\ndata: {"id":3,"player":"iphone-1","command":"next","failed":null}\n\n',
