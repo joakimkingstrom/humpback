@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "48"
+    "version": "49"
   },
   "components": {
     "schemas": {
@@ -4617,6 +4617,19 @@
         ],
         "type": "object"
       },
+      "ListenedIn": {
+        "properties": {
+          "seconds": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seconds"
+        ],
+        "type": "object"
+      },
       "LiveArtistCount": {
         "properties": {
           "name": {
@@ -7414,6 +7427,127 @@
         ],
         "type": "object"
       },
+      "PublicShareOut": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MixLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture": {
+            "default": false,
+            "type": "boolean"
+          },
+          "soniverse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoniverseShareOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/PublicTrack"
+            },
+            "type": "array"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "artist",
+          "year",
+          "by",
+          "expires_at",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "PublicTrack": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "title",
+          "artist",
+          "duration_ms"
+        ],
+        "type": "object"
+      },
       "QueueAdd": {
         "properties": {
           "after_item_id": {
@@ -10048,6 +10182,41 @@
         "required": [
           "code",
           "visitors"
+        ],
+        "type": "object"
+      },
+      "ShareHereOut": {
+        "properties": {
+          "album_item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "album",
+              "song",
+              "soniverse"
+            ],
+            "type": "string"
+          },
+          "library_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "library_id",
+          "kind",
+          "item_key",
+          "album_item_key"
         ],
         "type": "object"
       },
@@ -21464,6 +21633,180 @@
         ]
       }
     },
+    "/api/s/{token}": {
+      "get": {
+        "operationId": "public_share_api_s__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicShareOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/s/{token}/cover": {
+      "get": {
+        "operationId": "public_cover_api_s__token__cover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 800,
+              "maximum": 1600,
+              "minimum": 64,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/s/{token}/listened": {
+      "post": {
+        "operationId": "public_listened_api_s__token__listened_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListenedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/s/{token}/tracks/{n}/stream": {
+      "get": {
+        "operationId": "public_stream_api_s__token__tracks__n__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
     "/api/shared-libraries": {
       "get": {
         "operationId": "shared_with_me_api_shared_libraries_get",
@@ -21507,6 +21850,46 @@
                     "$ref": "#/components/schemas/ShareLinkOut"
                   },
                   "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/shares/here/{token}": {
+      "get": {
+        "operationId": "share_here_api_shares_here__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareHereOut"
                 }
               }
             },
@@ -22227,6 +22610,6 @@
       }
     }
   },
-  "x-humpback-api-level": 48,
+  "x-humpback-api-level": 49,
   "x-humpback-api-oldest": 48
 }

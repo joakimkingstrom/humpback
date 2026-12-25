@@ -7,7 +7,7 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 7
+export const BRIDGE_VERSION = 8
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
@@ -20,6 +20,8 @@ export const BRIDGE_VERSION = 7
 //    `scale` understands (an older one goes by `stars`).
 // 7: for the Mac widget: the time, the DJ, the buttons that work, and what's next on what's
 //    playing; the `dj`, `play-item` and `now-playing` commands.
+// 8: public links opened in the app: the `shared` command (sent only once Play
+//    `handles(['shared'])`), and `openLink` for one that isn't in the library here.
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -41,10 +43,12 @@ export type Command =
   | { kind: 'play-item'; id: number }
   /** (7) Open Now playing. */
   | { kind: 'now-playing' }
+  /** (8) Open a public link: in the library here, or with `openLink`. */
+  | { kind: 'shared'; link: string; token: string }
 
 /** (2) What Play can do itself when the app asks: Reload, (3) drawing the title bar, (5) undoing
- * a shortcut's rating. */
-export type Handled = 'reload' | 'titlebar' | 'undo-rating'
+ * a shortcut's rating, (8) opening public links. */
+export type Handled = 'reload' | 'titlebar' | 'undo-rating' | 'shared'
 
 /** (2) Whether the window can go back and forward. */
 export type History = { back: boolean; forward: boolean }
@@ -114,6 +118,8 @@ export type NativeBridge = {
   /** (4) Whether the window has been through Cloudflare Access's sign-in since the app
    * started: then your browser may ask for it too. */
   accessSeen(): Promise<boolean>
+  /** (8) Show a public link's own page, in a window of the app's. */
+  openLink(link: string): void
 }
 
 /** (4) What signing in from the browser comes to. */
@@ -137,4 +143,5 @@ export const CHANNEL = {
   accessSeen: 'humpback:access-seen',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
+  openLink: 'humpback:open-link',
 } as const

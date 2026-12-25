@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 48
+API_LEVEL = 49
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -190,6 +190,13 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/shares"),
     ("patch", "/api/shares/{share_id}"),
     ("delete", "/api/shares/{share_id}"),
+    # A public link opened in the app: what it is in the person's own library, else what it
+    # shows anyone, from the server it's on (level 49).
+    ("get", "/api/shares/here/{token}"),
+    ("get", "/api/s/{token}"),
+    ("get", "/api/s/{token}/cover"),
+    ("get", "/api/s/{token}/tracks/{n}/stream"),
+    ("post", "/api/s/{token}/listened"),
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),

@@ -10309,6 +10309,28 @@ export interface paths {
         patch: operations["change_share_api_shares__share_id__patch"];
         trace?: never;
     };
+    "/api/shares/here/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Share Here
+         * @description What a public link shares, when it's in a library of the person's own here: an app
+         *     opens its page there. 404 when it isn't (another server's link, a library that isn't
+         *     theirs, a mix): the app shows what the link shows anyone. It doesn't count as opening it.
+         */
+        get: operations["share_here_api_shares_here__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/s/{token}": {
         parameters: {
             query?: never;
@@ -24995,6 +25017,29 @@ export interface components {
             code: string | null;
             /** Visitors */
             visitors: number;
+        };
+        /**
+         * ShareHereOut
+         * @description What a public link shares, in the library of the person who opens it.
+         */
+        ShareHereOut: {
+            /** Library Id */
+            library_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "song" | "soniverse";
+            /**
+             * Item Key
+             * @description The album or track; the library, for a soniverse.
+             */
+            item_key: number;
+            /**
+             * Album Item Key
+             * @description A track's album (or the album itself).
+             */
+            album_item_key: number | null;
         };
         /**
          * ShareLinkIn
@@ -47089,6 +47134,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_here_api_shares_here__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareHereOut"];
                 };
             };
             /** @description Validation Error */

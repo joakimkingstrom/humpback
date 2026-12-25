@@ -49,9 +49,10 @@ const reloadPlay = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('../reload', () => ({ reloadPlay }))
 
 const post = vi.hoisted(() => vi.fn())
+const get = vi.hoisted(() => vi.fn())
 vi.mock('../api/client', async (actual) => ({
   ...(await actual<typeof import('../api/client')>()),
-  api: { POST: post },
+  api: { POST: post, GET: get },
 }))
 
 import * as engine from './engine'
@@ -72,6 +73,7 @@ function fakeBridge(version = 1) {
   const told: unknown[] = []
   const handles: unknown[] = []
   const colours: unknown[] = []
+  const opened: string[] = []
   let listener: Listener | null = null
   const native = {
     version,
@@ -79,6 +81,7 @@ function fakeBridge(version = 1) {
     colours: (c: unknown) => colours.push(c),
     handles: (what: unknown) => handles.push(what),
     onHistory: () => () => undefined,
+    openLink: (link: string) => opened.push(link),
     platform: 'darwin',
     app: '0.1.0',
     nowPlaying: (now: unknown) => told.push(now),
@@ -92,6 +95,7 @@ function fakeBridge(version = 1) {
     told,
     handles,
     colours,
+    opened,
     send: (command: unknown) => listener?.(command),
     listening: () => listener !== null,
   }
@@ -260,6 +264,38 @@ describe('the desktop app’s bridge', () => {
     app.send({ kind: 'reload', fully: true })
     expect(reloadPlay.mock.calls.map((c) => (c as unknown[])[1])).toEqual([{ fully: false }, { fully: true }])
     stop()
+  })
+
+  describe('a public link opened in the app (bridge 8)', () => {
+    const shared = { kind: 'shared', link: 'https://music.example.com/s/abcDEF123456', token: 'abcDEF123456' }
+    const answer = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
+
+    it('opens the album or the soniverse here, when it’s in the library', async () => {
+      const app = fakeBridge(8)
+      const goTo = vi.fn()
+      const stop = connectNative(new QueryClient(), goTo)
+      expect(app.handles).toEqual([['reload', 'titlebar', 'undo-rating', 'shared']])
+      get.mockResolvedValueOnce(answer({ library_id: 1, kind: 'song', item_key: 70, album_item_key: 7 }))
+      app.send(shared)
+      await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith('/library/albums/7'))
+      expect(get).toHaveBeenCalledWith('/api/shares/here/{token}', { params: { path: { token: shared.token } } })
+      get.mockResolvedValueOnce(answer({ library_id: 1, kind: 'soniverse', item_key: null, album_item_key: null }))
+      app.send(shared)
+      await vi.waitFor(() => expect(goTo).toHaveBeenCalledWith('/library/soniverse'))
+      expect(app.opened).toEqual([])
+      stop()
+    })
+
+    it('has the app show the link’s own page, when it’s someone else’s', async () => {
+      const app = fakeBridge(8)
+      const goTo = vi.fn()
+      const stop = connectNative(new QueryClient(), goTo)
+      get.mockResolvedValueOnce({ error: { detail: 'Not found' }, response: new Response(null, { status: 404 }) })
+      app.send(shared)
+      await vi.waitFor(() => expect(app.opened).toEqual([shared.link]))
+      expect(goTo).not.toHaveBeenCalled()
+      stop()
+    })
   })
 
   it('draws the window’s title bar as its header, in its colours (bridge 3)', async () => {
