@@ -188,7 +188,9 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
           />
         ) : (
-          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+          // (Room above and below, taken back by the margins: truncate hides what's outside the
+          // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
+          <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
             {a.title}
           </span>
         )}
