@@ -842,7 +842,8 @@ async def test_an_update_keeps_the_plugin_on_and_what_it_supplies(
     assert [(p["id"], p["added"], p["update"]) for p in listed] == [("example-gigs", True, True)]
     updated = (await owner.post("/api/admin/plugins/example-gigs/update", headers=CSRF)).json()
     assert updated["version"] == "1.1.0" and updated["on"] and updated["has_key"]
-    assert updated["origin"] == "index" and "cdn.example-gigs.com" in updated["hosts"]
+    assert updated["origin"] == "index"
+    assert updated["hosts"] == ["api.example-gigs.com", "cdn.example-gigs.com"]
 
     # One that supplies something else now: removed and added again, not updated.
     other = {**newer, "version": "2.0.0", "kind": "album_rating", "key": None,
