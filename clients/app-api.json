@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "47"
+    "version": "48"
   },
   "components": {
     "schemas": {
@@ -17524,51 +17524,6 @@
         ]
       }
     },
-    "/api/libraries/{library_id}/player/commands": {
-      "get": {
-        "operationId": "player_commands_api_libraries__library_id__player_commands_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "library_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-humpback-player",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z0-9-]{8,64}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/event-stream": {}
-            },
-            "description": ""
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "tags": [
-          "player"
-        ]
-      }
-    },
     "/api/libraries/{library_id}/player/commands/{command_id}/done": {
       "post": {
         "operationId": "player_command_done_api_libraries__library_id__player_commands__command_id__done_post",
@@ -22272,6 +22227,6 @@
       }
     }
   },
-  "x-humpback-api-level": 47,
-  "x-humpback-api-oldest": 38
+  "x-humpback-api-level": 48,
+  "x-humpback-api-oldest": 48
 }

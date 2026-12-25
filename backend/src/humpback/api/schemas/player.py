@@ -425,7 +425,7 @@ class TimelineOut(BaseModel):
     """The queue's version once the server has seen to what started (a DJ's tracks put in, a
     station kept ten ahead): when it's newer than the player's, the player reads it again.
     And what the player's been told and hasn't done, for one with no line open (GET
-    …/player/commands)."""
+    …/player/line)."""
 
     queue_version: int | None = Field(description="None: the queue has gone.")
     commands: list[PlayerCommandOut] = Field(default_factory=list)

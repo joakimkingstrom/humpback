@@ -3,7 +3,7 @@ from a script with a token: play, pause, stop, next, previous, a place in the tr
 volume, an item of its queue, that its queue changed, or to carry on a queue from a place.
 
 A command is a row (PlayerCommand). The player hears of it at once on its open line (GET
-…/player/line or …/player/commands, server-sent events), woken through Postgres (NOTIFY on
+…/player/line, server-sent events), woken through Postgres (NOTIFY on
 CHANNEL) whichever web process the line is open in (WEB_WORKERS); without a line open, in the
 answer to its next timeline. It says when it's done one (`done`), with what it's doing then,
 or why it couldn't ("needs a click": a browser tab nobody has clicked can't start sound), and
