@@ -349,6 +349,14 @@ input[type='checkbox']:disabled {
 .np-in {
   animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* The line through the middle of now playing's curve (CurveLine): how much of its brightness is
+   the accent's, the rest white (more white on light, where the accent is darker). */
+.curve-line {
+  --accent-share: 92%;
+}
+:root[data-theme='light'] .curve-line {
+  --accent-share: 61%;
+}
 /* Now playing's curve growing out of its line, when a track's comes in. */
 @keyframes np-curve {
   from {
