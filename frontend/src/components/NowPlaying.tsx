@@ -26,6 +26,7 @@ import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { lineStops, soundBars } from '../player/soundCurve'
 import { useSoundCurves } from '../api/sonic'
+import { CurveLine } from './CurveLine'
 import { SoundBars } from './SoundBars'
 import { closeNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
 import { QueueList } from './QueuePanel'
@@ -1270,6 +1271,7 @@ function Progress({ player }: { player: PlayerState }) {
             />
           </div>
         )}
+        {curve && <CurveLine />}
       </div>
       <div className="mt-1 flex justify-between text-xs text-muted tabular-nums">
         <span>{clock(shown)}</span>
