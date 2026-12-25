@@ -40,6 +40,7 @@ from humpback.api.schemas import (
     PublicShareOut,
     PublicTrack,
     ShareCountry,
+    ShareHereOut,
     ShareLinkIn,
     ShareLinkOut,
     SharingAddress,
@@ -403,6 +404,42 @@ async def revoke_share(share_id: int, db: DbDep, user: UserDep) -> Response:
     link.revoked_at = link.revoked_at or dt.datetime.now(dt.UTC)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/shares/here/{token}", response_model=ShareHereOut)
+async def share_here(token: str, db: DbDep, user: UserDep, settings: SettingsDep) -> ShareHereOut:
+    """What a public link shares, when it's in a library of the person's own here: an app
+    opens its page there. 404 when it isn't (another server's link, a library that isn't
+    theirs, a mix): the app shows what the link shows anyone. It doesn't count as opening it."""
+    not_here = HTTPException(status.HTTP_404_NOT_FOUND, "Not in your library")
+    link, made_on = await _live(db, settings, token)
+    conn = await get_connection(db, user, made_on.library_id)
+    if link.kind == "soniverse":
+        return ShareHereOut(
+            library_id=conn.library_id,
+            kind="soniverse",
+            item_key=conn.library_id,
+            album_item_key=None,
+        )
+    if link.kind == "album":
+        state, cond, where = visible(Album, user.id, conn)
+        album = await db.scalar(
+            select(Album.item_key).join(state, cond).where(*where, Album.item_key == link.item_key)
+        )
+        if album is None:
+            raise not_here
+        return ShareHereOut(
+            library_id=conn.library_id, kind="album", item_key=album, album_item_key=album
+        )
+    if link.kind == "song":
+        track = await visible_track(db, user, conn, link.item_key)
+        return ShareHereOut(
+            library_id=conn.library_id,
+            kind="song",
+            item_key=track.item_key,
+            album_item_key=track.album_item_key,
+        )
+    raise not_here
 
 
 # --- what a link's page uses (no login) -------------------------------------------------------

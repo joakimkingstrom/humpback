@@ -197,7 +197,7 @@ registerServiceWorker()
 followOutput()
 loadTheRest()
 // (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
-connectNative(queryClient)
+connectNative(queryClient, (path) => void router.navigate(path))
 
 function Waiting() {
   return (
