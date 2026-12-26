@@ -147,7 +147,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'artwork',
                 label: 'Artwork',
-                about: 'Artist logos and album covers for Library → Edit (Artist pics and Album covers).',
+                about: 'Artist logos and album covers for Library → Edit (Artist logos and Album covers).',
                 keywords: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG upload',
               },
               {

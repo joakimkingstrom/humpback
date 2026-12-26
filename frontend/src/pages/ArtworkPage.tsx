@@ -28,6 +28,7 @@ import {
   type ArtistSort,
   type ArtworkStatus,
   type CandidateSource,
+  type RoundPick,
   type SourceSpec,
   type Transform,
 } from '../api/artwork'
@@ -43,9 +44,10 @@ import { useLibrary } from '../components/useLibrary'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatDate, formatRelative } from '../format'
-import { LockIcon, PickAgainIcon } from './ArtistLogosPage'
+import { LockIcon, PickAgainIcon } from '../components/LockIcon'
 import { TextLogoForm } from '../components/TextLogoForm'
 import { LogoAdjustments } from '../components/LogoAdjustments'
+import { DEFAULT_TRANSFORM } from '../components/logoAdjust'
 import { useRangeSelection } from '../selection'
 import { Segmented } from '../components/Segmented'
 
@@ -70,18 +72,8 @@ const TABS: [Tab, string][] = [
   ['text', 'Text'],
   ['before', 'Previous versions'],
 ]
-const DEFAULT_TRANSFORM: Transform = {
-  fit: true,
-  zoom: 1,
-  contrast: 1,
-  invert: false,
-  greyscale: false,
-  white: false,
-  tint: null,
-  background: '#000000',
-}
 
-/** Library → Edit → Artist pics and Album covers, a page each. */
+/** Library → Edit → Artist logos and Album covers, a page each. */
 export function ArtworkPage() {
   const { active, blocker } = useLibrary()
   const me = useMe()
@@ -91,7 +83,7 @@ export function ArtworkPage() {
       {blocker ??
         (!active!.is_owner ? (
           <Notice>
-            Only the owner of {active!.name} can change {albums ? 'album covers' : 'artist pictures'}.
+            Only the owner of {active!.name} can change {albums ? 'album covers' : 'artist logos'}.
           </Notice>
         ) : albums ? (
           <AlbumCovers libraryId={active!.id} />
@@ -253,8 +245,18 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
   )
 }
 
+/** What's picked in the round picture's editor, when something around it saves it. */
+export type RoundDraft = {
+  pick: RoundPick | undefined
+  onPick: (pick: RoundPick | undefined) => void
+  transform: Transform
+  onTransform: (transform: Transform) => void
+}
+
 /** One artist's picture: now and a new one side by side, the sources below, and Save.
- * On this page, and from an artist's own page (`back` names where Back goes, always shown). */
+ * On this page, and from an artist's own page (`back` names where Back goes, always shown).
+ * With a `draft` it's a part of the artist's header editor: what's picked goes there, and is
+ * saved with the rest (`beside`: what goes by Edit current). */
 export function ArtistEditor({
   libraryId,
   artist,
@@ -263,14 +265,18 @@ export function ArtistEditor({
   onSaved,
   back,
   className = '',
+  draft,
+  beside,
 }: {
   libraryId: number
   artist: Artist
   isAdmin: boolean
-  onBack: () => void
+  onBack?: () => void
   onSaved?: () => void
   back?: string
   className?: string
+  draft?: RoundDraft
+  beside?: ReactNode
 }) {
   const qc = useQueryClient()
   const [picked, setTab] = useState<Tab>('fanart')
@@ -283,27 +289,41 @@ export function ArtistEditor({
   const tabs = [...builtIn.slice(0, after), ...plugins, ...builtIn.slice(after)]
   // (A plugin's tab, once the plugin is off: back to fanart.tv.)
   const tab = tabs.some(([key]) => key === picked) ? picked : 'fanart'
-  const [source, setSource] = useState<SourceSpec | null>(null)
-  const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
+  const [ownPick, setOwnPick] = useState<RoundPick | undefined>(undefined)
+  const [ownTransform, setOwnTransform] = useState<Transform>(DEFAULT_TRANSFORM)
+  const pick = draft ? draft.pick : ownPick
+  const transform = draft ? draft.transform : ownTransform
+  const setTransform = draft ? draft.onTransform : setOwnTransform
+  const source = pick && 'source' in pick ? pick.source : null
+  const version = pick && 'version' in pick ? pick.version : null
   const [notice, setNotice] = useState<string | null>(null)
   const preview = usePreview(libraryId, artist.item_key, source, transform)
   const apply = useApplyArtwork(libraryId)
   const setStatus = useSetArtworkStatus(libraryId)
-  const patch = (p: Partial<Transform>) => setTransform((t) => ({ ...t, ...p }))
+  const patch = (p: Partial<Transform>) => setTransform({ ...transform, ...p })
 
-  const choose = (spec: SourceSpec) => {
+  const choose = (source: SourceSpec, more?: { id?: string | null; file?: File }) => {
     setNotice(null)
-    setSource(spec)
+    ;(draft ? draft.onPick : setOwnPick)({ source, ...more })
   }
+  // What the new one looks like: made now, or one made before as it was kept.
+  const made = version !== null ? roundVersionUrl(libraryId, artist.item_key, version, false) : preview.url
+  const status = (
+    <Segmented
+      label="Status"
+      size="sm"
+      value={artist.status}
+      options={STATUSES}
+      onChange={(status) => setStatus.mutate({ key: artist.item_key, status })}
+    />
+  )
+  const card = draft ? '' : 'pop-card rounded-2xl border border-border bg-surface'
 
   return (
     <div className={`flex min-h-0 min-w-0 flex-col gap-4 ${className}`}>
       {/* The artist, the preview and the adjustments: all the room above the results. */}
-      <section
-        aria-label="Preview"
-        className="flex min-h-0 flex-1 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-center gap-3">
+      <section aria-label="Preview" className={`flex min-h-0 flex-1 flex-col gap-3 ${card} ${draft ? '' : 'p-4 sm:p-5'}`}>
+        <div className={`flex-wrap items-center gap-3 ${draft ? 'hidden' : 'flex'}`}>
           <button type="button" onClick={onBack} className={`text-sm text-muted hover:text-text ${back ? '' : 'lg:hidden'}`}>
             ← {back ?? 'Artists'}
           </button>
@@ -324,20 +344,14 @@ export function ArtistEditor({
               </p>
             ) : null}
           </div>
-          <Segmented
-            label="Status"
-            size="sm"
-            value={artist.status}
-            options={STATUSES}
-            onChange={(status) => setStatus.mutate({ key: artist.item_key, status })}
-          />
+          {!draft && status}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row">
+        <div className={`flex min-h-0 flex-1 flex-col gap-4 ${draft ? 'sm:flex-row' : 'xl:flex-row'}`}>
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             {/* As big as fits: two squares side by side in the room the preview has. */}
-            <div className="flex min-h-0 flex-1 justify-center gap-6 lg:[container-type:size]">
-              <Figure label="Now">
+            <div className={`flex min-h-0 justify-center gap-6 ${draft ? '' : 'flex-1 lg:[container-type:size]'}`}>
+              <Figure label="Now" fixed={Boolean(draft)}>
                 <Zoomable
                   image={
                     artist.thumb
@@ -351,22 +365,22 @@ export function ArtistEditor({
                   <Artwork libraryId={libraryId} path={artist.thumb} title={artist.title} size={400} className="w-full" />
                 </Zoomable>
               </Figure>
-              <Figure label="New">
+              <Figure label="New" fixed={Boolean(draft)}>
                 <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-2">
-                  {preview.url && (
+                  {made && (
                     <Zoomable
                       image={{
-                        src: preview.url,
+                        src: made,
                         alt: `New image for ${artist.title}`,
                       }}
                       className="size-full"
                     >
-                      <img src={preview.url} alt={`New image for ${artist.title}`} className="size-full object-cover" />
+                      <img src={made} alt={`New image for ${artist.title}`} className="size-full object-cover" />
                     </Zoomable>
                   )}
-                  {!source && (
+                  {!source && version === null && (
                     <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs text-muted">
-                      Choose an image below
+                      {pick && 'unlock' in pick ? 'The library’s own picture' : 'Choose an image below'}
                     </span>
                   )}
                   {preview.loading && (
@@ -382,48 +396,52 @@ export function ArtistEditor({
                 <Notice tone="error">{preview.error}</Notice>
               </div>
             )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                variant="primary"
-                disabled={!source || Boolean(preview.error)}
-                busy={apply.isPending}
-                onClick={() =>
-                  source &&
-                  apply.mutate(
-                    { key: artist.item_key, source, transform },
-                    {
-                      onSuccess: (result) => {
-                        onSaved?.()
-                        // The worker writes artist.jpg: look again for how it went.
-                        if (result.folder_queued)
-                          window.setTimeout(
-                            () =>
-                              void qc.invalidateQueries({
-                                queryKey: artworkKeys.all(libraryId),
-                              }),
-                            3000,
+            <div className={`flex flex-wrap items-center gap-2 ${draft ? 'justify-center' : 'mt-4'}`}>
+              {!draft && (
+                <Button
+                  variant="primary"
+                  disabled={!source || Boolean(preview.error)}
+                  busy={apply.isPending}
+                  onClick={() =>
+                    source &&
+                    apply.mutate(
+                      { key: artist.item_key, source, transform },
+                      {
+                        onSuccess: (result) => {
+                          onSaved?.()
+                          // The worker writes artist.jpg: look again for how it went.
+                          if (result.folder_queued)
+                            window.setTimeout(
+                              () =>
+                                void qc.invalidateQueries({
+                                  queryKey: artworkKeys.all(libraryId),
+                                }),
+                              3000,
+                            )
+                          setNotice(
+                            result.folder_queued
+                              ? 'Saved. artist.jpg is being written to the artist folder.'
+                              : result.folder
+                                ? `Saved, and to ${result.folder}.`
+                                : result.folder_error
+                                  ? `Saved, but not to the artist folder: ${result.folder_error}`
+                                  : 'Saved.',
                           )
-                        setNotice(
-                          result.folder_queued
-                            ? 'Saved. artist.jpg is being written to the artist folder.'
-                            : result.folder
-                              ? `Saved, and to ${result.folder}.`
-                              : result.folder_error
-                                ? `Saved, but not to the artist folder: ${result.folder_error}`
-                                : 'Saved.',
-                        )
+                        },
                       },
-                    },
-                  )
-                }
-              >
-                Save
-              </Button>
+                    )
+                  }
+                >
+                  Save
+                </Button>
+              )}
+              {beside}
               <Tooltip content="Adjust the current image">
                 <Button variant="ghost" onClick={() => choose({ kind: 'current' })}>
                   Edit current
                 </Button>
               </Tooltip>
+              {draft && status}
             </div>
             {apply.isError && (
               <div className="mt-3">
@@ -432,14 +450,18 @@ export function ArtistEditor({
             )}
             {notice && <p className="mt-3 text-sm text-ok">{notice}</p>}
             {artist.applied_at && (
-              <p className="mt-2 text-xs text-muted">
+              <p className={`text-xs text-muted ${draft ? 'text-center' : 'mt-2'}`}>
                 Last changed {formatRelative(artist.applied_at)}
                 {artist.source && ` (${artist.source})`}.
               </p>
             )}
-            <LockLine libraryId={libraryId} artist={artist} />
+            {!draft && <LockLine libraryId={libraryId} artist={artist} />}
           </div>
-          <div className="min-h-0 xl:w-72 xl:overflow-y-auto">
+          <div
+            className={
+              draft ? 'rounded-xl border border-border p-3 sm:w-68 sm:shrink-0 sm:self-start' : 'min-h-0 xl:w-72 xl:overflow-y-auto'
+            }
+          >
             <LogoAdjustments poster value={transform} onChange={patch} onReset={() => setTransform(DEFAULT_TRANSFORM)} />
           </div>
         </div>
@@ -448,7 +470,7 @@ export function ArtistEditor({
       {/* The images found: one row, glued to the bottom of the window, scrolling sideways. */}
       <section
         aria-label="Where from"
-        className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
+        className={`flex shrink-0 flex-col ${card} ${draft ? '' : 'px-3 pt-2 pb-3'} ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
         <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
           {tabs.map(([key, label]) => (
@@ -458,7 +480,7 @@ export function ArtistEditor({
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`border-b-2 px-3 pb-2 text-sm font-medium ${tab === key ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm font-medium ${tab === key ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
             >
               {label}
             </button>
@@ -467,11 +489,17 @@ export function ArtistEditor({
         {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
         <div className={`flex min-h-0 flex-1 flex-col ${tab === 'text' ? '' : 'overflow-y-auto'}`}>
           {tab === 'upload' ? (
-            <UploadTab libraryId={libraryId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
+            <UploadTab libraryId={libraryId} onUploaded={(id, file) => choose({ kind: 'upload', upload_id: id }, { file })} />
           ) : tab === 'text' ? (
             <TextLogoForm title={artist.title} onChange={(text) => choose({ kind: 'text', text })} />
           ) : tab === 'before' ? (
-            <RoundVersions libraryId={libraryId} artist={artist} onUsed={() => setNotice('Saved.')} />
+            <RoundVersions
+              libraryId={libraryId}
+              artist={artist}
+              onUsed={() => setNotice('Saved.')}
+              picked={version}
+              onPick={draft && ((version) => draft.onPick({ version }))}
+            />
           ) : (
             <CandidateGrid
               libraryId={libraryId}
@@ -480,7 +508,7 @@ export function ArtistEditor({
               isAdmin={isAdmin}
               selected={source?.kind === 'candidate' ? (source.token ?? null) : null}
               onChoose={(c) => {
-                choose({ kind: 'candidate', token: c.token })
+                choose({ kind: 'candidate', token: c.token }, { id: c.id })
                 // A popular one: as most of the servers that made it did.
                 if (c.transform) setTransform(c.transform)
               }}
@@ -544,8 +572,21 @@ function LockLine({ libraryId, artist }: { libraryId: number; artist: Artist }) 
   )
 }
 
-/** The round pictures made for the artist before, to use again. */
-function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artist: Artist; onUsed: () => void }) {
+/** The round pictures made for the artist before, to use again: at once, or (`onPick`)
+ * picked to be saved with the rest. */
+function RoundVersions({
+  libraryId,
+  artist,
+  onUsed,
+  picked,
+  onPick,
+}: {
+  libraryId: number
+  artist: Artist
+  onUsed: () => void
+  picked: number | null
+  onPick?: (id: number) => void
+}) {
   const found = useRoundVersions(libraryId, artist.item_key)
   const use = useUseRoundVersion(libraryId)
   if (found.isPending)
@@ -571,8 +612,9 @@ function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artis
                   type="button"
                   disabled={!one.kept || now || use.isPending}
                   aria-label={`Created ${formatDate(one.at)}${by}${now ? ', now' : ''}`}
-                  onClick={() => use.mutate({ key: artist.item_key, id: one.id }, { onSuccess: onUsed })}
-                  className={`relative block size-40 overflow-hidden rounded-lg border-2 disabled:cursor-default ${now ? 'border-accent' : 'border-transparent hover:border-border'} ${one.kept ? '' : 'opacity-40'}`}
+                  aria-pressed={onPick && picked === one.id}
+                  onClick={() => (onPick ? onPick(one.id) : use.mutate({ key: artist.item_key, id: one.id }, { onSuccess: onUsed }))}
+                  className={`relative block size-40 overflow-hidden rounded-lg border-2 disabled:cursor-default ${(picked === null ? now : picked === one.id) ? 'border-accent' : 'border-transparent hover:border-border'} ${one.kept ? '' : 'opacity-40'}`}
                 >
                   <img src={roundVersionUrl(libraryId, artist.item_key, one.id)} alt="" loading="lazy" className="size-full object-cover" />
                   {now && (
@@ -590,9 +632,10 @@ function RoundVersions({ libraryId, artist, onUsed }: { libraryId: number; artis
   )
 }
 
-function Figure({ label, children }: { label: string; children: ReactNode }) {
+/** `fixed`: of a size of its own, not as big as the room there is. */
+function Figure({ label, fixed = false, children }: { label: string; fixed?: boolean; children: ReactNode }) {
   return (
-    <figure className="w-1/2 space-y-1 lg:w-[min(calc(100cqh-1.5rem),calc(50cqw-0.75rem))]">
+    <figure className={`w-1/2 space-y-1 ${fixed ? 'max-w-60' : 'lg:w-[min(calc(100cqh-1.5rem),calc(50cqw-0.75rem))]'}`}>
       {children}
       <figcaption className="text-center text-xs text-muted">{label}</figcaption>
     </figure>
@@ -677,7 +720,7 @@ function CandidateGrid({
   )
 }
 
-function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (id: string) => void }) {
+function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (id: string, file: File) => void }) {
   const upload = useUploadImage(libraryId)
   return (
     <div className="space-y-3">
@@ -686,7 +729,7 @@ function UploadTab({ libraryId, onUploaded }: { libraryId: number; onUploaded: (
         accept="image/png,image/jpeg,image/webp,image/gif"
         onFile={(file) =>
           upload.mutate(file, {
-            onSuccess: (data) => onUploaded(data.upload_id),
+            onSuccess: (data) => onUploaded(data.upload_id, file),
           })
         }
       />

@@ -89,7 +89,7 @@ function Large({ libraryId, artist, onFind }: { libraryId: number; artist: Artis
   )
 }
 
-/** The artist pictures page's editor, for this artist: back goes to the large picture. */
+/** The Artist logos page's editor, for this artist: back goes to the large picture. */
 function FindPicture({ libraryId, artistKey, onBack }: { libraryId: number; artistKey: number; onBack: () => void }) {
   const qc = useQueryClient()
   const me = useMe()

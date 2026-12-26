@@ -49,7 +49,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     pages: [
       {
         to: '/library/edit/artist-pics',
-        label: 'Artist pics',
+        label: 'Artist logos',
         help: 'Replace artist photos with logos. Changes are saved for everyone using the library.',
       },
       {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import io
 import json
 import os
@@ -14,13 +15,14 @@ import pytest
 import respx
 from fastapi import FastAPI
 from PIL import Image, ImageFont
+from sqlalchemy import delete, update
 
 from humpback.artwork import fetch as fetch_mod
-from humpback.artwork import folders, sources, text
-from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
+from humpback.artwork import folders, service, sources, text
+from humpback.artwork.images import ImageError, Transform, apply_transform, open_image, to_png
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Artist, ArtistArtwork, ArtistPictureCount
+from humpback.db.models import Artist, ArtistArtwork, ArtistPictureCount, ArtistPictureVersion
 from tests.fakes import CSRF, FakePlex, sample_image
 from tests.own import chosen_pictures, connection, owner_with_own_library, signed_in
 
@@ -653,6 +655,156 @@ def test_which_recipe_is_picked() -> None:
 
 def counts_picked(counts: list[tuple[str, int, Any]]) -> list[tuple[str, Any]]:
     return [(pid, made) for pid, _, made in counts]
+
+
+@pytest.mark.db
+async def test_the_same_logo_in_the_header_and_the_round_picture(
+    app: FastAPI,
+    plex: FakePlex,
+    web: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Any,
+) -> None:
+    from humpback import artist_art, round_art
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    owner, sid = await setup(app, plex)
+    base = f"/api/libraries/{sid}/artwork/artists/100"
+    header = f"/api/libraries/{sid}/library/artists/100/fanart/logo"
+    raw = {**CSRF, "content-type": "application/octet-stream"}
+
+    def logo(shade: int) -> bytes:
+        img = Image.new("RGBA", (800, 310))
+        img.paste((shade, shade, shade, 255), (100, 100, 700, 210))
+        return to_png(img)
+
+    async def from_header(**which: Any) -> dict[str, Any]:
+        got = await owner.post(f"{header}/source", json=which, headers=CSRF)
+        assert got.status_code == 200, got.text
+        return dict(got.json())
+
+    async def make(source: dict[str, Any], **how: Any) -> None:
+        body = {"source": source, "transform": how}
+        done = await owner.post(f"{base}/apply", json=body, headers=CSRF)
+        assert done.status_code == 200, done.text
+
+    # Nothing made here yet, and no logo in the header: both say so.
+    none = await owner.get(f"{base}/source")
+    assert none.status_code == 422 and "library's own picture" in none.json()["detail"]
+    none = await owner.post(f"{header}/source", json={}, headers=CSRF)
+    assert none.status_code == 422 and "no logo yet" in none.json()["detail"]
+
+    # An uploaded header logo, adjusted: handed over as it was before, with the adjusting.
+    assert (await owner.post(header, content=logo(200), headers=raw)).status_code == 204
+    adjusted = await owner.put(f"{header}/adjust", json={"invert": True}, headers=CSRF)
+    assert adjusted.status_code == 204
+    given = await from_header()
+    assert given["source"]["kind"] == "upload" and given["adjust"]["invert"] is True
+    kept = tmp_path / "uploads" / f"{given['source']['upload_id']}.png"
+    assert Image.open(kept).getpixel((400, 155)) == (200, 200, 200, 255)
+    # (One of the versions: as it is, adjusted.)
+    versions = (await owner.get(f"{header}/versions")).json()["versions"]
+    older = await from_header(version=versions[0]["id"])
+    kept = tmp_path / "uploads" / f"{older['source']['upload_id']}.png"
+    assert older["adjust"] is None
+    assert Image.open(kept).getpixel((400, 155)) == (55, 55, 55, 255)
+
+    # The round picture made from it keeps the logo, for the header to have again.
+    await make(given["source"], invert=True)
+    back = (await owner.get(f"{base}/source")).json()
+    assert back["original"] and back["transform"]["invert"] and back["id"] is None
+    original = await owner.get(f"{base}/original")
+    assert original.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(original.content)).getpixel((400, 155)) == (200, 200, 200, 255)
+    assert artist_art.see_through(original.content)
+
+    # A text: the text itself. One of fanart.tv's: its id. Only the finished picture: no.
+    async with get_sessionmaker()() as db:
+        artist = await db.get(Artist, (sid, 100))
+        assert artist is not None
+        words = {"text": "Radiohead", "font": "Anton"}
+        for source, url, made in (
+            ("text", None, {"text": words, "transform": {}}),
+            ("fanart", None, {"fanart_id": "501", "transform": {"white": True}}),
+            ("search", "https://logos.example.org/r.png", {"transform": {}}),
+            ("upload", None, {"transform": {}}),
+            ("library", None, {"transform": {}}),
+        ):
+            await round_art.record(db, settings, artist, b"jpeg", source, url, made, None)
+        await db.commit()
+    listed = (await owner.get(f"{base}/versions")).json()["versions"][:5]
+    library, upload, search, fanart, text_ = [
+        await owner.get(f"{base}/source", params={"version": v["id"]}) for v in listed
+    ]
+    assert text_.json()["text"]["text"] == "Radiohead"
+    assert (fanart.json()["id"], fanart.json()["transform"]["white"]) == ("501", True)
+    assert service.unsign_ref(settings, search.json()["token"]).endswith("/r.png")
+    for refused in (upload, library):
+        assert refused.status_code == 422 and "Only the finished" in refused.json()["detail"]
+    assert (
+        await owner.get(f"{base}/original", params={"version": listed[3]["id"]})
+    ).status_code == 422
+
+    # Kept with the version it was made for, and gone with it: once the header's versions
+    # don't have the same file either.
+    file = artist_art._version_file(settings, hashlib.sha256(original.content).hexdigest())
+
+    async def let_go() -> None:
+        async with get_sessionmaker()() as db:
+            artist = await db.get(Artist, (sid, 100))
+            assert artist is not None
+            long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=artist_art.VERSIONS_DAYS + 1)
+            await db.execute(update(ArtistPictureVersion).values(updated_at=long_ago))
+            for n in range(artist_art.VERSIONS_KEPT):
+                made: dict[str, Any] = {"transform": {}}
+                await round_art.record(db, settings, artist, b"%d" % n, "library", None, made, None)
+            await db.commit()
+
+    await let_go()
+    assert file.is_file()
+    async with get_sessionmaker()() as db:
+        await db.execute(delete(ArtistPictureVersion))
+        await db.commit()
+    await make((await from_header())["source"])
+    await let_go()
+    assert not file.is_file()
+
+
+@pytest.mark.db
+async def test_a_fanart_logo_goes_between_the_header_and_the_round_picture(
+    app: FastAPI,
+    plex: FakePlex,
+    web: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Any,
+) -> None:
+    from humpback import round_art
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    owner, sid = await setup(app, plex)
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(mbid=RADIOHEAD))
+        await db.commit()
+    base = f"/api/libraries/{sid}/artwork/artists/100"
+    header = f"/api/libraries/{sid}/library/artists/100/fanart/logo"
+    found = (await owner.get(f"{base}/candidates", params={"source": "fanart"})).json()
+    ids = [c["id"] for c in found["candidates"]]
+    assert ids and all(ids)
+
+    # From the header, by its id: it's still known as fanart.tv's (what other servers count).
+    given = await owner.post(f"{header}/source", json={"id": ids[0]}, headers=CSRF)
+    assert given.status_code == 200, given.text
+    assert given.json()["source"]["kind"] == "candidate"
+    body = {"source": given.json()["source"], "transform": {"greyscale": True}}
+    assert (await owner.post(f"{base}/apply", json=body, headers=CSRF)).status_code == 200
+    async with get_sessionmaker()() as db:
+        assert [r["id"] for r in (await round_art.own_choices(db, sid)).values()] == [ids[0]]
+    back = (await owner.get(f"{base}/source")).json()
+    assert (back["id"], back["transform"]["greyscale"]) == (ids[0], True)
+    unknown = await owner.post(f"{header}/source", json={"id": "999999"}, headers=CSRF)
+    assert unknown.status_code == 422
 
 
 @pytest.mark.db

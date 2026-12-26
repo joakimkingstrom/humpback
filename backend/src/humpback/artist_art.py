@@ -56,7 +56,7 @@ from typing import Any, Literal
 
 import httpx
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import discover_art, musicbrainz
@@ -98,6 +98,8 @@ PICTURE_ID = re.compile(r"^\d{1,12}$")
 VERSIONS_KEPT = 10  # an artist's last versions of each kind that keep their whole picture
 VERSIONS_DAYS = 90  # and those younger than this
 VERSIONS_LISTED = 30
+# (In a round picture's recipe: the upload it was made from, kept as a version's file is.)
+ORIGINAL = "original"
 # A picture and then the part of it that shows, saved one after the other: one version.
 TOGETHER = dt.timedelta(minutes=2)
 _locks: dict[str, asyncio.Lock] = {}
@@ -1092,6 +1094,80 @@ async def choose_text(
     await record(db, settings, mbid, "logo", user_id)
 
 
+async def _fanart_logo(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, mbid: str, picture_id: str
+) -> str | None:
+    """The address of one of fanart.tv's logos for the artist (None: it can't be had now)."""
+    api_key, _ = await get_fanart_api_key(db, settings)
+    if not api_key:
+        return None
+    try:
+        data = await discover_art.fanart_data(http, settings, api_key, mbid)
+    except SourceError:
+        return None
+    return next((i["url"] for i in _listed(data, "logo") if i["id"] == picture_id), None)
+
+
+async def logo_source(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    artist: Artist,
+    picture_id: str | None = None,
+    version_id: int | None = None,
+) -> tuple[artwork.SourceSpec, LogoAdjust | None]:
+    """A header logo as what a round picture can be made from, and how it was adjusted: one
+    of fanart.tv's (`picture_id`), one chosen before (`version_id`), or the one the header
+    has now. One of fanart.tv's stays known as that; any other is handed over as an upload.
+    NoChoice when there's none."""
+
+    def candidate(url: str) -> artwork.SourceSpec:
+        return artwork.SourceSpec(kind="candidate", token=artwork.sign_ref(settings, url))
+
+    mbid = await _mbid(db, http, settings, artist)
+    if picture_id is not None:
+        url = await _fanart_logo(db, http, settings, mbid, picture_id)
+        if url is None:
+            raise NoChoice("fanart.tv has no such logo for this artist.")
+        return candidate(url), None
+    adjusted: LogoAdjust | None = None
+    if version_id is not None:
+        _, found = await _version(db, http, settings, artist, "logo", version_id)
+        pid = found.ref if found.source == "fanart" else None
+        body = await version_picture(db, http, settings, artist, "logo", version_id, small=False)
+    else:
+        body = await asyncio.to_thread(plain_logo, settings, mbid)
+        if body is None:
+            raise NoChoice("The header has no logo yet.")
+        adjusted = adjustment(settings, mbid)
+        marker = _marker(settings, mbid, "logo")
+        pid = marker if marker is not None else _shown_id(settings, mbid, "logo")
+    if pid is not None and PICTURE_ID.fullmatch(pid):
+        url = await _fanart_logo(db, http, settings, mbid, pid)
+        # (A version kept after adjusting isn't fanart.tv's any more: it's handed over as it is.)
+        if url is not None and (version_id is None or await _is_theirs(http, url, body)):
+            return candidate(url), adjusted
+    if body is None:
+        raise NoChoice("That one isn't kept any more.")
+    try:
+        upload_id = await asyncio.to_thread(artwork.save_upload, settings, body)
+    except artwork.ArtworkError as exc:
+        raise NoChoice(str(exc)) from exc
+    return artwork.SourceSpec(kind="upload", upload_id=upload_id), adjusted
+
+
+async def _is_theirs(http: httpx.AsyncClient, url: str, body: bytes | None) -> bool:
+    """Whether a logo kept here is fanart.tv's just as it was (so: not adjusted)."""
+    if body is None:
+        return True
+    try:
+        raw, _ = await fetch(http, url, max_bytes=MAX_BYTES)
+        plain, _ = await asyncio.to_thread(images.thumbnail, raw, FANART["logo"][1])
+    except FetchError, ImageError:
+        return False
+    return plain == body
+
+
 async def unchoose(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> None:
@@ -1227,13 +1303,24 @@ async def _let_go(
     for row in rows:
         if now - row.updated_at < dt.timedelta(days=VERSIONS_DAYS) or row.sha256 is None:
             continue
-        sha, row.sha256 = row.sha256, None
+        gone, row.sha256 = [row.sha256], None
+        if row.view and row.view.get(ORIGINAL):  # (a round picture's upload, kept with it)
+            gone.append(row.view[ORIGINAL])
+            row.view = {k: v for k, v in row.view.items() if k != ORIGINAL}
         await db.flush()
-        still = await db.scalar(
-            select(ArtistPictureVersion.id).where(ArtistPictureVersion.sha256 == sha).limit(1)
-        )
-        if still is None:
-            await asyncio.to_thread(_version_file(settings, sha).unlink, missing_ok=True)
+        for sha in gone:
+            still = await db.scalar(
+                select(ArtistPictureVersion.id)
+                .where(
+                    or_(
+                        ArtistPictureVersion.sha256 == sha,
+                        ArtistPictureVersion.view[ORIGINAL].astext == sha,
+                    )
+                )
+                .limit(1)
+            )
+            if still is None:
+                await asyncio.to_thread(_version_file(settings, sha).unlink, missing_ok=True)
 
 
 async def versions(
