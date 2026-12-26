@@ -23,7 +23,7 @@ export function MapChooser({
       subtitle="Zoom in, then select an artist."
       onClose={onClose}
       fill
-      panelClassName="h-dvh w-full max-w-[96rem] max-sm:rounded-none sm:h-[calc(100dvh-2rem)]"
+      panelClassName="bg-surface! h-dvh w-full max-w-[96rem] max-sm:rounded-none sm:h-[calc(100dvh-2rem)]"
     >
       <LibraryMap artists={artists} shown={shown} roomy onPick={setAt} className="min-h-0 flex-1" />
       <div aria-live="polite" className="flex min-h-14 items-center gap-3 pt-3 text-sm">
