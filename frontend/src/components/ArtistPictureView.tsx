@@ -31,7 +31,7 @@ export function ArtistPictureView({
   const [finding, setFinding] = useState(false)
   const { active } = useActiveLibrary()
   const owner = active?.is_owner ?? false
-  if (!artist.thumb && !owner) return <>{children}</>
+  if (!artist.thumb && !owner) return <div className={className}>{children}</div>
   const close = () => {
     setOpen(false)
     setFinding(false)
