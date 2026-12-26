@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useReducedMotion } from '../motion'
+import { MineMark } from './MineMark'
 import { Sky, type SkyArtist, type SkyShown } from './sky'
 
 /**
- * The library as a map: what's in it lit up, the rest dark. Pointing at an artist names them;
+ * The library as a map: what's in it lit up, the rest dark. Pointing at an artist names them,
+ * and says whether they're in it;
  * `onPick` is what a click on one does. `roomy`: it can be zoomed and moved about in (a wheel,
  * two fingers), for choosing on it.
  */
@@ -30,7 +32,7 @@ export function LibraryMap({
   const sky = useRef<Sky | null>(null)
   const first = useRef(true)
   const calm = useReducedMotion()
-  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
+  const [tip, setTip] = useState<{ x: number; y: number; artist: SkyArtist } | null>(null)
   // The fingers (or the button) down on it, and whether they've moved.
   const down = useRef(new Map<number, { x: number; y: number }>())
   const dragged = useRef(false)
@@ -81,7 +83,7 @@ export function LibraryMap({
     const { x, y } = at(e)
     const a = sky.current?.near(x, y) ?? null
     sky.current?.hover(a)
-    setTip(a && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY, text: a.style ? `${a.name} · ${a.style}` : a.name } : null)
+    setTip(a && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY, artist: a } : null)
     return a
   }
   const move = (e: PointerEvent) => {
@@ -135,9 +137,10 @@ export function LibraryMap({
           <div
             aria-hidden
             style={{ left: Math.max(8, Math.min(window.innerWidth - 8, tip.x)), top: tip.y - 12 }}
-            className="pointer-events-none fixed z-[60] max-w-xs -translate-x-1/2 -translate-y-full truncate rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
+            className="pointer-events-none fixed z-[60] max-w-xs -translate-x-1/2 -translate-y-full rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-lg"
           >
-            {tip.text}
+            <p className="truncate">{tip.artist.style ? `${tip.artist.name} · ${tip.artist.style}` : tip.artist.name}</p>
+            {shown && <MineMark inside={shown.inside.has(tip.artist.key)} />}
           </div>,
           document.body,
         )}
