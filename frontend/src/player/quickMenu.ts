@@ -338,7 +338,11 @@ export function menuItems(
     addTo?: () => void
     /** Songs, albums and artists, outside Play: the page of collections to add it to. */
     collect?: () => void
-    /** An artist, while My library is what's shown: the page to add them or leave them out. */
+    /** An artist of this server's own: takes them out of My library or, for one who isn't in
+     * it (known while it's what's shown), adds them. */
+    exclude?: () => void
+    include?: () => void
+    /** An artist in My library, while it's what's shown: the page of both ways to leave them out. */
     mine?: () => void
     /** Another of your players is open: the page of players to play it on. */
     playOn?: () => void
@@ -433,6 +437,8 @@ export function menuItems(
     playOn()
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+    if (ctx.exclude) add('exclude', 'Exclude from my library', ICONS.exclude, ctx.exclude)
+    if (ctx.include) add('include', 'Add to my library', ICONS.include, ctx.include)
     if (ctx.mine) add('mine', 'My library', ICONS.artist, ctx.mine, true)
     if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
@@ -504,6 +510,9 @@ const ICONS = {
   cover: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  // A person, with a minus or a plus.
+  exclude: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a8 8 0 0 1 13-6.2M16 19h6',
+  include: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a8 8 0 0 1 13-6.2M16 19h6M19 16v6',
   share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
   tape: 'M4.5 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6.5 19l1.5-3.5h8l1.5 3.5',
   cd: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M12 6a6 6 0 0 0-6 6',
