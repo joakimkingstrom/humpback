@@ -338,6 +338,8 @@ export function menuItems(
     addTo?: () => void
     /** Songs, albums and artists, outside Play: the page of collections to add it to. */
     collect?: () => void
+    /** An artist, while My library is what's shown: the page to add them or leave them out. */
+    mine?: () => void
     /** Another of your players is open: the page of players to play it on. */
     playOn?: () => void
     /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
@@ -431,6 +433,7 @@ export function menuItems(
     playOn()
     add('radio', 'Artist radio', ICONS.radio, () => startItemRadio(t.libraryId, 'artist', t.key, t.title))
     if (ctx.collect) add('collect', 'Add to a collection', ICONS.collection, ctx.collect, true)
+    if (ctx.mine) add('mine', 'My library', ICONS.artist, ctx.mine, true)
     if (ctx.info) add('info', 'Info…', ICONS.info, ctx.info)
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
     if (ctx.merge) add('merge', 'Merge with…', ICONS.merge, ctx.merge)
