@@ -16,7 +16,7 @@ import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
 import { glows, useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
-import { useReducedMotion, useRoomForBackgrounds } from '../motion'
+import { usePhone, useReducedMotion, useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeBackdrop } from './ThemeBackdrop'
 import { ThemeMenu } from './ThemeMenu'
@@ -183,6 +183,7 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
+  const phone = usePhone()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   // The part of the app you're in: the header's pages (and Play's own, under /play).
@@ -397,7 +398,8 @@ export function Layout() {
             className="translate-y-0.5"
             onClick={(e) => waveFin(e.currentTarget)}
           >
-            <Wordmark />
+            {/* (Its mark alone on a phone: the icons need the room.) */}
+            {phone ? <Mark className="size-8" /> : <Wordmark />}
           </NavLink>
           <MarkedNav
             key={play ? 'play' : 'explore'}
@@ -423,13 +425,14 @@ export function Layout() {
               ),
             )}
             {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
-            {play && <HeaderWhoseMusic />}
+            {!phone && <HeaderWhoseMusic />}
           </MarkedNav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
             {/* (In the desktop app: back, forward and reload, as a browser has them; by the search.) */}
             <AppNavButtons />
+            {phone && <HeaderWhoseMusic compact />}
             <HeaderSearch />
             <ModeSwitch play={play} />
             {/* (Only in dev mode: see private/dev-mode.md.) */}

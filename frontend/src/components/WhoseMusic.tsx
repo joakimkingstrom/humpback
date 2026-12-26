@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { usePlayerSettings, useSetPreferences, useShowShared } from '../api/hooks'
 import { useActiveLibrary } from '../api/library'
 import { useSharedLibraries } from '../api/federation'
+import { useShowMyLibrary } from '../api/myLibrary'
 import { navMenuItem, navMenuPanel, navOutlinePill } from './looks'
-import { Select } from './Select'
 import { Tooltip } from './Tooltip'
 import { Card, Help } from './ui'
 import { Switch } from './Switch'
@@ -12,18 +13,18 @@ import type { Schemas } from '../api/client'
 
 type Choice = { value: string; label: string; group?: string }
 
-/** Which of the three a choice is: everything, your own music, or a friend's library. */
-const kindOf = (value: string) => (value === 'all' ? 'all' : value === 'mine' ? 'mine' : 'friend')
+/** Which kind a choice is: My library, this server's, everything, or a friend's library. */
+const kindOf = (value: string) => (value === 'all' || value === 'my' || value === 'server' ? value : 'friend')
 
 /** A choice's icon colour (Settings → Play → Layout): Everything's and a friend's as set,
- * else the text colour (Everything) or the accent (a friend's); Only mine never has one. */
+ * else the text colour (Everything) or the accent (a friend's); My library and This server never have one. */
 function whoseColour(value: string, colours: Record<string, string> | undefined): string | undefined {
-  if (value === 'mine') return undefined
+  if (value === 'my' || value === 'server') return undefined
   return colours?.[value] ?? (value === 'all' ? undefined : 'var(--color-accent)')
 }
 
-/** Filled in: two people for everything, one for your own music or a friend's (told apart by
- * colour: your own never has one). */
+/** Filled in: two people for everything, one for My library or a friend's (told apart by
+ * colour: your own never has one), and a server for this one's. */
 export function WhoseIcon({ value, colour }: { value: string; colour?: string }) {
   const kind = kindOf(value)
   // (The person behind is cut back around the one in front, so the two stay apart.)
@@ -40,7 +41,9 @@ export function WhoseIcon({ value, colour }: { value: string; colour?: string })
         </mask>
       )}
       <g fill="currentColor" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'all' ? (
+        {kind === 'server' ? (
+          <path fillRule="evenodd" d="M3 3.2h10v3.6H3ZM3 9.2h10v3.6H3ZM5.2 4.6v.8h.8v-.8ZM5.2 10.6v.8h.8v-.8Z" strokeWidth={1.2} />
+        ) : kind === 'all' ? (
           <>
             <circle cx="6" cy="5.5" r="2.2" />
             <path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4Z" />
@@ -60,48 +63,61 @@ export function WhoseIcon({ value, colour }: { value: string; colour?: string })
   )
 }
 
-/** Whose music the library shows, with libraries shared with you: the choices, the one
- * chosen, and choosing. Nothing (null) while none is shared. */
+/** Whose music the library shows: My library (once there is one), all of this server's,
+ * everything with the libraries shared with you, or one friend's. The choices, the one chosen,
+ * and choosing. */
 function useWhose(server: Schemas['LibraryOut']) {
   const show = useShowShared(server.id)
+  const showMine = useShowMyLibrary(server.id)
   const shared = useSharedLibraries()
-  if (!server.shared || server.shared === 'none') return null
-  const friends = (shared.data?.libraries ?? []).filter((l) => l.accepted)
-  const current = server.shared === 'mine' ? 'mine' : server.shared_friend != null ? `friend-${server.shared_friend}` : 'all'
+  const sharing = Boolean(server.shared) && server.shared !== 'none'
+  const friends = sharing ? (shared.data?.libraries ?? []).filter((l) => l.accepted) : []
+  const current = server.my_library_on
+    ? 'my'
+    : !sharing || server.shared === 'mine'
+      ? 'server'
+      : server.shared_friend != null
+        ? `friend-${server.shared_friend}`
+        : 'all'
   // (The choice shows at once; the answer settles it.)
   const asked = show.variables
-  const value = show.isPending && asked ? (!asked.shown ? 'mine' : asked.friend != null ? `friend-${asked.friend}` : 'all') : current
+  const value = showMine.isPending
+    ? showMine.variables
+      ? 'my'
+      : 'server'
+    : show.isPending && asked
+      ? !asked.shown
+        ? 'server'
+        : asked.friend != null
+          ? `friend-${asked.friend}`
+          : 'all'
+      : current
   const options: Choice[] = [
-    { value: 'mine', label: 'Only mine' },
-    { value: 'all', label: 'Everything' },
+    ...(server.my_library_made ? [{ value: 'my', label: 'My library' }] : []),
+    { value: 'server', label: 'This server' },
+    ...(sharing ? [{ value: 'all', label: 'Everything' }] : []),
     ...friends.map((f) => ({ value: `friend-${f.peer_id}`, label: f.server, group: 'Friends' })),
   ]
   const choose = (v: string) => {
     if (v === value) return
-    if (v === 'all') show.mutate({ shown: true })
-    else if (v === 'mine') show.mutate({ shown: false })
+    if (v === 'my') showMine.mutate(true)
+    else if (v === 'server' && server.my_library_on) showMine.mutate(false)
+    else if (v === 'server') show.mutate({ shown: false })
+    else if (v === 'all') show.mutate({ shown: true })
     else show.mutate({ shown: true, friend: Number(v.slice('friend-'.length)) })
   }
   return { value, options, choose }
 }
 
-/** With libraries shared with you: everything as one library, only your own music, or one
- * friend's library on its own. */
-export function WhoseMusic({ server }: { server: Schemas['LibraryOut'] }) {
-  const whose = useWhose(server)
-  if (!whose) return null
-  return <Select label="Whose music" size="sm" value={whose.value} options={whose.options} onChange={whose.choose} />
-}
-
-/** The same choice in Play's header, beside its pages (Settings), looking like them: which
- * library to browse and play from. Only there when a library is shared with you. */
-export function HeaderWhoseMusic() {
+/** Which library to browse and play from, in the header beside its pages, looking like them.
+ * `compact`: its icon alone, for a phone. */
+export function HeaderWhoseMusic({ compact = false }: { compact?: boolean }) {
   const { active } = useActiveLibrary()
   if (!active) return null
-  return <NavWhose server={active} />
+  return <NavWhose server={active} compact={compact} />
 }
 
-function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
+function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact: boolean }) {
   const whose = useWhose(server)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -119,9 +135,8 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
     }
   }, [open])
   const settings = usePlayerSettings()
-  if (!whose) return null
-  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options.find((o) => o.value === 'all')!
-  const names = settings.whose_names ?? true
+  const chosen = whose.options.find((o) => o.value === whose.value) ?? whose.options.find((o) => o.value === 'server')!
+  const names = !compact && (settings.whose_names ?? true)
   const button = (
     <button
       type="button"
@@ -140,11 +155,11 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
   )
   return (
     // (Set apart from the pages before it: it isn't one of them.)
-    <div ref={box} className="relative ml-4">
+    <div ref={box} className={`relative ${compact ? '' : 'ml-4'}`}>
       {names ? button : <Tooltip content={chosen.label}>{button}</Tooltip>}
       {open && (
         // (pt-1.5, as the other menus have it.)
-        <div className="absolute left-0 top-full z-40 pt-1.5">
+        <div className={`absolute top-full z-40 pt-1.5 ${compact ? 'max-sm:fixed max-sm:left-4 max-sm:top-12 right-0' : 'left-0'}`}>
           <div role="menu" aria-label="Whose music" className={navMenuPanel}>
             {whose.options.map((o, i) => (
               <div key={o.value}>
@@ -180,6 +195,19 @@ function NavWhose({ server }: { server: Schemas['LibraryOut'] }) {
                 </button>
               </div>
             ))}
+            {!server.my_library_made && (
+              <Link
+                to="/library/mine"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={`flex items-center gap-2 whitespace-nowrap ${navMenuItem(false)}`}
+              >
+                <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden>
+                  <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+                </svg>
+                Make a library of my own
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -193,8 +221,8 @@ function themeHex(name: string, fallback: string): string {
   return /^#[0-9a-f]{6}$/.test(found) ? found : fallback
 }
 
-/** Settings → Play → Layout: the library switch in Play's header, names beside its icons or
- * not, and the icons' colours. Only with a library shared with you (no switch without one). */
+/** Settings → Play → Layout: the library switch in the header, names beside its icons or not,
+ * and the icons' colours. Only with a library shared with you (nothing to colour without one). */
 export function WhoseSwitchCard() {
   const settings = usePlayerSettings()
   const save = useSetPreferences()
@@ -246,7 +274,7 @@ export function WhoseSwitchCard() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="font-medium">
-            <Help text="In Play’s header: each choice’s name beside its icon. Off: the icon alone, with the name in its tooltip.">
+            <Help text="In the header: each choice’s name beside its icon. Off: the icon alone, with the name in its tooltip.">
               Names beside the icons
             </Help>
           </span>
@@ -254,7 +282,7 @@ export function WhoseSwitchCard() {
         </div>
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-            <Help text="Only mine always uses the text colour.">Icon colours</Help>
+            <Help text="My library and This server always use the text colour.">Icon colours</Help>
           </p>
           {colourRow('all', 'Everything', themeHex('--color-text', '#eaf4f4'))}
           {friends.map((f) => colourRow(`friend-${f.peer_id}`, f.server, themeHex('--color-accent', '#4fd1c5')))}
