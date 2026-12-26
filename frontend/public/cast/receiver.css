@@ -53,7 +53,7 @@ body.karaoke .bug, body.sing .bug { opacity: .5; }
 .kline.waiting { opacity: .78; }
 .kline.gone { opacity: 0; transform: translateY(1vh); }
 .kline .w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 .25vh 0 rgba(0,0,0,.55), 0 0 2.6vh rgba(0,0,0,.45); }
-.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #4fd1c5; clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 .25vh 0 rgba(60,30,0,.6), 0 0 2vh rgba(79,209,197,.45); }
+.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #4fd1c5; --out: 0.8em; clip-path: inset(calc(-1 * var(--out)) calc(100% - var(--f, 0%) - clamp(0px, (var(--f, 0%) - 98%) * 50, var(--out))) calc(-1 * var(--out)) max(-1 * var(--out), -1 * var(--f, 0%))); text-shadow: 0 .25vh 0 rgba(60,30,0,.6), 0 0 2vh rgba(79,209,197,.45); }
 .dots { height: 2.4vh; display: flex; justify-content: center; gap: 1.6vh; }
 .dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #4fd1c5; box-shadow: 0 0 1.3vh rgba(79,209,197,.7); transition: opacity .25s, transform .25s; }
 .dots i.off { opacity: 0; transform: scale(.4); }
