@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     deezer_api_url: str = "https://api.deezer.com"
     tidal_api_url: str = "https://openapi.tidal.com/v2"
     tidal_auth_url: str = "https://auth.tidal.com/v1/oauth2/token"
+    # The plugin index (humpback.plugins.index): its index.json, each plugin's file beside
+    # it. Empty: no index, plugins added only from an address or a file.
+    plugin_index_url: str = (
+        "https://raw.githubusercontent.com/joakimkingstrom/humpback-plugins/main/index.json"
+    )
     # Image search (SearXNG with JSON output), e.g. http://searxng:8080. None = off.
     searxng_url: str | None = None
     # Writable directory for downloaded fonts, uploads and exports.

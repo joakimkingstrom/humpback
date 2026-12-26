@@ -434,14 +434,19 @@ export function useChooseOriginal(libraryId: number, key: number) {
 }
 
 /** Artists, albums and songs whose names contain the text (the header's search). */
-/** (shared: friends' libraries too, or not; left out, as the person's preference says.) */
-export function useLibrarySearch(libraryId: number | null, q: string, shared?: boolean) {
+/** (shared: friends' libraries too, or not; left out, as the person's preference says.
+ * whole: all of this server's, not only what's in My library.) */
+export function useLibrarySearch(libraryId: number | null, q: string, shared?: boolean, whole = false) {
   return useQuery({
-    queryKey: ['servers', libraryId, 'library', 'search', q, shared],
+    queryKey: ['servers', libraryId, 'library', 'search', q, shared, whole],
     enabled: libraryId !== null && q.length > 0,
     placeholderData: (previous) => previous,
     queryFn: () =>
-      unwrap(api.GET('/api/libraries/{library_id}/library/search', { params: { path: { library_id: libraryId! }, query: { q, shared } } })),
+      unwrap(
+        api.GET('/api/libraries/{library_id}/library/search', {
+          params: { path: { library_id: libraryId! }, query: { q, shared, whole: whole || undefined } },
+        }),
+      ),
   })
 }
 

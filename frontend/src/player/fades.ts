@@ -11,6 +11,9 @@ import type { QueueItem } from '../api/player'
  * starts where it begins, and it fades out over the length set. Without ramps the next starts as
  * the outgoing one ends. Tracks that follow each other on an album are left gapless.
  * Skipping fades: the old track out over the skip fade's length, and the next one in.
+ * Talk at a track's edges, skipped (`skipTalk`): it starts where its music does and ends where
+ * the talk begins (as the server heard them: `music_from`, `music_until`), and its fades go by
+ * the music it has left. Not between tracks that follow each other on an album.
  */
 
 /** `onSkip`: a click on Next (Previous, a song in the queue) fades; `onHold`: a long press on
@@ -28,6 +31,8 @@ export type FadeOptions = {
   /** The next track stays silent through the overlap until it takes over (when it's the
    * louder), then comes in as the one before goes out: one track heard at a time. */
   silentIntro?: boolean
+  /** Talk at the start and end of tracks is skipped. */
+  skipTalk?: boolean
 }
 /** How Next was pressed. */
 export type Press = 'click' | 'hold'
@@ -71,8 +76,41 @@ export function quietSpan(ramp: Ramp | null | undefined, quiet = QUIET_DB): numb
 }
 
 /** Whether two songs follow each other on an album (played gapless, with no fade). */
-export function gapless(a: QueueItem, b: QueueItem): boolean {
+export function gapless(a: Pick<QueueItem, 'album_item_key'>, b: Pick<QueueItem, 'album_item_key'>): boolean {
   return a.album_item_key != null && a.album_item_key === b.album_item_key
+}
+
+type Talk = Pick<FadeOptions, 'skipTalk'>
+type Edged = Pick<QueueItem, 'album_item_key' | 'music_from' | 'music_until'>
+
+/** With talk skipped: where a track's music starts after a spoken intro (seconds; 0: at its
+ * start). Not when it follows `before` on an album: the intro's the album's. */
+export function musicFrom(item: Edged, before: Edged | null | undefined, opts: Talk): number {
+  if (!opts.skipTalk || !item.music_from || (before && gapless(before, item))) return 0
+  return item.music_from
+}
+
+/** With talk skipped: where talk at a track's end begins (seconds from its start; None: it
+ * plays to its end). Not when `after` follows it on an album. */
+export function musicUntil(item: Edged, after: Edged | null | undefined, opts: Talk): number | null {
+  if (!opts.skipTalk || item.music_until == null || (after && gapless(item, after))) return null
+  return item.music_until
+}
+
+/** Loud from the edge: no quiet part (what a cut edge has, its ramp being the talk's). */
+const LOUD: Ramp = [[0, 0]]
+
+/** A track as its fades take it with talk skipped: an edge that's cut is loud right up to the
+ * cut (its ramp is the talk's, not the music's). */
+export function talkTrimmed<T extends Edged & Ramped>(
+  item: T,
+  before: Edged | null | undefined,
+  after: Edged | null | undefined,
+  opts: Talk,
+): T {
+  const [start, end] = [musicFrom(item, before, opts) > 0, musicUntil(item, after, opts) !== null]
+  if (!start && !end) return item
+  return { ...item, ...(start && { start_ramp: LOUD }), ...(end && { end_ramp: LOUD }) }
 }
 
 /** When the next track starts, during the outgoing one's quiet ending: its own quiet ending and

@@ -45,6 +45,9 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
   there isn't that much to spare, and if the machine runs out anyway and stops one, the
   rest carry on.
 - **Tracks over 30 minutes** are analysed on their first 30.
+- **Talk at the start and end** (a spoken introduction, a skit) is listened for at every
+  level, in the first and last minute. Tracks analysed before that are topped up after
+  anything new: only their edges are read, about a second a track.
 
 ### Three levels
 
@@ -131,7 +134,7 @@ tracks to take two to three days the first time on such a machine, and longer on
 
 ### The models
 
-Downloaded on first use (about 90 MB; `ask` needs another 500 MB) into `~/.cache/humpback-sonic`,
+Downloaded on first use (about 105 MB; `ask` needs another 500 MB) into `~/.cache/humpback-sonic`,
 or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against known digests.
 
 - **Discogs-EffNet** and its classifiers, from the Music Technology Group at Universitat
@@ -139,6 +142,9 @@ or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against know
   **CC BY-NC-SA 4.0**: non-commercial use only.
 - **CLAP** ([laion/clap-htsat-unfused](https://huggingface.co/laion/clap-htsat-unfused)), in
   [Xenova's ONNX export](https://huggingface.co/Xenova/clap-htsat-unfused), Apache 2.0.
+- **YAMNet** (sound events from Google's AudioSet), for talk at a track's start and end, in
+  [Essentia's ONNX conversion](https://essentia.upf.edu/models.html#audio-event-recognition),
+  Apache 2.0.
 
 humpback-sonic's own code is under the GNU General Public License, version 3 or later. It
 doesn't use the Essentia library, PyTorch or TensorFlow: the models run in ONNX Runtime, and

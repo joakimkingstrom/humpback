@@ -1,0 +1,23 @@
+{
+  "humpback_plugin": 1,
+  "id": "lyrics-ovh",
+  "name": "Lyrics.ovh",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "Plain lyrics from Lyrics.ovh, for tracks LRCLIB has none for.",
+  "homepage": "https://lyricsovh.docs.apiary.io",
+  "kind": "lyrics",
+  "hosts": ["api.lyrics.ovh"],
+  "ask": {
+    "url": "https://api.lyrics.ovh/v1/{artist.name}/{track.title}",
+    "by": "track",
+    "most_per_day": 500
+  },
+  "answer": {
+    "fields": {
+      "plain": "$.lyrics"
+    }
+  },
+  "shared": { "may_pass_on": false },
+  "attribution": "Lyrics from Lyrics.ovh"
+}

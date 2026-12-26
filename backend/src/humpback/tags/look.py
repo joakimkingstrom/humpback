@@ -46,12 +46,18 @@ CHUNK = 5000
 MOST = 2000
 
 
+def skipped(folder: str) -> bool:
+    """A folder no look at the disk goes into: hidden (.Trash-1000, .stfolder) or a NAS's own
+    (Synology's @eaDir, @Recycle), as the analyser skips them too."""
+    return folder.startswith((".", "@"))
+
+
 def walk_dirs(root: Path) -> dict[str, float]:
-    """Every folder under `root` with its date ('' is `root`; no symlinks, nothing hidden).
-    No file is opened or looked at."""
+    """Every folder under `root` with its date ('' is `root`; no symlinks, nothing hidden,
+    nothing skipped). No file is opened or looked at."""
     out: dict[str, float] = {}
     for folder, dirs, _ in os.walk(root, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if not skipped(d))
         try:
             mtime = os.stat(folder).st_mtime
         except OSError:

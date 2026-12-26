@@ -1,6 +1,6 @@
 [project]
 name = "humpback"
-version = "0.4.0"
+version = "0.5.0"
 description = "Humpback: a self-hosted music server and player for your own music"
 requires-python = ">=3.14"
 # What every service needs, the media service nothing more (its image has only these). The

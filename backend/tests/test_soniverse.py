@@ -19,15 +19,6 @@ def _clusters(rng: np.random.Generator, sizes: list[int]) -> tuple[np.ndarray, l
     return matrix / np.linalg.norm(matrix, axis=1, keepdims=True), genres
 
 
-def test_genre_and_style_from_the_tracks_styles() -> None:
-    heard = [["Rock---Doom Metal", 0.6], ["Rock---Stoner Rock", 0.3], ["Pop---Indie Pop", 0.5]]
-    assert soniverse.genre_of(heard) == ("rock", "Doom Metal")
-    assert soniverse.genre_of([["Funk / Soul---Soul", 0.4]]) == ("funk", "Soul")
-    assert soniverse.genre_of([["Reggae---Dub", 0.9]]) == ("other", "Dub")
-    assert soniverse.genre_of([]) == ("other", None)
-    assert soniverse.genre_of([["broken"], None]) == ("other", None)  # type: ignore[list-item]
-
-
 def test_the_layout_keeps_clusters_together_and_apart() -> None:
     matrix, genres = _clusters(np.random.default_rng(3), [40, 40, 40])
     for dims, pull in ((3, soniverse.PULL_3D), (2, soniverse.PULL_2D)):
@@ -72,7 +63,10 @@ def test_crowding_runs_from_spread_out_to_crowded() -> None:
 def test_few_artists_and_genres_in_the_points() -> None:
     assert soniverse.place([], np.zeros((0, 4)), {}) == {}
     matrix = np.eye(3, 4, dtype=np.float32)
-    points = soniverse.place([7, 8, 9], matrix, {7: [["Jazz---Bop", 0.8]]})
+    points = soniverse.place(
+        [7, 8, 9], matrix, {7: (("jazz",), "Bop"), 9: (("metal", "rock"), "Doom Metal")}
+    )
     assert points[7].genre == "jazz" and points[7].style == "Bop"
     assert points[8].genre == "other" and points[8].style is None
+    assert points[9].genre == "rock" and points[9].genres == ["metal", "rock"]
     assert {round(p.x, 3) for p in points.values()} == {-0.5, 0.0, 0.5}

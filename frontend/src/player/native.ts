@@ -54,6 +54,8 @@ type Command =
   | { kind: 'play-item'; id: number }
   /** (7) Open Now playing (the widget's cover). */
   | { kind: 'now-playing' }
+  /** (8) A public link opened in the app: its page's address, and its token. */
+  | { kind: 'shared'; link: string; token: string }
 
 export type NowPlayingForApp = {
   key: string
@@ -83,6 +85,8 @@ export type NowPlayingForApp = {
 const UP_NEXT = 3
 const UP_NEXT_COVER = 64
 
+type Handled = 'reload' | 'titlebar' | 'undo-rating' | 'shared'
+
 type NativeBridge = {
   version: number
   platform: string
@@ -92,8 +96,8 @@ type NativeBridge = {
   /** (2) Whether the window can go back and forward, now and as it changes. */
   onHistory?(listener: (history: AppHistory) => void): () => void
   /** (2) Tell the app what Play does itself when asked; (3) and that it draws the title bar;
-   * (5) and that it can undo a shortcut's rating. */
-  handles?(what: ('reload' | 'titlebar' | 'undo-rating')[]): void
+   * (5) and that it can undo a shortcut's rating; (8) and that it opens public links. */
+  handles?(what: Handled[]): void
   /** (2) Whether a two-finger swipe goes back and forward (macOS's setting). */
   twoFingerSwipe?: boolean
   /** (3) The room the window's buttons take at the top's left and right, once Play draws the
@@ -101,6 +105,9 @@ type NativeBridge = {
   titleBar?: { left: number; right: number } | null
   /** (3) Play's colours, for the window buttons' strip on Windows and Linux. */
   colours?(colours: { background: string; text: string }): void
+  /** (8) Show a public link that isn't in the library here: its own page, in a window of the
+   * app's. */
+  openLink?(link: string): void
 }
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */
@@ -165,8 +172,11 @@ export function steadyTime(now: NowPlayingForApp | null, told: NowPlayingForApp 
   return close ? { ...now, time: told.time } : now
 }
 
+/** Go to one of the app's pages. */
+type Go = (path: string) => void
+
 /** Connect Play to the desktop app, if it's in it: returns how to disconnect. */
-export function connectNative(qc: QueryClient): () => void {
+export function connectNative(qc: QueryClient, goTo: Go = () => undefined): () => void {
   const native = nativeBridge()
   if (!native) return () => undefined
   let said = ''
@@ -186,14 +196,15 @@ export function connectNative(qc: QueryClient): () => void {
   const stopScale = qc.getQueryCache().subscribe((event) => {
     if (event.query.queryKey[0] === keys.me[0]) tell()
   })
-  const stopCommands = native.onCommand((command) => void run(command, qc))
+  const stopCommands = native.onCommand((command) => void run(command, qc, goTo))
   // Back and forward as a browser has them (the app's window doesn't), and Reload done here.
   const stopNavigation = connectAppNavigation(native)
   const stopBar = native.version >= 3 && native.titleBar ? drawTitleBar(native, native.titleBar) : () => undefined
   if (native.version >= 2) {
-    const what: ('reload' | 'titlebar' | 'undo-rating')[] = ['reload']
+    const what: Handled[] = ['reload']
     if (native.version >= 3 && native.titleBar) what.push('titlebar')
     if (native.version >= 5) what.push('undo-rating')
+    if (native.version >= 8) what.push('shared')
     native.handles?.(what)
   }
   // (Any other whole-page load in the app, the developer tools' say, carries on playing too.)
@@ -252,7 +263,7 @@ export function drawTitleBar(native: NativeBridge, room: { left: number; right: 
 }
 
 /** Do what the app asks. */
-export async function run(command: Command, qc: QueryClient): Promise<void> {
+export async function run(command: Command, qc: QueryClient, goTo: Go = () => undefined): Promise<void> {
   switch (command.kind) {
     case 'play-pause':
       return toggle()
@@ -274,7 +285,23 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
       return jumpTo(command.id)
     case 'now-playing':
       return openNowPlaying()
+    case 'shared':
+      return openShared(command, goTo)
   }
+}
+
+/** A public link opened in the app: the album's page (a track's album), or the soniverse, when
+ * it's in the library here; otherwise the link's own page, in a window of the app's. The server
+ * here is always asked first, whatever address the link has: it can have several. */
+async function openShared({ link, token }: { link: string; token: string }, goTo: Go) {
+  try {
+    const here = await unwrap(api.GET('/api/shares/here/{token}', { params: { path: { token } } }))
+    if (here.kind === 'soniverse') return goTo('/library/soniverse')
+    if (here.album_item_key !== null) return goTo(`/library/albums/${here.album_item_key}`)
+  } catch {
+    // (Not here, or not signed in: the link's page needs neither.)
+  }
+  nativeBridge()?.openLink?.(link)
 }
 
 /** Turn the DJ off (null), or on: a station's own, or the guest DJ. A DJ this Play doesn't know

@@ -14,6 +14,33 @@ import { Button, Spinner } from './ui'
 import { useAcceptShared } from '../api/federation'
 import { errorMessage } from '../api/client'
 
+/** How many of several shown as one are listed before the rest are asked for. */
+const PARTS_SHOWN = 4
+
+/** What each of several notifications shown as one says. */
+function Parts({ parts }: { parts: { title: string; detail: string | null }[] }) {
+  const [all, setAll] = useState(false)
+  // (One more is shown rather than a button for it.)
+  const shown = all || parts.length <= PARTS_SHOWN + 1 ? parts : parts.slice(0, PARTS_SHOWN)
+  return (
+    <>
+      <ul className="mt-1 space-y-1.5">
+        {shown.map((part, i) => (
+          <li key={i} className="text-xs">
+            <p>{part.title}</p>
+            {part.detail && <p className="text-muted">{part.detail}</p>}
+          </li>
+        ))}
+      </ul>
+      {shown.length < parts.length && (
+        <button type="button" onClick={() => setAll(true)} className="mt-1.5 text-xs text-muted hover:text-text">
+          And {parts.length - shown.length} more
+        </button>
+      )}
+    </>
+  )
+}
+
 /** The bell in the header: a count of unread problems, and the list under it (with the
  * artwork job and lyrics lookup running on the server, and how far they've got, and the
  * windows put away here: Get started unfinished, the import from Plex). */
@@ -56,7 +83,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const toggle = () => {
     const next = !open
     setOpen(next)
-    const fresh = items.filter((n) => !n.read).map((n) => n.id)
+    const fresh = items.filter((n) => !n.read).flatMap((n) => n.ids)
     if (next && fresh.length) read.mutate(fresh)
     if (next) {
       job.markRead()
@@ -123,6 +150,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{n.title}</p>
                       {n.detail && <p className="text-xs text-muted">{n.detail}</p>}
+                      {n.parts.length > 0 && <Parts parts={n.parts} />}
                       {n.offer != null && (
                         <div className="mt-2 space-y-1.5">
                           <div className="flex items-center gap-2">
@@ -135,7 +163,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                             >
                               Add
                             </Button>
-                            <Button size="xs" variant="ghost" round onClick={() => dismiss.mutate(n.id)}>
+                            <Button size="xs" variant="ghost" round onClick={() => dismiss.mutate(n.ids)}>
                               Ignore
                             </Button>
                           </div>
@@ -153,7 +181,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                           </Link>
                         )}
                         {isAdmin && n.instance && (
-                          <button type="button" onClick={() => hide.mutate(n.id)} className="hover:text-text">
+                          <button type="button" onClick={() => hide.mutate(n.ids)} className="hover:text-text">
                             Hide for all admins
                           </button>
                         )}
@@ -163,7 +191,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                     {n.offer == null && (
                       <button
                         type="button"
-                        onClick={() => dismiss.mutate(n.id)}
+                        onClick={() => dismiss.mutate(n.ids)}
                         aria-label={`Dismiss: ${n.title}`}
                         className="self-start rounded px-1 text-muted hover:bg-surface-2 hover:text-text"
                       >

@@ -254,3 +254,86 @@ def points(level: Level, clicks: int, shortest: int, ms: Sequence[int]) -> Point
     left = [max(0.0, 1 - min(max(0, m), limit) / limit) for m in ms]
     quick = round(top * SPEED_SHARE * sum(left) / len(left)) if left else 0
     return Points(clicks=round(top * max(LEAST_SHARE, 1 - CLICK_SHARE * more)), speed=quick)
+
+
+@dataclass(frozen=True)
+class Step:
+    """A step of a round played offline: a click (`artist`), the time running out (neither),
+    or a backsy (`back`)."""
+
+    artist: int | None = None
+    ms: int = 0
+    back: bool = False
+
+
+@dataclass(frozen=True)
+class Played:
+    """A round played offline, as it ended."""
+
+    path: list[int]
+    wasted: int
+    undos: int
+    ms: list[int]
+    outcome: Literal["reached", "gave_up", "out_of_clicks"]
+    points: Points | None
+
+    @property
+    def clicks(self) -> int:
+        return len(self.path) - 1 + self.wasted
+
+
+def replay(
+    level: Level,
+    start: int,
+    goal: int,
+    shortest: int,
+    to_goal: Mapping[int, int],
+    steps: Sequence[Step],
+    gave_up: bool,
+) -> Played:
+    """A round played offline (the iPhone app), step by step, as it would have gone here.
+
+    The phone offered the choices itself, so they aren't known here; but a click can only ever
+    bring the goal one nearer, and only to an artist that can still reach it, so a click that
+    doesn't (straight to the goal from far away, say) couldn't have been offered. Raises
+    ValueError, saying why, for a round that couldn't have been played so: a click like that,
+    a backsy with nothing to go back to or none left, steps after the round ended, or a round
+    that didn't end."""
+    rules = RULES[level]
+    path = [start]
+    wasted = undos = 0
+    ms: list[int] = []
+    outcome: Literal["reached", "gave_up", "out_of_clicks"] | None = None
+    for step in steps:
+        if outcome is not None:
+            raise ValueError("There are steps after the round ended.")
+        if step.back:
+            if len(path) < 2:
+                raise ValueError("A backsy with nothing to go back to.")
+            if undos >= rules.backsies:
+                raise ValueError("More backsies than the level has.")
+            path.pop()
+            undos += 1
+            continue
+        if step.artist is None:
+            wasted += 1
+        else:
+            here = to_goal.get(path[-1])
+            there = to_goal.get(step.artist)
+            if here is None or there is None or step.artist == path[-1] or there < here - 1:
+                raise ValueError("A click to an artist that couldn't have been one of the choices.")
+            path.append(step.artist)
+        ms.append(min(max(0, step.ms), SECONDS * 1000))
+        if step.artist == goal:
+            outcome = "reached"
+        elif len(path) - 1 + wasted >= MOST_CLICKS:
+            outcome = "out_of_clicks"
+    if outcome is None:
+        if not gave_up:
+            raise ValueError("A round that didn't end.")
+        outcome = "gave_up"
+    elif gave_up:
+        raise ValueError("A round given up after it ended.")
+    clicks = len(path) - 1 + wasted
+    got = points(level, clicks, shortest, ms) if outcome == "reached" else None
+    return Played(path=path, wasted=wasted, undos=undos, ms=ms, outcome=outcome, points=got)

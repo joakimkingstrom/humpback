@@ -126,6 +126,12 @@ def _place(queue: OwnQueue, item_id: int) -> int:
 
 def _changed(queue: OwnQueue, items: list[Any]) -> None:
     queue.items = items  # (a new list: that's how the column knows it changed)
+    touched(queue)
+
+
+def touched(queue: OwnQueue) -> None:
+    """Something the players show changed (its tracks, or the DJ on it): a new version, so
+    every player reads the queue again."""
     queue.version += 1
     queue.used_at = utcnow()
 

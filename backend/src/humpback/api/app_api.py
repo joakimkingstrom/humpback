@@ -22,8 +22,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 39
-API_OLDEST = 38
+API_LEVEL = 53
+API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
 
@@ -78,8 +78,15 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/player/elsewhere"),
     # Taking over from another player, and being taken over: told to pause, then to stop.
     ("post", f"{L}/player/take-over"),
-    ("get", f"{L}/player/commands"),
     ("post", f"{L}/player/commands/{{command_id}}/done"),
+    # Remote control: your other players, telling one what to do, and the line that says what
+    # it's told, what the others do and the answers (level 40). Level 41: the line says
+    # whether the player can start sound (`can_start`), and a command who sent it (`by_player`).
+    # Level 42: a carry_on can be something new to play there (`moved` false): the player
+    # that sent it plays on. Level 48: GET …/player/commands, the line's first form, is gone.
+    ("get", f"{L}/player/players"),
+    ("post", f"{L}/player/players/{{player}}/commands"),
+    ("get", f"{L}/player/line"),
     # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
     ("put", f"{L}/player/queues/{{queue_id}}/dj"),
     ("post", f"{L}/player/queues/{{queue_id}}/station"),
@@ -104,6 +111,9 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/game/playlist"),
     ("get", "/api/game/stats"),
     ("post", "/api/game/results"),
+    # Guess the intro offline: rounds made ahead with their answers, and the names to guess from.
+    ("post", f"{L}/game/packs"),
+    ("get", f"{L}/game/names"),
     ("get", "/api/game/leaderboard"),
     # About and lyrics.
     ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
@@ -180,21 +190,46 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/shares"),
     ("patch", "/api/shares/{share_id}"),
     ("delete", "/api/shares/{share_id}"),
+    # A public link opened in the app: what it is in the person's own library, else what it
+    # shows anyone, from the server it's on (level 49).
+    ("get", "/api/shares/here/{token}"),
+    ("get", "/api/s/{token}"),
+    ("get", "/api/s/{token}/cover"),
+    ("get", "/api/s/{token}/tracks/{n}/stream"),
+    ("post", "/api/s/{token}/listened"),
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),
+    # My library (level 52): the person's own part of the library, switched to and from
+    # (from: PUT …/shared), made by the wizard, and changed artist by artist.
+    ("put", f"{L}/shared"),
+    ("get", f"{L}/my-library"),
+    ("put", f"{L}/my-library"),
+    ("delete", f"{L}/my-library"),
+    ("put", f"{L}/my-library/on"),
+    ("put", f"{L}/my-library/radios"),
+    ("get", f"{L}/my-library/artists"),
+    ("put", f"{L}/my-library/artists/{{item_key}}"),
+    ("post", f"{L}/my-library/preview"),
+    ("post", f"{L}/my-library/examples"),
     # Games: the quiz (its kinds, a game, each answer, the scores) and Six degrees (whether it
     # can be played, a game, each click, undo, giving up, the scores).
     ("get", f"{L}/quiz/kinds"),
     ("post", f"{L}/quiz"),
     ("post", "/api/quiz/{game_id}/answers"),
     ("get", "/api/quiz/leaderboard"),
+    # Offline quiz packs: games with their answers to play offline, and each one played.
+    ("post", f"{L}/quiz/packs"),
+    ("post", "/api/quiz/{game_id}/played"),
     ("get", f"{L}/six-degrees"),
     ("post", f"{L}/six-degrees"),
     ("post", "/api/six-degrees/{game_id}/moves"),
     ("post", "/api/six-degrees/{game_id}/undo"),
     ("post", "/api/six-degrees/{game_id}/give-up"),
     ("get", "/api/six-degrees/leaderboard"),
+    # Offline Six degrees packs: games with their ways to play offline, and each one played.
+    ("post", f"{L}/six-degrees/packs"),
+    ("post", "/api/six-degrees/{game_id}/played"),
     ("get", "/api/parties"),
 )
 

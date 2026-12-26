@@ -293,6 +293,47 @@ async def test_play_queues_are_kept_here(
 
 
 @pytest.mark.db
+async def test_talk_at_a_tracks_edges_is_given_to_skip(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    """Where the music starts after a spoken intro, and where talk at the end begins: from the
+    analysis, three seconds or more, and none for a skit."""
+    from sqlalchemy import update
+
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    talks = {
+        "Paranoid Android": {"talk_start_s": 12.5, "talk_end_s": 8.0, "talk_share": 0.1},
+        "Karma Police": {"talk_start_s": 1.4, "talk_end_s": 0.0, "talk_share": 0.02},  # a hook
+        "Glory Box": {"talk_start_s": 50.0, "talk_end_s": 60.0, "talk_share": 0.9},  # a skit
+    }
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Track).where(Track.library_id == sid).values(duration_ms=240_000))
+        for title, measures in talks.items():
+            db.add(
+                TrackAnalysis(
+                    library_id=sid, item_key=keys[title], audio_id=title, measures=measures
+                )
+            )
+        await db.commit()
+    made = await owner.post(
+        f"/api/libraries/{mine}/player/queues",
+        json={"kind": "songs", "item_keys": [keys[t] for t in (*talks, "Mysterons")]},
+        headers=HEAD,
+    )
+    assert made.status_code == 200, made.text
+    edges = {i["title"]: (i["music_from"], i["music_until"]) for i in made.json()["items"]}
+    assert edges == {
+        "Paranoid Android": (12.5, 232.0),
+        "Karma Police": (None, None),
+        "Glory Box": (None, None),
+        "Mysterons": (None, None),  # (not analysed)
+    }
+
+
+@pytest.mark.db
 async def test_tracks_are_described_for_keeping(
     app: FastAPI,
     plex: FakePlex,

@@ -14,6 +14,7 @@ from humpback import music_folders, sonic_instruments, sonic_region
 from humpback.config import get_settings
 from humpback.db.models.library import TrackAnalysis
 from humpback.history.insights import forgotten_keys, long_unheard_keys
+from humpback.library.queries import LONG_ENOUGH, is_short
 from humpback.playlists.definition import Definition, Dials, NewAlbums
 from humpback.playlists.energy import energies, song_energy
 from humpback.ratings import scale as rating_scale
@@ -23,14 +24,16 @@ from humpback.tags.read import LYRICS_READER
 
 # Songs released more than once count once (earliest release); a song's rating is its
 # best-rated release's. Popularity rank is within each artist (0 = most popular).
-_SONGS = """
+_SONGS = f"""
     WITH songs AS (
         SELECT t.item_key, t.title, t.artist_item_key, t.album_item_key,
                t.duration_ms, coalesce(t.popularity, 0) AS popularity,
                coalesce(t.original_title, ar.title) AS artist_name, al.title AS album_title,
                al.thumb,
-               max(s.user_rating) OVER song AS rating,
-               row_number() OVER (song ORDER BY al.year NULLS LAST, t.item_key) AS release,
+               max(s.user_rating) FILTER (WHERE {LONG_ENOUGH}) OVER song AS rating,
+               row_number() OVER (
+                   song ORDER BY NOT {LONG_ENOUGH}, al.year NULLS LAST, t.item_key
+               ) AS release,
                t.item_key = ANY(:tracks) AS chosen,
                t.item_key = ANY(:fresh) AS fresh,
                cardinality(CAST(:tags AS integer[])) = 0 OR EXISTS (
@@ -65,13 +68,13 @@ _SONGS = """
         FROM songs WHERE release = 1 OR chosen OR fresh
     )
     SELECT * FROM ranked
-"""
+"""  # noqa: S608
 
 
 # Each recently added album's most popular songs (then your rating, then album order: new
 # albums often have no popularity yet). A new album's songs are its own, not an earlier
 # release of the same song.
-_FRESH = """
+_FRESH = f"""
     SELECT item_key FROM (
         SELECT t.item_key, row_number() OVER (
                    PARTITION BY t.album_item_key
@@ -83,10 +86,10 @@ _FRESH = """
           ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
         JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
-          AND al.added_at >= :since
+          AND al.added_at >= :since AND {LONG_ENOUGH}
     ) ranked
     WHERE n <= :per_album
-"""
+"""  # noqa: S608
 
 
 # Songs whose title has the word somewhere (narrowed down further in Python).
@@ -220,9 +223,19 @@ def _passes(row: Any, d: Definition) -> bool:
 
 
 async def matching_songs(
-    db: AsyncSession, *, user_id: int, library_id: int, sections: list[str], d: Definition
+    db: AsyncSession,
+    *,
+    user_id: int,
+    library_id: int,
+    sections: list[str],
+    d: Definition,
+    short: bool | None = None,
 ) -> list[Song]:
-    """Every song the definition selects (before the limit), most popular first."""
+    """Every song the definition selects (before the limit), most popular first. `short`:
+    whether skits and the like (library.queries.SHORT_MS) are in it. Left out, they aren't
+    where it goes by ratings or takes the whole library; those chosen by hand always are."""
+    if short is None:
+        short = not (d.whole_library or d.dials.rating or d.rules.min_rating is not None)
     # Songs found by a rule rather than chosen (the rules still apply to them).
     found = await forgotten_keys(db, user_id, library_id, sections) if d.forgotten else []
     if d.long_unheard:
@@ -288,6 +301,7 @@ async def matching_songs(
         )
         for r in rows.all()
         if _passes(r, d)
+        and (short or r.chosen or not is_short(r.duration_ms))
         and (has is None or r.chosen or r.item_key in has)
         and (r.chosen or r.item_key not in away)
     ]

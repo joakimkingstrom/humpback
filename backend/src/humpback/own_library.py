@@ -30,6 +30,8 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -64,6 +66,7 @@ from humpback.db.models import (
 from humpback.library_client import CONNECTION, part_key, thumb
 from humpback.music_folders import NotAFolder
 from humpback.sync.parse import core_title, normalise_artist, normalise_title
+from humpback.sync.popularity import VARIOUS_ARTISTS_MBID
 from humpback.sync.runner import upsert_items
 from humpback.tags import pictures as kept
 
@@ -73,6 +76,7 @@ SECTION = "1"
 NAME = "Your music"
 UNKNOWN_ARTIST = "Unknown artist"
 UNKNOWN_ALBUM = "Unknown album"
+VARIOUS_ARTISTS = "Various Artists"
 CHUNK = 1000
 # The sizes a cover's kept at, in pixels on its longest side. 0: as large as the picture is.
 COVER_SIZES = (600, 1000, 1500, 2000, 3000, 0)
@@ -177,6 +181,7 @@ class _Album:
     added: float = 0.0
     thumb: str | None = None
     own: bool = False  # described by files of its own (not by a part joined to it)
+    others: list[str] = field(default_factory=list)  # a split release's other artists
 
 
 @dataclass
@@ -204,6 +209,7 @@ class _Track:
     album: str
     artist: str
     file_id: int
+    by: str | None  # who its file says it's by (None: in an artist merged into this one)
     row: dict[str, Any]
 
 
@@ -278,6 +284,105 @@ def _said(tags: dict[str, Any]) -> _Said:
     )
 
 
+# The guests in a track's artist: "Orgone feat. Kelly Finnigan", "Orgone (ft. A Guest)".
+# (Little Feat is a band.)
+_GUESTS = re.compile(r"(?<!\blittle)\s+[(\[]?(?:feat\.?|ft\.?|featuring)\s+\S.*$", re.I | re.S)
+
+_File = tuple[int, str, int, float, int | None, dict[str, Any]]
+
+
+def _lead(artist: Any) -> str | None:
+    """A track's artist without its guests."""
+    name = str(artist or "").strip()
+    return _GUESTS.sub("", name).strip() or name or None
+
+
+def _place(tags: dict[str, Any]) -> tuple[Any, Any]:
+    return tags.get("disc") or 1, tags.get("track")
+
+
+def _one_album(tagged: list[dict[str, Any]]) -> bool:
+    """Whether files in one folder with one album title are surely one album, whoever they're
+    by: every one numbered, no number with two titles, and no two different years. (Not two
+    artists' "Greatest Hits" in a folder of loose files.)"""
+    titles: dict[tuple[Any, Any], str] = {}
+    for tags in tagged:
+        title = normalise_title(str(tags.get("title") or ""))
+        if not tags.get("track") or titles.setdefault(_place(tags), title) != title:
+            return False
+    return len({year for tags in tagged if (year := _year(tags))}) < 2
+
+
+def _credited(files: list[_File]) -> list[_File]:
+    """The files with an album artist each, where their tags name none. Going by the track's
+    artist alone, an album with a guest on every track is as many artists, with an album each.
+
+    It's the track's artist without the guests. Where the folder's files are one album (see
+    _one_album), it's the same for them all: the one the album's other files name, else who
+    most of its tracks are by, else Various Artists."""
+    albums: dict[tuple[str, str], list[int]] = {}
+    for at, (_, path, _, _, _, tags) in enumerate(files):
+        title = normalise_title(str(tags.get("album") or ""))
+        albums.setdefault((str(PurePosixPath(path).parent), title), []).append(at)
+    out = list(files)
+    for (_, title), places in albums.items():
+        unnamed = [at for at in places if not files[at][5].get("albumartist")]
+        if not unnamed:
+            continue
+        leads = {at: lead for at in unnamed if (lead := _lead(files[at][5].get("artist")))}
+        # (Each track once, also one that's there as an MP3 beside a FLAC.)
+        tracks = {(_place(files[at][5]), normalise_artist(lead)) for at, lead in leads.items()}
+        by = Counter(name for _, name in tracks)
+        named = {
+            normalise_artist(str(tags["albumartist"])): tags
+            for at in places
+            if (tags := files[at][5]).get("albumartist")
+        }
+        shared: dict[str, Any] | None = None
+        if (
+            title
+            and len(by.keys() | named.keys()) > 1
+            and _one_album([files[p][5] for p in places])
+        ):
+            if len(named) == 1:
+                [said] = named.values()
+                shared = {
+                    "albumartist": said["albumartist"],
+                    "musicbrainz_albumartistid": said.get("musicbrainz_albumartistid"),
+                }
+            elif not named:
+                most, count = by.most_common(1)[0]
+                if count * 2 > len(tracks):
+                    # (Its name and id as a track of theirs has them, one with an id first.)
+                    theirs = sorted(
+                        (at for at, lead in leads.items() if normalise_artist(lead) == most),
+                        key=lambda at: not files[at][5].get("musicbrainz_artistid"),
+                    )[0]
+                    shared = {
+                        "albumartist": leads[theirs],
+                        "musicbrainz_albumartistid": files[theirs][5].get("musicbrainz_artistid"),
+                    }
+                else:
+                    shared = {
+                        "albumartist": VARIOUS_ARTISTS,
+                        "musicbrainz_albumartistid": VARIOUS_ARTISTS_MBID,
+                    }
+        for at in unnamed:
+            tags = files[at][5]
+            lead = leads.get(at)
+            if shared:
+                credit = shared
+            elif lead and lead != str(tags.get("artist") or "").strip():
+                credit = {
+                    "albumartist": lead,
+                    "musicbrainz_albumartistid": tags.get("musicbrainz_artistid"),
+                }
+            else:
+                continue
+            out[at] = (*files[at][:5], tags | credit)
+    return out
+
+
 @dataclass
 class _Part:
     """The files in one folder that say they're the same album."""
@@ -301,8 +406,143 @@ class _Part:
         return not (self.year and other.year and self.year != other.year)
 
 
+# What stands between the artists of a joint credit: "Panopticon / Nechochwen", "A & B".
+# (Spaces around a slash: AC/DC is a band.)
+_BETWEEN = re.compile(
+    r"\s+(?:/|\||&|\+|x|and|with|w/|vs\.?|feat\.?|ft\.?|featuring)\s+|[,;]\s+", re.I
+)
+
+
+@dataclass
+class _Names:
+    """The names the files give one MusicBrainz artist, compared as listens are matched."""
+
+    alone: Counter[str] = field(default_factory=Counter)  # as an artist: a track's, an album's
+    tracks: Counter[str] = field(default_factory=Counter)  # as a track's artist only
+    written: dict[str, str] = field(default_factory=dict)  # each as it's first written
+    sorts: dict[str, str] = field(default_factory=dict)
+
+    def add(self, name: str, sort: str | None, *, track: bool) -> None:
+        key = normalise_artist(name)
+        self.alone[key] += 1
+        if track:
+            self.tracks[key] += 1
+        self.written.setdefault(key, name)
+        # (Not the two artists' sort name on one of them.)
+        if sort and (not _BETWEEN.search(sort) or _BETWEEN.search(name)):
+            self.sorts.setdefault(key, sort)
+
+    def own(self, title: str) -> str | None:
+        """The artist's own name (its key), when `title` is a joint credit: a side of it that
+        the files name this artist by, more often than their tracks are by the two together
+        ("Bob Marley & The Wailers" is a name, though a track or two says Bob Marley)."""
+        sides = {
+            normalise_artist(side)
+            for between in _BETWEEN.finditer(title)
+            for side in (title[: between.start()], title[between.end() :])
+        } - {normalise_artist(title), ""}
+        found = max(sides, key=lambda side: (self.alone[side], side), default=None)
+        if found is None or self.alone[found] <= self.tracks[normalise_artist(title)]:
+            return None
+        return found
+
+
+def _names(files: list[_File], artists: set[str]) -> dict[str, _Names]:
+    """What the files call each of these artists, by the artist's identity. (A split
+    release has both artists in its album artist, and the first one's id.)"""
+    out: dict[str, _Names] = {}
+    for *_, tags in files:
+        for who, track in (("artist", True), ("albumartist", False)):
+            mbid = _mbid(tags.get(f"musicbrainz_{who}id"))
+            if f"mb:{mbid}" in artists and (name := _one(tags.get(who))):
+                names = out.setdefault(f"mb:{mbid}", _Names())
+                names.add(name, _one(tags.get(f"{who}sort")), track=track)
+    return out
+
+
+def _sides(credit: str, by: set[str]) -> list[str]:
+    """The artists a joint credit is made of, each one of `by` (both as listens are matched):
+    "Panopticon / Nechochwen" is Panopticon and Nechochwen, when both are. Else none."""
+    if normalise_artist(credit) in by:
+        return [normalise_artist(credit)]
+    for between in _BETWEEN.finditer(credit):
+        first = normalise_artist(credit[: between.start()])
+        if first in by and (rest := _sides(credit[between.end() :], by)):
+            return [first, *rest]
+    return []
+
+
+@dataclass
+class _Side:
+    """One of the artists of a split release."""
+
+    identity: str
+    name: str
+    sort: str | None
+
+
+def _splits(files: list[_File], same: Callable[[str], str]) -> dict[str, dict[str, _Side]]:
+    """The split releases, by what their files say the album is: each artist on it, by the
+    name (as listens are matched), in the order they're credited.
+
+    It's one when the album artist is a joint credit and each of the artists in it has tracks
+    of their own there. ("Bootsy Collins & Buckethead" with tracks by one of them, or by the
+    two together, is an album they made together: it's listed as it was. So is one by
+    "A feat. B", a guest.) `same`: the artist
+    an identity is joined or merged into."""
+    albums: dict[str, tuple[str, dict[str, _Side]]] = {}
+    for *_, tags in files:
+        credit = str(tags.get("albumartist") or "")
+        name = _lead(tags.get("artist"))
+        if not name or not _BETWEEN.search(credit) or _GUESTS.search(credit):
+            continue
+        key = normalise_artist(name)
+        _, by = albums.setdefault(_said(tags).album, (credit, {}))
+        mbid = _mbid(tags.get("musicbrainz_artistid"))
+        if key not in by or (mbid and not _whole(by[key].identity)):
+            sort = _one(tags.get("artistsort"))
+            guests = name != str(tags.get("artist")).strip()
+            by[key] = _Side(
+                same(f"mb:{mbid}" if mbid else f"name:{key}"), name, None if guests else sort
+            )
+    out: dict[str, dict[str, _Side]] = {}
+    for album, (credit, by) in albums.items():
+        sides = {name: by[name] for name in _sides(credit, set(by))}
+        if len({side.identity for side in sides.values()}) > 1:
+            out[album] = sides
+    return out
+
+
+def _name(out: Read, files: list[_File], credits: dict[str, Counter[str]]) -> None:
+    """Names the artists that have a MusicBrainz id. Going by the first file alone, one odd
+    album could name them all: every compilation was by "Baraka", not Various Artists.
+
+    It's the album artist most of their files have (`credits`; the first of two as common).
+    Where that's a joint credit, as a split release's is, it's their own name in it."""
+    renamed: set[str] = set()
+    for identity, credited in credits.items():
+        artist = out.artists[identity]
+        title = credited.most_common(1)[0][0]
+        if normalise_artist(title) != normalise_artist(artist.title):
+            artist.title = title
+            renamed.add(identity)
+    joint = {i for i in credits if _BETWEEN.search(out.artists[i].title)}
+    for identity, names in _names(files, joint | renamed).items():
+        artist = out.artists[identity]
+        if own := names.own(artist.title):
+            artist.title = names.written[own]
+            renamed.add(identity)
+        if identity in renamed:
+            artist.sort = names.sorts.get(normalise_artist(artist.title))
+
+
+def _alike(name: str) -> str:
+    """A name to compare a track's artist with the artist it's under: whichever hyphen."""
+    return normalise_artist(name.replace("\u2010", "-").replace("\u2011", "-"))
+
+
 def _joined(
-    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+    files: list[_File], merged_artists: dict[str, str]
 ) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
     """What half-tagged files split that is one thing. Two rules:
 
@@ -311,7 +551,8 @@ def _joined(
 
     Files in one folder with the same album title by the same artist are one album when they
     fit together (see _Part.goes_with), though their release ids differ or some have none:
-    an album tagged in two goes from two different releases, or half tagged.
+    an album tagged in two goes from two different releases, or half tagged. (The same
+    artist also when an admin merged the two: their halves of an album are one with them.)
 
     Returns the artist each joined artist identity is, and the album each joined album
     identity is in a folder. Albums and tracks keep the identity the file gave them where
@@ -328,9 +569,9 @@ def _joined(
     for _, path, _, _, _, tags in files:
         said = _said(tags)
         folder = str(PurePosixPath(path).parent)
-        parts = folders.setdefault(
-            (folder, artist_of.get(said.artist, said.artist), normalise_title(said.title)), {}
-        )
+        artist = artist_of.get(said.artist, said.artist)
+        artist = merged_artists.get(artist, artist)
+        parts = folders.setdefault((folder, artist, normalise_title(said.title)), {})
         part = parts.setdefault(said.album, _Part(said.album, said.release, said.group, said.year))
         part.clash = part.clash or said.place in part.places
         part.places.add(said.place)
@@ -352,7 +593,7 @@ def _joined(
 
 
 def read(
-    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+    files: list[_File],
     root: str,
     pictures: Pictures | None = None,
     *,
@@ -370,13 +611,27 @@ def read(
 
     `merged`: the artists and albums an admin said are one (humpback.own_merges), by kind:
     the identity each merged one is now. What's joined or merged is shown as the one it
-    became: its name, ids and year come from that one's own files where there are any."""
+    became: its name, ids and year come from that one's own files where there are any.
+
+    An artist with a MusicBrainz id can have several names in the files: they go by the one
+    most of them have, and by their own name rather than a joint one (see _name).
+
+    A split release (see _splits) is by each of its artists: its first one as any album's, the
+    rest as its `others`, and each track is by the one of them who made it."""
     out = Read()
     pictures = pictures or Pictures()
     files = files if in_order else sorted(files, key=lambda f: f[1])
-    artist_of, album_of = _joined(files)
-    parts: set[str] = set()  # the tracks on an album their own tags don't name
+    files = _credited(files)
     merged_artists = (merged or {}).get("artist", {})
+    artist_of, album_of = _joined(files, merged_artists)
+
+    def same(identity: str) -> str:
+        identity = artist_of.get(identity, identity)
+        return merged_artists.get(identity, identity)
+
+    splits = _splits(files, same)
+    credits: dict[str, Counter[str]] = {}  # the album artists each MusicBrainz artist is
+    parts: set[str] = set()  # the tracks on an album their own tags don't name
     merged_albums = (merged or {}).get("album", {})
     for file_id, path, size, mtime, duration_ms, tags in files:
         said = _said(tags)
@@ -386,8 +641,13 @@ def read(
         title, year = said.title, said.year
         album_id = album_of.get((str(folder), said.album), said.album)
         album_id = merged_albums.get(album_id, album_id)
-        artist_id = artist_of.get(said.artist, said.artist)
-        artist_id = merged_artists.get(artist_id, artist_id)
+        artist_id = same(said.artist)
+        split = splits.get(said.album, {})
+        if split and artist_id not in {side.identity for side in split.values()}:
+            artist_id = next(iter(split.values())).identity
+        mine = next((side for side in split.values() if side.identity == artist_id), None)
+        if mine:
+            album_artist = mine.name
         album = out.albums.get(album_id)
         if album is not None and said.album != album_id:
             # A part of another album: by that album's artist, whoever its own tags say.
@@ -399,8 +659,11 @@ def read(
             out.artist_parts.setdefault(artist_id, set()).add(said.artist)
         if said.artist == artist_id and not artist.own:
             artist.title, artist.own = album_artist, True
-        if said.artist == artist_id and said.artist_sort and not artist.sort:
-            artist.sort = said.artist_sort
+        if said.artist == artist_id and said.artist_mbid:
+            credits.setdefault(artist_id, Counter())[album_artist] += 1
+        sort = mine.sort if mine else said.artist_sort
+        if said.artist == artist_id and sort and not artist.sort:
+            artist.sort = sort
         artist.added = min(artist.added, mtime)
 
         if album is None:
@@ -422,6 +685,18 @@ def read(
             album.label = str(tags["label"]) if tags.get("label") else None
         if said.album == album_id and not album.sort:
             album.sort = _one(tags.get("albumsort"))
+        for side in split.values():
+            if side.identity != album.artist and side.identity not in album.others:
+                album.others.append(side.identity)
+        # Who made the track: on a split release, the one of its artists it's by.
+        maker = split.get(normalise_artist(_lead(track_artist) or ""))
+        maker_id = maker.identity if maker else artist_id
+        if maker and maker_id != artist_id:
+            artist = out.artists.setdefault(
+                maker_id,
+                _Artist(maker_id, maker.name, _whole(maker_id), maker.sort, added=mtime),
+            )
+            artist.added = min(artist.added, mtime)
         album.added = min(album.added, mtime)
         own_cover = pictures.embedded.get(file_id)
         cover = own_cover or pictures.covers.get(str(folder))
@@ -429,6 +704,8 @@ def read(
             album.thumb = thumb(cover)
         if artist.thumb is None:
             portrait = pictures.artists.get(str(folder)) or pictures.artists.get(str(folder.parent))
+            if split and normalise_artist(folder.parent.name) != normalise_artist(artist.title):
+                portrait = None  # (the picture in a split's folder is of one of them)
             artist.thumb = thumb(portrait) if portrait else None
         genres = _genres_of(tags)
         album.genres |= genres
@@ -446,13 +723,14 @@ def read(
             out.doubles += 1
             continue
         album.tracks += 1
-        if said.album != album_id:
+        if not maker and said.album != album_id:
             parts.add(track_id)
         out.tracks[track_id] = _Track(
             track_id,
             album_id,
-            artist_id,
+            maker_id,
             file_id,
+            track_artist if maker or said.artist == artist_id else None,
             {
                 "mbid": _mbid(tags.get("musicbrainz_trackid")),
                 "title": name,
@@ -475,10 +753,21 @@ def read(
                 "thumb": thumb(own_cover) if own_cover else None,
             },
         )
+    _name(out, files, credits)
     # A part read before its album's own files went by its own artist: by the album's now.
     for track_id in parts:
         out.tracks[track_id].artist = out.albums[out.tracks[track_id].album].artist
+    for album in out.albums.values():  # (its own files can come after a part's)
+        album.others = [other for other in album.others if other != album.artist]
+    # A track says who it's by where that isn't the album's artist.
+    for track in out.tracks.values():
+        title = out.artists[out.albums[track.album].artist].title
+        if _alike(track.by or track.row["artist_key"]) == _alike(title):
+            track.row["original_title"] = None
+        elif track.by:
+            track.row["original_title"] = track.by
     used = {album.artist for album in out.albums.values()}
+    used |= {other for album in out.albums.values() for other in album.others}
     used |= {track.artist for track in out.tracks.values()}
     for artist_id in set(out.artists) - used:
         del out.artists[artist_id]
@@ -827,6 +1116,7 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         common(album_keys[a.identity], a.title, a.mbid, a.added)
         | {
             "artist_item_key": artist_keys[a.artist],
+            "other_artist_keys": [artist_keys[other] for other in a.others],
             "year": a.year,
             "released": a.released,
             "studio": a.label,

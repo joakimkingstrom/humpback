@@ -16,6 +16,9 @@ type Item = {
   sampling_rate?: number
   gain?: number
   peak?: number
+  album_item_key?: number
+  music_from?: number
+  music_until?: number
 }
 
 const songs = (keys: number[], first = 500): Item[] =>
@@ -655,6 +658,78 @@ it('lets a track moved to near its end play out, rather than starting the next a
   first.dispatchEvent(new Event('ended'))
   await flush()
   expect(playingSrc(e)).toBe(301)
+  delete (HTMLMediaElement.prototype as { duration?: number }).duration
+})
+
+it('skips talk at the start and end of tracks, as set, but not between tracks from one album', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  // 301 has talk at both edges, and 302 follows it on its album.
+  served = queue([
+    { ...songs([300])[0], album_item_key: 200, music_until: 190 },
+    { ...songs([301], 501)[0], album_item_key: 201, music_from: 8, music_until: 180 },
+    { ...songs([302], 502)[0], album_item_key: 201, music_from: 6 },
+  ] as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 10, onSkip: false, skipTalk: true })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301, 302] })
+  await flush()
+  const first = elements()[0]
+  first.currentTime = 150
+  first.dispatchEvent(new Event('timeupdate'))
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  // Its talk at the end begins: the next plays, from where its music starts.
+  first.currentTime = 190
+  first.dispatchEvent(new Event('timeupdate'))
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  const { playerLog } = await import('./devLog')
+  expect(playerLog().some((l) => l.text === 'Talk at the end of Radiohead · Song 300: skipped')).toBe(true)
+  const second = elements().find((x) => x.getAttribute('src')?.includes('/301/'))!
+  expect(second.paused).toBe(false)
+  second.dispatchEvent(new Event('loadedmetadata'))
+  expect(second.currentTime).toBe(8)
+  // The talk goes out quickly, and that track's let go.
+  await new Promise((r) => setTimeout(r, 400))
+  expect(first.paused).toBe(true)
+  // 302 follows it on its album: 301 plays to its end, and 302 from its start.
+  second.currentTime = 185
+  second.dispatchEvent(new Event('timeupdate'))
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  second.dispatchEvent(new Event('ended'))
+  await flush()
+  expect(playingSrc(e)).toBe(302)
+  const third = elements().find((x) => x.getAttribute('src')?.includes('/302/'))!
+  third.currentTime = 0
+  third.dispatchEvent(new Event('loadedmetadata'))
+  expect(third.currentTime).toBe(0)
+  delete (HTMLMediaElement.prototype as { duration?: number }).duration
+})
+
+it('plays talk at a track’s end that you move into, and all of it when skipping talk is off', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue([
+    { ...songs([300])[0], album_item_key: 200, music_until: 190 },
+    { ...songs([301], 501)[0], album_item_key: 201, music_from: 8 },
+  ] as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 10, onSkip: false, skipTalk: true })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301] })
+  await flush()
+  const first = elements()[0]
+  e.seek(192)
+  first.dispatchEvent(new Event('timeupdate'))
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  // Off: the next plays from its start.
+  e.setFades({ on: true, seconds: 10, onSkip: false, skipTalk: false })
+  first.dispatchEvent(new Event('ended'))
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  // (It was loaded ahead from where its music starts: it's moved back to its start.)
+  const second = elements().find((x) => x.getAttribute('src')?.includes('/301/'))!
+  expect(second.currentTime).toBe(0)
   delete (HTMLMediaElement.prototype as { duration?: number }).duration
 })
 

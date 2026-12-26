@@ -20,8 +20,11 @@ class PluginOut(BaseModel):
     author: str
     about: str
     homepage: str | None
-    kind: Literal["gigs", "album_rating"]
-    by: Literal["artist", "place", "album"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+    pictures: Literal["cover", "header", "logo"] | None = Field(
+        default=None, description="A picture plugin's: what its pictures are."
+    )
+    by: Literal["artist", "place", "album", "track", "all"]
     hosts: list[str]
     attribution: str
     key: PluginKeyOut | None = Field(description="The key it needs, if any.")
@@ -70,6 +73,37 @@ class PluginInUseOut(BaseModel):
     id: str
     source: str = Field(description='Where what it found is kept: "plugin:<id>".')
     name: str
-    kind: Literal["gigs", "album_rating"]
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+    pictures: Literal["cover", "header", "logo"] | None = Field(
+        default=None, description="A picture plugin's: what its pictures are."
+    )
     attribution: str
     homepage: str | None
+
+
+class PluginIndexEntryOut(BaseModel):
+    """A plugin the index lists, and how it stands here."""
+
+    id: str
+    name: str
+    version: str
+    author: str
+    about: str
+    kind: Literal["gigs", "album_rating", "lyrics", "text", "news", "picture"]
+    pictures: Literal["cover", "header", "logo"] | None
+    by: Literal["artist", "place", "album", "track", "all"]
+    hosts: list[str]
+    key: bool = Field(description="It needs a key of the admin's own.")
+    sha256: str
+    added: bool = Field(description="A plugin with its id is added here.")
+    update: bool = Field(description="Added, and the index has another version of it.")
+
+
+class PluginIndexOut(BaseModel):
+    url: str | None = Field(description="Where the index is; null: this server has none.")
+    plugins: list[PluginIndexEntryOut]
+    error: str | None = Field(description="Why it couldn't be read, if it couldn't.")
+
+
+class PluginFromIndexIn(BaseModel):
+    id: str = Field(min_length=3, max_length=40, description="The plugin's id in the index.")

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   useHeaderChoices,
+  useHeaderPlugin,
   useHeaderSearch,
   useHeaderVersions,
   usePickHeaderAgain,
@@ -12,13 +13,18 @@ import {
   type HeaderView,
   type LogoAdjust,
 } from '../api/artistLogos'
-import { errorMessage } from '../api/client'
-import { usePlayerSettings } from '../api/hooks'
+import { useArtworkArtist, usePickRoundAgain, useSaveRound, useUploadImage, type RoundPick, type Transform } from '../api/artwork'
+import { errorMessage, type Schemas } from '../api/client'
+import { isPluginTab, usePicturePlugins, type PluginTab } from '../api/plugins'
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useMe, useOwnLibrary, usePlayerSettings } from '../api/hooks'
+import { useHeaderLogoAsSource, useRoundLogoForHeader } from '../api/sameLogo'
 import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
+import { LockIcon, PickAgainIcon } from '../components/LockIcon'
 import { LogoAdjustments } from '../components/LogoAdjustments'
-import { PLAIN_LOGO, useAdjustedLogo } from '../components/logoAdjust'
+import { DEFAULT_TRANSFORM, isPlain, PLAIN_LOGO, useAdjustedLogo } from '../components/logoAdjust'
 import { Segmented } from '../components/Segmented'
 import { Tabs } from '../components/TabNav'
 import { Switch } from '../components/Switch'
@@ -27,6 +33,7 @@ import { Tooltip } from '../components/Tooltip'
 import { fieldClass } from '../components/looks'
 import { Button, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
+import { ArtistEditor, type RoundDraft } from './ArtworkPage'
 
 /** A picture on the dark tile it's seen against in an artist's header. */
 const tile = 'flex h-24 items-center justify-center overflow-hidden rounded-lg bg-neutral-800'
@@ -62,7 +69,7 @@ const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string;
 }
 
 /** Where a logo or header picture comes from, one tab each under the choice of which. */
-type Source = 'fanart' | 'search' | 'custom' | 'upload' | 'previous'
+type Source = 'fanart' | 'search' | 'custom' | 'upload' | 'previous' | PluginTab
 const SOURCES: Record<HeaderPicture, { value: Source; label: string; help?: string }[]> = {
   logo: [
     { value: 'fanart', label: 'fanart.tv' },
@@ -88,46 +95,24 @@ const SOURCES: Record<HeaderPicture, { value: Source; label: string; help?: stri
 }
 const WHAT: Record<HeaderPicture, string> = { logo: 'logo', background: 'header picture' }
 
+/** The tabs for a logo or a header picture: the plugins of those that are on after the
+ * image search, each by its name. */
+function useSources(kind: HeaderPicture): { value: Source; label: string; help?: string }[] {
+  const plugins = usePicturePlugins(kind === 'logo' ? 'logo' : 'header')
+  return useMemo(() => {
+    const tabs = SOURCES[kind]
+    const after = tabs.findIndex((t) => t.value === 'search') + 1
+    return [...tabs.slice(0, after), ...plugins.map((p) => ({ value: p.tab, label: p.name })), ...tabs.slice(after)]
+  }, [kind, plugins])
+}
+
+/** A picture found by the image search or a plugin, chosen as itself. */
+const foundToken = (picked: HeaderChoice | undefined) =>
+  picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null
+
 /** A choice picked in the editor that's one of the versions kept (its id), else null. */
 const versionOf = (picked: HeaderChoice | undefined): number | null =>
   picked && typeof picked === 'object' && !(picked instanceof File) && 'version' in picked ? picked.version : null
-
-/** A lock, closed or open: a picture chosen here stays (closed) until it's unlocked. */
-export function LockIcon({ open = false, className = 'size-4' }: { open?: boolean; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
-    </svg>
-  )
-}
-
-/** Pick again at random (crossing arrows, as shuffle). */
-export function PickAgainIcon({ className = 'size-4' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-    </svg>
-  )
-}
 
 /** What the lock says (in its tooltip): whether the picture is locked (chosen here) or
  * picked by itself, as it is or as it will be once saved. */
@@ -310,12 +295,24 @@ function Choices({
     )
   if (source === 'search')
     return asked === null ? null : (
-      <Found
+      <SearchFound
         libraryId={libraryId}
         artist={artist}
         kind={kind}
         asked={asked}
-        picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
+        picked={foundToken(picked)}
+        onChoose={onPick}
+        beside={beside}
+      />
+    )
+  if (isPluginTab(source))
+    return (
+      <PluginFound
+        libraryId={libraryId}
+        artist={artist}
+        kind={kind}
+        tab={source}
+        picked={foundToken(picked)}
         onChoose={onPick}
         beside={beside}
       />
@@ -613,32 +610,46 @@ function SearchForm({
 
 /** Pictures the image search found for `asked`, wide and big ones first, and only ones wide
  * enough for a header. A click picks one (kept once saved). */
-function Found({
-  libraryId,
-  artist,
-  kind,
-  asked,
-  picked,
-  onChoose,
-  beside = false,
-}: {
+type FoundProps = {
   libraryId: number
   artist: number
   kind: HeaderPicture
-  asked: string
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
   /** Laid out in the editor's three columns, as fanart.tv's are (Choices). */
   beside?: boolean
+}
+
+function SearchFound({ asked, ...props }: FoundProps & { asked: string }) {
+  const found = useHeaderSearch(props.libraryId, props.artist, props.kind, asked, true)
+  return <Found found={found} checking={props.kind === 'logo'} {...props} />
+}
+
+function PluginFound({ tab, ...props }: FoundProps & { tab: PluginTab }) {
+  const found = useHeaderPlugin(props.libraryId, props.artist, props.kind, tab)
+  return <Found found={found} {...props} />
+}
+
+/** Pictures found (by the image search or a plugin) to choose from. */
+function Found({
+  found,
+  kind,
+  picked,
+  onChoose,
+  beside = false,
+  checking = false,
+}: FoundProps & {
+  found: UseQueryResult<Schemas['CandidatesOut']>
+  /** Each is looked at for a see-through background while it's asked. */
+  checking?: boolean
 }) {
-  const found = useHeaderSearch(libraryId, artist, kind, asked, true)
   const what = kind === 'logo' ? 'logos' : 'pictures'
   // (Beside the adjustments, what isn't a picture keeps to the two columns under the tabs.)
   const left = beside ? 'col-span-2' : ''
   return (
     <div className={beside ? 'contents text-sm' : 'text-sm'}>
       {found.isPending ? (
-        kind === 'logo' ? (
+        checking ? (
           <p className={`flex items-center gap-2 text-muted ${left}`}>
             <Spinner /> Checking which have a see-through background…
           </p>
@@ -697,8 +708,80 @@ function useFileUrl(file: File | null): string | null {
 
 const AS_IT_IS: HeaderView = { spot: null, zoom: 1, across: 0.5 }
 
+/** The artist's round picture, as Library → Edit → Artist logos has it: what's picked is saved
+ * with the header's. Its lock goes where the header's does. */
+function RoundLogo({
+  libraryId,
+  artist,
+  draft,
+  lockSlot,
+  beside,
+}: {
+  libraryId: number
+  artist: number
+  draft: RoundDraft
+  lockSlot?: HTMLElement | null
+  beside: ReactNode
+}) {
+  const me = useMe()
+  const found = useArtworkArtist(libraryId, artist)
+  const again = usePickRoundAgain(libraryId)
+  const random = (useOwnLibrary(true).data?.picture_pick ?? 'popular') !== 'popular'
+  if (found.isPending) return <Spinner />
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const { locked = false, picked = false } = found.data
+  const { pick, onPick } = draft
+  const on = pick === undefined ? locked : !('unlock' in pick)
+  const words =
+    pick === undefined
+      ? locked
+        ? 'Created here, locked until you unlock it. When unlocked, the library’s own picture is shown again, and this one is kept under Previous versions.'
+        : picked
+          ? 'Chosen automatically, created the way most other servers created it, as set in the library’s settings.'
+          : 'The library’s own picture of the artist.'
+      : on
+        ? 'Your choice, locked when saved.'
+        : 'Unlocked when saved: the library’s own picture is shown again.'
+  const lock = (
+    <>
+      {!on && pick === undefined && picked && random && (
+        <Tooltip content="Choose another at random">
+          <button
+            type="button"
+            aria-label="Choose another"
+            disabled={again.isPending}
+            onClick={() => again.mutate(artist)}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+          >
+            <PickAgainIcon />
+          </button>
+        </Tooltip>
+      )}
+      <Tooltip content={words}>
+        <span className="flex items-center gap-2 text-muted">
+          <LockIcon open={!on} />
+          <Switch
+            label="Lock the artist logo"
+            on={on}
+            disabled={!on && pick === undefined}
+            onChange={(next) => onPick(next || !locked ? undefined : { unlock: true })}
+          />
+        </span>
+      </Tooltip>
+    </>
+  )
+  return (
+    <>
+      {lockSlot === undefined ? <div className="flex items-center gap-2">{lock}</div> : lockSlot && createPortal(lock, lockSlot)}
+      {again.isError && <Notice tone="error">{errorMessage(again.error)}</Notice>}
+      <ArtistEditor libraryId={libraryId} artist={found.data} isAdmin={Boolean(me.data?.is_admin)} draft={draft} beside={beside} />
+    </>
+  )
+}
+
 /**
- * An artist's header: how it will look, then its logo and its picture, one at a time.
+ * An artist's header: how it will look, then its logo and its picture, one at a time; and the
+ * artist's round logo. The two logos can be the same one: each can be taken from the other.
  * Nothing changes until Save: what's picked is shown in the preview first. `libraryPicture`:
  * the library's own picture of the artist, which the header has until another is chosen.
  */
@@ -720,25 +803,35 @@ export function ArtistHeaderChooser({
   lockSlot?: HTMLElement | null
 }) {
   // (The header picture first: it's most of the header.)
-  const [kind, setKind] = useState<HeaderPicture>('background')
+  const [part, setPart] = useState<HeaderPicture | 'round'>('background')
+  const kind = part === 'round' ? 'logo' : part
   // What's picked and not saved yet (undefined: as it is).
   const [logo, setLogo] = useState<HeaderChoice | undefined>(undefined)
   const [picture, setPicture] = useState<HeaderChoice | undefined>(undefined)
   const [view, setView] = useState<HeaderView | undefined>(undefined)
   const [adjust, setAdjust] = useState<LogoAdjust | undefined>(undefined)
+  const [round, setRound] = useState<RoundPick | undefined>(undefined)
+  const [transform, setTransform] = useState<Transform>(DEFAULT_TRANSFORM)
   // Where each one comes from, and what's searched for (the server's own search, to start).
   const [sources, setSources] = useState<Record<HeaderPicture, Source>>({ logo: 'fanart', background: 'fanart' })
   const [search, setSearch] = useState<Record<HeaderPicture, { typed: string; asked: string | null }>>({
     logo: { typed: `${title} logo`, asked: null },
     background: { typed: `${title} band`, asked: null },
   })
-  const source = sources[kind]
+  const tabs = useSources(kind)
+  // (A plugin's tab, once the plugin is off: back to the first.)
+  const source = tabs.some((t) => t.value === sources[kind]) ? sources[kind] : tabs[0].value
   const background = useHeaderChoices(libraryId, artist, 'background')
   const logos = useHeaderChoices(libraryId, artist, 'logo')
-  // How the logo is adjusted: as changed here, else as it was saved.
-  const adjusted = logos.data?.adjust ?? null
+  // How the logo is adjusted: as changed here, else as it was saved (another logo isn't).
+  const adjusted = logo === undefined ? (logos.data?.adjust ?? null) : null
   const adjustNow = adjust ?? adjusted ?? PLAIN_LOGO
   const save = useSaveHeader(libraryId, artist)
+  const saveRound = useSaveRound(libraryId, artist)
+  const saving = save.isPending || saveRound.isPending
+  const upload = useUploadImage(libraryId)
+  const fromHeader = useHeaderLogoAsSource(libraryId, artist)
+  const fromRound = useRoundLogoForHeader(libraryId, artist)
   const fanart = `/api/libraries/${libraryId}/library/artists/${artist}/fanart`
   const pictureFile = useFileUrl(picture instanceof File ? picture : null)
   const logoFile = useFileUrl(logo instanceof File ? logo : null)
@@ -788,7 +881,64 @@ export function ArtistHeaderChooser({
     picture !== undefined || !background.data
       ? AS_IT_IS
       : { spot: background.data.spot ?? null, zoom: background.data.zoom ?? 1, across: background.data.across ?? 0.5 }
-  const changed = logo !== undefined || picture !== undefined || view !== undefined || adjust !== undefined
+  const headerChanged = logo !== undefined || picture !== undefined || view !== undefined || adjust !== undefined
+  const changed = headerChanged || round !== undefined
+  const undoHeader = () => {
+    setLogo(undefined)
+    setPicture(undefined)
+    setView(undefined)
+    setAdjust(undefined)
+  }
+  const undoRound = () => {
+    setRound(undefined)
+    setTransform(DEFAULT_TRANSFORM)
+  }
+  /** The header's first, then the round one: what's saved isn't saved again after an error. */
+  const saveAll = async () => {
+    try {
+      if (headerChanged) {
+        // (A picture's part is kept after the picture: a new picture starts with none.)
+        await save.mutateAsync({
+          logo: logo !== undefined ? logo : lockFirst,
+          background: picture,
+          view,
+          adjust: logo === null ? undefined : adjust,
+        })
+        undoHeader()
+      }
+      if (round) {
+        await saveRound.mutateAsync({ pick: round, transform })
+        undoRound()
+      }
+      onDone?.()
+    } catch {
+      // (Shown from the mutations.)
+    }
+  }
+  const takeHeaders = () =>
+    fromHeader.mutate(
+      {
+        // (Unlocked here: the one it goes back to.)
+        logo: logo === null ? (logos.data?.shown ?? undefined) : logo,
+        upload: async (file) => (await upload.mutateAsync(file)).upload_id,
+      },
+      {
+        onSuccess: ({ source, file, adjust: saved }) => {
+          setRound({ source, file, id: typeof logo === 'string' ? logo : null })
+          setTransform({ ...transform, ...PLAIN_LOGO, ...(adjust ?? saved ?? {}) })
+        },
+      },
+    )
+  const takeRounds = () =>
+    fromRound.mutate(
+      { pick: round, transform },
+      {
+        onSuccess: ({ logo, adjust }) => {
+          setLogo(logo)
+          setAdjust(isPlain(adjust) ? undefined : adjust)
+        },
+      },
+    )
   // (Adjusting a logo picked by itself keeps it: it's chosen first.)
   const lockFirst = adjust !== undefined && logo === undefined && !logos.data?.chosen ? (logos.data?.shown ?? undefined) : undefined
   const pick = (choice: HeaderChoice | undefined) => {
@@ -800,11 +950,13 @@ export function ArtistHeaderChooser({
     )
   }
   const these = (kind === 'logo' ? logos : background).data
-  // (The adjustments show only with a logo from fanart.tv, the web, or an upload.)
-  const adjusting = kind === 'logo' && (source === 'fanart' || source === 'search' || source === 'upload') && Boolean(logoSrc)
-  // fanart.tv's logos, or the web's, fill the room under the tabs, beside the adjustments, and
-  // go on below. (fanart.tv's have a heading first: the adjustments go down one row more.)
-  const beside = adjusting && (source === 'fanart' || source === 'search')
+  // (The adjustments show only with a logo from fanart.tv, the web, a plugin, or an upload.)
+  const found = source === 'search' || isPluginTab(source)
+  const adjusting = kind === 'logo' && (source === 'fanart' || found || source === 'upload') && Boolean(logoSrc)
+  // fanart.tv's logos, the web's, or a plugin's fill the room under the tabs, beside the
+  // adjustments, and go on below. (fanart.tv's have a heading first: the adjustments go down
+  // one row more.)
+  const beside = adjusting && (source === 'fanart' || found)
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
@@ -819,97 +971,136 @@ export function ArtistHeaderChooser({
       onPickAgain={() => again.mutate()}
     />
   )
+  const which = (
+    <Segmented
+      label="Which picture"
+      value={part}
+      options={[
+        ['background', 'Header picture'],
+        ['logo', 'Header logo'],
+        ['round', 'Artist logo'],
+      ]}
+      onChange={setPart}
+    />
+  )
   // (In a dialog the buttons stay under what scrolls; on a page they stick to its foot.)
   return (
     <div className={onDone ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
       <div className={onDone ? '-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4' : 'contents'}>
-        <HeaderPreview
-          title={title}
-          src={src}
-          logo={logoShown}
-          view={view ?? kept}
-          onView={setView}
-          start={
-            <>
-              <Segmented
-                label="Which picture"
-                value={kind}
-                options={[
-                  ['background', 'Header picture'],
-                  ['logo', 'Logo'],
-                ]}
-                onChange={setKind}
-              />
-              {lockSlot === undefined && lock}
-            </>
-          }
-        />
-        {lockSlot && lock && createPortal(lock, lockSlot)}
-        {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
-        <div
-          className={`grid items-start ${beside ? 'grid-cols-2 gap-3 sm:grid-cols-3' : adjusting ? 'gap-4 sm:grid-cols-[minmax(0,1fr)_17rem]' : 'gap-4'}`}
-        >
-          <div className={`min-w-0 space-y-3 ${beside ? 'col-span-2' : ''}`}>
-            <Tabs label="Where from" tabs={SOURCES[kind]} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
-            {source === 'search' &&
-              (these?.search ? (
-                <SearchForm
-                  kind={kind}
-                  typed={search[kind].typed}
-                  onType={(typed) => setSearch({ ...search, [kind]: { ...search[kind], typed } })}
-                  onSearch={() => setSearch({ ...search, [kind]: { ...search[kind], asked: search[kind].typed.trim() } })}
-                />
-              ) : (
-                these && (
-                  <p className="text-sm text-muted">
-                    Searching the web for {kind === 'logo' ? 'logos' : 'pictures'} needs the image search (SearXNG), which isn’t set up or
-                    is turned off.
-                  </p>
-                )
-              ))}
-            {source === 'upload' && (
-              <FilePicker accept={WORDS[kind].accept} label={WORDS[kind].upload} hint={WORDS[kind].hint} onFile={pick} />
-            )}
-          </div>
-          {adjusting && (
-            <div
-              className={`rounded-xl border border-border p-3 ${beside ? `col-span-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 ${source === 'fanart' ? 'sm:row-span-3' : 'sm:row-span-2'}` : ''}`}
-            >
-              <LogoAdjustments
-                value={adjustNow}
-                onChange={(p) => setAdjust({ ...adjustNow, ...p })}
-                onReset={() => setAdjust(PLAIN_LOGO)}
-              />
-            </div>
-          )}
-          {beside && (
-            <Choices
-              key={kind}
+        {part === 'round' ? (
+          <>
+            {which}
+            <RoundLogo
               libraryId={libraryId}
               artist={artist}
-              kind={kind}
-              source={source}
-              asked={search[kind].asked}
-              picked={logo}
-              onPick={pick}
-              beside
+              lockSlot={lockSlot}
+              draft={{ pick: round, onPick: setRound, transform, onTransform: setTransform }}
+              beside={
+                <SameLogo
+                  label="Use the header’s logo"
+                  tip="The same logo as in the header, with its adjustments"
+                  busy={fromHeader.isPending}
+                  onClick={takeHeaders}
+                />
+              }
             />
-          )}
-        </div>
-        {kind === 'logo' && source === 'custom' && <TextLogoForm title={title} onChange={(text) => pick({ text })} />}
-        {!beside && (
-          <Choices
-            key={kind}
-            libraryId={libraryId}
-            artist={artist}
-            kind={kind}
-            source={source}
-            asked={search[kind].asked}
-            picked={kind === 'logo' ? logo : picture}
-            onPick={pick}
-          />
+            {fromHeader.isError && <Notice tone="error">{errorMessage(fromHeader.error)}</Notice>}
+          </>
+        ) : (
+          <>
+            <HeaderPreview
+              title={title}
+              src={src}
+              logo={logoShown}
+              view={view ?? kept}
+              onView={setView}
+              start={
+                <>
+                  {which}
+                  {lockSlot === undefined && lock}
+                </>
+              }
+            />
+            {lockSlot && lock && createPortal(lock, lockSlot)}
+            {/* (Which, where from, and searching or uploading on the left; the logo’s adjustments on the right.) */}
+            <div
+              className={`grid items-start ${beside ? 'grid-cols-2 gap-3 sm:grid-cols-3' : adjusting ? 'gap-4 sm:grid-cols-[minmax(0,1fr)_17rem]' : 'gap-4'}`}
+            >
+              <div className={`min-w-0 space-y-3 ${beside ? 'col-span-2' : ''}`}>
+                {kind === 'logo' && (
+                  <div className="flex">
+                    <SameLogo
+                      label="Use the artist logo"
+                      tip="The same logo as on the artist’s round picture, with its adjustments"
+                      busy={fromRound.isPending}
+                      onClick={takeRounds}
+                    />
+                  </div>
+                )}
+                {kind === 'logo' && fromRound.isError && <Notice tone="error">{errorMessage(fromRound.error)}</Notice>}
+                <Tabs label="Where from" tabs={tabs} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
+                {source === 'search' &&
+                  (these?.search ? (
+                    <SearchForm
+                      kind={kind}
+                      typed={search[kind].typed}
+                      onType={(typed) => setSearch({ ...search, [kind]: { ...search[kind], typed } })}
+                      onSearch={() => setSearch({ ...search, [kind]: { ...search[kind], asked: search[kind].typed.trim() } })}
+                    />
+                  ) : (
+                    these && (
+                      <p className="text-sm text-muted">
+                        Searching the web for {kind === 'logo' ? 'logos' : 'pictures'} needs the image search (SearXNG), which isn’t set up
+                        or is turned off.
+                      </p>
+                    )
+                  ))}
+                {source === 'upload' && (
+                  <FilePicker accept={WORDS[kind].accept} label={WORDS[kind].upload} hint={WORDS[kind].hint} onFile={pick} />
+                )}
+              </div>
+              {adjusting && (
+                <div
+                  className={`rounded-xl border border-border p-3 ${beside ? `col-span-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 ${source === 'fanart' ? 'sm:row-span-3' : 'sm:row-span-2'}` : ''}`}
+                >
+                  <LogoAdjustments
+                    value={adjustNow}
+                    onChange={(p) => setAdjust({ ...adjustNow, ...p })}
+                    onReset={() => setAdjust(PLAIN_LOGO)}
+                  />
+                </div>
+              )}
+              {beside && (
+                <Choices
+                  key={kind}
+                  libraryId={libraryId}
+                  artist={artist}
+                  kind={kind}
+                  source={source}
+                  asked={search[kind].asked}
+                  picked={logo}
+                  onPick={pick}
+                  beside
+                />
+              )}
+            </div>
+            {kind === 'logo' && source === 'custom' && <TextLogoForm title={title} onChange={(text) => pick({ text })} />}
+            {!beside && (
+              <Choices
+                key={kind}
+                libraryId={libraryId}
+                artist={artist}
+                kind={kind}
+                source={source}
+                asked={search[kind].asked}
+                picked={kind === 'logo' ? logo : picture}
+                onPick={pick}
+              />
+            )}
+          </>
         )}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+        {saveRound.isError && <Notice tone="error">{errorMessage(saveRound.error)}</Notice>}
       </div>
       {/* (In the dialog: across it, as its header's line is, on the dialog's own glass. On
           its own page: floats at the foot of the screen, above the tab bar or the
@@ -917,45 +1108,36 @@ export function ArtistHeaderChooser({
       <div
         className={`flex shrink-0 items-center justify-end gap-2 border-t border-border pt-3 ${onDone ? '-mx-5 px-5' : 'sticky bottom-20 z-20 -mx-1 bg-surface px-1 pb-3 md:bottom-[var(--np-bottom,0px)]'}`}
       >
-        {changed && !save.isPending && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
+        {changed && !saving && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
         {(onDone || changed) && (
           <Button
             variant="ghost"
-            disabled={save.isPending}
+            disabled={saving}
             onClick={() => {
-              setLogo(undefined)
-              setPicture(undefined)
-              setView(undefined)
-              setAdjust(undefined)
+              undoHeader()
+              undoRound()
               onDone?.()
             }}
           >
             {onDone ? 'Cancel' : 'Undo changes'}
           </Button>
         )}
-        <Button
-          variant="primary"
-          disabled={!changed || save.isPending}
-          onClick={() =>
-            save.mutate(
-              // (A picture's part is kept after the picture: a new picture starts with none.)
-              { logo: logo !== undefined ? logo : lockFirst, background: picture, view, adjust: logo === null ? undefined : adjust },
-              {
-                onSuccess: () => {
-                  setLogo(undefined)
-                  setPicture(undefined)
-                  setView(undefined)
-                  setAdjust(undefined)
-                  onDone?.()
-                },
-              },
-            )
-          }
-        >
-          {save.isPending ? 'Saving…' : 'Save'}
+        <Button variant="primary" disabled={!changed || saving} onClick={() => void saveAll()}>
+          {saving ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </div>
+  )
+}
+
+/** Takes the other logo (the header's, or the round one's), to have the same in both. */
+function SameLogo({ label, tip, busy, onClick }: { label: string; tip: string; busy: boolean; onClick: () => void }) {
+  return (
+    <Tooltip content={tip}>
+      <Button variant="secondary" busy={busy} onClick={onClick}>
+        {label}
+      </Button>
+    </Tooltip>
   )
 }
 
@@ -978,7 +1160,7 @@ export function ArtistHeaderButton({
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   return (
     <>
-      <Tooltip content="Choose the header picture and logo">
+      <Tooltip content="Choose the header picture, its logo, and the artist logo">
         <button type="button" aria-label={`Choose ${title}’s header`} onClick={() => setOpen(true)} className={className}>
           <svg
             viewBox="0 0 24 24"
@@ -997,7 +1179,7 @@ export function ArtistHeaderButton({
       {open && (
         <Dialog
           title={`${title}’s header`}
-          subtitle="The picture and logo at the top of the artist’s page in Play, for everyone on this server."
+          subtitle="The picture and logo at the top of the artist’s page in Play, and the round artist logo, for everyone on this server."
           onClose={() => setOpen(false)}
           panelClassName="max-h-[94dvh] w-full max-w-4xl"
           fill

@@ -13,7 +13,6 @@ import datetime as dt
 import logging
 import re
 import time
-from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
@@ -37,6 +36,7 @@ from humpback.api.deps import (
 from humpback.api.routes import shared_libraries, tracks
 from humpback.api.routes.libraries import get_connection, playing_client
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
+from humpback.api.routes.player_remote import command_out, player_name
 from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
     PLAYER_ID,
@@ -52,7 +52,6 @@ from humpback.api.schemas import (
     LyricsOut,
     LyricWordOut,
     MoarOut,
-    PlayerCommandOut,
     PlayerSettings,
     QueueAdd,
     QueueCreate,
@@ -64,13 +63,11 @@ from humpback.api.schemas import (
     QueueShuffle,
     QueueStationOut,
     StationTune,
-    TakeOverIn,
     TimelineIn,
     TimelineOut,
 )
-from humpback.config import Settings
-from humpback.db import get_sessionmaker, release
-from humpback.db.instance import get_services_off
+from humpback.config import Settings, get_settings
+from humpback.db import release
 from humpback.db.models import (
     Album,
     AlbumColour,
@@ -80,18 +77,18 @@ from humpback.db.models import (
     Listen,
     MediaFile,
     Peer,
-    PlayerCommand,
     SharedItem,
     Track,
+    TrackAnalysis,
     TrackLyrics,
     User,
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
 from humpback.levels import Measured
-from humpback.library.queries import visible
+from humpback.library.queries import by_artist, visible
 from humpback.library_client import LibraryClient
-from humpback.player import commands, queue_djs, radio, transcode
+from humpback.player import commands, queue_djs, radio, talk_edges, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -106,6 +103,7 @@ from humpback.player.queues import (
     queue_of,
     songs_uri,
 )
+from humpback.plugins import store as plugin_store
 from humpback.security.crypto import TokenCipher
 from humpback.server_stats import counting
 from humpback.server_stats import playing as now_playing
@@ -186,6 +184,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -202,6 +201,8 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "music_from": talk.get(i.item_key, (None, None))[0],
+                    "music_until": talk.get(i.item_key, (None, None))[1],
                 }
             )
             for i in queue.items
@@ -210,6 +211,28 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
         dj=queue.dj,
         close=[CloseEnoughOut(after=a, next=b) for a, b in queue.close],
     )
+
+
+async def _talk_of(
+    db: AsyncSession, library_id: int, durations: dict[int, int | None]
+) -> dict[int, tuple[float | None, float | None]]:
+    """Talk at the edges of these tracks, to skip (humpback.player.talk_edges): where the music
+    starts and where talk at the end begins, for those with any."""
+    if not durations:
+        return {}
+    rows = await db.execute(
+        select(TrackAnalysis.item_key, TrackAnalysis.measures).where(
+            TrackAnalysis.library_id == library_id,
+            TrackAnalysis.item_key.in_(durations),
+            TrackAnalysis.measures.has_key("talk_share"),
+        )
+    )
+    out: dict[int, tuple[float | None, float | None]] = {}
+    for key, measures in rows.all():
+        found = talk_edges.music_between(measures or {}, (durations[key] or 0) / 1000)
+        if found != (None, None):
+            out[key] = found
+    return out
 
 
 async def _friends_of(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, str]:
@@ -434,7 +457,7 @@ async def album_neighbour(
     artists = (
         select(Album)
         .join(state, cond)
-        .where(*where, Album.artist_item_key == album.artist_item_key, when.is_not(None))
+        .where(*where, by_artist(album.artist_item_key), when.is_not(None))
         .order_by(*((when, Album.item_key) if after else (when.desc(), Album.item_key.desc())))
         .limit(1)
     )
@@ -574,7 +597,11 @@ async def lyrics(
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
     return _lyrics_out(
-        found.kind, found.lines, instrumental=found.instrumental, look_up=found.look_up
+        found.kind,
+        found.lines,
+        instrumental=found.instrumental,
+        look_up=found.look_up,
+        credit=found.credit,
     )
 
 
@@ -587,10 +614,17 @@ class TrackLyricsFound:
     lines: list[LyricLine]
     instrumental: bool = False
     look_up: bool = False
+    credit: str | None = None  # a plugin found them: its attribution
+
+
+async def _credit(db: AsyncSession, source: str | None) -> str | None:
+    """A plugin's attribution, for what it found (None: LRCLIB, or a plugin gone since)."""
+    return (await plugin_store.attributions(db)).get(source) if source else None
 
 
 async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> TrackLyricsFound:
-    """The track's lyrics from its own files, or else what was found for it on LRCLIB."""
+    """The track's lyrics from its own files, or else what was found for it on LRCLIB or by a
+    lyrics plugin."""
     found = await _media_file(db, library_id, item_key)
     if found is None:
         return TrackLyricsFound("none", [])
@@ -602,14 +636,17 @@ async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> Trac
     if row is not None:
         kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
         if kind != "none" or row.status == "instrumental":
-            return TrackLyricsFound(kind, lines, instrumental=kind == "none")
+            return TrackLyricsFound(
+                kind, lines, instrumental=kind == "none", credit=await _credit(db, row.source)
+            )
     # Not asked yet, asked when LRCLIB failed, or asked a while ago and it had none.
     due = (
         row is None
         or row.status == "error"
         or dt.datetime.now(dt.UTC) - row.looked_up_at > tag_lyrics.LOOK_AGAIN_AFTER
     )
-    return TrackLyricsFound("none", [], look_up=due and "lrclib" not in await get_services_off(db))
+    asked = await tag_lyrics.sources(db, get_settings())
+    return TrackLyricsFound("none", [], look_up=due and asked.any)
 
 
 @router.post("/tracks/{item_key}/lyrics/search", response_model=LyricsOut)
@@ -622,11 +659,13 @@ async def search_lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
-    then on, and writing lyrics to the files (Edit → Lyrics) writes it too."""
+    """Look up a track's lyrics now: on LRCLIB, then with the lyrics plugins that are on.
+    What's found is kept: the track shows it from then on, and writing lyrics to the files
+    (Edit → Lyrics) writes it too."""
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
-    if "lrclib" in await get_services_off(db):
+    asked = await tag_lyrics.sources(db, settings)
+    if not asked.any:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "LRCLIB is turned off (Settings → Services → Music)."
         )
@@ -637,7 +676,7 @@ async def search_lyrics(
             "Lyrics can only be looked up for tracks in the music folder (Settings → Library).",
         )
     media, root = found
-    row, failed = await tag_lyrics.look_up(http, settings, root, media)
+    row, failed = await tag_lyrics.look_up(http, settings, root, media, db=db, asked=asked)
     if failed:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"LRCLIB: {row['error']}")
     if row["status"] == "untagged":
@@ -650,6 +689,7 @@ async def search_lyrics(
     return _lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
+        credit=await _credit(db, row["source"]),
     )
 
 
@@ -687,10 +727,16 @@ def _found_lyrics(
 
 
 def _lyrics_out(
-    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False, look_up: bool = False
+    kind: LyricsKind,
+    lines: list[LyricLine],
+    *,
+    instrumental: bool = False,
+    look_up: bool = False,
+    credit: str | None = None,
 ) -> LyricsOut:
     return LyricsOut(
         kind=kind,
+        credit=credit if kind != "none" or instrumental else None,
         lines=[
             LyricLineOut(
                 time_ms=line.time_ms,
@@ -960,7 +1006,8 @@ async def timeline(
     request: Request,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> TimelineOut:
-    """What the player is doing (about every 15 s while playing): where plays are counted.
+    """What the player is doing (as it changes, and about every 15 s while playing): where
+    plays are counted, and what the person's other players hear of it (their lines).
     With history off (the player's settings) nothing is: no play in the history, and nothing
     scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
     is the queue's version after, to read it again when it's newer."""
@@ -976,14 +1023,22 @@ async def timeline(
         position_ms=body.time_ms,
         duration_ms=body.duration_ms,
         where=own_plays.Where(
-            client=_player_name(request),
+            client=player_name(request),
             address=request.client.host if request.client else None,
         ),
         queue_id=body.queue_id,
         item_id=body.item_id,
+        remote=now_playing.Remote(
+            volume=body.volume,
+            muted=body.muted,
+            can_start=body.can_start,
+            queue_version=body.queue_version,
+            kind=own_plays.kind_of(request.headers.get("user-agent")),
+        ),
     )
     if body.state == "playing":
         await commands.played(db, user.id, x_humpback_player)
+    await commands.changed(db, user.id)
     told = await commands.waiting(db, user.id, x_humpback_player)
     await db.commit()
     if _prefs(user).history:
@@ -997,7 +1052,7 @@ async def timeline(
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
             await db.rollback()
-    return TimelineOut(queue_version=version, commands=[_command_out(c) for c in told])
+    return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
 
 
 @router.get("/elsewhere", response_model=list[ElsewhereOut])
@@ -1055,109 +1110,10 @@ async def elsewhere(
     return out
 
 
-def _player_name(request: Request) -> str | None:
-    """What the player is, for people to read (humpback.own_plays.player_of)."""
-    return own_plays.player_of(
-        request.headers.get("user-agent"), request.headers.get("x-humpback-device")
-    )
-
-
-def _command_out(row: PlayerCommand) -> PlayerCommandOut:
-    return PlayerCommandOut(
-        id=row.id,
-        command="stop" if row.command == "stop" else "pause",
-        by=row.by_client,
-        take_over=row.take_over,
-    )
-
-
-@router.post("/take-over", status_code=status.HTTP_204_NO_CONTENT)
-async def take_over(
-    library_id: int,
-    body: TakeOverIn,
-    db: DbDep,
-    user: UserDep,
-    request: Request,
-    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
-    """This player carries on from another of yours (one from GET …/player/elsewhere): that
-    one pauses at once, and stops (lets the queue go) once this one plays."""
-    await get_connection(db, user, library_id)
-    if body.player == x_humpback_player:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That's this player.")
-    await commands.take_over(db, user.id, x_humpback_player, body.player, _player_name(request))
-    await db.commit()
-
-
-COMMANDS_FOR_S = 600.0  # a line is closed after this long, and the player opens another
-STILL_HERE_S = 20.0  # something down the line at least this often, so proxies keep it open
-
-
-@router.get(
-    "/commands",
-    response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events."}},
-)
-async def player_commands(
-    library_id: int,
-    db: DbDep,
-    user: UserDep,
-    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> StreamingResponse:
-    """A line open to this player, down which it's told what to do as it's asked (server-sent
-    events): each a `command` event, its data a PlayerCommandOut. What it's been told and
-    hasn't done comes first. Closed after ten minutes: the player opens another."""
-    await get_connection(db, user, library_id)
-    user_id = user.id
-    # (The line holds no database connection: each look takes one for a moment.)
-    await db.close()
-
-    async def lines() -> AsyncIterator[str]:
-        sent: set[int] = set()
-        until = time.monotonic() + COMMANDS_FOR_S
-        async with commands.hub.line(user_id, x_humpback_player) as woken:
-            yield "retry: 3000\n\n"
-            while time.monotonic() < until:
-                woken.clear()
-                async with get_sessionmaker()() as s:
-                    told = await commands.waiting(s, user_id, x_humpback_player)
-                for row in told:
-                    if row.id in sent:
-                        continue
-                    sent.add(row.id)
-                    data = _command_out(row).model_dump_json()
-                    yield f"id: {row.id}\nevent: command\ndata: {data}\n\n"
-                try:
-                    await asyncio.wait_for(woken.wait(), STILL_HERE_S)
-                except TimeoutError:
-                    yield ": still here\n\n"
-
-    return StreamingResponse(
-        lines(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
-
-
-@router.post("/commands/{command_id}/done", status_code=status.HTTP_204_NO_CONTENT)
-async def player_command_done(
-    library_id: int,
-    command_id: int,
-    db: DbDep,
-    user: UserDep,
-    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
-    """This player has done what it was told: it isn't told it again."""
-    await get_connection(db, user, library_id)
-    if not await commands.done(db, user.id, x_humpback_player, command_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such command for this player.")
-    await db.commit()
-
-
 async def _count(client: LibraryClient, body: TimelineIn, request: Request, player: str) -> None:
     """Where the play is counted (humpback.own_plays)."""
     client.where = own_plays.Where(  # (kept with the play)
-        client=_player_name(request),
+        client=player_name(request),
         address=request.client.host if request.client else None,
     )
     params = {
@@ -1260,7 +1216,7 @@ async def tune_station(
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
-            raise HTTPException(status.HTTP_409_CONFLICT, "No station is playing this queue")
+            raise HTTPException(status.HTTP_409_CONFLICT, "No radio is playing this queue")
         _warm(background, user, conn)
         return await _playing(db, conn, client, queue_id, x_humpback_player)
     except LibraryError as exc:

@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, status
 from fastapi.responses import FileResponse
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, SettingsDep, UserDep
@@ -102,8 +102,18 @@ def _album_filters(
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         like = like_pattern(q)
+        other = aliased(Artist)
         filters.append(
-            or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
+            or_(
+                Album.title.ilike(like, escape="\\"),
+                Artist.title.ilike(like, escape="\\"),
+                # (A split release's other artists.)
+                exists().where(
+                    other.library_id == Album.library_id,
+                    other.item_key == Album.other_artist_keys.any_(),
+                    other.title.ilike(like, escape="\\"),
+                ),
+            )
         )
     if tag is not None:
         filters.append(album_has_tag(conn.library_id, tag))
@@ -126,7 +136,7 @@ async def list_albums(
     """Every album, with its artist: searched (by album or artist), filtered by genre, style,
     or mood (the album's or its artist's) and by release type, and sorted."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     kind = Album.release_type
     filters = _album_filters(conn, where, q, tag)
 
@@ -274,7 +284,7 @@ async def album_index(
     conn = await get_connection(db, user, library_id)
     if sort not in (*LETTER_SORTS, *DECADE_SORTS):
         return []
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     filters = _album_filters(conn, where, q, tag)
     if release_type:
         filters.append(Album.release_type == release_type)
@@ -315,7 +325,7 @@ async def recently_added(
     """Albums or artists most recently added (that you can see)."""
     conn = await get_connection(db, user, library_id)
     if kind == "artist":
-        state, cond, where = visible(Artist, user.id, conn)
+        state, cond, where = visible(Artist, user.id, conn, mine=True)
         artists = await db.scalars(
             select(Artist)
             .join(state, cond)
@@ -333,7 +343,7 @@ async def recently_added(
             )
             for a in artists
         ]
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     owner = aliased(Artist)
     rows = await db.execute(
         select(Album, owner.title)

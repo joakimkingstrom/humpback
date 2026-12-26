@@ -23,3 +23,8 @@ export function useReducedMotion(): boolean {
 export function useRoomForBackgrounds(): boolean {
   return useMedia('(min-width: 768px)')
 }
+
+/** Whether the window is a phone's (under Tailwind's md). */
+export function usePhone(): boolean {
+  return useMedia('(max-width: 767px)')
+}

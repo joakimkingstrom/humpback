@@ -1,9 +1,9 @@
-"""The two mel spectrograms the models were trained on, in plain numpy.
+"""The mel spectrograms the models were trained on, in plain numpy.
 
 Each model only understands the exact picture of sound it was trained with, so these follow
-the originals closely: Essentia's `TensorflowInputMusiCNN` for Discogs-EffNet, and
-transformers' `ClapFeatureExtractor` for CLAP. tests/test_reference.py checks them against
-numbers made with those libraries.
+the originals closely: Essentia's `TensorflowInputMusiCNN` for Discogs-EffNet,
+transformers' `ClapFeatureExtractor` for CLAP, and VGGish's log-mel for YAMNet.
+tests/test_reference.py checks the first two against numbers made with those libraries.
 """
 
 from __future__ import annotations
@@ -21,6 +21,15 @@ EFFNET_FRAME = 512
 EFFNET_HOP = 256
 EFFNET_BANDS = 96
 EFFNET_FPS = EFFNET_RATE / EFFNET_HOP
+
+YAMNET_RATE = 16000
+YAMNET_FRAME = 400  # 25 ms
+YAMNET_HOP = 160  # 10 ms
+YAMNET_FFT = 512
+YAMNET_BANDS = 64
+YAMNET_PATCH = 96  # frames to a patch: 0.96 s
+YAMNET_PATCH_HOP = 48  # a patch every 0.48 s
+YAMNET_PATCH_S = YAMNET_PATCH_HOP * YAMNET_HOP / YAMNET_RATE
 
 CLAP_RATE = 48000
 CLAP_FFT = 1024
@@ -70,6 +79,25 @@ def _effnet_filters() -> Floats:
 @lru_cache(maxsize=1)
 def _clap_filters() -> Floats:
     return slaney_filters(CLAP_FFT // 2 + 1, CLAP_BANDS, CLAP_RATE, 50.0, 14000.0)
+
+
+@lru_cache(maxsize=1)
+def _yamnet_filters() -> Floats:
+    """VGGish's mel filters: HTK's mel scale, 125 to 7500 Hz, triangles peaking at 1 (bins ×
+    bands), and nothing from the lowest bin."""
+    bins = YAMNET_FFT // 2 + 1
+
+    def to_mel(hz: NDArray[np.float64]) -> NDArray[np.float64]:
+        return 1127.0 * np.log(1.0 + hz / 700.0)
+
+    spectrum = to_mel(np.linspace(0.0, YAMNET_RATE / 2.0, bins))
+    edges = np.linspace(to_mel(np.array(125.0)), to_mel(np.array(7500.0)), YAMNET_BANDS + 2)
+    low, centre, high = edges[:-2], edges[1:-1], edges[2:]
+    rising = (spectrum[:, None] - low) / (centre - low)
+    falling = (high - spectrum[:, None]) / (high - centre)
+    filters = np.maximum(0.0, np.minimum(rising, falling))
+    filters[0, :] = 0.0
+    return filters.astype(np.float32)
 
 
 def _frames(audio: Floats, size: int, hop: int, count: int) -> Floats:
@@ -122,3 +150,21 @@ def clap_mel(window: Floats) -> Floats:
     power = np.abs(np.fft.rfft(frames * hann, axis=1)).astype(np.float32) ** 2
     mel = np.maximum(power @ _clap_filters(), 1e-10)
     return (10.0 * np.log10(mel)).astype(np.float32)
+
+
+def yamnet_patches(audio: Floats) -> Floats:
+    """16 kHz mono → (patches, 96, 64): log-mel as VGGish makes it (frames of 400 samples every
+    160, a periodic Hann window, the magnitude in 64 mel bands, then log(x + 0.01)), cut into
+    0.96 s patches every 0.48 s. Under one patch: none."""
+    sound = audio.astype(np.float32, copy=False)
+    count = 1 + (len(sound) - YAMNET_FRAME) // YAMNET_HOP if len(sound) >= YAMNET_FRAME else 0
+    if count < YAMNET_PATCH:
+        return np.zeros((0, YAMNET_PATCH, YAMNET_BANDS), np.float32)
+    hann = (0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(YAMNET_FRAME) / YAMNET_FRAME)).astype(
+        np.float32
+    )
+    frames = _frames(sound, YAMNET_FRAME, YAMNET_HOP, count)
+    magnitude = np.abs(np.fft.rfft(frames * hann, YAMNET_FFT, axis=1)).astype(np.float32)
+    logmel = np.log(magnitude @ _yamnet_filters() + 0.01).astype(np.float32)
+    starts = range(0, count - YAMNET_PATCH + 1, YAMNET_PATCH_HOP)
+    return np.stack([logmel[s : s + YAMNET_PATCH] for s in starts])

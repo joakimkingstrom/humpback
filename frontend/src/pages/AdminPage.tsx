@@ -38,7 +38,11 @@ export function UsersCard({ selfId }: { selfId: number }) {
               <span className="flex items-center gap-2 font-medium">
                 {u.username}
                 {u.is_admin && <Badge tone="accent">Admin</Badge>}
-                {!u.plex && <Badge>No Plex account</Badge>}
+                {u.openid.map((name) => (
+                  <Help key={name} text={`Linked to their ${name} account: they can sign in with it.`}>
+                    <Badge>{name}</Badge>
+                  </Help>
+                ))}
               </span>
               {u.last_login_at && (
                 <span className="block truncate text-xs text-muted">

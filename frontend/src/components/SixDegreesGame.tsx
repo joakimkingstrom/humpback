@@ -200,7 +200,7 @@ export function SixDegreesGame({
             <li
               key={i}
               className={`size-3 rounded-full ${e.outcome === 'reached' ? 'bg-ok' : 'bg-danger'}`}
-              aria-label={`Round ${i + 1}: ${e.outcome === 'reached' ? `${e.clicks} clicks, ${e.points?.total ?? 0} points` : 'not reached'}`}
+              aria-label={`Round ${i + 1}: ${e.outcome === 'reached' ? `${e.clicks} steps, ${e.points?.total ?? 0} points` : 'not reached'}`}
             />
           ))}
         </ol>
@@ -228,7 +228,7 @@ export function SixDegreesGame({
               · <span className="font-semibold text-text">{turn}</span>&rsquo;s turn
             </>
           ) : null}{' '}
-          · {round.clicks} {round.clicks === 1 ? 'click' : 'clicks'}
+          · {round.clicks} {round.clicks === 1 ? 'step' : 'steps'}
         </span>
         <span className="ml-auto tabular-nums">
           <span className="font-semibold text-text">{formatCount(players ? scores[round.number % players.length] : score)}</span> points
@@ -426,14 +426,14 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
     <div className="space-y-4 rounded-2xl border-2 border-border bg-surface p-4 text-center" aria-live="polite">
       <p className={`font-display text-3xl font-bold ${reached ? 'text-ok' : 'text-danger'}`}>{headline}</p>
       <p className="text-muted">
-        {reached ? `${end.clicks} ${end.clicks === 1 ? 'click' : 'clicks'}` : `${path[path.length - 1].title} was as far as you got`}
+        {reached ? `${end.clicks} ${end.clicks === 1 ? 'step' : 'steps'}` : `${path[path.length - 1].title} was as far as you got`}
         {same ? ': the shortest way there is' : ''}
       </p>
       {points && (
         <dl className="mx-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-left text-sm">
           <dt className="text-muted">For reaching it</dt>
           <dd className="text-right tabular-nums">{points.clicks}</dd>
-          <dt className="text-muted">Quick clicks</dt>
+          <dt className="text-muted">Quick steps</dt>
           <dd className="text-right tabular-nums">{points.speed}</dd>
           <dt className="font-semibold">Points</dt>
           <dd className="text-right font-semibold tabular-nums">{points.total}</dd>
@@ -441,7 +441,7 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
       )}
       {!same && (
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-wider text-muted">The shortest way: {end.shortest} clicks</p>
+          <p className="text-xs uppercase tracking-wider text-muted">The shortest way: {end.shortest} steps</p>
           <Trail path={end.way} />
         </div>
       )}

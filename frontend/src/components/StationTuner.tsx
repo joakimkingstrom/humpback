@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type StationSpec } from '../api/radio'
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
@@ -12,13 +12,14 @@ import { Dial } from './DjDials'
 import { HowMuch, instrumentOf } from './InstrumentPick'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
+import { usePopover } from './popover'
 
 type Dials = StationSpec['dials']
 
 /**
  * The DJ button (the bar and now playing). While one of your stations plays: its DJ, any of
  * them, and the station's dials, changed while it plays (the tracks it picked further ahead go and new ones come,
- * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
+ * leaning the new way; "Save to the radio" keeps them). While anything else plays: the DJ on
  * it (one of GUEST_DJS, or none). The DJ's logo on the button, a station's DJ's too (a station
  * with no DJ: a radio; the energy arc, and nothing on what's playing: the dial).
  */
@@ -44,7 +45,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
         <button
           ref={button}
           type="button"
-          aria-label={st ? 'The station’s DJ and dials' : 'DJ'}
+          aria-label={st ? 'The radio’s DJ and dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || logo || radio ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
@@ -62,51 +63,6 @@ export function DjButton({ big = false }: { big?: boolean }) {
       {open && !st && <DjMenu anchor={button} onClose={() => setOpen(false)} />}
     </>
   )
-}
-
-/** A popover's box: beside its button (above it on the bar), on screen and no taller than the
- * room there (it scrolls past that); closed by a click away or Escape. Placed again whenever
- * its size changes: the first time it opens, the dials and the station come in after it's
- * shown, and it would grow off the screen. */
-function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => void) {
-  const box = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const place = () => {
-      const at = anchor.current?.getBoundingClientRect()
-      if (!at) return
-      const above = at.top > window.innerHeight / 2
-      el.style.maxHeight = `${Math.max(120, above ? at.top - 18 : window.innerHeight - at.bottom - 18)}px`
-      const { width, height } = el.getBoundingClientRect()
-      el.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8))}px`
-      el.style.top = `${above ? at.top - height - 10 : at.bottom + 10}px`
-      el.style.visibility = 'visible'
-    }
-    place()
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
-    watch?.observe(el)
-    window.addEventListener('resize', place)
-    return () => {
-      watch?.disconnect()
-      window.removeEventListener('resize', place)
-    }
-  }, [box, anchor])
-  useEffect(() => {
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node) && onClose()
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      onClose()
-    }
-    document.addEventListener('pointerdown', away)
-    document.addEventListener('keydown', key, true)
-    return () => {
-      document.removeEventListener('pointerdown', away)
-      document.removeEventListener('keydown', key, true)
-    }
-  }, [box, anchor, onClose])
-  return box
 }
 
 /** The dial: nothing on what's playing, or the energy arc (which has no logo). */
@@ -269,7 +225,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       <div
         ref={box}
         role="menu"
-        aria-label="The station’s DJ"
+        aria-label="The radio’s DJ"
         style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
         className="z-50 w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
       >
@@ -295,7 +251,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     <div
       ref={box}
       role="dialog"
-      aria-label="The station’s DJ and dials"
+      aria-label="The radio’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border glass bg-surface p-4 text-text shadow-2xl"
     >
@@ -362,7 +318,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
                 if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
               }}
             >
-              Back to the station’s
+              Back to the radio’s
             </Button>
           )}
           <Button
@@ -379,7 +335,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
               }
             }}
           >
-            Save to the station
+            Save to the radio
           </Button>
         </div>
       )}

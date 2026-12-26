@@ -6,6 +6,7 @@ import { formatDate } from '../format'
 import { Wordmark } from '../components/Mark'
 import { MixPlayer } from '../components/mixtape/MixPlayer'
 import { loadHand, OWN_HAND } from '../player/mixtape'
+import { OpenInApp } from '../components/OpenInApp'
 import { Tooltip } from '../components/Tooltip'
 
 // (The soniverse's map only when the link is one.)
@@ -73,6 +74,7 @@ export function SharePage() {
         by={mix.by}
         lasts={mix.expires_at ? `until ${formatDate(mix.expires_at)}` : 'until it’s revoked'}
         stream={(n) => publicStream(token, n)}
+        end={<OpenInApp token={token} />}
       />
     )
   return <Player token={token} share={mix} />
@@ -149,10 +151,13 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
         }}
       />
       <div className="relative flex min-h-dvh flex-col">
-        <header className="flex items-center gap-3 px-6 py-4 text-sm text-muted">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-4 text-sm text-muted">
           <Wordmark />
-          <span>
+          <span className="max-sm:order-last max-sm:w-full">
             {share.by} shared {album ? 'an album' : 'a track'} with you
+          </span>
+          <span className="ml-auto shrink-0">
+            <OpenInApp token={token} />
           </span>
         </header>
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-10 px-6 py-6 md:flex-row md:gap-14">

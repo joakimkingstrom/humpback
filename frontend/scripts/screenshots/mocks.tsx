@@ -9,6 +9,7 @@
  */
 import { exploreRoutes, liveSettings, moved, overviewTotals } from './explore'
 import { ALBUMS as MUSIC, ARTISTS, LYRICS, drawnCover } from './music'
+import { inMyLibrary, myLibraryRoutes, myLibrarySeen } from './myLibrary'
 
 const DEMO = Boolean((globalThis as { HUMPBACK_DEMO?: boolean }).HUMPBACK_DEMO)
 
@@ -327,6 +328,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         name: 'Home',
         kind: 'own',
         shared: 'none',
+        ...myLibrarySeen(),
         is_owner: true,
         approved: true,
         connection_kind: 'local',
@@ -592,6 +594,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       const a = which(url, 100)
       return {
         ...artItem(a),
+        in_my_library: inMyLibrary(100 + a),
         album_count: 1,
         country: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][a % 6],
         country_code: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][a % 6],
@@ -1353,7 +1356,7 @@ routes.push(
     ],
   )
 }
-routes.push(...exploreRoutes)
+routes.push(...exploreRoutes, ...myLibraryRoutes)
 const realFetch = window.fetch
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(input, init)

@@ -32,6 +32,7 @@ import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, title
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
+import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
 import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
@@ -97,15 +98,27 @@ let accessSeen = false
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
 if (!app.requestSingleInstanceLock()) app.quit()
-app.on('second-instance', show)
+app.on('second-instance', (_e, argv) => {
+  show()
+  const link = linkFrom(argv)
+  if (link) openLinkIn(link)
+})
 // The Mac widget's links (humpback://now-playing): the window, then what the link asks. (Before
-// Play's there, it waits until Play first says what's playing.)
+// Play's there, it waits until Play first says what's playing.) And a public link's, from its
+// page (humpback://shared). A Mac sends them as events; elsewhere they're on the command line.
 app.on('open-url', (e, link) => {
   e.preventDefault()
   show()
-  const command = linkCommand(link)
-  if (command && !send(command)) linkWaiting = command
+  openLinkIn(link)
 })
+function openLinkIn(address: string) {
+  const shared = sharedLink(address)
+  if (shared) return openShared(shared)
+  const command = linkCommand(address)
+  if (command && !send(command)) linkWaiting = command
+}
+// (A Mac knows the app's links from its Info.plist, and Linux's packages from their .desktop file.)
+if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient('humpback')
 
 app.setName('Humpback')
 // (The server can tell the app from a browser, should it need to.)
@@ -122,6 +135,9 @@ void app.whenReady().then(() => {
   open()
   startUpdates()
   startWidget()
+  const link = MAC ? null : linkFrom(process.argv)
+  if (link) openLinkIn(link)
+  else if (sharedWaiting) openShared(sharedWaiting)
 })
 
 app.on('activate', show)
@@ -420,7 +436,75 @@ ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
   if (!fromServer(e)) return
   handled = handledFrom(sent)
   if (handled.has('titlebar') && !playBar) playDrawsBar(true)
+  if (handled.has('shared') && sharedWaiting) openShared(sharedWaiting)
 })
+
+// --- public links (src/links.ts) --------------------------------------------------------------
+
+/** A public link waiting for Play to load, and how long it waits. */
+let sharedWaiting: SharedLink | null = null
+let sharedTimer: NodeJS.Timeout | undefined
+const SHARED_WAIT = 8000
+/** The window with a public link's own page. */
+let linkWin: BrowserWindow | null = null
+
+/** Opens a public link: Play looks for it in the library here, once it's loaded; when it can't
+ * (no server yet, not signed in, an older Play), the link's own page shows. */
+function openShared(shared: SharedLink) {
+  clearTimeout(sharedTimer)
+  sharedWaiting = null
+  if (handled.has('shared') && send({ kind: 'shared', ...shared })) return
+  if (app.isReady() && !settings.server) return showLink(shared.link)
+  sharedWaiting = shared
+  // (Before the app's ready there's nothing to wait for yet: it's opened again once it is.)
+  if (!app.isReady()) return
+  sharedTimer = setTimeout(() => {
+    sharedWaiting = null
+    showLink(shared.link)
+  }, SHARED_WAIT)
+}
+
+ipcMain.on(CHANNEL.openLink, (e, sent: unknown) => {
+  const shared = fromServer(e) ? publicLink(sent) : null
+  if (shared) showLink(shared.link)
+})
+
+/** A public link's own page, in a window of the app's: someone else's server, so it gets nothing
+ * of the app (no bridge, a session of its own that's forgotten, no permissions, no downloads),
+ * and the window's title is always the address it's from. */
+function showLink(link: string) {
+  if (!linkWin) {
+    const own = session.fromPartition('links')
+    own.setPermissionRequestHandler((_contents, _permission, done) => done(false))
+    own.setPermissionCheckHandler(() => false)
+    own.removeAllListeners('will-download')
+    own.on('will-download', (e) => e.preventDefault())
+    const made = new BrowserWindow({
+      width: 1080,
+      height: 760,
+      minWidth: 380,
+      minHeight: 520,
+      backgroundColor: '#0b1c2c',
+      autoHideMenuBar: true,
+      icon: MAC ? undefined : ICON,
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, session: own },
+    })
+    made.on('page-title-updated', (e) => e.preventDefault())
+    made.webContents.on('did-navigate', (_e, url) => made.setTitle(new URL(url).host))
+    // (One thing plays at a time: the library's music pauses as the link's starts.)
+    made.webContents.on('media-started-playing', () => {
+      if (now?.playing) send({ kind: 'play-pause' })
+    })
+    made.on('closed', () => {
+      if (linkWin === made) linkWin = null
+    })
+    linkWin = made
+  }
+  linkWin.setTitle(new URL(link).host)
+  void linkWin.loadURL(link).catch(() => undefined)
+  linkWin.show()
+  linkWin.focus()
+}
 
 // (Any page's colours, Play's or a sign-in page's: only the strip with the window's buttons
 // on Windows and Linux takes them, as macOS's buttons sit on the page.)

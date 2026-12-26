@@ -101,6 +101,11 @@ class AlbumLyricsOut(BaseModel):
 LyricsKind = Literal["word", "synced", "plain", "instrumental", "none"]
 
 
+class AlbumArtistOut(BaseModel):
+    item_key: int
+    title: str
+
+
 class AlbumSummary(BaseModel):
     item_key: int
     title: str
@@ -123,6 +128,11 @@ class AlbumSummary(BaseModel):
     video: str | None = Field(
         default=None,
         description="Its video cover (cover.mp4 in its folder), to play: an API path.",
+    )
+    artists: list[AlbumArtistOut] = Field(
+        default_factory=list,
+        description="A split release: everyone it's by, its first artist first. Empty for any "
+        "other album (which has its artist).",
     )
     lyrics: AlbumLyricsOut | None = Field(
         default=None,
@@ -244,6 +254,7 @@ class TrackRow(BaseModel):
     item_key: int
     title: str
     artist: str | None = Field(description="The track's own artist, else its album's.")
+    album_artist: str | None = Field(default=None, description="The album's artist.")
     artist_item_key: int | None = Field(description="The album's artist.")
     album_title: str | None
     album_item_key: int | None
@@ -343,6 +354,7 @@ class TrackListPage(BaseModel):
 TrackSort = Literal[
     "title",
     "artist",
+    "album_artist",
     "album",
     "year",
     "length",
@@ -446,6 +458,13 @@ class SearchHit(BaseModel):
     thumb: str | None
     subtitle: str | None = Field(description="Albums and songs: the artist (songs: · album).")
     album_item_key: int | None = Field(default=None, description="Songs: their album.")
+    artist_item_key: int | None = Field(
+        default=None, description="Whose it is: what My library adds or leaves out."
+    )
+    in_my_library: bool | None = Field(
+        default=None,
+        description="While My library is what you see: whether it's in it. None: it isn't.",
+    )
 
 
 class LibrarySearchOut(BaseModel):
@@ -1312,6 +1331,10 @@ class AlbumRatingOut(BaseModel):
 
 class ArtistDetail(ArtistSummary):
     summary: str | None
+    in_my_library: bool | None = Field(
+        default=None,
+        description="While My library is what you see: whether they're in it. None: it isn't.",
+    )
     about: AboutTextOut | None = Field(
         default=None,
         description="What a source has written, for one with no text of its own (`summary`).",

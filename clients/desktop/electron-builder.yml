@@ -35,6 +35,13 @@ electronLanguages: [en, en-GB, en-US]
 # is signed, before the app is (scripts/after-pack.cjs).
 afterPack: scripts/after-pack.cjs
 
+# The app's links: the widget's (humpback://now-playing), and a public link's from its page
+# (humpback://shared). Windows' installer doesn't write them, so there the app does (src/main.ts).
+protocols:
+  - name: Humpback
+    schemes: [humpback]
+    role: Viewer
+
 mac:
   category: public.app-category.music
   target:
@@ -45,11 +52,6 @@ mac:
   hardenedRuntime: true
   # (build/entitlements.mac.plist: what Electron needs to run hardened, and the folder it shares
   # with the widget.)
-  # The widget's links (humpback://now-playing) open the app.
-  protocols:
-    - name: Humpback
-      schemes: [humpback]
-      role: Viewer
 dmg:
   artifactName: Humpback-${version}-mac.${ext}
 

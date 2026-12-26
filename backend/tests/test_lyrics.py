@@ -744,7 +744,7 @@ async def test_searching_for_a_tracks_lyrics_as_it_plays(
     await scan_music_files.func(scan_id=scan["id"])
     tracks = f"/api/libraries/{sid}/player/tracks"
 
-    none = {"kind": "none", "lines": [], "instrumental": False, "look_up": False}
+    none = {"kind": "none", "lines": [], "instrumental": False, "look_up": False, "credit": None}
     # Not asked yet: worth asking (Play does, for the track playing).
     assert (await owner.get(f"{tracks}/300/lyrics")).json() == none | {"look_up": True}
     # Turned off, LRCLIB is asked nothing.

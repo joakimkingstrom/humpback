@@ -16,8 +16,9 @@ import hashlib
 import json
 import logging
 import random
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from pydantic import ValidationError
@@ -40,6 +41,9 @@ from humpback.db.models import (
     User,
 )
 from humpback.tags.pictures import cover_file
+
+if TYPE_CHECKING:
+    from humpback.artwork.text import TextLogo
 
 log = logging.getLogger(__name__)
 
@@ -183,7 +187,7 @@ async def record(
             source=source,
             ref=ref,
             sha256=sha,
-            view={k: v for k, v in made.items() if k in ("transform", "text")},
+            view={k: v for k, v in made.items() if k in ("transform", "text", artist_art.ORIGINAL)},
             chosen_by=user_id,
             created_at=now,
             updated_at=now,
@@ -191,6 +195,19 @@ async def record(
     )
     await db.flush()
     await artist_art._let_go(db, settings, mbid, KIND, now)
+
+
+async def keep_original(settings: Settings, upload: Path) -> str:
+    """Keep the upload a round picture was made from, as a version's file is kept. Returns
+    its SHA-256, for the recipe."""
+    from humpback import artist_art
+
+    data = await asyncio.to_thread(upload.read_bytes)
+    sha = hashlib.sha256(data).hexdigest()
+    target = artist_art._version_file(settings, sha)
+    if not target.is_file():
+        await asyncio.to_thread(discover_art.save, target, data)
+    return sha
 
 
 async def _first_version(db: AsyncSession, settings: Settings, artist: Artist) -> None:
@@ -278,6 +295,66 @@ async def version_picture(
         return (await asyncio.to_thread(images.thumbnail, body, artist_art.PREVIEW))[0]
     except images.ImageError:
         return None
+
+
+@dataclass
+class MadeFrom:
+    """What a round picture was made from (one of these), and its recipe."""
+
+    transform: Transform
+    fanart_id: str | None = None
+    url: str | None = None  # where a search found it
+    text: TextLogo | None = None
+    original: bytes | None = None  # the upload
+
+
+async def made_from(
+    db: AsyncSession, settings: Settings, artist: Artist, version_id: int | None = None
+) -> MadeFrom:
+    """What the artist's round picture (or one of its versions) was made from, to use the
+    same logo elsewhere. NoChoice, with why, when there's no such logo."""
+    from humpback import artist_art
+    from humpback.artwork.text import TextLogo
+
+    source: str | None
+    if version_id is not None:
+        found = await _version(db, artist, version_id)
+        source, ref, kept = found.source, found.ref, found.view or {}
+    elif await locked(db, artist):
+        work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
+        kept = work.settings if work is not None and isinstance(work.settings, dict) else {}
+        source = work.source if work is not None else None
+        ref = kept.get("fanart_id") if source == "fanart" else work.source_url if work else None
+    else:
+        picked = await _chosen_thumb(db, artist, PICKED)
+        noted = _noted(settings, artist.mbid) if picked and artist.mbid else None
+        if noted is None or artist.thumb != picked:
+            raise artist_art.NoChoice(
+                "The artist logo is the library's own picture. Choose a logo for it first."
+            )
+        source, ref, kept = "fanart", noted.get("id"), noted
+    try:
+        transform = Transform.model_validate(kept.get("transform") or {})
+        text = TextLogo.model_validate(kept["text"]) if source == "text" else None
+    except (KeyError, ValidationError) as exc:
+        raise artist_art.NoChoice("How the artist logo was made isn't known.") from exc
+    if text is not None:
+        return MadeFrom(transform, text=text)
+    if source == "fanart" and ref and artist_art.PICTURE_ID.fullmatch(str(ref)):
+        return MadeFrom(transform, fanart_id=str(ref))
+    if source in ("fanart", "search") and ref and str(ref).startswith(("http://", "https://")):
+        return MadeFrom(transform, url=str(ref))
+    sha = kept.get(artist_art.ORIGINAL)
+    if source == "upload" and isinstance(sha, str):
+        try:
+            file = artist_art._version_file(settings, sha)
+            return MadeFrom(transform, original=await asyncio.to_thread(file.read_bytes))
+        except OSError:
+            pass
+    raise artist_art.NoChoice(
+        "Only the finished artist logo is kept, not the logo it was made from. "
+        "Choose or upload that logo here instead."
+    )
 
 
 async def use_version(

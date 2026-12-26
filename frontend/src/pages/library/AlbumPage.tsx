@@ -1,6 +1,7 @@
+import { AlbumArtists } from '../../components/AlbumArtists'
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps } from '../../player/quickMenu'
-import { start as startPlaying } from '../../player/engine'
+import { start as startPlaying } from '../../player/playingOn'
 import { usePlayMode } from '../../player/mode'
 import { SongSources } from '../../components/SongSources'
 import { VideoCover } from '../../components/VideoCover'
@@ -136,7 +137,11 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
         </AlbumCoverView>
         <div className="min-w-0 flex-1 space-y-3">
           <h1 className="text-3xl font-bold tracking-tight">{al.title}</h1>
-          <p className="text-sm text-muted">{[al.artist_title, al.year, al.studio].filter(Boolean).join(' · ')}</p>
+          <p className="text-sm text-muted">
+            {al.artist_title && <AlbumArtists libraryId={libraryId} album={al} />}
+            {al.artist_title && (al.year || al.studio) ? ' · ' : ''}
+            {[al.year, al.studio].filter(Boolean).join(' · ')}
+          </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <RateStars
               libraryId={libraryId}

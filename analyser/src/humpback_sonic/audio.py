@@ -8,6 +8,7 @@ Decoding is FFmpeg's, through PyAV (its wheels carry FFmpeg, so nothing else to 
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -424,3 +425,77 @@ def _decode(path: Path, skimmed: _Skimmed | None, loudest: float | None) -> Deco
         truncated=truncated,
         tags=tags,
     )
+
+
+def edges(
+    path: Path, seconds: float, duration: float | None = None
+) -> tuple[Floats, Floats | None]:
+    """A file's first and last `seconds` as 16 kHz mono, with what's between skipped (a seek to
+    near the end); all of it, as the first and None for the last, when it's no longer than the
+    two. `duration`: the file's, when known already. Raises Unreadable."""
+    try:
+        container = av.open(str(path))
+    except (av.error.FFmpegError, OSError, ValueError) as e:
+        raise Unreadable(str(e)) from e
+    size = int(seconds * 16000)
+    with container:
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            raise NotAudio("no audio stream")
+        if duration is None and stream.duration:
+            duration = float(stream.duration * stream.time_base)
+        if duration is None and container.duration:
+            duration = container.duration / 1_000_000
+        # Long enough to be worth a seek past the middle (else it's all read).
+        seek = duration is not None and duration > 2 * seconds + 10
+
+        def sound(start: float | None) -> Iterator[Floats]:
+            """16 kHz mono from the start, or from a seek to `start` seconds."""
+            to16 = av.AudioResampler(format="flt", rate=16000)
+            if start:
+                container.seek(int(start / stream.time_base), stream=stream)
+            for packet in container.demux(stream):
+                for frame in packet.decode():
+                    for out in to16.resample(cast(av.AudioFrame, frame)):
+                        yield _front(out).mean(axis=1)
+            for out in to16.resample(None):
+                yield _front(out).mean(axis=1)
+
+        def last(parts: Iterator[Floats], keep: list[Floats]) -> None:
+            """The parts, keeping only enough of the last to make `size` samples."""
+            held = 0
+            for part in parts:
+                keep.append(part)
+                held += len(part)
+                while held - len(keep[0]) >= size:
+                    held -= len(keep.pop(0))
+
+        start: list[Floats] = []
+        end: list[Floats] = []
+        try:
+            parts = sound(None)
+            got = 0
+            for part in parts:
+                start.append(part)
+                got += len(part)
+                if got >= (size if seek else 2 * size):
+                    break
+            if seek:
+                assert duration is not None
+                # (A little early: a seek lands on the packet before the time asked for.)
+                last(sound(max(seconds, duration - seconds - 5)), end)
+            else:
+                last(parts, end)  # (the rest, if there's any)
+        except (av.error.FFmpegError, ValueError) as e:
+            if sum(map(len, start)) < 16000:
+                raise Unreadable(str(e)) from e
+    first = np.concatenate(start) if start else np.zeros(0, np.float32)
+    if len(first) < 16000:
+        raise Unreadable("less than a second of audio")
+    if not end:
+        return first, None  # (all of it)
+    if not seek:
+        # Read through: the start is all of it up to twice `seconds`, and the end the rest.
+        whole_tail = np.concatenate([first[size:], *end])[-size:]
+        return first[:size], whole_tail
+    return first[:size], np.concatenate(end)[-size:]

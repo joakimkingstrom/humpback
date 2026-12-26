@@ -1,12 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ArtistHeaderChooser } from './ArtistLogosPage'
 
 const json = (body: unknown, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function serve(owner = true, search = true, pick = 'popular') {
+/** What the artist's round picture was made from, as the server says (null: not known). */
+let roundSource: Record<string, unknown> | null = null
+
+function serve(owner = true, search = true, pick = 'popular', plugins: unknown[] = []) {
   const calls: { call: string; body: unknown; query?: string }[] = []
   let chosen: string | null = null
   let header: string | null = null
@@ -45,6 +49,40 @@ function serve(owner = true, search = true, pick = 'popular') {
             },
           },
         ])
+      if (call === 'GET /api/about/plugins') return json(plugins)
+      const round = '/api/libraries/1/artwork/artists/99'
+      if (call === `GET ${round}`)
+        return json({
+          item_key: 99,
+          title: 'Portishead',
+          thumb: '/own/a',
+          status: 'done',
+          source: 'fanart',
+          applied_at: null,
+          locked: true,
+        })
+      if (call === `GET ${round}/candidates`)
+        return json({ candidates: [{ token: 'tok-r', thumb: '/thumb/r?t=1', label: 'HD logo', id: '12', likes: 3 }], note: null })
+      if (call === `GET ${round}/versions`)
+        return json({
+          versions: [{ id: 5, source: 'upload', by: 'joakim', at: '2026-12-13T10:00:00Z', transform: null, kept: true }],
+          current: null,
+        })
+      if (call === `GET ${round}/source`)
+        return roundSource ? json(roundSource) : json({ detail: 'Only the finished artist logo is kept.' }, 422)
+      if (call === `GET ${round}/original`) return new Response(new Blob(['png']), { status: 200 })
+      if (call === `POST ${round}/preview`) return new Response(new Blob(['jpg']), { status: 200 })
+      if (call === `POST ${round}/apply` || call.startsWith(`POST ${round}/versions/`) || call === `DELETE ${round}/chosen`) return json({})
+      if (call === 'POST /api/libraries/1/library/artists/99/fanart/logo/source')
+        return json({
+          source: { kind: 'candidate', token: 'tok-h' },
+          adjust: { contrast: 1, invert: true, greyscale: false, white: false, tint: null },
+        })
+      if (call === 'GET /api/libraries/1/artwork/artists/99/plugins/example-headers')
+        return json({
+          candidates: [{ token: 'tok-p', thumb: '/thumb/p', label: null, likes: null, width: 1280, height: 720, up_to: null }],
+          note: null,
+        })
       if (url.pathname === '/api/libraries/1/library/artists')
         return json({ items: url.searchParams.get('q') === 'port' ? [{ item_key: 99, title: 'Portishead' }] : [], total: 1 })
       if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/choices')
@@ -117,7 +155,9 @@ function serve(owner = true, search = true, pick = 'popular') {
   )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ArtistHeaderChooser libraryId={1} artist={99} title="Portishead" />
+      <MemoryRouter>
+        <ArtistHeaderChooser libraryId={1} artist={99} title="Portishead" />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   return calls
@@ -136,7 +176,7 @@ const saved = () => waitFor(() => expect(screen.queryByText('Not saved yet.')).t
 
 /** The editor opens on the header picture: over to the logo. */
 async function onLogo() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Logo' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Header logo' }))
 }
 
 const changes = (calls: { call: string; body: unknown }[]) =>
@@ -152,11 +192,11 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
     within(screen.getByRole('group', { name: 'Which picture' }))
       .getAllByRole('button')
       .map((b) => b.textContent),
-  ).toEqual(['Header picture', 'Logo'])
+  ).toEqual(['Header picture', 'Header logo', 'Artist logo'])
   fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   expect(lock('picture')).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
   expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
@@ -336,8 +376,31 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(tabs()).toEqual(['fanart.tv', 'Search', 'Upload', 'Previous'])
   expect(screen.getByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
-  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
   expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+})
+
+it('has a tab for each header picture plugin that’s on, after the search, and chooses from it', async () => {
+  const calls = serve(true, true, 'popular', [
+    { id: 'example-headers', source: 'plugin:example-headers', name: 'Example Headers', kind: 'picture', pictures: 'header', attribution: 'Pictures from Example', homepage: null },
+    { id: 'example-covers', source: 'plugin:example-covers', name: 'Example Covers', kind: 'picture', pictures: 'cover', attribution: 'Covers from Example', homepage: null },
+  ]) // prettier-ignore
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
+  fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  await waitFor(() => expect(tabs()).toEqual(['fanart.tv', 'Search', 'Example Headers', 'Upload', 'Previous']))
+  // (Not the logo's: no logo plugin is on.)
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Custom', 'Upload', 'Previous'])
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Example Headers' }))
+  const found = await screen.findByRole('button', { name: 'Found picture 1, 1,280 × 720' })
+  fireEvent.click(found)
+  expect(screen.getByRole('img', { name: 'Portishead’s header picture' }).getAttribute('src')).toBe(
+    '/api/libraries/1/library/artists/99/fanart/background/draft?token=tok-p',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/background', body: { token: 'tok-p' } }])
 })
 
 it('writes a text logo', async () => {
@@ -460,4 +523,87 @@ it('puts fanart.tv’s logos and the web’s under the tabs, beside the adjustme
   await screen.findByText('fanart.tv has no header picture for this artist. You can upload one.')
   expect(screen.queryByRole('checkbox', { name: 'All white' })).toBeNull()
   expect(screen.getByText('fanart.tv has no header picture for this artist. You can upload one.').closest('.sm\\:grid-cols-3')).toBeNull()
+})
+
+const onRound = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Artist logo' }))
+  await screen.findByText('Choose an image below')
+}
+const APPLY = 'POST /api/libraries/1/artwork/artists/99/apply'
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+it('has the round artist logo on a tab of its own, saved with the rest', async () => {
+  const calls = serve()
+  await onLogo()
+  fireEvent.click(await screen.findByRole('button', { name: /^Logo 12/ }))
+  await onRound()
+  expect(screen.getByRole('switch', { name: 'Lock the artist logo' })).toHaveAttribute('aria-checked', 'true')
+  const images = await screen.findByRole('list', { name: 'Images found' })
+  fireEvent.click(within(images).getAllByRole('button')[0])
+  fireEvent.click(screen.getByRole('checkbox', { name: 'All white' }))
+  const writes = () => changes(calls).filter((c) => !c.call.endsWith('/preview'))
+  expect(writes()).toEqual([])
+  // One Save for both logos.
+  press('Save')
+  await waitFor(() => expect(writes()).toHaveLength(2))
+  expect(writes()[0].body).toEqual({ id: '12' })
+  expect(writes()[1]).toMatchObject({ call: APPLY, body: { source: { kind: 'candidate', token: 'tok-r' }, transform: { white: true } } })
+  await saved()
+})
+
+it('unlocks the artist logo, or takes one made before, only once saved', async () => {
+  const calls = serve()
+  await onRound()
+  fireEvent.click(screen.getByRole('switch', { name: 'Lock the artist logo' }))
+  expect(changes(calls)).toEqual([])
+  press('Save')
+  await saved()
+  expect(changes(calls).map((c) => c.call)).toEqual(['DELETE /api/libraries/1/artwork/artists/99/chosen'])
+  fireEvent.click(screen.getByRole('tab', { name: 'Previous versions' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Created/ }))
+  expect(changes(calls)).toHaveLength(1)
+  press('Save')
+  await saved()
+  expect(changes(calls)[1].call).toBe('POST /api/libraries/1/artwork/artists/99/versions/5/use')
+})
+
+it('uses the header’s logo for the artist logo, with its adjustments', async () => {
+  const calls = serve()
+  await onRound()
+  press('Use the header’s logo')
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invert' })).toBeChecked())
+  press('Save')
+  await saved()
+  expect(changes(calls).find((c) => c.call === APPLY)?.body).toMatchObject({
+    source: { kind: 'candidate', token: 'tok-h' },
+    transform: { invert: true, fit: true },
+  })
+})
+
+it('uses the artist logo for the header, saved or only just picked', async () => {
+  roundSource = { id: null, token: null, text: null, original: true, transform: { greyscale: true } }
+  const calls = serve()
+  await onLogo()
+  press('Use the artist logo')
+  // (An upload: its file, as it was before it was made round.)
+  await waitFor(() => expect(calls.some((c) => c.call.endsWith('/original'))).toBe(true))
+  expect(await screen.findByText('Not saved yet.')).toBeInTheDocument()
+  // Picked on the other tab and not saved: that one.
+  await onRound()
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Images found' })).getAllByRole('button')[0])
+  await onLogo()
+  press('Use the artist logo')
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Logo 12/ })).toHaveAttribute('aria-pressed', 'true'))
+  press('Save')
+  await saved()
+  expect(changes(calls).find((c) => c.call === 'PUT /api/libraries/1/library/artists/99/fanart/logo')?.body).toEqual({ id: '12' })
+})
+
+it('says why the artist logo can’t be the header’s', async () => {
+  roundSource = null
+  serve()
+  await onLogo()
+  press('Use the artist logo')
+  expect(await screen.findByText('Only the finished artist logo is kept.')).toBeInTheDocument()
+  expect(screen.queryByText('Not saved yet.')).toBeNull()
 })

@@ -11,6 +11,10 @@ export function useNotifications() {
   })
 }
 
+/** Several shown as one: what's done to it is done to each. */
+const each = (ids: number[], post: (id: number) => Parameters<typeof unwrap>[0]) => Promise.all(ids.map((id) => unwrap(post(id))))
+
+/** What's done to a notification, given all it stands for (`ids`). */
 export function useNotificationActions() {
   const qc = useQueryClient()
   const done = () => qc.invalidateQueries({ queryKey: KEY })
@@ -19,14 +23,14 @@ export function useNotificationActions() {
     onSuccess: done,
   })
   const dismiss = useMutation({
-    mutationFn: (id: number) =>
-      unwrap(api.POST('/api/notifications/{notification_id}/dismiss', { params: { path: { notification_id: id } } })),
-    onSuccess: done,
+    mutationFn: (ids: number[]) =>
+      each(ids, (id) => api.POST('/api/notifications/{notification_id}/dismiss', { params: { path: { notification_id: id } } })),
+    onSettled: done,
   })
   const hide = useMutation({
-    mutationFn: (id: number) =>
-      unwrap(api.POST('/api/notifications/{notification_id}/hide', { params: { path: { notification_id: id } } })),
-    onSuccess: done,
+    mutationFn: (ids: number[]) =>
+      each(ids, (id) => api.POST('/api/notifications/{notification_id}/hide', { params: { path: { notification_id: id } } })),
+    onSettled: done,
   })
   return { read, dismiss, hide }
 }

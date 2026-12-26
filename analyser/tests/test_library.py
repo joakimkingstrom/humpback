@@ -638,7 +638,8 @@ def test_results_from_before_are_put_right_where_they_stand(tmp_path: Path) -> N
         )
     s.fail("/music/a/cover.mp4", 1, 1.0, "unreadable: no audio stream")
     s.fail("/music/a/broken.mp3", 1, 1.0, "unreadable: Invalid data")
-    s.db.execute("DELETE FROM meta WHERE key = 'revision'")  # as an older one left it
+    # (As an older one left it: neither tidied nor a revision.)
+    s.db.execute("DELETE FROM meta WHERE key IN ('revision', 'tidied')")
     s.commit()
     s.close()
 
@@ -660,6 +661,7 @@ def test_results_from_before_are_put_right_where_they_stand(tmp_path: Path) -> N
     assert set(s.failed_files()) == {"/music/a/broken.mp3", "/music/a/cover.mp4"}
     assert list(s.failed_files(retry=True)) == ["/music/a/cover.mp4"]
     assert one("SELECT value FROM meta WHERE key = 'revision'") == [str(store.REVISION)]
+    assert one("SELECT value FROM meta WHERE key = 'tidied'") == [str(store.REVISION)]
     s.close()
 
 

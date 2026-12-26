@@ -1,6 +1,9 @@
 import { imageUrl, useActiveLibrary } from '../api/library'
 import { elsewhereName, useElsewhere } from '../player/carryOn'
+import { useOtherPlayers } from '../player/commands'
+import { control, useControlled } from '../player/playingOn'
 import { iconButton } from './looks'
+import { PlayerIcon } from './PlayingOn'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -12,7 +15,12 @@ export function CarryOnOffer() {
   const { active } = useActiveLibrary()
   const libraryId = active?.id ?? null
   const { there, carryOnHere, notNow } = useElsewhere(libraryId)
-  if (!there || libraryId === null) return null
+  const others = useOtherPlayers()
+  // (Not while it's controlled from here: the bar is its remote.)
+  const controlling = useControlled() !== null
+  if (!there || libraryId === null || controlling) return null
+  // (Open now: it can be controlled from here instead.)
+  const open = others.find((p) => p.player === there.player && p.there)
   const name = elsewhereName(there)
   const cover = imageUrl(libraryId, there.thumb, 96)
   return (
@@ -44,6 +52,18 @@ export function CarryOnOffer() {
         <p className="truncate text-sm font-medium">{there.title}</p>
         <p className="truncate text-xs text-muted">Carry on from {name}</p>
       </div>
+      {open && (
+        <Tooltip content={`Control ${name} from here`}>
+          <button
+            type="button"
+            aria-label={`Control ${name} from here`}
+            onClick={() => control(open.player)}
+            className={`${iconButton} shrink-0`}
+          >
+            <PlayerIcon kind={open.kind} className="size-4" />
+          </button>
+        </Tooltip>
+      )}
       <Tooltip content="Not now">
         <button type="button" aria-label="Not now" onClick={notNow} className={`${iconButton} shrink-0`}>
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>

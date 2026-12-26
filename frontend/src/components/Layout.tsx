@@ -16,7 +16,7 @@ import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
 import { glows, useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
-import { useReducedMotion, useRoomForBackgrounds } from '../motion'
+import { usePhone, useReducedMotion, useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeBackdrop } from './ThemeBackdrop'
 import { ThemeMenu } from './ThemeMenu'
@@ -26,7 +26,8 @@ import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
 import { frameGlass, iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
 import { MarkedNav } from './MarkedNav'
-import { followCommands } from '../player/commands'
+import { followLine, setLineLibrary } from '../player/commands'
+import { followChosen } from '../player/playingOn'
 import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
@@ -182,6 +183,7 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
+  const phone = usePhone()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   // The part of the app you're in: the header's pages (and Play's own, under /play).
@@ -192,8 +194,13 @@ export function Layout() {
   // The engine knows whether the sound analysis is there (a station says so as it starts).
   const analysed = useAnalysed(active?.id)
   useEffect(() => setAnalysed(analysed), [analysed])
-  // (Told by another of your players to pause, or to stop once it carried on with the queue.)
-  useEffect(() => followCommands(), [])
+  // The line to the server: this is a player your others can choose and tell what to do, and
+  // it hears about them (player/commands.ts).
+  useEffect(() => followLine(), [])
+  useEffect(() => setLineLibrary(active?.id ?? null), [active?.id])
+  // Controlling another of your players: let go of it as it closes, or as something starts
+  // here; a word when it couldn't do as told (player/playingOn.ts).
+  useEffect(() => followChosen(), [])
   const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(
@@ -208,6 +215,7 @@ export function Layout() {
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
+        skipTalk: playerSettings.skip_talk,
       }),
     [
       dev,
@@ -219,6 +227,7 @@ export function Layout() {
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
+      playerSettings.skip_talk,
     ],
   )
   // The engine follows the levelling chosen (and downmixing).
@@ -389,7 +398,8 @@ export function Layout() {
             className="translate-y-0.5"
             onClick={(e) => waveFin(e.currentTarget)}
           >
-            <Wordmark />
+            {/* (Its mark alone on a phone: the icons need the room.) */}
+            {phone ? <Mark className="size-8" /> : <Wordmark />}
           </NavLink>
           <MarkedNav
             key={play ? 'play' : 'explore'}
@@ -415,13 +425,14 @@ export function Layout() {
               ),
             )}
             {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
-            {play && <HeaderWhoseMusic />}
+            {!phone && <HeaderWhoseMusic />}
           </MarkedNav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
             {/* (In the desktop app: back, forward and reload, as a browser has them; by the search.) */}
             <AppNavButtons />
+            {phone && <HeaderWhoseMusic compact />}
             <HeaderSearch />
             <ModeSwitch play={play} />
             {/* (Only in dev mode: see private/dev-mode.md.) */}

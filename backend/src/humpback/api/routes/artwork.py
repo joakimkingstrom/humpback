@@ -47,6 +47,7 @@ from humpback.api.schemas import (
     ImportEntryOut,
     ImportMatchOut,
     ImportPreviewOut,
+    RoundSourceOut,
     RoundVersionOut,
     RoundVersionsOut,
     TextJobIn,
@@ -73,6 +74,7 @@ from humpback.db.models import (
 from humpback.library.queries import like_pattern, visible
 from humpback.library_client import LibraryClient
 from humpback.plex.server import READ_ONLY
+from humpback.plugins import pictures as plugin_pictures
 from humpback.worker import (
     ACTIVE,
     enqueue_artwork_job,
@@ -386,6 +388,31 @@ async def get_candidates(
     return candidates_out(settings, library_id, found, note, counts)
 
 
+@router.get("/artists/{item_key}/plugins/{plugin_id}", response_model=CandidatesOut)
+async def plugin_pictures_of(
+    library_id: int,
+    item_key: int,
+    plugin_id: str,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> CandidatesOut:
+    """Header pictures or logos for the artist from a picture plugin that's on (one of its
+    day's requests): `token` goes back as a found picture's does."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    values = {
+        "artist.name": artist.title or "",
+        "artist.mbid": await art.artist_mbid(db, http, settings, artist) or "",
+    }
+    try:
+        found, note = await plugin_pictures.find(db, http, settings, plugin_id, "artist", values)
+    except plugin_pictures.NotOn as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return candidates_out(settings, library_id, found, note)
+
+
 def candidates_out(
     settings: Settings,
     library_id: int,
@@ -409,6 +436,7 @@ def candidates_out(
                 width=c.width,
                 height=c.height,
                 up_to=c.extra.get("up_to"),
+                id=c.extra.get("id") or None,
                 **_popular((counts or {}).get(str(c.extra.get("id")))),
             )
         )
@@ -627,6 +655,62 @@ async def pick_again(
     work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
     picks = await own_pictures.chosen(db, artist.library_id, own_pictures.PICKED)
     return artist_out(artist, work, await round_art.locked(db, artist), picks.get(item_key))
+
+
+async def _made_from(
+    db: AsyncSession, settings: Settings, artist: Artist, version: int | None
+) -> round_art.MadeFrom:
+    try:
+        return await round_art.made_from(db, settings, artist, version)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("/artists/{item_key}/source", response_model=RoundSourceOut)
+async def round_source(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    version: int | None = None,
+) -> RoundSourceOut:
+    """The logo the artist's round picture (or one of its versions) was made from, so the
+    header can have the same one. 422, with why, when there's none to use."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    made = await _made_from(db, settings, artist, version)
+    return RoundSourceOut(
+        id=made.fanart_id,
+        token=art.sign_ref(settings, made.url) if made.url else None,
+        text=made.text,
+        original=made.original is not None,
+        transform=made.transform,
+    )
+
+
+@router.get(
+    "/artists/{item_key}/original",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/png": {}}}, 422: {}},
+)
+async def round_original(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    version: int | None = None,
+) -> RawResponse:
+    """The uploaded logo the artist's round picture (or one of its versions) was made from."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    made = await _made_from(db, settings, artist, version)
+    if made.original is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "It wasn't uploaded.")
+    return RawResponse(
+        made.original, media_type="image/png", headers={"Cache-Control": "private, no-cache"}
+    )
 
 
 @router.get("/artists/{item_key}/versions", response_model=RoundVersionsOut)

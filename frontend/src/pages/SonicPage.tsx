@@ -896,7 +896,7 @@ function OnTuner({ libraryId, dial, name }: { libraryId: number; dial: string; n
         show.isError
           ? errorMessage(show.error)
           : on
-            ? 'On the DJ button while a station plays. Click to leave it off.'
+            ? 'On the DJ button while a radio plays. Click to leave it off.'
             : 'Not on the DJ button. Click to show it there.'
       }
     >
@@ -938,7 +938,7 @@ function Untrained({ libraryId }: { libraryId: number }) {
   return (
     <Card
       title="Popularity and Your rating"
-      help="These two go by scrobbles and ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a station plays, unless the station has it turned."
+      help="These two go by scrobbles and ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a radio plays, unless the radio has it turned."
     >
       <div className="space-y-3">
         {(

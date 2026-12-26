@@ -61,7 +61,7 @@ export function stationDjs(friends: boolean, current: StationSpec['dj']): Statio
  * does itself as it picks. */
 /** Said as a station starts while the sound analysis isn't available, when it has a DJ or
  * anything else that goes by the sound. */
-export const NO_ANALYSIS_NOTE = 'Sound analysis isn’t available yet, so this station plays without its DJ and sound dials for now'
+export const NO_ANALYSIS_NOTE = 'Sound analysis isn’t available yet, so this radio plays without its DJ and sound dials for now'
 /** Why the DJs and the sound dials are greyed out. */
 export const NO_ANALYSIS_ABOUT =
   'The DJs and sound dials need Humpback’s sound analysis, which isn’t ready yet. Your choices are kept until it is.'

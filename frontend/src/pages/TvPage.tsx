@@ -128,8 +128,8 @@ function NowPlaying({ state, libraryId, t }: { state: TvState; libraryId: number
       )}
       <div className="min-w-0 flex-1">
         <small className="text-[1.1vw] font-bold uppercase tracking-[.18em] text-accent">Playing from Humpback</small>
-        <h1 className="font-display mt-[1vw] line-clamp-3 text-[4.6vw] font-extrabold leading-[1.04] tracking-tight">{item.title}</h1>
-        <p className="mt-[1vw] line-clamp-2 text-[2vw] text-[#f1efe9]/80">{[item.artist, item.album].filter(Boolean).join(' · ')}</p>
+        <h1 className="font-display mt-[0.5vw] line-clamp-3 text-[4.6vw] font-extrabold leading-[1.35] tracking-tight">{item.title}</h1>
+        <p className="mt-[0.5vw] line-clamp-2 text-[2vw] text-[#f1efe9]/80">{[item.artist, item.album].filter(Boolean).join(' · ')}</p>
         {state.duration > 0 && (
           <div className="mt-[3vw]">
             <div className="h-[0.45vw] overflow-hidden rounded-full bg-white/15">

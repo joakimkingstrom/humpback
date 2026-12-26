@@ -46,7 +46,7 @@ export function playedPin(
   label: string | null,
   playlists: { id: number; name: string; playlist_key: number | null }[],
 ): Pin | null {
-  if (station?.id) return { kind: 'station', key: `radio:${station.id}`, title: station.name, subtitle: 'Your station', thumb: null }
+  if (station?.id) return { kind: 'station', key: `radio:${station.id}`, title: station.name, subtitle: 'Your radio', thumb: null }
   if (!source) return null
   if (source.kind === 'album' && source.key)
     return {

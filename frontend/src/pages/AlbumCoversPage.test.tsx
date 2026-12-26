@@ -35,6 +35,7 @@ const counts = { missing: 1, low: 1, ok: 2, unchecked: 0, kept: 0 }
 let jobs: unknown[] = []
 let prefs: Record<string, unknown> = {}
 let usable: string[] = []
+let plugins: unknown[] = []
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 const requests = (path: string) =>
   fetchMock.mock.calls.filter(([input]) => new URL(typeof input === 'string' ? input : input.url, 'http://localhost').pathname === path)
@@ -42,6 +43,7 @@ const requests = (path: string) =>
 beforeEach(() => {
   localStorage.clear() // the threshold and sort chosen are kept between visits
   jobs = []
+  plugins = []
   usable = ['deezer', 'itunes', 'coverartarchive', 'tidal', 'fanart', 'search']
   prefs = {
     accent: null,
@@ -71,6 +73,13 @@ beforeEach(() => {
         })
       case '/api/libraries/1/artwork/albums/sources':
         return json({ sources: usable })
+      case '/api/about/plugins':
+        return json(plugins)
+      case '/api/libraries/1/artwork/albums/201/plugins/example-covers':
+        return json({
+          candidates: [{ token: 'tok-plugin', thumb: '/thumb/3', label: null, likes: null, width: 1400, height: 1400, up_to: null }],
+          note: null,
+        })
       case '/api/auth/me':
         if ((input as Request).method === 'PUT')
           return json({ id: 1, username: 'joakim', preferences: await (input as Request).clone().json() })
@@ -324,6 +333,41 @@ it('offers paired servers’ covers, and names the server a cover came from', as
     expect(screen.getByText(/\(from Away\)/)).toBeInTheDocument()
   } finally {
     Object.assign(oknotok, { source: null, source_name: undefined, applied_at: null })
+  }
+})
+
+it('has a tab for each cover plugin that’s on, before web search, by the plugin’s name', async () => {
+  usable = ['deezer', 'itunes', 'search']
+  plugins = [
+    { id: 'example-covers', source: 'plugin:example-covers', name: 'Example Covers', kind: 'picture', pictures: 'cover', attribution: 'Covers from Example', homepage: null },
+    { id: 'example-logos', source: 'plugin:example-logos', name: 'Example Logos', kind: 'picture', pictures: 'logo', attribution: 'Logos from Example', homepage: null },
+    { id: 'example-bios', source: 'plugin:example-bios', name: 'Example Bios', kind: 'text', pictures: null, attribution: 'Bios from Example', homepage: null },
+  ] // prettier-ignore
+  Object.assign(oknotok, { source: 'plugin:gone', applied_at: '2026-12-14T12:00:00Z' })
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <AlbumCovers libraryId={1} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /OK Computer OKNOTOK/ }))
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Deezer', 'iTunes', 'Example Covers', 'Web search', 'Upload']),
+    )
+    // (A plugin removed since: no longer named.)
+    expect(screen.getByText(/\(from a plugin\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Example Covers' }))
+    expect(await screen.findByText('1400×1400')).toBeInTheDocument()
+    expect(requests('/api/libraries/1/artwork/albums/201/plugins/example-covers')).toHaveLength(1)
+    // It can be the tab albums open on.
+    fireEvent.click(screen.getByRole('button', { name: 'Set Example Covers as default source' }))
+    await vi.waitFor(() => expect(requests('/api/auth/me/preferences').length).toBeGreaterThan(0))
+    const saved = requests('/api/auth/me/preferences').at(-1)![0] as Request
+    expect(await saved.clone().json()).toMatchObject({ cover_source: 'deezer', cover_plugin_default: 'plugin:example-covers' })
+  } finally {
+    Object.assign(oknotok, { source: null, applied_at: null })
   }
 })
 

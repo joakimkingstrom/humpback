@@ -37,11 +37,12 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders, sonic_instruments
+from humpback import music_folders, my_library, sonic_instruments
 from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
+from humpback.library.queries import is_short
 from humpback.player import dj_log, no_sound
 from humpback.player.guest_dj import (
     bridge_length,
@@ -115,7 +116,9 @@ async def _make(
     sections: list[str],
     d: Definition,
 ) -> tuple[list[Song], dict[int, Mix]]:
-    songs = await matching_songs(db, user_id=user_id, library_id=library_id, sections=sections, d=d)
+    songs = await matching_songs(
+        db, user_id=user_id, library_id=library_id, sections=sections, d=d, short=True
+    )
     await add_sound(db, library_id, songs, own=True)
     found = await mixes(db, library_id, [s.item_key for s in songs])
     _pools.pop(key, None)  # (to the end: the newest go last)
@@ -240,6 +243,18 @@ async def next_songs(
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)
     ]
+    # (Nor skits and the like, unless it starts from one, or a playlist has nothing else.)
+    asked = spec.source.ref if spec.source.kind == "song" else None
+    long = [s for s in allowed if not is_short(s.duration_ms) or s.item_key == asked]
+    if long or spec.source.kind != "playlist":
+        allowed = long
+    # My library, and as far outside it as the person lets radios go: but a playlist is
+    # played as it is, and whoever the station starts from is asked for.
+    if spec.source.kind != "playlist":
+        keep = await my_library.radio_artists(db, conn)
+        if keep is not None:
+            keep |= _asked_for(spec, allowed)
+            allowed = [s for s in allowed if s.artist_key in keep]
     by_key = {s.item_key: s for s in allowed}
     if dj_log.on() and len(allowed) < len(songs):
         why.append(
@@ -345,6 +360,18 @@ async def next_songs(
     for line in why:
         dj_log.note(user_id, line)
     return out
+
+
+def _asked_for(spec: StationSpec, songs: list[Song]) -> set[int]:
+    """The artists a station is started from: itself, or its album's or song's."""
+    src = spec.source
+    if src.kind == "artist":
+        return {key for key in (src.ref, *src.refs) if key is not None}
+    if src.kind == "album":
+        return {s.artist_key for s in songs if s.album_key == src.ref and s.artist_key}
+    if src.kind == "song":
+        return {s.artist_key for s in songs if s.item_key == src.ref and s.artist_key}
+    return set()
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:

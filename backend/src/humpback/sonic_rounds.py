@@ -41,6 +41,7 @@ from humpback.db.models import (
     TrackAnalysis,
     UserItemState,
 )
+from humpback.library.queries import long_enough
 
 # --- which follows better? -------------------------------------------------------------
 
@@ -151,7 +152,18 @@ async def next_follow(
                     UserItemState.item_type == "track",
                 ),
             )
-            .where(PlexSonicTrack.library_id == library_id, PlexSonicTrack.asked_at.is_not(None))
+            .join(
+                Track,
+                and_(
+                    Track.library_id == PlexSonicTrack.library_id,
+                    Track.item_key == PlexSonicTrack.item_key,
+                ),
+            )
+            .where(
+                PlexSonicTrack.library_id == library_id,
+                PlexSonicTrack.asked_at.is_not(None),
+                long_enough(),
+            )
             # (A draw where each track's chance goes with its weight: the smallest of
             # -ln(random) / weight.)
             .order_by(PlexSonicTrack.item_key.in_(had), -func.ln(1 - func.random()) / _known())

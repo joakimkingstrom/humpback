@@ -142,12 +142,12 @@ def _listed(root: Path, scope: Scope | None) -> Iterator[tuple[str, list[str]]]:
     """The folders to look in, each with its files' names: all of them, or a scope's."""
     if scope is None or "" in scope.deep:
         for folder, dirs, files in os.walk(root, followlinks=False):
-            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            dirs[:] = sorted(d for d in dirs if not look.skipped(d))
             yield folder, files
         return
     for deep in sorted(scope.deep):
         for folder, dirs, files in os.walk(root / deep, followlinks=False):
-            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            dirs[:] = sorted(d for d in dirs if not look.skipped(d))
             yield folder, files
     for flat in sorted(scope.flat):
         if any(flat == d or flat.startswith(d + "/") for d in scope.deep):

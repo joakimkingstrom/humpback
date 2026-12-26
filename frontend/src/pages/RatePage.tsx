@@ -34,7 +34,7 @@ const KINDS: [RateKind, string][] = [
   ['artist', 'Artists'],
 ]
 const POOLS: [RatePool, string][] = [
-  ['listened', 'Listened to'],
+  ['listened', 'Scrobbled'],
   ['unrated', 'Unrated'],
   ['all', 'Everything'],
 ]
@@ -264,7 +264,7 @@ function Rater({ libraryId, game }: { libraryId: number; game: boolean }) {
             ]}
           />
           <Select
-            label="Which ones"
+            label={KINDS.find(([kind]) => kind === settings.kind)![1]}
             value={settings.pool}
             onChange={(pool) => update({ pool })}
             options={POOLS.map(([value, label]) => ({ value, label }))}

@@ -482,3 +482,20 @@ it('shows where each track’s artist is from', async () => {
     rows[0] = track(0, 'Angel')
   }
 })
+
+it('shows whose album each track is on beside who it’s by', async () => {
+  rows[0] = { ...rows[0], artist: 'Aerial Ruin', album_artist: 'Panopticon' } as (typeof rows)[0]
+  try {
+    const table = await show()
+    await within(table).findByText('Aerial Ruin')
+    // (Hidden until it's chosen.)
+    expect(within(table).queryByText('Panopticon')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Columns' })).getByRole('checkbox', { name: 'Album artist' }))
+    expect(within(table).getByRole('link', { name: 'Panopticon' }).getAttribute('href')).toBe('/library/artists/100')
+    fireEvent.click(within(table).getByRole('button', { name: 'Album artist' }))
+    await waitFor(() => expect(last().get('sort')).toBe('album_artist'))
+  } finally {
+    rows[0] = track(0, 'Angel')
+  }
+})

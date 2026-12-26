@@ -12,7 +12,7 @@ from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import Album, Artist, ItemTag, LibraryConnection, Tag, Track, UserItemState
-from humpback.library.queries import visible, without_article
+from humpback.library.queries import by_artist, visible, without_article
 from humpback.subsonic.respond import Failed
 
 KINDS = {"ar": "artist", "al": "album", "tr": "track", "pl": "playlist"}
@@ -299,11 +299,12 @@ async def artists(r: Reader, query: Select[Any]) -> list[dict[str, Any]]:
     counts: dict[int, int] = {}
     if keys:
         counted = await r.db.execute(
-            select(Album.artist_item_key, func.count())
-            .where(Album.library_id == r.library_id, Album.artist_item_key.in_(keys))
-            .group_by(Album.artist_item_key)
+            select(Artist.item_key, func.count())
+            .join(Album, and_(Album.library_id == Artist.library_id, by_artist(Artist.item_key)))
+            .where(Artist.library_id == r.library_id, Artist.item_key.in_(keys))
+            .group_by(Artist.item_key)
         )
-        counts = {int(key or 0): int(n) for key, n in counted}
+        counts = {int(key): int(n) for key, n in counted}
     return [
         {
             "id": ident("ar", artist.item_key),

@@ -29,7 +29,7 @@ import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibrary } from '../components/useLibrary'
-import { start, usePlayer } from '../player/engine'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
@@ -102,7 +102,7 @@ const WIDGETS: Record<string, Widget> = {
   radios: {
     name: 'Your radios',
     size: 'l',
-    about: 'Your stations and library radios',
+    about: 'Your own radios and library radios',
     body: (id) => <Radios libraryId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
@@ -1087,10 +1087,9 @@ type Song = {
 /** Tracks in columns (as many as the card has room for): a click plays them from there; right
  * click (or …) for the menu. */
 function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Song[]; label: string }) {
-  const player = usePlayer()
   // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
+  const nowKey = usePlayingKey(libraryId)
   return (
     <Scrolling label={label}>
       {songs.map((s, i) => {
@@ -1220,7 +1219,7 @@ function Radios({ libraryId }: { libraryId: number }) {
   const mine = useRadioStations(libraryId)
   if (mine.isPending) return <Spinner />
   const ours = mine.data ?? []
-  if (!ours.length) return <Empty text="No radios yet. Create a station on the Radios page." />
+  if (!ours.length) return <Empty text="No radios yet. Create one on the Radios page." />
   return (
     <Strip>
       {ours.map((st) => (

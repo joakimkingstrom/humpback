@@ -192,6 +192,15 @@ class PublicTrack(BaseModel):
     duration_ms: int | None
 
 
+class ShareHereOut(BaseModel):
+    """What a public link shares, in the library of the person who opens it."""
+
+    library_id: int
+    kind: Literal["album", "song", "soniverse"]
+    item_key: int = Field(description="The album or track; the library, for a soniverse.")
+    album_item_key: int | None = Field(description="A track's album (or the album itself).")
+
+
 class PublicShareOut(BaseModel):
     """What a public link shares (for its page, without logging in)."""
 

@@ -6,7 +6,8 @@ import { RateStars } from '../components/RateStars'
 import { Help, Notice, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatDate } from '../format'
-import { setItemRating, start, usePlayer } from '../player/engine'
+import { setItemRating } from '../player/engine'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { PlayRound, ShuffleRound } from './PlayPages'
 import { stars } from './RediscoverPage'
@@ -57,9 +58,8 @@ function Lists({ libraryId }: { libraryId: number }) {
 }
 
 function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; title: string; intro: string; list: List; empty: string }) {
-  const player = usePlayer()
   const keys = list.items.map((s) => s.item_key)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
+  const nowKey = usePlayingKey(libraryId)
   const play = (from?: number, shuffle = false) =>
     void start(libraryId, { kind: 'songs', item_keys: keys, start_item_key: from, shuffle }, title)
   return (

@@ -2,10 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
 import { useDevPart } from '../devOptions'
-import { imageUrl, useSongVersions } from '../api/library'
+import { imageUrl, useActiveLibrary, useArtist, useSongVersions } from '../api/library'
+import { useArtistsToChoose, useChooseArtist, useForgetMyLibrary, useMyLibrary, useSaveMyLibrary } from '../api/myLibrary'
+import { PATHS } from '../myLibrary/icons'
+import { ruleOf, type Choice } from '../myLibrary/rule'
+import { useMineByName, type MineDone } from '../myLibrary/byName'
+import { useUndoNote } from '../myLibrary/undoNote'
+import { andAlike, leftOutText, onlyThem } from '../myLibrary/words'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
-import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
+import { canEditQueue, setItemRating, showError } from '../player/engine'
+import { useOtherPlayers } from '../player/commands'
+import { nameOf, onNow, playOn, thisKind, thisName, useControlled, useShownPlayer } from '../player/playingOn'
+import { PlayerIcon } from './PlayingOn'
 import { useItemRating, useRate } from '../api/ratings'
 import { StarRating } from './StarRating'
 import { closeNowPlaying } from '../player/nowPlaying'
@@ -92,6 +101,10 @@ export function QuickMenu() {
   const [mergeOf, setMergeOf] = useState<Merging | null>(null)
   const [infoOf, setInfoOf] = useState<InfoOf | null>(null)
   const [artistOf, setArtistOf] = useState<ArtistOf | null>(null)
+  const [note, say] = useUndoNote()
+  const libraryId = useActiveLibrary().active?.id ?? 0
+  const undo = useSaveMyLibrary(libraryId, true)
+  const forget = useForgetMyLibrary(libraryId)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   return (
@@ -108,8 +121,10 @@ export function QuickMenu() {
           onMerge={setMergeOf}
           onInfo={setInfoOf}
           onArtistInfo={setArtistOf}
+          onMine={({ text, before }) => say(text, () => (before ? undo.mutate(before) : forget.mutate()))}
         />
       )}
+      {note}
       {infoOf && <InfoDialog key={`${infoOf.albumKey}:${infoOf.trackKey}`} of={infoOf} onClose={() => setInfoOf(null)} />}
       {artistOf && <ArtistInfoDialog libraryId={artistOf.libraryId} artistKey={artistOf.key} onClose={() => setArtistOf(null)} />}
       {coverOf && <CoverDialog libraryId={coverOf.libraryId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
@@ -163,6 +178,7 @@ function Menu({
   onMerge,
   onInfo,
   onArtistInfo,
+  onMine,
 }: {
   at: Open
   onVersions: (v: { libraryId: number; key: number; title: string }) => void
@@ -173,12 +189,15 @@ function Menu({
   onMerge: (m: Merging) => void
   onInfo: (i: InfoOf) => void
   onArtistInfo: (a: ArtistOf) => void
+  onMine: (done: MineDone) => void
 }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const player = usePlayer()
+  const player = useShownPlayer()
+  const others = useOtherPlayers().filter((p) => p.there)
+  const controlled = useControlled()
   const versions = useSongVersions(t.libraryId, t.kind === 'song' ? t.key : null)
   const lidarr = useLidarrAvailable()
   const loudness = useDevPart('loudness')
@@ -190,13 +209,23 @@ function Menu({
   const me = useMe()
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.libraryId}:${t.key}` && audio.status !== 'idle'
-  // Its pages: the actions, or the playlists to add it to.
-  const [page, setPage] = useState<'main' | 'addto' | 'collect'>('main')
+  // Its pages: the actions, the playlists to add it to, the collections, My library, or the players to play it on.
+  const [page, setPage] = useState<'main' | 'addto' | 'collect' | 'mine' | 'playon'>('main')
   const play = usePlayMode()
+  const { active } = useActiveLibrary()
+  // An artist of this server's own: in My library, out of it, or not known (it isn't what's shown).
+  const mayChoose = t.kind === 'artist' && active?.id === t.libraryId && active.kind === 'own' && active.shared_friend == null
+  const mineOn = mayChoose && active.my_library_on
+  const inside = useArtist(t.libraryId, mineOn ? t.key : 0).data?.in_my_library
+  const byName = useMineByName(t.libraryId, onMine)
   const items = menuItems(t, {
+    exclude: mayChoose && inside !== false ? () => byName(t.key, t.title, 'left_out') : undefined,
+    include: mineOn && inside === false ? () => byName(t.key, t.title, 'added') : undefined,
     addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
+    playOn: others.length ? () => setPage('playon') : undefined,
     // (Not in Play: nothing there edits the library.)
     collect: (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && !play ? () => setPage('collect') : undefined,
+    mine: mineOn && inside !== false ? () => setPage('mine') : undefined,
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () =>
@@ -299,7 +328,7 @@ function Menu({
             : t.kind === 'collection'
               ? 'Collection'
               : t.kind === 'radio'
-                ? 'Your station'
+                ? 'Your radio'
                 : t.kind === 'outside'
                   ? 'Not in your library'
                   : 'Radio'
@@ -355,6 +384,31 @@ function Menu({
         <AddTo target={t} onBack={() => setPage('main')} />
       ) : page === 'collect' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') ? (
         <CollectTo target={t} onBack={() => setPage('main')} />
+      ) : page === 'mine' && t.kind === 'artist' ? (
+        <MineTo target={t} onBack={() => setPage('main')} onDone={onMine} />
+      ) : page === 'playon' ? (
+        <>
+          <Item icon="m15 18-6-6 6-6" more={false} onClick={() => setPage('main')}>
+            Back
+          </Item>
+          <div className="my-1 border-t border-border" />
+          {(controlled ? [null, ...others] : others).map((p) => (
+            <Item
+              key={p?.player ?? 'here'}
+              glyph={<PlayerIcon kind={p ? p.kind : thisKind()} className="size-[17px] shrink-0 text-muted" />}
+              onClick={() => {
+                const play = items.find((x) => x.id === 'play')
+                closeQuickMenu()
+                if (play) void playOn(p?.player ?? null, play.action)
+              }}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{p ? nameOf(p) : thisName()}</span>
+                {p && <span className="block truncate text-xs text-muted">{onNow(p)}</span>}
+              </span>
+            </Item>
+          ))}
+        </>
       ) : (
         items.map((item) => (
           <Item
@@ -531,6 +585,52 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
   )
 }
 
+/** "My library": both ways to leave the artist out. */
+function MineTo({
+  target: t,
+  onBack,
+  onDone,
+}: {
+  target: Extract<MenuTarget, { kind: 'artist' }>
+  onBack: () => void
+  onDone: (done: MineDone) => void
+}) {
+  const mine = useMyLibrary(t.libraryId).data
+  const known = useArtistsToChoose(t.libraryId).data?.find((a) => a.key === t.key)
+  const choose = useChooseArtist(t.libraryId)
+  const pick = (choice: Choice, text: string) => {
+    if (!mine) return
+    const before = { rule: ruleOf(mine.rule), radio_degrees: mine.radio_degrees }
+    closeQuickMenu()
+    choose.mutateAsync({ key: t.key, choice }).then(
+      () => onDone({ text, before }),
+      (error) => showError(errorMessage(error)),
+    )
+  }
+  return (
+    <>
+      <Item icon="m15 18-6-6 6-6" more={false} onClick={onBack}>
+        Back
+      </Item>
+      <div className="my-1 border-t border-border" />
+      {!mine || !known ? (
+        <p className="px-2 py-1.5 text-xs text-muted">Looking for them in your library…</p>
+      ) : (
+        <>
+          <Item icon={PATHS.cross} onClick={() => pick('left_out', leftOutText(known, false))}>
+            {onlyThem(known)}
+          </Item>
+          {known.alike > 0 && (
+            <Item icon={PATHS.crosses} onClick={() => pick('left_out_alike', leftOutText(known, true))}>
+              {andAlike(known)}
+            </Item>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
 /** "Add to a collection": the collections of its kind you can change (a click adds it, then
  * the menu closes), or a new one of just this. */
 function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'song' | 'album' | 'artist' }>; onBack: () => void }) {
@@ -632,14 +732,17 @@ function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 
 }
 
 function Item({
-  icon,
+  icon = '',
+  glyph,
   onClick,
   more = false,
   out = false,
   disabled = false,
   children,
 }: {
-  icon: string
+  icon?: string
+  /** Drawn in place of the `icon` path (a player's own icon). */
+  glyph?: ReactNode
   onClick: () => void
   more?: boolean
   out?: boolean
@@ -655,18 +758,20 @@ function Item({
       onClick={onClick}
       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50"
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-[17px] shrink-0 text-muted"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d={icon} />
-      </svg>
+      {glyph ?? (
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[17px] shrink-0 text-muted"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d={icon} />
+        </svg>
+      )}
       {children}
       {more && (
         <svg

@@ -17,7 +17,8 @@ import hashlib
 import itertools
 import json
 import logging
-import os
+import uuid
+import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -43,9 +44,13 @@ QUIETEST = -90.0
 # through its last EDGE_S is followed further back, as far as it stays this quiet (at most half
 # the track), so a long quiet ending (rain, a hum) is known whole.
 LONG_QUIET_DB = -3.0
-# (Kept levels from before long endings were, with an ending quiet all through: read again.)
-KEPT_VERSION = 2
+# (Kept levels from before this are read again, once: two readings of one track at the same
+# time could share a file, which left a silent gap in the curve.)
+KEPT_VERSION = 3
 _at_once = asyncio.Semaphore(2)  # files decoded at a time, in each web process
+# One reading of a track at a time in each web process: whoever else asks waits, and gets
+# what was kept. (Gone once nobody holds it.)
+_reading: weakref.WeakValueDictionary[Path, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,11 +126,6 @@ def edges(samples: bytes) -> tuple[list[list[float]], list[list[float]]]:
     return ramp(sound, span), end
 
 
-def _long_quiet(end: list[list[float]]) -> bool:
-    """An ending as kept before long endings were followed back: quiet all through."""
-    return bool(end) and all(p[0] < LONG_QUIET_DB for p in end if p)
-
-
 def _command(exe: str, source: str, out: Path) -> list[str]:
     return [
         exe, "-v", "error", "-nostdin", "-y", "-i", source, "-vn", "-map", "0:a:0",
@@ -133,31 +133,39 @@ def _command(exe: str, source: str, out: Path) -> list[str]:
     ]  # fmt: skip
 
 
+def _kept(kept: Path) -> Measured | None:
+    """What was kept of a track, or None: nothing, or from an older version."""
+    try:
+        found = json.loads(kept.read_text())
+        if found["version"] < KEPT_VERSION or len(found["levels"]) != POINTS:
+            return None
+        return Measured(
+            levels=[float(v) for v in found["levels"]], start=found["start"], end=found["end"]
+        )
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+
+
 async def of_file(
     settings: Settings, client: LibraryClient, part_key: str, *, again: bool = False
 ) -> Measured | None:
     """The levels and ramps of the file `client` gives for `part_key`, kept under it. None
-    when the file can't be read. (Kept levels from before the ramps: read again. `again`:
-    read again whatever's kept.)"""
+    when the file can't be read. (`again`: read again whatever's kept.)"""
     kept = kept_at(settings, part_key)
-    try:
-        if again:
-            raise ValueError("read again")
-        found = json.loads(await asyncio.to_thread(kept.read_text))
-        if (
-            isinstance(found, dict)
-            and len(found.get("levels") or []) == POINTS
-            and (found.get("version", 1) >= KEPT_VERSION or not _long_quiet(found.get("end") or []))
-        ):
-            return Measured(
-                levels=[float(v) for v in found["levels"]],
-                start=found.get("start") or [],
-                end=found.get("end") or [],
-            )
-    except OSError, ValueError:
-        pass
+    lock = _reading.setdefault(kept, asyncio.Lock())
+    async with lock:
+        if not again and (found := await asyncio.to_thread(_kept, kept)):
+            return found
+        return await _read(settings, client, part_key, kept)
+
+
+async def _read(
+    settings: Settings, client: LibraryClient, part_key: str, kept: Path
+) -> Measured | None:
+    """Read the file, and keep what's measured."""
     await asyncio.to_thread(kept.parent.mkdir, parents=True, exist_ok=True)
-    sound = kept.with_name(f"{kept.stem}.{os.getpid()}.pcm")
+    # (A name of its own for each reading: an ffmpeg whose request went away may still write.)
+    sound = kept.with_name(f"{kept.stem}.{uuid.uuid4().hex}.pcm")
     exe = ffmpeg_exe(settings)
     try:
         async with _at_once:

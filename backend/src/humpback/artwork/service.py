@@ -327,6 +327,13 @@ async def apply(
     recipe: dict[str, Any] = {"transform": transform.model_dump()}
     if spec.text is not None:
         recipe["text"] = spec.text.model_dump()
+    if spec.kind == "upload":
+        from humpback import artist_art
+
+        # (Kept with the picture made from it: the header's logo can be the same one.)
+        recipe[artist_art.ORIGINAL] = await round_art.keep_original(
+            settings, uploads_dir(settings) / f"{spec.upload_id}.png"
+        )
     if source == "fanart" and url:
         # (fanart.tv's id: what other servers are told, humpback.round_art)
         found = fanart_id or await _fanart_id(db, http, settings, artist, url)

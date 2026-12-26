@@ -19,7 +19,8 @@ import {
 } from '../api/albumCovers'
 import { useArtworkJobs, useUploadImage, type SourceSpec } from '../api/artwork'
 import { useMe, useSetPreferences } from '../api/hooks'
-import { errorMessage } from '../api/client'
+import { errorMessage, type Schemas } from '../api/client'
+import { isPluginTab, usePicturePlugins } from '../api/plugins'
 import { imageUrl } from '../api/library'
 import { FilePicker } from '../components/controls'
 import { Artwork } from '../components/library'
@@ -36,6 +37,9 @@ import { useRangeSelection } from '../selection'
 import { Select } from '../components/Select'
 
 type Tab = CoverSource | 'upload'
+// The built-in sources, as the preferences keep them (plugins' tabs are kept apart).
+type BuiltInSource = Schemas['Preferences']['cover_source']
+type BuiltInTab = NonNullable<Schemas['Preferences']['cover_tabs']>[number]
 
 const FILTERS: [CoverFilter, string][] = [
   ['needs', 'Needs a better one'],
@@ -54,7 +58,6 @@ const TABS: [Tab, string][] = [
   ['search', 'Web search'],
   ['upload', 'Upload'],
 ]
-const TAB_NAME = Object.fromEntries(TABS) as Record<Tab, string>
 const SOURCE_NAME: Record<string, string> = {
   coverartarchive: 'Cover Art Archive',
   deezer: 'Deezer',
@@ -66,6 +69,8 @@ const SOURCE_NAME: Record<string, string> = {
   search: 'web search',
   upload: 'an upload',
 }
+/** Where a cover came from, in words (a plugin since removed: no longer named). */
+const sourceName = (source: string) => SOURCE_NAME[source] ?? (isPluginTab(source) ? 'a plugin' : source)
 
 const size = (w: number | null | undefined, h: number | null | undefined) => (w && h ? `${w}×${h}` : null)
 /** From this many pixels on the shorter side a cover is shown in green: as good as it gets. */
@@ -318,16 +323,33 @@ export function CoverEditor({
 }) {
   const me = useMe()
   const savePreferences = useSetPreferences()
-  const opensOn = me.data?.preferences?.cover_source ?? 'deezer'
   const usable = useUsableSources(libraryId)
   const uploads = useCoverSources(libraryId).data?.upload ?? true
-  const tabs = TABS.filter(([key]) => (key === 'upload' ? uploads : usable.includes(key)))
-  // In your order (others after them, as listed).
-  const savedOrder = (me.data?.preferences?.cover_tabs ?? []) as Tab[]
-  const tabOrder = [
-    ...savedOrder.filter((k) => tabs.some(([t]) => t === k)),
-    ...tabs.map(([k]) => k).filter((k) => !savedOrder.includes(k)),
-  ]
+  // The built-in sources set up here, then each cover plugin that's on, then web search.
+  const plugins = usePicturePlugins('cover').map(({ tab, name }): [Tab, string] => [tab, name])
+  const builtIn = TABS.filter(([key]) => (key === 'upload' ? uploads : usable.includes(key)))
+  const tabs = [...builtIn, ...plugins]
+  const tabName = Object.fromEntries(tabs) as Record<Tab, string>
+  // Each in your order (others after them, as listed): the plugins' (kept apart from the
+  // built-in sources', which apps know) together, before Search and Upload.
+  const inOrder = (keys: Tab[], saved: Tab[]) => [...saved.filter((k) => keys.includes(k)), ...keys.filter((k) => !saved.includes(k))]
+  const builtInOrder = inOrder(
+    builtIn.map(([k]) => k),
+    (me.data?.preferences?.cover_tabs ?? []) as Tab[],
+  )
+  const pluginOrder = inOrder(
+    plugins.map(([k]) => k),
+    (me.data?.preferences?.cover_plugin_tabs ?? []).filter(isPluginTab),
+  )
+  const last = builtInOrder.findIndex((k) => k === 'search' || k === 'upload')
+  const tabOrder =
+    last < 0 ? [...builtInOrder, ...pluginOrder] : [...builtInOrder.slice(0, last), ...pluginOrder, ...builtInOrder.slice(last)]
+  // The default: a plugin's while it's on, else a built-in source.
+  const pluginDefault = me.data?.preferences?.cover_plugin_default
+  const opensOn: Tab =
+    pluginDefault && isPluginTab(pluginDefault) && pluginOrder.includes(pluginDefault)
+      ? pluginDefault
+      : ((me.data?.preferences?.cover_source ?? 'deezer') as Tab)
   const [picked, setTab] = useState<Tab>(opensOn)
   // Only sources that are set up: the default (or the first) when the one picked isn't.
   const tab: Tab = tabs.some(([k]) => k === picked) ? picked : tabs.some(([k]) => k === opensOn) ? opensOn : tabs[0][0]
@@ -364,6 +386,7 @@ export function CoverEditor({
         libraryId={libraryId}
         album={album}
         source={tab}
+        sourceName={tabName[tab]}
         selected={source?.kind === 'candidate' ? (source.token ?? null) : null}
         onChoose={(token) => choose({ kind: 'candidate', token })}
       />
@@ -538,7 +561,7 @@ export function CoverEditor({
         {album.applied_at && (
           <p className="mt-2 text-xs text-muted">
             Last changed {formatRelative(album.applied_at)}
-            {album.source && ` (from ${album.source_name ?? SOURCE_NAME[album.source] ?? album.source})`}.
+            {album.source && ` (from ${album.source_name ?? sourceName(album.source)})`}.
           </p>
         )}
         <p className="mt-3 text-xs text-muted">Saved for everyone using the library. Covers over 3000 pixels are scaled down.</p>
@@ -553,7 +576,12 @@ export function CoverEditor({
           label="Where from"
           className="pop-tabs mb-3 border-b border-border"
           order={tabOrder}
-          onReorder={(order) => savePreferences.mutate({ cover_tabs: order })}
+          onReorder={(order) =>
+            savePreferences.mutate({
+              cover_tabs: order.filter((k) => !isPluginTab(k)) as BuiltInTab[],
+              cover_plugin_tabs: order.filter(isPluginTab),
+            })
+          }
           renderTab={(key) => (
             // The star: the default source (filled), or make this one the default.
             <span
@@ -567,7 +595,7 @@ export function CoverEditor({
                 onClick={() => setTab(key)}
                 className={`pl-3 text-sm font-medium ${key === 'upload' ? 'pr-3' : 'pr-1'} ${tab === key ? 'text-text' : 'text-muted hover:text-text'}`}
               >
-                {TAB_NAME[key]}
+                {tabName[key]}
               </button>
               {key !== 'upload' &&
                 (key === opensOn ? (
@@ -577,9 +605,15 @@ export function CoverEditor({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => savePreferences.mutate({ cover_source: key })}
+                    onClick={() =>
+                      savePreferences.mutate(
+                        isPluginTab(key)
+                          ? { cover_plugin_default: key }
+                          : { cover_source: key as BuiltInSource, cover_plugin_default: null },
+                      )
+                    }
                     title="Set as default source"
-                    aria-label={`Set ${TAB_NAME[key]} as default source`}
+                    aria-label={`Set ${tabName[key]} as default source`}
                     className={`pr-3 text-sm text-muted hover:text-accent focus-visible:opacity-100 ${tab === key ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                   >
                     ☆
@@ -597,7 +631,7 @@ export function CoverEditor({
 const BEST_RULE = 'the same album by the same artist, at least 1000 × 1000'
 
 function bestText(out: BestOutcome): string {
-  const from = out.cover?.source_name ?? (out.source ? (SOURCE_NAME[out.source] ?? out.source) : null)
+  const from = out.cover?.source_name ?? (out.source ? sourceName(out.source) : null)
   const found = from ? `${from}, ${size(out.width, out.height)}` : ''
   if (out.outcome === 'applied') return `Saved the best match (${found}).`
   if (out.outcome === 'already') return `The current cover is already as large as the best match (${found}).`
@@ -759,6 +793,7 @@ function CoverGrid({
   libraryId,
   album,
   source,
+  sourceName: named,
   query = '',
   tile = 'size-44',
   selected,
@@ -767,6 +802,8 @@ function CoverGrid({
   libraryId: number
   album: AlbumCover
   source: CoverSource
+  /** What the tab is called (a plugin's name). */
+  sourceName?: string
   query?: string
   /** The covers' size in the row (the web search's are smaller, under its search box). */
   tile?: string
@@ -783,7 +820,7 @@ function CoverGrid({
             ? 'Searching the web…'
             : source === 'servers'
               ? 'Asking paired servers…'
-              : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : SOURCE_NAME[source]}…`}
+              : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : (named ?? sourceName(source))}…`}
         </p>
       </div>
     )

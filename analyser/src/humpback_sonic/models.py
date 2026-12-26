@@ -7,6 +7,8 @@ rather than silently giving different numbers.
 - Discogs-EffNet and its small classifiers: Music Technology Group, Universitat Pompeu Fabra
   (essentia.upf.edu/models), CC BY-NC-SA 4.0.
 - CLAP (laion/clap-htsat-unfused), as exported to ONNX by Xenova on Hugging Face: Apache 2.0.
+- YAMNet (AudioSet's sound events, for talk at a track's edges), as Essentia converted it:
+  Apache 2.0.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ _CLAP = "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/main"
 EFFNET = "discogs-effnet-bsdynamic-1"
 EFFNET_TRACK = "discogs_track_embeddings-effnet-bs64-1"
 CLAP = "clap-htsat-unfused-q8"
+YAMNET = "audioset-yamnet-1"
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,16 @@ ANALYSIS_FILES = (
     _head("mood_electronic", "4cc09140d5b078cf39e55975a23cba813e6bd4014092b78e8c415fa32a382149"),
     _head("danceability", "9ce9b8c44f1dd5df5ffc124e5d41d67acf254232c1b90c7e057e079ab7cead73"),
     _head("voice_instrumental", "20155e4c439714b0c45c08644b73c8e12d9dccb173bd4ab9934bf1e5aee837ca"),
+    File(
+        f"{YAMNET}.onnx",
+        f"{_ESSENTIA}/audio-event-recognition/yamnet/{YAMNET}.onnx",
+        "9bc15ac91426e431527196ee6663de78dffcc7db53ac002d5afbda61429b456f",
+    ),
+    File(
+        f"{YAMNET}.json",
+        f"{_ESSENTIA}/audio-event-recognition/yamnet/{YAMNET}.json",
+        "0c0499e4cedf01ba3012a1d0649e8fb9498106fb12fa74f0ea824d06f5e64f07",
+    ),
     # The 8-bit version: twice as fast as the full one, and its numbers agree to 0.998.
     File(
         "clap-audio-q8.onnx",
@@ -202,6 +215,9 @@ class Analyser:
         labels = json.loads((self.folder / "genre_discogs400-discogs-effnet-1.json").read_text())
         renamed = dict([MODERN_POP[::-1]])
         self.style_names: list[str] = [renamed.get(name, name) for name in labels["classes"]]
+        self._yamnet = _session(self.folder / f"{YAMNET}.onnx", threads)
+        events = json.loads((self.folder / f"{YAMNET}.json").read_text())["classes"]
+        self.event_index: dict[str, int] = {name: i for i, name in enumerate(events)}
 
     def effnet(self, frames: Floats) -> EffnetResult:
         """From the log-mel spectrogram (mel.effnet_mel): the two-second patches, one after
@@ -253,6 +269,19 @@ class Analyser:
         windows = np.concatenate(out)
         unit: Floats = (windows / np.linalg.norm(windows, axis=1, keepdims=True)).astype(np.float32)
         return unit
+
+    def events(self, mono16: Floats) -> Floats:
+        """YAMNet's sound events (AudioSet's 521, by `event_index`) for every 0.96 s of 16 kHz
+        sound, 0.48 s apart: (patches, 521), each 0–1. Under a second: none."""
+        patches = mel.yamnet_patches(mono16)
+        if not len(patches):
+            return np.zeros((0, len(self.event_index)), np.float32)
+        out = [
+            self._yamnet.run(["activations:0"], {"melspectrogram:0": patches[i : i + 64]})[0]
+            for i in range(0, len(patches), 64)
+        ]
+        found: Floats = np.concatenate(out).astype(np.float32)
+        return found
 
 
 class Words:

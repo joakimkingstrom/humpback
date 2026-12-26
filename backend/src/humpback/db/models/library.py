@@ -26,11 +26,11 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.fold import TITLE_KEY
-from humpback.db.models.base import Base
+from humpback.db.models.base import Base, TimestampMixin
 
 
 class LibrarySection(Base):
@@ -202,11 +202,17 @@ class Album(_LibraryItem, Base):
     __table_args__ = (
         Index("ix_albums_server_section", "library_id", "section_key"),
         Index("ix_albums_server_artist", "library_id", "artist_item_key"),
+        Index("ix_albums_other_artists", "other_artist_keys", postgresql_using="gin"),
     )
 
     # When it came into the library (None: before this was kept): see Artist.
     first_seen_at: Mapped[dt.datetime | None] = mapped_column(server_default=func.now())
     artist_item_key: Mapped[int | None] = mapped_column(BigInteger)
+    # A split release's other artists, as credited (own_library._splits). It's listed under
+    # each of them: humpback.library.queries.by_artist.
+    other_artist_keys: Mapped[list[int]] = mapped_column(
+        ARRAY(BigInteger), server_default=text("'{}'")
+    )
     year: Mapped[int | None]
     released: Mapped[dt.date | None] = mapped_column(Date)
     studio: Mapped[str | None] = mapped_column(Text)
@@ -375,7 +381,7 @@ class AboutText(Base):
     __tablename__ = "about_texts"
 
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
-    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    source: Mapped[str] = mapped_column(String(48), primary_key=True)
     text: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[str | None] = mapped_column(String(40))
@@ -438,7 +444,7 @@ class AlbumCover(Base):
     mbid: Mapped[str | None] = mapped_column(String(64))
     # "This one's fine": left out of the lists of covers to improve.
     kept: Mapped[bool] = mapped_column(default=False)
-    source: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str | None] = mapped_column(String(48))  # (a plugin's: "plugin:<id>")
     source_url: Mapped[str | None] = mapped_column(Text)
     applied_at: Mapped[dt.datetime | None]
     applied_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -569,6 +575,8 @@ class SonicScan(Base):
     scanned_at: Mapped[dt.datetime]
     artists: Mapped[int] = mapped_column(default=0)
     links: Mapped[int] = mapped_column(default=0)
+    # The genre and style tags the soniverse was worked out from, as a hash (ours only).
+    tags: Mapped[str | None] = mapped_column(String(64))
 
 
 class SoniversePoint(Base):
@@ -592,6 +600,37 @@ class SoniversePoint(Base):
     # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
     genre: Mapped[str] = mapped_column(String(20))
     style: Mapped[str | None] = mapped_column(String(100))
+    # My library's genres (humpback.genres.Genre), the main one first; none until the next scan
+    # for one placed before they were kept.
+    genres: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class MyLibrary(TimestampMixin, Base):
+    """Someone's own part of a server's library: the rule for what's in it
+    (humpback.my_library.Rule), and how far radios may stray from it."""
+
+    __tablename__ = "my_libraries"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    rule: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # How many degrees outside it radios go (none: they keep to it).
+    radio_degrees: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class MyLibraryArtist(Base):
+    """An artist in someone's own library, as its rule comes out (humpback.my_library), or
+    one near enough for their radios."""
+
+    __tablename__ = "my_library_artists"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "artist_item_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    artist_item_key: Mapped[int] = mapped_column(BigInteger)
+    # 0: in the library. More: only radios go there, this many degrees outside it.
+    beyond: Mapped[int] = mapped_column(SmallInteger, default=0)
 
 
 class TrackAnalysis(Base):

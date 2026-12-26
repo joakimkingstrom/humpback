@@ -42,6 +42,27 @@ async def test_a_profile_picture(app: FastAPI, plex: FakePlex) -> None:
     assert second != first
     assert Image.open(io.BytesIO((await owner.get(second)).content)).size == (120, 120)
 
+    # One with nothing behind it stays see-through, and takes the other's place.
+    cut_out = Image.new("RGBA", (300, 200), (0, 0, 0, 0))
+    cut_out.paste((200, 40, 40, 255), (100, 50, 200, 150))
+    out = io.BytesIO()
+    cut_out.save(out, "PNG")
+    done = await owner.post("/api/auth/me/picture", content=out.getvalue(), headers=raw)
+    second = done.json()["thumb_url"]
+    got = await owner.get(second)
+    assert got.headers["content-type"] == "image/png"
+    kept = Image.open(io.BytesIO(got.content))
+    assert kept.size == (200, 200)
+    assert kept.getpixel((0, 0)) == (0, 0, 0, 0)
+    assert kept.getpixel((100, 100)) == (200, 40, 40, 255)
+
+    # Then one that could be see-through, but isn't anywhere: a JPEG again.
+    out = io.BytesIO()
+    Image.new("RGBA", (300, 200), (40, 40, 200, 255)).save(out, "PNG")
+    done = await owner.post("/api/auth/me/picture", content=out.getvalue(), headers=raw)
+    second = done.json()["thumb_url"]
+    assert (await owner.get(second)).headers["content-type"] == "image/jpeg"
+
     # Taken away.
     gone = await owner.delete("/api/auth/me/picture", headers=CSRF)
     assert gone.status_code == 200 and gone.json()["thumb_url"] is None

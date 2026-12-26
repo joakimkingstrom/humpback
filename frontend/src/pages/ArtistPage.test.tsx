@@ -450,7 +450,7 @@ describe('Artist page', () => {
     renderArtist(100)
     fireEvent.click(await screen.findByRole('button', { name: 'Show Radiohead’s picture larger' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Find a better picture' }))
-    // The artist pictures page's editor, for this artist: now and new side by side, and the sources.
+    // The Artist logos page's editor, for this artist: now and new side by side, and the sources.
     expect(await screen.findByText('Choose an image below')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('tab', { name: 'fanart.tv' })).toBeInTheDocument()

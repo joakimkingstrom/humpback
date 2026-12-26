@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSlideBeside } from './pageGlide'
-import { current, usePlayer } from '../player/engine'
+import { useShownPlayer } from '../player/playingOn'
 import { infoTab, INFO_SECONDS, showInfo, usePanels, useWidth } from '../player/sidePanels'
 import { About, LyricsView } from './AboutLyrics'
 import { PinIcon } from './QueuePanel'
@@ -21,8 +21,8 @@ const INFO_TABS = [
  * it's pinned. A pinned queue sits to its left.
  */
 export function InfoSide() {
-  const player = usePlayer()
-  const item = current()
+  const player = useShownPlayer()
+  const item = player.items[player.index] ?? null
   const { info } = usePanels()
   const width = useWidth('info')
   const on = info.shown && item !== null && player.libraryId !== null

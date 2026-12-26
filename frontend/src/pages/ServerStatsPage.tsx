@@ -53,9 +53,9 @@ type Sort = (typeof SORTS)[number]
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** 2840 → "2.8 Mbit/s", 256 → "256 kbit/s". */
+/** 2840 → "2.8 Mbps", 256 → "256 kbps". */
 function formatRate(kbps: number): string {
-  return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbit/s` : `${Math.round(kbps)} kbit/s`
+  return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`
 }
 
 /** 4,800,000 bytes → "4.8 GB" where the GB matter, as memory is told. */
@@ -650,7 +650,7 @@ function ServerTiles({ stats, live, span }: { stats: ServerStats; live: boolean;
         title="Streaming"
         help="The audio Humpback sends to players and public links."
         big={mbps.toFixed(1)}
-        unit="Mbit/s"
+        unit="Mbps"
         aside={
           <>
             {stats.streams === 0 ? 'No streams' : stats.streams === 1 ? 'One stream' : `${cap(formatCountInText(stats.streams))} streams`}
@@ -659,7 +659,7 @@ function ServerTiles({ stats, live, span }: { stats: ServerStats; live: boolean;
           </>
         }
       >
-        <AreaChart points={ratePoints} height={110} unit={(n) => `${n.toFixed(1)} Mbit/s`} caption={`The audio sent, ${last}`} />
+        <AreaChart points={ratePoints} height={110} unit={(n) => `${n.toFixed(1)} Mbps`} caption={`The audio sent, ${last}`} />
       </Tile>
     </div>
   )

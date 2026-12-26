@@ -105,7 +105,7 @@ export function ArtistInfoDialog({ libraryId, artistKey, onClose }: { libraryId:
             <div className="flex items-center gap-3.5 px-6 pr-24 pt-5 lg:hidden">
               <Picture libraryId={libraryId} artist={a} size="small" />
               <div className="min-w-0">
-                <h2 className="truncate font-display text-xl font-semibold leading-tight">{name}</h2>
+                <h2 className="-my-[0.3em] truncate py-[0.3em] font-display text-xl font-semibold leading-tight">{name}</h2>
                 <p className="truncate text-sm text-muted">{byline(a)}</p>
               </div>
             </div>

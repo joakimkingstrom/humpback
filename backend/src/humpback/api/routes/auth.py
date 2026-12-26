@@ -553,12 +553,14 @@ async def delete_picture(db: DbDep, user: UserDep, settings: SettingsDep) -> Use
 
 @router.get("/users/{user_id}/picture", response_class=FileResponse)
 async def get_picture(user_id: int, user: UserDep, settings: SettingsDep) -> FileResponse:
-    """Somebody's profile picture (a square JPEG), for anyone signed in."""
+    """Somebody's profile picture (square, a JPEG or a PNG), for anyone signed in."""
     file = profile_pictures.path(settings.data_dir, user_id)
-    if not file.is_file():
+    if file is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
     return FileResponse(
-        file, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000"}
+        file,
+        media_type=profile_pictures.KINDS[file.suffix],
+        headers={"Cache-Control": "private, max-age=31536000"},
     )
 
 

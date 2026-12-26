@@ -293,6 +293,8 @@ async def set_dj(db: AsyncSession, djs: Djs, queue_id: int, dj: str | None) -> N
         queue = await _row(db, djs, queue_id, change=True)
         was = queue.dj
         queue.dj = dj
+        if was != dj:  # (the players playing it show the DJ too)
+            own_queues.touched(queue)
         if queue.station is None:
             if was != dj:
                 queue.close = []

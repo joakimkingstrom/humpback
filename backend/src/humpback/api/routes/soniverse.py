@@ -4,8 +4,9 @@ sound like, worked out with the sonic neighbours (humpback.soniverse)."""
 from __future__ import annotations
 
 import random
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,20 +40,29 @@ PLAY_MOST = 500
 
 
 @router.get("", response_model=SoniverseOut)
-async def soniverse(library_id: int, db: DbDep, user: UserDep) -> SoniverseOut:
+async def soniverse(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    whole: Annotated[
+        bool, Query(description="The whole server's, also while My library is what you see.")
+    ] = False,
+) -> SoniverseOut:
     """Every artist you can see on the map, where they are, their genre and style, and who
     they sound most like."""
     conn = await get_connection(db, user, library_id)
-    return await soniverse_of(db, user.id, conn)
+    return await soniverse_of(db, user.id, conn, mine=not whole)
 
 
-async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) -> SoniverseOut:
+async def soniverse_of(
+    db: AsyncSession, user_id: int, conn: LibraryConnection, *, mine: bool = False
+) -> SoniverseOut:
     """The soniverse as the person sees it (their own artists only): for them, or for a
-    link of theirs."""
+    link of theirs. `mine`: only My library's, while that's what they see."""
     kind = await db.scalar(select(Library.kind).where(Library.id == conn.library_id))
     if kind != "own":
         return SoniverseOut(state="unavailable")
-    state, cond, where = visible(Track, user_id, conn)
+    state, cond, where = visible(Track, user_id, conn, mine=mine)
     counts = dict(
         (
             await db.execute(
@@ -63,7 +73,7 @@ async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) 
             )
         ).all()
     )
-    a_state, a_cond, a_where = visible(Artist, user_id, conn)
+    a_state, a_cond, a_where = visible(Artist, user_id, conn, mine=mine)
     names = dict(
         (
             await db.execute(
@@ -71,7 +81,7 @@ async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) 
             )
         ).all()
     )
-    mine = {key for key in counts if key in names}
+    theirs = {key for key in counts if key in names}
     points = (
         (
             await db.execute(
@@ -81,7 +91,7 @@ async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) 
         .scalars()
         .all()
     )
-    shown = {p.artist_item_key for p in points if p.artist_item_key in mine}
+    shown = {p.artist_item_key for p in points if p.artist_item_key in theirs}
     near: dict[int, list[int]] = {}
     links = await db.execute(
         select(SonicNeighbour.artist_item_key, SonicNeighbour.neighbour_item_key)
@@ -92,9 +102,9 @@ async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) 
         .order_by(SonicNeighbour.artist_item_key, SonicNeighbour.rank)
     )
     for artist, neighbour in links:
-        theirs = near.setdefault(artist, [])
-        if neighbour in shown and len(theirs) < NEAR:
-            theirs.append(neighbour)
+        closest = near.setdefault(artist, [])
+        if neighbour in shown and len(closest) < NEAR:
+            closest.append(neighbour)
     made_at = await db.scalar(
         select(SonicScan.scanned_at).where(SonicScan.library_id == conn.library_id)
     )
@@ -118,7 +128,7 @@ async def soniverse_of(db: AsyncSession, user_id: int, conn: LibraryConnection) 
     return SoniverseOut(
         state="ready" if artists else "waiting",
         artists=artists,
-        missing=len(mine - shown),
+        missing=len(theirs - shown),
         made_at=made_at if artists else None,
     )
 

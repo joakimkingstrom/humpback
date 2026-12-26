@@ -147,7 +147,7 @@ export const TABS: Tab[] = [
               {
                 slug: 'artwork',
                 label: 'Artwork',
-                about: 'Artist logos and album covers for Library → Edit (Artist pics and Album covers).',
+                about: 'Artist logos and album covers for Library → Edit (Artist logos and Album covers).',
                 keywords: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG upload',
               },
               {
@@ -165,8 +165,10 @@ export const TABS: Tab[] = [
               {
                 slug: 'plugins',
                 label: 'Plugins',
-                about: 'Sources other people describe, for gigs and album ratings: added from an address or a file.',
-                keywords: 'plugins plugin sources add install manifest JSON gigs concerts album ratings scores',
+                about:
+                  'Sources other people describe, for gigs, album ratings, lyrics, texts, news, and pictures: added from the plugin index, an address, or a file.',
+                keywords:
+                  'plugins plugin sources add install manifest JSON index update gigs concerts album ratings scores lyrics texts biographies news pictures covers logos',
               },
               {
                 slug: 'other',
@@ -300,7 +302,8 @@ export const TABS: Tab[] = [
           {
             slug: 'profile',
             label: 'Profile',
-            keywords: 'your profile scrobbles ratings gigs been to notifications achievements phone start page open on home screen install',
+            keywords:
+              'your profile scrobbles ratings gigs been to notifications achievements phone start page open on home screen install my library radios stray degrees',
           },
           {
             slug: 'appearance',

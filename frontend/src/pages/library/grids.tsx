@@ -1,3 +1,4 @@
+import { AlbumArtists } from '../../components/AlbumArtists'
 import { menuProps } from '../../player/quickMenu'
 import { useArtistsWithGigs } from '../../api/live'
 import { GigMarker } from '../../components/GigMarker'
@@ -99,17 +100,7 @@ function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['Al
         <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
       </Link>
       <div className="truncate text-xs text-muted">
-        {al.artist_item_key ? (
-          <Link
-            to={`/library/artists/${al.artist_item_key}`}
-            className="hover:text-text hover:underline"
-            {...menuProps({ kind: 'artist', libraryId, key: al.artist_item_key, title: al.artist_title ?? 'Artist' })}
-          >
-            {al.artist_title}
-          </Link>
-        ) : (
-          al.artist_title
-        )}
+        <AlbumArtists libraryId={libraryId} album={al} />
         {[al.year, al.release_type !== 'Album' ? al.release_type : null]
           .filter(Boolean)
           .map((p) => ` · ${p}`)

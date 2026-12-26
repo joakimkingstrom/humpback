@@ -19,7 +19,7 @@ from humpback.api.deps import (
     through_access,
 )
 from humpback.api.ratelimit import rate_limit
-from humpback.auth import access, identities, oidc
+from humpback.auth import access, identities
 from humpback.db.models import UserIdentity
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -167,19 +167,14 @@ async def _mine(
         for i in linked
     ):
         offer = claimed.email or claimed.subject
-    team = (await access.config(db, settings) or access.Config("", "")).team
-    provider = await oidc.config(db, settings, cipher)
-
-    def named(issuer: str) -> str | None:
-        same = provider is not None and issuer.rstrip("/") == provider.issuer.rstrip("/")
-        return provider.name if same and provider else None
+    names = await identities.naming(db, settings, cipher)
 
     return IdentitiesOut(
         linked=[
             IdentityOut(
                 id=i.id,
-                kind="access" if i.issuer == team else "oidc",
-                name="Cloudflare Access" if i.issuer == team else named(i.issuer),
+                kind=names.kind(i.issuer),
+                name=names.name(i.issuer),
                 issuer=i.issuer,
                 email=i.email,
                 created_at=i.created_at,
@@ -188,7 +183,7 @@ async def _mine(
             for i in linked
         ],
         access=offer,
-        oidc=provider.name if provider else None,
+        oidc=names.provider_name,
     )
 
 

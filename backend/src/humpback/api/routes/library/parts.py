@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.api.deps import DbDep
 from humpback.api.schemas import (
     AboutTextOut,
+    AlbumArtistOut,
     AlbumLyricsOut,
     AlbumSummary,
     CoverOf,
@@ -43,6 +44,7 @@ from humpback.db.models import (
 from humpback.gigs.seen_live import seen_live, times_seen
 from humpback.history import stats
 from humpback.library.queries import plays_of, visible
+from humpback.plugins import store as plugin_store
 from humpback.sync.parse import core_title, normalise_artist
 from humpback.tags.lyrics_kinds import Kind, best
 from humpback.tags.read import LYRICS_READER
@@ -144,6 +146,21 @@ async def _albums(
     found = rows.all()
     videos = await album_videos(db, conn.library_id, [a.item_key for a, _, _ in found])
     ranks = await play_ranks(db, user_id, conn, [a.item_key for a, _, _ in found])
+    # (Whose a split release is: its artists' names.)
+    split = {a.item_key: [a.artist_item_key, *a.other_artist_keys] for a, _, _ in found}
+    split = {key: by for key, by in split.items() if len(by) > 1}
+    names: dict[int | None, str] = {}
+    if split:
+        names = dict(
+            (
+                await db.execute(
+                    select(Artist.item_key, Artist.title).where(
+                        Artist.library_id == conn.library_id,
+                        Artist.item_key.in_({key for by in split.values() for key in by if key}),
+                    )
+                )
+            ).all()
+        )
     return [
         AlbumSummary(
             item_key=a.item_key,
@@ -162,6 +179,11 @@ async def _albums(
                 if a.item_key in videos
                 else None
             ),
+            artists=[
+                AlbumArtistOut(item_key=key, title=names[key])
+                for key in split.get(a.item_key, [])
+                if key is not None and key in names
+            ],
         )
         for a, rating, plays in found
     ]
@@ -500,7 +522,8 @@ async def about_for(
         if any(about.due(rows.get(source), now) for source in asked):
             await worker.enqueue_about(kind, mbid)
         looking = any(source not in rows for source in asked)
-    for place in places:
+    plugins = await plugin_store.names(db, on=True)  # (a plugin's text shows while it's on)
+    for place in [*places, *(p for p in rows if p in plugins)]:
         if place in off:
             continue
         if place == about.NFO:
@@ -527,7 +550,7 @@ async def about_for(
             return (
                 AboutTextOut(
                     text=row.text,
-                    source=about.NAMES.get(row.source, row.source),
+                    source=about.NAMES.get(row.source) or plugins.get(row.source, row.source),
                     url=row.url,
                     licence=row.licence,
                 ),

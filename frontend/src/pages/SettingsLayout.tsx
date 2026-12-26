@@ -90,7 +90,7 @@ const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
     tone: 'error',
     text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and shared secret).',
   },
-  failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again in a moment.' },
+  failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again.' },
   full: { tone: 'error', text: 'You already have the maximum number of scrobble services. Remove one to add Last.fm.' },
 }
 

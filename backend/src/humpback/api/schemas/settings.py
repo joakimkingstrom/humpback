@@ -33,6 +33,8 @@ class GameSettings(BaseModel):
 
 
 BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive", "servers"]
+# A picture plugin's tab (humpback.plugins.pictures): where what it finds is kept.
+PluginTab = Annotated[str, Field(pattern=r"^plugin:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")]
 CoverTab = Literal[
     "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "upload", "servers"
 ]  # fmt: skip
@@ -248,6 +250,12 @@ class PlayerSettings(BaseModel):
     skip_fade_seconds: int = Field(
         default=3, ge=1, le=10, description="How long a fade when you skip takes."
     )
+    skip_talk: bool = Field(
+        default=False,
+        description="Talk at the start and end of a track (a spoken intro, a word to the "
+        "crowd, a skit at the end) is skipped: it starts where the music does and ends where "
+        "the talk begins. Not between tracks that follow each other on an album.",
+    )
     autoplay: bool = Field(
         default=True,
         description="When what you started ends (an album, a playlist, an artist, a mix; not "
@@ -414,6 +422,7 @@ TrackColumnId = Literal[
     "number",
     "title",
     "artist",
+    "album_artist",
     "album",
     "year",
     "length",
@@ -645,6 +654,17 @@ class Preferences(BaseModel):
         default_factory=list,
         max_length=8,
         description="Album covers: the sources' tabs in this order (others after them).",
+    )
+    # (Picture plugins' tabs are kept apart from the built-in sources': apps know those.)
+    cover_plugin_default: PluginTab | None = Field(
+        default=None,
+        description="Album covers: a picture plugin's tab (plugin:<id>) an album opens on, "
+        "while the plugin's on; else cover_source.",
+    )
+    cover_plugin_tabs: list[PluginTab] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Album covers: picture plugins' tabs in this order, before Search.",
     )
     cover_low_px: Literal[600, 1000, 1500] | None = Field(
         default=None,

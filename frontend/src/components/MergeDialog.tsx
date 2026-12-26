@@ -74,8 +74,11 @@ export function MergeDialog({
   const what = kind === 'artist' ? 'artist' : 'album'
 
   if (other && item) {
-    // (Unless chosen: the one with a MusicBrainz ID, else the one the menu was opened on.)
-    const kept = keep ?? (other.mbid && !item.mbid ? other.item_key : item.item_key)
+    // (Unless chosen: the one with a MusicBrainz ID, else the one with more in it, as the menu
+    // is mostly opened on the odd one out.)
+    const size = (side: MergeSide) => side.albums ?? side.tracks ?? 0
+    const better = Boolean(other.mbid) === Boolean(item.mbid) ? size(other) > size(item) : Boolean(other.mbid)
+    const kept = keep ?? (better ? other.item_key : item.item_key)
     const away = kept === item.item_key ? other.item_key : item.item_key
     return (
       <Dialog

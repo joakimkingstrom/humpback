@@ -1,0 +1,30 @@
+{
+  "humpback_plugin": 1,
+  "id": "guardian-music",
+  "name": "The Guardian (Music, Open Platform)",
+  "version": "1.0.0",
+  "author": "Humpback",
+  "about": "Music stories from the Guardian's Open Platform, with their pictures.",
+  "homepage": "https://open-platform.theguardian.com",
+  "kind": "news",
+  "hosts": ["content.guardianapis.com"],
+  "key": { "label": "API key", "where": "https://open-platform.theguardian.com/access/" },
+  "ask": {
+    "url": "https://content.guardianapis.com/search?section=music&from-date={date.from}&order-by=newest&page-size=50&show-fields=trailText,thumbnail&api-key={key}",
+    "by": "all",
+    "most_per_day": 48
+  },
+  "answer": {
+    "items": "$.response.results[*]",
+    "fields": {
+      "id": "$.id",
+      "title": "$.webTitle",
+      "link": "$.webUrl",
+      "published": "$.webPublicationDate",
+      "summary": "$.fields.trailText",
+      "image": "$.fields.thumbnail"
+    }
+  },
+  "shared": { "may_pass_on": false, "terms": "https://www.theguardian.com/open-platform/terms-and-conditions" },
+  "attribution": "News from The Guardian"
+}

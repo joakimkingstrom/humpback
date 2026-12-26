@@ -199,6 +199,14 @@ class LibraryOut(BaseModel):
         description="With \"all\": one friend's library on its own (its pairing's id, as the "
         "shared libraries list gives it): only what that server has is seen.",
     )
+    my_library_made: bool = Field(
+        default=False, description="You've made a library of your own within this one."
+    )
+    my_library_on: bool = Field(
+        default=False,
+        description="It's what you see: lists, search, games, and radios keep to it. "
+        '`shared` is then never "all": libraries shared with you are left out of it.',
+    )
 
 
 class LibrarySharedIn(BaseModel):
@@ -269,7 +277,10 @@ class AdminUserOut(BaseModel):
     last_login_at: dt.datetime | None
     server_count: int
     has_password: bool = False
-    plex: bool = True
+    openid: list[str] = Field(
+        description="The OpenID providers linked to the account, by name (OpenID, when it isn't "
+        "the one set up here). Cloudflare Access isn't counted.",
+    )
 
 
 class AdminUserIn(BaseModel):
@@ -327,13 +338,26 @@ class ConnectionStatus(BaseModel):
     link: str | None = Field(default=None, description="Where it's set up or fixed.")
 
 
+class NotificationPart(BaseModel):
+    title: str
+    detail: str | None
+
+
 class NotificationOut(BaseModel):
     id: int
+    ids: list[int] = Field(
+        description="All it stands for: more than one when several of a type that came close "
+        "together are shown as one. Read, dismiss, and hide each of them."
+    )
     level: Literal["warning", "error", "info"] = Field(
         description="warning / error: something needs a look; info: news (new gigs)."
     )
     title: str
     detail: str | None
+    parts: list[NotificationPart] = Field(
+        description="What each of several shown as one says, the newest first; empty for one "
+        "alone, and for new music, whose title and detail give the total."
+    )
     link: str | None
     instance: bool = Field(description="About this Humpback (for admins), not just you.")
     first_at: dt.datetime

@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { orderStations, radioKeys, stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { useDragOrder } from '../dragOrder'
-import { startStation, usePlayer } from '../player/engine'
+import { usePlayer } from '../player/engine'
+import { startStation } from '../player/playingOn'
 import { stationLine } from '../player/stations'
 import { Tooltip } from './Tooltip'
 import { Spinner } from './ui'
@@ -67,7 +68,7 @@ export function StationTile({ libraryId, station: st }: { libraryId: number; sta
       </button>
       <span className="mt-2 block truncate text-sm font-medium">{st.name}</span>
       <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : stationLine(st)}</span>
-      <Tooltip content="Edit the station" className="absolute right-2 top-2">
+      <Tooltip content="Edit the radio" className="absolute right-2 top-2">
         <button
           type="button"
           aria-label={`Edit ${st.name}`}

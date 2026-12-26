@@ -1,13 +1,12 @@
-"""Plugins (humpback.plugins): admins add them (from an address or a file), switch them on,
-give them their key, check them, and remove them. Everyone can see which are on, to name
-what they found."""
+"""Plugins (humpback.plugins): admins add them (from the plugin index, an address or a file),
+switch them on, give them their key, check them, update them from the index, and remove
+them. Everyone can see which are on, to name what they found."""
 
 from __future__ import annotations
 
 import datetime as dt
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
@@ -18,13 +17,25 @@ from humpback.api.schemas import (
     PluginChangeIn,
     PluginCheckOut,
     PluginFileIn,
+    PluginFromIndexIn,
+    PluginIndexEntryOut,
+    PluginIndexOut,
     PluginInUseOut,
     PluginKeyOut,
     PluginOut,
 )
-from humpback.artwork import fetch
-from humpback.db.models import AlbumRating, LiveSeen, LiveSettings, LiveShow, Plugin
-from humpback.plugins import asking, kinds, run, store
+from humpback.db.models import (
+    AboutText,
+    AlbumRating,
+    LiveSeen,
+    LiveSettings,
+    LiveShow,
+    NewsFeed,
+    Plugin,
+    TrackLyrics,
+)
+from humpback.plugins import asking, index, kinds, run, store
+from humpback.plugins.download import DownloadError, download
 from humpback.plugins.manifest import ManifestError
 
 router = APIRouter(prefix="/api/admin/plugins", tags=["admin"])
@@ -39,6 +50,13 @@ CHECK_ALBUM = {
     "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
 }
 CHECK_ARTIST = {"artist.name": "Radiohead", "artist.mbid": "a74b1b7f-71a5-4011-9441-d0b5e4122711"}
+CHECK_TRACK = {
+    **CHECK_ARTIST,
+    "track.title": "Karma Police",
+    "track.mbid": "",  # (none to hand: a plugin asking by it finds nothing here)
+    "track.duration_s": "264",
+    "album.title": "OK Computer",
+}
 LONDON = (51.5074, -0.1278, 100)
 
 
@@ -53,6 +71,7 @@ def _out(row: Plugin) -> PluginOut:
         about=m.about,
         homepage=m.homepage,
         kind=m.kind,
+        pictures=m.answer.pictures,
         by=m.ask.by,
         hosts=m.hosts,
         attribution=m.attribution,
@@ -90,47 +109,10 @@ async def plugins(db: DbDep, _: AdminDep) -> list[PluginOut]:
     return out
 
 
-async def _public(host: str) -> str:
-    try:
-        addresses = await fetch.resolver(host)
-    except (OSError, UnicodeError) as exc:
-        raise asking.AskError(f"Couldn't find {host}.") from exc
-    if not addresses or not all(fetch.is_public(a) for a in addresses):
-        raise asking.AskError(f"{host} isn't on the public internet.")
-    return addresses[0]
-
-
-async def _download(url: str) -> bytes:
-    """A plugin's file from its address: https, public, 64 KB at most."""
-    if not url.startswith("https://"):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "The address must start with https://."
-        )
-    try:
-        async with (
-            httpx.AsyncClient(
-                transport=fetch.GuardedTransport(_public),
-                follow_redirects=True,
-                max_redirects=3,
-                timeout=20,
-            ) as client,
-            client.stream("GET", url, headers={"User-Agent": asking.USER_AGENT}) as resp,
-        ):
-            if resp.status_code != 200:
-                raise HTTPException(
-                    status.HTTP_502_BAD_GATEWAY, f"The address answered {resp.status_code}."
-                )
-            body = bytearray()
-            async for chunk in resp.aiter_bytes():
-                body += chunk
-                if len(body) > 64 * 1024:
-                    raise HTTPException(
-                        status.HTTP_422_UNPROCESSABLE_CONTENT,
-                        "A plugin's file can be 64 KB at most.",
-                    )
-    except httpx.HTTPError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't fetch it: {exc}") from exc
-    return bytes(body)
+def _failed(exc: DownloadError | index.IndexProblem) -> HTTPException:
+    if isinstance(exc, DownloadError):
+        return HTTPException(exc.status, str(exc))
+    return HTTPException(status.HTTP_409_CONFLICT, str(exc))
 
 
 async def _added(db: DbDep, body: bytes | str, origin: str, url: str | None) -> PluginOut:
@@ -146,13 +128,79 @@ async def _added(db: DbDep, body: bytes | str, origin: str, url: str | None) -> 
 @router.post("/address", response_model=PluginOut, status_code=status.HTTP_201_CREATED)
 async def add_from_address(body: PluginAddressIn, db: DbDep, _: AdminDep) -> PluginOut:
     """A plugin from its address (off until it's switched on)."""
-    return await _added(db, await _download(body.url.strip()), "address", body.url.strip())
+    url = body.url.strip()
+    try:
+        file = await download(url)
+    except DownloadError as exc:
+        raise _failed(exc) from exc
+    return await _added(db, file, "address", url)
 
 
 @router.post("/file", response_model=PluginOut, status_code=status.HTTP_201_CREATED)
 async def add_from_file(body: PluginFileIn, db: DbDep, _: AdminDep) -> PluginOut:
     """A plugin from its file (off until it's switched on)."""
     return await _added(db, body.text, "file", None)
+
+
+@router.get("/index", response_model=PluginIndexOut)
+async def plugin_index(db: DbDep, settings: SettingsDep, _: AdminDep) -> PluginIndexOut:
+    """What the plugin index lists (fetched at most every ten minutes), each with whether
+    it's added here and whether the index has another version of it."""
+    url = index.url_of(settings)
+    try:
+        listed = await index.entries(settings)
+    except (DownloadError, index.IndexProblem) as exc:
+        return PluginIndexOut(url=url, plugins=[], error=str(exc))
+    added = {row.id: row.sha256 for row in await store.listed(db)}
+    return PluginIndexOut(
+        url=url,
+        plugins=[
+            PluginIndexEntryOut(
+                **e.model_dump(exclude={"file"}),
+                added=e.id in added,
+                update=e.id in added and added[e.id] != e.sha256,
+            )
+            for e in listed
+        ],
+        error=None,
+    )
+
+
+@router.post("/index", response_model=PluginOut, status_code=status.HTTP_201_CREATED)
+async def add_from_index(
+    body: PluginFromIndexIn, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> PluginOut:
+    """A plugin from the index, as it lists it now (off until it's switched on)."""
+    try:
+        _entry, file, url = await index.fetch(settings, body.id)
+    except (DownloadError, index.IndexProblem) as exc:
+        raise _failed(exc) from exc
+    return await _added(db, file, "index", url)
+
+
+@router.post("/{plugin_id}/update", response_model=PluginOut)
+async def update_from_index(
+    plugin_id: str, db: DbDep, settings: SettingsDep, _: AdminDep
+) -> PluginOut:
+    """The version the index lists now, in place of the one added (from the index or not).
+    Its key and switch are kept; it's switched off if it now needs a key it hasn't got."""
+    row = await _found(db, plugin_id)
+    try:
+        _entry, file, url = await index.fetch(settings, plugin_id)
+        store.replace(row, file, "index", url)
+    except (DownloadError, index.IndexProblem) as exc:
+        raise _failed(exc) from exc
+    except ManifestError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await notifications.unstuck(db, f"plugin:{plugin_id}")
+    await notifications.unstuck(db, f"{index.UPDATE}{plugin_id}")
+    await db.commit()
+    if store.manifest_of(row).kind == "news" and row.on:
+        from humpback.worker import enqueue_news_refresh
+
+        await enqueue_news_refresh()
+    await db.refresh(row)
+    return _out(row)
 
 
 @router.put("/{plugin_id}", response_model=PluginOut)
@@ -173,19 +221,29 @@ async def change(
         if not body.on:
             await notifications.unstuck(db, f"plugin:{plugin_id}")
     await db.commit()
+    if body.on is not None and store.manifest_of(row).kind == "news":
+        from humpback.worker import enqueue_news_refresh
+
+        await enqueue_news_refresh()  # (its stories now, or gone now)
     await db.refresh(row)
     return _out(row)
 
 
 @router.delete("/{plugin_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove(plugin_id: str, db: DbDep, _: AdminDep) -> None:
-    """The plugin, and everything it found."""
+    """The plugin, and everything it found (but not pictures chosen from it: those are the
+    library's)."""
     row = await _found(db, plugin_id)
     source = f"plugin:{plugin_id}"
     await db.execute(delete(AlbumRating).where(AlbumRating.source == source))
     await db.execute(delete(LiveShow).where(LiveShow.source == source))
     await db.execute(delete(LiveSeen).where(LiveSeen.source == source))
+    await db.execute(delete(AboutText).where(AboutText.source == source))
+    # (Lyrics it found are looked up again, as if never found.)
+    await db.execute(delete(TrackLyrics).where(TrackLyrics.source == source))
+    await db.execute(delete(NewsFeed).where(NewsFeed.url == source))  # (and its stories)
     await notifications.unstuck(db, source)
+    await notifications.unstuck(db, f"{index.UPDATE}{plugin_id}")
     await db.delete(row)
     await db.commit()
 
@@ -214,8 +272,17 @@ async def check(
     if manifest.key is not None and key is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Give it its {manifest.key.label} first.")
     plugin = store.Active(row, manifest, key)
-    if manifest.kind == "album_rating":
+    if manifest.kind == "album_rating" or (
+        manifest.kind in ("text", "picture") and manifest.ask.by == "album"
+    ):
         values, asked_for = CHECK_ALBUM, "Radiohead · OK Computer"
+    elif manifest.kind in ("text", "picture"):
+        values, asked_for = CHECK_ARTIST, "Radiohead"
+    elif manifest.kind == "lyrics":
+        values, asked_for = CHECK_TRACK, "Radiohead · Karma Police"
+    elif manifest.kind == "news":
+        since = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=14)
+        values, asked_for = {"date.from": since.isoformat()}, "the last two weeks"
     else:
         live = await db.get(LiveSettings, admin.id)
         lat, lon, radius = (
@@ -262,6 +329,7 @@ async def in_use(db: DbDep, _: UserDep) -> list[PluginInUseOut]:
                 source=m.source,
                 name=m.name,
                 kind=m.kind,
+                pictures=m.answer.pictures,
                 attribution=m.attribution,
                 homepage=m.homepage,
             )

@@ -1,7 +1,7 @@
 import { useArtistPastGigs } from '../../api/gigs'
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../../player/quickMenu'
-import { start as startPlaying, usePlayer } from '../../player/engine'
+import { start as startPlaying, usePlayingKey } from '../../player/playingOn'
 import { usePlayMode } from '../../player/mode'
 import { CoverOf } from '../../components/Covers'
 import { SongVersions } from '../../components/SongVersions'
@@ -42,8 +42,7 @@ export function TrackList({
   const previews = useTrackPreviews()
   const play = usePlayMode()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
-  const player = usePlayer()
-  const nowKey = player.libraryId === libraryId ? (player.items[player.index]?.item_key ?? null) : null
+  const nowKey = usePlayingKey(libraryId)
   const twoTap = usePlayerSettings().tap === 'two'
   const songTarget = (t: Schemas['TrackOut']): MenuTarget => ({
     kind: 'song',

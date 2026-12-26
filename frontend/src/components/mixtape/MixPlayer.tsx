@@ -26,6 +26,7 @@ export function MixPlayer({
   lasts,
   stream,
   top,
+  end,
 }: {
   kind: MixKind
   look: MixLook
@@ -38,6 +39,8 @@ export function MixPlayer({
   stream: (n: number) => string
   /** Instead of the usual header (the maker's preview: a way back). */
   top?: ReactNode
+  /** At the end of the usual header (a link's page: open it in the app). */
+  end?: ReactNode
 }) {
   const tape = kind === 'tape'
   const audio = useRef<HTMLAudioElement>(null)
@@ -351,14 +354,15 @@ export function MixPlayer({
         }}
       />
       <header
-        className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute left-[max(1.5rem,var(--app-bar-left))] right-[max(1.5rem,var(--app-bar-right))] top-4'}`}
+        className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 flex-wrap px-5 pt-4' : 'absolute left-[max(1.5rem,var(--app-bar-left))] right-[max(1.5rem,var(--app-bar-right))] top-4'}`}
       >
         {top ?? (
           <>
             <Wordmark />
-            <span>
+            <span className={narrow && end ? 'order-last w-full' : ''}>
               {by} {tape ? 'made you a mix tape' : 'burned you a CD'}
             </span>
+            {end}
           </>
         )}
       </header>

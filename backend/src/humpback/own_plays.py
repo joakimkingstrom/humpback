@@ -89,6 +89,17 @@ def player_of(user_agent: str | None, device: str | None = None) -> str | None:
     return " · ".join(p for p in parts if p) or None
 
 
+def kind_of(user_agent: str | None) -> str:
+    """What kind of player it is, for its icon: "phone" (the iPhone app), "desktop" (the
+    desktop app) or "browser"."""
+    said = user_agent or ""
+    if _IOS_APP.search(said):
+        return "phone"
+    if "HumpbackDesktop/" in said:
+        return "desktop"
+    return "browser"
+
+
 def device_name(said: str | None) -> str | None:
     """A device's name as an app sends it (URL-encoded), kept short and plain: no control
     characters, spaces as one."""

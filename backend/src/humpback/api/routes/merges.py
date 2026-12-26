@@ -14,7 +14,7 @@ from humpback.api.deps import AdminDep, DbDep
 from humpback.api.schemas import MergeCandidatesOut, MergeIn, MergeOut, MergeSide, MergesOut
 from humpback.db.models import Album, Artist, Library, OwnMerge, Track
 from humpback.federation import shared
-from humpback.library.queries import like_pattern
+from humpback.library.queries import by_artist, like_pattern
 from humpback.sync.parse import normalise_artist, normalise_title
 
 router = APIRouter(prefix="/api/merges", tags=["library"])
@@ -32,7 +32,7 @@ async def _library(db: DbDep) -> Library:
 async def _artists(db: DbDep, sid: int, where: list[ColumnElement[bool]]) -> list[MergeSide]:
     albums = (
         select(func.count())
-        .where(Album.library_id == sid, Album.artist_item_key == Artist.item_key)
+        .where(Album.library_id == sid, by_artist(Artist.item_key))
         .scalar_subquery()
     )
     rows = await db.execute(
@@ -120,7 +120,7 @@ async def candidates(
         where.append(
             or_(
                 Album.title_norm == normalise_title(found[0].title),
-                Album.artist_item_key == artist,
+                by_artist(artist),
             )
         )
     return MergeCandidatesOut(item=found[0], candidates=await _albums(db, sid, where))
