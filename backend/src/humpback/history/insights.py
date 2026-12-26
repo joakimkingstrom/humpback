@@ -18,6 +18,7 @@ from sqlalchemy import and_, extract, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import Gig
+from humpback.library.queries import LONG_ENOUGH
 from humpback.ratings import scale as rating_scale
 
 # --- on this day ---------------------------------------------------------------------------
@@ -429,8 +430,8 @@ class RediscoverSong:
 # release; hidden when any of them was hidden. A song is its track artist and normalised
 # title (a compilation's copy is the artist's own, not Various Artists'). Plays: Plex's
 # count or the whole history's, whichever is higher (the history includes Plex's plays,
-# when they were captured).
-_SONGS = """
+# when they were captured). None of the short ones (skits and the like).
+_SONGS = f"""
     WITH songs AS (
         SELECT (array_agg(t.item_key ORDER BY s.user_rating DESC NULLS LAST,
                           al.year NULLS LAST, t.item_key))[1] AS item_key,
@@ -445,10 +446,10 @@ _SONGS = """
         LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         LEFT JOIN hidden_songs h
           ON h.user_id = :user_id AND h.library_id = t.library_id AND h.item_key = t.item_key
-        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections) AND {LONG_ENOUGH}
         GROUP BY coalesce(t.artist_key, t.artist_item_key::text), t.title_norm
     )
-"""
+"""  # noqa: S608
 
 _REDISCOVER_WHERE: dict[RediscoverKind, tuple[str, str]] = {
     # Loved, played before, but not for a year.

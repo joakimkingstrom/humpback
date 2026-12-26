@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import my_library
 from humpback.db.models import LibraryConnection, MoarAdded, Track
-from humpback.library.queries import visible
+from humpback.library.queries import long_enough, visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import AnyClient
 from humpback.ratings import scale as rating_scale
@@ -155,6 +155,7 @@ async def _by_artist(
             .where(
                 *where,
                 Track.artist_key == song.artist_key,
+                long_enough(),
                 Track.title_norm.not_in(titles),  # (nor another version of one of them)
                 Track.item_key.not_in(left_out) if left_out else Track.item_key.is_not(None),
             )

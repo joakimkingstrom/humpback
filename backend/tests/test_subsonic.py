@@ -13,16 +13,23 @@ import httpx
 import numpy as np
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Listen, TrackAnalysis, UserItemState
+from humpback.db.models import Listen, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _keys, _library
 
 pytestmark = pytest.mark.db
+
+
+async def _full_length(sid: int) -> None:
+    """The test's files last a second, and short tracks are never picked."""
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Track).where(Track.library_id == sid).values(duration_ms=200_000))
+        await db.commit()
 
 
 async def _app_password(owner: httpx.AsyncClient) -> tuple[str, str]:
@@ -128,6 +135,7 @@ async def test_the_library_is_there_to_browse_and_search(
     folder: Path,  # noqa: F811
 ) -> None:
     owner, _, sid = await _library(app, plex, folder)
+    await _full_length(sid)
     rest = Rest(owner, *await _app_password(owner))
     keys = await _keys(sid)
 
@@ -471,6 +479,7 @@ async def test_what_sounds_alike_and_the_way_between(
     folder: Path,  # noqa: F811
 ) -> None:
     owner, _, sid = await _library(app, plex, folder)
+    await _full_length(sid)
     rest = Rest(owner, *await _app_password(owner))
     keys = await _keys(sid)
     android, karma, glory = (

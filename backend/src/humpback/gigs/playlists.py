@@ -35,6 +35,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_setlistfm_api_key
 from humpback.db.models import Artist, Gig, GigPlaylist, LibraryConnection, LiveShow, Playlist, User
 from humpback.gigs.imports import ImportError_, setlistfm_search
+from humpback.library.queries import LONG_ENOUGH
 from humpback.live.merge import merge
 from humpback.playlists.definition import Definition
 from humpback.playlists.images import PlaylistArt
@@ -231,7 +232,7 @@ async def gig_setlists(
 
 # One release per song: the best-rated, else the earliest album (not a later live one).
 _MATCH = text(
-    """
+    f"""
     SELECT DISTINCT ON (t.title_norm) t.title_norm, t.item_key
     FROM tracks t
     JOIN user_item_state s
@@ -242,8 +243,9 @@ _MATCH = text(
       AND t.title_norm = ANY(:titles)
       AND (t.artist_key = :artist OR ar.name_key = :artist
            OR t.artist_item_key = CAST(:artist_item_key AS bigint))
-    ORDER BY t.title_norm, s.user_rating DESC NULLS LAST, al.year NULLS LAST, t.item_key
-    """
+    ORDER BY t.title_norm, CASE WHEN {LONG_ENOUGH} THEN s.user_rating END DESC NULLS LAST,
+             al.year NULLS LAST, t.item_key
+    """  # noqa: S608
 )
 
 
