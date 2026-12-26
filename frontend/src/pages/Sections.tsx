@@ -1,7 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { usePlayMode } from '../player/mode'
 import { useActiveLibrary } from '../api/library'
-import { WhoseMusic } from '../components/WhoseMusic'
 import { TabNav } from '../components/TabNav'
 import { TAB_ON } from '../components/looks'
 import { PageEnter } from '../components/PageEnter'
@@ -35,6 +34,11 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
         to: '/library/soniverse',
         label: 'Soniverse',
         help: 'Your artists placed by what they sound like, in 3D or 2D: the ones that sound alike sit together.',
+      },
+      {
+        to: '/library/mine',
+        label: 'My library',
+        help: 'Choose which of the server’s artists are yours. Your lists, search, radios, and DJs then keep to them.',
       },
       { to: '/library/rate', label: 'Rate' },
     ],
@@ -78,8 +82,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
   },
 ]
 
-/** Library: three main tabs (Library, Edit, Explore) with the server picker at the end of their
- * row, and the chosen one's pages on a row of their own below. No page title: the header's
+/** Library: three main tabs (Library, Edit, Explore), and the chosen one's pages on a row of their own below. No page title: the header's
  * Library is enough (the page's name is there for screen readers). */
 export function LibraryLayout() {
   const { active } = useActiveLibrary()
@@ -128,7 +131,6 @@ export function LibraryLayout() {
       here={here?.page.to}
       pill={pill}
       focus={focus}
-      active={active}
       title={here ? here.page.label : 'Library'}
     />
   )
@@ -142,7 +144,6 @@ function LibraryTabs({
   here,
   pill,
   focus,
-  active,
   title,
 }: {
   groups: LibraryGroup[]
@@ -150,7 +151,6 @@ function LibraryTabs({
   here: string | undefined
   pill: (s: { isActive: boolean }) => string
   focus: boolean
-  active: ReturnType<typeof useActiveLibrary>['active']
   title: string
 }) {
   const tabs = useSlidingMarker<HTMLElement>(current.label, TAB_ON)
@@ -179,11 +179,6 @@ function LibraryTabs({
               )
             })}
           </nav>
-          {active && (
-            <div className="mb-1.5 flex shrink-0 items-center gap-2">
-              <WhoseMusic server={active} />
-            </div>
-          )}
         </div>
         <nav
           ref={pages.box}
