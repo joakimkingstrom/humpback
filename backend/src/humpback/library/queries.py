@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import BigInteger, ColumnElement, and_, any_, cast, func, or_, select
+from sqlalchemy import BigInteger, ColumnElement, and_, any_, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import aliased
 
@@ -22,6 +22,21 @@ from humpback.db.models import (
     Track,
     UserItemState,
 )
+
+# Shorter than this is almost always a skit, an intro, or talk, often rated low only so it
+# isn't played by mistake: never picked by a radio or a DJ, and its rating counts for nothing.
+# (Played on purpose, in an album or a playlist it was put in, it's a track like any other.)
+SHORT_MS = 90_000
+# The same in SQL, for a track `t`. (One whose length isn't known isn't short.)
+LONG_ENOUGH = f"coalesce(t.duration_ms NOT BETWEEN 1 AND {SHORT_MS - 1}, true)"
+
+
+def is_short(duration_ms: int | None) -> bool:
+    return duration_ms is not None and 0 < duration_ms < SHORT_MS
+
+
+def long_enough() -> ColumnElement[bool]:
+    return func.coalesce(~Track.duration_ms.between(1, SHORT_MS - 1), true())
 
 
 def in_my_library(

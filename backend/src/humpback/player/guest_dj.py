@@ -41,6 +41,7 @@ from humpback.db.models import (
     UserItemState,
 )
 from humpback.federation import shared
+from humpback.library.queries import long_enough
 from humpback.player import dj_log, no_sound
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import (
@@ -200,9 +201,9 @@ def _who() -> Any:
 async def _sample(
     db: AsyncSession, conn: LibraryConnection, user_id: int, *where: Any, years: bool = False
 ) -> list[Track]:
-    """Up to SAMPLE of the tracks the person can see that match, taken at random. `years`:
-    the album is joined, for a `where` on its year."""
-    query = select(Track).where(_seen(conn, user_id), *where)
+    """Up to SAMPLE of the tracks the person can see that match, none of them short, taken
+    at random. `years`: the album is joined, for a `where` on its year."""
+    query = select(Track).where(_seen(conn, user_id), long_enough(), *where)
     if years:
         query = query.join(
             Album,

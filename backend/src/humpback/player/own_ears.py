@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_file, work_pool
 from humpback.db.models import Track, TrackAnalysis, UserItemState
+from humpback.library.queries import long_enough
 
 # The numbers made for "sounds alike" (the ones the likeness rounds judge by default).
 KIND = "effnet_track"
@@ -37,7 +38,18 @@ class OwnEars:
     user_id: int | None = None
 
     async def _seen(self, keys: list[int]) -> list[int]:
-        if self.user_id is None or not keys:
+        """Those of them that can be picked: long enough, and the person can see them."""
+        if not keys:
+            return keys
+        long = set(
+            await self.db.scalars(
+                select(Track.item_key).where(
+                    Track.library_id == self.library_id, Track.item_key.in_(keys), long_enough()
+                )
+            )
+        )
+        keys = [key for key in keys if key in long]
+        if self.user_id is None:
             return keys
         can = set(
             await self.db.scalars(
