@@ -294,7 +294,7 @@ function Degrees({ view }: { view: TvDegrees }) {
     <>
       <Top
         name="Six degrees"
-        where={`Round ${view.number} of ${view.of} · ${round.clicks} ${round.clicks === 1 ? 'click' : 'clicks'}`}
+        where={`Round ${view.number} of ${view.of} · ${round.clicks} ${round.clicks === 1 ? 'step' : 'steps'}`}
         score={turnScore(view)}
         party={view.party}
       />
@@ -313,12 +313,12 @@ function Degrees({ view }: { view: TvDegrees }) {
             {endHeadline(end)}
           </p>
           <p className="text-[2vw] text-[#f1efe9]/75">
-            {end.outcome === 'reached' ? `${end.clicks} ${end.clicks === 1 ? 'click' : 'clicks'}` : `${at.title} was as far as it got`}
+            {end.outcome === 'reached' ? `${end.clicks} ${end.clicks === 1 ? 'step' : 'steps'}` : `${at.title} was as far as it got`}
             {end.points ? ` · ${formatCount(end.points.total)} points` : ''}
           </p>
           {!(end.outcome === 'reached' && end.clicks === end.shortest) && (
             <div className="space-y-[0.6vw]">
-              <p className="text-[1.3vw] uppercase tracking-[.18em] text-[#f1efe9]/55">The shortest way: {end.shortest} clicks</p>
+              <p className="text-[1.3vw] uppercase tracking-[.18em] text-[#f1efe9]/55">The shortest way: {end.shortest} steps</p>
               <Trail path={end.way} />
             </div>
           )}
