@@ -6101,6 +6101,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Artist Logo Source
+         * @description A header logo as a source for the artist's round picture, so both use the same logo:
+         *     one of fanart.tv's (`id`), one chosen before (`version`), or the one the header has now
+         *     (neither). The server's owner only.
+         */
+        post: operations["artist_logo_source_api_libraries__library_id__library_artists__item_key__fanart_logo_source_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/library/artists/{item_key}/fanart/logo/adjust": {
         parameters: {
             query?: never;
@@ -6541,6 +6563,47 @@ export interface paths {
          *     popular and shuffle).
          */
         post: operations["pick_again_api_libraries__library_id__artwork_artists__item_key__pick_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Round Source
+         * @description The logo the artist's round picture (or one of its versions) was made from, so the
+         *     header can have the same one. 422, with why, when there's none to use.
+         */
+        get: operations["round_source_api_libraries__library_id__artwork_artists__item_key__source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/artwork/artists/{item_key}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Round Original
+         * @description The uploaded logo the artist's round picture (or one of its versions) was made from.
+         */
+        get: operations["round_original_api_libraries__library_id__artwork_artists__item_key__original_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13841,6 +13904,11 @@ export interface components {
             thumb: string;
             /** Label */
             label: string | null;
+            /**
+             * Id
+             * @description fanart.tv's: its id for the logo.
+             */
+            id?: string | null;
             /** Likes */
             likes: number | null;
             /** Width */
@@ -18382,6 +18450,26 @@ export interface components {
              * @description #RRGGBB blended over the logo.
              */
             tint?: string | null;
+        };
+        /** LogoSourceIn */
+        LogoSourceIn: {
+            /**
+             * Id
+             * @description One of fanart.tv's.
+             */
+            id?: string | null;
+            /**
+             * Version
+             * @description One chosen for the header before.
+             */
+            version?: number | null;
+        };
+        /** LogoSourceOut */
+        LogoSourceOut: {
+            /** @description To preview and apply as the round picture's source. */
+            source: components["schemas"]["SourceSpec"];
+            /** @description How the logo is adjusted in the header. */
+            adjust: components["schemas"]["LogoAdjust"] | null;
         };
         /** LyricLineOut */
         LyricLineOut: {
@@ -24710,6 +24798,31 @@ export interface components {
              * @description The fewest times in a row (of those runs).
              */
             shortest: number;
+        };
+        /**
+         * RoundSourceOut
+         * @description What a round picture was made from (one of these), for the header's logo to be the same.
+         */
+        RoundSourceOut: {
+            /**
+             * Id
+             * @description fanart.tv's id for the logo.
+             */
+            id?: string | null;
+            /**
+             * Token
+             * @description A search find, as a signed reference.
+             */
+            token?: string | null;
+            text?: components["schemas"]["TextLogo"] | null;
+            /**
+             * Original
+             * @description An upload: its file is at `/original`.
+             * @default false
+             */
+            original: boolean;
+            /** @description How the logo was adjusted for the round picture. */
+            transform: components["schemas"]["Transform"];
         };
         /**
          * RoundVersionOut
@@ -40210,6 +40323,42 @@ export interface operations {
             };
         };
     };
+    artist_logo_source_api_libraries__library_id__library_artists__item_key__fanart_logo_source_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     artist_logo_adjust_api_libraries__library_id__library_artists__item_key__fanart_logo_adjust_put: {
         parameters: {
             query?: never;
@@ -41062,6 +41211,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    round_source_api_libraries__library_id__artwork_artists__item_key__source_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    round_original_api_libraries__library_id__artwork_artists__item_key__original_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { LogoAdjust } from '../api/artistLogos'
+import type { Transform } from '../api/artwork'
 
 /** Nothing adjusted: the logo as it was chosen. */
 export const PLAIN_LOGO: LogoAdjust = { contrast: 1, invert: false, greyscale: false, white: false, tint: null }
+
+/** An artist's round picture as it starts: the logo as it is, with a margin, on black. */
+export const DEFAULT_TRANSFORM: Transform = { ...PLAIN_LOGO, fit: true, zoom: 1, background: '#000000' }
 
 /** Whether nothing is changed. */
 export function isPlain(a: LogoAdjust): boolean {

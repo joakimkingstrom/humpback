@@ -9,6 +9,10 @@ export type CandidateSource = 'fanart' | 'search' | PluginTab
 export type SourceSpec = Schemas['SourceSpec']
 export type Transform = Schemas['Transform']
 
+/** A round picture to be: made from a source (`id`: fanart.tv's, `file`: the upload, for the
+ * header to have the same logo), one made before, or unlocked (the library's own again). */
+export type RoundPick = { source: SourceSpec; id?: string | null; file?: File } | { version: number } | { unlock: true }
+
 const PAGE = 60
 
 export const artworkKeys = {
@@ -342,8 +346,22 @@ export function useRoundVersions(libraryId: number, key: number, enabled = true)
   })
 }
 
-export const roundVersionUrl = (libraryId: number, key: number, id: number) =>
-  `/api/libraries/${libraryId}/artwork/artists/${key}/versions/${id}?small=true`
+export const roundVersionUrl = (libraryId: number, key: number, id: number, small = true) =>
+  `/api/libraries/${libraryId}/artwork/artists/${key}/versions/${id}${small ? '?small=true' : ''}`
+
+/** Save what was picked for an artist's round picture. */
+export function useSaveRound(libraryId: number, key: number) {
+  const apply = useApplyArtwork(libraryId)
+  const use = useUseRoundVersion(libraryId)
+  const unlock = useUnlockArtist(libraryId)
+  return useMutation({
+    mutationFn: async ({ pick, transform }: { pick: RoundPick; transform: Transform }) => {
+      if ('source' in pick) await apply.mutateAsync({ key, source: pick.source, transform })
+      else if ('version' in pick) await use.mutateAsync({ key, id: pick.version })
+      else await unlock.mutateAsync(key)
+    },
+  })
+}
 
 /** One of the artist's round pictures again, locked. */
 export function useUseRoundVersion(libraryId: number) {

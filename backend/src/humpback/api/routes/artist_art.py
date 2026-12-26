@@ -17,6 +17,7 @@ from humpback.api.routes.artwork import MAX_UPLOAD, candidates_out, get_artist, 
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas.artwork import CandidatesOut
 from humpback.artwork.images import LogoAdjust
+from humpback.artwork.service import SourceSpec
 from humpback.artwork.text import TextLogo
 from humpback.db.instance import get_cover_sources_off
 
@@ -72,6 +73,18 @@ class ChoiceIn(BaseModel):
     id: str | None = Field(default=None, pattern=artist_art.PICTURE_ID.pattern)
     token: str | None = Field(default=None, max_length=4096)
     text: TextLogo | None = None
+
+
+class LogoSourceIn(BaseModel):
+    id: str | None = Field(
+        default=None, pattern=artist_art.PICTURE_ID.pattern, description="One of fanart.tv's."
+    )
+    version: int | None = Field(default=None, description="One chosen for the header before.")
+
+
+class LogoSourceOut(BaseModel):
+    source: SourceSpec = Field(description="To preview and apply as the round picture's source.")
+    adjust: LogoAdjust | None = Field(description="How the logo is adjusted in the header.")
 
 
 class SpotIn(BaseModel):
@@ -285,6 +298,30 @@ async def artist_logo_plain(
         media_type=discover_art.media_type(body),
         headers={"Cache-Control": "private, no-cache"},
     )
+
+
+@router.post("/{item_key}/fanart/logo/source", response_model=LogoSourceOut)
+async def artist_logo_source(
+    library_id: int,
+    item_key: int,
+    body: LogoSourceIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> LogoSourceOut:
+    """A header logo as a source for the artist's round picture, so both use the same logo:
+    one of fanart.tv's (`id`), one chosen before (`version`), or the one the header has now
+    (neither). The server's owner only."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    try:
+        source, adjust = await artist_art.logo_source(
+            db, http, settings, artist, body.id, body.version
+        )
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return LogoSourceOut(source=source, adjust=adjust)
 
 
 @router.put("/{item_key}/fanart/logo/adjust", status_code=status.HTTP_204_NO_CONTENT)

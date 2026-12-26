@@ -47,6 +47,7 @@ from humpback.api.schemas import (
     ImportEntryOut,
     ImportMatchOut,
     ImportPreviewOut,
+    RoundSourceOut,
     RoundVersionOut,
     RoundVersionsOut,
     TextJobIn,
@@ -435,6 +436,7 @@ def candidates_out(
                 width=c.width,
                 height=c.height,
                 up_to=c.extra.get("up_to"),
+                id=c.extra.get("id") or None,
                 **_popular((counts or {}).get(str(c.extra.get("id")))),
             )
         )
@@ -653,6 +655,62 @@ async def pick_again(
     work = await db.get(ArtistArtwork, (artist.library_id, artist.item_key))
     picks = await own_pictures.chosen(db, artist.library_id, own_pictures.PICKED)
     return artist_out(artist, work, await round_art.locked(db, artist), picks.get(item_key))
+
+
+async def _made_from(
+    db: AsyncSession, settings: Settings, artist: Artist, version: int | None
+) -> round_art.MadeFrom:
+    try:
+        return await round_art.made_from(db, settings, artist, version)
+    except artist_art.NoChoice as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("/artists/{item_key}/source", response_model=RoundSourceOut)
+async def round_source(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    version: int | None = None,
+) -> RoundSourceOut:
+    """The logo the artist's round picture (or one of its versions) was made from, so the
+    header can have the same one. 422, with why, when there's none to use."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    made = await _made_from(db, settings, artist, version)
+    return RoundSourceOut(
+        id=made.fanart_id,
+        token=art.sign_ref(settings, made.url) if made.url else None,
+        text=made.text,
+        original=made.original is not None,
+        transform=made.transform,
+    )
+
+
+@router.get(
+    "/artists/{item_key}/original",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/png": {}}}, 422: {}},
+)
+async def round_original(
+    library_id: int,
+    item_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    version: int | None = None,
+) -> RawResponse:
+    """The uploaded logo the artist's round picture (or one of its versions) was made from."""
+    conn = await owner_connection(db, user, library_id)
+    artist = await get_artist(db, user, conn, item_key)
+    made = await _made_from(db, settings, artist, version)
+    if made.original is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "It wasn't uploaded.")
+    return RawResponse(
+        made.original, media_type="image/png", headers={"Cache-Control": "private, no-cache"}
+    )
 
 
 @router.get("/artists/{item_key}/versions", response_model=RoundVersionsOut)
