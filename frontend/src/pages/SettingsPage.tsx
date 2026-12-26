@@ -285,7 +285,7 @@ function FontBrowser({
       ) : page.isError ? (
         <Notice tone="error">{errorMessage(page.error)}</Notice>
       ) : !page.data.available ? (
-        <Notice tone="warn">Google Fonts couldn’t be reached. Try again later.</Notice>
+        <Notice tone="warn">Google Fonts couldn’t be reached. Try again.</Notice>
       ) : page.data.items.length === 0 ? (
         <p className="text-muted">No Google Fonts match “{query}”.</p>
       ) : (

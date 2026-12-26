@@ -1330,7 +1330,7 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: 'Tracks can’t be played right now: Humpback may be down. Try again in a while.' })
+    set({ status: 'paused', error: 'Tracks can’t play right now. The server may be down. Try again.' })
     log(`${MAX_FAILURES} tracks in a row couldn’t be played: stopped`)
     return
   }
