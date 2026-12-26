@@ -699,7 +699,7 @@ function TrackList({
           aria-label="The back of the album"
           className="absolute inset-x-5 top-3 z-10 rounded-xl bg-black/85 p-4 text-sm text-white shadow-xl backdrop-blur [animation:fade-in_.3s_ease-out]"
         >
-          <p>The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.</p>
+          <p>The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this radio'} stays a surprise.</p>
           <div className="mt-3 flex justify-end gap-2">
             <button
               type="button"
@@ -939,7 +939,7 @@ function Info({
           label="Previous"
           onClick={previous}
           d="M19 20 9 12l10-8v16ZM5 19V5"
-          off={player.station && !player.station.rules.back ? 'No going back on this station' : undefined}
+          off={player.station && !player.station.rules.back ? 'No going back on this radio' : undefined}
         />
         <Tooltip content={busy ? 'Pause' : 'Play'}>
           <button
@@ -966,7 +966,7 @@ function Info({
           onClick={() => next('click')}
           onHold={() => next('hold')}
           d="m5 4 10 8-10 8V4ZM19 5v14"
-          off={player.station && !player.station.rules.skip ? 'No skipping on this station' : undefined}
+          off={player.station && !player.station.rules.skip ? 'No skipping on this radio' : undefined}
         />
         {/* (Repeat, the DJ and MOAR! are this player's own: not while controlling another.) */}
         {!other && (
@@ -977,7 +977,7 @@ function Info({
               onClick={cycleRepeat}
               d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
               badge={player.repeat === 'one' ? '1' : undefined}
-              off={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : undefined}
+              off={radioLike(player) ? 'No repeating on this radio: it plays on like a real one' : undefined}
             />
             <span className="ml-auto flex items-center gap-1 pl-2">
               <DjButton big />

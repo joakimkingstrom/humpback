@@ -207,7 +207,7 @@ async def order_stations(
     )
     by_id = {s.id: s for s in rows}
     if len(set(body.ids)) != len(body.ids) or any(i not in by_id for i in body.ids):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not your stations, or one twice")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not your radios, or one twice")
     given = set(body.ids)
     for position, station in enumerate(
         [by_id[i] for i in body.ids] + [s for s in rows if s.id not in given]

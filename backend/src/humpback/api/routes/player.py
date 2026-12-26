@@ -1216,7 +1216,7 @@ async def tune_station(
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
-            raise HTTPException(status.HTTP_409_CONFLICT, "No station is playing this queue")
+            raise HTTPException(status.HTTP_409_CONFLICT, "No radio is playing this queue")
         _warm(background, user, conn)
         return await _playing(db, conn, client, queue_id, x_humpback_player)
     except LibraryError as exc:
