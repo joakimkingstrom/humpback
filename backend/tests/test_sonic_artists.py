@@ -88,6 +88,10 @@ async def test_sounds_like_on_a_library_of_our_own(
         await db.execute(delete(SoniversePoint))
         await db.commit()
         assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
+        # So does one placed before the genres came from the tags too.
+        await db.execute(update(SoniversePoint).values(genres=None))
+        await db.commit()
+        assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         assert await sonic_artists.scan_due(db, data_dir) == {}
         later = dt.datetime.now(dt.UTC) + dt.timedelta(days=2)
         assert await sonic_artists.scan_due(db, data_dir, later) == {}

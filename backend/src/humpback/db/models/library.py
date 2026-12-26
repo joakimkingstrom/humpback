@@ -598,6 +598,9 @@ class SoniversePoint(Base):
     # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
     genre: Mapped[str] = mapped_column(String(20))
     style: Mapped[str | None] = mapped_column(String(100))
+    # My library's genres (humpback.genres.Genre), the main one first; none until the next scan
+    # for one placed before they were kept.
+    genres: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class MyLibrary(TimestampMixin, Base):

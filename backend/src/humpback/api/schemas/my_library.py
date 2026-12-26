@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from humpback.my_library import MOST_DEGREES, Genre, Rule
+from humpback.genres import Genre
+from humpback.my_library import MOST_DEGREES, Rule
 
 
 class MyLibraryOut(BaseModel):

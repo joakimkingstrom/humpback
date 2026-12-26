@@ -181,7 +181,6 @@ async def artists_to_choose(library_id: int, db: DbDep, user: UserDep) -> list[M
             Artist.title,
             Artist.thumb,
             Artist.popularity,
-            SoniversePoint.genre,
             SoniversePoint.style,
         )
         .outerjoin(
@@ -198,12 +197,12 @@ async def artists_to_choose(library_id: int, db: DbDep, user: UserDep) -> list[M
             name=name,
             thumb=thumb,
             tracks=tracks[key],
-            genres=list(my_library.genres_of(genre, style)) if genre is not None else [],
+            genres=list(sounds.genres.get(key, ())),
             style=style,
             popularity=popularity,
             alike=len(sounds.alike(key)),
         )
-        for key, name, thumb, popularity, genre, style in rows.all()
+        for key, name, thumb, popularity, style in rows.all()
         if key in tracks
     ]
 

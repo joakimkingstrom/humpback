@@ -24,13 +24,17 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import my_library, sonic_file, soniverse
+from humpback import genres, my_library, sonic_file, soniverse
 from humpback.db.models import (
+    Album,
+    Artist,
+    ItemTag,
     Library,
     SonicImport,
     SonicNeighbour,
     SonicScan,
     SoniversePoint,
+    Tag,
     Track,
     TrackAnalysis,
 )
@@ -94,6 +98,33 @@ def nearest_of(keys: list[int], matrix: Any, most: int = NEIGHBOURS) -> dict[int
     return out
 
 
+async def _tagged(db: AsyncSession, library_id: int) -> dict[int, list[set[str]]]:
+    """The genre and style tags of each artist's albums, and their own as one more."""
+    kinds = Tag.kind.in_(("genre", "style"))
+    own = await db.execute(
+        select(Artist.item_key, Artist.item_key, Tag.name)
+        .join(
+            ItemTag,
+            (ItemTag.library_id == Artist.library_id) & (ItemTag.item_key == Artist.item_key),
+        )
+        .join(Tag, Tag.id == ItemTag.tag_id)
+        .where(Artist.library_id == library_id, kinds)
+    )
+    albums = await db.execute(
+        select(Album.artist_item_key, Album.item_key, Tag.name)
+        .join(
+            ItemTag,
+            (ItemTag.library_id == Album.library_id) & (ItemTag.item_key == Album.item_key),
+        )
+        .join(Tag, Tag.id == ItemTag.tag_id)
+        .where(Album.library_id == library_id, Album.artist_item_key.is_not(None), kinds)
+    )
+    out: dict[int, dict[int, set[str]]] = {}
+    for artist, item, name in [*own, *albums]:
+        out.setdefault(artist, {}).setdefault(item, set()).add(name)
+    return {artist: list(items.values()) for artist, items in out.items()}
+
+
 async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     """Work out a server's artists' neighbours from our own analysis, and their places on
     the soniverse, and keep them. Returns how many links were found."""
@@ -112,17 +143,19 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
         if artist is not None:
             tracks.setdefault(artist, []).append(audio_id)
             styles.setdefault(artist, []).extend(heard or [])
+    tagged = await _tagged(db, library_id)
     was = await db.execute(select(SoniversePoint).where(SoniversePoint.library_id == library_id))
     before = {
         p.artist_item_key: soniverse.Point(
-            p.x, p.y, p.z, p.u, p.v, p.crowd3, p.crowd2, p.genre, p.style
+            p.x, p.y, p.z, p.u, p.v, p.crowd3, p.crowd2, p.genre, p.style, p.genres
         )
         for p in was.scalars()
     }
 
     def work_out() -> tuple[dict[int, list[int]], dict[int, soniverse.Point]]:
         keys, matrix = fingerprints(data_dir, tracks)
-        return nearest_of(keys, matrix), soniverse.place(keys, matrix, styles, before)
+        kinds = {k: genres.genres_of(tagged.get(k, []), styles.get(k, [])) for k in keys}
+        return nearest_of(keys, matrix), soniverse.place(keys, matrix, kinds, before)
 
     found, places = await asyncio.to_thread(work_out) if tracks else ({}, {})
     links = [
@@ -163,7 +196,9 @@ async def scan_due(
     look (not a day later), when it has artists to place. Returns the links found, by server."""
     now = now or dt.datetime.now(dt.UTC)
     placed = select(SoniversePoint.library_id).where(
-        SoniversePoint.library_id == SonicImport.library_id
+        SoniversePoint.library_id == SonicImport.library_id,
+        # (Placed before My library's genres were worked out: once more.)
+        SoniversePoint.genres.is_not(None),
     )
     rows = await db.execute(
         select(

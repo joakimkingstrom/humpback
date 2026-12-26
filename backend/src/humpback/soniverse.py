@@ -10,34 +10,22 @@ genre pull harder, so genres keep to themselves on a flat map.
 Worked out with the sonic neighbours (at most once a day), each time starting from where
 everybody was the day before and turned to match, so the map stays where people left it.
 
-An artist's genre is one of eight broad genres, or Other, from the styles the analyser
-heard in their tracks; their style is the likeliest of those in that genre.
+An artist's genre is one of eight broad genres, or Other, from their music's tags and what
+the analyser heard in their tracks (humpback.genres).
 """
 
 from __future__ import annotations
 
 import math
-from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
+from humpback import genres
+
 # The broad genres, in the order the map lists them.
 GENRES = ("rock", "pop", "electronic", "hiphop", "funk", "jazz", "classical", "folk", "other")
-# The analyser's top-level genres (Discogs), as broad genres. Anything else is Other.
-BROAD = {
-    "Rock": "rock",
-    "Pop": "pop",
-    "Electronic": "electronic",
-    "Hip Hop": "hiphop",
-    "Funk / Soul": "funk",
-    "Blues": "funk",
-    "Jazz": "jazz",
-    "Classical": "classical",
-    "Folk, World, & Country": "folk",
-}
-
 # How many artists each one is pulled towards, and pushed away from for each of those.
 NEAR = 15
 PUSHES = 5
@@ -69,27 +57,8 @@ class Point:
     crowd2: float
     genre: str
     style: str | None
-
-
-def genre_of(styles: list[list[Any]]) -> tuple[str, str | None]:
-    """An artist's broad genre and likeliest style in it, from their tracks' styles (all of
-    them together: [["Rock---Doom Metal", 0.62], ...])."""
-    by_genre: dict[str, float] = defaultdict(float)
-    by_style: dict[tuple[str, str], float] = defaultdict(float)
-    for entry in styles:
-        try:
-            label, score = str(entry[0]), float(entry[1])
-        except IndexError, TypeError, ValueError:
-            continue
-        top, _, style = label.partition("---")
-        genre = BROAD.get(top, "other")
-        by_genre[genre] += score
-        by_style[(genre, style or top)] += score
-    if not by_genre:
-        return "other", None
-    genre = max(by_genre, key=lambda g: (by_genre[g], -GENRES.index(g)))
-    mine = {style: score for (g, style), score in by_style.items() if g == genre}
-    return genre, max(mine, key=lambda s: (mine[s], s)) if mine else None
+    # (My library's genres, the main one first: humpback.genres.Genre.)
+    genres: list[str] | None = None
 
 
 def _with_genre(matrix: Any, genres: list[str], pull: float) -> Any:
@@ -266,23 +235,23 @@ def crowding(places: Any) -> Any:
 def place(
     keys: list[int],
     matrix: Any,
-    styles: dict[int, list[list[Any]]],
+    found: dict[int, tuple[tuple[genres.Genre, ...], str | None]],
     before: dict[int, Point] | None = None,
     seed: int = 0,
 ) -> dict[int, Point]:
     """Every artist's place on the soniverse (`keys` and `matrix`: their fingerprints;
-    `styles`: all their tracks' styles; `before`: last time's places)."""
+    `found`: their genres and style, from humpback.genres; `before`: last time's places)."""
     if not keys:
         return {}
-    found = [genre_of(styles.get(key, [])) for key in keys]
-    genres = [genre for genre, _ in found]
+    theirs = [found.get(key, (("other",), None)) for key in keys]
+    broad = [genres.broad(own[0]) for own, _ in theirs]
     was3 = was2 = None
     if before and any(key in before for key in keys):
         nan = (math.nan,) * 3
         was3 = np.array([(p.x, p.y, p.z) if (p := before.get(k)) else nan for k in keys])
         was2 = np.array([(p.u, p.v) if (p := before.get(k)) else nan[:2] for k in keys])
-    in3 = layout(matrix, genres, 3, PULL_3D, seed, was3, GENRE_LINKS_3D)
-    in2 = layout(matrix, genres, 2, PULL_2D, seed + 1, was2, GENRE_LINKS_2D)
+    in3 = layout(matrix, broad, 3, PULL_3D, seed, was3, GENRE_LINKS_3D)
+    in2 = layout(matrix, broad, 2, PULL_2D, seed + 1, was2, GENRE_LINKS_2D)
     c3, c2 = crowding(in3), crowding(in2)
     return {
         key: Point(
@@ -293,8 +262,9 @@ def place(
             v=round(float(in2[row, 1]), 5),
             crowd3=round(float(c3[row]), 4),
             crowd2=round(float(c2[row]), 4),
-            genre=genre,
+            genre=broad[row],
             style=style[:100] if style else None,
+            genres=list(own),
         )
-        for row, (key, (genre, style)) in enumerate(zip(keys, found, strict=True))
+        for row, (key, (own, style)) in enumerate(zip(keys, theirs, strict=True))
     }
