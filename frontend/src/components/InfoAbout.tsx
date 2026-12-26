@@ -1,7 +1,8 @@
+import { AlbumArtistButtons } from './AlbumArtists'
 import type { ReactNode } from 'react'
 import type { Schemas } from '../api/client'
 import { useLinerNotes, useMbCredits, type Credit, type LinerFile, type LinerNotes, type MbCredits } from '../api/info'
-import { formatBytes, formatCount, formatCountInText, formatDate, formatDuration } from '../format'
+import { albumBy, formatBytes, formatCount, formatCountInText, formatDate, formatDuration } from '../format'
 import { infoLink as link } from './looks'
 import { CutText } from './Tooltip'
 import { TrackSound } from './TrackSound'
@@ -31,7 +32,7 @@ export function InfoAbout({
   track: Track | null
   onTrack: (key: number) => void
   onAlbum?: () => void
-  onArtist?: () => void
+  onArtist?: (itemKey?: number) => void
 }) {
   const liner = useLinerNotes(libraryId, album.item_key)
   const mb = useMbCredits(libraryId, album.item_key)
@@ -132,7 +133,7 @@ function TrackAbout({
   liner?: LinerNotes
   mb: Mb
   onAlbum?: () => void
-  onArtist?: () => void
+  onArtist?: (itemKey?: number) => void
 }) {
   const mine = liner?.tracks.find((t) => t.item_key === track.item_key)
   const theirs = mb.data?.tracks.find((t) => t.item_key === track.item_key)
@@ -152,7 +153,7 @@ function TrackAbout({
               [
                 'Artist',
                 artist && onArtist && !track.original_title ? (
-                  <button type="button" onClick={onArtist} className={link}>
+                  <button type="button" onClick={() => onArtist()} className={link}>
                     {artist}
                   </button>
                 ) : (
@@ -234,7 +235,7 @@ function AlbumAbout({
   liner?: LinerNotes
   mb: Mb
   onTrack: (key: number) => void
-  onArtist?: () => void
+  onArtist?: (itemKey?: number) => void
 }) {
   const release = liner?.release
   const sound = liner?.sound
@@ -257,13 +258,7 @@ function AlbumAbout({
             rows={[
               [
                 'Artist',
-                album.artist_title && onArtist ? (
-                  <button type="button" onClick={onArtist} className={link}>
-                    {album.artist_title}
-                  </button>
-                ) : (
-                  album.artist_title
-                ),
+                album.artist_title && onArtist ? <AlbumArtistButtons album={album} onArtist={onArtist} className={link} /> : albumBy(album),
               ],
               ['Released', released(album, liner)],
               ['Label', [release?.label, release?.catalog_number].filter(Boolean).join(' · ')],

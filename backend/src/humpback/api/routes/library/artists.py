@@ -85,6 +85,7 @@ from humpback.library.queries import (
     artist_has_tag,
     artist_sort_key,
     artist_sort_name,
+    by_artist,
     first_key,
     like_pattern,
     name_order,
@@ -763,7 +764,7 @@ async def get_artist(
             db,
             user,
             conn.library_id,
-            await _albums(db, user.id, conn, Album.artist_item_key == item_key),
+            await _albums(db, user.id, conn, by_artist(item_key)),
         ),
         top_tracks=await _with_lyrics(
             db,

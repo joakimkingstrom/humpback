@@ -1,9 +1,10 @@
+import { AlbumArtistButtons } from './AlbumArtists'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
 import { imageUrl, useActiveLibrary, useAlbum } from '../api/library'
 import { labelInset, mainColour, NO_COLOUR, recordInches, rgb, vinylLook, vinylOf, type Rgb } from '../albumArt'
-import { formatCount, formatCountInText, formatDate } from '../format'
+import { albumBy, formatCount, formatCountInText, formatDate } from '../format'
 import { useConfirm } from './Confirm'
 import { Dialog } from './Dialog'
 import { InfoAbout } from './InfoAbout'
@@ -70,10 +71,10 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
   const before = trail.length ? trail.at(-1) : undefined
   const backTo = before === undefined ? null : before === null ? a?.title : a?.tracks.find((t) => t.item_key === before)?.title
   const toArtist = a?.artist_item_key
-    ? () =>
+    ? (itemKey?: number) =>
         guard(() => {
           onClose()
-          void navigate(`/library/artists/${a.artist_item_key}`)
+          void navigate(`/library/artists/${itemKey ?? a.artist_item_key}`)
         })
     : undefined
   const openAlbum = track ? () => go(null) : undefined
@@ -210,21 +211,14 @@ function Byline({
 }: {
   album: Album
   track: Album['tracks'][number] | null
-  onArtist?: () => void
+  onArtist?: (itemKey?: number) => void
   onAlbum?: () => void
 }) {
-  const artist = track?.original_title ?? album.artist_title
+  const artist = track?.original_title ?? albumBy(album)
   const link = 'rounded-sm underline decoration-border underline-offset-2 hover:decoration-accent'
   return (
     <p className="truncate text-sm text-muted">
-      {artist &&
-        (onArtist && !track?.original_title ? (
-          <button type="button" onClick={onArtist} className={link}>
-            {artist}
-          </button>
-        ) : (
-          artist
-        ))}
+      {artist && (onArtist && !track?.original_title ? <AlbumArtistButtons album={album} onArtist={onArtist} className={link} /> : artist)}
       {artist && ' · '}
       {track && onAlbum ? (
         <button type="button" onClick={onAlbum} className={link}>

@@ -1693,9 +1693,9 @@ def test_an_artist_goes_by_their_own_name() -> None:
     assert names(split + second + alone) == {
         ruin: ("Aerial Ruin", "Aerial Ruin"),
         pan: ("Panopticon", "Panopticon"),
+        other: ("Nechochwen", "Nechochwen"),
     }
     found = own_library.read(split + second, "/music")
-    assert {a.title for a in found.artists.values()} == {"Aerial Ruin", "Panopticon"}
     # The tracks say who they're by where that's someone else.
     assert [t.row["original_title"] for t in found.tracks.values()] == [
         None,
@@ -1720,6 +1720,69 @@ def test_an_artist_goes_by_their_own_name() -> None:
     # Merged by hand: the one kept names both, by its own files.
     merged = {"artist": {f"mb:{ruin}": f"mb:{pan}"}, "album": {}}
     assert names(split + alone, merged=merged) == {pan: ("Panopticon", "Panopticon")}
+
+
+def test_a_split_release_is_by_each_of_its_artists() -> None:
+    """An album two artists share, each with tracks of their own; not one they made together."""
+
+    def album(folder: str, by: str, *artists: str, ids: bool = False) -> list[Any]:
+        def tags(n: int, artist: str) -> dict[str, Any]:
+            said = {"albumartist": by, "artist": artist, "album": folder, "title": f"{n}"}
+            if ids:
+                lead = artist.split(" feat. ")[0]
+                known = {"One": 1, "Two": 2, "Three": 3}
+                said["musicbrainz_artistid"] = (
+                    f"{known[lead] * 11111111}-1111-4111-8111-111111111111"
+                )
+                first = by.split(" / ")[0]
+                said["musicbrainz_albumartistid"] = (
+                    f"{known[first] * 11111111}-1111-4111-8111-111111111111"
+                )
+            return {**said, "track": n}
+
+        return [
+            (hash((folder, n)), f"{folder}/{n:02}.flac", 1, 100.0, 1000, tags(n, artist))
+            for n, artist in enumerate(artists, 1)
+        ]
+
+    def shown(files: list[Any], **more: Any) -> Any:
+        """The one album's artists, and who its tracks are listed under and say they're by."""
+        found = own_library.read(files, "/music", **more)
+        [a] = [a for a in found.albums.values() if a.title == "A"]
+        name = {k: v.title for k, v in found.artists.items()}
+        return (
+            [name[a.artist], *(name[o] for o in a.others)],
+            [
+                (name[t.artist], t.row["original_title"])
+                for t in found.tracks.values()
+                if t.album == a.identity
+            ],
+        )
+
+    for ids in (False, True):
+        assert shown(album("A", "One / Two", "Two", "One", "Two feat. X", ids=ids)) == (
+            ["One", "Two"],
+            [("Two", "Two"), ("One", None), ("Two", "Two feat. X")],
+        )
+        assert shown(album("A", "One / Two / Three", "One", "Two", "Three", ids=ids))[0] == [
+            "One",
+            "Two",
+            "Three",
+        ]
+    # A name with a separator of its own is one artist.
+    assert shown(album("A", "Me & You / Two", "Me & You", "Two"))[0] == ["Me & You", "Two"]
+
+    # Made together, or by one of them with a guest: one artist, as it says.
+    for tracks in (("One & Two", "One & Two"), ("One", "One"), ("One", "One & Two")):
+        assert shown(album("A", "One & Two", *tracks))[0] == ["One & Two"]
+    assert shown(album("A", "Various Artists", "One", "Two"))[0] == ["Various Artists"]
+
+    # An artist merged into another is that one here too, and two merged into one are one.
+    files = album("A", "One / Two", "One", "Two") + album("B", "Three", "Three")
+    into = {"artist": {"name:two": "name:three"}, "album": {}}
+    assert shown(files, merged=into)[0] == ["One", "Three"]
+    into = {"artist": {"name:two": "name:one"}, "album": {}}
+    assert len(shown(files, merged=into)[0]) == 1
 
 
 def test_artists_merged_by_hand_have_one_of_each_album() -> None:
@@ -1770,6 +1833,44 @@ async def test_a_library_split_by_guests_is_put_together_with_its_keys(
     assert dict(await _rows(f"SELECT title, item_key FROM tracks{of}")) == tracks  # noqa: S608
     [(kept,)] = await _rows(f"SELECT item_key FROM albums{of}")  # noqa: S608
     assert kept in albums
+
+
+@pytest.mark.db
+async def test_a_split_release_is_on_each_artists_page(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    root = tmp_path / "music"
+    for album, by, artists in (
+        ("Shared", "One / Two", ("One", "Two")),
+        ("Alone", "Two", ("Two",)),
+    ):
+        for n, artist in enumerate(artists, 1):
+            file = root / by.replace(" / ", " + ") / album / f"{n:02}.flac"
+            make_audio(file)
+            tags = {"artist": artist, "albumartist": by, "album": album, "tracknumber": str(n)}
+            tag_flac(file, title=f"{album} {n}", genre="Folk", **tags)
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(root)}, headers=CSRF)
+    found = await _scanned(owner)
+    assert (found["artists"], found["albums"], found["tracks"]) == (2, 2, 3)
+    [(library,)] = await _rows("SELECT id FROM libraries WHERE kind = 'own'")
+    of = " WHERE library_id = :library"
+    artists = dict(await _rows(f"SELECT title, item_key FROM artists{of}", library=library))  # noqa: S608
+    assert set(artists) == {"One", "Two"}
+
+    base = f"/api/libraries/{library}/library"
+    listed = (await owner.get(f"{base}/artists")).json()["items"]
+    assert {a["title"]: a["album_count"] for a in listed} == {"One": 1, "Two": 2}
+    for name, titles in (("One", {"Shared"}), ("Two", {"Shared", "Alone"})):
+        page = await owner.get(f"{base}/artists/{artists[name]}")
+        assert page.status_code == 200, page.text
+        assert {a["title"] for a in page.json()["albums"]} == titles
+    albums = (await owner.get(f"{base}/albums")).json()["items"]
+    by = {a["title"]: (a["artist_title"], [x["title"] for x in a["artists"]]) for a in albums}
+    assert by == {"Shared": ("One", ["One", "Two"]), "Alone": ("Two", [])}
+    # Found by either artist's name.
+    got = (await owner.get(f"{base}/albums", params={"q": "two"})).json()["items"]
+    assert {a["title"] for a in got} == {"Shared", "Alone"}
 
 
 @pytest.mark.db

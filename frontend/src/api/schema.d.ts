@@ -12090,6 +12090,13 @@ export interface components {
              */
             base: string;
         };
+        /** AlbumArtistOut */
+        AlbumArtistOut: {
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+        };
         /** AlbumArtworkOut */
         AlbumArtworkOut: {
             /**
@@ -12255,6 +12262,11 @@ export interface components {
              * @description Its video cover (cover.mp4 in its folder), to play: an API path.
              */
             video?: string | null;
+            /**
+             * Artists
+             * @description A split release: everyone it's by, its first artist first. Empty for any other album (which has its artist).
+             */
+            artists?: components["schemas"]["AlbumArtistOut"][];
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
             /** Summary */
@@ -12559,6 +12571,11 @@ export interface components {
              * @description Its video cover (cover.mp4 in its folder), to play: an API path.
              */
             video?: string | null;
+            /**
+             * Artists
+             * @description A split release: everyone it's by, its first artist first. Empty for any other album (which has its artist).
+             */
+            artists?: components["schemas"]["AlbumArtistOut"][];
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
         };
@@ -12776,6 +12793,11 @@ export interface components {
              * @description Its video cover (cover.mp4 in its folder), to play: an API path.
              */
             video?: string | null;
+            /**
+             * Artists
+             * @description A split release: everyone it's by, its first artist first. Empty for any other album (which has its artist).
+             */
+            artists?: components["schemas"]["AlbumArtistOut"][];
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
             /** Artist Item Key */
@@ -27146,6 +27168,11 @@ export interface components {
              * @description Its video cover (cover.mp4 in its folder), to play: an API path.
              */
             video?: string | null;
+            /**
+             * Artists
+             * @description A split release: everyone it's by, its first artist first. Empty for any other album (which has its artist).
+             */
+            artists?: components["schemas"]["AlbumArtistOut"][];
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
             /** Artist Item Key */

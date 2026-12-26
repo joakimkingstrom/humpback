@@ -71,7 +71,7 @@ it('moves through the albums with the keys anywhere on the page, saying which on
   expect(screen.getByRole('link', { name: 'Album 3' })).toBeInTheDocument()
   fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
   expect(screen.getByRole('link', { name: 'Album 2' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Portishead' }).parentElement).toHaveTextContent(/Portishead.*1991 · EP · 1 scrobble$/)
+  expect(screen.getByRole('link', { name: 'Portishead' }).closest('p')).toHaveTextContent(/Portishead.*1991 · EP · 1 scrobble$/)
   fireEvent.keyDown(document.body, { key: 'End' })
   expect(screen.getByText('120 of 120')).toBeInTheDocument() // the library's last, not the last fetched
   fireEvent.click(screen.getByRole('button', { name: 'Previous album' }))

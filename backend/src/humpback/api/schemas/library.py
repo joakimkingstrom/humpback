@@ -101,6 +101,11 @@ class AlbumLyricsOut(BaseModel):
 LyricsKind = Literal["word", "synced", "plain", "instrumental", "none"]
 
 
+class AlbumArtistOut(BaseModel):
+    item_key: int
+    title: str
+
+
 class AlbumSummary(BaseModel):
     item_key: int
     title: str
@@ -123,6 +128,11 @@ class AlbumSummary(BaseModel):
     video: str | None = Field(
         default=None,
         description="Its video cover (cover.mp4 in its folder), to play: an API path.",
+    )
+    artists: list[AlbumArtistOut] = Field(
+        default_factory=list,
+        description="A split release: everyone it's by, its first artist first. Empty for any "
+        "other album (which has its artist).",
     )
     lyrics: AlbumLyricsOut | None = Field(
         default=None,
