@@ -417,7 +417,7 @@ export interface paths {
         };
         /**
          * Get Picture
-         * @description Somebody's profile picture (a square JPEG), for anyone signed in.
+         * @description Somebody's profile picture (square, a JPEG or a PNG), for anyone signed in.
          */
         get: operations["get_picture_api_auth_users__user_id__picture_get"];
         put?: never;
