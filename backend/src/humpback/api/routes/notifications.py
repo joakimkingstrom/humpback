@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
+from humpback import new_music
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
 from humpback.api.schemas import (
@@ -17,7 +18,7 @@ from humpback.api.schemas import (
     NotificationsReadIn,
 )
 from humpback.db.models import Notification, NotificationState, User
-from humpback.notifications import SHARED_OFFER, together
+from humpback.notifications import NEW_MUSIC, SHARED_OFFER, together
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -61,17 +62,22 @@ async def list_notifications(db: DbDep, user: UserDep) -> NotificationsOut:
     for kind, group in together([n for n, _ in found]):
         n = group[0]  # the newest
         several = kind if len(group) > 1 else None
+        # (New music is told as one total; the others list what each of them says.)
+        total = new_music.total(group) if several and n.key.startswith(NEW_MUSIC) else None
+        title, detail = total or (n.title, n.detail)
+        if several and not total:
+            title, detail = several.title.format(n=len(group)), None
         items.append(
             NotificationOut(
                 id=n.id,
                 ids=[g.id for g in group],
                 level=n.level,
-                title=several.title.format(n=len(group)) if several else n.title,
-                detail=None if several else n.detail,
+                title=title,
+                detail=detail,
                 parts=[
                     NotificationPart(title=several.part(g.title), detail=g.detail) for g in group
                 ]
-                if several
+                if several and not total
                 else [],
                 link=n.link,
                 instance=n.user_id is None,

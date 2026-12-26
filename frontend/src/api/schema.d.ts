@@ -20330,7 +20330,7 @@ export interface components {
             detail: string | null;
             /**
              * Parts
-             * @description What each of several shown as one says, the newest first; empty for one alone.
+             * @description What each of several shown as one says, the newest first; empty for one alone, and for new music, whose title and detail give the total.
              */
             parts: components["schemas"]["NotificationPart"][];
             /** Link */

@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from sqlalchemy import delete, select, update
@@ -94,6 +95,7 @@ class Problem:
     title: str
     detail: str | None
     link: str | None
+    about: dict[str, Any] | None = None  # what it tells of, for those told as one total
 
 
 def problem_title(name: str, level: str) -> str:
@@ -111,6 +113,7 @@ async def raise_problem(db: AsyncSession, problem: Problem, now: dt.datetime) ->
             title=problem.title,
             detail=problem.detail,
             link=problem.link,
+            about=problem.about,
             first_at=now,
             updated_at=now,
         )
@@ -137,6 +140,7 @@ async def raise_problem(db: AsyncSession, problem: Problem, now: dt.datetime) ->
     if fresh or changed:
         found.level, found.title = problem.level, problem.title
         found.detail, found.link = problem.detail, problem.link
+        found.about = problem.about
         found.updated_at = now
     return found
 
