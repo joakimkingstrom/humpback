@@ -458,6 +458,13 @@ class SearchHit(BaseModel):
     thumb: str | None
     subtitle: str | None = Field(description="Albums and songs: the artist (songs: · album).")
     album_item_key: int | None = Field(default=None, description="Songs: their album.")
+    artist_item_key: int | None = Field(
+        default=None, description="Whose it is: what My library adds or leaves out."
+    )
+    in_my_library: bool | None = Field(
+        default=None,
+        description="While My library is what you see: whether it's in it. None: it isn't.",
+    )
 
 
 class LibrarySearchOut(BaseModel):
@@ -1324,6 +1331,10 @@ class AlbumRatingOut(BaseModel):
 
 class ArtistDetail(ArtistSummary):
     summary: str | None
+    in_my_library: bool | None = Field(
+        default=None,
+        description="While My library is what you see: whether they're in it. None: it isn't.",
+    )
     about: AboutTextOut | None = Field(
         default=None,
         description="What a source has written, for one with no text of its own (`summary`).",

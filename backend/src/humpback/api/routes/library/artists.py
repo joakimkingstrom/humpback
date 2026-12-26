@@ -87,6 +87,7 @@ from humpback.library.queries import (
     artist_sort_name,
     by_artist,
     first_key,
+    in_my_library,
     like_pattern,
     name_order,
     plays_of,
@@ -109,7 +110,7 @@ async def list_artists(
     limit: int = Query(default=60, ge=1, le=200),
 ) -> ArtistPage:
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
@@ -177,7 +178,7 @@ async def _artists_by_country(
     country, not known yet, last either way), then by name. A country is Plex's, else
     MusicBrainz's, which isn't a column, so the order is worked out for the whole list (names
     only) and the page cut from it."""
-    state, cond, _ = visible(Artist, user_id, conn)
+    state, cond, _ = visible(Artist, user_id, conn, mine=True)
     by_name = name_order(artist_sort_name(ignore_articles), key=artist_sort_key(ignore_articles))
     everyone = (
         await db.execute(
@@ -231,7 +232,7 @@ async def artist_index(
     conn = await get_connection(db, user, library_id)
     if sort != "title":
         return []
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
@@ -255,7 +256,7 @@ async def artist_neighbours(
     """The artists just before and after this one, by name as the library lists them (to
     step through artist pages)."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     skip_articles = load_preferences(user).ignore_articles
     name = artist_sort_name(skip_articles)
     folded = artist_sort_key(skip_articles)
@@ -746,6 +747,13 @@ async def get_artist(
     years, years_looking = await _years_active(db, mbid if real else None)
     return ArtistDetail(
         **summary.model_dump(),
+        in_my_library=await db.scalar(
+            select(in_my_library(Artist, user.id, conn.library_id)).where(
+                Artist.library_id == conn.library_id, Artist.item_key == item_key
+            )
+        )
+        if conn.my_library_on
+        else None,
         summary=artist.summary,
         about=about,
         about_looking=about_looking,
@@ -791,6 +799,11 @@ _ARTIST_LINKS = text(
         JOIN user_item_state s
           ON s.user_id = :user_id AND s.library_id = a.library_id AND s.item_key = a.item_key
         WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
+          AND (NOT :mine OR EXISTS (
+              SELECT 1 FROM my_library_artists y
+              WHERE y.user_id = :user_id AND y.library_id = a.library_id
+                AND y.artist_item_key = a.item_key AND y.beyond = 0
+          ))
     ),
     edges AS (
         SELECT sa.artist_item_key AS a, m.item_key AS b
@@ -846,6 +859,7 @@ async def artist_links(
                     "user_id": user.id,
                     "library_id": conn.library_id,
                     "sections": conn.music_section_keys,
+                    "mine": conn.my_library_on,
                 },
             )
         ).all()
@@ -873,7 +887,7 @@ async def sounds_like(
     (humpback.sonic_artists); none while there's none. (Similar artists, by listeners, are
     the artist's own.)"""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     near = await db.execute(
         select(Artist.item_key, Artist.title)
         .join(state, cond)

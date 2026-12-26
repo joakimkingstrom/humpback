@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "51"
+    "version": "52"
   },
   "components": {
     "schemas": {
@@ -1187,6 +1187,16 @@
               }
             ]
           },
+          "in_my_library": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item_key": {
             "type": "integer"
           },
@@ -1646,6 +1656,123 @@
         "required": [
           "status",
           "members"
+        ],
+        "type": "object"
+      },
+      "ByHand": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "left_out_alike": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Chosen": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/ChosenArtist"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "genres": {
+            "items": {
+              "enum": [
+                "rock",
+                "metal",
+                "pop",
+                "electronic",
+                "hiphop",
+                "funk",
+                "jazz",
+                "classical",
+                "folk",
+                "blues",
+                "reggae",
+                "soundtracks",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "left_out_alike": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ChosenArtist": {
+        "properties": {
+          "genre": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rock",
+                  "metal",
+                  "pop",
+                  "electronic",
+                  "hiphop",
+                  "funk",
+                  "jazz",
+                  "classical",
+                  "folk",
+                  "blues",
+                  "reggae",
+                  "soundtracks",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -3762,6 +3889,14 @@
             },
             "type": "array"
           },
+          "my_library_made": {
+            "default": false,
+            "type": "boolean"
+          },
+          "my_library_on": {
+            "default": false,
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -5551,6 +5686,380 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "MyLibraryArtistOut": {
+        "properties": {
+          "genres": {
+            "items": {
+              "enum": [
+                "rock",
+                "metal",
+                "pop",
+                "electronic",
+                "hiphop",
+                "funk",
+                "jazz",
+                "classical",
+                "folk",
+                "blues",
+                "reggae",
+                "soundtracks",
+                "other"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "popularity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "thumb",
+          "tracks",
+          "genres",
+          "style",
+          "popularity"
+        ],
+        "type": "object"
+      },
+      "MyLibraryChoiceIn": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "added",
+              "left_out",
+              "left_out_alike",
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "type": "object"
+      },
+      "MyLibraryDegreeOut": {
+        "properties": {
+          "artists": {
+            "type": "integer"
+          },
+          "degree": {
+            "type": "integer"
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "degree",
+          "artists",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "MyLibraryExampleOut": {
+        "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist": {
+            "type": "string"
+          },
+          "artist_key": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "start_ms": {
+            "type": "integer"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "title",
+          "artist_key",
+          "artist",
+          "album",
+          "thumb",
+          "style",
+          "duration_ms",
+          "start_ms"
+        ],
+        "type": "object"
+      },
+      "MyLibraryExamplesIn": {
+        "properties": {
+          "avoid": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "count": {
+            "default": 8,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Rule"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "type": "object"
+      },
+      "MyLibraryIn": {
+        "properties": {
+          "on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radio_degrees": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Rule"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "type": "object"
+      },
+      "MyLibraryOnIn": {
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "MyLibraryOut": {
+        "properties": {
+          "artists": {
+            "type": "integer"
+          },
+          "made": {
+            "type": "boolean"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "radio_degrees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Rule"
+          },
+          "tracks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "made",
+          "on",
+          "rule",
+          "radio_degrees",
+          "artists",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "MyLibraryPlaceOut": {
+        "properties": {
+          "degree": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "integer"
+          },
+          "like": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "enum": [
+              "everything",
+              "chosen",
+              "genre",
+              "added",
+              "near",
+              "left_out",
+              "alike",
+              "far"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "degree",
+          "why"
+        ],
+        "type": "object"
+      },
+      "MyLibraryPreviewOut": {
+        "properties": {
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/MyLibraryPlaceOut"
+            },
+            "type": "array"
+          },
+          "degrees": {
+            "items": {
+              "$ref": "#/components/schemas/MyLibraryDegreeOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "artists",
+          "degrees"
+        ],
+        "type": "object"
+      },
+      "MyLibraryRadiosIn": {
+        "properties": {
+          "radio_degrees": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "radio_degrees"
+        ],
         "type": "object"
       },
       "MyRequestsOut": {
@@ -9851,6 +10360,31 @@
         ],
         "type": "object"
       },
+      "Rule": {
+        "properties": {
+          "chosen": {
+            "$ref": "#/components/schemas/Chosen"
+          },
+          "degrees": {
+            "default": 0,
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "everything": {
+            "$ref": "#/components/schemas/ByHand"
+          },
+          "way": {
+            "default": "chosen",
+            "enum": [
+              "everything",
+              "chosen"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Rules": {
         "properties": {
           "covers": {
@@ -10117,6 +10651,26 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist_item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_my_library": {
+            "anyOf": [
+              {
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -16414,6 +16968,15 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "whole",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -17676,6 +18239,436 @@
         },
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library": {
+      "delete": {
+        "operationId": "remove_my_library_api_libraries__library_id__my_library_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      },
+      "get": {
+        "operationId": "get_my_library_api_libraries__library_id__my_library_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      },
+      "put": {
+        "operationId": "save_my_library_api_libraries__library_id__my_library_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyLibraryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/artists": {
+      "get": {
+        "operationId": "artists_to_choose_api_libraries__library_id__my_library_artists_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyLibraryArtistOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/artists/{item_key}": {
+      "put": {
+        "operationId": "choose_artist_api_libraries__library_id__my_library_artists__item_key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_key",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyLibraryChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/examples": {
+      "post": {
+        "operationId": "examples_api_libraries__library_id__my_library_examples_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyLibraryExamplesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyLibraryExampleOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/on": {
+      "put": {
+        "operationId": "show_my_library_api_libraries__library_id__my_library_on_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyLibraryOnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/preview": {
+      "post": {
+        "operationId": "preview_api_libraries__library_id__my_library_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryPreviewOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/my-library/radios": {
+      "put": {
+        "operationId": "set_radios_api_libraries__library_id__my_library_radios_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyLibraryRadiosIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibraryOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "my library"
         ]
       }
     },
@@ -20968,6 +21961,15 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "whole",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -22663,6 +23665,6 @@
       }
     }
   },
-  "x-humpback-api-level": 51,
+  "x-humpback-api-level": 52,
   "x-humpback-api-oldest": 48
 }

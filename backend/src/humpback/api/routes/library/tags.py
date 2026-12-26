@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import HTTPException, Query, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, UserDep
@@ -19,6 +19,7 @@ from humpback.library.queries import (
     album_count,
     artist_has_tag,
     first_key,
+    in_my_library,
     plays_of,
     visible,
 )
@@ -38,7 +39,7 @@ async def list_tags(
     """Tags of the artists in your libraries (on the artist or one of their albums),
     counted by artist, most common first."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     # Each artist's own tags, plus their albums' tags, as (artist, tag) pairs.
     own = select(ItemTag.item_key.label("artist_key"), ItemTag.tag_id).where(
         ItemTag.library_id == conn.library_id
@@ -90,7 +91,7 @@ async def get_tag(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tag not found")
 
     # Artists: tagged themselves or on an album.
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     artist_filters = (*where, artist_has_tag(conn.library_id, tag_id))
     name = func.coalesce(Artist.title_sort, Artist.title)
     # Each sort's first key, whether it runs most first, and what breaks ties.
@@ -116,7 +117,7 @@ async def get_tag(
     )
 
     # Albums: tagged themselves.
-    a_state, a_cond, a_where = visible(Album, user.id, conn)
+    a_state, a_cond, a_where = visible(Album, user.id, conn, mine=True)
     album_filters = (
         *a_where,
         Album.item_key.in_(
@@ -196,6 +197,15 @@ async def _related_tags(
     other = aliased(ItemTag)
     mine = aliased(ItemTag)
     shared = func.count(other.item_key)
+    yours: list[ColumnElement[bool]] = []
+    if conn.my_library_on:  # (only what's in the person's own part of the library)
+        artists = select(Artist.item_key).where(
+            Artist.library_id == conn.library_id, in_my_library(Artist, user_id, conn.library_id)
+        )
+        albums = select(Album.item_key).where(
+            Album.library_id == conn.library_id, in_my_library(Album, user_id, conn.library_id)
+        )
+        yours.append(or_(mine.item_key.in_(artists), mine.item_key.in_(albums)))
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name, shared)
         .select_from(mine)
@@ -218,6 +228,7 @@ async def _related_tags(
             mine.tag_id == tag_id,
             other.tag_id != tag_id,
             Tag.kind.in_(("genre", "style", "mood")),
+            *yours,
         )
         .group_by(Tag.id)
         .order_by(shared.desc(), Tag.name)

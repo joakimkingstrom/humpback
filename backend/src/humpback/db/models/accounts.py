@@ -199,6 +199,10 @@ class LibraryConnection(TimestampMixin, Base):
     without_shared: Mapped[bool] = mapped_column(default=False, server_default="false")
     # One friend's library on its own (a pairing): only what that server has is seen.
     shared_peer_id: Mapped[int | None] = mapped_column(ForeignKey("peers.id", ondelete="SET NULL"))
+    # Their own part of the library (humpback.my_library): whether they've made one, and
+    # whether it's what they see.
+    my_library_made: Mapped[bool] = mapped_column(default=False, server_default="false")
+    my_library_on: Mapped[bool] = mapped_column(default=False, server_default="false")
     last_connected_at: Mapped[dt.datetime | None]
     # When the ready-made radio stations were given out (once: deleting one keeps it gone).
     stations_seeded_at: Mapped[dt.datetime | None]

@@ -451,6 +451,21 @@ async def test_a_friends_library_becomes_part_of_ones_own(
     assert everything.json()["shared_friend"] is None
     assert "Dummy" in await _titles(owner, mine, "albums")
 
+    # My library has none of Away's music in it, also once the catalogue is read again;
+    # everything again is a switch away.
+    made = await owner.put(
+        f"/api/libraries/{mine}/my-library", json={"rule": {"way": "everything"}}, headers=CSRF
+    )
+    assert made.status_code == 200 and made.json()["on"] is True, made.text
+    assert await _titles(owner, mine, "artists") == before
+    await _job(peer, always=True)
+    assert await _titles(owner, mine, "artists") == before
+    [now] = [s for s in (await owner.get("/api/libraries")).json() if s["id"] == mine]
+    assert (now["shared"], now["my_library_on"]) == ("mine", True)
+    all_of_it = await owner.put(f"/api/libraries/{mine}/shared", json={"shown": True}, headers=CSRF)
+    assert (all_of_it.json()["shared"], all_of_it.json()["my_library_on"]) == ("all", False)
+    assert "Björk" in await _titles(owner, mine, "artists")
+
     # The header's search: only one's own music to start with; friends' when asked, or
     # when the person prefers it.
     async def searched(**params: Any) -> list[str]:

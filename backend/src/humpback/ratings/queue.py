@@ -124,6 +124,15 @@ _TAG_FILTER = """
 """
 
 
+# The person's own part of the library only (humpback.my_library).
+_MINE = """
+    AND artist_key IN (
+        SELECT y.artist_item_key FROM my_library_artists y
+        WHERE y.user_id = :user_id AND y.library_id = :library_id AND y.beyond = 0
+    )
+"""
+
+
 @dataclass
 class QueueItem:
     item_key: int
@@ -182,9 +191,11 @@ async def build_queue(
     exclude: list[int],
     limit: int,
     tag_id: int | None = None,
+    mine: bool = False,
     rng: random.Random | None = None,
 ) -> list[QueueItem]:
-    """The next `limit` items to rate, leaving out `exclude` (already shown this session)."""
+    """The next `limit` items to rate, leaving out `exclude` (already shown this session).
+    `mine`: only those in the person's own part of the library."""
     rng = rng or random.Random()  # noqa: S311 - shuffling, not security
     fetch = limit if order == "weighted" else max(CANDIDATES, limit)
     base = _BASE[kind]
@@ -199,7 +210,7 @@ async def build_queue(
     query = text(
         f"SELECT * FROM ({base}) items "  # noqa: S608 - constant SQL fragments
         f"WHERE {_POOLS[pool]} AND NOT (item_key = ANY(:exclude)) {known}"
-        f"{_TAG_FILTER if tag_id is not None else ''}"
+        f"{_TAG_FILTER if tag_id is not None else ''}{_MINE if mine else ''}"
         f"ORDER BY {_ORDER_SQL[order]} LIMIT :fetch"
     )
     rows = await db.execute(

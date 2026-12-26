@@ -136,7 +136,7 @@ async def list_albums(
     """Every album, with its artist: searched (by album or artist), filtered by genre, style,
     or mood (the album's or its artist's) and by release type, and sorted."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     kind = Album.release_type
     filters = _album_filters(conn, where, q, tag)
 
@@ -284,7 +284,7 @@ async def album_index(
     conn = await get_connection(db, user, library_id)
     if sort not in (*LETTER_SORTS, *DECADE_SORTS):
         return []
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     filters = _album_filters(conn, where, q, tag)
     if release_type:
         filters.append(Album.release_type == release_type)
@@ -325,7 +325,7 @@ async def recently_added(
     """Albums or artists most recently added (that you can see)."""
     conn = await get_connection(db, user, library_id)
     if kind == "artist":
-        state, cond, where = visible(Artist, user.id, conn)
+        state, cond, where = visible(Artist, user.id, conn, mine=True)
         artists = await db.scalars(
             select(Artist)
             .join(state, cond)
@@ -343,7 +343,7 @@ async def recently_added(
             )
             for a in artists
         ]
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     owner = aliased(Artist)
     rows = await db.execute(
         select(Album, owner.title)

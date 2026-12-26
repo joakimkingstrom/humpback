@@ -29,6 +29,7 @@ from typing import Any
 from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import my_library
 from humpback.api.schemas import GuestDj, RadioSong
 from humpback.db.models import (
     Album,
@@ -325,9 +326,16 @@ async def _guest_songs(
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
     same = (track.artist_item_key, track.title_norm)
+    # Only from My library, and as far outside it as radios go, while that's what the person
+    # sees: but the Encore's, by the artist who's playing anyway.
+    keep = None if dj == "twofer" else await my_library.radio_artists(db, conn)
 
     def fresh(t: Track) -> bool:
-        return t.item_key not in skip and (t.artist_item_key, t.title_norm) != same
+        return (
+            t.item_key not in skip
+            and (t.artist_item_key, t.title_norm) != same
+            and (keep is None or t.artist_item_key in keep)
+        )
 
     # Spread: what was heard lately, and artists in the queue around this one (or this one's),
     # less likely; a hit leaning rather than deciding (popular=True).
@@ -397,9 +405,10 @@ async def _guest_songs(
 
         if on := spread(await alike(near_year), strict=True):
             return one(next(iter(closest(on, 1, weight, rng)), None), f"from {year} ± {YEARS}, ")
-        pool = await _sample(
-            db, conn, user_id, Album.year.between(year - YEARS, year + YEARS), years=True
-        )
+        around = [Album.year.between(year - YEARS, year + YEARS)]
+        if keep is not None:
+            around.append(Track.artist_item_key.in_(keep))
+        pool = await _sample(db, conn, user_id, *around, years=True)
         near_now.clear()
         return one(
             draw(spread([t for t in pool if fresh(t)]), weight, rng),
@@ -414,6 +423,8 @@ async def _guest_songs(
         )
     if dj == "groupie":
         circle = await wider_circle(db, conn.library_id, track.artist_item_key)
+        if keep is not None:
+            circle &= keep
         if not circle:
             why.append("the artist has no wider circle here")
             return DjAnswer([])

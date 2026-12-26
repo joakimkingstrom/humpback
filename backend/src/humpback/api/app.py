@@ -60,6 +60,7 @@ from humpback.api.routes import (
     mixes,
     moar,
     music_requests,
+    my_library,
     new_music,
     news,
     notifications,
@@ -289,6 +290,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         renames,
         lyrics,
         mixes,
+        my_library,
         duplicates,
         scrobblers,
         album_covers,  # before artwork: /artwork/albums isn't an artist

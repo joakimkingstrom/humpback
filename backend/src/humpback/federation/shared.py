@@ -559,6 +559,8 @@ async def settle(db: AsyncSession) -> None:
             db, conn.user_id
         ):
             conn.shared_peer_id = None  # (that friend's gone: everything again)
+        if conn.my_library_on and conn.user_id in having:
+            conn.without_shared = True  # (My library never has a friend's music in it)
         keys = _keys(conn, conn.user_id in having and not conn.without_shared)
         if keys != list(conn.music_section_keys):
             conn.music_section_keys = keys

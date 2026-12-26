@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import my_library
 from humpback.db.models import LibraryConnection, MoarAdded, Track
 from humpback.library.queries import visible
 from humpback.player.own_ears import OwnEars
@@ -113,7 +114,8 @@ async def pick(
     found: Pick | None = None
     if mode == "alike":
         if own is not None:
-            found = await _alike_ours(db, own, song, left_out, rng)
+            keep = await my_library.radio_artists(db, conn)
+            found = await _alike_ours(db, own, song, left_out, rng, keep)
     if found is None:
         found = await _by_artist(db, conn, user_id, song, left_out, at, rng)
     if found is not None:
@@ -183,10 +185,15 @@ async def _artist(db: AsyncSession, track: Track) -> str | None:
 
 
 async def _alike_ours(
-    db: AsyncSession, own: OwnEars, song: Track, left_out: set[int], rng: random.Random
+    db: AsyncSession,
+    own: OwnEars,
+    song: Track,
+    left_out: set[int],
+    rng: random.Random,
+    keep: set[int] | None = None,
 ) -> Pick | None:
     """One that sounds like it by our own analysis: the closest few (one of each title),
-    never just the very closest."""
+    never just the very closest. `keep`: only by these artists (and the song's own)."""
     near = [key for key in await own.nearest(song.item_key) if key not in left_out]
     if not near:
         return None
@@ -201,6 +208,8 @@ async def _alike_ours(
     for key in near:
         track = tracks.get(key)
         if track is None or track.title_norm in titles:
+            continue
+        if keep is not None and track.artist_item_key not in keep | {song.artist_item_key}:
             continue
         titles.add(track.title_norm)
         candidates.append(track)
