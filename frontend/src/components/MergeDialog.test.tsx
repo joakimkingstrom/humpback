@@ -9,6 +9,7 @@ import { closeQuickMenu, openQuickMenu } from '../player/quickMenu'
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let sent: { method: string; url: string; body: unknown }[] = []
 let admin = true
+let opened: { item_key: number; title: string; mbid: string | null; albums: number; thumb: null }
 
 const budgie = { item_key: 194, title: 'Budgie', mbid: 'b1', albums: 9, thumb: null }
 const other = { item_key: 195, title: 'Budgie', mbid: null, albums: 1, thumb: null }
@@ -16,6 +17,7 @@ const other = { item_key: 195, title: 'Budgie', mbid: null, albums: 1, thumb: nu
 beforeEach(() => {
   sent = []
   admin = true
+  opened = other
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -28,7 +30,7 @@ beforeEach(() => {
       }
       if (url === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin })
       if (url === '/api/libraries') return json([{ id: 5, name: 'Music', kind: 'own', music_section_keys: ['1'] }])
-      if (url === '/api/merges/candidates') return json({ item: other, candidates: at.searchParams.get('q') ? [] : [budgie] })
+      if (url === '/api/merges/candidates') return json({ item: opened, candidates: at.searchParams.get('q') ? [] : [budgie] })
       if (url === '/api/merges')
         return json({ merges: [{ id: 3, kind: 'album', title: 'The Stage', into_title: 'The Stage', created_at: '2026-12-12T10:00:00Z' }] })
       return json({ detail: 'no' }, 404)
@@ -71,6 +73,21 @@ it('merges an artist with the one chosen, keeping the version picked', async () 
   fireEvent.click(screen.getByRole('button', { name: /9 albums/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Merge' }))
   await waitFor(() => expect(sent).toEqual([{ method: 'POST', url: '/api/merges', body: { kind: 'artist', away: 195, keep: 194 } }]))
+})
+
+it('suggests keeping the one with the most albums when both have a MusicBrainz ID', async () => {
+  // (Opened on the odd one out, which is where the merge is started from.)
+  opened = { ...other, title: 'Budgie / Another Band', mbid: 'b2' }
+  show()
+  await waitFor(() => {
+    open()
+    expect(screen.getByRole('menuitem', { name: 'Merge with…' })).toBeTruthy()
+  })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Merge with…' }))
+  fireEvent.click(await screen.findByRole('button', { name: /9 albums/ }))
+  await screen.findByRole('heading', { name: 'Which one should be used?' })
+  expect(screen.getByRole('button', { name: /9 albums/ }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: /1 album$/ }).getAttribute('aria-pressed')).toBe('false')
 })
 
 it('has no merge in Play, nor for someone who isn’t an admin', async () => {

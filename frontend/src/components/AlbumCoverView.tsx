@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import { useAlbumCover } from '../api/albumCovers'
 import { imageUrl, libraryKeys, useActiveLibrary } from '../api/library'
+import { albumBy } from '../format'
 import { useReducedMotion } from '../motion'
 import { CoverEditor } from '../pages/AlbumCoversPage'
 import { Dialog } from './Dialog'
@@ -13,6 +14,7 @@ type Album = {
   title: string
   thumb: string | null | undefined
   artist_title?: string | null
+  artists?: { item_key: number; title: string }[]
   video?: string | null
 }
 
@@ -54,7 +56,7 @@ export function AlbumCoverView({
       {open && (
         <Dialog
           title={album.title}
-          subtitle={album.artist_title ?? undefined}
+          subtitle={albumBy(album) ?? undefined}
           onClose={close}
           // Most of the window, with a margin all round: the cover as big as the height allows
           // (the header, the button, and the padding take about 10.5rem), or the whole editor.

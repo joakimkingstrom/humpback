@@ -78,7 +78,7 @@ router = APIRouter(prefix="/api/libraries/{library_id}", tags=["library"])
 THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
 
 # The sorts by a name (A to Z, as the letter index files them).
-NAME_SORTS = ("title", "artist", "album")
+NAME_SORTS = ("title", "artist", "album_artist", "album")
 
 # "Lately", for the plays a track has had lately (the `recent` sort, On repeat): this many days.
 RECENT_DAYS = 30
@@ -97,7 +97,7 @@ STYLES = 3
 # A column's filter (`cf`), as Excel has them: "column:only:value" (only those with that value;
 # several: any of them) or "column:not:value" (leave those out). An empty value is a row
 # without one. The tempo goes by a range instead: "tempo:from:90", "tempo:to:120".
-ValueColumn = Literal["artist", "year", "genre", "format", "key", "sounds"]
+ValueColumn = Literal["artist", "album_artist", "year", "genre", "format", "key", "sounds"]
 VALUE_COLUMNS: tuple[str, ...] = get_args(ValueColumn)
 CF = re.compile(
     rf"^(?:({'|'.join(VALUE_COLUMNS)}):(only|not):(.*)|tempo:(from|to):(\d{{1,3}}))$", re.S
@@ -107,6 +107,7 @@ MOST_VALUES = 1000
 # What a row without a value is called in a column's list.
 NONE_LABEL = {
     "artist": "No artist",
+    "album_artist": "No album artist",
     "year": "No year",
     "genre": "No genre",
     "format": "No file type",
@@ -280,8 +281,8 @@ def _asked(
             max_length=200,
             description='Column filters, as in a spreadsheet: "column:only:value" (only rows '
             'with that value; several for one column: any of them) or "column:not:value" '
-            "(leave those out), for the artist, year, genre (a tag's id), format, key "
-            '("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value '
+            "(leave those out), for the artist, album_artist, year, genre (a tag's id), format, "
+            'key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value '
             'is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120".',
         ),
     ] = [],  # noqa: B006 (FastAPI copies it)
@@ -554,6 +555,8 @@ def _column_filters(scope: _Scope, cf: list[str], skip: str | None) -> list[Any]
         """Rows with one of `values` (not the empty one) in `column`."""
         if column == "artist":
             return scope.artist.in_(values)
+        if column == "album_artist":
+            return scope.ar.c.title.in_(values)
         if column == "year":
             return scope.al.c.year.in_([int(v) for v in values if v.isdigit()])
         if column == "format":
@@ -574,6 +577,8 @@ def _column_filters(scope: _Scope, cf: list[str], skip: str | None) -> list[Any]
         """Rows without a value in `column`."""
         if column == "artist":
             return scope.artist.is_(None)
+        if column == "album_artist":
+            return scope.ar.c.title.is_(None)
         if column == "year":
             return scope.al.c.year.is_(None)
         if column == "format":
@@ -701,6 +706,7 @@ async def _listing(
     primary: dict[str, Any] = {
         "title": Track.title_key,
         "artist": by_artist,
+        "album_artist": ar.c.sort_name,
         "album": al.c.sort_title,
         "year": al.c.year,
         "length": Track.duration_ms,
@@ -869,6 +875,7 @@ async def list_tracks(
                     Track,
                     Album,
                     func.coalesce(Track.original_title, Artist.title),
+                    Artist.title,
                     plays,
                     last_played,
                     state.user_rating,
@@ -996,12 +1003,13 @@ async def list_tracks(
         )
 
     items = []
-    for track, album, artist_name, n, last, user_rating in rows:
+    for track, album, artist_name, album_artist, n, last, user_rating in rows:
         items.append(
             TrackRow(
                 item_key=track.item_key,
                 title=track.title,
                 artist=artist_name,
+                album_artist=album_artist,
                 artist_item_key=track.artist_item_key,
                 album_title=album.title if album else None,
                 album_item_key=track.album_item_key,
@@ -1094,9 +1102,10 @@ async def track_index(
     desc: bool = False,
     then: Annotated[list[str], Query(max_length=2)] = [],  # noqa: B006 (FastAPI copies it)
 ) -> list[AlbumIndexEntry]:
-    """Where each letter (by title, artist or album) or decade (by year) starts in Tracks, for
-    the same search, filters and sort: its position in the list, and how many tracks are under
-    it; a letter with many, the narrower jumps under it. Nothing for the other sorts."""
+    """Where each letter (by title, artist, album artist or album) or decade (by year) starts
+    in Tracks, for the same search, filters and sort: its position in the list, and how many
+    tracks are under it; a letter with many, the narrower jumps under it. Nothing for the
+    other sorts."""
     if sort not in (*NAME_SORTS, "year"):
         return []
     made = await _listing(db, user, library_id, asked, versions, None, sort, desc, then)
@@ -1212,6 +1221,7 @@ async def track_values(
     else:
         exprs = {
             "artist": [scope.artist],
+            "album_artist": [scope.ar.c.title],
             "year": [scope.al.c.year],
             "format": [Track.file_format],
             "key": [_key_of(scope.ta)] if scope.ta is not None else [],

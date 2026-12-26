@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, status
 from fastapi.responses import FileResponse
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from humpback.api.deps import DbDep, SettingsDep, UserDep
@@ -102,8 +102,18 @@ def _album_filters(
     filters: list[ColumnElement[bool]] = list(where)
     if q:
         like = like_pattern(q)
+        other = aliased(Artist)
         filters.append(
-            or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
+            or_(
+                Album.title.ilike(like, escape="\\"),
+                Artist.title.ilike(like, escape="\\"),
+                # (A split release's other artists.)
+                exists().where(
+                    other.library_id == Album.library_id,
+                    other.item_key == Album.other_artist_keys.any_(),
+                    other.title.ilike(like, escape="\\"),
+                ),
+            )
         )
     if tag is not None:
         filters.append(album_has_tag(conn.library_id, tag))

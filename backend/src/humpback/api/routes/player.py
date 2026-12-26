@@ -86,7 +86,7 @@ from humpback.db.models import (
 from humpback.errors import LibraryError
 from humpback.federation import shared
 from humpback.levels import Measured
-from humpback.library.queries import visible
+from humpback.library.queries import by_artist, visible
 from humpback.library_client import LibraryClient
 from humpback.player import commands, queue_djs, radio, talk_edges, transcode
 from humpback.player.lyrics import Kind as LyricsKind
@@ -457,7 +457,7 @@ async def album_neighbour(
     artists = (
         select(Album)
         .join(state, cond)
-        .where(*where, Album.artist_item_key == album.artist_item_key, when.is_not(None))
+        .where(*where, by_artist(album.artist_item_key), when.is_not(None))
         .order_by(*((when, Album.item_key) if after else (when.desc(), Album.item_key.desc())))
         .limit(1)
     )

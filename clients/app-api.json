@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "49"
+    "version": "51"
   },
   "components": {
     "schemas": {
@@ -80,6 +80,21 @@
         ],
         "type": "object"
       },
+      "AlbumArtistOut": {
+        "properties": {
+          "item_key": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "title"
+        ],
+        "type": "object"
+      },
       "AlbumDetail": {
         "properties": {
           "about": {
@@ -115,6 +130,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
           },
           "critic_rating": {
             "anyOf": [
@@ -455,6 +476,12 @@
       },
       "AlbumSummary": {
         "properties": {
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
+          },
           "critic_rating": {
             "anyOf": [
               {
@@ -610,6 +637,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
           },
           "critic_rating": {
             "anyOf": [
@@ -12241,6 +12274,12 @@
               }
             ]
           },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
+          },
           "critic_rating": {
             "anyOf": [
               {
@@ -13451,6 +13490,16 @@
               }
             ]
           },
+          "album_artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "album_item_key": {
             "anyOf": [
               {
@@ -13799,6 +13848,7 @@
               "number",
               "title",
               "artist",
+              "album_artist",
               "album",
               "year",
               "length",
@@ -13963,6 +14013,7 @@
             "enum": [
               "title",
               "artist",
+              "album_artist",
               "album",
               "year",
               "length",
@@ -14058,7 +14109,7 @@
             "items": {
               "$ref": "#/components/schemas/TracksColumn"
             },
-            "maxItems": 21,
+            "maxItems": 22,
             "minItems": 1,
             "type": "array"
           },
@@ -16674,6 +16725,7 @@
               "enum": [
                 "title",
                 "artist",
+                "album_artist",
                 "album",
                 "year",
                 "length",
@@ -17324,6 +17376,7 @@
               "enum": [
                 "title",
                 "artist",
+                "album_artist",
                 "album",
                 "year",
                 "length",
@@ -22610,6 +22663,6 @@
       }
     }
   },
-  "x-humpback-api-level": 49,
+  "x-humpback-api-level": 51,
   "x-humpback-api-oldest": 48
 }
