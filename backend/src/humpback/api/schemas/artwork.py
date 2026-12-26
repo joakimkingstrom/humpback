@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from humpback.api.schemas.settings import BestCoverSource
 from humpback.artwork.images import Transform
+from humpback.artwork.text import TextLogo
 
 ArtworkStatus = Literal["none", "custom", "done"]
 
@@ -65,6 +66,7 @@ class CandidateOut(BaseModel):
     token: str = Field(description="Signed reference: pass it back to preview or apply.")
     thumb: str = Field(description="Proxied thumbnail URL for <img>.")
     label: str | None
+    id: str | None = Field(default=None, description="fanart.tv's: its id for the logo.")
     likes: int | None
     width: int | None
     height: int | None
@@ -93,6 +95,16 @@ class RoundVersionOut(BaseModel):
 class RoundVersionsOut(BaseModel):
     versions: list[RoundVersionOut] = Field(description="Newest first.")
     current: int | None = Field(description="The one the artist has now (null: none locked).")
+
+
+class RoundSourceOut(BaseModel):
+    """What a round picture was made from (one of these), for the header's logo to be the same."""
+
+    id: str | None = Field(default=None, description="fanart.tv's id for the logo.")
+    token: str | None = Field(default=None, description="A search find, as a signed reference.")
+    text: TextLogo | None = None
+    original: bool = Field(default=False, description="An upload: its file is at `/original`.")
+    transform: Transform = Field(description="How the logo was adjusted for the round picture.")
 
 
 class CandidatesOut(BaseModel):

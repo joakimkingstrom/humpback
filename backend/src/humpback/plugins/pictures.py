@@ -1,6 +1,6 @@
 """Pictures from plugins: each picture plugin that's on is a tab of its own where pictures
 are chosen, after the built-in sources. Covers on Album covers (and an album's own page),
-header pictures and logos in the artist header editor, and logos on Artist pictures too
+header pictures and logos in the artist header editor, and logos on Artist logos too
 (made into round pictures there).
 
 A plugin is asked only when its tab is opened, within its day's requests. What's chosen is

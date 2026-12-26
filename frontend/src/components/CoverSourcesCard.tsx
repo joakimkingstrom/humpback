@@ -38,7 +38,7 @@ export function CoverSourcesCard() {
   const shown = save.isPending ? save.variables : current.data
   return (
     <Card
-      help="These need no key, so they’re on unless turned off here. Sources that are off aren’t offered in Library → Edit (Album covers and Artist pics), and aren’t used for best matches."
+      help="These need no key, so they’re on unless turned off here. Sources that are off aren’t offered in Library → Edit (Album covers and Artist logos), and aren’t used for best matches."
       title="Default sources"
     >
       <div className="space-y-3">
