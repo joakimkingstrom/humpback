@@ -422,6 +422,7 @@ TrackColumnId = Literal[
     "number",
     "title",
     "artist",
+    "album_artist",
     "album",
     "year",
     "length",

@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "49"
+    "version": "50"
   },
   "components": {
     "schemas": {
@@ -13451,6 +13451,16 @@
               }
             ]
           },
+          "album_artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "album_item_key": {
             "anyOf": [
               {
@@ -13799,6 +13809,7 @@
               "number",
               "title",
               "artist",
+              "album_artist",
               "album",
               "year",
               "length",
@@ -13963,6 +13974,7 @@
             "enum": [
               "title",
               "artist",
+              "album_artist",
               "album",
               "year",
               "length",
@@ -14058,7 +14070,7 @@
             "items": {
               "$ref": "#/components/schemas/TracksColumn"
             },
-            "maxItems": 21,
+            "maxItems": 22,
             "minItems": 1,
             "type": "array"
           },
@@ -16674,6 +16686,7 @@
               "enum": [
                 "title",
                 "artist",
+                "album_artist",
                 "album",
                 "year",
                 "length",
@@ -17324,6 +17337,7 @@
               "enum": [
                 "title",
                 "artist",
+                "album_artist",
                 "album",
                 "year",
                 "length",
@@ -22610,6 +22624,6 @@
       }
     }
   },
-  "x-humpback-api-level": 49,
+  "x-humpback-api-level": 50,
   "x-humpback-api-oldest": 48
 }

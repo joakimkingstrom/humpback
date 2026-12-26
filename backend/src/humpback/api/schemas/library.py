@@ -244,6 +244,7 @@ class TrackRow(BaseModel):
     item_key: int
     title: str
     artist: str | None = Field(description="The track's own artist, else its album's.")
+    album_artist: str | None = Field(default=None, description="The album's artist.")
     artist_item_key: int | None = Field(description="The album's artist.")
     album_title: str | None
     album_item_key: int | None
@@ -343,6 +344,7 @@ class TrackListPage(BaseModel):
 TrackSort = Literal[
     "title",
     "artist",
+    "album_artist",
     "album",
     "year",
     "length",

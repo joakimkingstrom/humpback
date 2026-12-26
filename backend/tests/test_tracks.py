@@ -46,6 +46,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "item_key": 300,
         "title": "Paranoid Android",
         "artist": "Radiohead",
+        "album_artist": "Radiohead",
         "artist_item_key": 100,
         "album_title": "OK Computer",
         "album_item_key": 200,
@@ -440,6 +441,44 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
 
     for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
         assert (await owner.get(url, params={"then": wrong})).status_code == 422
+
+
+async def test_the_album_artist_as_a_column(app: FastAPI, plex: FakePlex) -> None:
+    """Whose album each track is on, whoever the track's by: shown, sorted and filtered by."""
+    from sqlalchemy import update
+
+    from humpback.db.models import Track
+
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/library/tracks"
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(Track).where(Track.item_key == 300).values(original_title="Aerial Ruin")
+        )
+        await db.commit()
+
+    async def rows(**params: Any) -> list[tuple[str, str, str]]:
+        response = await owner.get(url, params={"versions": "all", **params})
+        assert response.status_code == 200, response.text
+        return [(t["title"], t["artist"], t["album_artist"]) for t in response.json()["items"]]
+
+    split = ("Paranoid Android", "Aerial Ruin", "Radiohead")
+    every = await rows(sort="album_artist")
+    assert split in every
+    names = [album_artist for _, _, album_artist in every]
+    assert names == sorted(names)
+    assert [n for _, _, n in await rows(sort="album_artist", desc=True)] == names[::-1]
+
+    theirs = await rows(cf="album_artist:only:Radiohead")
+    assert split in theirs and {n for _, _, n in theirs} == {"Radiohead"}
+    rest = await rows(cf="album_artist:not:Radiohead")
+    assert len(rest) == len(every) - len(theirs) and split not in rest
+    assert await rows(cf="album_artist:only:Aerial Ruin") == []
+
+    values = (await owner.get(f"{url}/values", params={"column": "album_artist"})).json()
+    assert [v["value"] for v in values["values"]] == sorted(set(names))
+    index = await owner.get(f"{url}/index", params={"sort": "album_artist"})
+    assert index.status_code == 200 and index.json()
 
 
 async def test_where_each_tracks_artist_is_from(app: FastAPI, plex: FakePlex) -> None:

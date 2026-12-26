@@ -72,6 +72,20 @@ type Column = {
 }
 
 const dash = <span className="text-muted/60">–</span>
+/** An artist's name, linked to the album artist's page (the one a track is listed under). */
+const artistCell = (r: TrackRow, name: string | null | undefined, libraryId: number) =>
+  r.artist_item_key ? (
+    <Link
+      to={`/library/artists/${r.artist_item_key}`}
+      className="truncate hover:underline"
+      onClick={(e) => e.stopPropagation()}
+      {...menuProps({ kind: 'artist', libraryId, key: r.artist_item_key, title: name ?? 'Artist' })}
+    >
+      {name}
+    </Link>
+  ) : (
+    <span className="truncate">{name ?? ''}</span>
+  )
 const COLUMNS: Record<ColumnId, Column> = {
   number: { label: 'No.', width: 56, right: true, cell: (r) => r.number ?? dash },
   title: { label: 'Title', width: 300, sort: 'title', cell: () => null }, // (drawn by the row: it's the one with the cover)
@@ -80,19 +94,15 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 200,
     sort: 'artist',
     filter: 'artist',
-    cell: (r, libraryId) =>
-      r.artist_item_key ? (
-        <Link
-          to={`/library/artists/${r.artist_item_key}`}
-          className="truncate hover:underline"
-          onClick={(e) => e.stopPropagation()}
-          {...menuProps({ kind: 'artist', libraryId, key: r.artist_item_key, title: r.artist ?? 'Artist' })}
-        >
-          {r.artist}
-        </Link>
-      ) : (
-        <span className="truncate">{r.artist ?? ''}</span>
-      ),
+    cell: (r, libraryId) => artistCell(r, r.artist, libraryId),
+  },
+  // (Whose album it's on: not the guests, nor the other artists on a split or a compilation.)
+  album_artist: {
+    label: 'Album artist',
+    width: 200,
+    sort: 'album_artist',
+    filter: 'album_artist',
+    cell: (r, libraryId) => artistCell(r, r.album_artist, libraryId),
   },
   album: {
     label: 'Album',
@@ -1218,7 +1228,7 @@ function Row({
           <span
             key={c.id}
             role="cell"
-            className={`flex min-w-0 items-center px-3 ${col.right ? 'justify-end tabular-nums' : ''} ${c.id === 'artist' || c.id === 'album' ? '' : 'text-muted'}`}
+            className={`flex min-w-0 items-center px-3 ${col.right ? 'justify-end tabular-nums' : ''} ${c.id === 'artist' || c.id === 'album_artist' || c.id === 'album' ? '' : 'text-muted'}`}
           >
             {col.cell(r, libraryId)}
           </span>
