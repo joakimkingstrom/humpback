@@ -1655,6 +1655,73 @@ def test_an_album_whose_files_name_no_album_artist_is_one_album() -> None:
     assert shown(album("A", "One") + album("B", "Two", start=2)) == apart
 
 
+def test_an_artist_goes_by_their_own_name() -> None:
+    """Not by a joint credit, as a split release has it, nor by one odd album of theirs."""
+    ruin, pan, other = (f"{n}{'1' * 7}-1111-4111-8111-111111111111" for n in (1, 2, 3))
+
+    def album(folder: str, by: str, mbid: str, *tracks: tuple[str, str]) -> list[Any]:
+        return [
+            (
+                hash((folder, n)),
+                f"{folder}/{n:02}.flac",
+                1,
+                100.0 + n,
+                1000,
+                {
+                    "albumartist": by,
+                    "albumartistsort": by,
+                    "musicbrainz_albumartistid": mbid,
+                    "artist": artist,
+                    "artistsort": artist,
+                    "musicbrainz_artistid": artist_id,
+                    "album": folder,
+                    "title": f"{folder} {n}",
+                    "track": n,
+                },
+            )
+            for n, (artist, artist_id) in enumerate(tracks, 1)
+        ]
+
+    def names(files: list[Any], **more: Any) -> dict[str, tuple[str, str | None]]:
+        found = own_library.read(files, "/music", **more)
+        return {str(a.mbid): (a.title, a.sort) for a in found.artists.values()}
+
+    split = album("A", "Aerial Ruin / Panopticon", ruin, ("Aerial Ruin", ruin), ("Panopticon", pan))
+    second = album("B", "Panopticon / Nechochwen", pan, ("Nechochwen", other), ("Panopticon", pan))
+    alone = album("C", "Panopticon", pan, *[("Panopticon", pan)] * 3)
+    # A split is all there is of Aerial Ruin; Panopticon's first files are one too.
+    assert names(split + second + alone) == {
+        ruin: ("Aerial Ruin", "Aerial Ruin"),
+        pan: ("Panopticon", "Panopticon"),
+    }
+    found = own_library.read(split + second, "/music")
+    assert {a.title for a in found.artists.values()} == {"Aerial Ruin", "Panopticon"}
+    # The tracks say who they're by where that's someone else.
+    assert [t.row["original_title"] for t in found.tracks.values()] == [
+        None,
+        "Panopticon",
+        "Nechochwen",
+        None,
+    ]
+
+    # Two names in one that is the artist's name stays, though a track says less.
+    band = "The Singer & The Band"
+    whole = album("A", band, ruin, (band, ruin), (band, ruin), ("The Singer", ruin))
+    assert names(whole) == {ruin: (band, band)}
+    # So does a joint credit nothing else is known about.
+    duo = album("A", "One & Two", ruin, ("One & Two", ruin))
+    assert names(duo) == {ruin: ("One & Two", "One & Two")}
+
+    # One odd album first in the folder doesn't name the rest.
+    odd = album("A", "A Film", ruin, ("X", other))
+    most = album("B", "Various Artists", ruin, ("Y", other), ("Z", other))
+    assert names(odd + most) == {ruin: ("Various Artists", "Various Artists")}
+
+    # Merged by hand: the one kept names both, by its own files.
+    merged = {"artist": {f"mb:{ruin}": f"mb:{pan}"}, "album": {}}
+    assert names(split + alone, merged=merged) == {pan: ("Panopticon", "Panopticon")}
+
+
 def test_artists_merged_by_hand_have_one_of_each_album() -> None:
     """Two artists merged into one: their halves of an album in one folder are one too."""
     files: list[Any] = [
