@@ -301,6 +301,8 @@ async def test_the_wizards_answers(app: FastAPI, plex: FakePlex) -> None:
     mine = Mine(owner, sid)
     artists = {a["key"]: a for a in await mine.get("/my-library/artists")}
     assert artists[102]["genres"] == ["metal"] and artists[100]["tracks"] == 4
+    # Who'd go with each one left out with those who sound a lot like them.
+    assert {key: a["alike"] for key, a in artists.items()} == {100: 1, 101: 2, 102: 1}
 
     # Before it's saved: nothing's kept.
     seen = await mine.send("POST", "/my-library/preview", _chosen(100, left_out=[102]))

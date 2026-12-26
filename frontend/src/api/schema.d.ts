@@ -19815,6 +19815,11 @@ export interface components {
             style: string | null;
             /** Popularity */
             popularity: number | null;
+            /**
+             * Alike
+             * @description How many sound a lot like them: left out with them by "left_out_alike".
+             */
+            alike: number;
         };
         /** MyLibraryChoiceIn */
         MyLibraryChoiceIn: {

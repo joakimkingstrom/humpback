@@ -174,6 +174,7 @@ async def artists_to_choose(library_id: int, db: DbDep, user: UserDep) -> list[M
     and My library's page choose from. (Where each is on the map: `…/soniverse?whole=true`.)"""
     conn = await _own(db, user, library_id)
     tracks = await _tracks(db, user.id, conn)
+    sounds = await my_library.sounds_of(db, conn.library_id)
     rows = await db.execute(
         select(
             Artist.item_key,
@@ -200,6 +201,7 @@ async def artists_to_choose(library_id: int, db: DbDep, user: UserDep) -> list[M
             genres=list(my_library.genres_of(genre, style)) if genre is not None else [],
             style=style,
             popularity=popularity,
+            alike=len(sounds.alike(key)),
         )
         for key, name, thumb, popularity, genre, style in rows.all()
         if key in tracks

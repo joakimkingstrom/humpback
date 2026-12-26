@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "52"
+    "version": "53"
   },
   "components": {
     "schemas": {
@@ -5690,6 +5690,9 @@
       },
       "MyLibraryArtistOut": {
         "properties": {
+          "alike": {
+            "type": "integer"
+          },
           "genres": {
             "items": {
               "enum": [
@@ -5758,7 +5761,8 @@
           "tracks",
           "genres",
           "style",
-          "popularity"
+          "popularity",
+          "alike"
         ],
         "type": "object"
       },
@@ -23665,6 +23669,6 @@
       }
     }
   },
-  "x-humpback-api-level": 52,
+  "x-humpback-api-level": 53,
   "x-humpback-api-oldest": 48
 }
