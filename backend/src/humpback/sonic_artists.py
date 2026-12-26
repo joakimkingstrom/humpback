@@ -24,7 +24,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import sonic_file, soniverse
+from humpback import my_library, sonic_file, soniverse
 from humpback.db.models import (
     Library,
     SonicImport,
@@ -149,6 +149,8 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
             set_={"scanned_at": now, "artists": len(found), "links": len(links)},
         )
     )
+    # (What's near what's in someone's own part of the library may have changed.)
+    await my_library.refresh_all(db, library_id)
     await db.commit()
     return len(links)
 

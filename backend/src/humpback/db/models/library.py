@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.fold import TITLE_KEY
-from humpback.db.models.base import Base
+from humpback.db.models.base import Base, TimestampMixin
 
 
 class LibrarySection(Base):
@@ -598,6 +598,34 @@ class SoniversePoint(Base):
     # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
     genre: Mapped[str] = mapped_column(String(20))
     style: Mapped[str | None] = mapped_column(String(100))
+
+
+class MyLibrary(TimestampMixin, Base):
+    """Someone's own part of a server's library: the rule for what's in it
+    (humpback.my_library.Rule), and how far radios may stray from it."""
+
+    __tablename__ = "my_libraries"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    rule: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # How many degrees outside it radios go (none: they keep to it).
+    radio_degrees: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class MyLibraryArtist(Base):
+    """An artist in someone's own library, as its rule comes out (humpback.my_library), or
+    one near enough for their radios."""
+
+    __tablename__ = "my_library_artists"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "artist_item_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    artist_item_key: Mapped[int] = mapped_column(BigInteger)
+    # 0: in the library. More: only radios go there, this many degrees outside it.
+    beyond: Mapped[int] = mapped_column(SmallInteger, default=0)
 
 
 class TrackAnalysis(Base):

@@ -110,7 +110,7 @@ async def load(
     data = quiz.QuizData()
 
     # Artists, how familiar each is, and their facts.
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     artists = [
         a
         for a in (
@@ -174,7 +174,7 @@ async def load(
 
     # Studio albums: with a year (an album whose title the artist has with another year too, a
     # reissue say, isn't asked about), and with a cover.
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     albums = (
         await db.execute(
             select(
@@ -219,7 +219,7 @@ async def load(
     await _number_ones(db, user, data, by_artist)
 
     # Tracks with lyrics: all of them counted, some of them read.
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user.id, conn, mine=True)
     has_text = func.coalesce(
         TrackLyrics.existing_txt,
         TrackLyrics.existing_lrc,

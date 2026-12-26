@@ -520,7 +520,8 @@ export interface paths {
          * Show Shared
          * @description Everything (your own music and the libraries shared with you, as one library), only
          *     your own, or one friend's on its own: the library's "Everything / Only mine / …". Nothing
-         *     is given up: the shared libraries stay yours to switch back to.
+         *     is given up: the shared libraries stay yours to switch back to. My library is switched
+         *     from (`PUT …/my-library/on` switches to it).
          */
         put: operations["show_shared_api_libraries__library_id__shared_put"];
         post?: never;
@@ -1511,7 +1512,8 @@ export interface paths {
          * @description Artists, albums and songs whose names contain the text (names starting with it first,
          *     then the most popular), for the header's search. Friends' libraries are looked in with
          *     `shared` (not given: as the person's preference says, only their own music to start
-         *     with); in one friend's library on its own, that's what's looked in.
+         *     with); in one friend's library on its own, that's what's looked in. While
+         *     My library is what they see, it's looked in alone, unless `whole` asks for the server's.
          */
         get: operations["search_library_api_libraries__library_id__library_search_get"];
         put?: never;
@@ -5405,6 +5407,160 @@ export interface paths {
         get: operations["mix_picture_file_api_libraries__library_id__mixes__mix_id__picture_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Library
+         * @description Your own part of the library: what's in it, and whether it's what you see.
+         */
+        get: operations["get_my_library_api_libraries__library_id__my_library_get"];
+        /**
+         * Save My Library
+         * @description Make it, or change what's in it.
+         */
+        put: operations["save_my_library_api_libraries__library_id__my_library_put"];
+        post?: never;
+        /**
+         * Remove My Library
+         * @description Forget it, to start over: you see the server's library. Nothing you've played, rated,
+         *     or put in a playlist changes.
+         */
+        delete: operations["remove_my_library_api_libraries__library_id__my_library_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show My Library
+         * @description See My library, or this server's. (`PUT …/shared` switches to everything, or to a
+         *     friend's.) The choice goes for all your devices.
+         */
+        put: operations["show_my_library_api_libraries__library_id__my_library_on_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/radios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Radios
+         * @description How far outside My library radios and DJs go.
+         */
+        put: operations["set_radios_api_libraries__library_id__my_library_radios_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artists To Choose
+         * @description All the server's own artists, with their genres, the best known first: what the wizard
+         *     and My library's page choose from. (Where each is on the map: `…/soniverse?whole=true`.)
+         */
+        get: operations["artists_to_choose_api_libraries__library_id__my_library_artists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/artists/{item_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Artist
+         * @description Add an artist to My library, or leave them out (alone, or with those who sound a lot
+         *     like them). What's chosen by hand always wins.
+         */
+        put: operations["choose_artist_api_libraries__library_id__my_library_artists__item_key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description What a rule comes to, before it's saved: where it puts every artist and why, and how
+         *     much each degree gives.
+         */
+        post: operations["preview_api_libraries__library_id__my_library_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/my-library/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Examples
+         * @description Tracks to hear what a rule sounds like, as varied as can be, each by another artist
+         *     (none by those of `avoid`, while there are others). Fewer when it has too few artists.
+         */
+        post: operations["examples_api_libraries__library_id__my_library_examples_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13134,6 +13290,11 @@ export interface components {
             genre?: string | null;
             /** Summary */
             summary: string | null;
+            /**
+             * In My Library
+             * @description While My library is what you see: whether they're in it. None: it isn't.
+             */
+            in_my_library?: boolean | null;
             /** @description What a source has written, for one with no text of its own (`summary`). */
             about?: components["schemas"]["AboutTextOut"] | null;
             /**
@@ -13645,6 +13806,27 @@ export interface components {
              */
             sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive" | "servers")[] | null;
         };
+        /**
+         * ByHand
+         * @description What's added or left out one by one, by artist key.
+         */
+        ByHand: {
+            /**
+             * Added
+             * @description Always in.
+             */
+            added?: number[];
+            /**
+             * Left Out
+             * @description Left out, only them.
+             */
+            left_out?: number[];
+            /**
+             * Left Out Alike
+             * @description Left out, with those who sound a lot like them.
+             */
+            left_out_alike?: number[];
+        };
         /** CandidateOut */
         CandidateOut: {
             /**
@@ -13971,6 +14153,38 @@ export interface components {
              * @default 0.5
              */
             across: number;
+        };
+        /** Chosen */
+        Chosen: {
+            /**
+             * Added
+             * @description Always in.
+             */
+            added?: number[];
+            /**
+             * Left Out
+             * @description Left out, only them.
+             */
+            left_out?: number[];
+            /**
+             * Left Out Alike
+             * @description Left out, with those who sound a lot like them.
+             */
+            left_out_alike?: number[];
+            /** Genres */
+            genres?: ("rock" | "metal" | "pop" | "electronic" | "hiphop" | "funk" | "jazz" | "classical" | "folk" | "blues" | "reggae" | "soundtracks" | "other")[];
+            /** Artists */
+            artists?: components["schemas"]["ChosenArtist"][];
+        };
+        /** ChosenArtist */
+        ChosenArtist: {
+            /** Key */
+            key: number;
+            /**
+             * Genre
+             * @description The genre they were chosen in: it's then what's around its chosen artists, not all of it. None: no genre changes.
+             */
+            genre?: ("rock" | "metal" | "pop" | "electronic" | "hiphop" | "funk" | "jazz" | "classical" | "folk" | "blues" | "reggae" | "soundtracks" | "other") | null;
         };
         /** CityListensOut */
         CityListensOut: {
@@ -17081,6 +17295,18 @@ export interface components {
              * @description With "all": one friend's library on its own (its pairing's id, as the shared libraries list gives it): only what that server has is seen.
              */
             shared_friend?: number | null;
+            /**
+             * My Library Made
+             * @description You've made a library of your own within this one.
+             * @default false
+             */
+            my_library_made: boolean;
+            /**
+             * My Library On
+             * @description It's what you see: lists, search, games, and radios keep to it. `shared` is then never "all": libraries shared with you are left out of it.
+             * @default false
+             */
+            my_library_on: boolean;
         };
         /** LibrarySearchOut */
         LibrarySearchOut: {
@@ -19563,6 +19789,185 @@ export interface components {
             default: components["schemas"]["MusicPermission"];
             /** People */
             people: components["schemas"]["PersonPermissionOut"][];
+        };
+        /**
+         * MyLibraryArtistOut
+         * @description One of the server's own artists, to choose from.
+         */
+        MyLibraryArtistOut: {
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+            /** Thumb */
+            thumb: string | null;
+            /** Tracks */
+            tracks: number;
+            /**
+             * Genres
+             * @description The broad genres they're in, the main one first. None: not analysed yet.
+             */
+            genres: ("rock" | "metal" | "pop" | "electronic" | "hiphop" | "funk" | "jazz" | "classical" | "folk" | "blues" | "reggae" | "soundtracks" | "other")[];
+            /**
+             * Style
+             * @description Their likeliest style.
+             */
+            style: string | null;
+            /** Popularity */
+            popularity: number | null;
+        };
+        /** MyLibraryChoiceIn */
+        MyLibraryChoiceIn: {
+            /**
+             * Choice
+             * @description "added": always in; "left_out": only them; "left_out_alike": with those who sound a lot like them; "none": as the rest of the rule says.
+             * @enum {string}
+             */
+            choice: "added" | "left_out" | "left_out_alike" | "none";
+        };
+        /**
+         * MyLibraryDegreeOut
+         * @description What the library would be at a degree.
+         */
+        MyLibraryDegreeOut: {
+            /** Degree */
+            degree: number;
+            /** Artists */
+            artists: number;
+            /** Tracks */
+            tracks: number;
+        };
+        /**
+         * MyLibraryExampleOut
+         * @description A track to listen to a little of: from its stream, starting at `start_ms`.
+         */
+        MyLibraryExampleOut: {
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Artist Key */
+            artist_key: number;
+            /** Artist */
+            artist: string;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Style */
+            style: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Start Ms
+             * @description Its most energetic stretch (about 20 seconds).
+             */
+            start_ms: number;
+        };
+        /** MyLibraryExamplesIn */
+        MyLibraryExamplesIn: {
+            rule: components["schemas"]["Rule"];
+            /**
+             * Avoid
+             * @description Tracks already shown.
+             */
+            avoid?: number[];
+            /**
+             * Count
+             * @default 8
+             */
+            count: number;
+        };
+        /** MyLibraryIn */
+        MyLibraryIn: {
+            rule: components["schemas"]["Rule"];
+            /** Radio Degrees */
+            radio_degrees?: number | null;
+            /**
+             * On
+             * @description Whether it's what you see from now on. None: yes when it's new, else as it was.
+             */
+            on?: boolean | null;
+        };
+        /** MyLibraryOnIn */
+        MyLibraryOnIn: {
+            /**
+             * On
+             * @description False: this server's library, with nobody else's.
+             */
+            on: boolean;
+        };
+        /** MyLibraryOut */
+        MyLibraryOut: {
+            /**
+             * Made
+             * @description There is one.
+             */
+            made: boolean;
+            /**
+             * On
+             * @description It's what you see.
+             */
+            on: boolean;
+            /** @description What's in it. The starting rule while there's none. */
+            rule: components["schemas"]["Rule"];
+            /**
+             * Radio Degrees
+             * @description How many degrees outside it radios and DJs go. None: they keep to it.
+             */
+            radio_degrees: number | null;
+            /**
+             * Artists
+             * @description How many artists are in it.
+             */
+            artists: number;
+            /**
+             * Tracks
+             * @description How many tracks they have.
+             */
+            tracks: number;
+        };
+        /**
+         * MyLibraryPlaceOut
+         * @description Where a rule puts an artist.
+         */
+        MyLibraryPlaceOut: {
+            /** Key */
+            key: number;
+            /**
+             * Degree
+             * @description How many degrees away they are: in the library when that's no more than the rule's. None: out, however far it goes.
+             */
+            degree: number | null;
+            /**
+             * Why
+             * @description In: "everything" but those left out, "chosen", all of a "genre", "added" by hand, "near" those chosen. Out: "left_out" by hand, "alike" (they sound a lot like `like`, who is), "far" from those chosen.
+             * @enum {string}
+             */
+            why: "everything" | "chosen" | "genre" | "added" | "near" | "left_out" | "alike" | "far";
+            /**
+             * Like
+             * @description With "alike": the artist left out.
+             */
+            like?: number | null;
+        };
+        /** MyLibraryPreviewOut */
+        MyLibraryPreviewOut: {
+            /**
+             * Artists
+             * @description All the server's own artists.
+             */
+            artists: components["schemas"]["MyLibraryPlaceOut"][];
+            /**
+             * Degrees
+             * @description How much each degree gives, 0 to 6.
+             */
+            degrees: components["schemas"]["MyLibraryDegreeOut"][];
+        };
+        /** MyLibraryRadiosIn */
+        MyLibraryRadiosIn: {
+            /** Radio Degrees */
+            radio_degrees: number | null;
         };
         /** MyRequestsOut */
         MyRequestsOut: {
@@ -24344,6 +24749,28 @@ export interface components {
             current: number | null;
         };
         /**
+         * Rule
+         * @description What's in someone's library. Each way keeps its own choices, so changing between them
+         *     loses nothing.
+         */
+        Rule: {
+            /**
+             * Way
+             * @description "everything": all the artists but those left out; "chosen": only what was chosen, and what's near it.
+             * @default chosen
+             * @enum {string}
+             */
+            way: "everything" | "chosen";
+            /**
+             * Degrees
+             * @description With "chosen": how many steps from artist to similar artist it goes.
+             * @default 0
+             */
+            degrees: number;
+            everything?: components["schemas"]["ByHand"];
+            chosen?: components["schemas"]["Chosen"];
+        };
+        /**
          * Rules
          * @description Which of the chosen artists' songs make it in.
          */
@@ -24634,6 +25061,16 @@ export interface components {
              * @description Songs: their album.
              */
             album_item_key?: number | null;
+            /**
+             * Artist Item Key
+             * @description Whose it is: what My library adds or leaves out.
+             */
+            artist_item_key?: number | null;
+            /**
+             * In My Library
+             * @description While My library is what you see: whether it's in it. None: it isn't.
+             */
+            in_my_library?: boolean | null;
         };
         /** SearchResultOut */
         SearchResultOut: {
@@ -31438,6 +31875,8 @@ export interface operations {
             query: {
                 q: string;
                 shared?: boolean | null;
+                /** @description While My library is what you see: look in the whole server's, each result saying whether it's in yours. */
+                whole?: boolean;
             };
             header?: never;
             path: {
@@ -38601,6 +39040,310 @@ export interface operations {
             };
         };
     };
+    get_my_library_api_libraries__library_id__my_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_library_api_libraries__library_id__my_library_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLibraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_my_library_api_libraries__library_id__my_library_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_my_library_api_libraries__library_id__my_library_on_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLibraryOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_radios_api_libraries__library_id__my_library_radios_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLibraryRadiosIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artists_to_choose_api_libraries__library_id__my_library_artists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryArtistOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_artist_api_libraries__library_id__my_library_artists__item_key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLibraryChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_libraries__library_id__my_library_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    examples_api_libraries__library_id__my_library_examples_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLibraryExamplesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLibraryExampleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     find_duplicates_api_libraries__library_id__files_duplicates_post: {
         parameters: {
             query?: never;
@@ -43856,7 +44599,10 @@ export interface operations {
     };
     soniverse_api_libraries__library_id__soniverse_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The whole server's, also while My library is what you see. */
+                whole?: boolean;
+            };
             header?: never;
             path: {
                 library_id: number;

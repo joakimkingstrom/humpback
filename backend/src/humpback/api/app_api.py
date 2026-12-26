@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 51
+API_LEVEL = 52
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -200,6 +200,18 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),
+    # My library (level 52): the person's own part of the library, switched to and from
+    # (from: PUT …/shared), made by the wizard, and changed artist by artist.
+    ("put", f"{L}/shared"),
+    ("get", f"{L}/my-library"),
+    ("put", f"{L}/my-library"),
+    ("delete", f"{L}/my-library"),
+    ("put", f"{L}/my-library/on"),
+    ("put", f"{L}/my-library/radios"),
+    ("get", f"{L}/my-library/artists"),
+    ("put", f"{L}/my-library/artists/{{item_key}}"),
+    ("post", f"{L}/my-library/preview"),
+    ("post", f"{L}/my-library/examples"),
     # Games: the quiz (its kinds, a game, each answer, the scores) and Six degrees (whether it
     # can be played, a game, each click, undo, giving up, the scores).
     ("get", f"{L}/quiz/kinds"),

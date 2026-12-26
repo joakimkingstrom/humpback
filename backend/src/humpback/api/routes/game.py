@@ -241,7 +241,7 @@ async def game_search(
         like_pattern(q) if len(q) >= SHORT_QUERY else like_pattern(q)[1:]
     )  # "u2%": names starting so
     if kind == "artist":
-        state, cond, where = visible(Artist, user.id, conn)
+        state, cond, where = visible(Artist, user.id, conn, mine=True)
         rows = await db.scalars(
             select(Artist)
             .join(state, cond)
@@ -264,7 +264,7 @@ async def game_search(
             for a in rows
         ]
     if kind == "album":
-        state, cond, where = visible(Album, user.id, conn)
+        state, cond, where = visible(Album, user.id, conn, mine=True)
         owner = aliased(Artist)
         album_rows = await db.execute(
             select(Album, owner.title)
@@ -289,7 +289,7 @@ async def game_search(
         ]
     if not q and artist is None:
         return []
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user.id, conn, mine=True)
     owner = aliased(Artist)
     filters = [*where]
     if q:
@@ -446,7 +446,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
     """Every artist, album and track a guess can be, the best known first, with what guesses
     are compared by: for the iPhone app to guess offline as `…/search` and `…/check` would."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Artist, user.id, conn)
+    state, cond, where = visible(Artist, user.id, conn, mine=True)
     artist_rows = list(
         await db.scalars(
             select(Artist)
@@ -469,7 +469,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
         for a in artist_rows
     ]
     owner = aliased(Artist)
-    state, cond, where = visible(Album, user.id, conn)
+    state, cond, where = visible(Album, user.id, conn, mine=True)
     album_rows = await db.execute(
         select(Album, owner.title)
         .join(state, cond)
@@ -491,7 +491,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
         )
         for a, name in album_rows.all()
     ]
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user.id, conn, mine=True)
     track_rows = await db.execute(
         select(Track)
         .join(state, cond)

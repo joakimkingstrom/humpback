@@ -76,7 +76,7 @@ class _Artists:
 
 
 async def _artists(db: AsyncSession, user_id: int, conn: LibraryConnection) -> _Artists:
-    state, cond, where = visible(Artist, user_id, conn)
+    state, cond, where = visible(Artist, user_id, conn, mine=True)
     rows = (
         await db.execute(
             select(Artist.item_key, Artist.title, Artist.thumb, Artist.name_key, Artist.popularity)

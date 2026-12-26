@@ -423,7 +423,7 @@ async def _scope(
     joined; `skip`: leave out this column's own filter (its list of values is shown with
     every other filter, as in a spreadsheet)."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user.id, conn, mine=True)
     plays = plays_of(state)
 
     # Which tracks, in which order, is worked out from as little as it takes, for every track

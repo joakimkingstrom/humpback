@@ -57,6 +57,8 @@ def library_out(conn: LibraryConnection) -> LibraryOut:
         last_connected_at=conn.last_connected_at,
         shared=cast('Literal["none", "all", "mine"]', shared_libraries.view(conn)),
         shared_friend=conn.shared_peer_id if shared_libraries.view(conn) == "all" else None,
+        my_library_made=conn.my_library_made,
+        my_library_on=conn.my_library_on,
     )
 
 
@@ -326,10 +328,13 @@ async def show_shared(
 ) -> LibraryOut:
     """Everything (your own music and the libraries shared with you, as one library), only
     your own, or one friend's on its own: the library's "Everything / Only mine / …". Nothing
-    is given up: the shared libraries stay yours to switch back to."""
+    is given up: the shared libraries stay yours to switch back to. My library is switched
+    from (`PUT …/my-library/on` switches to it)."""
     conn = await get_connection(db, user, library_id)
+    # (Someone nothing is shared with goes from My library to the server's this way too.)
+    was_mine, conn.my_library_on = conn.my_library_on, False
     try:
-        if not await shared_libraries.show(db, conn, body.shown, body.friend):
+        if not await shared_libraries.show(db, conn, body.shown, body.friend) and not was_mine:
             raise HTTPException(status.HTTP_409_CONFLICT, "No library is shared with you.")
     except shared_libraries.NotYours as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
