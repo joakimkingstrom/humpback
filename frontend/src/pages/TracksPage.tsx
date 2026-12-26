@@ -1351,7 +1351,7 @@ function Filters({
             ...(thumbs
               ? [{ value: '3', label: 'Liked' }]
               : [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` }))),
-            { value: '0', label: 'Not rated' },
+            { value: '0', label: 'Unrated' },
           ]}
           onChange={(v) => setParam('rating', v || undefined)}
         />
