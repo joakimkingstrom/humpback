@@ -355,7 +355,8 @@ class NotificationOut(BaseModel):
     title: str
     detail: str | None
     parts: list[NotificationPart] = Field(
-        description="What each of several shown as one says, the newest first; empty for one alone."
+        description="What each of several shown as one says, the newest first; empty for one "
+        "alone, and for new music, whose title and detail give the total."
     )
     link: str | None
     instance: bool = Field(description="About this Humpback (for admins), not just you.")
