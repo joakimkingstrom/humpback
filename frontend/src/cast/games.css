@@ -1,0 +1,5 @@
+/* The games on a Chromecast (games.tsx): Tailwind with the app's theme, for the TV view's classes
+   only (the receiver's own look is public/cast/receiver.css). */
+@import 'tailwindcss' source(none);
+@import '../theme.css';
+@source '../components/TvGame.tsx';

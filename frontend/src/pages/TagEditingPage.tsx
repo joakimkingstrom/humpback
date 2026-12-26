@@ -316,7 +316,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
 
       {view === 'albums' && chosen.length > 0 && (
         // (Floats at the foot of the screen, above the now-playing bar when it's there.)
-        <div className="sticky bottom-20 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg md:bottom-[calc(1rem+var(--np-bottom,0px))]">
+        <div className="sticky bottom-20 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-border glass bg-surface p-3 shadow-lg md:bottom-[calc(1rem+var(--np-bottom,0px))]">
           <span className="mr-auto text-sm font-medium">
             {formatCount(chosen.length)} {chosen.length === 1 ? 'album' : 'albums'} selected
           </span>

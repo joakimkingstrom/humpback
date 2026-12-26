@@ -1,51 +1,6 @@
 @import 'tailwindcss';
 
-/* Theme tokens. Dark is the default; light applies via [data-theme='light']. */
-@theme {
-  /* The app's colours are the brand's (branding/humpback): the deep navy (Abyss) and the
-     off-white (Foam) for the page and its text, the waves' teal (Sonar) for what's chosen or
-     pressed. The flipper's coral (Krill) stays the logo's. */
-  --color-bg: #0b1c2c;
-  --color-surface: #11263a;
-  --color-surface-2: #193349;
-  --color-border: #264559;
-  --color-text: #eaf4f4;
-  --color-muted: #94aab6;
-  --color-accent: #4fd1c5;
-  --color-accent-strong: #7cdfd5;
-  --color-on-accent: #0b1c2c;
-  /* Single-series chart marks (validated >= 3:1 against the surface in each theme). */
-  --color-chart: #4fd1c5;
-  /* (A yellower green than usual, to stand apart from the teal.) */
-  --color-ok: #8bd450;
-  --color-warn: #f5c451;
-  --color-danger: #f0616d;
-  /* Categorical chart slots, in this order (validated: adjacent pairs, colour-blind safe,
-     >= 3:1 against the surface), and a neutral "Other". */
-  --color-series-1: #3987e5;
-  --color-series-2: #d95926;
-  --color-series-3: #199e70;
-  --color-series-4: #c98500;
-  --color-series-other: #6b7f8a;
-  /* Kinds of lyrics: one hue, plain -> synced -> word-synced (an ordinal ramp), and neutrals
-     for instrumental and none. */
-  --color-lyrics-plain: #2a6f75;
-  --color-lyrics-synced: #38a39b;
-  --color-lyrics-word: #7cdfd5;
-  --color-lyrics-instrumental: #8497a3;
-  --color-lyrics-none: #264559;
-  /* How good something is, on the format and lyrics pills' borders: the best there is (green),
-     good (yellow), fair (orange). Blue is for "made better on the way" (loudness levelling)
-     and nothing else, as Plexamp has it. */
-  --color-grade-best: #8bd450;
-  --color-grade-good: #f5c451;
-  --color-grade-fair: #e8833a;
-  --color-grade-improved: #4a9cf0;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Bricolage Grotesque', var(--font-sans);
-  /* The logo's font: for headings (a page's or an item's title, a section's or a card's). */
-  --font-heading: 'Faculty Glyphic', var(--font-display);
-}
+@import './theme.css';
 
 /* Colours from what's playing: these are registered as colours, so a change of song glides from
    one cover's colours to the next (only while that's on: switching theme stays instant). */
@@ -120,6 +75,82 @@
   --color-grade-good: #b98400;
   --color-grade-fair: #c2540f;
   --color-grade-improved: #2a78d6;
+}
+
+/* Glass: cards and panels a little see-through, with what's behind them blurred (the glow,
+   the covers, the page under a menu). Unlayered, so it wins over the bg-* utilities. */
+.pop-card,
+.glass {
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+/* (The page's panels a touch clearer than menus, which lie over text.) */
+.pop-card.bg-surface {
+  background-color: color-mix(in srgb, var(--color-surface) 72%, transparent);
+}
+.pop-card.bg-surface-2 {
+  background-color: color-mix(in srgb, var(--color-surface-2) 75%, transparent);
+}
+.glass {
+  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+}
+.glass.bg-surface-2 {
+  background-color: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
+}
+/* The glass of what holds menus and popovers (looks.ts: frameGlass for the header, the
+   sidebar and the side panels' strips, barGlass for the play bar), drawn on a layer of its own
+   under what's in it. Blurring on the element itself would stop everything inside from blurring
+   what's behind: a popover opened from the header would only see the header, and show the page
+   under it sharp, as if it were hardly there. */
+.frame-glass,
+.bar-glass {
+  isolation: isolate;
+}
+.frame-glass::before,
+.bar-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.frame-glass::before {
+  background-color: color-mix(in srgb, var(--color-bg) 75%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.bar-glass::before {
+  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+/* (A blurred card is a layer of its own, so one with focus inside, such as an open list, is
+   lifted over the cards after it.) */
+.pop-card:focus-within {
+  position: relative;
+  z-index: 10;
+}
+
+/* Black and White: the plain themes, nearly black and off-white (Dark and Light keep the
+   brand's navy and Foam, under the cover's glow). The accent stays the person's. */
+:root[data-theme-name='black'] {
+  --color-bg: #070707;
+  --color-surface: #121212;
+  --color-surface-2: #1b1b1b;
+  --color-border: #2a2a2a;
+  --color-text: #f2f2f2;
+  --color-muted: #9e9e9e;
+  --color-lyrics-none: #2a2a2a;
+}
+:root[data-theme-name='white'] {
+  --color-bg: #f6f5f1;
+  --color-surface: #fdfdfb;
+  --color-surface-2: #ecebe6;
+  --color-border: #d8d6cf;
+  --color-text: #161616;
+  --color-muted: #5d5c58;
+  --color-lyrics-none: #d8d6cf;
 }
 
 html {
@@ -318,6 +349,14 @@ input[type='checkbox']:disabled {
 .np-in {
   animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* The line through the middle of now playing's curve (CurveLine): how much of its brightness is
+   the accent's, the rest white (more white on light, where the accent is darker). */
+.curve-line {
+  --accent-share: 92%;
+}
+:root[data-theme='light'] .curve-line {
+  --accent-share: 61%;
+}
 /* Now playing's curve growing out of its line, when a track's comes in. */
 @keyframes np-curve {
   from {
@@ -493,6 +532,80 @@ input[type='number']::-webkit-outer-spin-button {
     opacity: 0;
   }
 }
+/* Server stats' icon while streams play: a heartbeat. The icon thumps twice (da-dum) as the
+   dots cross the spike, then rests until the next beat. */
+.heartbeat {
+  animation: heartbeat-thump var(--beat) ease-out infinite;
+  transform-origin: center;
+}
+.heartbeat-dot,
+.heartbeat-glow {
+  stroke: var(--color-accent);
+  /* (Without motion the dots wait on the spike.) */
+  stroke-dashoffset: calc(var(--dot) * 4 - 30);
+  animation: heartbeat-dot var(--beat) linear infinite;
+  animation-delay: calc(var(--beat) * var(--dot) * 0.04);
+  opacity: 0;
+}
+.heartbeat-dot {
+  stroke-width: 3.2;
+  stroke-dasharray: 0 200;
+}
+/* (Over the line, a little wider, so it lights the line up rather than sitting beside it.) */
+.heartbeat-glow {
+  stroke-width: 2.2;
+}
+@keyframes heartbeat-thump {
+  0%,
+  6% {
+    transform: scale(1);
+  }
+  13% {
+    transform: scale(1.18);
+  }
+  19% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.1);
+  }
+  34%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes heartbeat-dot {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 1;
+  }
+  46% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heartbeat,
+  .heartbeat-dot,
+  .heartbeat-glow {
+    animation: none;
+  }
+  .heartbeat-dot,
+  .heartbeat-glow {
+    opacity: 1;
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -617,6 +730,22 @@ input[type='range'].accent-range:focus-visible {
   margin-left: calc(var(--side) / -2);
   pointer-events: none;
   will-change: transform;
+}
+/* The page sliding over as the sidebar narrows or widens (see pageGlide). */
+[data-sliding] {
+  translate: calc(var(--page-slide) * 1px) 0;
+}
+/* A card gliding to its new place and size as a panel opens or closes beside the page
+   (components/pageGlide.ts moves the four numbers): its frame at the size it's passing through,
+   what's in it the other way about, so words and pictures keep their size, clipped by the frame. */
+[data-gliding] {
+  transform-origin: 0 0;
+  transform: translate(calc(var(--glide-x) * 1px), calc(var(--glide-y) * 1px)) scale(var(--glide-sx), var(--glide-sy));
+  overflow: clip;
+}
+[data-gliding] > * {
+  transform-origin: 0 0;
+  scale: calc(1 / var(--glide-sx)) calc(1 / var(--glide-sy));
 }
 /* A dialog over the page (the info panel) blurs the page's content, not the app's background,
  * which may be blurred already. */
@@ -875,12 +1004,30 @@ body.sizing .side-panel {
 /* Play: what a click does, in the pointer: the hand where it opens a page, and where it plays
    just a play icon in the accent colour (made in pointers.ts, in the page's colours). Real
    play buttons keep the hand. Not in 2-tap mode, where a click opens the menu. (Set on <html>
-   by the layout.) */
-:root[data-pointers] :is(a[href^='/library/albums/'], a[href^='/library/artists/'], [data-click='open']) {
+   by the layout; the queue sets it on itself, in Explore too, since a click there always
+   plays.) */
+[data-pointers] :is(a[href^='/library/albums/'], a[href^='/library/artists/'], [data-click='open']) {
   cursor: pointer;
 }
-:root[data-pointers] [data-click='play'] {
+[data-pointers] [data-click='play'] {
   cursor: var(--pointer-play, pointer);
+}
+
+/* Putting things in order by dragging them (dragOrder.ts): the one being dragged lifts above the
+   rest and follows the pointer; nothing is selected or pointed at on the way. */
+[data-dragged] {
+  position: relative;
+  z-index: 20;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.35));
+}
+:root[data-dragging],
+:root[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.drag-item img {
+  -webkit-touch-callout: none;
 }
 
 /* Holding something in Play: a ring fills around the pointer (above a finger) until the hold
@@ -988,4 +1135,71 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   ) {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+}
+
+/* Toggles with the sliding accent pill (Segmented's `slide`, the header's Explore and Play, the
+   theme toggle): the pill glides to the one chosen, and a style's frame changes smoothly too
+   (Soft's rounded box to Pop's square frame, and back). */
+.seg-morph {
+  transition:
+    border-radius 300ms ease,
+    border-color 300ms ease,
+    border-width 300ms ease,
+    padding 300ms ease,
+    background-color 300ms ease;
+}
+.seg-morph button {
+  transition:
+    border-radius 300ms ease,
+    padding 300ms ease,
+    color 300ms ease,
+    background-color 300ms ease;
+}
+/* (The header's knob moves by `translate`, as Tailwind's translate-x does: that glides too.) */
+.seg-pill-moves,
+.pop-mode-knob {
+  transition:
+    transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    translate 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    border-radius 300ms ease,
+    box-shadow 300ms ease;
+}
+/* The theme toggle: its tab grows out below one side and folds away, its words slide and fade. */
+.theme-rows {
+  transition: padding 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+/* (Straight down below its side: never across.) */
+.theme-tab {
+  transition:
+    height 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 200ms ease;
+}
+.seg-morph .theme-cell {
+  transition:
+    transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 260ms ease,
+    color 300ms ease,
+    border-radius 300ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-morph,
+  .seg-morph *,
+  .seg-pill-moves,
+  .pop-mode-knob,
+  .theme-rows,
+  .theme-tab {
+    transition: none !important;
+  }
+}
+
+/* The Dark and Light themes' blurred cover (ThemeBackdrop): each new one fades in over the last. */
+.backdrop-in {
+  animation: backdrop-in 1.2s ease both;
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
 }

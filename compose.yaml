@@ -28,6 +28,10 @@ services:
       - work_mem=${POSTGRES_WORK_MEM:-16MB}
       - -c
       - random_page_cost=${POSTGRES_RANDOM_PAGE_COST:-1.1}
+    # Room for queries Postgres splits over several processes, which share their memory
+    # here (/dev/shm). Docker's own 64 MB ran out on a library of 11,000 tracks: "could not
+    # resize shared memory segment ... No space left on device". Only what's used is taken.
+    shm_size: ${POSTGRES_SHM_SIZE:-512mb}
     volumes:
       - db:/var/lib/postgresql
     networks:

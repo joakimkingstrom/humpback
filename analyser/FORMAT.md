@@ -17,9 +17,10 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 
 ### `meta`
 `key`, `value`. `format` is this layout's number; `made_by` is `humpback-sonic`. `revision` goes
-up when humpback-sonic has put right results already in the file (a style's name, a measure
-dropped) without analysing anything again: if you keep a copy of the results, read them again
-when it changes.
+up when results already in the file change without the track being analysed again (a style's
+name put right, a measure dropped, new measures added to tracks analysed before): if you keep
+a copy of the results, read them again when it changes. `tidied` says which of those put-rights
+have been done.
 
 ### `tracks`: one row per piece of audio
 
@@ -69,6 +70,16 @@ the same audio. Paths are only a way back to the files: on another machine, matc
 | `onsets_per_s` | How busy the music is. |
 | `start_s`, `end_s` | Where the sound rises above and last falls below -60 dBFS. |
 | `fade_out_s` | From the last moment at the track's usual level to `end_s`: under a second for a cold ending. |
+| `talk_start_s` | Talk at the start (a spoken introduction): where the music starts after it. 0 when there's none. |
+| `talk_end_s` | Talk at the end (a word to the crowd, a skit): how many seconds before the end it begins. 0 when there's none. |
+| `talk_share` | 0–1: how much of what was heard for talk is talk. Near 1 for a skit. |
+
+The talk measures come from YAMNet's sound events for each half second of the first and last
+minute (all of a track two minutes long or less), at every level. Talk at an edge is a run of
+talk that starts within two seconds of it and lasts until there's music or singing for two
+seconds; it takes at least one and a half seconds of talk to count. A track analysed before
+these measures were made gets them later, from its edges alone: its other numbers stay as
+they are.
 
 A measure that couldn't be worked out (silence, a very short track) is simply absent. At the
 `quick` level the measures are of the stretch that was heard, so they're close rather than

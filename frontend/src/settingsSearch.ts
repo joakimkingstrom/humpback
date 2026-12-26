@@ -165,8 +165,10 @@ export const TABS: Tab[] = [
               {
                 slug: 'plugins',
                 label: 'Plugins',
-                about: 'Sources other people describe, for gigs and album ratings: added from an address or a file.',
-                keywords: 'plugins plugin sources add install manifest JSON gigs concerts album ratings scores',
+                about:
+                  'Sources other people describe, for gigs, album ratings, lyrics, texts, news, and pictures: added from the plugin index, an address, or a file.',
+                keywords:
+                  'plugins plugin sources add install manifest JSON index update gigs concerts album ratings scores lyrics texts biographies news pictures covers logos',
               },
               {
                 slug: 'other',
@@ -549,6 +551,8 @@ export function searchGroups(groups: Group[], query: string): Group[] {
 
 /** A settings sidebar's link, and a page's part under it. */
 export const settingsLink = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'pop-on bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
+  `relative z-[1] block rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? 'font-medium text-text' : 'text-muted hover:text-text'}`
+/** The background behind the settings page you're on: one, sliding from page to page. */
+export const SETTINGS_LINK_ON = 'pop-on rounded-lg bg-surface-2'
 export const settingsSubLink = ({ isActive }: { isActive: boolean }) =>
   `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`

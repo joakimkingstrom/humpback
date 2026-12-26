@@ -5,13 +5,16 @@ from __future__ import annotations
 import httpx
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import library_images
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.routes.libraries import connection_client, get_connection
 from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
-from humpback.db.models import UserItemState
+from humpback.config import Settings
+from humpback.db.models import LibraryConnection, User, UserItemState
 from humpback.errors import LibraryError
+from humpback.security.crypto import TokenCipher
 
 
 @router.get(
@@ -36,6 +39,20 @@ async def image(
     if not IMAGE_PATH.match(path):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a picture's path")
     conn = await get_connection(db, user, library_id)
+    return await library_picture(db, user, conn, path, size, settings, cipher, http)
+
+
+async def library_picture(
+    db: AsyncSession,
+    user: User,
+    conn: LibraryConnection,
+    path: str,
+    size: int,
+    settings: Settings,
+    cipher: TokenCipher,
+    http: httpx.AsyncClient,
+) -> Response:
+    """One of the library's pictures (a path IMAGE_PATH allows), as `user` sees it, sized."""
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
     client = connection_client(conn, cipher, settings, http)
     # A copy kept on disk is served without asking Plex, so only for an item their own

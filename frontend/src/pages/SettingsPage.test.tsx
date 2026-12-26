@@ -86,6 +86,7 @@ describe('AccentCard', () => {
         phone_start: 'rate',
         fonts: { heading: null, display: null, text: null },
         theme: null,
+        backdrop_moves: false,
         style: null,
         achievements: true,
         lyrics_icons: false,
@@ -96,6 +97,8 @@ describe('AccentCard', () => {
         server_stats_count: true,
         cover_source: 'deezer',
         cover_tabs: [],
+        cover_plugin_default: null,
+        cover_plugin_tabs: [],
         square_covers: false,
         cover_colours: false,
       })

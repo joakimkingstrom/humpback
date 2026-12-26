@@ -66,7 +66,7 @@ export function DevMenu() {
           id={id}
           role="dialog"
           aria-label="Dev mode"
-          className={`${POPOVER_PANEL} w-80 space-y-4 rounded-2xl border border-border bg-surface p-4 text-sm shadow-lg`}
+          className={`${POPOVER_PANEL} w-80 space-y-4 rounded-2xl border border-border glass bg-surface p-4 text-sm shadow-lg`}
         >
           <h2 className="font-medium">Dev mode</h2>
           <SwitchRow

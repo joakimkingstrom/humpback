@@ -6,19 +6,11 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
-import {
-  canEditQueue,
-  closeEnoughBefore,
-  jumpTo,
-  moveQueueItem,
-  removeWithUndo,
-  setItemRating,
-  showError,
-  usePlayer,
-  type PlayerState,
-} from '../player/engine'
+import { canEditQueue, closeEnoughBefore, setItemRating, showError, type PlayerState } from '../player/engine'
+import { jumpTo, moveQueueItem, removeWithUndo, useShownPlayer } from '../player/playingOn'
 import { openQuickMenu } from '../player/quickMenu'
 import { RateStars } from './RateStars'
+import { useSlideBeside } from './pageGlide'
 import { useSwipeAway, type Upright } from './swipeAway'
 import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
@@ -26,6 +18,7 @@ import { Sizer } from './Sizer'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 import { Button } from './ui'
+import { frameGlass, panelBar } from './looks'
 
 /**
  * The queue: what's been played, what's playing and what's next (a station's rules may hide
@@ -69,10 +62,11 @@ export function QueueList({
     scrollRowToTop(nowRow.current, head.current?.offsetHeight ?? 0)
   }, [now?.item_id])
   return (
-    // (As tall as the panel at least: saving the session stays at its foot, however short the queue.)
-    <div className="flex min-h-full flex-col">
+    // (As tall as the panel at least: saving the session stays at its foot, however short the queue.
+    // A click on a row plays it, in Explore and 2-tap mode too, so the play pointer shows here.)
+    <div data-pointers="" className="flex min-h-full flex-col">
       {heading && (
-        <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
+        <div ref={head} className={`sticky -top-2 z-[1] -mx-2 -mt-2 ${panelBar} px-4`}>
           <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
             {player.label ? `Queue · ${player.label}` : 'Queue'}
           </span>
@@ -118,29 +112,40 @@ export function QueueList({
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ adds more tracks automatically</p>}
-      {sidebar && now && <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />}
+      {sidebar && now && (
+        <>
+          {/* (Room between the last line and Save this session, however long the queue.) */}
+          <span aria-hidden className="h-4 shrink-0" />
+          <SaveSession libraryId={player.libraryId!} onSaved={() => onSaved?.()} />
+        </>
+      )}
     </div>
   )
 }
 
 /** The queue beside the page, when it's pinned and shown (and something's playing). */
 export function QueueSide() {
-  const player = usePlayer()
+  const player = useShownPlayer()
   const { queue } = usePanels()
   const width = useWidth('queue')
-  const on = queue.pinned && queue.shown && player.index >= 0 && player.items.length > 0 && player.libraryId !== null
+  const playing = player.index >= 0 && player.items.length > 0 && player.libraryId !== null
+  const on = queue.pinned && queue.shown && playing
+  const aside = useRef<HTMLElement>(null)
+  // (On its way out, it keeps its width and what's in it.)
+  const leaving = useSlideBeside(on, aside)
   return (
     <aside
+      ref={aside}
       aria-label="Queue"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
-      style={{ width: on ? width : 0 }}
+      className={`side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l md:block ${on || leaving ? 'border-border' : 'border-transparent'}`}
+      style={{ width: on || leaving ? width : 0 }}
     >
       {on && <Sizer which="queue" label="The queue’s width" />}
       <div aria-hidden className="side-blur to-left" />
       <div className="h-full overflow-y-auto bg-surface/15 p-2" style={{ width }}>
-        {on && <QueueList player={player} pinned />}
+        {(on || (leaving && playing)) && <QueueList player={player} pinned />}
       </div>
     </aside>
   )
@@ -151,7 +156,7 @@ function SaveSession({ libraryId, onSaved }: { libraryId: number; onSaved: () =>
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
-    <div className="pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-auto border-t border-border bg-surface p-2">
+    <div className={`pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-auto border-t border-border ${frameGlass} p-2`}>
       <Button
         variant="ghost"
         busy={busy}
@@ -242,7 +247,7 @@ function Ahead({ player, now, after, close }: { player: PlayerState; now: QueueI
               drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)
             }
             dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
-            onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
+            onRemove={editable ? () => void removeWithUndo(x.item_id, player.items) : undefined}
           />
         </Fragment>
       ))}

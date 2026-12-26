@@ -10,10 +10,18 @@ Your server's Play in an app of its own, for macOS, Windows and Linux. The app a
 
 - **Notifications** when a track starts (with its cover), and, if you turn it on, when the music's paused. They clear themselves after a while.
 - **The tray** (the menu bar on a Mac), showing what's playing, with the controls and stars.
+- **A widget on the Mac** (macOS 14 or later), on the desktop or in Notification Centre: what's playing, with its buttons, in three sizes.
+  - Small: the cover, with play and pause.
+  - Medium: the cover and what's playing, the rating (as the person rates), the progress bar, previous, play and pause, next, the DJ, and MOAR!
+  - Large: the same, plus Up next, where a click plays a track.
+
+  The DJ's logo turns the DJ off, or on again when it's dimmed. **Edit Widget** chooses which DJ that is: the last one, or one by name. A click anywhere else opens the app at Now playing.
+
 - **Keeps playing** when the window's closed, if you want it to. That's on by default; quit from the tray or the menu.
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that). This works before you've signed in too, on your server's sign-in page and on a sign-in provider's pages.
 - **Reload keeps the music playing**: the header's reload button or ⌘R (Ctrl+R) fetches everything again and draws the page afresh, while the player carries on. When your server has a new version, or with ⇧⌘R (Reload fully), the whole page loads again and the music carries on where it was once it has.
 - **Signing in from your browser**, where passkeys and sign-in providers work: the app opens your server's sign-in page there, and comes back signed in. A name and password still work in the app.
+- **Goes by your computer's name** (`src/device.ts`): your server hears which computer this is, so your other players can carry on from "Humpback on Studio Mac". On a Mac it's the name in Sharing settings, elsewhere the host name. It goes to your server only, in the `X-Humpback-Device` header.
 - **The title bar is the app's**, in its colours: Play's header is the title bar, with the window's buttons in it, and any other page (a sign-in page, say) has a strip at the top to drag the window by.
 
 It's a shell around your server's own Play (`/play`): everything else is your server's. An update to the server reaches the app with nothing to install.
@@ -25,6 +33,8 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/browserSignIn.ts`: signing in from your browser. The app keeps a secret, opens your server's `/app-sign-in` page with its hash, and listens on 127.0.0.1 for the code the browser brings back; Play swaps the two for a session (the bridge's version 4).
 - `src/titleBar.ts`: the window's own title bar. Play draws it as its header once it has said it handles it (the bridge's version 3); on Windows and Linux, the window's buttons take the page's colours.
+- `src/widget.ts` and `macos-widget/`: the Mac widget, a SwiftUI widget extension inside the app (`Contents/PlugIns`). The app writes what's playing into a folder the two share (the App Group `NMZYQ23YQ8.com.humpback.desktop`, which macOS gives the app through `native/widgets.node`) and asks macOS to draw the widget again. The widget's buttons write what they ask into the folder's `requests/` and signal the app, which passes it on to Play (the bridge's version 7). Its DJ logos are made from Play's with `macos-widget/update-dj-logos.py`.
+- `src/links.ts`: public links opened in the app. "Open in Humpback" on a link's page opens `humpback://shared?link=…`, and the app takes only a public link's https address from it. Play looks for it in your library (the bridge's version 8) and opens the album there. If it isn't there, or you aren't signed in, the link's own page opens in a window of its own (`showLink` in `src/main.ts`), with nothing of the app: no bridge, no permissions, no downloads, and a session of its own.
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
 - `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.
@@ -59,6 +69,8 @@ npm run dist         # the installers for this system, in release/
 To try Play's changes in the app, point it at a server running your branch (**Change server…**). A local Vite server works too, for example `http://localhost:5173`.
 
 On a Mac with signing certificates in the keychain, `npm run dist` tries to sign with them. To build unsigned, use `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist`.
+
+On a Mac, `npm run dist` also builds the widget and `widgets.node`, which needs Xcode (`scripts/after-pack.cjs` puts them in the app and signs the widget). The widget's Xcode project is made from `macos-widget/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) when it's installed, and kept in the repository for when it isn't: run `xcodegen` in `macos-widget/` after adding or removing a file. macOS only shows the widget from a signed app. To work on how it looks, open `macos-widget/HumpbackWidget.xcodeproj` and use its previews.
 
 ## Releases
 

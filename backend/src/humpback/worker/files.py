@@ -55,6 +55,7 @@ __all__ = [
     "look_at_music_folders",
     "look_up_lyrics",
     "plan_renames",
+    "put_quality_upgrades_in_place",
     "read_every_tag",
     "refresh_playlists",
     "save_artist_folder",
@@ -508,6 +509,36 @@ async def write_known_tags_on_schedule(timestamp: int) -> None:
         await enqueue_write_known_tags("schedule")
 
 
+@app.periodic(cron="*/2 * * * *", periodic_id="quality-upgrades")
+@app.task(
+    name="humpback.worker.put_quality_upgrades_in_place",
+    queue="maintenance",
+    queueing_lock="quality-upgrades",
+)
+async def put_quality_upgrades_in_place(timestamp: int) -> None:
+    """Every two minutes, while a copy chosen for a quality upgrade isn't in place yet: when
+    Lidarr holds its download back (its profile doesn't rank it above the files), Lidarr is
+    told to import it anyway (humpback.better_copy.finish)."""
+    from humpback import better_copy, lidarr
+    from humpback.db.models import QualityUpgrade
+
+    async with get_sessionmaker()() as db:
+        waiting = await db.scalar(
+            select(QualityUpgrade.id)
+            .where(QualityUpgrade.state.in_(("waiting", "importing")))
+            .limit(1)
+        )
+        if waiting is None:
+            return
+        async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
+            found = await lidarr.connected(db, get_settings(), http)
+            if found is None:
+                return
+            stats = await better_copy.finish(db, found.client)
+    if stats:
+        log.info("quality upgrades: %s", dict(stats))
+
+
 @app.periodic(cron="*/2 * * * *", periodic_id="tag-new-arrivals")
 @app.task(
     name="humpback.worker.tag_new_arrivals", queue="maintenance", queueing_lock="tag-new-arrivals"
@@ -526,5 +557,5 @@ async def tag_new_arrivals(timestamp: int) -> None:
             return
         async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
             stats = await arrivals.run(db, http, get_settings())
-    if stats["tagged"] or stats["check"]:
+    if stats["tagged"] or stats["check"] or stats["left"]:
         log.info("new arrivals: %s", stats)

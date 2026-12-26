@@ -56,7 +56,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import cpu_probe, own_library, sonic_file, sonic_settings
+from humpback import cpu_probe, own_library, sonic_file, sonic_settings, work_pool
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
@@ -314,7 +314,7 @@ async def analysis_of(
     ]
     audio_ids = [found.audio_id for _, _, found in found_rows]
     numbers = {
-        kind: await asyncio.to_thread(sonic_file.raw, data_dir, kind, audio_ids) for kind in kinds
+        kind: await work_pool.quick(sonic_file.raw, data_dir, kind, audio_ids) for kind in kinds
     }
     return [
         {

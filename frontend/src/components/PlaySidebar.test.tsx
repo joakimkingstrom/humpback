@@ -323,3 +323,55 @@ it('takes the sizes from before as the ones that look the same', async () => {
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('46px')
   expect(aside.style.width).toBe('78px')
 })
+
+it('moves what’s pinned and the playlists about (Alt + arrows here), but not what was played lately', async () => {
+  const saved: Record<string, unknown>[] = []
+  const playlists = [
+    { id: 4, name: 'Rainy Sunday', playlist_key: 900, art: null, last_result: { covers: [] } },
+    { id: 5, name: 'Road trip', playlist_key: 901, art: null, last_result: { covers: [] } },
+    { id: 6, name: 'Late night', playlist_key: 902, art: null, last_result: { covers: [] } },
+  ]
+  let prefs: Record<string, unknown> = {
+    play_pins: [
+      { kind: 'album', key: '200', title: 'OK Computer', subtitle: 'Radiohead', thumb: null },
+      { kind: 'album', key: '202', title: 'Dummy', subtitle: 'Portishead', thumb: null },
+    ],
+    play_recent: [{ kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack', thumb: null }],
+    play_sidebar: { sections: [], hidden: [], playlists: ['playlist:6'] },
+  }
+  const base = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const req = input as Request
+    const url = new URL(req.url).pathname
+    if (url === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
+    if (url === '/api/auth/me/preferences') {
+      prefs = await req.json()
+      saved.push(prefs)
+      return json({ id: 1, username: 'me', preferences: prefs })
+    }
+    if (url.endsWith('/playlists')) return json(playlists)
+    return base(input)
+  })
+  await show()
+  const lists = await screen.findByRole('region', { name: 'Playlists' })
+  await within(lists).findByText('Rainy Sunday')
+  // Late night was dragged first before: it comes first.
+  const names = () =>
+    within(lists)
+      .getAllByText(/^(Rainy Sunday|Road trip|Late night)$/)
+      .map((el) => el.textContent)
+  expect(names()).toEqual(['Late night', 'Rainy Sunday', 'Road trip'])
+  // Road trip up one.
+  fireEvent.keyDown(within(lists).getByText('Road trip'), { key: 'ArrowUp', altKey: true })
+  await waitFor(() =>
+    expect(((saved.at(-1) ?? {}).play_sidebar as { playlists: string[] }).playlists).toEqual(['playlist:6', 'playlist:5', 'playlist:4']),
+  )
+  // OK Computer down one in Pinned.
+  const pinned = screen.getByRole('region', { name: 'Pinned' })
+  fireEvent.keyDown(within(pinned).getByText('OK Computer'), { key: 'ArrowDown', altKey: true })
+  await waitFor(() => expect(((saved.at(-1) ?? {}).play_pins as { title: string }[]).map((p) => p.title)).toEqual(['Dummy', 'OK Computer']))
+  // Pinned, radios and playlists can be dragged; what was played lately can't.
+  expect(pinned.querySelectorAll('[data-drag-row]')).toHaveLength(2)
+  expect(screen.getByRole('region', { name: 'Your radios' }).querySelectorAll('[data-drag-row]')).toHaveLength(1)
+  expect(screen.getByRole('region', { name: 'Recently played' }).querySelectorAll('[data-drag-row]')).toHaveLength(0)
+})

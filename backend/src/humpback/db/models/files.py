@@ -84,15 +84,37 @@ class TagArrival(Base):
     path: Mapped[str] = mapped_column(Text)  # relative to the folder
     found_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     # waiting | tagged (its edit is queued) | check (not a clear match) | done (checked)
+    # | left (its album had been played or rated: left as it is)
     state: Mapped[str] = mapped_column(String(8), default="waiting")
     # Its album, once the library has it, and the release found for it (if any).
     album_key: Mapped[int | None] = mapped_column(BigInteger)
     release_id: Mapped[str | None] = mapped_column(String(36))
     source: Mapped[str | None] = mapped_column(String(8))  # lidarr | tags | sound | search
-    note: Mapped[str | None] = mapped_column(Text)  # why it's left to check
+    note: Mapped[str | None] = mapped_column(Text)  # why it's left to check (or as it is)
     change_set_id: Mapped[int | None] = mapped_column(
         ForeignKey("tag_change_sets.id", ondelete="SET NULL")
     )
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class QualityUpgrade(Base):
+    """A better copy of an album chosen for Lidarr to download (humpback.better_copy): kept
+    until it's in place, so the worker can put it there when Lidarr's quality profile won't."""
+
+    __tablename__ = "quality_upgrades"
+    __table_args__ = (Index("ix_quality_upgrades_state", "state"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    album_key: Mapped[int] = mapped_column(BigInteger)
+    lidarr_album_id: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(Text)  # the release's
+    quality: Mapped[str | None] = mapped_column(String(40))
+    # waiting (on its way) | importing (Lidarr told to put it in place) | done | failed
+    state: Mapped[str] = mapped_column(String(10), default="waiting")
+    note: Mapped[str | None] = mapped_column(Text)  # what happened, said to the admin
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
@@ -273,6 +295,8 @@ class TrackLyrics(Base):
     lyricsfile: Mapped[str | None] = mapped_column(Text)
     word_synced: Mapped[bool] = mapped_column(default=False, server_default="false")
     lrclib_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Who found them, when it wasn't LRCLIB: a plugin ("plugin:<id>").
+    source: Mapped[str | None] = mapped_column(String(48))
     existing_lrc: Mapped[str | None] = mapped_column(Text)
     existing_txt: Mapped[str | None] = mapped_column(Text)
     existing_lyricsfile: Mapped[str | None] = mapped_column(Text)

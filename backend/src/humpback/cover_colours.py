@@ -1,5 +1,6 @@
 """Album covers' main colours (Library → Stats), worked out by the worker from small
-thumbnails of them, and grouped into colour families for the spectrum."""
+thumbnails of them, and grouped into colour families for the spectrum; and their accents, the
+liveliest colour on them, for the apps' colours from what's playing."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import io
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 import httpx
 from PIL import Image
@@ -17,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import work_pool
 from humpback.config import Settings
 from humpback.db.models import Album, AlbumColour, LibraryConnection
 from humpback.errors import LibraryError
@@ -30,7 +33,8 @@ AT_ONCE = 6
 # How colours are worked out: covers worked out by an older method are looked at again.
 # 2: clusters added up by family, colourfulness as chroma (white covers with dark text
 # were black, cream ones red); and how light the whole cover is.
-METHOD = 2
+# 3: the accent too.
+METHOD = 3
 CLUSTERS = 8
 # Chroma (0-1) from which a cluster is clearly colourful, and how big a share of the
 # biggest neutral family it needs to win over it.
@@ -45,6 +49,7 @@ class Colour:
     saturation: float  # 0-1 (HLS)
     lightness: float  # 0-1
     brightness: float = 0.5  # 0-1: how light the whole cover is (relative luminance)
+    accent: str | None = None  # its liveliest colour (`accent_colour`)
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,7 @@ def main_colour(image_bytes: bytes) -> Colour:
     The colour is the family's biggest cluster."""
     with Image.open(io.BytesIO(image_bytes)) as opened:
         image = opened.convert("RGB").resize((32, 32))
+    accent = accent_colour(image)
     quantized = image.quantize(colors=CLUSTERS, method=Image.Quantize.MEDIANCUT)
     palette = quantized.getpalette() or []
     clusters = []
@@ -105,7 +111,50 @@ def main_colour(image_bytes: bytes) -> Colour:
         round(main.saturation, 3),
         round(main.lightness, 3),
         round(brightness, 3),
+        accent,
     )
+
+
+# The accent: hues in twelve buckets of 30 degrees; a pixel counts by how saturated it is
+# (HSV), and only one this saturated, neither near black nor near white (lightness, HLS);
+# the winning bucket needs this much in all (about two fully saturated pixels of 32 x 32).
+ACCENT_SATURATION = 0.25
+ACCENT_DARKEST = 0.12
+ACCENT_LIGHTEST = 0.92
+ACCENT_LEAST = 2.0
+
+
+def accent_colour(image: Image.Image) -> str | None:
+    """A cover's liveliest colour, for the apps' colours from what's playing: the most
+    colourful hue, by how much of the cover has it (each pixel weighed by its saturation), as
+    the average of its pixels. A red face on a cream sleeve is red, where its main colour is
+    white. None for a cover without colour (black, grey, white). The web and iPhone apps
+    work it out the same way when the server hasn't yet (coverColour.ts, CoverColours.swift)."""
+    weights = [0.0] * 12
+    sums = [[0.0, 0.0, 0.0] for _ in range(12)]
+    for pixel in image.convert("RGB").get_flattened_data():
+        r, g, b = cast(tuple[int, int, int], pixel)
+        high, low = max(r, g, b), min(r, g, b)
+        saturation = (high - low) / high if high else 0.0
+        light = (high + low) / 510
+        if saturation < ACCENT_SATURATION or light < ACCENT_DARKEST or light > ACCENT_LIGHTEST:
+            continue
+        spread = high - low
+        if high == r:
+            hue = ((g - b) / spread + 6) % 6
+        elif high == g:
+            hue = (b - r) / spread + 2
+        else:
+            hue = (r - g) / spread + 4
+        bucket = int(hue * 2) % 12
+        weights[bucket] += saturation
+        for i, v in enumerate((r, g, b)):
+            sums[bucket][i] += v * saturation
+    best = max(range(12), key=lambda i: weights[i])
+    if weights[best] < ACCENT_LEAST:
+        return None
+    r, g, b = (min(255, max(0, round(v / weights[best]))) for v in sums[best])
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def _luminance(rgb: tuple[int, int, int]) -> float:
@@ -164,7 +213,7 @@ async def _colour_of(client: AnyClient, thumb: str) -> Colour | None:
     except LibraryError, httpx.HTTPError:
         return None
     try:
-        return await asyncio.to_thread(main_colour, content)
+        return await work_pool.quick(main_colour, content)
     except Exception:  # Pillow raises many kinds for broken images
         return None
 
@@ -225,6 +274,7 @@ async def colour_covers(
                 "saturation": c.saturation if c else None,
                 "lightness": c.lightness if c else None,
                 "brightness": c.brightness if c else None,
+                "accent": c.accent if c else None,
                 "method": METHOD,
                 "checked_at": now,
             }
@@ -244,6 +294,7 @@ async def colour_covers(
                             "saturation",
                             "lightness",
                             "brightness",
+                            "accent",
                             "method",
                             "checked_at",
                         )

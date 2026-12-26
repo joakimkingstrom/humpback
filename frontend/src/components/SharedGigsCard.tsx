@@ -33,7 +33,7 @@ export function SharedGigsCard({ className = '' }: { className?: string }) {
         </p>
         <SwitchRow
           className="border-t border-border pt-3"
-          label="Share gigs with other servers"
+          label="Share gigs"
           help="Servers that contact this one receive them, signed by this server: who’s playing, when, and where, never who shared them. When off, nothing is shared, whatever each person has chosen. Each person chooses what to share, including gigs found by a gig service; they’re told when its terms don’t allow passing listings on."
           on={now.on}
           onChange={(on) => set.mutate(on)}

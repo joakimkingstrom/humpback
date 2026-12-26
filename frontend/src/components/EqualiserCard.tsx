@@ -69,7 +69,7 @@ export function EqualiserCard() {
     ...PRESETS.map((p) => ({ value: p.id, label: p.name, group: p.group })),
   ]
   return (
-    <Card title="Equaliser">
+    <Card title="Equaliser" help="Boosted sound goes through a limiter, so nothing clips. Casting, AirPlay, and Safari play without it.">
       <div className="space-y-4 text-sm">
         <div className="flex items-start justify-between gap-4">
           <span className="min-w-0">
@@ -97,7 +97,7 @@ export function EqualiserCard() {
         <div className={`space-y-4 ${off ? 'opacity-50' : ''}`}>
           <div className="flex items-center justify-between gap-4">
             <span id="eq-preset" className="font-medium">
-              Start from
+              Preset
             </span>
             <span className="flex shrink-0 items-center gap-2">
               <Tooltip content="Back to flat">
@@ -138,18 +138,16 @@ export function EqualiserCard() {
             ))}
           </div>
         </div>
-        <p className="text-xs text-muted">
-          {works ? (
-            <>
-              {eq.on && boost(eq) > 0
-                ? 'Some bands are boosted, so a limiter catches the peaks. Lower the preamp to avoid it. '
-                : 'Boosted sound goes through a limiter, so nothing clips. '}
-              Casting, AirPlay, and Safari play without it.
-            </>
-          ) : (
-            <>Safari plays without the equaliser (so AirPlay keeps working). It works in Chrome, Edge, and Firefox.</>
-          )}
-        </p>
+        {!works ? (
+          <p className="text-xs text-muted">
+            Safari plays without the equaliser (so AirPlay keeps working). It works in Chrome, Edge, and Firefox.
+          </p>
+        ) : (
+          eq.on &&
+          boost(eq) > 0 && (
+            <p className="text-xs text-muted">Some bands are boosted, so a limiter catches the peaks. Lower the preamp to avoid it.</p>
+          )
+        )}
       </div>
     </Card>
   )

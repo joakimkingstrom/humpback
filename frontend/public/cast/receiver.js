@@ -2,6 +2,7 @@
 // (each song a signed link, its cover too); this draws it. A message on our namespace opens
 // karaoke or sing-along: the song's timed lines (karaoke.js times them as the computer does),
 // drawn against the song's time here, so the words fill in step with what the TV plays.
+// Others show a game the computer is playing (games.js draws it) and play its music.
 ;(() => {
   const NS = 'urn:x-cast:com.plekstender.app'
   const $ = (id) => document.getElementById(id)
@@ -11,7 +12,7 @@
   pm.setMediaElement($('audio'))
 
   const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-  // { mode: 'karaoke' | 'sing', ratingKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
+  // { mode: 'karaoke' | 'sing', itemKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
   let karaoke = null
   const K = globalThis.humpbackKaraoke
 
@@ -20,6 +21,7 @@
     const m = info && info.metadata
     if (!m) return
     $('idle').hidden = true
+    document.body.classList.remove('idle')
     $('np').hidden = Boolean(lyricsHere())
     $('ktitle').textContent = m.title || ''
     $('kartist').textContent = m.artist || ''
@@ -32,13 +34,15 @@
   pm.addEventListener(fw.events.EventType.PLAYER_LOAD_COMPLETE, show)
   pm.addEventListener(fw.events.EventType.MEDIA_FINISHED, () => {})
 
+  /** The track's key: itemKey (ratingKey from apps older than item keys). */
+  const keyOf = (o) => (o ? (o.itemKey ?? o.ratingKey ?? null) : null)
+
   /** The karaoke the computer sent, if it's for the song playing here (the next one's lines
    * come a moment after the song does). */
   function lyricsHere() {
     if (!karaoke) return null
     const info = pm.getMediaInformation()
-    const key = info && info.customData && info.customData.ratingKey
-    return key === karaoke.ratingKey ? karaoke : null
+    return info && keyOf(info.customData) === karaoke.itemKey ? karaoke : null
   }
 
   let shown = ''
@@ -159,12 +163,47 @@
   }
   requestAnimationFrame(frame)
 
+  // Games: { type: 'game', view, pictures, sentAt } shows one (view null: it's over), and
+  // { type: 'clip', url, start, id } plays its music (url null: stop). With an id, the receiver
+  // says { type: 'clip', playing: id } once the music has started (a round's clock starts then).
+  // A computer says hello to ask whether games show here: without games.js, they stay there.
+  const games = globalThis.humpbackGames
+  const clip = $('clip')
+  function stopClip() {
+    clip.onplaying = null
+    clip.pause()
+    clip.removeAttribute('src')
+  }
+  function playClip(url, start, id, senderId) {
+    if (!url) return stopClip()
+    if (pm.getPlayerState() === fw.messages.PlayerState.PLAYING) pm.pause()
+    clip.onplaying = id
+      ? () => {
+          clip.onplaying = null
+          ctx.sendCustomMessage(NS, senderId, { type: 'clip', playing: String(id) })
+        }
+      : null
+    clip.src = start > 0 ? `${url}#t=${Number(start).toFixed(2)}` : url
+    clip.play().catch(() => {})
+  }
+  function showGame(msg) {
+    $('game').hidden = !msg.view
+    games.show($('game'), msg)
+    if (!msg.view) stopClip()
+  }
+
   ctx.addCustomMessageListener(NS, (event) => {
     const msg = event.data || {}
+    if (msg.type === 'hello') {
+      if (games) ctx.sendCustomMessage(NS, event.senderId, { type: 'hello', games: 1 })
+      return
+    }
+    if (msg.type === 'game') return games && showGame(msg)
+    if (msg.type === 'clip') return playClip(msg.url, Number(msg.start) || 0, msg.id, event.senderId)
     if (msg.type !== 'karaoke') return
     const open = (msg.mode === 'karaoke' || msg.mode === 'sing') && Array.isArray(msg.lines) && msg.lines.length > 0
-    const same = open && karaoke && karaoke.mode === msg.mode && karaoke.ratingKey === msg.ratingKey && karaoke.lines.length === msg.lines.length
-    karaoke = open ? { mode: msg.mode, ratingKey: msg.ratingKey, lines: msg.lines, nudge: Number(msg.nudge) || 0 } : null
+    const same = open && karaoke && karaoke.mode === msg.mode && karaoke.itemKey === keyOf(msg) && karaoke.lines.length === msg.lines.length
+    karaoke = open ? { mode: msg.mode, itemKey: keyOf(msg), lines: msg.lines, nudge: Number(msg.nudge) || 0 } : null
     document.body.style.setProperty('--size', String(Number(msg.size) || 1))
     $('kby').textContent = `Karaoke · lyrics ${msg.byWord ? 'by the word' : 'by the line'}`
     if (!same) shown = '-' // (drawn afresh)

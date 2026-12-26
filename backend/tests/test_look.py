@@ -3,6 +3,7 @@ scan of just those."""
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from humpback.db import get_sessionmaker
 from humpback.db.models import FileScan, MediaFile, MusicDir, Track
 from humpback.tags import look
 from humpback.tags.scan import Scope, walk_all
-from tests.fakes import CSRF, FakePlex
+from tests.fakes import CSRF, FakePlex, sample_image
 from tests.test_files import make_audio, tag_flac
 from tests.test_own_library import DUMMY, folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _library
@@ -139,6 +140,46 @@ async def test_new_music_is_found_without_reading_the_whole_folder(
 
 
 @pytest.mark.db
+async def test_a_picture_written_again_as_it_was_isnt_a_change(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    """A picture written again with the same content (as artwork jobs and other programs do)
+    gives the folder a new date, but the library isn't built again for it; a new picture is."""
+    await _library(app, plex, folder)
+    artist = folder / "Radiohead"
+    stamp = iter(range(2_000_000_000, 2_000_000_100))
+
+    def write(data: bytes) -> None:
+        # (As humpback.artwork.folders writes it: beside it, then over it.)
+        (artist / ".artist.jpg.new").write_bytes(data)
+        (artist / ".artist.jpg.new").replace(artist / "artist.jpg")
+        at = next(stamp)
+        os.utime(artist / "artist.jpg", (at, at))
+        os.utime(artist, (at, at))
+
+    write(sample_image("JPEG"))
+    (scan,) = await _looked()
+    assert scan.stats["changed"] == 1 and "library_tracks" in scan.stats
+    (again,) = await _looked()
+    assert again.stats["changed"] == 0
+    assert await _looked() == []
+
+    # The same picture again: read, found as it was, and the folder settled straight away.
+    write(sample_image("JPEG"))
+    (scan,) = await _looked()
+    assert (scan.stats["images"], scan.stats["changed"]) == (1, 0)
+    assert "library_tracks" not in scan.stats
+    assert await _looked() == []
+
+    # Another picture: the library is built again.
+    write(sample_image("JPEG", (200, 200)))
+    (scan,) = await _looked()
+    assert scan.stats["changed"] == 1 and "library_tracks" in scan.stats
+
+
+@pytest.mark.db
 async def test_quick_scans_and_re_scans_are_switched_on_their_own(
     app: FastAPI,
     plex: FakePlex,
@@ -227,5 +268,6 @@ async def test_a_quick_scan_that_fails_isnt_tried_again_until_something_else_cha
     assert scan.status == "succeeded", scan.error
     assert {"Portishead/Third", "Radiohead/OK Computer"} <= set(scan.params["flat"])
     assert await _titles(sid) == (before | {"Silence"}) - {"Karma Police"}
+    # (Fixed: cleared from the bell.)
     told = [n for n in (await owner.get("/api/notifications")).json()["items"] if n["instance"]]
-    assert [n["resolved_at"] is not None for n in told] == [True]
+    assert told == []

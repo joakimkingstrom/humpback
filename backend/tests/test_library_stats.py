@@ -232,6 +232,36 @@ def test_main_colours() -> None:
     assert main_colour(_cover(((10, 10, 10), 1))).brightness < 0.05
 
 
+def test_cover_accents() -> None:
+    from humpback.cover_colours import family, main_colour
+
+    def both(data: bytes) -> tuple[str, str | None]:
+        c = main_colour(data)
+        return family(c.hue, c.saturation, c.lightness), c.accent
+
+    def hue_of(hex_: str) -> float:
+        import colorsys
+
+        r, g, b = (int(hex_[i : i + 2], 16) / 255 for i in (1, 3, 5))
+        return colorsys.rgb_to_hls(r, g, b)[0] * 360
+
+    # A red face on a cream sleeve: its main colour is white, its accent red.
+    main, accent = both(
+        _cover(((238, 228, 208), 0.55), ((196, 40, 36), 0.3), ((30, 50, 120), 0.15))
+    )
+    assert main == "white"
+    assert accent is not None and (hue_of(accent) < 15 or hue_of(accent) > 345)
+    # A small red logo on a black sleeve: black, with a red accent.
+    main, accent = both(_cover(((10, 10, 10), 0.85), ((200, 30, 30), 0.15)))
+    assert main == "black" and accent is not None and hue_of(accent) < 15
+    # A blue cover is blue both ways.
+    main, accent = both(_cover(((40, 80, 200), 1)))
+    assert main == "blue" and accent is not None and 210 < hue_of(accent) < 240
+    # No colour to it: no accent.
+    assert both(_cover(((250, 250, 248), 1)))[1] is None
+    assert both(_cover(((128, 128, 128), 0.5), ((15, 15, 15), 0.5)))[1] is None
+
+
 async def test_cover_colours(app: FastAPI, plex: FakePlex) -> None:
     import httpx
 

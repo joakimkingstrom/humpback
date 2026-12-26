@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
-import numpy as np
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
+import numpy as np
+import pytest
+
+from humpback import levels as levels_mod
 from humpback.levels import LONG_QUIET_DB, POINTS, QUIETEST, edges, measure
 
 
@@ -84,3 +92,49 @@ def test_a_fade_out_shorter_than_30_seconds_keeps_the_usual_ramp() -> None:
     shape[-rate * 20 :] = 0.01
     _, end = edges(((tone * shape) * 32767).astype("<i2").tobytes())
     assert len(end) == 60
+
+
+async def test_a_track_asked_for_twice_at_once_is_read_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Now playing on two players, say. Two readings into one file left a silent gap in the
+    # middle of the curve, and it was kept.
+    sound = (np.sin(np.arange(4000 * 60) / 3) * 16000).astype("<i2").tobytes()
+    files: list[Path] = []
+
+    async def piped(
+        exe: str, client: Any, part_key: str, out: Path, make: Any, limit_s: float
+    ) -> tuple[int, str]:
+        files.append(out)
+        with out.open("wb") as f:
+            for at in range(0, len(sound), 60_000):
+                f.write(sound[at : at + 60_000])
+                f.flush()
+                await asyncio.sleep(0.01)
+        return 0, ""
+
+    async def here(fn: Any, *args: Any) -> Any:
+        return fn(*args)
+
+    monkeypatch.setattr(levels_mod, "_run_piped", piped)
+    monkeypatch.setattr(levels_mod.work_pool, "quick", here)
+    settings: Any = SimpleNamespace(data_dir=tmp_path, ffmpeg_path="ffmpeg")
+    client: Any = None
+
+    async def later() -> levels_mod.Measured | None:
+        await asyncio.sleep(0.04)
+        return await levels_mod.of_file(settings, client, "one")
+
+    first, second = await asyncio.gather(levels_mod.of_file(settings, client, "one"), later())
+    assert first is not None and first == second
+    assert len(files) == 1 and min(first.levels) > -20
+    assert not files[0].exists()
+
+    # One kept before this, which may have a gap: read again, once.
+    kept = levels_mod.kept_at(settings, "one")
+    old = {**json.loads(kept.read_text()), "version": 2}
+    old["levels"] = [*old["levels"][:40], *[QUIETEST] * 40, *old["levels"][80:]]
+    kept.write_text(json.dumps(old))
+    assert await levels_mod.of_file(settings, client, "one") == first
+    assert await levels_mod.of_file(settings, client, "one") == first
+    assert len(files) == 2 and files[0] != files[1]

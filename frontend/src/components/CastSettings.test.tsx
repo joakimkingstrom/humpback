@@ -5,7 +5,7 @@ import { CastSettings } from './CastSettings'
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } })
 const RECEIVERS = ['https://music.example.org/cast/receiver.html']
-const HOSTED = 'https://plekstender.com/cast/receiver.html'
+const HOSTED = 'https://gethumpback.app/cast/receiver.html'
 let saved: unknown[] = []
 beforeEach(() => {
   saved = []
@@ -52,9 +52,9 @@ const show = () =>
     </QueryClientProvider>,
   )
 
-it('uses plekstender.com’s receiver by default, and says what it depends on', async () => {
+it('uses gethumpback.app’s receiver by default, and says what it depends on', async () => {
   show()
-  expect(await screen.findByText('plekstender.com/cast/receiver.html')).toBeTruthy()
+  expect(await screen.findByText('gethumpback.app/cast/receiver.html')).toBeTruthy()
   expect(screen.getByText(/its uptime can’t be guaranteed/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Google’s' }))
   expect(await screen.findByText(/Google’s default receiver plays the music/)).toBeTruthy()

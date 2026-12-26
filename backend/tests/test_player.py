@@ -205,8 +205,8 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
 
 
 async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
-    """For the app's colours from what's playing: each song's album colour, when worked out;
-    and its album's year, shown after the album's title."""
+    """For the app's colours from what's playing: each song's album cover's accent (not its
+    main colour), when worked out; and its album's year, shown after the album's title."""
     owner, sid = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
         library_id = (await db.scalars(select(Library.id))).one()
@@ -215,7 +215,8 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
                 library_id=library_id,
                 item_key=200,
                 thumb="/library/metadata/200/thumb/1",
-                hex="#3e63dd",
+                hex="#efe6d0",
+                accent="#3e63dd",
                 checked_at=dt.datetime.now(dt.UTC),
             )
         )
@@ -269,12 +270,19 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
         ],
         "instrumental": False,
         "look_up": False,
+        "credit": None,
     }
     plain = await owner.get(f"/api/libraries/{sid}/player/tracks/301/lyrics")
     assert plain.json()["kind"] == "plain"
     assert [line["text"] for line in plain.json()["lines"]] == ["Just words"]
     none = await owner.get(f"/api/libraries/{sid}/player/tracks/302/lyrics")
-    assert none.json() == {"kind": "none", "lines": [], "instrumental": False, "look_up": True}
+    assert none.json() == {
+        "kind": "none",
+        "lines": [],
+        "instrumental": False,
+        "look_up": True,
+        "credit": None,
+    }
     assert (await owner.get(f"/api/libraries/{sid}/player/tracks/999/lyrics")).status_code == 404
 
 

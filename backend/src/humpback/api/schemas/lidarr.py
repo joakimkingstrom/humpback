@@ -93,9 +93,66 @@ class LidarrReleaseOut(BaseModel):
     rejections: list[str]
 
 
+class LidarrUpgradeReleaseOut(LidarrReleaseOut):
+    """A better copy to choose for a quality upgrade."""
+
+    profile_takes: bool = Field(
+        description="Lidarr's quality profile ranks it above the files, so Lidarr puts it in "
+        "place by itself. When it doesn't, Humpback has Lidarr import it anyway once it's "
+        "downloaded, and then stops Lidarr watching the album."
+    )
+
+
+class LidarrUpgradeOut(BaseModel):
+    """A copy chosen for a quality upgrade, until a few days after it's in place."""
+
+    title: str
+    quality: str | None
+    state: Literal["waiting", "importing", "done", "failed"] = Field(
+        description="waiting: on its way; importing: Lidarr is putting it in place; done; "
+        "failed (the note says why)."
+    )
+    note: str | None
+
+
+class LidarrDownloadOut(BaseModel):
+    title: str
+    quality: str | None
+    state: Literal["queued", "downloading", "importing", "failed"]
+    progress: float | None = Field(description="How far it is, from 0 to 1.")
+
+
+class LidarrCopyOut(BaseModel):
+    """An album's files as Lidarr has them, for a quality upgrade (humpback.better_copy)."""
+
+    state: Literal["unknown", "absent", "no_files", "elsewhere", "found"] = Field(
+        description="unknown: the files have no MusicBrainz tags to find it by; absent: "
+        "Lidarr doesn't have the album; no_files: it has the album but no files; elsewhere: "
+        "its files are somewhere else; found: its files are these."
+    )
+    album_id: int | None = Field(description="The album's id in Lidarr.")
+    qualities: list[str] = Field(description="The files' qualities, worst first.")
+    profile: str | None = Field(description="The quality profile's name.")
+    aim: str | None = Field(description="What the profile aims for (its cutoff).")
+    wanted: bool = Field(
+        description="The files are below the aim: Lidarr would take a better copy by itself."
+    )
+    downloading: list[LidarrDownloadOut]
+    upgrades: list[LidarrUpgradeOut] = Field(
+        description="The copies chosen for it lately, the latest first."
+    )
+
+
 class LidarrGrabIn(BaseModel):
     guid: str = Field(min_length=1, max_length=2000)
     indexer_id: int
+
+
+class LidarrUpgradeGrabIn(LidarrGrabIn):
+    """A better copy chosen for a quality upgrade: as found, with its title and quality."""
+
+    title: str = Field(min_length=1, max_length=1000)
+    quality: str = Field(min_length=1, max_length=40)
 
 
 class LidarrArtistOut(BaseModel):

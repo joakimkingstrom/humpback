@@ -2,13 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { QueueItem } from '../api/player'
 import { current, getPlayerState, playingTime } from './engine'
 import type { KaraokeMode, Line } from './karaoke'
+import type { TvGame } from './tvGame'
 
 /**
  * The TV window: a second window showing what's playing (or karaoke and sing-along), big and
  * without controls, to put on a TV (an Apple TV as a display over AirPlay, or any second
  * screen), while this window stays the remote. It plays nothing itself: this window tells it,
  * on a BroadcastChannel, what's playing and where (a few times a second; it runs the clock in
- * between), and karaoke's lines when it's open.
+ * between), karaoke's lines when it's open, and a game while one's on (player/tvGame.ts).
  */
 
 const NAME = 'humpback-tv'
@@ -25,6 +26,8 @@ export type TvState = {
   playing: boolean
   sentAt: number // (Date.now() when sent: the TV window runs the clock on from it)
   karaoke: TvKaraoke | null
+  /** A game, shown instead of what's playing (absent from an older window). */
+  game?: TvGame | null
 }
 type Message = { type: 'state'; state: TvState } | { type: 'hello' } | { type: 'bye' } | { type: 'karaoke'; mode: KaraokeMode | null }
 
@@ -40,6 +43,19 @@ let karaoke: TvKaraoke | null = null
 let seen = 0 // when the TV window last said it's there
 const listeners = new Set<() => void>()
 const isOpen = () => Date.now() - seen < GONE
+
+let game: TvGame | null = null
+let gameSent = 'null'
+
+/** A game for the TV window (null: none). Sent at once when it changes, so a pick shows there
+ * straight away. */
+export function setTvGame(next: TvGame | null) {
+  const text = JSON.stringify(next)
+  if (text === gameSent) return
+  game = next
+  gameSent = text
+  send()
+}
 
 /** Karaoke's lines for the TV window (null: what's playing). */
 export function setTvKaraoke(next: TvKaraoke | null) {
@@ -107,6 +123,7 @@ function send() {
     playing: s.status === 'playing',
     sentAt: Date.now(),
     karaoke,
+    game,
   }
   chan()?.postMessage({ type: 'state', state } satisfies Message)
 }

@@ -61,12 +61,20 @@ export function TagWritingCard({ libraryId }: { libraryId: number }) {
   }
   const chosen = w.can.filter((f) => modeOf(f) !== 'off')
   return (
-    <Card title="Writing to the files">
-      <div className="space-y-4 text-sm">
-        <p className="text-muted">
+    <Card
+      title="Writing to the files"
+      help={
+        <>
           What Humpback knows that your files’ tags don’t say, written into them: what’s ingested above, the original artists of covers,
-          your ratings, and the album covers you chose. Every write is an edit in {HISTORY}, and can be undone there.
-        </p>
+          your ratings, and the album covers you chose. Every write is an edit in the tag history, and can be undone there.
+          <br />
+          <br />
+          Titles, names, track numbers and MusicBrainz IDs say which track a file is: they’re never written by themselves. The tag editor’s
+          “Fill in from the library” offers them, for the files you choose. Ratings written are those of whoever chose these settings last.
+        </>
+      }
+    >
+      <div className="space-y-4 text-sm">
         {!w.tag_editing && (
           <Notice tone="warn">
             Changing files is off, so nothing is written. Allow it on{' '}
@@ -142,10 +150,6 @@ export function TagWritingCard({ libraryId }: { libraryId: number }) {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">
-          Titles, names, track numbers and MusicBrainz IDs say which track a file is: they’re never written by themselves. The tag editor’s
-          “Fill in from the library” offers them, for the files you choose. Ratings written are those of whoever chose these settings last.
-        </p>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={!w.tag_editing || chosen.length === 0 || now.isPending} onClick={() => setAsking(true)}>

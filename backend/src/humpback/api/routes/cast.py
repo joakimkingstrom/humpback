@@ -1,14 +1,15 @@
 """Casting (humpback.casting): the admin's Cast app, a song's links for a Chromecast, and
-the two routes a Chromecast uses without logging in (a song, its cover), by signed token."""
+the routes a Chromecast uses without logging in (a song, its cover; a game's pictures and
+clips), by signed token."""
 
 from __future__ import annotations
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.responses import Response as RawResponse
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from humpback import casting, sharing
 from humpback.api.deps import (
@@ -22,8 +23,10 @@ from humpback.api.deps import (
 )
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import connection_client, get_connection, playing_client
+from humpback.api.routes.library.base import IMAGE_PATH
+from humpback.api.routes.library.images import library_picture
 from humpback.api.routes.player import AUDIO_TYPES, serve_file, stream_file
-from humpback.api.routes.previews import visible_track
+from humpback.api.routes.previews import load_clip, preview_out, visible_track
 from humpback.config import Settings
 from humpback.db import release
 from humpback.db.models import Album, Artist, LibraryConnection, Track, User
@@ -44,8 +47,8 @@ class CastOut(BaseModel):
     app_id: str | None = Field(description="The receiver app to start (None: Google's default).")
     receiver: casting.Receiver = Field(description="Whose receiver is chosen.")
     own_app_id: str | None = Field(description="The admin's own app, if they registered one.")
-    hosted: str = Field(description="The receiver at plekstender.com's address.")
-    hosted_ready: bool = Field(description="plekstender.com's receiver is registered with Google.")
+    hosted: str = Field(description="The receiver at gethumpback.app's address.")
+    hosted_ready: bool = Field(description="gethumpback.app's receiver is registered with Google.")
     receivers: list[str] = Field(
         description="This app's own receiver at each of its https addresses (to register)."
     )
@@ -254,3 +257,120 @@ async def airplay_screen(
     resp = await serve_file(path, "video/mp4", request.headers.get("range"))
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow"})
     return resp
+
+
+# --- A game on the TV: its pictures and clips ------------------------------------------------
+
+
+class CastPicturesIn(BaseModel):
+    paths: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        max_length=64, description="The library's pictures, as the game has them."
+    )
+
+
+class CastPicturesOut(BaseModel):
+    urls: list[str | None] = Field(
+        description="Each picture's link for the Chromecast, for 12 hours (add ?size=); None "
+        "for a path that isn't one of the library's pictures."
+    )
+
+
+@router.post("/libraries/{library_id}/cast/pictures", response_model=CastPicturesOut)
+async def cast_pictures(
+    library_id: int,
+    body: CastPicturesIn,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+) -> CastPicturesOut:
+    """Links a Chromecast can show a game's pictures from (covers, artists' photos): it can't
+    sign in. Each shows the picture as the person who asked sees it."""
+    conn = await get_connection(db, user, library_id)
+    base = str(request.base_url).rstrip("/")
+    return CastPicturesOut(
+        urls=[
+            f"{base}/api/cast/p/{casting.sign_picture(settings, conn.id, path)}"
+            if IMAGE_PATH.match(path)
+            else None
+            for path in body.paths
+        ]
+    )
+
+
+@public_router.get(
+    "/p/{token}",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def cast_picture(
+    token: str,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    size: Annotated[int, Query(ge=16, le=2000)] = 256,
+) -> RawResponse:
+    """One of a game's pictures, for a Chromecast."""
+    found = casting.verify_picture(settings, token)
+    conn = await db.get(LibraryConnection, found[0]) if found else None
+    user = await db.get(User, conn.user_id) if conn else None
+    if found is None or conn is None or user is None or not IMAGE_PATH.match(found[1]):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
+    picture = await library_picture(db, user, conn, found[1], size, settings, cipher, http)
+    picture.headers["Cache-Control"] = "private, max-age=3600"
+    picture.headers["Access-Control-Allow-Origin"] = "*"
+    return picture
+
+
+class CastClipIn(BaseModel):
+    item_key: int
+
+
+class CastClipOut(BaseModel):
+    url: str = Field(description="The track's clip (AAC in MP4), for 12 hours.")
+    start_ms: int = Field(description="Where the music starts in the clip (after silence).")
+
+
+@router.post(
+    "/libraries/{library_id}/cast/clip",
+    response_model=CastClipOut,
+    dependencies=[rate_limit("cast-clip", limit=60, window=60)],
+)
+async def cast_clip(
+    library_id: int,
+    body: CastClipIn,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> CastClipOut:
+    """A track's clip for a Chromecast to play in a game (Six degrees' music, on the TV): made
+    first if it isn't yet, so the TV can start it at once."""
+    conn = await get_connection(db, user, library_id)
+    track = await visible_track(db, user, conn, body.item_key)
+    clip = await load_clip(db, user, conn, track, settings, http, cipher)
+    base = str(request.base_url).rstrip("/")
+    token = casting.sign(settings, conn.id, track.item_key)
+    return CastClipOut(
+        url=f"{base}/api/cast/k/{token}",
+        start_ms=preview_out(library_id, track.item_key, clip).start_ms,
+    )
+
+
+@public_router.get(
+    "/k/{token}", response_class=FileResponse, responses={200: {"content": {"audio/mp4": {}}}}
+)
+async def cast_clip_file(
+    token: str, db: DbDep, settings: SettingsDep, http: HttpDep, cipher: CipherDep
+) -> FileResponse:
+    """A track's clip, for a Chromecast, in ranges."""
+    conn, user, track = await _song(db, settings, token)
+    clip = await load_clip(db, user, conn, track, settings, http, cipher)
+    return FileResponse(
+        clip.path,
+        media_type="audio/mp4",
+        headers={"Cache-Control": "private, max-age=86400", "Access-Control-Allow-Origin": "*"},
+    )

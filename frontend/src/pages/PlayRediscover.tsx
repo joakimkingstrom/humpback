@@ -3,13 +3,13 @@ import { imageUrl } from '../api/library'
 import { useRediscover } from '../api/stats'
 import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
-import { Tooltip } from '../components/Tooltip'
 import { Help, Notice, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatDate } from '../format'
-import { setItemRating, start, usePlayer } from '../player/engine'
+import { setItemRating } from '../player/engine'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
-import { PlayRound } from './PlayPages'
+import { PlayRound, ShuffleRound } from './PlayPages'
 import { stars } from './RediscoverPage'
 
 type Song = Schemas['RediscoverSongOut']
@@ -58,9 +58,8 @@ function Lists({ libraryId }: { libraryId: number }) {
 }
 
 function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; title: string; intro: string; list: List; empty: string }) {
-  const player = usePlayer()
   const keys = list.items.map((s) => s.item_key)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
+  const nowKey = usePlayingKey(libraryId)
   const play = (from?: number, shuffle = false) =>
     void start(libraryId, { kind: 'songs', item_keys: keys, start_item_key: from, shuffle }, title)
   return (
@@ -75,27 +74,7 @@ function Tracks({ libraryId, title, intro, list, empty }: { libraryId: number; t
         </div>
         {keys.length > 0 && (
           <div className="flex items-center gap-2">
-            <Tooltip content="Shuffle">
-              <button
-                type="button"
-                aria-label={`Shuffle ${title}`}
-                onClick={() => play(undefined, true)}
-                className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-text transition-transform hover:scale-105"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-[18px]"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-                </svg>
-              </button>
-            </Tooltip>
+            <ShuffleRound label={`Shuffle ${title}`} onClick={() => play(undefined, true)} />
             <PlayRound label={`Play ${title}`} onClick={() => play()} />
           </div>
         )}

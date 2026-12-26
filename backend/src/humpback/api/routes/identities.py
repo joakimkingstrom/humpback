@@ -19,7 +19,7 @@ from humpback.api.deps import (
     through_access,
 )
 from humpback.api.ratelimit import rate_limit
-from humpback.auth import access, identities, oidc
+from humpback.auth import access, identities
 from humpback.db.models import UserIdentity
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -85,7 +85,7 @@ async def access_state(
     if await access.config(db, settings) is None:
         return AccessStateOut(set_up=False)
     claimed = await access.claimed(request, db, settings, http)
-    user = await identities.user_of(db, claimed) if claimed else None
+    user = await identities.user_of_access(db, claimed) if claimed else None
     await db.rollback()  # (looking, not using)
     if claimed is None or user is None:
         return AccessStateOut(set_up=True)
@@ -160,23 +160,21 @@ async def _mine(
     linked = await identities.of(db, user)
     claimed = await access.claimed(request, db, settings, http)
     offer = None
+    # (Not when it's linked already: as it is, or through the same team's OpenID provider.)
     if claimed and not any(
-        i.issuer == claimed.issuer and i.subject == claimed.subject for i in linked
+        (i.issuer == claimed.issuer and i.subject == claimed.subject)
+        or identities.same_cloudflare_person(i, claimed)
+        for i in linked
     ):
         offer = claimed.email or claimed.subject
-    team = (await access.config(db, settings) or access.Config("", "")).team
-    provider = await oidc.config(db, settings, cipher)
-
-    def named(issuer: str) -> str | None:
-        same = provider is not None and issuer.rstrip("/") == provider.issuer.rstrip("/")
-        return provider.name if same and provider else None
+    names = await identities.naming(db, settings, cipher)
 
     return IdentitiesOut(
         linked=[
             IdentityOut(
                 id=i.id,
-                kind="access" if i.issuer == team else "oidc",
-                name="Cloudflare Access" if i.issuer == team else named(i.issuer),
+                kind=names.kind(i.issuer),
+                name=names.name(i.issuer),
                 issuer=i.issuer,
                 email=i.email,
                 created_at=i.created_at,
@@ -185,7 +183,7 @@ async def _mine(
             for i in linked
         ],
         access=offer,
-        oidc=provider.name if provider else None,
+        oidc=names.provider_name,
     )
 
 

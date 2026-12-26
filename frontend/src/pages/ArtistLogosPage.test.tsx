@@ -6,7 +6,7 @@ import { ArtistHeaderChooser } from './ArtistLogosPage'
 const json = (body: unknown, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-function serve(owner = true, search = true, pick = 'popular') {
+function serve(owner = true, search = true, pick = 'popular', plugins: unknown[] = []) {
   const calls: { call: string; body: unknown; query?: string }[] = []
   let chosen: string | null = null
   let header: string | null = null
@@ -45,6 +45,12 @@ function serve(owner = true, search = true, pick = 'popular') {
             },
           },
         ])
+      if (call === 'GET /api/about/plugins') return json(plugins)
+      if (call === 'GET /api/libraries/1/artwork/artists/99/plugins/example-headers')
+        return json({
+          candidates: [{ token: 'tok-p', thumb: '/thumb/p', label: null, likes: null, width: 1280, height: 720, up_to: null }],
+          note: null,
+        })
       if (url.pathname === '/api/libraries/1/library/artists')
         return json({ items: url.searchParams.get('q') === 'port' ? [{ item_key: 99, title: 'Portishead' }] : [], total: 1 })
       if (call === 'GET /api/libraries/1/library/artists/99/fanart/logo/choices')
@@ -338,6 +344,29 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
   expect(screen.getByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
   expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+})
+
+it('has a tab for each header picture plugin that’s on, after the search, and chooses from it', async () => {
+  const calls = serve(true, true, 'popular', [
+    { id: 'example-headers', source: 'plugin:example-headers', name: 'Example Headers', kind: 'picture', pictures: 'header', attribution: 'Pictures from Example', homepage: null },
+    { id: 'example-covers', source: 'plugin:example-covers', name: 'Example Covers', kind: 'picture', pictures: 'cover', attribution: 'Covers from Example', homepage: null },
+  ]) // prettier-ignore
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent)
+  fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
+  await waitFor(() => expect(tabs()).toEqual(['fanart.tv', 'Search', 'Example Headers', 'Upload', 'Previous']))
+  // (Not the logo's: no logo plugin is on.)
+  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  expect(tabs()).toEqual(['fanart.tv', 'Search', 'Custom', 'Upload', 'Previous'])
+  fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Example Headers' }))
+  const found = await screen.findByRole('button', { name: 'Found picture 1, 1,280 × 720' })
+  fireEvent.click(found)
+  expect(screen.getByRole('img', { name: 'Portishead’s header picture' }).getAttribute('src')).toBe(
+    '/api/libraries/1/library/artists/99/fanart/background/draft?token=tok-p',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await saved()
+  expect(changes(calls)).toEqual([{ call: 'PUT /api/libraries/1/library/artists/99/fanart/background', body: { token: 'tok-p' } }])
 })
 
 it('writes a text logo', async () => {

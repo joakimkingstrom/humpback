@@ -2,7 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TvGame, TvIntro } from '../player/tvGame'
 import { IntroGamePage, RatePage } from './RatePage'
+
+// The TV window: open or not, and what the game shows on it.
+const tv = vi.hoisted(() => ({ open: false, shown: [] as (TvGame | null)[] }))
+vi.mock('../player/tv', async (actual) => ({
+  ...(await actual<typeof import('../player/tv')>()),
+  useTvWindowOpen: () => tv.open,
+  setTvGame: (view: TvGame | null) => tv.shown.push(view),
+}))
 
 /** jsdom can't play audio: a stand-in that "loads" and "plays" at once. */
 class FakeAudio extends EventTarget {
@@ -49,6 +58,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   game = {}
+  tv.open = false
+  tv.shown = []
   localStorage.setItem('humpback.intro', JSON.stringify({ kind: 'track' }))
   localStorage.setItem('humpback.rate.swiped', '1')
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
@@ -181,6 +192,37 @@ describe('Guess the intro', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     })
     expect(await screen.findByRole('heading', { name: '? ? ?' })).toBeInTheDocument()
+  })
+})
+
+describe('Guess the intro on a TV', () => {
+  it('shows the card on the TV, the answer only once it’s guessed, and is the remote here', async () => {
+    tv.open = true
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <IntroGamePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Start' }))
+    expect(await screen.findByText('The card is on the TV.')).toBeInTheDocument()
+    const last = () => tv.shown.at(-1) as TvIntro
+    await vi.waitFor(() => expect(last()).toMatchObject({ game: 'intro', mode: 'track', phase: 'playing', title: null, details: null }))
+    expect(last().clock?.seconds).toBe(30)
+
+    const box = screen.getByRole('searchbox', { name: 'Your guess' })
+    fireEvent.change(box, { target: { value: 'rad' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Radiohead/ }))
+    await vi.waitFor(() => expect(last().feedback).toEqual({ tone: 'good', text: 'Right artist! +3' }))
+    expect(last().title).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: /Airbag/ }))
+
+    await vi.waitFor(() =>
+      expect(last()).toMatchObject({ phase: 'won', title: 'Airbag', details: 'Radiohead · OK Computer · 1997', clock: null }),
+    )
+    expect(last().result).toMatch(/^Correct! \+\d+$/)
+    expect(last().score).toBeGreaterThan(20)
   })
 })
 

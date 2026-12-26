@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from humpback import take_in
 from humpback.db import get_sessionmaker
-from humpback.db.models import LibraryConnection, MediaFile, TrackAnalysis, User
+from humpback.db.models import ArtistArea, LibraryConnection, MediaFile, TrackAnalysis, User
 from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
@@ -69,6 +69,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "key": None,
         "tempo": None,
         "sounds_like": [],
+        "country": "GB",  # (the library's country tag: "United Kingdom")
     }
     assert android["last_played"] is not None
     # (An album with no genres: its artist's.)
@@ -441,6 +442,37 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
         assert (await owner.get(url, params={"then": wrong})).status_code == 422
 
 
+async def test_where_each_tracks_artist_is_from(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        # Portishead: MusicBrainz says Sweden (for the test). Radiohead has the library's "United
+        # Kingdom"; Secret Band isn't known anywhere.
+        name_key = await db.scalar(text("SELECT name_key FROM artists WHERE item_key = 101"))
+        await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
+        db.add(
+            ArtistArea(
+                key=f"name:{name_key}", country_code="SE", checked_at=dt.datetime.now(dt.UTC)
+            )
+        )
+        await db.commit()
+    try:
+        page = await owner.get(f"/api/libraries/{sid}/library/tracks", params={"versions": "all"})
+        assert {t["title"]: t["country"] for t in page.json()["items"]} == {
+            "Glory Box": "SE",
+            "Paranoid Android": "GB",
+            "Karma Police": "GB",
+            "Karma Police (Remastered)": "GB",
+            "Lucky": "GB",
+            "Secret Song": None,
+        }
+    finally:
+        async with get_sessionmaker()() as db:  # areas are kept across tests: leave it clean
+            await db.execute(
+                text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"}
+            )
+            await db.commit()
+
+
 async def test_what_tracks_sound_like_as_columns_and_filters(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     url = f"/api/libraries/{sid}/library/tracks"
@@ -586,3 +618,173 @@ def _measures(
         "tempo_bpm": bpm,
         "tempo_strength": tempo_strength,
     }
+
+
+async def test_a_list_plays_as_it_is_filtered_and_sorted(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from humpback.api.routes import tracks
+    from tests.test_own_playing import HEAD, _titles
+
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/player/queues"
+
+    async def played(**body: Any) -> list[str]:
+        response = await owner.post(url, json={"kind": "tracks", **body}, headers=HEAD)
+        assert response.status_code == 200, response.text
+        return _titles(response.json())
+
+    # Everything the list lets through, in its order (whatever was on screen), from where asked.
+    everything = {"versions": "all", "sort": "title"}
+    assert await played(tracks=everything) == [
+        "Glory Box",
+        "Karma Police",
+        "Karma Police (Remastered)",
+        "Lucky",
+        "Paranoid Android",
+        "Secret Song",
+    ]
+    radiohead = {"versions": "all", "q": "radiohead", "sort": "title", "desc": True}
+    assert await played(tracks=radiohead) == [
+        "Paranoid Android",
+        "Lucky",
+        "Karma Police (Remastered)",
+        "Karma Police",
+    ]
+    queue = await owner.post(
+        url, json={"kind": "tracks", "tracks": radiohead, "start_item_key": 300}, headers=HEAD
+    )
+    assert queue.json()["selected_item_id"] == 1
+
+    # Shuffled: every one of them, the one asked for first (Paranoid Android).
+    shuffled = await owner.post(
+        url,
+        json={"kind": "tracks", "tracks": everything, "shuffle": True, "start_item_key": 300},
+        headers=HEAD,
+    )
+    assert shuffled.json()["shuffled"] is True
+    assert sorted(_titles(shuffled.json())) == sorted(await played(tracks=everything))
+
+    # At most so many: in order, from a little before the one asked for; shuffled, any of them.
+    monkeypatch.setattr(tracks, "QUEUE_MOST", 3)
+    monkeypatch.setattr(tracks, "QUEUE_BEFORE", 1)
+    listed = await owner.get(f"/api/libraries/{sid}/library/tracks", params=everything)
+    key = {t["title"]: t["item_key"] for t in listed.json()["items"]}
+    assert await played(tracks=everything, start_item_key=key["Karma Police"]) == [
+        "Glory Box",
+        "Karma Police",
+        "Karma Police (Remastered)",
+    ]
+    assert await played(tracks=everything, start_item_key=key["Paranoid Android"]) == [
+        "Lucky",
+        "Paranoid Android",
+        "Secret Song",
+    ]
+    for _ in range(5):
+        some = await owner.post(
+            url,
+            json={"kind": "tracks", "tracks": everything, "shuffle": True, "start_item_key": 300},
+            headers=HEAD,
+        )
+        titles = _titles(some.json())
+        assert len(titles) == 3 and titles[0] == "Paranoid Android"
+
+    # Nothing let through, or a filter it can't use.
+    nothing = await owner.post(
+        url, json={"kind": "tracks", "tracks": {"q": "nobody at all"}}, headers=HEAD
+    )
+    assert nothing.status_code == 422
+    bad = await owner.post(
+        url, json={"kind": "tracks", "tracks": {"cf": ["colour:only:red"]}}, headers=HEAD
+    )
+    assert bad.status_code == 422
+    missing = await owner.post(url, json={"kind": "tracks"}, headers=HEAD)
+    assert missing.status_code == 422
+
+
+async def test_filtered_by_stars_and_not_played_lately(app: FastAPI, plex: FakePlex) -> None:
+    """Any of the ratings asked for (each with the half star below it), and the tracks not
+    played in a while (never played among them); also to play."""
+    from tests.fakes import CSRF
+
+    owner, sid = await owner_with_own_library(app)
+    url = f"/api/libraries/{sid}/library/tracks"
+
+    async def keys(**params: Any) -> list[int]:
+        response = await owner.get(url, params={"versions": "all", **params})
+        assert response.status_code == 200, response.text
+        return sorted(t["item_key"] for t in response.json()["items"])
+
+    every = await keys()
+    assert len(every) == 6
+    for key, rating in ((301, 7), (303, 4)):  # (3½ stars; 2 stars)
+        rated = await owner.post(
+            f"/api/libraries/{sid}/ratings", json={"item_key": key, "rating": rating}, headers=CSRF
+        )
+        assert rated.status_code == 200, rated.text
+    # (Paranoid Android, 300, has five stars.)
+    assert await keys(stars=5) == [300]
+    assert await keys(stars=4) == [301]  # (3½ counts with four)
+    assert await keys(stars=[2, 5]) == [300, 303]
+    assert await keys(stars=0) == [k for k in every if k not in (300, 301, 303)]
+    assert await keys(stars=[0, 2, 4, 5]) == every
+    assert await keys(stars=1) == []
+    assert (await owner.get(url, params={"stars": 6})).status_code == 422
+
+    # Paranoid Android was played just now; the rest never.
+    assert await keys(not_played_days=365) == [k for k in every if k != 300]
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET last_viewed_at = now() - interval '400 days', "
+                "last_listened_at = NULL WHERE item_key = 300"
+            )
+        )
+        await db.commit()
+    assert await keys(not_played_days=365) == every
+    assert await keys(not_played_days=500) == [k for k in every if k != 300]
+
+    # Played as it's filtered.
+    from tests.test_own_playing import HEAD, _titles
+
+    played = await owner.post(
+        f"/api/libraries/{sid}/player/queues",
+        json={"kind": "tracks", "tracks": {"stars": [4, 5], "versions": "all", "sort": "title"}},
+        headers=HEAD,
+    )
+    assert played.status_code == 200, played.text
+    assert _titles(played.json()) == ["Karma Police", "Paranoid Android"]
+
+
+async def test_grouped_by_artist_or_year(app: FastAPI, plex: FakePlex) -> None:
+    """The list's artists (the albums') or years, A to Z or oldest first, with how many of the
+    tracks each has, under the same filters; an artist's tracks by its key."""
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/library/tracks"
+
+    async def groups(**params: Any) -> list[tuple[Any, str, int]]:
+        response = await owner.get(f"{base}/groups", params={"versions": "all", **params})
+        assert response.status_code == 200, response.text
+        got = response.json()
+        assert got["total"] == sum(g["count"] for g in got["groups"])
+        return [(g["key"], g["name"], g["count"]) for g in got["groups"]]
+
+    artists = await groups(by="artist")
+    assert [name for _, name, _ in artists] == ["Portishead", "Radiohead", "Secret Band"]
+    assert sum(n for _, _, n in artists) == 6
+    radiohead = next(key for key, name, _ in artists if name == "Radiohead")
+    listed = (await owner.get(base, params={"versions": "all", "artist_key": radiohead})).json()
+    assert listed["total"] == dict((k, n) for k, _, n in artists)[radiohead]
+    assert {t["artist"] for t in listed["items"]} == {"Radiohead"}
+
+    years = await groups(by="year")
+    assert [key for key, _, _ in years] == sorted(key for key, _, _ in years)
+    assert (1997, "1997", 2) in years
+    # Under the same filters.
+    assert await groups(by="year", year_from=2000) == [
+        (key, name, n) for key, name, n in years if key >= 2000
+    ]
+    assert await groups(by="artist", q="portis") == [
+        (key, name, n) for key, name, n in artists if name == "Portishead"
+    ]
+    assert (await owner.get(f"{base}/groups", params={"by": "album"})).status_code == 422

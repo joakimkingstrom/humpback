@@ -22,6 +22,7 @@ from humpback import (
     sonic_own,
     sonic_rounds,
     sonic_tracks,
+    work_pool,
 )
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
@@ -245,6 +246,11 @@ async def test_tracks_get_their_place_on_a_dial(
         return good if args[-1] == "heavy" else sonic_rounds.Dial()
 
     monkeypatch.setattr(sonic_rounds, "taught", taught)
+
+    async def here(fn: Any, *args: Any, **_: Any) -> Any:
+        return fn(*args)  # (the stand-in dial can't go to another process)
+
+    monkeypatch.setattr(work_pool, "slow", here)
     data_dir = get_settings().data_dir
     async with get_sessionmaker()() as db:
         assert await sonic_dials.place(db, data_dir, library_id) == {

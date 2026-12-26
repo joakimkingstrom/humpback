@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { menuProps } from '../player/quickMenu'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { BUILD_VERSION, isStaging } from '../version'
@@ -24,21 +24,13 @@ import { SoundBars } from './SoundBars'
 import { useEqualiser } from '../player/equaliser'
 import {
   browserPlays,
-  current,
   cycleRepeat,
   dismissError,
   equalised,
   levelOfTrack,
-  next,
-  previous,
   restore,
-  seek,
-  setVolume,
   stop,
   streamTarget,
-  toggle,
-  toggleMute,
-  toggleShuffle,
   radioLike,
   usePlayer,
   type PlayerState,
@@ -61,12 +53,19 @@ import {
   type MiniSize,
 } from '../player/shape'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
+import { BetterCopyButton, BetterCopyDialog } from './BetterCopy'
+import { useLidarrAvailable } from '../api/lidarr'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
+import { modeFor } from '../player/mode'
+import { next, previous, seek, setVolume, toggle, toggleMute, toggleShuffle, useControlled, useShownPlayer } from '../player/playingOn'
+import { PlayingOnButton } from './PlayingOn'
 import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
+import { barGlass } from './looks'
+import { CarryOnOffer } from './CarryOn'
 
 /**
  * The now-playing bar, at the foot of every page while something is playing or paused (as
@@ -79,29 +78,104 @@ import { Tooltip } from './Tooltip'
  * play or pause, or to go back to the bar. Desktop only: on a phone the app stays as it is.
  */
 export function NowPlayingBar() {
-  const player = usePlayer()
+  const player = useShownPlayer()
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
-  const item = current()
+  const item = player.items[player.index] ?? null
+  const playing = Boolean(item) && player.libraryId !== null
+  // In Play (or controlling another player), the bar stays with nothing playing: its Play on
+  // button is how to reach your other players.
+  const inPlay = modeFor(useLocation().pathname) === 'play'
+  const controlling = useControlled() !== null
+  const idle = !playing && (inPlay || controlling)
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
-  const barShown = Boolean(item) && player.libraryId !== null && !mini
+  const barShown = (playing || idle) && !mini
   useEffect(() => {
     document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
     return () => document.documentElement.style.setProperty('--np-bottom', '0px')
   }, [barShown])
+  if (idle) {
+    return (
+      <>
+        <CarryOnOffer />
+        {!mini && <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />}
+        {mini ? <IdleMini size={mini} setMini={setMini} error={player.error} /> : <IdleBar setMini={setMini} error={player.error} />}
+      </>
+    )
+  }
   if (!item || player.libraryId === null) {
     // Nothing playing (a radio that couldn't start, say): the message on its own.
-    return player.error ? (
-      <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
-        <ErrorLine text={player.error} mini alone />
-      </div>
-    ) : null
+    return (
+      <>
+        {player.error && (
+          <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
+            <ErrorLine text={player.error} mini alone />
+          </div>
+        )}
+        <CarryOnOffer />
+      </>
+    )
   }
   return (
     <>
+      <CarryOnOffer />
       <div className={`shrink-0 max-md:hidden ${mini ? '' : 'h-[76px]'}`} aria-hidden />
       <Frame player={player} item={item} mini={mini} setMini={setMini} />
     </>
+  )
+}
+
+/** The bar with nothing playing: an empty cover, Play on, and the mini player. */
+function IdleBar({ setMini, error }: { setMini: (on: boolean) => void; error: string | null }) {
+  return (
+    <section aria-label="Nothing playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
+      <div className={`pop-bar ${barGlass} absolute inset-0 border-t border-border pb-[env(safe-area-inset-bottom)]`}>
+        <div className="flex h-[76px] items-center gap-3 pl-2.5 pr-4">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+            <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+          </div>
+          <p className="text-sm text-muted">Nothing playing</p>
+          <div className="flex flex-1 items-center justify-end gap-1">
+            <PlayingOnButton />
+            <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
+              <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+            </IconButton>
+          </div>
+        </div>
+      </div>
+      {error && <ErrorLine text={error} mini={false} />}
+    </section>
+  )
+}
+
+/** The mini player with nothing playing (it stays as it was chosen): an empty cover; hover it
+ * for Play on, or to go back to the bar. */
+function IdleMini({ size, setMini, error }: { size: MiniSize; setMini: (on: boolean) => void; error: string | null }) {
+  const s = MINI_SIZES[size]
+  return (
+    <section
+      aria-label="Nothing playing"
+      className="np-in group/mini fixed bottom-4 left-4 z-30 rounded-xl bg-surface-2 text-muted shadow max-md:hidden"
+      style={{ width: s, height: s }}
+    >
+      <div className="flex size-full items-center justify-center">
+        <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/35 opacity-0 transition-opacity group-hover/mini:opacity-100 focus-within:opacity-100">
+        <PlayingOnButton round />
+        <Tooltip content="Back to the bar" className="absolute right-1 top-1">
+          <button
+            type="button"
+            aria-label="Back to the bar"
+            onClick={() => setMini(false)}
+            className="flex size-6 items-center justify-center rounded-full bg-black/50 text-white"
+          >
+            <Icon d="M15 3h6v6M21 3l-7 7" className="size-3.5" />
+          </button>
+        </Tooltip>
+      </div>
+      {error && <ErrorLine text={error} mini />}
+    </section>
   )
 }
 
@@ -244,6 +318,8 @@ function Frame({
 
   const busy = player.status === 'playing' || player.status === 'loading'
   const src = imageUrl(player.libraryId!, item.thumb, 320)
+  // (Controlling another player: MOAR!, the DJ, scrobbling and casting are this one's.)
+  const remote = useControlled() !== null
   return (
     <section
       ref={frame}
@@ -253,18 +329,23 @@ function Frame({
     >
       <div
         ref={clip}
-        className="pop-bar absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className={`pop-bar ${barGlass} absolute inset-0 overflow-hidden border-t border-border pb-[env(safe-area-inset-bottom)]`}
       >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
           <SongText item={item} libraryId={player.libraryId} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
-            <MoarButton />
-            <DjButton />
-            <HistoryButton />
+            {!remote && (
+              <>
+                <MoarButton className="mr-2" />
+                <DjButton />
+                <HistoryButton />
+              </>
+            )}
             <QueueButton player={player} />
             <InfoButton />
-            <CastButton />
+            <PlayingOnButton />
+            {!remote && <CastButton />}
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
               <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
@@ -507,11 +588,19 @@ export function FriendBadge({ item, big = false }: { item: QueueItem; big?: bool
 /** The file's format; a click shows the signal path (in the bar and in now playing). */
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const player = usePlayer()
+  // (The signal path is this player's: not for a track another plays.)
+  const remote = useControlled() !== null
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [copying, setCopying] = useState(false)
   const open = anchor !== null
   const label = formatLabel(item)
+  // A quality upgrade of the album, through Lidarr: admins, for the library's own albums.
+  const lidarr = useLidarrAvailable()
+  const libraryId = player.libraryId
+  const albumKey = item.album_item_key
+  const better = lidarr && !item.friend && libraryId !== null && albumKey !== null
   useEqualiser() // (drawn again when it's changed)
-  if (!label) return null
+  if (!label || remote) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
   // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
@@ -535,7 +624,31 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
           {label}
         </button>
       </Tooltip>
-      {anchor && <SignalPathPanel item={item} anchor={anchor} onClose={() => setAnchor(null)} />}
+      {anchor && (
+        <SignalPathPanel
+          item={item}
+          anchor={anchor}
+          onClose={() => setAnchor(null)}
+          onBetterCopy={
+            better
+              ? () => {
+                  setAnchor(null)
+                  setCopying(true)
+                }
+              : null
+          }
+        />
+      )}
+      {/* (Beside the panel, not in it: the panel closes on a click outside it.) */}
+      {copying && better && (
+        <BetterCopyDialog
+          libraryId={libraryId}
+          albumKey={albumKey}
+          album={item.album ?? item.title}
+          artist={item.artist}
+          onClose={() => setCopying(false)}
+        />
+      )}
     </>
   )
 }
@@ -557,7 +670,18 @@ function outputOf(): { sampleRate: number | null; channels: number | null } {
   return outputInfo
 }
 
-function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: HTMLElement | null; onClose: () => void }) {
+function SignalPathPanel({
+  item,
+  anchor,
+  onClose,
+  onBetterCopy,
+}: {
+  item: QueueItem
+  anchor: HTMLElement | null
+  onClose: () => void
+  /** Admins with Lidarr: a quality upgrade of the album. */
+  onBetterCopy: (() => void) | null
+}) {
   const player = usePlayer()
   const box = useRef<HTMLDivElement>(null)
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
@@ -593,10 +717,13 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       ref={box}
       role="dialog"
       aria-label="Signal path"
-      className="fixed z-50 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      className="fixed z-50 w-80 rounded-xl border border-border glass bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+        {onBetterCopy && <BetterCopyButton onClick={onBetterCopy} />}
+      </div>
       <ol className="relative space-y-3">
         <span className="absolute bottom-2 left-[5px] top-2 w-px bg-border" aria-hidden />
         {steps.map((step) => (
@@ -703,6 +830,8 @@ function HistoryButton() {
 
 function Controls({ player }: { player: PlayerState }) {
   const settings = usePlayerSettings()
+  // (Repeat and Stop are this player's own: not while controlling another.)
+  const remote = useControlled() !== null
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
     player.repeat === 'off'
@@ -750,21 +879,25 @@ function Controls({ player }: { player: PlayerState }) {
       >
         <Icon d="m5 4 10 8-10 8V4ZM19 5v14" />
       </IconButton>
-      <IconButton
-        label="Repeat"
-        tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
-        pressed={player.repeat !== 'off'}
-        disabled={radioLike(player)}
-        onClick={cycleRepeat}
-      >
-        <Icon d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
-        {player.repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
-      </IconButton>
-      <IconButton label="Stop and close the player" onClick={stop}>
-        <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-          <rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor" />
-        </svg>
-      </IconButton>
+      {!remote && (
+        <IconButton
+          label="Repeat"
+          tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
+          pressed={player.repeat !== 'off'}
+          disabled={radioLike(player)}
+          onClick={cycleRepeat}
+        >
+          <Icon d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
+          {player.repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
+        </IconButton>
+      )}
+      {!remote && (
+        <IconButton label="Stop and close the player" onClick={stop}>
+          <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+            <rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor" />
+          </svg>
+        </IconButton>
+      )}
     </div>
   )
 }
@@ -997,7 +1130,7 @@ function QueueButton({ player }: { player: PlayerState }) {
         createPortal(
           <div
             ref={list}
-            className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl"
+            className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-2xl"
           >
             <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
           </div>,

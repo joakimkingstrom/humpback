@@ -118,6 +118,7 @@ const row = (i: number) => {
     format: i % 5 ? 'flac' : 'mp3',
     size: 20e6 + ((i * 1234567) % 30e6),
     lyrics: ['synced', 'plain', 'none', 'word', null][i % 5],
+    country: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][ar % 6],
   }
 }
 /** An album's tracks, as its page lists them (track k of album a is row a + k·N). */
@@ -427,6 +428,16 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     () => MUSIC.map((a, i) => ({ item_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse(),
   ],
   [/^\/api\/libraries\/1\/radio\/stations$/, 'GET', () => stationsMine],
+  // (Dragged into another order: kept, until a reload.)
+  [
+    /^\/api\/libraries\/1\/radio\/stations\/order$/,
+    'PUT',
+    (b) => {
+      const ids = (b as { ids: number[] }).ids
+      stationsMine.sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id))
+      return null
+    },
+  ],
   [
     /^\/api\/libraries\/1\/player\/stations$/,
     'GET',
@@ -714,7 +725,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
       app_id: null,
       receiver: 'google',
       own_app_id: null,
-      hosted: 'https://plekstender.com/cast/receiver.html',
+      hosted: 'https://gethumpback.app/cast/receiver.html',
       hosted_ready: true,
       receivers: [],
     }),

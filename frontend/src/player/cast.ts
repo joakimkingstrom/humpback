@@ -14,8 +14,9 @@ const NAMESPACE = 'urn:x-cast:com.plekstender.app'
 const SDK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCascadeFramework=1'
 const DEFAULT_RECEIVER = 'CC1AD845'
 
-export type CastState = { available: boolean; connected: boolean; device: string | null; own: boolean }
-let state: CastState = { available: false, connected: false, device: null, own: false }
+/** `games`: the receiver said it shows games (cast/games.js), so they go to the TV. */
+export type CastState = { available: boolean; connected: boolean; device: string | null; own: boolean; games: boolean }
+let state: CastState = { available: false, connected: false, device: null, own: false, games: false }
 const listeners = new Set<() => void>()
 function set(next: Partial<CastState>) {
   state = { ...state, ...next }
@@ -38,6 +39,7 @@ type Session = {
   loadMedia: (request: unknown) => Promise<unknown>
   getMediaSession: () => { idleReason?: string | null } | null
   sendMessage: (ns: string, message: unknown) => Promise<unknown>
+  addMessageListener: (ns: string, listener: (ns: string, message: string) => void) => void
   getCastDevice: () => { friendlyName: string }
 }
 type Framework = {
@@ -124,10 +126,15 @@ function setUp(appId: string | null) {
   controller.addEventListener(E.IS_CONNECTED_CHANGED, () => {
     const p = player!
     if (p.isConnected) {
-      set({ connected: true, device: ctx.getCurrentSession()?.getCastDevice().friendlyName ?? null })
+      const session = ctx.getCurrentSession()
+      set({ connected: true, device: session?.getCastDevice().friendlyName ?? null, games: false })
       void setRemote(remote)
+      // Ask what the receiver can do: one that shows games says so (older ones, and Google's,
+      // say nothing, and games stay where they're played).
+      session?.addMessageListener(NAMESPACE, (_, message) => heard(message))
+      tellReceiver({ type: 'hello' })
     } else {
-      set({ connected: false, device: null })
+      set({ connected: false, device: null, games: false })
       void setRemote(null)
     }
   })
@@ -144,6 +151,39 @@ function setUp(appId: string | null) {
       if (ctx.getCurrentSession()?.getMediaSession()?.idleReason === 'FINISHED') remoteEnded()
     }
   })
+}
+
+type ReceiverMessage = { type?: string; games?: number; playing?: string }
+const waiting = new Set<(msg: ReceiverMessage) => void>()
+
+/** A message from the receiver (a JSON string). */
+function heard(message: string) {
+  try {
+    const msg = JSON.parse(message) as ReceiverMessage
+    if (msg.type === 'hello' && Number(msg.games) >= 1) set({ games: true })
+    waiting.forEach((f) => f(msg))
+  } catch {
+    // not ours
+  }
+}
+
+/** Wait for the receiver to say something (`match`), for at most `ms`: whether it did. */
+export function hearFromReceiver(match: (msg: ReceiverMessage) => boolean, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (said: boolean) => {
+      waiting.delete(listener)
+      window.clearTimeout(timer)
+      resolve(said)
+    }
+    const listener = (msg: ReceiverMessage) => match(msg) && done(true)
+    const timer = window.setTimeout(() => done(false), ms)
+    waiting.add(listener)
+  })
+}
+
+/** Whether games go to the Chromecast: one is on, and it shows them. */
+export function castsGames(): boolean {
+  return state.connected && state.games
 }
 
 /** Pick a device (Chrome's own picker) and cast to it. */

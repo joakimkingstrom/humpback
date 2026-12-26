@@ -1,0 +1,48 @@
+# The Mac widget: a WidgetKit extension that goes inside Humpback.app (Contents/PlugIns), put
+# there and signed by scripts/after-pack.cjs. Make the Xcode project from this with `xcodegen`
+# (the project is kept in the repository too, so building needs only Xcode).
+name: HumpbackWidget
+options:
+  deploymentTarget:
+    macOS: '14.0'
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MACOSX_DEPLOYMENT_TARGET: '14.0'
+targets:
+  HumpbackWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Sources]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Humpback
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: HumpbackWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # (The folder it shares with the app: the team's ID first, as macOS wants for an app
+        # that isn't from the App Store. The same name is in Sources and src/widget.ts.)
+        com.apple.security.application-groups: [NMZYQ23YQ8.com.humpback.desktop]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.humpback.desktop.widget
+        PRODUCT_NAME: HumpbackWidget
+        MARKETING_VERSION: '0.0.0'
+        CURRENT_PROJECT_VERSION: '1'
+        ARCHS: 'arm64 x86_64'
+        ONLY_ACTIVE_ARCH: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        # (Signed when it's in the app, with the app's own identity.)
+        CODE_SIGNING_ALLOWED: NO
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: AppIntents.framework

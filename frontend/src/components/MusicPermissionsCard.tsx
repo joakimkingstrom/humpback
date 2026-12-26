@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage, type Schemas } from '../api/client'
 import { useMusicPermissions, useSetMusicPermissions, type MusicPermission } from '../api/requests'
 import { Segmented } from './Segmented'
-import { Avatar, Button, Card, Notice, Spinner } from './ui'
+import { Avatar, Button, Card, Help, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
 
 type Kind = NonNullable<Schemas['Limits']['kinds']>[number]
@@ -92,7 +92,9 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
             <LimitField label="Gigabytes" value={limits.gigabytes} step={0.5} onChange={(gigabytes) => setLimits({ gigabytes })} />
           </div>
           <fieldset className="space-y-1">
-            <legend className="text-xs font-medium text-muted">Release types they can add (others become requests)</legend>
+            <legend className="text-xs font-medium text-muted">
+              <Help text="Others become requests.">Release types</Help>
+            </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {KINDS.map(([kind, label]) => (
                 <label key={kind} className="inline-flex items-center gap-1.5">

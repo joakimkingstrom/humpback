@@ -1,13 +1,13 @@
-"""The player (Play mode), previews and the intro game, radio stations and MOAR!"""
+"""The player (Play mode), previews, the games, radio stations and MOAR!"""
 
 from __future__ import annotations
 
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
-from humpback.api.schemas.library import CoverOf
+from humpback.api.schemas.library import CoverOf, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
 
 
@@ -24,7 +24,10 @@ class QueueItemOut(BaseModel):
     item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
     item_key: int
     colour: str | None = Field(
-        default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+        default=None,
+        description="Its album cover's liveliest colour (#rrggbb), for colours from what's "
+        "playing: the most colourful hue, by how much of the cover has it. None: not worked "
+        "out yet, or a cover without colour.",
     )
     cover_of: CoverOf | None = Field(
         default=None, description="A cover (Cover songs): whose song it is."
@@ -55,6 +58,16 @@ class QueueItemOut(BaseModel):
     )
     end_ramp: list[list[float]] = Field(
         description="The ending's level falling: (dB, seconds back from the end) pairs."
+    )
+    music_from: float | None = Field(
+        default=None,
+        description="Where the music starts after talk at the start (seconds), when there's "
+        "talk there to skip (Settings → Play: skip_talk).",
+    )
+    music_until: float | None = Field(
+        default=None,
+        description="Where talk at the end begins (seconds from the start), when there's talk "
+        "there to skip.",
     )
     friend: str | None = Field(
         default=None,
@@ -146,6 +159,9 @@ class LyricsOut(BaseModel):
     # No lyrics, and LRCLIB is worth asking now (not asked yet, or not lately): Play looks
     # them up for the track playing.
     look_up: bool = False
+    credit: str | None = Field(
+        default=None, description="Found by a plugin: its attribution, to show with them."
+    )
 
 
 class HubItemOut(BaseModel):
@@ -157,10 +173,10 @@ class HubItemOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist, a collection
-    or a station of Humpback's."""
+    """What to play: songs (in this order), an album, a playlist, an artist, a collection,
+    a station of Humpback's, or what a Tracks list lets through (in its order)."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "collection", "station"]
+    kind: Literal["songs", "album", "playlist", "artist", "collection", "station", "tracks"]
     item_keys: list[int] = Field(
         default_factory=list,
         max_length=500,
@@ -168,9 +184,35 @@ class QueueCreate(BaseModel):
         "from a saved session), else it picks one.",
     )
     station: QueueStationIn | None = Field(default=None, description="The station to play.")
+    tracks: TracksIn | None = Field(
+        default=None,
+        description="The Tracks list to play: at most 10,000 of its tracks (shuffled, a random "
+        "10,000 of them all; in order, from a little before `start_item_key`).",
+    )
     key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     shuffle: bool = False
     start_item_key: int | None = Field(default=None, description="Start at this song.")
+    dj: GuestDj | None = Field(
+        default=None,
+        description="A DJ on it from the start (not on a station, which has its own). None: "
+        "no DJ, as anything new starts.",
+    )
+
+
+class DescribeIn(BaseModel):
+    """Tracks to describe for keeping on a device: given ones, an album, a playlist or an
+    artist."""
+
+    kind: Literal["songs", "album", "playlist", "artist"]
+    item_keys: list[int] = Field(default_factory=list, max_length=500, description="The tracks.")
+    key: int | None = Field(default=None, description="The album, playlist or artist.")
+
+
+class DescribedOut(BaseModel):
+    """Each track as a queue has it (its file's format, loudness, album), in playing order,
+    with no queue around it: item IDs count from one."""
+
+    items: list[QueueItemOut]
 
 
 class QueueAdd(BaseModel):
@@ -237,13 +279,156 @@ class TimelineIn(BaseModel):
     state: Literal["buffering", "playing", "paused", "stopped"]
     time_ms: int = Field(ge=0)
     duration_ms: int = Field(ge=0)
+    volume: float | None = Field(default=None, ge=0, le=1, description="The player's own volume.")
+    muted: bool | None = None
+    can_start: bool | None = Field(
+        default=None,
+        description="Whether it can start sound without a click (a browser tab nobody has "
+        "clicked can't). The apps always can.",
+    )
+
+
+class ElsewhereOut(BaseModel):
+    """Another of the person's players and where it is, to carry on from here."""
+
+    player: str
+    client: str | None = Field(description="What it is, for example Firefox · macOS.")
+    playing: bool = Field(description="Still playing there now.")
+    queue_id: int
+    item_id: int
+    item_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    position_ms: int
+    duration_ms: int | None
+    reported_at: dt.datetime
+
+
+PlayerCommandKind = Literal[
+    "play", "pause", "stop", "next", "previous", "seek", "volume", "jump", "queue", "carry_on"
+]
+COMMAND_KINDS = """play, pause: at once. stop: let the queue go (another plays it now). next,
+previous: the next or previous track. seek: to `ms`. volume: to `level` (0 to 1) and/or
+`muted`. jump: play the item `item_id` of its queue. queue: its queue changed, read it again
+(`version`, the newest). carry_on: play the queue `queue_id` from item `item_id`, `ms` in,
+playing or paused (`playing`); the music moved from the player that sent it, which stops once
+this one plays, unless `moved` is false (something new to play there: that one plays on)."""
+
+
+class PlayerCommandArgs(BaseModel):
+    """What goes with a command, as its kind needs (see PlayerCommandOut's `command`)."""
+
+    ms: int | None = Field(default=None, ge=0)
+    level: float | None = Field(default=None, ge=0, le=1)
+    muted: bool | None = None
+    item_id: int | None = None
+    queue_id: int | None = None
+    version: int | None = None
+    playing: bool | None = None
+    moved: bool | None = None
+
+
+class PlayerCommandIn(PlayerCommandArgs):
+    """Something to tell another of your players (remote control). Quick presses of the same
+    kind make one command, the last (a volume slider's steps, a seek's)."""
+
+    command: PlayerCommandKind = Field(description=COMMAND_KINDS)
+
+    @model_validator(mode="after")
+    def _says_enough(self) -> PlayerCommandIn:
+        needs = {
+            "seek": self.ms is not None,
+            "volume": self.level is not None or self.muted is not None,
+            "jump": self.item_id is not None,
+            "carry_on": self.queue_id is not None and self.item_id is not None,
+        }
+        if not needs.get(self.command, True):
+            raise ValueError(f"A {self.command} command needs more: see `command`.")
+        return self
+
+    def args(self) -> dict[str, object]:
+        return self.model_dump(exclude={"command"}, exclude_none=True)
+
+
+class PlayerCommandOut(PlayerCommandArgs):
+    """Something the player is told to do by another of the person's players (or a script
+    with a token). It says when it's done it (POST …/player/commands/{id}/done), and is told
+    it again until then, while it counts: ten seconds for the player's moves (play, pause,
+    next, previous, seek, volume, jump), 30 for queue and carry_on, two minutes for stop and a
+    take-over's pause."""
+
+    id: int
+    command: PlayerCommandKind = Field(description=COMMAND_KINDS)
+    by: str | None = Field(description="The player that asked, as ElsewhereOut's `client`.")
+    by_player: str | None = Field(
+        default=None,
+        description="The player that asked (its id): the one a carry_on takes over from. None "
+        "for a script with a token.",
+    )
+    take_over: bool = Field(description="Because that player carried on from this one.")
+
+
+class PlayerCommandDoneIn(BaseModel):
+    """Done, or not: `failed` says why ("needs a click": a browser tab nobody has clicked
+    can't start sound). `timeline`: what the player's doing now, so the one that asked shows
+    it at once."""
+
+    failed: str | None = Field(default=None, max_length=40)
+    timeline: TimelineIn | None = None
+
+
+class CommandAnswerOut(BaseModel):
+    """A command this player sent has been done by the other (or couldn't be: `failed`)."""
+
+    id: int
+    player: str
+    command: PlayerCommandKind
+    failed: str | None
+
+
+class PlayerOut(BaseModel):
+    """Another of the person's players, for a remote: what it is, whether it's open now (only
+    an open one can be told anything), and what it's playing, as it last said."""
+
+    player: str
+    client: str | None = Field(description="What it is, for example Firefox · macOS.")
+    kind: Literal["browser", "desktop", "phone"] = Field(description="For its icon.")
+    there: bool = Field(description="Open now: it hears commands as they're sent.")
+    state: Literal["buffering", "playing", "paused", "stopped"]
+    playing: bool = Field(description="Playing now (it's said so lately).")
+    can_start: bool = Field(description="Can start sound without a click.")
+    volume: float | None
+    muted: bool | None
+    queue_id: int | None
+    queue_version: int | None
+    item_id: int | None
+    item_key: int | None
+    title: str | None
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    position_ms: int = Field(description="Where it is now, counted on while it plays.")
+    duration_ms: int | None
+    reported_at: dt.datetime
+
+
+class TakeOverIn(BaseModel):
+    """The player this one carries on from (ElsewhereOut's `player`): it pauses now, and
+    stops once this one plays."""
+
+    player: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
 
 
 class TimelineOut(BaseModel):
     """The queue's version once the server has seen to what started (a DJ's tracks put in, a
-    station kept ten ahead): when it's newer than the player's, the player reads it again."""
+    station kept ten ahead): when it's newer than the player's, the player reads it again.
+    And what the player's been told and hasn't done, for one with no line open (GET
+    …/player/line)."""
 
     queue_version: int | None = Field(description="None: the queue has gone.")
+    commands: list[PlayerCommandOut] = Field(default_factory=list)
 
 
 GameMode = Literal["track", "album", "artist"]
@@ -296,6 +481,57 @@ class GameResultIn(BaseModel):
     correct: bool
     points: int = Field(ge=0, le=100)
     streak: int = Field(ge=0, le=100_000)
+    played_at: dt.datetime | None = Field(
+        default=None,
+        description="When the round was played, for one played offline and sent later (at "
+        "most 30 days back); None: now.",
+    )
+
+
+class GamePackIn(BaseModel):
+    mode: GameMode
+    item_keys: list[int] = Field(
+        min_length=1, max_length=10, description="The cards to make rounds for, in order."
+    )
+
+
+class GameAnswerOut(BaseModel):
+    """What a guess is checked against, for the phone to check guesses offline as `…/check`
+    does: the same `by` (or the same item), and for tracks and albums the same `core` too."""
+
+    core: str | None = Field(
+        description="Tracks and albums: the title as guesses are compared (versions and "
+        "editions left out)."
+    )
+    by: str | None = Field(description="Who it's by, as guesses are compared.")
+
+
+class GamePackRoundOut(GameRoundOut):
+    """A round made ahead, to play offline: its music, and its answer."""
+
+    item_key: int = Field(description="The card it's for.")
+    answer: GameAnswerOut | None = Field(description="None: not playable.")
+
+
+class GameNameOut(BaseModel):
+    """An artist, album or track as a guess: the name, and what it's compared by."""
+
+    item_key: int
+    title: str
+    subtitle: str | None = Field(description="Albums and tracks: who it's by, as shown.")
+    artist: int | None = Field(description="Tracks: the artist's key.")
+    core: str | None = Field(description="Albums and tracks: the title as compared.")
+    by: str | None = Field(description="Who it's by, as compared.")
+
+
+class GameNamesOut(BaseModel):
+    """Every artist, album and track a guess can be (as `…/search` finds them), the best known
+    first, for guessing offline: the iPhone app keeps them with the rounds it takes along.
+    Each track is here once, however many releases have it."""
+
+    artists: list[GameNameOut]
+    albums: list[GameNameOut]
+    tracks: list[GameNameOut]
 
 
 class GameStatsOut(BaseModel):
@@ -307,6 +543,7 @@ class GameStatsOut(BaseModel):
 
 
 QuizLevel = Literal["easy", "medium", "hard", "adaptive"]
+SixDegreesLevel = Literal["easy", "medium", "hard"]
 QuizKind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
 
 
@@ -316,7 +553,33 @@ class QuizKindOut(BaseModel):
     need: int = Field(description="What it needs before it's asked.")
 
 
-class QuizIn(BaseModel):
+PlayerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+class TurnsIn(BaseModel):
+    """Taking turns: two to six players on one screen, each with their own questions or rounds."""
+
+    players: list[PlayerName] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=6,
+        description="Taking turns: the players' names, in the order they play. None: one player.",
+    )
+    each: int | None = Field(
+        default=None,
+        ge=1,
+        le=10,
+        description="Taking turns: how many questions or rounds each player has.",
+    )
+
+    @model_validator(mode="after")
+    def _different_names(self) -> TurnsIn:
+        if self.players and len({p.casefold() for p in self.players}) < len(self.players):
+            raise ValueError("Each player needs a name of their own.")
+        return self
+
+
+class QuizIn(TurnsIn):
     level: QuizLevel = "medium"
 
 
@@ -350,6 +613,10 @@ class QuizOut(BaseModel):
     skill: float | None = Field(
         default=None, description="An adaptive game: the player's level as it starts (0 to 1)."
     )
+    players: list[str] | None = Field(
+        default=None,
+        description="Taking turns: the players, in order (question i is player i % players).",
+    )
 
 
 class QuizAnswerIn(BaseModel):
@@ -370,6 +637,91 @@ class QuizAnswerOut(BaseModel):
     skill: float | None = Field(
         default=None, description="An adaptive game: the player's level now (0 to 1)."
     )
+    scores: list[int] | None = Field(
+        default=None, description="Taking turns: each player's score so far, in their order."
+    )
+
+
+class QuizPackIn(BaseModel):
+    level: QuizLevel = "medium"
+    games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
+
+
+class QuizPackQuestionOut(QuizQuestionOut):
+    answer: int = Field(description="The right choice: the phone marks the answers itself.")
+    hardness: float = Field(
+        description="0 (the easiest) to 1: an adaptive game picks each next question by it."
+    )
+
+
+class QuizPackGameOut(BaseModel):
+    id: int
+    level: QuizLevel
+    questions: list[QuizPackQuestionOut] = Field(
+        description="A fixed level's questions, in order. An adaptive game's bank: the phone "
+        "picks each next one as the server does (`QuizPackRules`), and says which it asked."
+    )
+    kept_until: dt.datetime = Field(description="Played after this, it's no longer taken.")
+
+
+class QuizPackRules(BaseModel):
+    """The rules the server plays by, for the phone to play the same way offline."""
+
+    questions: int = Field(description="Questions in a game.")
+    seconds: int = Field(description="The time for each question.")
+    right: int = Field(description="Points for a right answer...")
+    speed: int = Field(description="...and up to this many more, by the share of time left.")
+    adaptive_start: float = Field(description="Where an adaptive player starts (0 to 1)...")
+    adaptive_down: float = Field(description="...down this much for a wrong answer...")
+    adaptive_up: float = Field(description="...up this much for a right one...")
+    quick: float = Field(description="...or, answered within this share of the time...")
+    quick_up: float = Field(description="...up this much.")
+    kind_asked: float = Field(
+        description="Picking the next question: the one nearest the player's level, a kind "
+        "asked already counting this much further for each time, and not the kind just asked "
+        "while there's another."
+    )
+
+
+class QuizPackOut(BaseModel):
+    games: list[QuizPackGameOut]
+    skill: float | None = Field(
+        description="Adaptive: the player's level now (0 to 1), for the first offline game. "
+        "Each game after it starts where the one before ended."
+    )
+    rules: QuizPackRules
+    pictures: list[str] = Field(description="The library pictures the questions show (paths).")
+    photos: list[str] = Field(description="The band members' photos they show (addresses).")
+
+
+class QuizPlayedAnswerIn(BaseModel):
+    question: int = Field(
+        ge=0,
+        description="Which of the game's questions: a fixed level's in order; an adaptive "
+        "game's, which of its bank, in the order asked, each once.",
+    )
+    choice: int | None = Field(ge=0, le=3, description="None: skipped, or the time ran out.")
+    ms: int = Field(ge=0, le=600_000, description="How long it took.")
+
+
+class QuizPlayedIn(BaseModel):
+    """A game from a pack, played offline: every answer, sent once the phone is back online."""
+
+    answers: list[QuizPlayedAnswerIn] = Field(min_length=1, max_length=50)
+    finished_at: dt.datetime = Field(description="When the last question was answered.")
+    skill: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="Adaptive: the level the game started at (the pack's, or where the game "
+        "before it ended).",
+    )
+
+
+class QuizPlayedOut(BaseModel):
+    score: int
+    correct: int
+    skill: float | None = Field(description="Adaptive: the player's level after it.")
 
 
 class QuizLeaderboardRow(BaseModel):
@@ -381,6 +733,219 @@ class QuizLeaderboardRow(BaseModel):
     games: int
     correct: int = Field(description="Questions answered right, in all.")
     questions: int
+    best_score: int
+    last_score: int | None
+    last_played_at: dt.datetime | None
+
+
+class SixDegreesReadyOut(BaseModel):
+    """Whether Six degrees can be played here: artists with "Sounds like" artists of their
+    own, and how many it needs."""
+
+    have: int
+    need: int
+
+
+class SixDegreesArtistOut(BaseModel):
+    key: int
+    title: str
+    thumb: str | None
+
+
+class SixDegreesRoundOut(BaseModel):
+    """A round as it stands: where it started, where it goes, the way taken so far, and the
+    artists the one reached sounds like (the choices for the next click)."""
+
+    number: int = Field(description="Which round, from 0.")
+    start: SixDegreesArtistOut
+    goal: SixDegreesArtistOut
+    path: list[SixDegreesArtistOut] = Field(
+        description="The way so far, from the start to the artist reached (undos taken away)."
+    )
+    choices: list[SixDegreesArtistOut] = Field(
+        description="The next click's choices: a few of the reached artist's Sounds like (the "
+        "level's number), one of them nearer the goal, in no telling order."
+    )
+    clicks: int = Field(description="Clicks so far, the ones out of time included.")
+    undos: int = Field(description="Backsies (goes back) so far.")
+
+
+class SixDegreesOut(BaseModel):
+    id: int
+    level: SixDegreesLevel
+    rounds: int = Field(description="How many rounds the game has.")
+    seconds: int = Field(description="The time for each click.")
+    backsies: int = Field(
+        description="Goes back each round: free, but no more (by level: 3, 2, 1)."
+    )
+    most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
+    round: SixDegreesRoundOut
+    players: list[str] | None = Field(
+        default=None,
+        description="Taking turns: the players, in order (round i is player i % players).",
+    )
+
+
+class SixDegreesIn(TurnsIn):
+    """A new game: one player, or players taking turns, at a level: Easy shows three choices a
+    step and has three backsies a round, Medium four and two, Hard six and one, with longer
+    ways between less familiar artists."""
+
+    level: SixDegreesLevel = "medium"
+
+
+class SixDegreesMoveIn(BaseModel):
+    round: int = Field(ge=0, description="Which round, from 0.")
+    artist: int | None = Field(description="The artist clicked; None: the time ran out.")
+    ms: int = Field(ge=0, le=600_000, description="How long the click took.")
+
+
+class SixDegreesRoundIn(BaseModel):
+    round: int = Field(ge=0, description="Which round, from 0.")
+
+
+class SixDegreesPointsOut(BaseModel):
+    clicks: int = Field(
+        description="For reaching the goal: the level's most the shortest way, less for each "
+        "click more."
+    )
+    speed: int = Field(description="For quick clicks.")
+    total: int
+
+
+class SixDegreesEndOut(BaseModel):
+    """How a round ended."""
+
+    outcome: Literal["reached", "gave_up", "out_of_clicks"]
+    clicks: int
+    shortest: int = Field(description="The clicks the shortest way takes.")
+    way: list[SixDegreesArtistOut] = Field(description="One of the shortest ways.")
+    rating: Literal["amazing", "great", "decent", "there"] | None = Field(
+        description="Reached the shortest way, in one click more, two or three more, or more; "
+        "None: not reached."
+    )
+    points: SixDegreesPointsOut | None
+
+
+class SixDegreesStepOut(BaseModel):
+    """After a click, an undo, or giving up: the round now, whether the click brought the goal
+    nearer, how the round ended (if it did), and the next round (if there is one)."""
+
+    round: SixDegreesRoundOut
+    direction: Literal["closer", "same", "further"] | None = Field(
+        description="Whether the click brought the goal nearer; None: no click (out of time, "
+        "an undo)."
+    )
+    end: SixDegreesEndOut | None = None
+    next: SixDegreesRoundOut | None = None
+    score: int = Field(description="The game's score so far.")
+    finished: bool
+    scores: list[int] | None = Field(
+        default=None, description="Taking turns: each player's score so far, in their order."
+    )
+
+
+class SixDegreesPackIn(BaseModel):
+    level: SixDegreesLevel = "medium"
+    games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
+
+
+class SixDegreesPackRoundOut(BaseModel):
+    """A round to play offline, with everything the server keeps to itself online."""
+
+    start: int
+    goal: int
+    shortest: int = Field(description="The clicks the shortest way takes.")
+    way: list[int] = Field(description="One of the shortest ways, the start and goal included.")
+    to_goal: dict[int, int] = Field(
+        description="Every artist that can reach the goal in `most_clicks` or fewer, and how "
+        "many clicks from it: for the colours, and for what each step can offer."
+    )
+
+
+class SixDegreesPackGameOut(BaseModel):
+    id: int
+    level: SixDegreesLevel
+    rounds: list[SixDegreesPackRoundOut]
+    kept_until: dt.datetime = Field(description="Played after this, it's no longer taken.")
+
+
+class SixDegreesPackRules(BaseModel):
+    """The rules the server plays by, for the phone to play the same way offline: each step
+    offers `choices` of the artist's Sounds like that can still reach the goal, one of them a
+    click nearer (the way's next artist while on it); the rest on Easy any, on Medium ones no
+    nearer first, on Hard ones just as near first, then ones further; the artists not shown yet
+    in the game first, and the ones the path has been through last."""
+
+    rounds: int = Field(description="Rounds in a game.")
+    seconds: int = Field(description="The time for each click.")
+    most_clicks: int = Field(description="A round ends, unreached, after this many clicks.")
+    choices: int = Field(description="Artists offered at each step.")
+    backsies: int = Field(description="Goes back each round.")
+    top: int = Field(description="Points for reaching the goal the shortest way...")
+    click_share: float = Field(description="...this share less for each click more...")
+    least_share: float = Field(description="...down to this share...")
+    speed_share: float = Field(
+        description="...and up to this share more for quick clicks (each click's share of the "
+        "time left, on average). Points round half to even."
+    )
+
+
+class SixDegreesPackOut(BaseModel):
+    games: list[SixDegreesPackGameOut]
+    rules: SixDegreesPackRules
+    artists: list[SixDegreesArtistOut] = Field(description="Every artist the rounds can reach.")
+    sounds_like: dict[int, list[int]] = Field(
+        description="Each of those artists' Sounds like, nearest first (only ones among them)."
+    )
+
+
+class SixDegreesPlayedStepIn(BaseModel):
+    artist: int | None = Field(
+        default=None, description="The artist clicked; None: the time ran out (or a backsy)."
+    )
+    ms: int = Field(default=0, ge=0, le=600_000, description="How long the click took.")
+    back: bool = Field(default=False, description="A backsy: back to the artist before.")
+
+
+class SixDegreesPlayedRoundIn(BaseModel):
+    steps: list[SixDegreesPlayedStepIn] = Field(max_length=200, description="In order.")
+    gave_up: bool = Field(default=False, description="It ended by giving up.")
+
+
+class SixDegreesPlayedIn(BaseModel):
+    """A game from a pack, played offline: every round's steps, sent once the phone is back
+    online."""
+
+    rounds: list[SixDegreesPlayedRoundIn] = Field(min_length=1, max_length=20)
+    finished_at: dt.datetime = Field(description="When the last round ended.")
+
+
+class SixDegreesPlayedOut(BaseModel):
+    score: int
+    reached: int = Field(description="Rounds whose goal was reached.")
+
+
+class PartyOut(BaseModel):
+    """A finished game played taking turns."""
+
+    game: Literal["quiz", "six_degrees"]
+    id: int
+    level: QuizLevel | None = Field(default=None, description="The game's level.")
+    players: list[str]
+    scores: list[int] = Field(description="Each player's score, in their order.")
+    finished_at: dt.datetime
+
+
+class SixDegreesLeaderboardRow(BaseModel):
+    user_id: int
+    username: str
+    thumb_url: str | None
+    you: bool
+    points: int = Field(description="All finished games' points.")
+    games: int
+    reached: int = Field(description="Rounds whose goal was reached, in all.")
+    rounds: int
     best_score: int
     last_score: int | None
     last_played_at: dt.datetime | None
@@ -506,6 +1071,14 @@ class RadioStationOut(RadioStationIn):
     )
 
 
+class StationOrderIn(BaseModel):
+    ids: list[int] = Field(
+        max_length=500,
+        description="The person's stations, by id, in the order they're to be in. Any left out "
+        "(one hidden for now, say) follow them, in the order they were.",
+    )
+
+
 class RadioSong(BaseModel):
     item_key: int
     title: str
@@ -560,7 +1133,8 @@ class StationTune(BaseModel):
 
 
 class QueueDjIn(BaseModel):
-    """The DJ on what's playing (kept for the person, for whatever they play next too)."""
+    """The DJ on what's playing. One put on is kept for the person as the DJ they chose last
+    (`guest_dj`); none leaves that be."""
 
     dj: GuestDj | None
 

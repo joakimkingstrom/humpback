@@ -384,7 +384,7 @@ function SeenLive({ libraryId }: { libraryId: number }) {
         </div>
         {s.artists.length > 0 ? (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their tracks seen live</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most seen live</p>
             {/* Bars standing up, side by side (sideways to the rest): each artist's share of
                 their tracks seen live, the share above it and the artist below. */}
             <ol

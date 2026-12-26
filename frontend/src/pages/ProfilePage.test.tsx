@@ -90,6 +90,22 @@ describe('Profile', () => {
     await vi.waitFor(() => expect(saved).toMatchObject({ achievements: false }))
   })
 
+  it('saves how you rate, and with likes, what a like counts as', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <ProfilePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const rateWith = await screen.findByRole('group', { name: 'Rate with' })
+    expect(screen.queryByRole('group', { name: 'A like counts as' })).not.toBeInTheDocument()
+    fireEvent.click(within(rateWith).getByRole('button', { name: 'Like and dislike' }))
+    await vi.waitFor(() => expect(saved).toMatchObject({ ratings: { scale: 'thumbs', like: 6 } }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'A like counts as' })).getByRole('button', { name: '4 stars' }))
+    await vi.waitFor(() => expect(saved).toMatchObject({ ratings: { scale: 'thumbs', like: 8 } }))
+  })
+
   it('has the theme and the look in You → Appearance, saved to the account when asked', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -104,7 +120,7 @@ describe('Profile', () => {
     expect(localStorage.getItem('theme')).toBe('light')
     expect(saved).toBeNull()
     expect(screen.getByRole('group', { name: 'Background' })).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText(/Use this theme and style on all your devices/))
+    fireEvent.click(screen.getByLabelText(/Same on all devices/))
     await vi.waitFor(() => expect(saved).toMatchObject({ theme: 'light', style: 'soft' }))
   })
 
@@ -132,8 +148,8 @@ describe('Profile', () => {
     expect(header).toBeTruthy()
     fireEvent.click(within(screen.getByRole('group', { name: 'The logo’s size' })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_logo: 'large' } }))
-    expect(screen.getByRole('switch', { name: 'Only the header, when it has a picture' })).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText(/A preview button on every track/))
+    expect(screen.getByRole('switch', { name: 'Hide round picture' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByText('Track previews').closest('section')!).getByLabelText('On'))
     await vi.waitFor(() => expect(saved).toMatchObject({ track_previews: true }))
     // And artists sorted without "The".
     fireEvent.click(screen.getByLabelText(/Ignore articles like “The”/))

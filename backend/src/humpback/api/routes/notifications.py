@@ -10,14 +10,16 @@ from sqlalchemy.dialects.postgresql import insert
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
-from humpback.api.schemas import NotificationOut, NotificationsOut, NotificationsReadIn
+from humpback.api.schemas import (
+    NotificationOut,
+    NotificationPart,
+    NotificationsOut,
+    NotificationsReadIn,
+)
 from humpback.db.models import Notification, NotificationState, User
-from humpback.notifications import SHARED_OFFER
+from humpback.notifications import SHARED_OFFER, together
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
-
-# Fixed problems stay listed (as fixed) this long.
-KEEP_FIXED = dt.timedelta(days=3)
 
 
 def _theirs(user: User) -> ColumnElement[bool]:
@@ -28,7 +30,6 @@ def _theirs(user: User) -> ColumnElement[bool]:
 
 
 async def _visible(db: DbDep, user: User) -> list[tuple[Notification, NotificationState | None]]:
-    since = dt.datetime.now(dt.UTC) - KEEP_FIXED
     rows = await db.execute(
         select(Notification, NotificationState)
         .outerjoin(
@@ -41,34 +42,48 @@ async def _visible(db: DbDep, user: User) -> list[tuple[Notification, Notificati
         .where(
             _theirs(user),
             Notification.hidden_at.is_(None),
-            or_(Notification.resolved_at.is_(None), Notification.resolved_at > since),
+            # (Fixed: cleared from the bell. It comes back, unread, if it happens again.)
+            Notification.resolved_at.is_(None),
             or_(NotificationState.dismissed_at.is_(None), NotificationState.user_id.is_(None)),
         )
-        .order_by(Notification.resolved_at.is_not(None), Notification.updated_at.desc())
+        .order_by(Notification.updated_at.desc())
     )
     return [(n, s) for n, s in rows.all()]
 
 
 @router.get("", response_model=NotificationsOut)
 async def list_notifications(db: DbDep, user: UserDep) -> NotificationsOut:
-    """Open problems first (newest first), then ones fixed in the last few days."""
+    """Open problems and news, the newest first; several of a type that came close together as
+    one. A problem that's been fixed isn't listed."""
     found = await _visible(db, user)
-    items = [
-        NotificationOut(
-            id=n.id,
-            level=n.level,
-            title=n.title,
-            detail=n.detail,
-            link=n.link,
-            instance=n.user_id is None,
-            first_at=n.first_at,
-            updated_at=n.updated_at,
-            resolved_at=n.resolved_at,
-            read=bool(s and s.read_at),
-            offer=int(n.key.removeprefix(SHARED_OFFER)) if n.key.startswith(SHARED_OFFER) else None,
+    read = {n.id for n, s in found if s and s.read_at}
+    items = []
+    for kind, group in together([n for n, _ in found]):
+        n = group[0]  # the newest
+        several = kind if len(group) > 1 else None
+        items.append(
+            NotificationOut(
+                id=n.id,
+                ids=[g.id for g in group],
+                level=n.level,
+                title=several.title.format(n=len(group)) if several else n.title,
+                detail=None if several else n.detail,
+                parts=[
+                    NotificationPart(title=several.part(g.title), detail=g.detail) for g in group
+                ]
+                if several
+                else [],
+                link=n.link,
+                instance=n.user_id is None,
+                first_at=min(g.first_at for g in group),
+                updated_at=n.updated_at,
+                resolved_at=n.resolved_at,
+                read=all(g.id in read for g in group),
+                offer=int(n.key.removeprefix(SHARED_OFFER))
+                if n.key.startswith(SHARED_OFFER)
+                else None,
+            )
         )
-        for n, s in found
-    ]
     unread = sum(1 for i in items if not i.read and i.resolved_at is None)
     return NotificationsOut(items=items, unread=unread)
 

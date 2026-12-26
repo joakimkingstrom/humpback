@@ -95,7 +95,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={bare ? undefined : `${id}-title`}
         aria-label={bare ? title : undefined}
-        className={`flex ${panelClassName} flex-col rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl`}
+        className={`flex ${panelClassName} flex-col rounded-t-2xl border border-border glass bg-surface shadow-2xl sm:rounded-2xl`}
       >
         {bare ? (
           children

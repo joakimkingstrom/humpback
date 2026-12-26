@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
+import { cycleRepeat, radioLike, type PlayerState, setItemRating } from '../player/engine'
 import {
-  current,
-  cycleRepeat,
   jumpTo,
+  nameOf,
   next,
   previous,
   seek,
@@ -15,11 +15,10 @@ import {
   toggle,
   toggleMute,
   toggleShuffle,
-  radioLike,
-  usePlayer,
-  type PlayerState,
-  setItemRating,
-} from '../player/engine'
+  useControlled,
+  useShownPlayer,
+} from '../player/playingOn'
+import { PlayerIcon, PlayingOnButton } from './PlayingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
@@ -27,6 +26,7 @@ import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { lineStops, soundBars } from '../player/soundCurve'
 import { useSoundCurves } from '../api/sonic'
+import { CurveLine } from './CurveLine'
 import { SoundBars } from './SoundBars'
 import { closeNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
 import { QueueList } from './QueuePanel'
@@ -46,6 +46,7 @@ import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 import { roundButton } from './looks'
+import { PanelTabs } from './TabNav'
 
 /**
  * Now playing, full screen (as in the Play mockup). It slides up from the bottom as the bar's
@@ -61,8 +62,8 @@ const MS = 560
 
 export function NowPlaying() {
   const view = useNowPlayingView()
-  const player = usePlayer()
-  const item = current()
+  const player = useShownPlayer()
+  const item = player.items[player.index] ?? null
   const [shown, setShown] = useState(false) // (stays while it slides away)
   if (view.open && !shown) setShown(true)
   useEffect(() => {
@@ -103,6 +104,7 @@ function View({
   const coverBox = useRef<HTMLDivElement>(null)
   const settings = usePlayerSettings()
   const save = useSetPreferences()
+  const remote = useControlled() !== null
   // (No movement for those who'd rather not, or where the browser can't animate.)
   const still =
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
@@ -225,16 +227,18 @@ function View({
         style={{ right: panel ? pw + 16 : 'calc(var(--app-bar-right) + 16px)' }}
       >
         <Tucked>
-          <KaraokeButton libraryId={libraryId} item={item} />
+          {/* (Karaoke, casting and the TV window are this player's: not while controlling another.) */}
+          {!remote && <KaraokeButton libraryId={libraryId} item={item} />}
+          <PlayingOnButton round />
           <VolumeButton player={player} />
           <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
           </RoundButton>
-          <CastButton round />
+          {!remote && <CastButton round />}
           <RoundButton label="Full screen" onClick={fullscreen}>
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
           </RoundButton>
-          <TvWindowButton />
+          {!remote && <TvWindowButton />}
         </Tucked>
         <RoundButton label="Close now playing" onClick={closeNowPlaying}>
           <path d="m6 9 6 6 6-6" />
@@ -812,6 +816,7 @@ function Info({
 }) {
   const navigate = useNavigate()
   const settings = usePlayerSettings()
+  const other = useControlled()
   const lyrics = useLyrics(libraryId, item.item_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
@@ -914,6 +919,12 @@ function Info({
         )}
       </div>
 
+      {other && (
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-accent">
+          <PlayerIcon kind={other.kind} className="size-4" />
+          Playing on {nameOf(other)}
+        </p>
+      )}
       <Progress player={player} />
 
       <div className="flex items-center gap-2">
@@ -957,18 +968,23 @@ function Info({
           d="m5 4 10 8-10 8V4ZM19 5v14"
           off={player.station && !player.station.rules.skip ? 'No skipping on this station' : undefined}
         />
-        <Control
-          label="Repeat"
-          on={player.repeat !== 'off'}
-          onClick={cycleRepeat}
-          d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
-          badge={player.repeat === 'one' ? '1' : undefined}
-          off={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : undefined}
-        />
-        <span className="ml-auto flex items-center gap-1 pl-2">
-          <DjButton big />
-          <MoarButton big />
-        </span>
+        {/* (Repeat, the DJ and MOAR! are this player's own: not while controlling another.) */}
+        {!other && (
+          <>
+            <Control
+              label="Repeat"
+              on={player.repeat !== 'off'}
+              onClick={cycleRepeat}
+              d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
+              badge={player.repeat === 'one' ? '1' : undefined}
+              off={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : undefined}
+            />
+            <span className="ml-auto flex items-center gap-1 pl-2">
+              <DjButton big />
+              <MoarButton big className="ml-2" />
+            </span>
+          </>
+        )}
       </div>
     </div>
   )
@@ -1255,6 +1271,7 @@ function Progress({ player }: { player: PlayerState }) {
             />
           </div>
         )}
+        {curve && <CurveLine />}
       </div>
       <div className="mt-1 flex justify-between text-xs text-muted tabular-nums">
         <span>{clock(shown)}</span>
@@ -1266,10 +1283,10 @@ function Progress({ player }: { player: PlayerState }) {
 
 // --- About, Lyrics and the queue ---------------------------------------------------------------
 
-const TABS: [NowPlayingPanel, string][] = [
-  ['about', 'About'],
-  ['lyrics', 'Lyrics'],
-  ['queue', 'Queue'],
+const TABS: { value: NowPlayingPanel; label: string }[] = [
+  { value: 'about', label: 'About' },
+  { value: 'lyrics', label: 'Lyrics' },
+  { value: 'queue', label: 'Queue' },
 ]
 
 function Panel({
@@ -1296,20 +1313,7 @@ function Panel({
     >
       {open && <Sizer which="np" label="The panel’s width" />}
       <FlagArea>
-        <div role="tablist" className="flex gap-1 p-3 pr-12">
-          {TABS.map(([t, label]) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setPanel(t)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <PanelTabs tabs={TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
         <div className={`relative min-h-0 flex-1 overflow-y-auto pb-6 ${tab === 'queue' ? 'px-2' : 'px-5'}`}>
           {tab === 'about' ? (
             <About libraryId={libraryId} item={item} />

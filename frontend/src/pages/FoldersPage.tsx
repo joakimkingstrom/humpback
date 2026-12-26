@@ -128,7 +128,7 @@ function FolderDialog({ folder, isFirst, busy, onClose }: { folder: Folder; isFi
           <span id="folder-allow-changes">
             <span className="block font-medium">
               <Help text="Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them, and save pictures and lyrics beside them. Changes are made in the background after you’ve reviewed them, and every change is recorded and can be undone. When off, the folder is only scanned.">
-                Allow changing files (tags, names, and folders)
+                Allow changing files
               </Help>
             </span>
           </span>
@@ -285,7 +285,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                 }}
               >
                 <label className="min-w-0 flex-1">
-                  <span className="mb-1 block font-medium">The music folder, as the worker sees it</span>
+                  <span className="mb-1 block font-medium">Music folder</span>
                   <Tooltip content={MOUNT} className="w-full">
                     <input
                       type="text"
@@ -389,7 +389,7 @@ export function FoldersCard({ libraryId }: { libraryId?: number }) {
                 <span id="own-scan-every">
                   <span className="block font-medium">
                     <Help text="A re-scan checks every file and scans the new and changed ones. Quick scans find files added, removed, or renamed within a minute. A re-scan finds what they can’t, such as tags changed by another app. On a big library it takes hours and keeps the disks busy, so weekly is plenty for most. Only for folders with re-scans on.">
-                      How often folders are re-scanned
+                      Full re-scan
                     </Help>
                   </span>
                   {!folders.some((f) => f.scan_auto) && (

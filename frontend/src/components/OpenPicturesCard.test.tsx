@@ -42,6 +42,6 @@ it('says how many servers said which pictures they chose', async () => {
 it('turns counting off', async () => {
   const calls = serve({ artists: 0, servers: 0 })
   await screen.findByText(/No other server has shared picture choices/)
-  fireEvent.click(screen.getByRole('switch', { name: 'Count the pictures chosen on other servers' }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Request' }))
   await waitFor(() => expect(calls.find((c) => c.call === 'PUT /api/federation/pictures')?.body).toEqual({ take: false }))
 })

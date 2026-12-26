@@ -10,6 +10,7 @@ import { SharedWithYouCard } from '../components/SharedWithYouCard'
 import { Tooltip } from '../components/Tooltip'
 import { Avatar, Badge, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
+import { Segmented } from '../components/Segmented'
 import { PhoneCard } from './SettingsPage'
 
 function useProfile() {
@@ -172,6 +173,7 @@ export function ProfilePage() {
                 )}
               </div>
             </Card>
+            <RatingsCard />
             <PhoneCard />
             <SharedWithYouCard />
             <GigPlaylistsCard />
@@ -196,6 +198,56 @@ export function ProfilePage() {
   )
 }
 
+/** You → Profile: how the person rates, everywhere (components/RatingScale). */
+export function RatingsCard() {
+  const ratings = useMe().data?.preferences?.ratings ?? { scale: 'half' as const, like: 6 as const }
+  const save = useSetPreferences()
+  return (
+    <Card
+      title="Ratings"
+      help="How you rate tracks, albums, and artists, everywhere in Humpback. Ratings are kept as stars whichever you choose, so you can change your mind later."
+    >
+      <div className="space-y-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-medium">Rate with</span>
+          <Segmented
+            label="Rate with"
+            value={ratings.scale}
+            options={[
+              ['half', 'Half stars'],
+              ['whole', 'Whole stars'],
+              ['thumbs', 'Like and dislike'],
+            ]}
+            tips={{
+              half: 'Five stars, with halves.',
+              whole: 'Five stars, whole ones only.',
+              thumbs: 'A thumb up or down. A dislike is kept as one star.',
+            }}
+            onChange={(scale) => save.mutate({ ratings: { ...ratings, scale } })}
+          />
+        </div>
+        {ratings.scale === 'thumbs' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Help text="What a like is kept as. Radios, playlists, and Rediscover count every like as a favourite either way; it matters if you go back to stars.">
+              <span className="font-medium">A like counts as</span>
+            </Help>
+            <Segmented
+              label="A like counts as"
+              value={String(ratings.like) as '6' | '8' | '10'}
+              options={[
+                ['6', '3 stars'],
+                ['8', '4 stars'],
+                ['10', '5 stars'],
+              ]}
+              onChange={(like) => save.mutate({ ratings: { ...ratings, like: Number(like) as 6 | 8 | 10 } })}
+            />
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 /** Play → Layout: a small icon on tracks and albums for the lyrics their files have. */
 export function LyricsIconsCard() {
   const prefs = useMe().data?.preferences
@@ -204,7 +256,7 @@ export function LyricsIconsCard() {
   return (
     <Card title="Lyrics icons">
       <Toggle
-        label="Show which tracks have lyrics"
+        label="On"
         checked={prefs?.lyrics_icons ?? false}
         onChange={(lyrics_icons) =>
           save.mutate(
@@ -254,11 +306,7 @@ export function TrackPreviewsCard() {
   const save = useSetPreferences()
   return (
     <Card title="Track previews">
-      <Toggle
-        label="A preview button on every track"
-        checked={prefs?.track_previews ?? false}
-        onChange={(track_previews) => save.mutate({ track_previews })}
-      >
+      <Toggle label="On" checked={prefs?.track_previews ?? false} onChange={(track_previews) => save.mutate({ track_previews })}>
         On album and artist pages in Explore, a round button on each track plays a 40-second preview (from where the music starts), as on
         Rate. In Play, previews are in a track’s quick menu instead (right-click, or its … button).
       </Toggle>

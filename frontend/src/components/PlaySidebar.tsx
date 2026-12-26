@@ -1,13 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type TouchEvent as ReactTouchEvent,
+} from 'react'
 import { useNavigate } from 'react-router'
+import { useSetPreferences } from '../api/hooks'
 import { imageUrl, useActiveLibrary } from '../api/library'
 import { usePlaylists, useOtherPlaylists, type Playlist } from '../api/playlists'
-import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
+import { orderStations, radioKeys, stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
-import { hideNote, showError, showNote, start, startStation, usePlayer } from '../player/engine'
-import { pinFor, usePins, type Pin } from '../player/pins'
-import { itemId, SECTION_NAMES, useSidebar, type Layout, type Section, type SectionId } from '../player/sidebar'
+import { hideNote, showError, showNote, usePlayer } from '../player/engine'
+import { start, startStation } from '../player/playingOn'
+import { MOST_PINS, pinFor, usePins, type Pin } from '../player/pins'
+import { inOrder, itemId, refill, SECTION_NAMES, useSidebar, type Layout, type Section, type SectionId } from '../player/sidebar'
 import { Select } from './Select'
 import { Sizer } from './Sizer'
 import { useWidth } from '../player/sidePanels'
@@ -15,13 +26,17 @@ import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
 import { MoreButton } from './QuickMenu'
-import { useSwipeAway } from './swipeAway'
+import { useSidebarDrag, type DragList, type Dragged, type Target } from './sidebarDrag'
+import { useSwipeAway, type Upright } from './swipeAway'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
+import { GLIDE_MS, slidePage } from './pageGlide'
+import { frameGlass } from './looks'
 
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
  * what's pinned, the radios and the playlists. Narrowed ("the rail"), it's pictures only.
+ * What's pinned, the radios and the playlists can be dragged about it (see sidebarDrag).
  * Narrow or wide, how wide (dragged at its right edge), and which sections are folded, is kept
  * per browser.
  */
@@ -75,12 +90,14 @@ type Entry = {
 }
 
 /** How long the sidebar takes to narrow or widen (ms). */
-const MOVE_MS = 400
+const MOVE_MS = GLIDE_MS
 
 export function PlaySidebar() {
   const { active } = useActiveLibrary()
   const [ui, setUiState] = useState(loadUi)
   const [editing, setEditing] = useState(false)
+  // (What dragging draws over.)
+  const [frame, setFrame] = useState<HTMLElement | null>(null)
   const width = useWidth('sidebar')
   // What it shows, as a rail or wide: narrowing, it stays wide (only less of it shows) until
   // it's as narrow as it goes, so it slides shut the way it slides open.
@@ -88,11 +105,18 @@ export function PlaySidebar() {
   const [moving, setMoving] = useState(false)
   const settle = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(settle.current), [])
+  // The page beside it slides over as it narrows or widens (laid out once, not on every frame).
+  const slid = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    slid.current?.()
+    slid.current = null
+  }, [ui.rail])
   const setUi = (next: Ui) => {
     setUiState(next)
     localStorage.setItem(UI_KEY, JSON.stringify(next))
   }
   const narrow = (rail: boolean) => {
+    slid.current = slidePage(MOVE_MS, frame)
     setUi({ ...ui, rail })
     window.clearTimeout(settle.current)
     setMoving(true)
@@ -105,78 +129,83 @@ export function PlaySidebar() {
   if (!active || !active.music_section_keys.length) return null
   const rows = ui.rows ?? DEFAULT_ROWS
   const rail = railOf(rows)
+  const wide = ui.rail ? rail.rail : width
   return (
-    <aside
-      aria-label="Sidebar"
-      data-narrow={ui.rail || undefined}
-      className="group/sb side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
-      style={
-        { width: ui.rail ? rail.rail : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties
-      }
-    >
-      <div aria-hidden className="side-blur to-right" />
-      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
-      <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
-        <div className="mb-0.5 flex justify-end gap-0.5">
-          {!ui.rail && (
-            <Tooltip content="Edit the sidebar">
+    // The room it takes beside the page: its new width at once, as it starts to narrow or widen
+    // (narrowing, it's wider than its room until it's done).
+    <div className="hidden shrink-0 md:block" style={{ width: wide }}>
+      <aside
+        ref={setFrame}
+        aria-label="Sidebar"
+        data-narrow={ui.rail || undefined}
+        className={`group/sb side-panel ${frameGlass} isolate sticky top-[calc(3.5rem+1px)] h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] border-r border-border`}
+        style={{ width: wide, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties}
+      >
+        <div aria-hidden className="side-blur to-right" />
+        {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar’s width" />}
+        <div data-sidebar-scroll className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
+          <div className="mb-0.5 flex justify-end gap-0.5">
+            {!ui.rail && (
+              <Tooltip content="Edit the sidebar">
+                <button
+                  type="button"
+                  aria-label="Edit the sidebar"
+                  aria-pressed={editing}
+                  onClick={() => setEditing(!editing)}
+                  className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+                >
+                  <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                </button>
+              </Tooltip>
+            )}
+            {!ui.rail && editing && (
+              // How big its rows are (kept in this browser, as its width is), while editing.
+              <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
+                {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
+                  <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
+                    <button
+                      type="button"
+                      aria-label={ROW_SIZES[k].name}
+                      aria-pressed={rows === k}
+                      onClick={() => setUi({ ...ui, rows: k })}
+                      className={`h-6 w-7 rounded-md text-xs font-semibold ${rows === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                    >
+                      {k.toUpperCase()}
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
+            {/* (Narrowing, it glides to the middle of the narrow sidebar.) */}
+            <Tooltip
+              content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
+              className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[var(--sb-rail-button)]`}
+            >
               <button
                 type="button"
-                aria-label="Edit the sidebar"
-                aria-pressed={editing}
-                onClick={() => setEditing(!editing)}
-                className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+                aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
+                onClick={() => narrow(!ui.rail)}
+                className="pop-round flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               >
-                <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
               </button>
             </Tooltip>
-          )}
-          {!ui.rail && editing && (
-            // How big its rows are (kept in this browser, as its width is), while editing.
-            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar’s size">
-              {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
-                <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
-                  <button
-                    type="button"
-                    aria-label={ROW_SIZES[k].name}
-                    aria-pressed={rows === k}
-                    onClick={() => setUi({ ...ui, rows: k })}
-                    className={`h-6 w-7 rounded-md text-xs font-semibold ${rows === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
-                  >
-                    {k.toUpperCase()}
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          )}
-          {/* (Narrowing, it glides to the middle of the narrow sidebar.) */}
-          <Tooltip
-            content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
-            className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[var(--sb-rail-button)]`}
-          >
-            <button
-              type="button"
-              aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
-              onClick={() => narrow(!ui.rail)}
-              className="pop-round flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
-            </button>
-          </Tooltip>
-        </div>
-        {/* (Widening, as wide as it will be, so nothing squeezes as it's shown. Narrowing, what
+          </div>
+          {/* (Widening, as wide as it will be, so nothing squeezes as it's shown. Narrowing, what
             only shows wide fades out, and the rest moves to the middle with it.) */}
-        <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
-          <Sidebar
-            libraryId={active.id}
-            ui={{ ...ui, rail: railed }}
-            setUi={(next) => setUi({ ...next, rail: ui.rail })}
-            editing={editing && !ui.rail}
-            onDoneEditing={() => setEditing(false)}
-          />
+          <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
+            <Sidebar
+              libraryId={active.id}
+              frame={frame}
+              ui={{ ...ui, rail: railed }}
+              setUi={(next) => setUi({ ...next, rail: ui.rail })}
+              editing={editing && !ui.rail}
+              onDoneEditing={() => setEditing(false)}
+            />
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   )
 }
 
@@ -184,26 +213,31 @@ export function PlaySidebar() {
  * middle glides there, as long as the sidebar takes to narrow: when it's narrow, what it shows
  * then is just where it was, so nothing jumps. */
 const FADE = 'transition-opacity duration-200 starting:opacity-0 group-data-[narrow]/sb:opacity-0'
-const GLIDE = 'duration-[400ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
+// (As long as the sidebar takes to move: GLIDE_MS.)
+const GLIDE = 'duration-[600ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
 /** The sidebar's padding (px). */
 const PAD = 10
 
 function Sidebar({
   libraryId,
+  frame,
   ui,
   setUi,
   editing,
   onDoneEditing,
 }: {
   libraryId: number
+  frame: HTMLElement | null
   ui: Ui
   setUi: (ui: Ui) => void
   editing: boolean
   onDoneEditing: () => void
 }) {
   const navigate = useNavigate()
-  const { pins, toggle: togglePin } = usePins()
+  const { pins, toggle: togglePin, set: setPins } = usePins()
+  const save = useSetPreferences()
+  const queryClient = useQueryClient()
   const side = useSidebar()
   const sessions = useSavedSessions(libraryId)
   const playlists = usePlaylists(libraryId)
@@ -316,14 +350,43 @@ function Sidebar({
           onPin: flip ? () => flip('Pinned') : undefined,
         }
   }
-  const row = (e: Entry, inPinned = false, inRecent = false) => (
-    <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned, inRecent)} />
-  )
+  // What can be dragged: what's pinned, your radios and the playlists (not Recently played,
+  // nor sessions), each within its section, into Pinned, or out to the bottom to take it off.
+  const row = (e: Entry, inPinned = false, inRecent = false) => {
+    const from: DragList | null = inRecent ? null : inPinned ? 'pinned' : e.menu.kind === 'radio' ? 'radios' : 'playlists'
+    const d: Dragged | null = from && { id: e.id, from, title: e.title, pic: e.pic, round: Boolean(e.round) }
+    return (
+      <Item
+        key={e.id}
+        entry={e}
+        rail={ui.rail}
+        {...swipes(e, inPinned, inRecent)}
+        drag={
+          d && {
+            id: e.id,
+            grip: drag.grip(d),
+            touch: ui.rail ? undefined : drag.touch(d),
+            dimmed: drag.dragging === e.id,
+            active: drag.active,
+            step: (by) => {
+              const at = lists[d.from].indexOf(e.id) + by
+              if (at >= 0 && at < lists[d.from].length) drop(d, { to: d.from, place: at })
+            },
+          }
+        }
+      />
+    )
+  }
   const radioEntries = ours.map(radio).filter(keep)
-  const playlistEntries = [
-    ...built.map((x) => playlist(x.id, x.name, playlistPicture(libraryId, x))),
-    ...others.map((x) => otherPlaylist(x.key, x.title, x.picture ?? null)),
-  ].filter(keep)
+  // (In the order they were dragged into, the rest after them.)
+  const allPlaylists = inOrder(
+    [
+      ...built.map((x) => playlist(x.id, x.name, playlistPicture(libraryId, x))),
+      ...others.map((x) => otherPlaylist(x.key, x.title, x.picture ?? null)),
+    ],
+    side.layout.playlists,
+  )
+  const playlistEntries = allPlaylists.filter(keep)
   // Recently played leaves out what's in the sidebar already (a shown section of radios or
   // playlists), as it does what's pinned: nothing twice.
   const shownIds = new Set(
@@ -333,15 +396,89 @@ function Sidebar({
       .map((e) => e.id),
   )
 
+  const pinnedEntries = pins.flatMap((p) => {
+    const e = pinned(p)
+    return e ? [{ ...e, id: itemId(p) }] : []
+  })
+  const lists: Record<DragList, string[]> = {
+    pinned: pinnedEntries.map((e) => e.id),
+    radios: radioEntries.map((e) => e.id),
+    playlists: playlistEntries.map((e) => e.id),
+  }
+  const entries = new Map([...pinnedEntries, ...radioEntries, ...playlistEntries].map((e) => [e.id, e]))
+  const pinnedShown = side.layout.sections.some((s) => s.id === 'pinned' && s.shown)
+  /** `id` moved to `place` in the list (at the end, past it). */
+  const placed = (list: string[], id: string, place: number) => {
+    const rest = list.filter((x) => x !== id)
+    rest.splice(Math.min(place, rest.length), 0, id)
+    return rest
+  }
+  /** Your stations in a new order (those shown: the rest keep their places among them). */
+  const orderOurs = (shown: string[]) => {
+    const ids = refill(
+      ours.map((s) => `radio:${s.id}`),
+      shown,
+    ).map((id) => Number(id.slice('radio:'.length)))
+    const key = radioKeys.stations(libraryId)
+    queryClient.setQueryData<RadioStation[]>(key, (old) => (old ? ids.flatMap((id) => old.filter((s) => s.id === id)) : old))
+    orderStations(libraryId, ids).catch(() => queryClient.invalidateQueries({ queryKey: key }))
+  }
+  const drop = (d: Dragged, target: Target) => {
+    const e = entries.get(d.id)
+    if (!e) return
+    if (target.to === 'remove') return swipes(e, d.from === 'pinned', false).onRemove?.()
+    if (target.to === 'pin' || target.to === 'pinned') {
+      const place = 'place' in target ? target.place : pins.length
+      if (d.from === 'pinned') {
+        const order = placed(lists.pinned, d.id, place)
+        if (order.join() !== lists.pinned.join()) setPins(order.flatMap((id) => pins.filter((p) => itemId(p) === id)))
+        return
+      }
+      const pin = pinFor(e.menu)
+      if (!pin) return
+      const was = pins
+      const next = [...pins]
+      next.splice(Math.min(place, next.length), 0, pin)
+      while (next.length > MOST_PINS) next.splice(next[0] === pin ? 1 : 0, 1) // (the oldest go)
+      // (Pinned shows again, if it was turned off.)
+      const sections = side.layout.sections.map((s) => (s.id === 'pinned' ? { ...s, shown: true } : s))
+      save.mutate({ play_pins: next, ...(pinnedShown ? {} : { play_sidebar: { ...side.layout, sections } }) })
+      return undoable(`Pinned “${e.title}”`, () => setPins(was))
+    }
+    // Your radios or Playlists: another order there, and out of Pinned if it came from there.
+    if (!('place' in target)) return
+    const list = lists[target.to]
+    const shown = placed(list, d.id, target.place)
+    const unpinned = d.from === 'pinned' ? pins.filter((p) => itemId(p) !== d.id) : null
+    if (!unpinned && shown.join() === list.join()) return
+    const hidden = side.layout.hidden.filter((x) => x !== d.id)
+    if (target.to === 'radios') {
+      orderOurs(shown)
+      if (unpinned) save.mutate({ play_pins: unpinned, play_sidebar: { ...side.layout, hidden } })
+      return
+    }
+    const playlists = refill(
+      allPlaylists.map((x) => x.id),
+      shown,
+    )
+    save.mutate({ ...(unpinned ? { play_pins: unpinned } : {}), play_sidebar: { ...side.layout, hidden, playlists } })
+  }
+  const drag = useSidebarDrag({
+    frame,
+    pinZone: !(pinnedShown && pinnedEntries.length > 0),
+    accepts: (d, to) => {
+      const kind = entries.get(d.id)?.menu.kind
+      return to === 'pinned' || (to === 'radios' ? kind === 'radio' : kind === 'playlist')
+    },
+    onDrop: drop,
+  })
+
   const body: Record<SectionId, { items: ReactNode[]; add?: { label: string; to: string } }> = {
     sessions: {
       items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} libraryId={libraryId} saved={x} rail={ui.rail} />),
     },
     pinned: {
-      items: pins.flatMap((p) => {
-        const e = pinned(p)
-        return e ? [row({ ...e, id: itemId(p) }, true)] : []
-      }),
+      items: pinnedEntries.map((e) => row(e, true)),
     },
     recent: {
       items: side.recent
@@ -371,7 +508,12 @@ function Sidebar({
     const shut = Boolean(ui.shut[s.id])
     const shown = s.count ? items.slice(0, s.count) : items
     return (
-      <section key={s.id} aria-label={title}>
+      <section
+        key={s.id}
+        aria-label={title}
+        data-drop-list={s.id === 'pinned' || s.id === 'radios' || s.id === 'playlists' ? s.id : undefined}
+        data-shut={shut ? '' : undefined}
+      >
         {/* (The same height wide and narrow; narrowing, the line between sections fades in, and
             the arrow glides to the middle.) */}
         <div className="pop-divide relative mt-2.5 flex h-7 items-center before:absolute before:inset-x-1 before:-top-1 before:border-t before:border-border before:opacity-0 before:transition-opacity before:duration-300 group-data-[narrow]/sb:before:opacity-100">
@@ -410,6 +552,7 @@ function Sidebar({
     <>
       {editing && <SidebarEditor layout={side.layout} onChange={side.setSections} onPutBack={side.putBack} onDone={onDoneEditing} />}
       {side.layout.sections.filter((s) => s.shown).map(section)}
+      {drag.overlay}
     </>
   )
 }
@@ -517,19 +660,35 @@ function Item({
   onRemove,
   removes = 'Take it off',
   onPin,
+  drag,
 }: {
   entry: Entry
   rail: boolean
   onRemove?: () => void
   removes?: string
   onPin?: () => void
+  /** Where it can be dragged about the sidebar (see sidebarDrag): the mouse's drag up or down,
+   * a finger's hold, and Alt + ↑ / ↓. */
+  drag?: {
+    id: string
+    grip: Upright
+    touch?: (e: ReactTouchEvent) => void
+    dimmed: boolean
+    active: () => boolean
+    step: (by: -1 | 1) => void
+  } | null
 }) {
   const menu = useMenuOpeners(e.menu)
   const player = usePlayer()
   // A swipe (a finger, the mouse held down and dragged, a trackpad): right takes it off, left
   // pins it (swipeAway).
   const swipes = Boolean(onRemove || onPin) && !rail
-  const swipe = useSwipeAway<HTMLDivElement, HTMLDivElement>({ right: onRemove, left: onPin }, { enabled: swipes, list: 'sidebar' })
+  // (Narrowed, it isn't swiped, but it's still dragged up or down.)
+  const swipe = useSwipeAway<HTMLDivElement, HTMLDivElement>(swipes ? { right: onRemove, left: onPin } : {}, {
+    enabled: swipes || Boolean(drag),
+    upright: drag?.grip ?? null,
+    list: 'sidebar',
+  })
   // (The click that ends a swipe isn't one.)
   // What a click on it does, for the pointer: a playlist or a radio plays (it has no
   // page of its own here); an album, an artist or your station opens its page.
@@ -569,7 +728,12 @@ function Item({
   const railPlays = e.menu.kind === 'radio' || e.menu.kind === 'playlist'
   const dx = swipe.offset
   return (
-    <div ref={swipe.slot} style={swipe.slotStyle} className={`relative overflow-hidden ${rail ? '' : 'pop-swipe rounded-lg'}`}>
+    <div
+      ref={swipe.slot}
+      style={swipe.slotStyle}
+      data-drag-row={drag?.id}
+      className={`relative overflow-hidden transition-opacity ${drag?.dimmed ? 'opacity-30' : ''} ${rail ? '' : 'pop-swipe rounded-lg'}`}
+    >
       {/* (Behind it as it's swiped: one colour each way, and its icon.) */}
       {dx !== 0 && (
         <span
@@ -592,8 +756,15 @@ function Item({
             : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? '' : 'bg-bg'}`
         }
         style={swipe.rowStyle}
-        // (Its own pointer handlers swipe it: only the right click here.)
-        onContextMenu={rail ? undefined : menu.props.onContextMenu}
+        // (Its own pointer handlers swipe it: only the right click here. Not while it's
+        // dragged: a long press on Android is one too.)
+        onContextMenu={rail ? undefined : (ev) => (drag?.active() ? ev.preventDefault() : menu.props.onContextMenu(ev))}
+        onTouchStart={drag?.touch}
+        onKeyDown={(ev) => {
+          if (!drag || !ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return
+          ev.preventDefault()
+          drag.step(ev.key === 'ArrowUp' ? -1 : 1)
+        }}
       >
         <Tooltip content={rail ? e.title : null} className="shrink-0">
           <span className="relative">
@@ -603,7 +774,7 @@ function Item({
                 type="button"
                 aria-label={e.title}
                 {...menu.props}
-                onClick={(ev) => menu.tapped(ev) || (railPlays ? e.play() : e.open())}
+                onClick={(ev) => swipe.swiped() || menu.tapped(ev) || (railPlays ? e.play() : e.open())}
                 data-click={railPlays ? 'play' : clicks}
                 className={`absolute inset-0 ${shape}`}
               />

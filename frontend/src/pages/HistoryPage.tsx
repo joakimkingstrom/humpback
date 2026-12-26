@@ -1,5 +1,6 @@
 import { TabNav } from '../components/TabNav'
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
+import { PageEnter } from '../components/PageEnter'
 import { errorMessage, type Schemas } from '../api/client'
 import { SOURCES, useListens, useListenSummary } from '../api/listens'
 import { ListenList } from '../components/listens'
@@ -29,6 +30,7 @@ function Summary({ summary }: { summary: Schemas['ListenSummary'] }) {
 
 /** History shell: stats overview and the list of listens. */
 export function HistoryLayout() {
+  const { pathname } = useLocation()
   return (
     <>
       <PageTitle help="Your listening history. Only you can see it.">History</PageTitle>
@@ -49,7 +51,9 @@ export function HistoryLayout() {
           { to: '/history/rewind', label: 'Rewind' },
         ]}
       />
-      <Outlet />
+      <PageEnter at={pathname.split('/')[2]}>
+        <Outlet />
+      </PageEnter>
     </>
   )
 }

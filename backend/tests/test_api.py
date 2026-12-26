@@ -163,9 +163,14 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "backdrop": None,
+        "backdrop_moves": False,
+        "backdrop_speed": None,
+        "backdrop_strength": None,
         "style": None,
         "themes": [],
         "achievements": True,
+        "ratings": {"scale": "half", "like": 6},
         "player": {
             "tap": "one",
             "hold": "next",
@@ -187,6 +192,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "skip_fade": False,
             "hold_fade": True,
             "skip_fade_seconds": 3,
+            "skip_talk": False,
             "autoplay": True,
             "history": True,
             "autoplay_albums": "next",
@@ -219,6 +225,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
                 {"id": "playlists", "shown": True, "count": None},
             ],
             "hidden": [],
+            "playlists": [],
         },
         "background": {"mode": "off", "family": "blue", "speed": "normal", "blur": 0},
         "lyrics_icons": False,
@@ -229,10 +236,22 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_source": "deezer",
         "best_cover_sources": ["deezer", "itunes", "tidal", "coverartarchive", "servers"],
         "cover_tabs": [],
+        "cover_plugin_default": None,
+        "cover_plugin_tabs": [],
         "cover_low_px": None,
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
+        "phone": {
+            "home": None,
+            "theme": None,
+            "style": None,
+            "cover_colours": None,
+            "background": None,
+            "background_moves": None,
+            "background_strength": None,
+            "accent": None,
+        },
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -260,9 +279,14 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "backdrop": None,
+        "backdrop_moves": False,
+        "backdrop_speed": None,
+        "backdrop_strength": None,
         "style": None,
         "themes": [],
         "achievements": True,
+        "ratings": {"scale": "half", "like": 6},
         "player": {
             "tap": "one",
             "hold": "next",
@@ -284,6 +308,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "skip_fade": False,
             "hold_fade": True,
             "skip_fade_seconds": 3,
+            "skip_talk": False,
             "autoplay": True,
             "history": True,
             "autoplay_albums": "next",
@@ -316,6 +341,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
                 {"id": "playlists", "shown": True, "count": None},
             ],
             "hidden": [],
+            "playlists": [],
         },
         "background": {"mode": "off", "family": "blue", "speed": "normal", "blur": 0},
         "lyrics_icons": False,
@@ -326,10 +352,22 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_source": "deezer",
         "best_cover_sources": ["deezer", "itunes", "tidal", "coverartarchive", "servers"],
         "cover_tabs": [],
+        "cover_plugin_default": None,
+        "cover_plugin_tabs": [],
         "cover_low_px": None,
         "square_covers": False,
         "cover_colours": False,
         "shortcuts": {},
+        "phone": {
+            "home": None,
+            "theme": None,
+            "style": None,
+            "cover_colours": None,
+            "background": None,
+            "background_moves": None,
+            "background_strength": None,
+            "accent": None,
+        },
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
@@ -358,6 +396,38 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
     for box in ({"w": 5, "h": 1}, {"w": 3, "h": 4}):
         refused = await owner.put(
             "/api/auth/me/preferences", json={"play_home_boxes": {"x": box}}, headers=CSRF
+        )
+        assert refused.status_code == 422
+    # The iPhone app's own Home and look, apart from the web's.
+    phone = {"home": ["played", "radios"], "theme": "auto", "style": "pop", "cover_colours": True}
+    kept = await owner.put("/api/auth/me/preferences", json={"phone": phone}, headers=CSRF)
+    unset = {
+        "background": None,
+        "background_moves": None,
+        "background_strength": None,
+        "accent": None,
+    }
+    assert kept.json()["preferences"]["phone"] == phone | unset
+    assert kept.json()["preferences"]["play_home"] is None
+    assert kept.json()["preferences"]["cover_colours"] is False
+    # Its themes, their backgrounds, and its accent.
+    look = {
+        "theme": "black",
+        "background": "cover",
+        "background_moves": True,
+        "background_strength": 60,
+        "accent": "track",
+    }
+    kept = await owner.put("/api/auth/me/preferences", json={"phone": phone | look}, headers=CSRF)
+    assert kept.json()["preferences"]["phone"] == phone | look
+    for wrong in (
+        {"theme": "grey"},
+        {"background": "plaid"},
+        {"background_strength": 101},
+        {"accent": "teal"},
+    ):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"phone": phone | wrong}, headers=CSRF
         )
         assert refused.status_code == 422
     # A hold: from 0.7 to 3 seconds.

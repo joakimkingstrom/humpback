@@ -4,7 +4,7 @@ import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NewButton } from '../components/NewButton'
 import { usePlayMode } from '../player/mode'
-import { start } from '../player/engine'
+import { start } from '../player/playingOn'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { menuProps } from '../player/quickMenu'
 import { errorMessage, type Schemas } from '../api/client'
@@ -45,6 +45,7 @@ import { SearchPick } from '../components/SearchPick'
 import { Switch } from '../components/Switch'
 import { Segmented, Toggles } from '../components/Segmented'
 import { InstrumentPick, instrumentOf, useHasInstruments, type Instrument } from '../components/InstrumentPick'
+import { useRatingScale } from '../components/ratingScale'
 import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
@@ -1764,22 +1765,44 @@ function FolderRule({ libraryId, value, onChange }: { libraryId: number; value: 
 
 function Rules({ draft, set, libraryId }: { draft: Draft; set: (patch: Partial<Draft>) => void; libraryId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
+  const thumbs = useRatingScale().scale === 'thumbs'
   const instruments = useHasInstruments(libraryId, draft.instrument)
   const folders = useHasFolders(libraryId) || draft.notFolders.length > 0
   return (
     <div className="space-y-4 text-sm">
       <TagRule libraryId={libraryId} tags={draft.tags} onChange={(tags) => set({ tags })} />
-      <RuleRow label="Your rating at least">
-        <StarRating value={draft.minRating} onChange={(minRating) => set({ minRating })} label="Minimum rating" />
-        {draft.minRating === null ? (
-          <span className="text-xs text-muted">Any (click a star to set)</span>
-        ) : (
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={draft.includeUnrated} onChange={(e) => set({ includeUnrated: e.target.checked })} />
-            Include unrated tracks
-          </label>
-        )}
-      </RuleRow>
+      {thumbs ? (
+        <RuleRow label="Your ratings">
+          <Select
+            label="Your ratings"
+            value={draft.minRating === null ? 'any' : 'liked'}
+            options={[
+              { value: 'any', label: 'Any' },
+              { value: 'liked', label: 'Liked only' },
+            ]}
+            // (Any like: over two and a half stars, whatever stars it keeps.)
+            onChange={(v) => set({ minRating: v === 'liked' ? 6 : null })}
+          />
+          {draft.minRating !== null && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={draft.includeUnrated} onChange={(e) => set({ includeUnrated: e.target.checked })} />
+              Include unrated tracks
+            </label>
+          )}
+        </RuleRow>
+      ) : (
+        <RuleRow label="Your rating at least">
+          <StarRating value={draft.minRating} onChange={(minRating) => set({ minRating })} label="Minimum rating" />
+          {draft.minRating === null ? (
+            <span className="text-xs text-muted">Any (click a star to set)</span>
+          ) : (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={draft.includeUnrated} onChange={(e) => set({ includeUnrated: e.target.checked })} />
+              Include unrated tracks
+            </label>
+          )}
+        </RuleRow>
+      )}
       <RuleRow label="Popularity">
         <Select
           label="Popularity"

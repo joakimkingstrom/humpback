@@ -70,6 +70,76 @@ function legible(color: string, theme: Theme): string {
   return out
 }
 
+// --- how bright and how colourful a cover's accent may be ----------------------------------------
+
+/** A colour as OKLCH: lightness (0–1), chroma (how colourful, 0 to about 0.37) and hue (an angle).
+ * Lightness and chroma follow how bright and how colourful it looks, so limits on them hold for
+ * every hue alike. */
+export type Lch = [number, number, number]
+const toLinear = (v: number) => {
+  const c = v / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+const fromLinear = (c: number) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
+
+export function toLch(hex: string): Lch {
+  const [r, g, b] = hexToRgb(hex).map(toLinear)
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, bb), Math.atan2(bb, a)]
+}
+
+/** Back to sRGB (0–255 a channel), or null when a screen can't show it. */
+function fromLch([lightness, chroma, hue]: Lch): Rgb | null {
+  const a = chroma * Math.cos(hue)
+  const b = chroma * Math.sin(hue)
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+  if (rgb.some((c) => c < -0.0005 || c > 1.0005)) return null
+  return rgb.map((c) => fromLinear(Math.min(1, Math.max(0, c)))) as Rgb
+}
+
+/**
+ * How bright and how colourful a cover's accent may be in each theme (OKLCH). Dark themes (Dark,
+ * Black) want it light enough to stand out and no brighter than the brand's teal by much; light
+ * ones (Light, White) want it deep enough to read on white. Neither lets it be much more
+ * colourful than the presets: a neon cover gives its hue, not its glare.
+ */
+export const COVER_LIMITS: Record<Theme, { lightness: [number, number]; chroma: number }> = {
+  dark: { lightness: [0.7, 0.82], chroma: 0.15 },
+  light: { lightness: [0.48, 0.6], chroma: 0.14 },
+}
+
+/** A cover's colour, kept to what looks right as the theme's accent: its hue, within the theme's
+ * lightness and no more colourful than it allows (less, where a screen can't show that much). */
+export function coverAccent(color: string, theme: Theme): string {
+  const [lightness, chroma, hue] = toLch(color)
+  const limits = COVER_LIMITS[theme]
+  const l = Math.min(limits.lightness[1], Math.max(limits.lightness[0], lightness))
+  const c = Math.min(limits.chroma, chroma)
+  let rgb = fromLch([l, c, hue])
+  if (!rgb) {
+    // As colourful as a screen can show, at that lightness and hue.
+    let [lo, hi] = [0, c]
+    for (let step = 0; step < 16; step++) {
+      const mid = (lo + hi) / 2
+      if (fromLch([l, mid, hue])) lo = mid
+      else hi = mid
+    }
+    rgb = fromLch([l, lo, hue])
+  }
+  return rgbToHex(rgb ?? hexToRgb(color))
+}
+
 export function accentTokens(color: string, theme: Theme): Record<string, string> {
   const accent = legible(color.toLowerCase(), theme)
   const strong = theme === 'dark' ? mix(accent, '#ffffff', 0.18) : mix(accent, '#000000', 0.15)
@@ -92,32 +162,13 @@ export function applyAccent(color: string | null | undefined, theme: Theme, root
   for (const [name, value] of Object.entries(accentTokens(color, theme))) root.style.setProperty(name, value)
 }
 
-// --- colours from what's playing --------------------------------------------------------------
-
-const BASE: Record<Theme, Record<string, string>> = {
-  dark: { '--color-bg': '#0b1c2c', '--color-surface': '#11263a', '--color-surface-2': '#193349', '--color-border': '#264559' },
-  light: { '--color-bg': '#eaf4f4', '--color-surface': '#ffffff', '--color-surface-2': '#dcebeb', '--color-border': '#c3d8d9' },
-}
-// How much of the cover's colour each surface takes: a tint, the text stays as readable.
-const TINT: Record<Theme, Record<string, number>> = {
-  dark: { '--color-bg': 0.1, '--color-surface': 0.12, '--color-surface-2': 0.14, '--color-border': 0.18 },
-  light: { '--color-bg': 0.08, '--color-surface': 0.05, '--color-surface-2': 0.1, '--color-border': 0.16 },
-}
-const TINTED = Object.keys(BASE.dark)
-
-/** The whole app's colours from a cover's main colour: the accent (made readable), and the
- * background and surfaces tinted with it. */
-export function coverTokens(color: string, theme: Theme): Record<string, string> {
-  const out = accentTokens(color, theme)
-  for (const name of TINTED) out[name] = mix(BASE[theme][name], color, TINT[theme][name])
-  return out
-}
+// --- the accent from what's playing ("Current track") ------------------------------------------
 
 let settling = 0
 let shownTheme: Theme | null = null
 
-/** Colours from the cover playing (with `cover`), or else the user's accent and the theme's
- * own surfaces. The change glides (the variables are registered as colours in index.css). */
+/** The accent from the cover playing (with `cover`), or else the user's own. The change glides
+ * (the variables are registered as colours in index.css). */
 export function applyAppColours(accent: string | null | undefined, cover: string | null, theme: Theme, root = document.documentElement) {
   window.clearTimeout(settling)
   // A new theme is there at once: the glide is for one cover's colours to the next.
@@ -127,12 +178,11 @@ export function applyAppColours(accent: string | null | undefined, cover: string
   }
   shownTheme = theme
   if (!cover) {
-    TINTED.forEach((n) => root.style.removeProperty(n))
     applyAccent(accent, theme, root)
     // (Glides back to them too, then theme changes are instant again.)
     if (root.classList.contains('cover-colours')) settling = window.setTimeout(() => root.classList.remove('cover-colours'), 2600)
     return
   }
   root.classList.add('cover-colours')
-  for (const [name, value] of Object.entries(coverTokens(cover, theme))) root.style.setProperty(name, value)
+  for (const [name, value] of Object.entries(accentTokens(coverAccent(cover, theme), theme))) root.style.setProperty(name, value)
 }

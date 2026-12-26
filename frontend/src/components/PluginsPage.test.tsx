@@ -6,6 +6,7 @@ import { PluginsPage } from './PluginsPage'
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let sent: [string, string, unknown][]
 let plugins: Record<string, unknown>[]
+let indexed: Record<string, unknown>[]
 
 const GIGS = {
   id: 'example-gigs',
@@ -36,6 +37,7 @@ const GIGS = {
 beforeEach(() => {
   sent = []
   plugins = [GIGS]
+  indexed = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -43,6 +45,10 @@ beforeEach(() => {
       if (input.method !== 'GET')
         sent.push([input.method, url.pathname, input.method === 'DELETE' ? null : await input.json().catch(() => null)])
       if (url.pathname === '/api/admin/plugins') return json(plugins)
+      if (url.pathname === '/api/admin/plugins/index' && input.method === 'GET')
+        return json({ url: 'https://example.com/index.json', plugins: indexed, error: null })
+      if (url.pathname === '/api/admin/plugins/index') return json({ ...GIGS, origin: 'index' }, 201)
+      if (url.pathname === '/api/admin/plugins/example-gigs/update') return json({ ...GIGS, version: '1.1.0' })
       if (url.pathname === '/api/admin/plugins/address') return json({ detail: 'It isn’t JSON: nope' }, 422)
       if (url.pathname === '/api/admin/plugins/example-gigs/check')
         return json({
@@ -104,7 +110,54 @@ it('says why a plugin can’t be added', async () => {
 it('asks before removing one, and what it found', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
-  expect(screen.getByText('The gigs it found go too.')).toBeInTheDocument()
+  expect(screen.getByText('What it found goes too.')).toBeInTheDocument()
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!)
   await waitFor(() => expect(sent).toContainEqual(['DELETE', '/api/admin/plugins/example-gigs', null]))
+})
+
+const LISTED = {
+  id: 'example-gigs',
+  name: 'Example Gigs',
+  version: '1.1.0',
+  author: 'Someone',
+  about: 'Gigs from Example.',
+  kind: 'gigs',
+  pictures: null,
+  by: 'artist',
+  hosts: ['api.example-gigs.com', 'cdn.example-gigs.com'],
+  key: true,
+  sha256: 'b'.repeat(64),
+  added: false,
+  update: false,
+}
+
+it('lists what the plugin index has, and adds one from it', async () => {
+  plugins = []
+  indexed = [
+    LISTED,
+    { ...LISTED, id: 'example-ratings', name: 'Example Ratings', kind: 'album_rating', by: 'album', key: false, added: true },
+  ]
+  show()
+  expect(await screen.findByText('From the plugin index')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Gigs, asked for each artist people follow. Version 1.1.0 by Someone. Asks api.example-gigs.com, cdn.example-gigs.com. Needs a key of your own.',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.getByText('Added')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0]!)
+  await waitFor(() => expect(sent).toContainEqual(['POST', '/api/admin/plugins/index', { id: 'example-gigs' }]))
+})
+
+it('offers an update the index has, saying what changes first', async () => {
+  plugins = [{ ...GIGS, has_key: true, on: true }]
+  indexed = [{ ...LISTED, added: true, update: true }]
+  show()
+  expect(await screen.findByText('Version 1.1.0 is in the plugin index.')).toBeInTheDocument()
+  expect(screen.getByText('Update ready')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+  expect(screen.getByText('Update Example Gigs to version 1.1.0?')).toBeInTheDocument()
+  expect(screen.getByText('It will also ask cdn.example-gigs.com. It stays on.')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update' }).at(-1)!)
+  await waitFor(() => expect(sent).toContainEqual(['POST', '/api/admin/plugins/example-gigs/update', null]))
 })

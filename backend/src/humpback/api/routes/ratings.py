@@ -20,6 +20,7 @@ from humpback.api.schemas import (
 )
 from humpback.db.models import UserItemState
 from humpback.errors import LibraryError
+from humpback.player import commands
 from humpback.ratings.queue import build_queue
 from humpback.ratings.service import NotRateable, set_rating, undo_last
 
@@ -77,9 +78,17 @@ async def rate(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
     except LibraryError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"It wasn't saved: {exc}") from exc
+    await _say_rated(db, user.id, state)
     return RatingOut(
         item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )
+
+
+async def _say_rated(db: DbDep, user_id: int, state: UserItemState) -> None:
+    """A track's rating: down each of the person's player lines, so their stars follow."""
+    if state.item_type == "track":
+        await commands.rated(db, user_id, state.item_key, state.user_rating)
+        await db.commit()
 
 
 @router.post("/ratings/undo", response_model=RatingOut)
@@ -101,6 +110,7 @@ async def undo(
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone
+    await _say_rated(db, user.id, state)
     return RatingOut(
         item_key=state.item_key, item_type=state.item_type, user_rating=state.user_rating
     )

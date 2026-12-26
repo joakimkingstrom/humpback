@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   useHeaderChoices,
+  useHeaderPlugin,
   useHeaderSearch,
   useHeaderVersions,
   usePickHeaderAgain,
@@ -12,7 +13,9 @@ import {
   type HeaderView,
   type LogoAdjust,
 } from '../api/artistLogos'
-import { errorMessage } from '../api/client'
+import { errorMessage, type Schemas } from '../api/client'
+import { isPluginTab, usePicturePlugins, type PluginTab } from '../api/plugins'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { usePlayerSettings } from '../api/hooks'
 import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
 import { FilePicker } from '../components/controls'
@@ -62,7 +65,7 @@ const WORDS: Record<HeaderPicture, { none: string; upload: string; hint: string;
 }
 
 /** Where a logo or header picture comes from, one tab each under the choice of which. */
-type Source = 'fanart' | 'search' | 'custom' | 'upload' | 'previous'
+type Source = 'fanart' | 'search' | 'custom' | 'upload' | 'previous' | PluginTab
 const SOURCES: Record<HeaderPicture, { value: Source; label: string; help?: string }[]> = {
   logo: [
     { value: 'fanart', label: 'fanart.tv' },
@@ -87,6 +90,21 @@ const SOURCES: Record<HeaderPicture, { value: Source; label: string; help?: stri
   ],
 }
 const WHAT: Record<HeaderPicture, string> = { logo: 'logo', background: 'header picture' }
+
+/** The tabs for a logo or a header picture: the plugins of those that are on after the
+ * image search, each by its name. */
+function useSources(kind: HeaderPicture): { value: Source; label: string; help?: string }[] {
+  const plugins = usePicturePlugins(kind === 'logo' ? 'logo' : 'header')
+  return useMemo(() => {
+    const tabs = SOURCES[kind]
+    const after = tabs.findIndex((t) => t.value === 'search') + 1
+    return [...tabs.slice(0, after), ...plugins.map((p) => ({ value: p.tab, label: p.name })), ...tabs.slice(after)]
+  }, [kind, plugins])
+}
+
+/** A picture found by the image search or a plugin, chosen as itself. */
+const foundToken = (picked: HeaderChoice | undefined) =>
+  picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null
 
 /** A choice picked in the editor that's one of the versions kept (its id), else null. */
 const versionOf = (picked: HeaderChoice | undefined): number | null =>
@@ -310,12 +328,24 @@ function Choices({
     )
   if (source === 'search')
     return asked === null ? null : (
-      <Found
+      <SearchFound
         libraryId={libraryId}
         artist={artist}
         kind={kind}
         asked={asked}
-        picked={picked && typeof picked === 'object' && !(picked instanceof File) && 'token' in picked ? picked.token : null}
+        picked={foundToken(picked)}
+        onChoose={onPick}
+        beside={beside}
+      />
+    )
+  if (isPluginTab(source))
+    return (
+      <PluginFound
+        libraryId={libraryId}
+        artist={artist}
+        kind={kind}
+        tab={source}
+        picked={foundToken(picked)}
         onChoose={onPick}
         beside={beside}
       />
@@ -613,32 +643,46 @@ function SearchForm({
 
 /** Pictures the image search found for `asked`, wide and big ones first, and only ones wide
  * enough for a header. A click picks one (kept once saved). */
-function Found({
-  libraryId,
-  artist,
-  kind,
-  asked,
-  picked,
-  onChoose,
-  beside = false,
-}: {
+type FoundProps = {
   libraryId: number
   artist: number
   kind: HeaderPicture
-  asked: string
   picked: string | null
   onChoose: (found: { token: string; thumb: string }) => void
   /** Laid out in the editor's three columns, as fanart.tv's are (Choices). */
   beside?: boolean
+}
+
+function SearchFound({ asked, ...props }: FoundProps & { asked: string }) {
+  const found = useHeaderSearch(props.libraryId, props.artist, props.kind, asked, true)
+  return <Found found={found} checking={props.kind === 'logo'} {...props} />
+}
+
+function PluginFound({ tab, ...props }: FoundProps & { tab: PluginTab }) {
+  const found = useHeaderPlugin(props.libraryId, props.artist, props.kind, tab)
+  return <Found found={found} {...props} />
+}
+
+/** Pictures found (by the image search or a plugin) to choose from. */
+function Found({
+  found,
+  kind,
+  picked,
+  onChoose,
+  beside = false,
+  checking = false,
+}: FoundProps & {
+  found: UseQueryResult<Schemas['CandidatesOut']>
+  /** Each is looked at for a see-through background while it's asked. */
+  checking?: boolean
 }) {
-  const found = useHeaderSearch(libraryId, artist, kind, asked, true)
   const what = kind === 'logo' ? 'logos' : 'pictures'
   // (Beside the adjustments, what isn't a picture keeps to the two columns under the tabs.)
   const left = beside ? 'col-span-2' : ''
   return (
     <div className={beside ? 'contents text-sm' : 'text-sm'}>
       {found.isPending ? (
-        kind === 'logo' ? (
+        checking ? (
           <p className={`flex items-center gap-2 text-muted ${left}`}>
             <Spinner /> Checking which have a see-through background…
           </p>
@@ -732,7 +776,9 @@ export function ArtistHeaderChooser({
     logo: { typed: `${title} logo`, asked: null },
     background: { typed: `${title} band`, asked: null },
   })
-  const source = sources[kind]
+  const tabs = useSources(kind)
+  // (A plugin's tab, once the plugin is off: back to the first.)
+  const source = tabs.some((t) => t.value === sources[kind]) ? sources[kind] : tabs[0].value
   const background = useHeaderChoices(libraryId, artist, 'background')
   const logos = useHeaderChoices(libraryId, artist, 'logo')
   // How the logo is adjusted: as changed here, else as it was saved.
@@ -800,11 +846,13 @@ export function ArtistHeaderChooser({
     )
   }
   const these = (kind === 'logo' ? logos : background).data
-  // (The adjustments show only with a logo from fanart.tv, the web, or an upload.)
-  const adjusting = kind === 'logo' && (source === 'fanart' || source === 'search' || source === 'upload') && Boolean(logoSrc)
-  // fanart.tv's logos, or the web's, fill the room under the tabs, beside the adjustments, and
-  // go on below. (fanart.tv's have a heading first: the adjustments go down one row more.)
-  const beside = adjusting && (source === 'fanart' || source === 'search')
+  // (The adjustments show only with a logo from fanart.tv, the web, a plugin, or an upload.)
+  const found = source === 'search' || isPluginTab(source)
+  const adjusting = kind === 'logo' && (source === 'fanart' || found || source === 'upload') && Boolean(logoSrc)
+  // fanart.tv's logos, the web's, or a plugin's fill the room under the tabs, beside the
+  // adjustments, and go on below. (fanart.tv's have a heading first: the adjustments go down
+  // one row more.)
+  const beside = adjusting && (source === 'fanart' || found)
   const lock = these && !these.note && (
     <LockSwitch
       key={kind}
@@ -850,7 +898,7 @@ export function ArtistHeaderChooser({
           className={`grid items-start ${beside ? 'grid-cols-2 gap-3 sm:grid-cols-3' : adjusting ? 'gap-4 sm:grid-cols-[minmax(0,1fr)_17rem]' : 'gap-4'}`}
         >
           <div className={`min-w-0 space-y-3 ${beside ? 'col-span-2' : ''}`}>
-            <Tabs label="Where from" tabs={SOURCES[kind]} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
+            <Tabs label="Where from" tabs={tabs} value={source} onChange={(to) => setSources({ ...sources, [kind]: to })} />
             {source === 'search' &&
               (these?.search ? (
                 <SearchForm
@@ -911,10 +959,11 @@ export function ArtistHeaderChooser({
         )}
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       </div>
-      {/* (On its own page: floats at the foot of the screen, above the tab bar or the
-          now-playing bar.) */}
+      {/* (In the dialog: across it, as its header's line is, on the dialog's own glass. On
+          its own page: floats at the foot of the screen, above the tab bar or the
+          now-playing bar, on a background of its own.) */}
       <div
-        className={`-mx-1 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-1 pt-3 ${onDone ? '' : 'sticky bottom-20 z-20 pb-3 md:bottom-[var(--np-bottom,0px)]'}`}
+        className={`flex shrink-0 items-center justify-end gap-2 border-t border-border pt-3 ${onDone ? '-mx-5 px-5' : 'sticky bottom-20 z-20 -mx-1 bg-surface px-1 pb-3 md:bottom-[var(--np-bottom,0px)]'}`}
       >
         {changed && !save.isPending && <span className="mr-auto text-sm text-muted">Not saved yet.</span>}
         {(onDone || changed) && (

@@ -73,10 +73,10 @@ export function ShortcutSettings() {
             ))}
             {group === 'Soniverse' && (
               <li className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
-                <span>Key to hold to drag the map around</span>
+                <span>Drag the map with</span>
                 <Segmented
                   size="sm"
-                  label="Key to hold to drag the soniverse around"
+                  label="Drag the map with"
                   value={moveKey}
                   options={MOVE_KEY_CHOICES.map((k) => [k, showModifier(k)])}
                   onChange={setMoveKey}

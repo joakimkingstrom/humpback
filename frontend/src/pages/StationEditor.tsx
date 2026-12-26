@@ -27,7 +27,7 @@ import { Button, Help, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
-import { startStation } from '../player/engine'
+import { startStation } from '../player/playingOn'
 import { DJ_ABOUT, DJ_NAMES, NO_ANALYSIS_ABOUT, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText, stationDjs } from '../player/stations'
 
 /**
@@ -219,9 +219,9 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               label="How much of the queue is shown"
               value={d.rules.queue}
               options={[
-                ['shown', 'Show the queue'],
-                ['next', 'Show only the next track, halfway through'],
-                ['hidden', 'Show nothing ahead'],
+                ['shown', 'Whole queue'],
+                ['next', 'Next track only'],
+                ['hidden', 'Nothing'],
               ]}
               onChange={(queue) => put({ rules: { ...d.rules, queue } })}
               className="flex-wrap"

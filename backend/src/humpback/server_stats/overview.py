@@ -38,7 +38,7 @@ from humpback.db.models import (
     User,
 )
 from humpback.db.models.base import utcnow
-from humpback.server_stats import machine
+from humpback.server_stats import busy, machine
 from humpback.server_stats.playing import live, position
 
 log = logging.getLogger(__name__)
@@ -258,15 +258,15 @@ async def links_playing(db: AsyncSession) -> list[PublicLinkPlayingOut]:
     return out
 
 
-async def tailscale_today(db: AsyncSession, since: dt.datetime) -> int | None:
-    """What Tailscale has sent since `since`, from the running totals the web app writes each
-    minute (each the bytes sent since Tailscale started: one lower than the last means it
-    started again, and counts from nothing)."""
+async def total_since(db: AsyncSession, part: str, since: dt.datetime) -> int | None:
+    """What Tailscale has sent, or what has gone through cloudflared's tunnel (`part`), since
+    `since`: from the running totals the web app writes each minute (each the bytes since it
+    started: one lower than the last means it started again, and counts from nothing)."""
     found = (
         await db.scalars(
             select(ServerSample.total)
             .where(
-                ServerSample.part == "tailscale",
+                ServerSample.part == part,
                 ServerSample.at >= since - dt.timedelta(minutes=10),
                 ServerSample.total.is_not(None),
             )
@@ -301,7 +301,7 @@ async def _tailscale(settings: Settings, db: AsyncSession) -> TailscaleStatsOut 
         relay=str(me.get("Relay") or "") or None,
         funnel=tailscale.read_serve(settings)[1],
         sent=sum(int(p.get("TxBytes") or 0) for p in peers),
-        sent_today=await tailscale_today(db, _local_midnight()),
+        sent_today=await total_since(db, "tailscale", _local_midnight()),
     )
 
 
@@ -324,6 +324,10 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
     for name in ("web", "worker", "analyser"):
         if (s := latest.get(name)) is not None:
             parts.append(ServerPartOut(part=name, cpu=s.cpu, memory=s.memory, note=s.note))
+    if parts and parts[0].part == "web":
+        busy_minutes, measured = await busy.minutes(db, now - busy.HOUR)
+        if measured:
+            parts[0].busy_minutes, parts[0].busy_from = busy_minutes, busy.BUSY_MINUTES
     used = await db.scalar(
         text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()")
     )
@@ -363,6 +367,7 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
                 note=cloudflare[1],
                 tunnel=bool(tunnel.connections) if tunnel is not None else None,
                 connections=tunnel.connections if tunnel is not None else None,
+                through_today=await total_since(db, "cloudflared", _local_midnight()),
             )
         )
     sent_today = await db.scalar(
@@ -389,15 +394,20 @@ async def stats(db: AsyncSession, settings: Settings) -> ServerStatsOut:
     )
 
 
-async def stream_count(db: AsyncSession) -> int:
-    """What's playing now: people's players and links' listeners (for the header's icon)."""
-    players = sum(1 for r in await live(db) if r.state != "paused")
-    listeners = await db.scalar(
-        select(
-            func.count(distinct(func.row(SharePlayStart.link_id, SharePlayStart.visitor)))
-        ).where(SharePlayStart.started_at >= utcnow() - LISTENING_FOR)
+async def stream_count(db: AsyncSession, user_id: int | None = None) -> tuple[int, int]:
+    """What's playing now: people's players and links' listeners (for the header's icon). Also
+    how many of them aren't `user_id`'s own players."""
+    playing = [r for r in await live(db) if r.state != "paused"]
+    listeners = int(
+        await db.scalar(
+            select(
+                func.count(distinct(func.row(SharePlayStart.link_id, SharePlayStart.visitor)))
+            ).where(SharePlayStart.started_at >= utcnow() - LISTENING_FOR)
+        )
+        or 0
     )
-    return players + int(listeners or 0)
+    others = sum(1 for r in playing if r.user_id != user_id)
+    return len(playing) + listeners, others + listeners
 
 
 async def history(
@@ -455,8 +465,9 @@ async def history(
 
 
 async def top(db: AsyncSession, period: Period) -> list[TopListenerOut]:
-    """Each person who listened in the period: scrobbles, hours, audio sent and their most
-    played artist; the most scrobbles first."""
+    """Each person who listened in the period: scrobbles, hours, audio sent, their most
+    played artist and how many of their scrobbles were that artist's; the most scrobbles
+    first."""
     since: dt.datetime | None = {
         "today": _local_midnight(),
         "7": utcnow() - dt.timedelta(days=7),
@@ -470,9 +481,22 @@ async def top(db: AsyncSession, period: Period) -> list[TopListenerOut]:
         func.mode().within_group(Listen.artist_name),
     ).where(Listen.duplicate_of.is_(None))
     used = select(StreamUse.user_id, func.sum(StreamUse.bytes))
+    by_artist = (
+        select(Listen.user_id, func.count().label("n"))
+        .where(Listen.duplicate_of.is_(None), Listen.artist_name.is_not(None))
+        .group_by(Listen.user_id, Listen.artist_name)
+    )
     if since is not None:
         heard = heard.where(Listen.listened_at >= since)
         used = used.where(StreamUse.day >= since.date())
+        by_artist = by_artist.where(Listen.listened_at >= since)
+    one = by_artist.subquery()
+    most_one = {
+        user_id: int(n)
+        for user_id, n in await db.execute(
+            select(one.c.user_id, func.max(one.c.n)).group_by(one.c.user_id)
+        )
+    }
     listens = {
         user_id: (int(n), int(ms), artist)
         for user_id, n, ms, artist in await db.execute(heard.group_by(Listen.user_id))
@@ -494,6 +518,11 @@ async def top(db: AsyncSession, period: Period) -> list[TopListenerOut]:
             hours=round(listens.get(uid, (0, 0, None))[1] / 3_600_000, 1),
             sent=sent.get(uid, 0),
             top_artist=listens.get(uid, (0, 0, None))[2],
+            top_artist_share=(
+                round(most_one.get(uid, 0) / listens[uid][0], 3)
+                if listens.get(uid, (0,))[0]
+                else None
+            ),
         )
         for uid in ids
         if uid in users

@@ -77,12 +77,14 @@ it('chooses light, dark or the system’s, and the covers behind the pages', asy
   fireEvent.click(screen.getByRole('button', { name: 'Theme and background' }))
   fireEvent.click(screen.getByRole('button', { name: 'System' }))
   expect(localStorage.getItem('theme')).toBe('system')
-  fireEvent.click(screen.getByRole('button', { name: 'Colour' }))
-  await vi.waitFor(() => expect(preferences).toMatchObject({ background: { mode: 'colour', family: 'blue', speed: 'normal' } }))
+  // One Background: the glow's three, or the covers.
+  fireEvent.click(screen.getByRole('button', { name: 'Covers' }))
+  await vi.waitFor(() => expect(preferences).toMatchObject({ background: { mode: 'covers', family: 'blue' } }))
   fireEvent.click(await screen.findByRole('radio', { name: 'Red' }))
   await vi.waitFor(() => expect(preferences).toMatchObject({ background: { mode: 'colour', family: 'red' } }))
+  // One speed for whatever moves behind the page.
   fireEvent.click(screen.getByRole('button', { name: 'Slow' }))
-  await vi.waitFor(() => expect(preferences).toMatchObject({ background: { speed: 'slow' } }))
+  await vi.waitFor(() => expect(preferences).toMatchObject({ backdrop_speed: 'slow' }))
   // The blur behind the page: at once while dragging, saved a moment later.
   fireEvent.change(screen.getByRole('slider', { name: /Blur behind the page/ }), { target: { value: '12' } })
   expect(document.documentElement.style.getPropertyValue('--page-blur')).toBe('12px')
@@ -123,7 +125,9 @@ it('has no covers behind the pages on a phone, nor the option', async () => {
   render(wrap(<ThemeMenu />))
   fireEvent.click(screen.getByRole('button', { name: 'Theme and background' }))
   expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
-  expect(screen.queryByRole('group', { name: 'Background' })).not.toBeInTheDocument()
+  // (The glow is still there to choose; the covers aren't.)
+  expect(screen.getByRole('group', { name: 'Background' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Covers' })).not.toBeInTheDocument()
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.queryByTestId('cover-background')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'What’s in the background?' })).not.toBeInTheDocument()

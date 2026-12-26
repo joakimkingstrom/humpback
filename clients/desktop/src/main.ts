@@ -24,19 +24,37 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { rmSync } from 'node:fs'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
 import { recordKey } from './keys'
+import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
+import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
 import { APP_COLOURS, barColoursFrom, buttonsRoom, overlay, plainBar, trafficLights } from './titleBar'
-import { starsLabel, trayMenu, type Line } from './trayMenu'
+import { ratingChoices, trayMenu, type Line } from './trayMenu'
+import { rateCommand, scaleOf, shortcutRating } from './ratings'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
+import {
+  commandFromRequest,
+  COVER_WIDTH,
+  linkCommand,
+  UP_NEXT_WIDTH,
+  upNextFile,
+  WIDGET_GROUP,
+  WIDGET_REQUEST,
+  WIDGET_REQUESTS,
+  WIDGET_STATE,
+  widgetCoverUrl,
+  widgetState,
+} from './widget'
 
 const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
@@ -80,7 +98,27 @@ let accessSeen = false
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
 if (!app.requestSingleInstanceLock()) app.quit()
-app.on('second-instance', show)
+app.on('second-instance', (_e, argv) => {
+  show()
+  const link = linkFrom(argv)
+  if (link) openLinkIn(link)
+})
+// The Mac widget's links (humpback://now-playing): the window, then what the link asks. (Before
+// Play's there, it waits until Play first says what's playing.) And a public link's, from its
+// page (humpback://shared). A Mac sends them as events; elsewhere they're on the command line.
+app.on('open-url', (e, link) => {
+  e.preventDefault()
+  show()
+  openLinkIn(link)
+})
+function openLinkIn(address: string) {
+  const shared = sharedLink(address)
+  if (shared) return openShared(shared)
+  const command = linkCommand(address)
+  if (command && !send(command)) linkWaiting = command
+}
+// (A Mac knows the app's links from its Info.plist, and Linux's packages from their .desktop file.)
+if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient('humpback')
 
 app.setName('Humpback')
 // (The server can tell the app from a browser, should it need to.)
@@ -89,12 +127,17 @@ app.userAgentFallback = `${app.userAgentFallback} HumpbackDesktop/${app.getVersi
 void app.whenReady().then(() => {
   settings = loadSettings(settingsFile())
   guardPermissions()
+  nameThisDevice()
   createWindow()
   createTray()
   setAppMenu()
   registerShortcuts()
   open()
   startUpdates()
+  startWidget()
+  const link = MAC ? null : linkFrom(process.argv)
+  if (link) openLinkIn(link)
+  else if (sharedWaiting) openShared(sharedWaiting)
 })
 
 app.on('activate', show)
@@ -106,6 +149,8 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   // (Nothing left behind in the notification centre.)
   for (const note of showing) note.close()
+  // (And the widget offers to open the app.)
+  forgetWidget()
 })
 app.on('window-all-closed', () => {
   if (!MAC) app.quit()
@@ -321,6 +366,16 @@ function guardPermissions() {
   })
 }
 
+/** Your server hears which computer this is ("Humpback on Studio Mac"): no one else does. */
+function nameThisDevice() {
+  let name: string | null = null
+  void deviceName().then((found) => (name = found))
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
+    const ours = name && settings.server && onServer(details.url, settings.server)
+    done({ requestHeaders: ours ? { ...details.requestHeaders, 'X-Humpback-Device': deviceHeader(name!) } : details.requestHeaders })
+  })
+}
+
 // --- talking with Play and the connect screen -----------------------------------------------
 
 const fromConnect = (e: IpcMainEvent | IpcMainInvokeEvent) =>
@@ -381,7 +436,75 @@ ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
   if (!fromServer(e)) return
   handled = handledFrom(sent)
   if (handled.has('titlebar') && !playBar) playDrawsBar(true)
+  if (handled.has('shared') && sharedWaiting) openShared(sharedWaiting)
 })
+
+// --- public links (src/links.ts) --------------------------------------------------------------
+
+/** A public link waiting for Play to load, and how long it waits. */
+let sharedWaiting: SharedLink | null = null
+let sharedTimer: NodeJS.Timeout | undefined
+const SHARED_WAIT = 8000
+/** The window with a public link's own page. */
+let linkWin: BrowserWindow | null = null
+
+/** Opens a public link: Play looks for it in the library here, once it's loaded; when it can't
+ * (no server yet, not signed in, an older Play), the link's own page shows. */
+function openShared(shared: SharedLink) {
+  clearTimeout(sharedTimer)
+  sharedWaiting = null
+  if (handled.has('shared') && send({ kind: 'shared', ...shared })) return
+  if (app.isReady() && !settings.server) return showLink(shared.link)
+  sharedWaiting = shared
+  // (Before the app's ready there's nothing to wait for yet: it's opened again once it is.)
+  if (!app.isReady()) return
+  sharedTimer = setTimeout(() => {
+    sharedWaiting = null
+    showLink(shared.link)
+  }, SHARED_WAIT)
+}
+
+ipcMain.on(CHANNEL.openLink, (e, sent: unknown) => {
+  const shared = fromServer(e) ? publicLink(sent) : null
+  if (shared) showLink(shared.link)
+})
+
+/** A public link's own page, in a window of the app's: someone else's server, so it gets nothing
+ * of the app (no bridge, a session of its own that's forgotten, no permissions, no downloads),
+ * and the window's title is always the address it's from. */
+function showLink(link: string) {
+  if (!linkWin) {
+    const own = session.fromPartition('links')
+    own.setPermissionRequestHandler((_contents, _permission, done) => done(false))
+    own.setPermissionCheckHandler(() => false)
+    own.removeAllListeners('will-download')
+    own.on('will-download', (e) => e.preventDefault())
+    const made = new BrowserWindow({
+      width: 1080,
+      height: 760,
+      minWidth: 380,
+      minHeight: 520,
+      backgroundColor: '#0b1c2c',
+      autoHideMenuBar: true,
+      icon: MAC ? undefined : ICON,
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, session: own },
+    })
+    made.on('page-title-updated', (e) => e.preventDefault())
+    made.webContents.on('did-navigate', (_e, url) => made.setTitle(new URL(url).host))
+    // (One thing plays at a time: the library's music pauses as the link's starts.)
+    made.webContents.on('media-started-playing', () => {
+      if (now?.playing) send({ kind: 'play-pause' })
+    })
+    made.on('closed', () => {
+      if (linkWin === made) linkWin = null
+    })
+    linkWin = made
+  }
+  linkWin.setTitle(new URL(link).host)
+  void linkWin.loadURL(link).catch(() => undefined)
+  linkWin.show()
+  linkWin.focus()
+}
 
 // (Any page's colours, Play's or a sign-in page's: only the strip with the window's buttons
 // on Windows and Linux takes them, as macOS's buttons sit on the page.)
@@ -395,12 +518,146 @@ ipcMain.on(CHANNEL.colours, (e, sent: unknown) => {
 
 ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
   if (!fromServer(e)) return
+  const scaleBefore = JSON.stringify(scaleOf(now))
   now = nowPlayingFrom(sent)
   const [state, notice] = noticeStep(notices, now, settings.notifications)
   notices = state
   if (notice) void showNotice(notice)
   updateTray()
+  tellWidget()
+  // (The Playback menu's Rate follows how the person rates.)
+  if (now && JSON.stringify(scaleOf(now)) !== scaleBefore) setAppMenu()
+  if (linkWaiting && send(linkWaiting)) linkWaiting = null
 })
+
+// --- the Mac widget (macos-widget/, src/widget.ts) ----------------------------------------------
+
+/** The folder the app and the widget share, as macOS gives it (widgets.node); null when there's
+ * no widget: not a Mac, or not the packaged app (which alone carries it). (Made or found any
+ * other way, macOS refuses it.) */
+let widgetFolder: string | null = null
+/** widgets.node: asks macOS to draw the widget again, and for the shared folder. */
+let widgetNative: { reload?: () => void; folder?: () => string | undefined } = {}
+/** The covers written for the widget, by their files: the addresses they came from. */
+const widgetCovers = new Map<string, string>()
+/** Whether the widget's being written, and whether it's to be written again after that. */
+let widgetBusy = false
+let widgetAgain = false
+/** A link's command, waiting for Play. */
+let linkWaiting: Command | null = null
+
+async function writeWhole(file: string, data: string | Buffer) {
+  await writeFile(`${file}.new`, data)
+  await rename(`${file}.new`, file)
+}
+
+function startWidget() {
+  if (!MAC || !app.isPackaged) return
+  try {
+    const module = { exports: {} as typeof widgetNative }
+    process.dlopen(module, join(process.resourcesPath, 'widgets.node'))
+    widgetNative = module.exports
+    widgetFolder = widgetNative.folder?.() ?? null
+  } catch (e) {
+    console.error(`The widget: widgets.node didn't load: ${String(e)}`)
+  }
+  if (!widgetFolder) return console.error(`The widget: no folder for ${WIDGET_GROUP}`)
+  systemPreferences.subscribeNotification(WIDGET_REQUEST, () => void onWidgetRequest())
+  // (Anything asked while the app wasn't running is let go; what's playing starts as nothing.)
+  void onWidgetRequest()
+  tellWidget()
+}
+
+/** What's playing changed: tell the widget (once at a time, the latest). */
+function tellWidget() {
+  if (!widgetFolder) return
+  if (widgetBusy) {
+    widgetAgain = true
+    return
+  }
+  widgetBusy = true
+  void writeForWidget(widgetFolder).finally(() => {
+    widgetBusy = false
+    if (widgetAgain) {
+      widgetAgain = false
+      tellWidget()
+    }
+  })
+}
+
+/** A cover from the server, as `file` in the widget's folder, no wider than `width`: the file,
+ * or null when there's none (or it couldn't be had). Written again only when it changes. */
+async function widgetCoverFile(folder: string, address: string | null, file: string, width: number): Promise<string | null> {
+  if (!address || !settings.server || !onServer(address, settings.server) || !win) return null
+  if (widgetCovers.get(file) === address) return file
+  try {
+    const response = await win.webContents.session.fetch(widgetCoverUrl(address, width))
+    if (!response.ok) return null
+    let image = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()))
+    if (image.isEmpty()) return null
+    if (image.getSize().width > width) image = image.resize({ width, quality: 'best' })
+    await writeWhole(join(folder, file), image.toJPEG(85))
+    widgetCovers.set(file, address)
+    return file
+  } catch {
+    // (The server's away, say: the widget goes without this cover for now.)
+    return null
+  }
+}
+
+async function writeForWidget(folder: string) {
+  const playing = now
+  try {
+    const file = join(folder, WIDGET_STATE)
+    if (playing) {
+      const cover = await widgetCoverFile(folder, playing.cover, 'cover.jpg', COVER_WIDTH)
+      const upNext = await Promise.all((playing.upNext ?? []).map((x, i) => widgetCoverFile(folder, x.cover, upNextFile(i), UP_NEXT_WIDTH)))
+      await writeWhole(file, JSON.stringify(widgetState(playing, { cover, upNext })))
+    } else {
+      await rm(file, { force: true })
+    }
+    widgetNative.reload?.()
+  } catch (e) {
+    console.error(`The widget: couldn't write what's playing: ${String(e)}`)
+  }
+}
+
+/** The app's quitting: the widget shows nothing playing, with a way to open the app. */
+function forgetWidget() {
+  if (!widgetFolder) return
+  try {
+    rmSync(join(widgetFolder, WIDGET_STATE), { force: true })
+    widgetNative.reload?.()
+  } catch {
+    // (It's quitting either way.)
+  }
+}
+
+/** The widget's buttons asked for something: each request is a file, read in order and taken
+ * away. */
+async function onWidgetRequest() {
+  if (!widgetFolder) return
+  const folder = join(widgetFolder, WIDGET_REQUESTS)
+  try {
+    await mkdir(folder, { recursive: true })
+    for (const name of (await readdir(folder)).filter((n) => n.endsWith('.json')).sort()) {
+      const file = join(folder, name)
+      let sent: unknown = null
+      try {
+        sent = JSON.parse(await readFile(file, 'utf8'))
+      } catch {
+        // (Half written, or not ours: taken away all the same.)
+      }
+      await rm(file, { force: true })
+      const command = commandFromRequest(sent)
+      if (command) send(command)
+    }
+  } catch (e) {
+    console.error(`The widget: couldn't read what it asked: ${String(e)}`)
+  }
+  // (Drawn again, whatever happened: a track no longer in the queue, say.)
+  widgetNative.reload?.()
+}
 
 /** Ask Play to do something (a shortcut, the tray, the menu). False: Play isn't there. */
 function send(command: Command): boolean {
@@ -421,11 +678,15 @@ let ratedNote: Notification | null = null
 function shortcut(action: Action) {
   const command = commandFor(action)
   if (command.kind !== 'rate') return void send(command)
-  const id = ++ratings
+  // As the person rates: with likes and dislikes, ⌘⌥1 dislikes, ⌘⌥2 likes, and the rest do nothing.
   const playing = now
-  if (!send({ ...command, id }) || !playing) return
+  const scale = scaleOf(playing)
+  const rating = shortcutRating(command.stars, scale)
+  if (rating === null) return
+  const id = ++ratings
+  if (!send(rateCommand(rating, id)) || !playing) return
   const undo = handled.has('undo-rating') ? () => send({ kind: 'undo-rating', id }) : undefined
-  void showNotice(ratedNotice(playing, command.stars), undo)
+  void showNotice(ratedNotice(playing, rating, scale), undo)
 }
 
 /** Undo: a button on the notification (macOS and Windows; elsewhere, none). */
@@ -509,11 +770,11 @@ function menuItem(line: Line): MenuItemConstructorOptions {
       return {
         label: line.label,
         enabled: line.enabled,
-        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({
-          label: starsLabel(stars),
+        submenu: line.choices.map((choice) => ({
+          label: choice.label,
           type: 'checkbox',
-          checked: line.current === stars * 2,
-          click: () => send({ kind: 'rate', stars }),
+          checked: choice.checked,
+          click: () => send(rateCommand(choice.rating)),
         })),
       }
     case 'update':
@@ -554,7 +815,7 @@ function setAppMenu() {
       { label: 'MOAR!', click: () => send({ kind: 'moar' }) },
       {
         label: 'Rate',
-        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({ label: starsLabel(stars), click: () => send({ kind: 'rate', stars }) })),
+        submenu: ratingChoices(now).map((choice) => ({ label: choice.label, click: () => send(rateCommand(choice.rating)) })),
       },
     ],
   }

@@ -4,8 +4,7 @@ its video."""
 from __future__ import annotations
 
 import datetime as dt
-import unicodedata
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -41,37 +40,59 @@ from humpback.api.schemas import (
     RecentItem,
     TagAlbum,
 )
+from humpback.db.fold import folded
 from humpback.db.models import Album, Artist, LibraryConnection, Peer, Track
 from humpback.history import stats
 from humpback.library.queries import (
     album_has_tag,
+    artist_sort_key,
     artist_sort_name,
+    first_key,
     like_pattern,
+    name_order,
     plays_of,
     visible,
 )
 from humpback.sync.parse import normalise_artist, normalise_title
 from humpback.tags.scan import video_folder
 
+Reverse = Annotated[
+    bool,
+    Query(
+        description="The other way round: the sort's first key turned round (Z to A, least "
+        "first, oldest first), what breaks ties as it was, and nothing (null) still last."
+    ),
+]
 
-def _album_order(state: Any, sort: AlbumSort, ignore_articles: bool) -> list[Any]:
-    """How Library → Albums orders its albums (the album's key then breaks ties)."""
-    by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
-    orders: dict[str, list[Any]] = {
-        "artist": [
-            func.lower(artist_sort_name(ignore_articles)),
+
+def _album_order(
+    state: Any, sort: AlbumSort, ignore_articles: bool, reverse: bool = False
+) -> list[Any]:
+    """How Library → Albums orders its albums: each sort's first key, the way it runs (most
+    first or not), turned round with `reverse`, then what breaks ties (and after them the
+    album's key)."""
+    title = func.coalesce(Album.title_sort, Album.title)
+    by_title = name_order(title, key=Album.title_key)
+    if sort == "artist":
+        return [
+            *name_order(
+                artist_sort_name(ignore_articles), reverse, artist_sort_key(ignore_articles)
+            ),
             Album.year.nulls_last(),
-            by_title,
-        ],
-        "title": [by_title],
-        "newest": [Album.year.desc().nulls_last(), by_title],
-        "oldest": [Album.year.nulls_last(), by_title],
-        "added": [Album.added_at.desc().nulls_last()],
-        "rating": [state.user_rating.desc().nulls_last(), by_title],
-        "plays": [plays_of(state).desc(), by_title],
-        "popularity": [Album.popularity.desc().nulls_last(), by_title],
+            *by_title,
+        ]
+    if sort == "title":
+        return name_order(title, reverse, Album.title_key)
+    orders: dict[str, tuple[Any, bool, list[Any]]] = {
+        "newest": (Album.year, True, by_title),
+        "oldest": (Album.year, False, by_title),
+        "added": (Album.added_at, True, []),
+        "rating": (state.user_rating, True, by_title),
+        "plays": (plays_of(state), True, by_title),
+        "popularity": (Album.popularity, True, by_title),
     }
-    return orders[sort]
+    first, most_first, then = orders[sort]
+    return [first_key(first, most_first, reverse), *then]
 
 
 def _album_filters(
@@ -98,6 +119,7 @@ async def list_albums(
     tag: int | None = None,
     release_type: str | None = Query(default=None, max_length=40),
     sort: AlbumSort = "artist",
+    reverse: Reverse = False,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=60, ge=1, le=200),
 ) -> AlbumListPage:
@@ -136,7 +158,8 @@ async def list_albums(
             query(Album.item_key, Artist.item_key, Artist.title)
             .where(*filters)
             .order_by(
-                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+                *_album_order(state, sort, load_preferences(user).ignore_articles, reverse),
+                Album.item_key,
             )
             .offset(offset)
             .limit(limit)
@@ -171,12 +194,6 @@ PARTS_FROM = 20
 MOST_PARTS = 10
 
 
-def _folded(name: object) -> str:
-    """A name's letters and digits, upper case and without accents ("Lá Roux" -> "LAROUX")."""
-    plain = unicodedata.normalize("NFKD", str(name or "")).upper()
-    return "".join(c for c in plain if "A" <= c <= "Z" or "0" <= c <= "9")
-
-
 def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
     """The narrower jumps under one letter, from its albums' names (with their positions, in
     order): by their first two letters; one of those holding over half of them is split by the
@@ -191,7 +208,7 @@ def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
             found.setdefault(name[:depth] or name, []).append((position, name))
         return found
 
-    items = [(p, _folded(n)) for p, n in names]
+    items = [(p, folded(n).upper()) for p, n in names]
     groups = group(items, 2)
     big = max(groups, key=lambda k: len(groups[k]))
     if len(groups[big]) * 2 > len(items) and len(big) == 2:
@@ -210,9 +227,10 @@ def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
 
 
 def _letter(name: object) -> str:
-    """The letter a name is listed under: its first, without accents; "#" for a number or
-    anything else (symbols, other scripts)."""
-    first = unicodedata.normalize("NFKD", str(name or "").strip()[:1]).upper()[:1]
+    """The letter a name is listed under: the first of its letters and digits, without
+    accents (so "(What's the Story)" is under W, as it's sorted); "#" for a number, or for a
+    name with no letter of A to Z (symbols, other scripts)."""
+    first = folded(name)[:1].upper()
     return first if "A" <= first <= "Z" else "#"
 
 
@@ -248,6 +266,7 @@ async def album_index(
     tag: int | None = None,
     release_type: str | None = Query(default=None, max_length=40),
     sort: AlbumSort = "artist",
+    reverse: Reverse = False,
 ) -> list[AlbumIndexEntry]:
     """Where each letter (by artist or by title) or decade (newest or oldest) starts in
     Library → Albums, for the same search, filters and sort: its position in the list, and how
@@ -277,7 +296,8 @@ async def album_index(
             )
             .where(*filters)
             .order_by(
-                *_album_order(state, sort, load_preferences(user).ignore_articles), Album.item_key
+                *_album_order(state, sort, load_preferences(user).ignore_articles, reverse),
+                Album.item_key,
             )
         )
     ).all()

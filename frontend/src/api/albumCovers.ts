@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import type { paths } from './schema'
 import type { SourceSpec } from './artwork'
+import { isPluginTab, pluginPictures, type PluginTab } from './plugins'
 
 export type AlbumCover = Schemas['AlbumCoverOut']
 // The list's filter, as the API defines it (`show`).
@@ -12,7 +13,7 @@ export type CoverFilter = NonNullable<
 // Low resolution: under this many pixels on the shorter side.
 export type LowPx = 600 | 1000 | 1500
 export type CoverSort = 'name' | 'added' | 'changed' | 'smallest'
-export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search' | 'servers'
+export type CoverSource = 'coverartarchive' | 'deezer' | 'itunes' | 'tidal' | 'fanart' | 'search' | 'servers' | PluginTab
 
 const keys = {
   all: (libraryId: number) => ['servers', libraryId, 'artwork', 'albums'] as const,
@@ -75,11 +76,13 @@ export function useCoverCandidates(libraryId: number, key: number, source: Cover
     queryKey: keys.candidates(libraryId, key, source, q),
     staleTime: 10 * 60_000,
     queryFn: () =>
-      unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/albums/{item_key}/candidates', {
-          params: { path: { library_id: libraryId, item_key: key }, query: { source, q: q || undefined } },
-        }),
-      ),
+      isPluginTab(source)
+        ? pluginPictures(libraryId, source, { album: key })
+        : unwrap(
+            api.GET('/api/libraries/{library_id}/artwork/albums/{item_key}/candidates', {
+              params: { path: { library_id: libraryId, item_key: key }, query: { source, q: q || undefined } },
+            }),
+          ),
   })
 }
 

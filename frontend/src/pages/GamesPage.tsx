@@ -14,18 +14,32 @@ import {
   type QuizLevel,
 } from '../api/quiz'
 import { useGameStats, type GameMode } from '../api/game'
+import { useParties, useStoredPlayers, turnsFrom, winnerLine, type Party } from '../api/parties'
+import {
+  DEGREES_LEVEL_HELP,
+  DEGREES_LEVELS,
+  useSixDegreesLeaderboard,
+  useSixDegreesReady,
+  useStartSixDegrees,
+  type SixDegrees,
+  type SixDegreesLevel,
+} from '../api/sixDegrees'
 import { unlockAudio } from '../audio'
 import { buttonClass } from '../components/looks'
 import { QuizGame } from '../components/QuizGame'
+import { SixDegreesGame } from '../components/SixDegreesGame'
 import { SwitchRow } from '../components/Switch'
 import { Segmented } from '../components/Segmented'
 import { Tooltip } from '../components/Tooltip'
+import { PartyScores, PlayersCard } from '../components/Turns'
+import { TvWindowButton } from '../components/TvWindowButton'
 import { Avatar, Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount, formatRelative } from '../format'
 import { useStoredChoice } from '../storedChoice'
 
 const LEVEL_KEYS = LEVELS.map(([l]) => l)
+const DEGREES_LEVEL_KEYS = DEGREES_LEVELS.map(([l]) => l)
 const LEVEL_HELP: Record<QuizLevel, string> = {
   easy: 'What you play most, and what’s best known.',
   medium: 'A mix of what you know and what you don’t play much.',
@@ -51,8 +65,11 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
 }
 
 const MEDALS = ['🥇', '🥈', '🥉']
+// Taking turns: how many questions (the quiz) or rounds (Six degrees) each player has.
+const QUIZ_EACH = ['3', '5', '10'] as const
+const DEGREES_EACH = ['1', '2', '3'] as const
 
-/** Play's Games: the quiz, Guess the intro, and the quiz's scores. */
+/** Play's Games: the quiz, Guess the intro, Six degrees, and the scores. */
 export function GamesPage() {
   const { active, blocker } = useLibrary()
   if (blocker) return blocker
@@ -63,8 +80,33 @@ function Games({ libraryId }: { libraryId: number }) {
   const [level, setLevel] = useStoredChoice<QuizLevel>('quiz-level', LEVEL_KEYS, 'medium')
   const [moveOn, setMoveOn] = useStoredChoice(MOVE_ON_KEY, MOVE_ON, 'off')
   const [game, setGame] = useState<Quiz | null>(null)
+  const [degrees, setDegrees] = useState<SixDegrees | null>(null)
+  const [players, setPlayers] = useStoredPlayers()
+  const [quizEach, setQuizEach] = useStoredChoice('quiz-each', QUIZ_EACH, '5')
+  const [degreesEach, setDegreesEach] = useStoredChoice('six-degrees-each', DEGREES_EACH, '2')
+  const [degreesLevel, setDegreesLevel] = useStoredChoice<SixDegreesLevel>('six-degrees-level', DEGREES_LEVEL_KEYS, 'medium')
   const start = useStartQuiz(libraryId)
-  const play = () => start.mutate(level, { onSuccess: setGame })
+  const startDegrees = useStartSixDegrees(libraryId)
+  const quizTurns = turnsFrom(players, Number(quizEach))
+  const degreesTurns = turnsFrom(players, Number(degreesEach))
+  // Taking turns with names that won't do: not until they're put right.
+  const held = players.on && !quizTurns
+  const play = () => start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  const playDegrees = () => startDegrees.mutate({ level: degreesLevel, turns: degreesTurns }, { onSuccess: setDegrees })
+
+  if (degrees)
+    return (
+      <SixDegreesGame
+        key={degrees.id}
+        libraryId={libraryId}
+        game={degrees}
+        onAgain={() => {
+          setDegrees(null)
+          playDegrees()
+        }}
+        onClose={() => setDegrees(null)}
+      />
+    )
 
   if (game)
     return (
@@ -82,7 +124,10 @@ function Games({ libraryId }: { libraryId: number }) {
 
   return (
     <div className="space-y-8">
-      <PageTitle help="Games made from your library and what you play.">Games</PageTitle>
+      <PageTitle help="Games made from your library and what you play." action={<TvWindowButton game />}>
+        Games
+      </PageTitle>
+      <PlayersCard players={players} onChange={setPlayers} />
       <div className="grid gap-4 md:grid-cols-2">
         <Card
           title="The quiz"
@@ -90,10 +135,20 @@ function Games({ libraryId }: { libraryId: number }) {
         >
           <div className="space-y-4">
             <Segmented label="Level" value={level} options={LEVELS} onChange={setLevel} tips={LEVEL_HELP} />
+            {players.on && (
+              <Segmented
+                label="Questions each"
+                prefix="Questions each"
+                value={quizEach}
+                options={QUIZ_EACH.map((n) => [n, n])}
+                onChange={setQuizEach}
+                size="sm"
+              />
+            )}
             <QuizKinds libraryId={libraryId} />
             {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Button variant="primary" busy={start.isPending} onClick={play}>
+              <Button variant="primary" busy={start.isPending} disabled={held} onClick={play}>
                 Start the quiz
               </Button>
               <SwitchRow
@@ -123,9 +178,67 @@ function Games({ libraryId }: { libraryId: number }) {
             </div>
           </div>
         </Card>
+        <Card
+          title="Six degrees"
+          help="Get from one artist to another through who they sound like, in as few clicks as you can. The shortest way there is earns the most points, and each click more earns fewer. Harder levels earn more."
+        >
+          <div className="space-y-4">
+            <Segmented
+              label="Six degrees’ level"
+              value={degreesLevel}
+              options={DEGREES_LEVELS}
+              onChange={setDegreesLevel}
+              tips={DEGREES_LEVEL_HELP}
+            />
+            <DegreesReady libraryId={libraryId} />
+            {players.on && (
+              <div>
+                <Segmented
+                  label="Rounds each"
+                  prefix="Rounds each"
+                  value={degreesEach}
+                  options={DEGREES_EACH.map((n) => [n, n])}
+                  onChange={setDegreesEach}
+                  size="sm"
+                />
+              </div>
+            )}
+            {startDegrees.isError && <Notice tone="error">{errorMessage(startDegrees.error)}</Notice>}
+            {/* (The tap also lets iPhones play the music.) */}
+            <Button
+              variant="primary"
+              busy={startDegrees.isPending}
+              disabled={held}
+              onClick={() => {
+                unlockAudio()
+                playDegrees()
+              }}
+            >
+              Play Six degrees
+            </Button>
+          </div>
+        </Card>
       </div>
+      <Parties />
       <Scores />
+      <DegreesScores />
     </div>
+  )
+}
+
+/** What Six degrees goes by, and whether there's enough of it yet. */
+function DegreesReady({ libraryId }: { libraryId: number }) {
+  const ready = useSixDegreesReady(libraryId)
+  if (ready.isPending) return <Spinner small />
+  if (ready.isError) return <Notice tone="error">{errorMessage(ready.error)}</Notice>
+  const { have, need } = ready.data
+  if (have >= need)
+    return <p className="text-sm text-muted">Five rounds through the {formatCount(have)} artists with Sounds like artists.</p>
+  return (
+    <p className="text-sm text-muted">
+      Playable once {formatCount(need)} artists have Sounds like artists: there {have === 1 ? 'is' : 'are'}{' '}
+      {have === 0 ? 'none' : formatCount(have)} so far. They come from the sonic analysis.
+    </p>
   )
 }
 
@@ -186,6 +299,33 @@ function QuizKinds({ libraryId }: { libraryId: number }) {
   )
 }
 
+const GAME_NAMES: Record<Party['game'], string> = { quiz: 'The quiz', six_degrees: 'Six degrees' }
+
+/** Your latest games played taking turns: who won, and everyone's score. */
+function Parties() {
+  const parties = useParties()
+  if (!parties.data?.length) return null
+  return (
+    <section className="space-y-3" aria-label="Parties">
+      <h2 className="font-display text-lg font-semibold">Parties</h2>
+      <ol className="grid gap-3 md:grid-cols-2">
+        {parties.data.map((p) => (
+          <li key={`${p.game}-${p.id}`} className="space-y-2 rounded-2xl border border-border bg-surface p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">{winnerLine(p.players, p.scores)}</span>
+              <span className="text-xs text-muted">
+                {GAME_NAMES[p.game]}
+                {p.level ? ` · ${LEVELS.find(([l]) => l === p.level)?.[1] ?? p.level}` : ''} · {formatRelative(p.finished_at)}
+              </span>
+            </div>
+            <PartyScores players={p.players} scores={p.scores} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function Scores() {
   const [level, setLevel] = useState<QuizLevel | 'all'>('all')
   const board = useQuizLeaderboard(level === 'all' ? null : level)
@@ -203,38 +343,78 @@ function Scores() {
       ) : board.data.length === 0 ? (
         <p className="text-sm text-muted">No scores yet{level === 'all' ? '' : ' at this level'}.</p>
       ) : (
-        <ol className={`space-y-2 ${board.isPlaceholderData ? 'opacity-70' : ''}`}>
-          {board.data.map((row, i) => (
-            <li
-              key={row.user_id}
-              className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border p-3 ${row.you ? 'bg-accent/5' : 'bg-surface'}`}
-            >
-              <span className="w-7 text-center text-sm text-muted tabular-nums">{MEDALS[i] ?? i + 1}</span>
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Avatar url={row.thumb_url} name={row.username} />
-                <span className="truncate font-medium">{row.username}</span>
-                {row.you && <Badge tone="accent">You</Badge>}
-              </span>
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <Stat label="Points" value={formatCount(row.points)} strong />
-                <Stat label="Best game" value={formatCount(row.best_score)} />
-                <Stat label="Latest game" value={<Latest row={row} />} />
-                <Stat label="Right" value={right(row)} />
-              </dl>
-            </li>
-          ))}
-        </ol>
+        <ScoreRows rows={board.data} faded={board.isPlaceholderData} last="Right" share={(row) => share(row.correct, row.questions)} />
       )}
     </section>
   )
 }
 
-function right(row: QuizLeaderboardRow): string {
-  if (!row.questions) return '–'
-  return `${Math.round((row.correct / row.questions) * 100)}% of ${formatCount(row.questions)}`
+function DegreesScores() {
+  const board = useSixDegreesLeaderboard()
+  return (
+    <section className="space-y-3" aria-label="Six degrees’ scores">
+      <h2 className="font-display text-lg font-semibold">Six degrees’ scores</h2>
+      {board.isPending ? (
+        <Spinner />
+      ) : board.isError ? (
+        <Notice tone="error">{errorMessage(board.error)}</Notice>
+      ) : board.data.length === 0 ? (
+        <p className="text-sm text-muted">No scores yet.</p>
+      ) : (
+        <ScoreRows rows={board.data} faded={false} last="Reached" share={(row) => share(row.reached, row.rounds)} />
+      )}
+    </section>
+  )
 }
 
-function Latest({ row }: { row: QuizLeaderboardRow }) {
+type ScoreRow = Pick<
+  QuizLeaderboardRow,
+  'user_id' | 'username' | 'thumb_url' | 'you' | 'points' | 'best_score' | 'last_score' | 'last_played_at'
+>
+
+/** A game's scoreboard: each player's points, best and latest game, and a share of their own. */
+function ScoreRows<R extends ScoreRow>({
+  rows,
+  faded,
+  last,
+  share,
+}: {
+  rows: R[]
+  faded: boolean
+  last: string
+  share: (row: R) => string
+}) {
+  return (
+    <ol className={`space-y-2 ${faded ? 'opacity-70' : ''}`}>
+      {rows.map((row, i) => (
+        <li
+          key={row.user_id}
+          className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border p-3 ${row.you ? 'bg-accent/5' : 'bg-surface'}`}
+        >
+          <span className="w-7 text-center text-sm text-muted tabular-nums">{MEDALS[i] ?? i + 1}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <Avatar url={row.thumb_url} name={row.username} />
+            <span className="truncate font-medium">{row.username}</span>
+            {row.you && <Badge tone="accent">You</Badge>}
+          </span>
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <Stat label="Points" value={formatCount(row.points)} strong />
+            <Stat label="Best game" value={formatCount(row.best_score)} />
+            <Stat label="Latest game" value={<Latest row={row} />} />
+            <Stat label={last} value={share(row)} />
+          </dl>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function share(some: number, of: number): string {
+  if (!of) return '–'
+  return `${Math.round((some / of) * 100)}% of ${formatCount(of)}`
+}
+
+function Latest({ row }: { row: ScoreRow }) {
   if (row.last_score === null || row.last_score === undefined) return '–'
   return (
     <>

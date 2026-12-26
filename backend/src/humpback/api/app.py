@@ -10,11 +10,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from humpback import __version__, origins, service_use, shared, tailscale
+from humpback import __version__, origins, service_use, shared, tailscale, watchdog, work_pool
 from humpback.api.deps import UserDep
 from humpback.api.middleware import (
     BodyLimitMiddleware,
@@ -65,8 +65,10 @@ from humpback.api.routes import (
     notifications,
     oidc,
     own_library,
+    parties,
     passkeys,
     player,
+    player_remote,
     playlist_art,
     playlists,
     plugins,
@@ -82,6 +84,7 @@ from humpback.api.routes import (
     server_stats,
     shared_libraries,
     sharing,
+    six_degrees,
     sonic,
     soniverse,
     stats,
@@ -102,6 +105,8 @@ from humpback.db.instance import get_tailscale_url
 from humpback.federation import open_network
 from humpback.logs import setup_logging
 from humpback.metrics import RequestMetrics
+from humpback.player import commands as player_commands
+from humpback.server_stats import busy
 from humpback.server_stats.counting import counting
 from humpback.worker import app as jobs
 
@@ -164,22 +169,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             jobs.open_async(),
             service_use.counting(),
             counting("web"),
+            watchdog.watching("web", settings.watchdog_seconds, threads=True),
         ):
             app.state.http = http
             app.state.stream_http = stream_http
             await _known_addresses()
             # What one web process does for all of them (with WEB_WORKERS there are several):
             # the setup code, Tailscale's serving, and watching that a disconnect stays.
-            watcher: asyncio.Task[None] | None = None
+            # And whether it needs another process (WEB_WORKERS), for the admins.
+            watchers: list[asyncio.Task[None]] = []
             if await _leads():
                 await _offer_setup_code(settings)
                 await tailscale.ensure_serve(settings)
-                watcher = asyncio.create_task(tailscale.watch_down(settings))
+                watchers.append(asyncio.create_task(tailscale.watch_down(settings)))
+                watchers.append(asyncio.create_task(busy.watch(settings.web_workers)))
             yield
-            if watcher is not None:
+            for watcher in watchers:
                 watcher.cancel()
+            await player_commands.hub.stop()
         await shared.stop_leading()
         await get_engine().dispose()
+        work_pool.shutdown()
 
     app = FastAPI(
         title="Humpback",
@@ -190,6 +200,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=None,  # (our own, below: for people signed in only)
     )
+
+    @app.exception_handler(work_pool.Unanswered)
+    async def unanswered(_: Request, exc: work_pool.Unanswered) -> JSONResponse:
+        # Heavy work that was stopped, as it took too long (humpback.work_pool): ask again.
+        return JSONResponse(
+            {"detail": "That took too long. Try again in a moment."},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "30"},
+        )
+
     # With more than one web process, the limits are counted together (in a file every
     # process opens), so they mean the same however many there are.
     app.state.rate_limiter = (
@@ -251,12 +271,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         playlists,
         playlist_art,
         player,
+        player_remote,
         moar,
         saved_sessions,
         radio,
         previews,
         game,
         quiz,
+        six_degrees,
+        parties,
         gigs,
         files,
         file_artwork,
@@ -303,6 +326,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(game.stats_router)
     app.include_router(game.sample_router)
     app.include_router(quiz.games_router)
+    app.include_router(six_degrees.games_router)
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)

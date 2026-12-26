@@ -18,17 +18,21 @@ import {
   type TracksView,
 } from '../api/tracks'
 import { errorMessage } from '../api/client'
+import { FlagIcon } from '../components/Flag'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
+import { useRatingScale } from '../components/ratingScale'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { CheckBox, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
-import { start, usePlayer } from '../player/engine'
+import { countryName } from '../places'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
+import { PlayRound, ShuffleRound } from './PlayPages'
 import { ColumnFilter } from './TrackColumnFilter'
 
 /**
@@ -157,6 +161,21 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 160,
     filter: 'genre',
     cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash),
+  },
+  country: {
+    label: 'Country',
+    width: 160,
+    cell: (r) =>
+      r.country ? (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <span aria-hidden className="inline-flex shrink-0">
+            <FlagIcon code={r.country} className="h-3" />
+          </span>
+          <span className="truncate">{countryName(r.country)}</span>
+        </span>
+      ) : (
+        dash
+      ),
   },
   format: { label: 'Format', width: 80, sort: 'format', filter: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
@@ -497,21 +516,20 @@ function Tracks({ libraryId }: { libraryId: number }) {
   }, [first, filterKey])
   const lead = LEAD + Math.max(0, String(total).length - 4) * 8
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
-  // The tracks loaded around one (it plays from there; Previous goes back through them).
-  const around = (i: number) => {
-    const keys: number[] = []
-    let from = i
-    while (from > 0 && i - from < 50 && rowAt(from - 1)) from--
-    for (let k = from; k < Math.min(total, i + 200); k++) {
-      const r = rowAt(k)
-      if (!r) break
-      keys.push(r.item_key)
-    }
-    return keys
+  // The whole list plays (as it's filtered and sorted), not only the rows loaded: the server
+  // makes the queue from it, from the one chosen (shuffled: any of them).
+  const listed = {
+    ...filters,
+    versions: 'one' as const,
+    sort: view.sort as TrackSort,
+    desc: view.desc,
+    then: (view.then ?? []).map((k) => (k.desc ? `${k.sort}:desc` : k.sort)),
   }
+  const playList = (from?: number, shuffle = false) =>
+    void start(libraryId, { kind: 'tracks', tracks: listed, start_item_key: from, shuffle }, 'Tracks')
   const play = (i: number) => {
     const r = rowAt(i)
-    if (r) void start(libraryId, { kind: 'songs', item_keys: around(i), start_item_key: r.item_key }, 'Tracks')
+    if (r) playList(r.item_key)
   }
 
   const template = [
@@ -533,6 +551,12 @@ function Tracks({ libraryId }: { libraryId: number }) {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
           <div className="flex items-center gap-2">
+            {total > 0 && (
+              <>
+                <ShuffleRound label={filtered ? 'Shuffle these tracks' : 'Shuffle all tracks'} onClick={() => playList(undefined, true)} />
+                <PlayRound label={filtered ? 'Play these tracks' : 'Play all tracks'} onClick={() => playList()} />
+              </>
+            )}
             {first && <TrackCount total={total} every={first.every ?? total} filtered={filtered} />}
             <ColumnMenu view={view} put={put} />
           </div>
@@ -607,7 +631,6 @@ function Tracks({ libraryId }: { libraryId: number }) {
                       onPlay={() =>
                         void start(libraryId, { kind: 'songs', item_keys: [version.item_key], start_item_key: version.item_key }, 'Tracks')
                       }
-                      songs={() => [version.item_key]}
                     />
                   )
                 const r = rowAt(i)
@@ -624,7 +647,6 @@ function Tracks({ libraryId }: { libraryId: number }) {
                     loading={versionsLoading.has(r.item_key)}
                     onToggle={r.versions > 1 ? () => toggleSong(r.item_key, i) : undefined}
                     onPlay={() => play(i)}
-                    songs={() => around(i)}
                   />
                 ) : (
                   <div
@@ -1090,7 +1112,6 @@ function Row({
   loading = false,
   onToggle,
   onPlay,
-  songs,
 }: {
   libraryId: number
   row: TrackRow
@@ -1108,10 +1129,8 @@ function Row({
   /** Opens or closes its versions (a song with more than one). */
   onToggle?: () => void
   onPlay: () => void
-  songs: () => number[]
 }) {
-  const player = usePlayer()
-  const playing = player.libraryId === libraryId && player.items[player.index]?.item_key === r.item_key
+  const playing = usePlayingKey(libraryId) === r.item_key
   const target = (): MenuTarget => ({
     kind: 'song',
     libraryId,
@@ -1122,7 +1141,7 @@ function Row({
     albumKey: r.album_item_key,
     artistKey: r.artist_item_key,
     thumb: r.album_thumb,
-    songs: songs(),
+    play: onPlay,
   })
   const menu = menuProps(target)
   return (
@@ -1240,6 +1259,7 @@ function Filters({
   setTags: (tags: number[]) => void
   onClear: (() => void) | null
 }) {
+  const thumbs = useRatingScale().scale === 'thumbs'
   const genres = useTags(libraryId, 'genre')
   const styles = useTags(libraryId, 'style')
   const moods = useTags(libraryId, 'mood')
@@ -1317,7 +1337,10 @@ function Filters({
           value={filters.rating === undefined ? '' : String(filters.rating)}
           options={[
             any('Any rating'),
-            ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` })),
+            // (With likes: any like, three stars or more.)
+            ...(thumbs
+              ? [{ value: '3', label: 'Liked' }]
+              : [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` }))),
             { value: '0', label: 'Not rated' },
           ]}
           onChange={(v) => setParam('rating', v || undefined)}

@@ -8,7 +8,8 @@ stops), as humpback.service_use does:
 - the media service's files open now (`file_open`);
 - in the web app (which can reach them): the bytes Tailscale has sent since it started, and
   how many connections cloudflared's tunnel has;
-- its container's CPU and memory; the worker also the whole machine's, and the analyser's
+- its container's CPU and memory, and in the web app the longest anything waited for it
+  (`busy`); the worker also the whole machine's, and the analyser's
   (from the file the analyser keeps beside its results: humpback_sonic's usage.json).
 
 A minute's row is shared by every process that writes to it: counts are added together,
@@ -33,7 +34,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import metrics
-from humpback.server_stats import machine
+from humpback.server_stats import busy, machine
 
 log = logging.getLogger(__name__)
 
@@ -132,6 +133,8 @@ def _readings() -> list[dict[str, Any]]:
             "cpu": machine.own_share(_own_before, own_now),
             "memory": machine.own_memory(),
             "sent": _sent,
+            # (The web app: the longest a request could have waited, humpback.server_stats.busy.)
+            "slow_ms": busy.taken_ms() if _part == "web" else None,
         }
     )
     _own_before, _sent = own_now, 0
@@ -189,8 +192,29 @@ async def _tailscale() -> dict[str, Any] | None:
     return {"part": "tailscale", "total": sum(int(p.get("TxBytes") or 0) for p in peers)}
 
 
+# cloudflared's own counts of what went through its tunnel (QUIC connections), by connection.
+_TUNNEL_BYTES = ("quic_client_sent_bytes", "quic_client_receive_bytes")
+
+
+def tunnel_bytes(metrics: str) -> int | None:
+    """What has gone through cloudflared's tunnel both ways since it started, from its
+    Prometheus metrics (None: it doesn't count them, as over HTTP/2)."""
+    total = 0
+    found = False
+    for line in metrics.splitlines():
+        name = line.split("{", 1)[0].split(" ", 1)[0]
+        if name in _TUNNEL_BYTES:
+            try:
+                total += int(float(line.rsplit(" ", 1)[1]))
+                found = True
+            except ValueError:
+                continue
+    return total if found else None
+
+
 async def _cloudflared() -> dict[str, Any] | None:
-    """How many connections cloudflared's tunnel has (its /ready), if it's there."""
+    """How many connections cloudflared's tunnel has (its /ready), and what has gone through
+    it since it started (its /metrics), if it's there."""
     import httpx
 
     from humpback.config import get_settings
@@ -201,10 +225,15 @@ async def _cloudflared() -> dict[str, Any] | None:
     try:
         async with httpx.AsyncClient(timeout=3) as http:
             got = await http.get(f"{url}/ready")
-        ready = int(got.json().get("readyConnections") or 0)
+            ready = int(got.json().get("readyConnections") or 0)
+            try:
+                metrics = await http.get(f"{url}/metrics")
+                total = tunnel_bytes(metrics.text) if metrics.is_success else None
+            except httpx.HTTPError:
+                total = None
     except Exception:  # (not running: Cloudflare isn't in use, or not this way)
         return None
-    return {"part": "cloudflared", "connections": ready}
+    return {"part": "cloudflared", "connections": ready, "total": total}
 
 
 async def write(db: AsyncSession, now: dt.datetime | None = None) -> None:
@@ -281,9 +310,14 @@ async def counting(part: str) -> AsyncIterator[None]:
             await _write_now()
 
     task = asyncio.create_task(every_minute())
+    measuring = asyncio.create_task(busy.measuring(), name="busy") if part == "web" else None
     try:
         yield
     finally:
         task.cancel()
+        if measuring is not None:
+            measuring.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await measuring
         await _write_now()
         _part = None

@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { imageUrl } from '../api/library'
 import { useLibrary } from '../components/useLibrary'
 import { Tooltip } from '../components/Tooltip'
-import { start } from '../player/engine'
+import { start } from '../player/playingOn'
 import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
 import { YourStations } from '../components/RadioStations'
@@ -85,6 +85,33 @@ export function AlbumTile({
 }
 
 /** A round play button, on a tile or beside a title. */
+/** Shuffle, round, beside a PlayRound (before it): `big` beside a big one. */
+export function ShuffleRound({ onClick, label, big = false }: { onClick: () => void; label: string; big?: boolean }) {
+  return (
+    <Tooltip content="Shuffle">
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className={`flex items-center justify-center rounded-full bg-surface-2 text-text transition-transform hover:scale-105 ${big ? 'size-11' : 'size-10'}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className={big ? 'size-5' : 'size-[18px]'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
 export function PlayRound({ onClick, label, big = false }: { onClick: () => void; label: string; big?: boolean }) {
   return (
     <Tooltip content={label}>

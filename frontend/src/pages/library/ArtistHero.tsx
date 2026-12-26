@@ -1,10 +1,11 @@
 import { menuProps } from '../../player/quickMenu'
 import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../../components/heroSize'
-import { start as startPlaying } from '../../player/engine'
+import { start as startPlaying } from '../../player/playingOn'
 import { usePlayerSettings, useSetPreferences } from '../../api/hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { ArtistHeaderButton } from '../ArtistLogosPage'
 import { Tooltip } from '../../components/Tooltip'
+import { TrimmedLogo } from '../../components/TrimmedLogo'
 import { imageUrl, useActiveLibrary } from '../../api/library'
 import { type HeroArtist, heroCovers, collageOf, heroPicture } from './shared'
 
@@ -177,16 +178,19 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
       )}
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
-          <img
+          <TrimmedLogo
             src={`${fanart}/logo${stamp}`}
             alt={a.title}
             onError={() => setLogo(false)}
-            className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+            className="min-w-0 object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+            maxWidth="60%"
             // (As big as the person set in Settings → Play → Layout.)
-            style={{ maxHeight: HERO_LOGO[playerSettings.artist_logo ?? 'standard'] }}
+            maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
           />
         ) : (
-          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+          // (Room above and below, taken back by the margins: truncate hides what's outside the
+          // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
+          <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
             {a.title}
           </span>
         )}

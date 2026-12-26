@@ -1,4 +1,5 @@
-"""Play: track intros, the intro game, the quiz, saved sessions, radio stations, MOAR!"""
+"""Play: track intros, the games (Guess the intro, the quiz, Six degrees), saved sessions,
+radio stations, MOAR!"""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     PrimaryKeyConstraint,
+    SmallInteger,
     String,
     Text,
     func,
@@ -87,6 +89,47 @@ class QuizGame(Base):
     answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     score: Mapped[int] = mapped_column(default=0)
     correct: Mapped[int] = mapped_column(default=0)
+    # Taking turns: the players' names (question i is player i % len's), and how many
+    # questions each has. None: one player, the signed-in one. Such a game counts only among
+    # the parties, not on the leaderboard. (An adaptive one keeps each player's level in their
+    # answers, as "skill".)
+    players: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    each: Mapped[int | None] = mapped_column(SmallInteger)
+    # A game made for playing offline (a pack, for the iPhone app): its questions went to the
+    # phone with their answers, and it's kept unplayed until then. None: played here.
+    kept_until: Mapped[dt.datetime | None]
+    started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[dt.datetime | None]
+
+
+class SixDegreesGame(Base):
+    """A game of Six degrees (Play → Games): its rounds, each with its start and goal, the
+    shortest way, how far each artist is from the goal (for the colours), the clicks so far,
+    and what it scored. Kept here, so the player's browser never has the ways. A finished
+    game counts on the leaderboard."""
+
+    __tablename__ = "six_degrees_games"
+    __table_args__ = (Index("ix_six_degrees_games_user_time", "user_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="SET NULL"))
+    # [{start, goal, shortest, way: [keys], path: [keys from start], shown: [the choices at
+    # each of the path's artists], wasted (clicks out of time), undos (backsies), ms: [each
+    # click's time], to_goal: {key: clicks}, outcome (None: playing; reached | gave_up |
+    # out_of_clicks), points: {clicks, shortest, speed, undos, total} or None}]
+    rounds: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    level: Mapped[str] = mapped_column(String(8), server_default="medium")  # easy | medium | hard
+    current: Mapped[int] = mapped_column(default=0)  # the round being played
+    score: Mapped[int] = mapped_column(default=0)
+    reached: Mapped[int] = mapped_column(default=0)  # rounds whose goal was reached
+    # Taking turns: the players' names (round i is player i % len's), and how many rounds each
+    # has. None: one player. Such a game counts only among the parties, not on the leaderboard.
+    players: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    each: Mapped[int | None] = mapped_column(SmallInteger)
+    # A game made for playing offline (a pack, for the iPhone app): its rounds went to the phone
+    # with their ways, and it's kept unplayed until then. None: played here.
+    kept_until: Mapped[dt.datetime | None]
     started_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[dt.datetime | None]
 

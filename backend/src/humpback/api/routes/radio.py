@@ -20,6 +20,7 @@ from humpback.api.routes.playlist_art import artist_mbid, sample_covers
 from humpback.api.schemas import (
     RadioStationIn,
     RadioStationOut,
+    StationOrderIn,
     StationRules,
     StationSource,
     StationSpec,
@@ -188,6 +189,32 @@ async def create_station(
     db.add(station)
     await db.commit()
     return _out(station)
+
+
+# (Before the station's own address, which would take "order" for an id.)
+@router.put("/stations/order", status_code=status.HTTP_204_NO_CONTENT)
+async def order_stations(
+    library_id: int, body: StationOrderIn, db: DbDep, user: UserDep
+) -> Response:
+    """The person's stations in the order given (Play → Radios, dragged about)."""
+    conn = await get_connection(db, user, library_id)
+    rows = list(
+        await db.scalars(
+            select(RadioStation)
+            .where(RadioStation.connection_id == conn.id)
+            .order_by(RadioStation.position, RadioStation.id)
+        )
+    )
+    by_id = {s.id: s for s in rows}
+    if len(set(body.ids)) != len(body.ids) or any(i not in by_id for i in body.ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not your stations, or one twice")
+    given = set(body.ids)
+    for position, station in enumerate(
+        [by_id[i] for i in body.ids] + [s for s in rows if s.id not in given]
+    ):
+        station.position = position
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/stations/{station_id}", response_model=RadioStationOut)

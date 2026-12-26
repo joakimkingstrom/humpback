@@ -10,7 +10,8 @@ import { Tooltip } from '../components/Tooltip'
 import { Help, Notice, Spinner } from '../components/ui'
 import { useLibrary } from '../components/useLibrary'
 import { formatCount } from '../format'
-import { showError, start, startItemRadio, startStation } from '../player/engine'
+import { showError } from '../player/engine'
+import { start, startItemRadio, startStation } from '../player/playingOn'
 import {
   comboOf,
   keysOf,
@@ -564,7 +565,7 @@ function FindArtist({
         <ul
           id="soniverse-found"
           role="listbox"
-          className="absolute left-0 top-full z-20 mt-1 w-72 rounded-xl border border-border bg-surface p-1 shadow-2xl"
+          className="absolute left-0 top-full z-20 mt-1 w-72 rounded-xl border border-border glass bg-surface p-1 shadow-2xl"
         >
           {found.map((i, k) => (
             <li key={i} role="option" aria-selected={k === at}>
@@ -1112,7 +1113,7 @@ function KeysPanel({
       ref={panel}
       role="dialog"
       aria-label="Mouse and keys"
-      className="absolute right-0 top-full z-30 mt-2 w-[340px] rounded-xl border border-border bg-surface p-3.5 text-sm shadow-2xl"
+      className="absolute right-0 top-full z-30 mt-2 w-[340px] rounded-xl border border-border glass bg-surface p-3.5 text-sm shadow-2xl"
     >
       <h3 className="mb-2 font-semibold">Mouse and keys</h3>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">

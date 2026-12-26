@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from humpback import origins, sharing
 from humpback.db import get_sessionmaker
@@ -451,3 +451,56 @@ async def test_a_soniverse_link(app: FastAPI) -> None:
     assert (
         await owner.patch(f"/api/shares/{link['id']}", json=shows, headers=CSRF)
     ).status_code == 404
+
+
+async def test_a_link_opened_in_an_app(app: FastAPI, plex: FakePlex) -> None:
+    """An app asks what a link is in the person's own library, and opens its page there. Not
+    there (another's library, a mix, a link that's ended): it shows what anyone sees."""
+    owner, sid = await owner_with_own_library(app)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+
+    async def link(body: dict[str, Any]) -> dict[str, Any]:
+        made = await owner.post(f"/api/libraries/{sid}/shares", json=body, headers=CSRF)
+        assert made.status_code == 201, made.text
+        out: dict[str, Any] = made.json()
+        return out
+
+    album = await link({"kind": "album", "item_key": 200})
+    song = await link({"kind": "song", "item_key": 304})
+    map_ = await link({"kind": "soniverse", "item_key": 0})
+    look = {"title": "For you", "side_a": 1}
+    mix = await link({"kind": "tape", "item_key": 0, "songs": [300, 301], "look": look})
+
+    async def here(client: httpx.AsyncClient, shared: dict[str, Any]) -> httpx.Response:
+        return await client.get(f"/api/shares/here/{shared['token']}")
+
+    found = await here(owner, album)
+    assert found.status_code == 200, found.text
+    whole = {"library_id": sid, "kind": "album", "item_key": 200, "album_item_key": 200}
+    assert found.json() == whole
+    track = (await here(owner, song)).json()
+    assert (track["kind"], track["item_key"]) == ("song", 304)
+    assert track["album_item_key"] is not None
+    assert (await here(owner, map_)).json()["kind"] == "soniverse"
+    assert (await here(owner, mix)).status_code == 404
+    # (Asking isn't opening it.)
+    listed = (await owner.get("/api/shares")).json()
+    assert [x["opens"] for x in listed] == [0, 0, 0, 0]
+
+    # Someone else with this library has it there too. Not signed in, or signed in without
+    # the library: what anyone sees, and no more.
+    assert (await here(client_for(app), album)).status_code == 401
+    friend = await signed_in(app, "friend", admin=owner)
+    assert (await here(friend, album)).json() == whole
+    async with get_sessionmaker()() as db:
+        friends = select(User.id).where(User.username == "friend").scalar_subquery()
+        await db.execute(delete(LibraryConnection).where(LibraryConnection.user_id == friends))
+        await db.commit()
+    assert (await here(friend, album)).status_code == 404
+    assert (await friend.get(f"/api/s/{album['token']}")).status_code == 200
+    # Another server's link, and one that's been revoked.
+    assert (await owner.get("/api/shares/here/not-a-token")).status_code == 404
+    assert (await owner.delete(f"/api/shares/{album['id']}", headers=CSRF)).status_code == 204
+    assert (await here(owner, album)).status_code == 404

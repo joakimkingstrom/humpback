@@ -30,11 +30,12 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +45,7 @@ from humpback.db.models import (
     Album,
     AlbumCover,
     Artist,
+    BroughtFact,
     FileScan,
     FolderImage,
     ItemTag,
@@ -63,6 +65,7 @@ from humpback.db.models import (
 from humpback.library_client import CONNECTION, part_key, thumb
 from humpback.music_folders import NotAFolder
 from humpback.sync.parse import core_title, normalise_artist, normalise_title
+from humpback.sync.popularity import VARIOUS_ARTISTS_MBID
 from humpback.sync.runner import upsert_items
 from humpback.tags import pictures as kept
 
@@ -72,6 +75,7 @@ SECTION = "1"
 NAME = "Your music"
 UNKNOWN_ARTIST = "Unknown artist"
 UNKNOWN_ALBUM = "Unknown album"
+VARIOUS_ARTISTS = "Various Artists"
 CHUNK = 1000
 # The sizes a cover's kept at, in pixels on its longest side. 0: as large as the picture is.
 COVER_SIZES = (600, 1000, 1500, 2000, 3000, 0)
@@ -277,6 +281,105 @@ def _said(tags: dict[str, Any]) -> _Said:
     )
 
 
+# The guests in a track's artist: "Orgone feat. Kelly Finnigan", "Orgone (ft. A Guest)".
+# (Little Feat is a band.)
+_GUESTS = re.compile(r"(?<!\blittle)\s+[(\[]?(?:feat\.?|ft\.?|featuring)\s+\S.*$", re.I | re.S)
+
+_File = tuple[int, str, int, float, int | None, dict[str, Any]]
+
+
+def _lead(artist: Any) -> str | None:
+    """A track's artist without its guests."""
+    name = str(artist or "").strip()
+    return _GUESTS.sub("", name).strip() or name or None
+
+
+def _place(tags: dict[str, Any]) -> tuple[Any, Any]:
+    return tags.get("disc") or 1, tags.get("track")
+
+
+def _one_album(tagged: list[dict[str, Any]]) -> bool:
+    """Whether files in one folder with one album title are surely one album, whoever they're
+    by: every one numbered, no number with two titles, and no two different years. (Not two
+    artists' "Greatest Hits" in a folder of loose files.)"""
+    titles: dict[tuple[Any, Any], str] = {}
+    for tags in tagged:
+        title = normalise_title(str(tags.get("title") or ""))
+        if not tags.get("track") or titles.setdefault(_place(tags), title) != title:
+            return False
+    return len({year for tags in tagged if (year := _year(tags))}) < 2
+
+
+def _credited(files: list[_File]) -> list[_File]:
+    """The files with an album artist each, where their tags name none. Going by the track's
+    artist alone, an album with a guest on every track is as many artists, with an album each.
+
+    It's the track's artist without the guests. Where the folder's files are one album (see
+    _one_album), it's the same for them all: the one the album's other files name, else who
+    most of its tracks are by, else Various Artists."""
+    albums: dict[tuple[str, str], list[int]] = {}
+    for at, (_, path, _, _, _, tags) in enumerate(files):
+        title = normalise_title(str(tags.get("album") or ""))
+        albums.setdefault((str(PurePosixPath(path).parent), title), []).append(at)
+    out = list(files)
+    for (_, title), places in albums.items():
+        unnamed = [at for at in places if not files[at][5].get("albumartist")]
+        if not unnamed:
+            continue
+        leads = {at: lead for at in unnamed if (lead := _lead(files[at][5].get("artist")))}
+        # (Each track once, also one that's there as an MP3 beside a FLAC.)
+        tracks = {(_place(files[at][5]), normalise_artist(lead)) for at, lead in leads.items()}
+        by = Counter(name for _, name in tracks)
+        named = {
+            normalise_artist(str(tags["albumartist"])): tags
+            for at in places
+            if (tags := files[at][5]).get("albumartist")
+        }
+        shared: dict[str, Any] | None = None
+        if (
+            title
+            and len(by.keys() | named.keys()) > 1
+            and _one_album([files[p][5] for p in places])
+        ):
+            if len(named) == 1:
+                [said] = named.values()
+                shared = {
+                    "albumartist": said["albumartist"],
+                    "musicbrainz_albumartistid": said.get("musicbrainz_albumartistid"),
+                }
+            elif not named:
+                most, count = by.most_common(1)[0]
+                if count * 2 > len(tracks):
+                    # (Its name and id as a track of theirs has them, one with an id first.)
+                    theirs = sorted(
+                        (at for at, lead in leads.items() if normalise_artist(lead) == most),
+                        key=lambda at: not files[at][5].get("musicbrainz_artistid"),
+                    )[0]
+                    shared = {
+                        "albumartist": leads[theirs],
+                        "musicbrainz_albumartistid": files[theirs][5].get("musicbrainz_artistid"),
+                    }
+                else:
+                    shared = {
+                        "albumartist": VARIOUS_ARTISTS,
+                        "musicbrainz_albumartistid": VARIOUS_ARTISTS_MBID,
+                    }
+        for at in unnamed:
+            tags = files[at][5]
+            lead = leads.get(at)
+            if shared:
+                credit = shared
+            elif lead and lead != str(tags.get("artist") or "").strip():
+                credit = {
+                    "albumartist": lead,
+                    "musicbrainz_albumartistid": tags.get("musicbrainz_artistid"),
+                }
+            else:
+                continue
+            out[at] = (*files[at][:5], tags | credit)
+    return out
+
+
 @dataclass
 class _Part:
     """The files in one folder that say they're the same album."""
@@ -301,7 +404,7 @@ class _Part:
 
 
 def _joined(
-    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+    files: list[_File], merged_artists: dict[str, str]
 ) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
     """What half-tagged files split that is one thing. Two rules:
 
@@ -310,7 +413,8 @@ def _joined(
 
     Files in one folder with the same album title by the same artist are one album when they
     fit together (see _Part.goes_with), though their release ids differ or some have none:
-    an album tagged in two goes from two different releases, or half tagged.
+    an album tagged in two goes from two different releases, or half tagged. (The same
+    artist also when an admin merged the two: their halves of an album are one with them.)
 
     Returns the artist each joined artist identity is, and the album each joined album
     identity is in a folder. Albums and tracks keep the identity the file gave them where
@@ -327,9 +431,9 @@ def _joined(
     for _, path, _, _, _, tags in files:
         said = _said(tags)
         folder = str(PurePosixPath(path).parent)
-        parts = folders.setdefault(
-            (folder, artist_of.get(said.artist, said.artist), normalise_title(said.title)), {}
-        )
+        artist = artist_of.get(said.artist, said.artist)
+        artist = merged_artists.get(artist, artist)
+        parts = folders.setdefault((folder, artist, normalise_title(said.title)), {})
         part = parts.setdefault(said.album, _Part(said.album, said.release, said.group, said.year))
         part.clash = part.clash or said.place in part.places
         part.places.add(said.place)
@@ -351,7 +455,7 @@ def _joined(
 
 
 def read(
-    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+    files: list[_File],
     root: str,
     pictures: Pictures | None = None,
     *,
@@ -373,9 +477,10 @@ def read(
     out = Read()
     pictures = pictures or Pictures()
     files = files if in_order else sorted(files, key=lambda f: f[1])
-    artist_of, album_of = _joined(files)
-    parts: set[str] = set()  # the tracks on an album their own tags don't name
+    files = _credited(files)
     merged_artists = (merged or {}).get("artist", {})
+    artist_of, album_of = _joined(files, merged_artists)
+    parts: set[str] = set()  # the tracks on an album their own tags don't name
     merged_albums = (merged or {}).get("album", {})
     for file_id, path, size, mtime, duration_ms, tags in files:
         said = _said(tags)
@@ -599,18 +704,38 @@ def _genres_of(tags: dict[str, Any]) -> set[str]:
 
 async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]) -> None:
     """The items' genres, from their files' tags (replacing what they had). Their styles
-    and moods stay: those aren't in the tags, they were brought over (humpback.own_import)."""
-    keys = list(tagged)
-    genre = select(Tag.id).where(Tag.library_id == library_id, Tag.kind == "genre")
+    and moods stay: those aren't in the tags, they were brought over (humpback.own_import).
+    Only what differs is written: a read with nothing new changes none of them."""
+    wanted = {key: {g.strip()[:255] for g in genres if g.strip()} for key, genres in tagged.items()}
+    keys = list(wanted)
+    had: dict[int, dict[str, int]] = {}
     for start in range(0, len(keys), CHUNK):
+        for key, tag_id, name in await db.execute(
+            select(ItemTag.item_key, Tag.id, Tag.name)
+            .join(Tag, ItemTag.tag_id == Tag.id)
+            .where(
+                ItemTag.library_id == library_id,
+                ItemTag.item_key.in_(keys[start : start + CHUNK]),
+                Tag.library_id == library_id,
+                Tag.kind == "genre",
+            )
+        ):
+            had.setdefault(key, {})[name] = tag_id
+    gone = [
+        (key, tag_id)
+        for key in keys
+        for name, tag_id in had.get(key, {}).items()
+        if name not in wanted[key]
+    ]
+    for start in range(0, len(gone), CHUNK):
         await db.execute(
             delete(ItemTag).where(
                 ItemTag.library_id == library_id,
-                ItemTag.item_key.in_(keys[start : start + CHUNK]),
-                ItemTag.tag_id.in_(genre),
+                tuple_(ItemTag.item_key, ItemTag.tag_id).in_(gone[start : start + CHUNK]),
             )
         )
-    names = sorted({g.strip()[:255] for genres in tagged.values() for g in genres if g.strip()})
+    new = [(key, name) for key in keys for name in sorted(wanted[key] - had.get(key, {}).keys())]
+    names = sorted({name for _, name in new})
     ids: dict[str, int] = {}
     for start in range(0, len(names), CHUNK):
         values = insert(Tag).values(
@@ -623,12 +748,7 @@ async def _genres(db: AsyncSession, library_id: int, tagged: dict[int, set[str]]
             index_elements=["library_id", "kind", "name"], set_={"name": values.excluded.name}
         ).returning(Tag.name, Tag.id)
         ids.update(dict((await db.execute(upsert)).all()))
-    rows = [
-        {"library_id": library_id, "item_key": key, "tag_id": ids[g.strip()[:255]]}
-        for key, genres in tagged.items()
-        for g in genres
-        if g.strip()
-    ]
+    rows = [{"library_id": library_id, "item_key": key, "tag_id": ids[name]} for key, name in new]
     for start in range(0, len(rows), CHUNK):
         await db.execute(
             insert(ItemTag).values(rows[start : start + CHUNK]).on_conflict_do_nothing()
@@ -838,6 +958,33 @@ async def build(db: AsyncSession, server: Library) -> dict[str, int]:
         }
         for t in found.tracks.values()
     ]
+    # What was brought over from Plex goes on the rows here already (apply_brought below puts
+    # it on the table, as it did): otherwise the rows from the files differ from the table's
+    # every time, and a read with nothing new wrote the whole library again.
+    facts = {
+        key: (added, label, critic)
+        for key, added, label, critic in await db.execute(
+            select(
+                BroughtFact.item_key,
+                BroughtFact.added_at,
+                BroughtFact.label,
+                BroughtFact.critic_rating,
+            ).where(BroughtFact.library_id == sid)
+        )
+    }
+
+    def fact_of(row: dict[str, Any]) -> tuple[Any, ...] | None:
+        return facts.get(row["item_key"])
+
+    for made in (artists, albums, tracks):
+        for row in made:
+            fact = fact_of(row)
+            if fact and fact[0] is not None:
+                row["added_at"] = fact[0]
+    for row in albums:
+        fact = fact_of(row)
+        if fact and (fact[1] is not None or fact[2] is not None):
+            row["studio"] = row["studio"] or fact[1]
     stale = {
         model: await _store(db, model, sid, rows, started)
         for model, rows in ((Artist, artists), (Album, albums), (Track, tracks))

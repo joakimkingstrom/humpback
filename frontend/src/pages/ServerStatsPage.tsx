@@ -674,7 +674,7 @@ const PART_NAMES: Record<string, [string, string]> = {
   tailscale: ['Tailscale', 'Tailscale’s container, asked through its socket.'],
   cloudflare: ['Cloudflare', 'Seen from the requests that come through Cloudflare.'],
 }
-const PART_COLUMNS = 'lg:grid-cols-[15rem_1fr_7rem_1fr_7rem]'
+const PART_COLUMNS = 'lg:grid-cols-[15rem_3rem_1fr_5.5rem_1fr]'
 
 function ms(n: number | null | undefined): string {
   if (n === null || n === undefined) return '–'
@@ -704,20 +704,42 @@ function Stats({ items }: { items: [string, string, string?][] }) {
   )
 }
 
+/** CPU and memory, each its number then its bar on a wide window (the bar filling the rest of
+ * its column), each its bar then its number on a narrow one. */
 function Usage({ part, memoryTotal }: { part: ServerPart; memoryTotal: number | null }) {
   return (
     <>
-      <Bar share={(part.cpu ?? 0) / 100} className="h-1.5" />
-      <span className="text-right tabular-nums">
+      <Bar share={(part.cpu ?? 0) / 100} className="h-1.5 lg:order-2" />
+      <span className="text-right tabular-nums lg:order-1">
         {part.cpu === null || part.cpu === undefined ? '–' : `${Math.round(part.cpu)}%`}
         <span className="text-muted lg:hidden"> CPU</span>
       </span>
-      <Bar share={part.memory && memoryTotal ? part.memory / memoryTotal : 0} className="h-1.5" />
-      <span className="text-right tabular-nums">
+      <Bar share={part.memory && memoryTotal ? part.memory / memoryTotal : 0} className="h-1.5 lg:order-4" />
+      <span className="text-right tabular-nums lg:order-3">
         {part.memory === null || part.memory === undefined ? '–' : formatBytes(part.memory)}
         <span className="text-muted lg:hidden"> memory</span>
       </span>
     </>
+  )
+}
+
+/** How often the web app kept things waiting in the last hour, when it did: in amber from
+ * where the admins are told about it (and asked to think about WEB_WORKERS). */
+function BusyPill({ part }: { part: ServerPart }) {
+  const busy = part.busy_minutes ?? 0
+  if (!busy) return null
+  const often = part.busy_from != null && busy >= part.busy_from
+  return (
+    <Pill
+      tone={often ? 'converted' : 'plain'}
+      tip={`Minutes in the last hour when pages or the player waited over half a second for the web app.${
+        part.busy_from != null
+          ? ` From ${part.busy_from}, admins get a notification saying whether another web process (WEB_WORKERS) would help.`
+          : ''
+      }`}
+    >
+      {`Busy ${busy} min of 60`}
+    </Pill>
   )
 }
 
@@ -731,9 +753,10 @@ function Containers({ stats }: { stats: ServerStats }) {
     <div className="pop-card rounded-2xl border border-border bg-surface py-1">
       <div className={`${ROW} ${HEAD} ${PART_COLUMNS}`}>
         <span>Containers</span>
-        <span>CPU</span>
+        {/* Over the numbers, lined up with them on the right. */}
+        <span className="text-right">CPU</span>
         <span />
-        <span>Memory</span>
+        <span className="text-right">Memory</span>
         <span />
       </div>
       {(['web', 'worker', 'analyser'] as const).map((name) => {
@@ -742,7 +765,16 @@ function Containers({ stats }: { stats: ServerStats }) {
         const left = name === 'analyser' && part.note ? Number(part.note) : null
         return (
           <div key={name} className={row}>
-            <PartName part={name} pill={left ? <Pill>{`${formatCount(left)} ${left === 1 ? 'track' : 'tracks'} left`}</Pill> : undefined} />
+            <PartName
+              part={name}
+              pill={
+                left ? (
+                  <Pill>{`${formatCount(left)} ${left === 1 ? 'track' : 'tracks'} left`}</Pill>
+                ) : name === 'web' ? (
+                  <BusyPill part={part} />
+                ) : undefined
+              }
+            />
             <Usage part={part} memoryTotal={total} />
           </div>
         )
@@ -839,6 +871,15 @@ function Containers({ stats }: { stats: ServerStats }) {
           <Stats
             items={[
               ['Through Cloudflare', `${formatCount(cloudflare.requests ?? 0)} requests in the last hour`],
+              ...(cloudflare.through_today !== null && cloudflare.through_today !== undefined
+                ? [
+                    [
+                      'Bandwidth used',
+                      formatBytes(cloudflare.through_today),
+                      'Everything through cloudflared’s tunnel since midnight, both ways: music, pages and pictures.',
+                    ] as [string, string, string],
+                  ]
+                : []),
               ...(cloudflare.connections !== null && cloudflare.connections !== undefined
                 ? [
                     [
@@ -896,7 +937,6 @@ function TopListeners({ playingNow }: { playingNow: Set<number> }) {
   const [sort, setSort] = useState<Sort>('scrobbles')
   const top = useTopListeners(period)
   const rows = [...(top.data ?? [])].sort((a, b) => sortValue(b, sort) - sortValue(a, sort))
-  const most = rows.length ? Math.max(1, sortValue(rows[0], sort)) : 1
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -907,7 +947,9 @@ function TopListeners({ playingNow }: { playingNow: Set<number> }) {
         <div className={`${ROW} ${HEAD} ${TOP_COLUMNS}`}>
           <span />
           <span>Who</span>
-          <span>Top artist</span>
+          <span>
+            <Help text="How many of their scrobbles were by the one artist they played most.">One artist</Help>
+          </span>
           {SORTS.map((s) => (
             <span key={s} className="text-right">
               <Tooltip content={`Rank by ${SORT_NAMES[s].toLowerCase()}`}>
@@ -946,8 +988,14 @@ function TopListeners({ playingNow }: { playingNow: Set<number> }) {
                 )}
               </span>
               <span className="flex min-w-0 items-center gap-2.5 max-lg:hidden">
-                <Bar share={sortValue(t, sort) / most} className="h-2 flex-1" />
-                <Cut className="w-32 text-xs text-muted">{t.top_artist ?? ''}</Cut>
+                {t.top_artist_share !== null && t.top_artist_share !== undefined && (
+                  <>
+                    <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted">
+                      {Math.round(t.top_artist_share * 100)}%
+                    </span>
+                    <Bar share={t.top_artist_share} className="h-2 flex-1" />
+                  </>
+                )}
               </span>
               {SORTS.map((s) => (
                 <span key={s} className={`text-right tabular-nums ${s === sort ? 'font-semibold text-text' : 'text-muted max-lg:hidden'}`}>
@@ -996,8 +1044,9 @@ export function ServerStatsPage() {
         </PageTitle>
         <SwitchRow
           className="ml-auto mt-1.5 text-sm"
-          label="Streams on the icon"
-          help="Show how many streams are playing on the Server stats icon. Only for you."
+          label="Icon pulse"
+          labelFirst
+          help="The Server stats icon beats while something plays: quicker, and with more dots, the more streams there are. Only for you."
           on={counted}
           onChange={(on) => savePreferences.mutate({ server_stats_count: on })}
         />

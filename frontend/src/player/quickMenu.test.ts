@@ -318,3 +318,13 @@ it('has a collection’s, and adds to one outside Play', () => {
   }
   expect(menuItems(album, ctx({ collect })).find((i) => i.id === 'collect')!.more).toBe(true)
 })
+
+it('has Play on… after Play and Shuffle, when another of your players is open', () => {
+  const playOn = vi.fn()
+  expect(ids(album, ctx({ playOn }))).toEqual(['play', 'shuffle', 'playon', 'radio', 'artist', 'album'])
+  expect(ids(song, ctx({ playOn })).slice(0, 2)).toEqual(['play', 'playon'])
+  const item = menuItems(album, ctx({ playOn })).find((i) => i.id === 'playon')!
+  expect([item.label, item.more]).toEqual(['Play on…', true])
+  void item.action()
+  expect(playOn).toHaveBeenCalled()
+})

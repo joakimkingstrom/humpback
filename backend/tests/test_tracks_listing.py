@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
 from humpback.db import get_sessionmaker
+from humpback.db.fold import letters_first, sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -31,7 +32,12 @@ from humpback.db.models import (
     User,
     UserItemState,
 )
-from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.library.queries import (
+    VARIOUS,
+    like_pattern,
+    plays_of,
+    visible,
+)
 from humpback.sync.parse import core_title, normalise_artist
 from humpback.sync.runner import RELEASE_TYPE
 from humpback.tags.read import LYRICS_READER
@@ -168,23 +174,24 @@ async def reference(
         sort, desc, versions = "year", False, "all"
         then = ()
 
-    # By the album's artist; on a compilation of various artists, by the track's own.
-    album_artist = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    # By the album's artist; on a compilation of various artists, by the track's own. (Names
+    # by their letters and digits only, as the A to Z index files them.)
+    album_artist = sort_key(func.coalesce(Artist.title_sort, Artist.title))
     by_artist = case(
         (
             and_(
                 func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)),
                 Track.original_title.is_not(None),
             ),
-            func.lower(Track.original_title),
+            sort_key(Track.original_title),
         ),
-        else_=func.coalesce(album_artist, func.lower(Track.original_title)),
+        else_=func.coalesce(album_artist, sort_key(Track.original_title)),
     )
-    by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
+    by_title = sort_key(func.coalesce(Track.title_sort, Track.title))
     primary: dict[str, Any] = {
         "title": by_title,
         "artist": by_artist,
-        "album": func.lower(func.coalesce(Album.title_sort, Album.title)),
+        "album": sort_key(func.coalesce(Album.title_sort, Album.title)),
         "year": Album.year,
         "length": Track.duration_ms,
         "plays": plays,
@@ -195,14 +202,21 @@ async def reference(
         "format": OLD_FORMAT,
         "size": Track.file_size,
     }
-    first = primary[sort]
+
+    def way(column: str, most_first: bool) -> list[Any]:
+        # By a name: those starting with a number or a symbol after Z.
+        key = primary[column]
+        keys = [letters_first(key), key] if column in ("title", "artist", "album") else [key]
+        return [(k.desc() if most_first else k.asc()).nulls_last() for k in keys]
+
     further = []
     for key in then:
         column, _, how = key.partition(":")
-        further.append((primary[column].desc() if how else primary[column].asc()).nulls_last())
+        further += way(column, bool(how))
     order = [
-        (first.desc() if desc else first.asc()).nulls_last(),
+        *way(sort, desc),
         *further,
+        letters_first(by_artist),
         by_artist,
         Album.year.nulls_last(),
         func.lower(Album.title),
@@ -616,3 +630,66 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
             )
             got = [(row["item_key"], row["versions"]) for row in page["items"]]
             assert (got, page["total"]) == (expected, total), params
+
+
+async def test_the_index_is_where_each_letter_starts_in_the_list(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    """Tracks' index: each letter (or decade) at the position the list has it, worked out from
+    the reference's own order, with the same search and filters."""
+    from humpback.api.routes.library.albums import index_entries
+
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        user = (await db.scalars(select(User))).one()
+        conn = (await db.scalars(select(LibraryConnection))).one()
+        made = await build_library(db, user.id, conn)
+        rows = (
+            await db.execute(
+                select(
+                    Track.item_key,
+                    func.lower(func.coalesce(Track.title_sort, Track.title)),
+                    func.lower(func.coalesce(Album.title_sort, Album.title)),
+                    Album.year,
+                )
+                .outerjoin(
+                    Album,
+                    and_(
+                        Album.library_id == Track.library_id, Album.item_key == Track.album_item_key
+                    ),
+                )
+                .where(Track.library_id == conn.library_id)
+            )
+        ).all()
+        by_key = {key: (title, album, year) for key, title, album, year in rows}
+        column = {"title": 0, "album": 1, "year": 2}
+        url = f"/api/libraries/{sid}/library/tracks/index"
+        tried = 0
+        for versions in ("one", "all"):
+            for sort in column:
+                for desc in (False, True):
+                    for only in ({}, {"q": "light"}, {"tag": [made["tags"]["Folk"]]}):
+                        params = {"versions": versions, "sort": sort, "desc": desc, **only}
+                        listed, _ = await reference(
+                            db,
+                            user.id,
+                            conn,
+                            **{**params, "tag": tuple(params.get("tag", ())), "limit": 1000},
+                        )
+                        firsts = [by_key[key][column[sort]] for key, _ in listed]
+                        expected = [
+                            e.model_dump() for e in index_entries(firsts, letters=sort != "year")
+                        ]
+                        resp = await owner.get(url, params=params)
+                        assert resp.status_code == 200, (params, resp.text)
+                        assert resp.json() == expected, params
+                        tried += len(expected)
+        # (It found letters to check, and narrower jumps under some.)
+        assert tried > 50
+        whole = (await owner.get(url, params={"sort": "title"})).json()
+        assert (
+            sum(e["count"] for e in whole)
+            == (await owner.get(url.removesuffix("/index"))).json()["total"]
+        )
+        # The sorts with no letters or decades have none.
+        assert (await owner.get(url, params={"sort": "plays"})).json() == []

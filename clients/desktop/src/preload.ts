@@ -27,8 +27,9 @@ const CHANNEL = {
   accessSeen: 'humpback:access-seen',
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
+  openLink: 'humpback:open-link',
 }
-const BRIDGE_VERSION = 5
+const BRIDGE_VERSION = 8
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
@@ -122,6 +123,7 @@ if (location.protocol === 'file:') {
     signInWithBrowser: (): Promise<BrowserSignIn> => ipcRenderer.invoke(CHANNEL.signInBrowser),
     cancelSignIn: () => ipcRenderer.send(CHANNEL.cancelSignIn),
     accessSeen: (): Promise<boolean> => ipcRenderer.invoke(CHANNEL.accessSeen),
+    openLink: (link: string) => ipcRenderer.send(CHANNEL.openLink, link),
   }
   contextBridge.exposeInMainWorld('humpback', { native })
   // On a sign-in page away from your server (the app says which), the page's two-finger swipes

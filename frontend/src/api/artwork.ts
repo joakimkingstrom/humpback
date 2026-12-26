@@ -2,9 +2,10 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useEffect, useState } from 'react'
 import { api, postRaw, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
+import { isPluginTab, pluginPictures, type PluginTab } from './plugins'
 
 export type ArtworkStatus = Schemas['ArtworkStatusIn']['status']
-export type CandidateSource = 'fanart' | 'search'
+export type CandidateSource = 'fanart' | 'search' | PluginTab
 export type SourceSpec = Schemas['SourceSpec']
 export type Transform = Schemas['Transform']
 
@@ -63,11 +64,13 @@ export function useCandidates(libraryId: number, key: number, source: CandidateS
     enabled,
     staleTime: 10 * 60_000,
     queryFn: () =>
-      unwrap(
-        api.GET('/api/libraries/{library_id}/artwork/artists/{item_key}/candidates', {
-          params: { path: { library_id: libraryId, item_key: key }, query: { source } },
-        }),
-      ),
+      isPluginTab(source)
+        ? pluginPictures(libraryId, source, { artist: key })
+        : unwrap(
+            api.GET('/api/libraries/{library_id}/artwork/artists/{item_key}/candidates', {
+              params: { path: { library_id: libraryId, item_key: key }, query: { source } },
+            }),
+          ),
   })
 }
 

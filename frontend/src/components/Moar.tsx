@@ -12,7 +12,7 @@ import { Help } from './ui'
  * after any MOAR! added before). The caret beside it opens what MOAR! adds: more by this
  * artist (from the deep cuts to the favourites), or something that sounds like this.
  */
-export function MoarButton({ big = false }: { big?: boolean }) {
+export function MoarButton({ big = false, className = '' }: { big?: boolean; className?: string }) {
   const player = usePlayer()
   const { moar_mode } = usePlayerSettings()
   const [busy, setBusy] = useState(false)
@@ -21,7 +21,9 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   if (player.libraryId === null) return null
   const tip = moar_mode === 'artist' ? 'Another track by this artist, next' : 'A track that sounds like this one, next'
   return (
-    <span className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
+    <span
+      className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''} ${className}`}
+    >
       <Tooltip content={tip}>
         <button
           type="button"
@@ -136,9 +138,9 @@ function MoarSettings({
       role="dialog"
       aria-label="What MOAR! adds"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[340px] rounded-xl border border-border bg-surface p-3.5 text-text shadow-2xl"
+      className="z-50 w-[340px] rounded-xl border border-border glass bg-surface p-3.5 text-text shadow-2xl"
     >
-      <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">MOAR! adds, right after this track</h4>
+      <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">MOAR! adds</h4>
       {option(
         'artist',
         'More by this artist',

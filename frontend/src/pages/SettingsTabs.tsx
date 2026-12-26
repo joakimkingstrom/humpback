@@ -35,7 +35,7 @@ const HOLD_LENGTHS: { value: number; label: string }[] = [
 const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
   { value: 'next', label: 'Play next' },
   { value: 'queue', label: 'Add to the queue' },
-  { value: 'menu', label: 'Open the quick menu' },
+  { value: 'menu', label: 'Quick menu' },
   { value: 'artist', label: 'Go to the artist' },
   { value: 'album', label: 'Go to the album' },
 ]
@@ -90,7 +90,7 @@ export function Playing({ part }: { part: PlayingPart }) {
             <span className="min-w-0">
               <span id="hold-does" className="block font-medium">
                 <Help text="With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a message says what happened.">
-                  Holding a track, an album or an artist
+                  Holding
                 </Help>
               </span>
             </span>
@@ -154,7 +154,7 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <span>
           <span className="font-medium">
             <Help text="What you play is added to your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). When off, nothing is recorded, for testing (a staging build) or listening privately. While it’s off, the play bar shows it.">
-              Record what plays
+              On
             </Help>
           </span>
         </span>
@@ -190,9 +190,9 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
             label="After an album"
             value={settings.autoplay_albums}
             options={[
-              ['next', 'Their next album'],
-              ['previous', 'The one before'],
-              ['radio', 'A radio'],
+              ['next', 'Next album'],
+              ['previous', 'Previous album'],
+              ['radio', 'Radio'],
             ]}
             onChange={(autoplay_albums) => put({ autoplay_albums })}
             size="sm"
@@ -223,14 +223,14 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
 function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
   return (
     <Card
-      help="How tracks are streamed to you. Humpback converts files above this quality (to AAC, or hi-res to CD quality), and formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, in a second or two, and kept for a while. Other files are sent as they are."
+      help="How tracks are streamed to you. Humpback converts files above this quality (to AAC, or hi-res to CD quality), and formats this browser can’t play (ALAC in Chrome, DSD, WavPack, APE). Each track is converted once, in a second or two, and kept for a while. Other files are sent as they are.\n\nWi-Fi includes wired. Only some browsers report when they’re on mobile data (Chrome on Android does, Safari doesn’t). Where it can’t be detected, Wi-Fi’s quality is used."
       title="Quality"
     >
       <div className="space-y-4 text-sm">
         {(
           [
-            ['quality', 'quality-home', 'On Wi-Fi and wired'],
-            ['quality_mobile', 'quality-mobile', 'On mobile data'],
+            ['quality', 'quality-home', 'Wi-Fi'],
+            ['quality_mobile', 'quality-mobile', 'Mobile data'],
           ] as const
         ).map(([key, id, name]) => (
           <div key={key} className="flex flex-wrap items-center justify-between gap-3">
@@ -246,10 +246,6 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
             />
           </div>
         ))}
-        <p className="text-xs text-muted">
-          Only some browsers report when they&rsquo;re on mobile data (Chrome on Android does, Safari doesn&rsquo;t). Where it can&rsquo;t
-          be detected, the first is used.
-        </p>
       </div>
     </Card>
   )
@@ -272,7 +268,10 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
   )
   const on = settings.loudness
   return (
-    <Card title="Loudness levelling">
+    <Card
+      title="Loudness levelling"
+      help="In Safari, levelling can only lower the volume (so AirPlay keeps working), and on iPhone or iPad web pages can’t change the volume at all. Casting plays at the TV’s own level."
+    >
       <div className="space-y-4 text-sm">
         {row(
           'lv-on',
@@ -331,10 +330,6 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
           'Multichannel files (5.1 and similar) played as stereo, with the centre and surround channels mixed into left and right.',
           <Switch on={settings.downmix} onChange={(downmix) => put({ downmix })} labelledBy="lv-down" />,
         )}
-        <p className="text-xs text-muted">
-          In Safari, levelling can only lower the volume (so AirPlay keeps working), and on iPhone or iPad web pages can’t change the volume
-          at all. Casting plays at the TV’s own level.
-        </p>
       </div>
     </Card>
   )
@@ -353,7 +348,7 @@ function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
   return (
     <div className={`mt-4 text-sm ${byArtist ? '' : 'opacity-50'}`}>
       <span className="block font-medium">
-        <Help text="Track popularity (Last.fm) and your ratings, combined.">More by the artist: which tracks</Help>
+        <Help text="Track popularity (Last.fm) and your ratings, combined.">Which tracks</Help>
       </span>
       <span className="mt-2 flex items-center gap-3 text-xs text-muted">
         <span>Deep cuts</span>
@@ -400,6 +395,18 @@ export function Fades() {
                   </span>
                 </span>
               </label>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-medium">
+                  <Help text="Spoken intros and outros, like a DJ or the band talking, are skipped, so each track starts and ends with its music. Talk under three seconds, tracks that are mostly talk, and tracks in a row from one album are left as they are. It needs the sound analysis.">
+                    Skip talk at the start and end
+                  </Help>
+                </span>
+                <Switch
+                  on={settings.skip_talk ?? false}
+                  onChange={(skip_talk) => put({ skip_talk })}
+                  label="Skip talk at the start and end"
+                />
+              </div>
               {dev && (
                 <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="-ml-3">
                   <FoldChevron open={advanced} />
@@ -533,7 +540,7 @@ export function Radios() {
               <span>
                 <span className="block font-medium">
                   <Help text="Fewest for tracks that are a little apart, most for tracks far apart, on what’s playing and on stations. Tracks that already sound alike get none: the queue shows they’re already close enough.">
-                    Number of tracks the DJ adds
+                    Tracks added
                   </Help>
                 </span>
               </span>
@@ -572,8 +579,8 @@ export function Radios() {
               label="What MOAR! adds"
               value={settings.moar_mode}
               options={[
-                ['artist', 'More by the artist'],
-                ['alike', 'Something that sounds like it'],
+                ['artist', 'By the artist'],
+                ['alike', 'Sounds alike'],
               ]}
               onChange={(moar_mode) => put({ moar_mode })}
             />
@@ -644,12 +651,12 @@ export function PlayLayout() {
                 />,
               )}
               {row(
-                'Only the header, when it has a picture',
+                'Hide round picture',
                 'Hides the round artist picture on their page when the header has a picture. Their logo is on it, or their name when there’s no logo.',
                 <Switch
                   on={settings.hide_artist_picture ?? false}
                   onChange={(hide_artist_picture) => put({ hide_artist_picture })}
-                  label="Only the header, when it has a picture"
+                  label="Hide round picture"
                 />,
               )}
             </div>
@@ -660,11 +667,11 @@ export function PlayLayout() {
                 'The cover',
                 'Which side of the screen it’s on.',
                 <Segmented
-                  label="The cover in now playing"
+                  label="The cover"
                   value={settings.cover_side}
                   options={[
-                    ['left', 'On the left'],
-                    ['right', 'On the right'],
+                    ['left', 'Left'],
+                    ['right', 'Right'],
                   ]}
                   onChange={(cover_side) => put({ cover_side })}
                 />,
@@ -676,7 +683,7 @@ export function PlayLayout() {
                   label="The track list"
                   value={settings.track_list}
                   options={[
-                    ['flip', 'Turns the cover over'],
+                    ['flip', 'Flips over'],
                     ['fade', 'Fades in'],
                   ]}
                   onChange={(track_list) => put({ track_list })}
@@ -773,7 +780,7 @@ function FadeLength({
 export function Appearance() {
   const me = useMe()
   const save = useSetPreferences()
-  const [theme, setChoice, choice] = useTheme()
+  const [, setChoice, choice, theme] = useTheme()
   const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
@@ -788,7 +795,7 @@ export function Appearance() {
                 className="mt-0.5"
                 checked={Boolean(prefs?.theme)}
                 onChange={(e) => {
-                  // The account keeps light or dark: the system's is each device's own.
+                  // The account keeps a theme: the system's is each device's own.
                   if (e.target.checked && choice === 'system') setChoice(theme)
                   // (And the style with it: Soft or Pop.)
                   save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })
@@ -797,7 +804,7 @@ export function Appearance() {
               <span>
                 <span className="font-medium">
                   <Help text="Saved to your account, so every device you sign in on uses it (System becomes the theme currently shown). When off, each browser keeps its own.">
-                    Use this theme and style on all your devices
+                    Same on all devices
                   </Help>
                 </span>
               </span>

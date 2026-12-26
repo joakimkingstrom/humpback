@@ -69,7 +69,7 @@ async def through_access(
     if request.cookies.get(SIGNED_OUT) or not access.token_of(request):
         return None
     claimed = await access.claimed(request, db, settings, get_http(request))
-    user = await identities.user_of(db, claimed) if claimed else None
+    user = await identities.user_of_access(db, claimed) if claimed else None
     if user is None:
         return None
     user.last_login_at = dt.datetime.now(dt.UTC)

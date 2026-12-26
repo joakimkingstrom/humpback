@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 import httpx
 import pytest
@@ -12,7 +13,7 @@ from sqlalchemy import select, update
 from humpback.api.routes import statuses
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import ScrobbleTarget, User
+from humpback.db.models import Notification, ScrobbleTarget, User
 from humpback.notifications import check
 from tests.fakes import CSRF, FakePlex
 from tests.own import connection, owner_with_own_library, signed_in
@@ -103,3 +104,88 @@ async def test_notifications(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         ("SearXNG (image search) isn't working", False, None)
     ]
     assert back["unread"] == 1
+
+
+async def test_a_fixed_problem_leaves_the_bell(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
+    monkeypatch.setattr(statuses, "_searxng", None)
+    searxng = plex.router.get("http://searxng:8080/healthz").mock(return_value=httpx.Response(500))
+    owner, _ = await owner_with_own_library(app)
+    assert await run_check() == 1
+    [problem] = (await owner.get("/api/notifications")).json()["items"]
+    assert problem["title"] == "SearXNG (image search) isn't working"
+
+    searxng.mock(return_value=httpx.Response(200, text="OK"))
+    monkeypatch.setattr(statuses, "_searxng", None)
+    assert await run_check() == 0
+    assert (await owner.get("/api/notifications")).json() == {"items": [], "unread": 0}
+
+
+async def test_several_of_a_type_close_together_are_one(app: FastAPI, plex: FakePlex) -> None:
+    owner, _ = await owner_with_own_library(app)
+    now = dt.datetime.now(dt.UTC)
+
+    async def add(key: str, title: str, hours_ago: float, *, instance: bool = False) -> None:
+        async with get_sessionmaker()() as db:
+            me = await db.scalar(select(User.id).where(User.username == "owner"))
+            at = now - dt.timedelta(hours=hours_ago)
+            db.add(Notification(
+                key=key, user_id=None if instance else me, level="info", title=title,
+                detail=f"About {key}", link="/somewhere", first_at=at, updated_at=at,
+            ))  # fmt: skip
+            await db.commit()
+
+    async def bell() -> dict[str, Any]:
+        found: dict[str, Any] = (await owner.get("/api/notifications")).json()
+        return found
+
+    await add("new-music:1:a", "New in your library: 2 albums", 9)
+    await add("new-music:1:b", "New in your library: 1 album", 4)
+    await add("gigs:went:1:5", "Did you go to Radiohead?", 3)
+    await add("new-music:1:old", "New in your library: 7 albums", 30)  # too long before
+    await add("shared:offer:1", "Away shares a library with you", 2)
+    await add("shared:offer:2", "Home shares a library with you", 2.5)  # each has its Add
+
+    listed = await bell()
+    assert [n["title"] for n in listed["items"]] == [
+        "Away shares a library with you",
+        "Home shares a library with you",
+        "Did you go to Radiohead?",
+        "New in your library",
+        "New in your library: 7 albums",
+    ]
+    assert listed["unread"] == 5
+    one = listed["items"][3]
+    assert (len(one["ids"]), one["detail"]) == (2, None)
+    assert one["parts"] == [
+        {"title": "1 album", "detail": "About new-music:1:b"},
+        {"title": "2 albums", "detail": "About new-music:1:a"},
+    ]
+    alone = listed["items"][2]
+    assert (alone["ids"], alone["parts"]) == ([alone["id"]], [])
+
+    # Read, then one more comes: it joins them, and they're unread again.
+    await owner.post("/api/notifications/read", json={}, headers=CSRF)
+    await add("new-music:1:c", "New in your library: 1 new artist", 0)
+    listed = await bell()
+    assert listed["unread"] == 1
+    one = listed["items"][0]
+    assert (one["read"], [p["title"] for p in one["parts"]]) == (
+        False,
+        ["1 new artist", "1 album", "2 albums"],
+    )
+
+    # Dismissed: all of them, and the next one starts again alone.
+    for i in one["ids"]:
+        await owner.post(f"/api/notifications/{i}/dismiss", headers=CSRF)
+    await add("new-music:1:d", "New in your library: 3 albums", 0)
+    titles = [n["title"] for n in (await bell())["items"]]
+    assert "New in your library: 3 albums" in titles and "New in your library" not in titles
+
+    # The instance's say how many, with each one's own part of its title.
+    await add("stuck:plugin-update:x", "An update for X", 1, instance=True)
+    await add("stuck:plugin-update:y", "An update for Y", 1.5, instance=True)
+    update = next(n for n in (await bell())["items"] if n["title"] == "Updates for 2 plugins")
+    assert (update["instance"], [p["title"] for p in update["parts"]]) == (True, ["X", "Y"])

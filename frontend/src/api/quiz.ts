@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
+import type { Turns } from './parties'
 
 export type QuizLevel = Schemas['QuizIn']['level']
 export type QuizKind = Schemas['QuizKindOut']['kind']
@@ -25,6 +26,27 @@ export function levelName(level: QuizLevel): string {
   return LEVELS.find(([l]) => l === level)?.[1] ?? level
 }
 
+/** How each choice shows: before the answer, only the one picked stands out; after it, the
+ * right one, and the one picked if it was wrong. (The answer comes from the server only once
+ * the question is answered.) */
+export type ChoiceState = 'open' | 'chosen' | 'right' | 'wrong' | 'other'
+export function choiceStates(count: number, chosen: number | null | undefined, result: QuizAnswer | null): ChoiceState[] {
+  return Array.from({ length: count }, (_, i) =>
+    result === null ? (chosen === i ? 'chosen' : 'open') : i === result.answer ? 'right' : chosen === i ? 'wrong' : 'other',
+  )
+}
+
+/** What an answer was, in a word or two. */
+export function verdict(
+  result: QuizAnswer,
+  chosen: number | null | undefined,
+  skipped: boolean,
+): { text: string; tone: 'ok' | 'danger' | 'muted' } {
+  if (result.correct) return { text: `Right: ${result.points} points`, tone: 'ok' }
+  if (skipped) return { text: 'Skipped', tone: 'muted' }
+  return { text: chosen === null ? 'Out of time' : 'Not that one', tone: 'danger' }
+}
+
 /** Each kind of question: what there is to ask about, and what it needs first. */
 export function useQuizKinds(libraryId: number) {
   return useQuery({
@@ -35,11 +57,14 @@ export function useQuizKinds(libraryId: number) {
 }
 
 /** A new game: ten questions at the level chosen (their answers stay on the server). An
- * adaptive game comes with its first question; each answer brings the next. */
+ * adaptive game comes with its first question; each answer brings the next. Taking turns:
+ * `each` questions for each player, in turn. */
 export function useStartQuiz(libraryId: number) {
   return useMutation({
-    mutationFn: (level: QuizLevel) =>
-      unwrap(api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level } })),
+    mutationFn: ({ level, turns = null }: { level: QuizLevel; turns?: Turns | null }) =>
+      unwrap(
+        api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level, ...(turns ?? {}) } }),
+      ),
   })
 }
 
@@ -50,7 +75,7 @@ export function useAnswerQuiz() {
     mutationFn: ({ game, ...body }: { game: number; question: number; choice: number | null; ms: number }) =>
       unwrap(api.POST('/api/quiz/{game_id}/answers', { params: { path: { game_id: game } }, body })),
     onSuccess: (out) => {
-      if (out.finished) void qc.invalidateQueries({ queryKey: ['quiz', 'leaderboard'] })
+      if (out.finished) void qc.invalidateQueries({ queryKey: out.scores ? ['parties'] : ['quiz', 'leaderboard'] })
     },
   })
 }

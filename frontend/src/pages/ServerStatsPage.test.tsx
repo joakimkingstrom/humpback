@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ServerStatsButton } from '../components/ServerStatsButton'
@@ -7,6 +7,7 @@ import { ServerStatsPage } from './ServerStatsPage'
 
 let admin = true
 let counted = true
+let others = 2
 let links = true
 let saved: unknown[] = []
 let spans: (string | null)[] = []
@@ -90,7 +91,7 @@ function stats() {
     kbps: 768,
     sent_today: 4_200_000_000,
     parts: [
-      { part: 'web', cpu: 3.2, memory: 620_000_000 },
+      { part: 'web', cpu: 3.2, memory: 620_000_000, busy_minutes: 16, busy_from: 15 },
       { part: 'analyser', cpu: 40, memory: 1_900_000_000, note: '412' },
       { part: 'database', typical_ms: 1.4, slow_ms: 5.8, connections: 7, connections_max: 100 },
       { part: 'media', typical_ms: 12, slow_ms: 70, files_open: 2 },
@@ -103,6 +104,7 @@ function stats() {
 beforeEach(() => {
   admin = true
   counted = true
+  others = 2
   links = true
   saved = []
   spans = []
@@ -128,7 +130,7 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/libraries') return json([{ id: 5, name: 'Home', kind: 'own', is_owner: true, music_section_keys: [] }])
       if (url.pathname === '/api/server-stats') return json(stats())
-      if (url.pathname === '/api/server-stats/streams') return json({ streams: 3 })
+      if (url.pathname === '/api/server-stats/streams') return json({ streams: 3, others })
       if (url.pathname === '/api/server-stats/history') {
         spans.push(url.searchParams.get('span'))
         return json({
@@ -144,8 +146,26 @@ beforeEach(() => {
         return json(
           week
             ? [
-                { user_id: 2, username: 'maja', thumb_url: null, scrobbles: 288, hours: 17, sent: 3_900_000_000, top_artist: 'Paramore' },
-                { user_id: 1, username: 'owner', thumb_url: null, scrobbles: 402, hours: 26.5, sent: 1_000_000_000, top_artist: 'Kyuss' },
+                {
+                  user_id: 2,
+                  username: 'maja',
+                  thumb_url: null,
+                  scrobbles: 288,
+                  hours: 17,
+                  sent: 3_900_000_000,
+                  top_artist: 'Paramore',
+                  top_artist_share: 0.23,
+                },
+                {
+                  user_id: 1,
+                  username: 'owner',
+                  thumb_url: null,
+                  scrobbles: 402,
+                  hours: 26.5,
+                  sent: 1_000_000_000,
+                  top_artist: 'Kyuss',
+                  top_artist_share: 0.37,
+                },
               ]
             : [],
         )
@@ -215,6 +235,8 @@ describe('Server stats', () => {
     expect(await screen.findByText('6.1')).toBeTruthy()
     expect(screen.getByText('of 16.0 GB')).toBeTruthy()
     expect(screen.getByText('412 tracks left')).toBeTruthy()
+    // The web app kept things waiting for a quarter of the hour: in amber.
+    expect(screen.getByText('Busy 16 min of 60').className).toContain('text-warn')
     expect(screen.getByText('7 of 100')).toBeTruthy()
     expect(screen.getByText('Connected')).toBeTruthy()
     expect(screen.getByText('1,204 requests in the last hour')).toBeTruthy()
@@ -240,7 +262,10 @@ describe('Server stats', () => {
 
   it('ranks the top listeners by what’s chosen', async () => {
     renderAt('/server')
-    await screen.findByText('Kyuss')
+    // (Not who their top artist is: how many of their scrobbles were that one artist's.)
+    await screen.findByText('23%')
+    expect(screen.getByText('37%')).toBeTruthy()
+    expect(screen.queryByText('Kyuss')).toBeNull()
     const names = () => screen.getAllByText(/^(maja|owner)$/).map((n) => n.textContent)
     const ranked = () => names().slice(-2)
     expect(ranked()).toEqual(['owner', 'maja'])
@@ -250,18 +275,28 @@ describe('Server stats', () => {
     expect(await screen.findByText('Nobody has listened in this time.')).toBeTruthy()
   })
 
-  it('puts the number of streams on the icon, unless turned off', async () => {
+  it('makes the icon beat while others play, a dot a stream, unless turned off', async () => {
     renderAt('/server')
     const icon = await screen.findByRole('link', { name: 'Server stats: 3 streams playing' })
-    expect(within(icon).getByText('3')).toBeTruthy()
+    expect(icon.querySelector('svg.heartbeat')).toBeTruthy()
+    // (The admin's own stream isn't one of them.)
+    expect(icon.querySelectorAll('.heartbeat-dot')).toHaveLength(2)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(saved.at(-1)).toMatchObject({ server_stats_count: false }))
   })
 
-  it('shows the icon without the number when turned off', async () => {
+  it('keeps the icon still while only the admin plays', async () => {
+    others = 0
+    renderAt('/server')
+    const icon = await screen.findByRole('link', { name: 'Server stats: 3 streams playing' })
+    expect(icon.querySelector('svg.heartbeat')).toBeNull()
+  })
+
+  it('keeps the icon still when turned off', async () => {
     counted = false
     renderAt('/server')
-    expect(await screen.findByRole('link', { name: 'Server stats' })).toBeTruthy()
+    const icon = await screen.findByRole('link', { name: 'Server stats' })
+    expect(icon.querySelector('svg.heartbeat')).toBeNull()
   })
 
   it('is for admins only', async () => {

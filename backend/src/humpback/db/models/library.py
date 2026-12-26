@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from humpback.db.fold import TITLE_KEY
 from humpback.db.models.base import Base
 
 
@@ -71,6 +72,10 @@ class _LibraryItem:
     mbid: Mapped[str | None] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(Text)
     title_sort: Mapped[str | None] = mapped_column(Text)
+    # What it's put in order by, A to Z: its sort title (else its title) by its letters and
+    # digits, as the letter index files it (see humpback.db.fold). Worked out by Postgres
+    # whenever the row is written, so lists don't fold every name for each request.
+    title_key: Mapped[str] = mapped_column(Text, Computed(TITLE_KEY, persisted=True))
     summary: Mapped[str | None] = mapped_column(Text)
     thumb: Mapped[str | None] = mapped_column(Text)
     art: Mapped[str | None] = mapped_column(Text)
@@ -370,7 +375,7 @@ class AboutText(Base):
     __tablename__ = "about_texts"
 
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
-    source: Mapped[str] = mapped_column(String(24), primary_key=True)
+    source: Mapped[str] = mapped_column(String(48), primary_key=True)
     text: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[str | None] = mapped_column(String(40))
@@ -390,8 +395,9 @@ class AboutText(Base):
 
 
 class AlbumColour(Base):
-    """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
-    was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""
+    """An album cover's main colour and its accent (worker, from a small thumbnail). `thumb` is
+    the cover it was taken from: a new cover is looked at again. No colour: the cover couldn't
+    be read."""
 
     __tablename__ = "album_colours"
     __table_args__ = (PrimaryKeyConstraint("library_id", "item_key"),)
@@ -405,6 +411,9 @@ class AlbumColour(Base):
     lightness: Mapped[float | None] = mapped_column(Float)  # 0-1
     # How light the whole cover is, 0-1 (relative luminance): light or dark backgrounds.
     brightness: Mapped[float | None] = mapped_column(Float)
+    # Its liveliest colour (cover_colours.accent_colour), for the apps' colours from what's
+    # playing; none for a cover without colour (black, grey, white).
+    accent: Mapped[str | None] = mapped_column(String(7))
     # cover_colours.METHOD it was worked out with (older: worked out again).
     method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     checked_at: Mapped[dt.datetime]
@@ -429,7 +438,7 @@ class AlbumCover(Base):
     mbid: Mapped[str | None] = mapped_column(String(64))
     # "This one's fine": left out of the lists of covers to improve.
     kept: Mapped[bool] = mapped_column(default=False)
-    source: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str | None] = mapped_column(String(48))  # (a plugin's: "plugin:<id>")
     source_url: Mapped[str | None] = mapped_column(Text)
     applied_at: Mapped[dt.datetime | None]
     applied_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

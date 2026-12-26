@@ -84,7 +84,7 @@ function show() {
 
 it('lets an admin point the own library at the music folder and read it', async () => {
   show()
-  const folder = await screen.findByLabelText('The music folder, as the worker sees it')
+  const folder = await screen.findByLabelText('Music folder')
   expect((folder as HTMLInputElement).value).toBe('/music')
   fireEvent.change(folder, { target: { value: '/media/music' } })
   fireEvent.click(screen.getByRole('button', { name: 'Scan the folder' }))
@@ -106,7 +106,7 @@ it('tells everyone else it’s there, with nothing to set up', async () => {
   admin = false
   show()
   expect(await screen.findByText(/Everyone here sees it/)).toBeTruthy()
-  expect(screen.queryByLabelText('The music folder, as the worker sees it')).toBeNull()
+  expect(screen.queryByLabelText('Music folder')).toBeNull()
   expect(asked).toEqual([])
 })
 

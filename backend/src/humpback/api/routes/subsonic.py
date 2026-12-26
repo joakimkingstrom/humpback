@@ -12,7 +12,6 @@ jukebox) answers empty where an empty list is an honest answer, and "not here" o
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import logging
 from collections.abc import Awaitable, Callable
@@ -25,7 +24,15 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import app_passwords, own_library, own_playlists, own_plays, sharing, sonic_file
+from humpback import (
+    app_passwords,
+    own_library,
+    own_playlists,
+    own_plays,
+    sharing,
+    sonic_file,
+    work_pool,
+)
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.middleware import RateLimiter
 from humpback.api.ratelimit import _client_key
@@ -63,12 +70,13 @@ from humpback.player import transcode
 from humpback.player.guest_dj import evenly
 from humpback.player.own_ears import KIND, OwnEars
 from humpback.plex.server import client_for
+from humpback.ratings import scale as rating_scale
 from humpback.ratings.service import NotRateable, set_rating
 from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
 from humpback.server_stats import playing as live_playing
 from humpback.subsonic import shapes
 from humpback.subsonic.respond import Failed, answer
-from humpback.subsonic.shapes import STAR, Reader, ident, parse, sort_key, stamp
+from humpback.subsonic.shapes import Reader, ident, parse, sort_key, stamp
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/rest", include_in_schema=False)
@@ -99,7 +107,9 @@ class Call:
 
     @property
     def reader(self) -> Reader:
-        return Reader(self.db, self.conn, self.user.id)
+        return Reader(
+            self.db, self.conn, self.user.id, rating_scale.of(self.user.preferences).starred_at
+        )
 
     @property
     def library_id(self) -> int:
@@ -526,7 +536,7 @@ async def album_list(c: Call) -> dict[str, Any]:
     elif kind == "alphabeticalByArtist":
         query = query.order_by(sort_key(Artist), sort_key(Album), Album.item_key)
     elif kind == "starred":
-        query = query.where(state.user_rating >= STAR).order_by(
+        query = query.where(state.user_rating >= c.reader.star).order_by(
             state.last_rated_at.desc().nulls_last(), Album.item_key
         )
     elif kind == "byYear":
@@ -588,14 +598,14 @@ async def starred(c: Call) -> dict[str, Any]:
     songs_q, s_state = shapes.song_select(r)
     found = {
         "artist": await shapes.artists(
-            r, artists_q.where(a_state.user_rating >= STAR).order_by(sort_key(Artist))
+            r, artists_q.where(a_state.user_rating >= r.star).order_by(sort_key(Artist))
         ),
         "album": await shapes.albums(
-            r, albums_q.where(b_state.user_rating >= STAR).order_by(sort_key(Album))
+            r, albums_q.where(b_state.user_rating >= r.star).order_by(sort_key(Album))
         ),
         "song": await shapes.songs(
             r,
-            songs_q.where(s_state.user_rating >= STAR).order_by(
+            songs_q.where(s_state.user_rating >= r.star).order_by(
                 s_state.last_rated_at.desc().nulls_last(), Track.item_key
             ),
         ),
@@ -740,9 +750,13 @@ async def sonic_path(c: Call) -> dict[str, Any]:
             )
         ).all()
     )
-    numbers = await asyncio.to_thread(
-        sonic_file.vectors, c.settings.data_dir, KIND, list(audio.values())
-    )
+    # (In a process of its own: see humpback.work_pool. Too slow, and none are scored.)
+    try:
+        numbers = await work_pool.quick(
+            sonic_file.vectors, c.settings.data_dir, KIND, list(audio.values())
+        )
+    except work_pool.Unanswered:
+        numbers = {}
     first = numbers.get(audio.get(start, ""))
     scores = {}
     for key in keys:
@@ -1131,18 +1145,23 @@ def _starrable(c: Call) -> list[int]:
 
 @method("star")
 async def star(c: Call) -> None:
-    """A star is five stars here."""
+    """A star is five stars here, or a like for someone who rates with likes."""
+    star = rating_scale.of(c.user.preferences).star
     for key in _starrable(c):
-        await _rate(c, key, STAR)
+        await _rate(c, key, star)
 
 
 @method("unstar")
 async def unstar(c: Call) -> None:
-    """The star taken away: the five-star rating cleared (any other rating isn't a star,
-    and stays)."""
+    """The star taken away: the five-star rating (or the like) cleared; any other rating
+    isn't a star, and stays."""
     for key in _starrable(c):
         state = await c.db.get(UserItemState, (c.user.id, c.library_id, key))
-        if state is not None and state.user_rating is not None and state.user_rating >= STAR:
+        if (
+            state is not None
+            and state.user_rating is not None
+            and state.user_rating >= c.reader.star
+        ):
             await _rate(c, key, None)
 
 

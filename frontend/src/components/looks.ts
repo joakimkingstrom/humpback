@@ -27,6 +27,20 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
   return `inline-flex items-center justify-center ${round ? 'rounded-full' : 'rounded-lg'} font-semibold transition-colors ${sizes[size]} ${variants[variant]}`
 }
 
+/** The glass of what frames the page: the header, the sidebar beside it, and the side panels'
+ * strips (About and lyrics' tabs, the queue's title and Save this session), see-through, with
+ * the glow and the page blurred under them. (On a layer of its own, index.css, so the popovers
+ * that open from them blur the page too.) */
+export const frameGlass = 'frame-glass'
+
+/** The bar at the top of a side panel (About and lyrics' tabs, the queue's title): the header's
+ * glass, and one height, so the two line up side by side. */
+export const panelBar = `flex h-15 shrink-0 items-center gap-1 ${frameGlass}`
+
+/** The glass of the play bar along the foot, with what scrolls under it blurred. (On a layer of
+ * its own, as frameGlass is.) */
+export const barGlass = 'bar-glass'
+
 /** A round icon button over a picture (now playing's controls), frosted: add its colours
  * (bg-surface/50 text-muted when it's off). */
 export const roundButton =
@@ -39,7 +53,9 @@ export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:
 /** The header's own buttons (Home, Library, Mixes, Settings, and the library switch beside
  * them): quiet until hovered, filled when it's where you are. */
 export const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+  `relative z-[1] rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'marked-on text-text' : 'text-muted hover:text-text'}`
+/** The background behind the header's page you're on: one, sliding from page to page. */
+export const NAV_ON = 'pop-on rounded-lg bg-surface-2'
 
 /** An outlined pill in the header: the way back to Explore, and Play's library switch (`on`:
  * its menu open). Without `inline-flex`, for the one that's hidden on a phone. */
@@ -49,12 +65,13 @@ export const navOutlinePill = (on = false) =>
 /** The header's mode switch, an on/off switch with words: Explore off, Play on (the accent
  * behind it). Its track (`on`: Play), the knob sliding under the mode you're in, and each
  * word. Without `grid`, for the one that's hidden on a phone. */
-export const modeTrack = (on: boolean) =>
-  `pop-mode relative grid-cols-2 items-center h-8.5 rounded-full border border-transparent p-0.5 transition-colors duration-300 motion-reduce:transition-none ${on ? 'bg-accent' : 'bg-surface-2 hover:bg-border'}`
+// (Framed as the other toggles are (Segmented), the chosen side on the accent pill.)
+export const modeTrack = () =>
+  'pop-mode seg-morph relative grid-cols-2 items-center h-8.5 rounded-lg border border-border bg-surface-2 p-0.5'
 export const modeKnob = (on: boolean) =>
-  `pop-mode-knob pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-full bg-surface shadow transition-transform duration-300 ease-out motion-reduce:transition-none ${on ? 'translate-x-full' : 'translate-x-0'}`
-export const modeWord = (here: boolean, on: boolean) =>
-  `relative flex h-full items-center justify-center px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${here ? 'text-text' : on ? 'text-on-accent' : 'text-muted'}`
+  `pop-mode-knob seg-pill pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-accent shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none ${on ? 'translate-x-full' : 'translate-x-0'}`
+export const modeWord = (here: boolean) =>
+  `relative flex h-full items-center justify-center px-3 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none ${here ? 'text-on-accent' : 'text-muted hover:text-text'}`
 
 /** A menu of the header's (Library, Mixes, the library switch): its panel, and each item. */
 export const navMenuPanel = 'flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl'
@@ -104,3 +121,7 @@ export const infoTab = (on: boolean) =>
 export const infoRoundIcon = 'flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text'
 /** A name in an info panel that opens what it names. */
 export const infoLink = 'rounded-sm text-left underline decoration-border underline-offset-2 hover:decoration-accent'
+
+/** The underline under the tab you're on (the classes the tab itself had: so the styles that
+ * box it instead box the marker). */
+export const TAB_ON = 'border-b-2 border-accent'

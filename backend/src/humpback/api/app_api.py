@@ -22,8 +22,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 14
-API_OLDEST = 8
+API_LEVEL = 49
+API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
 
@@ -42,14 +42,29 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/library/albums/{{item_key}}"),
     ("get", f"{L}/library/search"),
     ("get", f"{L}/image"),
-    # Playlists.
+    ("get", f"{L}/library/tracks"),
+    # Where each letter starts in Artists, Albums and Tracks (the A to Z down their side).
+    ("get", f"{L}/library/artists/index"),
+    ("get", f"{L}/library/albums/index"),
+    ("get", f"{L}/library/tracks/index"),
+    # Tracks grouped by artist or year, with how many each has.
+    ("get", f"{L}/library/tracks/groups"),
+    # Countries: how many artists each has, and a country's artists.
+    ("get", f"{L}/library/stats/countries"),
+    ("get", f"{L}/library/stats/countries/{{code}}"),
+    # Playlists: made by hand in the app (named, tracks taken out and moved), or deleted.
     ("get", f"{L}/playlists"),
+    ("post", f"{L}/playlists"),
+    ("put", f"{L}/playlists/{{playlist_id}}"),
+    ("delete", f"{L}/playlists/{{playlist_id}}"),
     ("get", f"{L}/playlists/{{playlist_id}}/songs"),
     ("post", f"{L}/playlists/{{playlist_id}}/songs"),
+    ("put", f"{L}/playlists/{{playlist_id}}/songs"),
     ("get", f"{L}/playlists/{{playlist_id}}/image"),
     # Playing, and the queue.
     ("get", f"{L}/player/tracks/{{item_key}}/stream"),
     ("get", f"{L}/player/tracks/{{item_key}}/levels"),
+    ("post", f"{L}/player/tracks/described"),
     ("get", f"{L}/player/albums/{{item_key}}/neighbour"),
     ("get", f"{L}/player/recent"),
     ("post", f"{L}/player/queues"),
@@ -59,6 +74,19 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/queues/{{queue_id}}/shuffle"),
     ("delete", f"{L}/player/queues/{{queue_id}}/items/{{item_id}}"),
     ("post", f"{L}/player/timeline"),
+    # Carrying on from another player (the browser): where it is, in which queue.
+    ("get", f"{L}/player/elsewhere"),
+    # Taking over from another player, and being taken over: told to pause, then to stop.
+    ("post", f"{L}/player/take-over"),
+    ("post", f"{L}/player/commands/{{command_id}}/done"),
+    # Remote control: your other players, telling one what to do, and the line that says what
+    # it's told, what the others do and the answers (level 40). Level 41: the line says
+    # whether the player can start sound (`can_start`), and a command who sent it (`by_player`).
+    # Level 42: a carry_on can be something new to play there (`moved` false): the player
+    # that sent it plays on. Level 48: GET …/player/commands, the line's first form, is gone.
+    ("get", f"{L}/player/players"),
+    ("post", f"{L}/player/players/{{player}}/commands"),
+    ("get", f"{L}/player/line"),
     # The DJs on the server: a queue's DJ, its station's dials, and MOAR!.
     ("put", f"{L}/player/queues/{{queue_id}}/dj"),
     ("post", f"{L}/player/queues/{{queue_id}}/station"),
@@ -71,6 +99,22 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/ratings/{{item_key}}"),
     ("post", f"{L}/ratings/{{item_key}}/undo"),
     ("get", f"{L}/ratings"),
+    # Rate: its cards, a clip of each to listen to, and Undo going further back each time.
+    ("post", f"{L}/rate/queue"),
+    ("get", f"{L}/rate/sample"),
+    ("get", f"{L}/tracks/{{item_key}}/preview.m4a"),
+    ("post", f"{L}/ratings/undo"),
+    # Guess the intro: a round, the search for a guess, checking it, its playlist, and the scores.
+    ("get", f"{L}/game/round"),
+    ("get", f"{L}/game/search"),
+    ("post", f"{L}/game/check"),
+    ("post", f"{L}/game/playlist"),
+    ("get", "/api/game/stats"),
+    ("post", "/api/game/results"),
+    # Guess the intro offline: rounds made ahead with their answers, and the names to guess from.
+    ("post", f"{L}/game/packs"),
+    ("get", f"{L}/game/names"),
+    ("get", "/api/game/leaderboard"),
     # About and lyrics.
     ("get", f"{L}/player/tracks/{{item_key}}/lyrics"),
     ("post", f"{L}/player/tracks/{{item_key}}/lyrics/search"),
@@ -86,9 +130,13 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/radio/stations"),
     ("put", f"{L}/radio/stations/{{station_id}}"),
     ("delete", f"{L}/radio/stations/{{station_id}}"),
+    # Your stations dragged into order (Home's Your stations, in full).
+    ("put", f"{L}/radio/stations/order"),
     ("get", f"{L}/sonic/dials"),
     ("get", f"{L}/sonic"),  # the analysis: there or not, its dials learnt, their words
     ("get", f"{L}/sonic/instruments"),
+    # A track's sound along it, for the sound curve (beta) on Now playing.
+    ("get", f"{L}/sonic/tracks/{{item_key}}"),
     ("get", f"{L}/playlist-art/presets"),
     ("post", f"{L}/playlist-art/preview"),
     # Artist pages in full.
@@ -105,6 +153,14 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/lidarr/artists/lookup"),
     ("post", "/api/lidarr/artists"),
     ("get", "/api/requests/me"),
+    # A quality upgrade of an album through Lidarr (admins): how good Lidarr's copy is, the
+    # better copies its indexers have, choosing one (put in place by the worker when Lidarr's
+    # profile won't), or Lidarr looking by itself.
+    ("get", f"{L}/library/albums/{{item_key}}/better-copy"),
+    ("get", f"{L}/library/albums/{{item_key}}/better-copy/releases"),
+    ("post", f"{L}/library/albums/{{item_key}}/better-copy/grab"),
+    ("post", f"{L}/library/albums/{{item_key}}/better-copy/search"),
+    ("post", "/api/lidarr/releases"),
     # Collections and tags.
     ("get", f"{L}/collections"),
     ("get", f"{L}/collections/{{collection_id}}"),
@@ -127,8 +183,42 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     # person's own, or one friend's: a friend's music is in the person's own library).
     ("get", "/api/shared-libraries"),
     ("put", f"{L}/shared"),
-    # Share links.
+    # Share links: made, listed, changed (what a soniverse's shows), and stopped; the
+    # address and default expiry they're made with.
+    ("get", "/api/sharing"),
     ("post", f"{L}/shares"),
+    ("get", "/api/shares"),
+    ("patch", "/api/shares/{share_id}"),
+    ("delete", "/api/shares/{share_id}"),
+    # A public link opened in the app: what it is in the person's own library, else what it
+    # shows anyone, from the server it's on (level 49).
+    ("get", "/api/shares/here/{token}"),
+    ("get", "/api/s/{token}"),
+    ("get", "/api/s/{token}/cover"),
+    ("get", "/api/s/{token}/tracks/{n}/stream"),
+    ("post", "/api/s/{token}/listened"),
+    # The soniverse: the map, and the chosen artists' tracks to play.
+    ("get", f"{L}/soniverse"),
+    ("post", f"{L}/soniverse/tracks"),
+    # Games: the quiz (its kinds, a game, each answer, the scores) and Six degrees (whether it
+    # can be played, a game, each click, undo, giving up, the scores).
+    ("get", f"{L}/quiz/kinds"),
+    ("post", f"{L}/quiz"),
+    ("post", "/api/quiz/{game_id}/answers"),
+    ("get", "/api/quiz/leaderboard"),
+    # Offline quiz packs: games with their answers to play offline, and each one played.
+    ("post", f"{L}/quiz/packs"),
+    ("post", "/api/quiz/{game_id}/played"),
+    ("get", f"{L}/six-degrees"),
+    ("post", f"{L}/six-degrees"),
+    ("post", "/api/six-degrees/{game_id}/moves"),
+    ("post", "/api/six-degrees/{game_id}/undo"),
+    ("post", "/api/six-degrees/{game_id}/give-up"),
+    ("get", "/api/six-degrees/leaderboard"),
+    # Offline Six degrees packs: games with their ways to play offline, and each one played.
+    ("post", f"{L}/six-degrees/packs"),
+    ("post", "/api/six-degrees/{game_id}/played"),
+    ("get", "/api/parties"),
 )
 
 # Words for people, not shapes: left out of the contract, so rewording a docstring isn't a change.

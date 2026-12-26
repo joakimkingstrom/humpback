@@ -218,6 +218,44 @@ class LidarrClient:
             "PUT", "/album/monitor", json={"albumIds": [album_id], "monitored": True}
         )
 
+    async def unmonitor(self, album_id: int) -> None:
+        await self._request(
+            "PUT", "/album/monitor", json={"albumIds": [album_id], "monitored": False}
+        )
+
+    async def manual_import_items(
+        self, download_id: str, artist_id: int | None
+    ) -> list[dict[str, Any]]:
+        """A download's files as Lidarr's manual import sees them: each with the album and
+        tracks it matched it to."""
+        params: dict[str, Any] = {
+            "downloadId": download_id,
+            "filterExistingFiles": "false",
+            "replaceExistingFiles": "true",
+        }
+        if artist_id is not None:
+            params["artistId"] = artist_id
+        return list(
+            await self._request(
+                "GET", "/manualimport", params=params, request_timeout=SEARCH_TIMEOUT
+            )
+            or []
+        )
+
+    async def manual_import(self, files: list[dict[str, Any]]) -> None:
+        """Import these files whatever the quality profile says, in place of the album's old
+        files."""
+        await self._request(
+            "POST",
+            "/command",
+            json={
+                "name": "ManualImport",
+                "files": files,
+                "importMode": "auto",
+                "replaceExistingFiles": True,
+            },
+        )
+
     async def search(self, album_id: int) -> None:
         """Ask Lidarr to look for the album on its indexers (and grab the best)."""
         await self._request(
@@ -258,8 +296,37 @@ class LidarrClient:
         return list(await self._request("GET", "/track", params={"albumId": album_id}) or [])
 
     async def track_files(self, album_id: int) -> list[dict[str, Any]]:
-        """An album's files (`id`, `path`)."""
+        """An album's files (`id`, `path`, `quality`, `qualityCutoffNotMet`)."""
         return list(await self._request("GET", "/trackfile", params={"albumId": album_id}) or [])
+
+    # --- a better copy (humpback.better_copy) ----------------------------------------------
+
+    async def artist_albums(self, artist_id: int) -> list[dict[str, Any]]:
+        """An artist's albums in Lidarr, each with its releases (`foreignReleaseId`)."""
+        return list(await self._request("GET", "/album", params={"artistId": artist_id}) or [])
+
+    async def artist_by_id(self, artist_id: int) -> dict[str, Any] | None:
+        try:
+            found: dict[str, Any] = await self._request("GET", f"/artist/{artist_id}")
+        except LidarrError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return found
+
+    async def quality_profile(self, profile_id: int) -> dict[str, Any] | None:
+        try:
+            found: dict[str, Any] = await self._request("GET", f"/qualityprofile/{profile_id}")
+        except LidarrError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return found
+
+    async def queue(self, album_id: int) -> list[dict[str, Any]]:
+        """What's downloading for an album."""
+        found = await self._request("GET", "/queue/details", params={"albumIds": album_id})
+        return list(found or [])
 
     # --- artists -------------------------------------------------------------------------
 

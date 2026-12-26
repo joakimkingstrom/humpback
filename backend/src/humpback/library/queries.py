@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import aliased
 
+from humpback.db.fold import letters_first, sort_key
 from humpback.db.models import (
     Album,
     Artist,
@@ -73,12 +74,36 @@ _ARTICLE = r"^(?:(?:" + "|".join(ARTICLES) + r")\s+|l['" + "\u2019" + r"]\s*)(?=
 _ARTICLE_RE = re.compile(_ARTICLE, re.IGNORECASE)
 
 
+def name_order(name: Any, reverse: bool = False, key: Any = None) -> list[Any]:
+    """Sorting by a name, A to Z (Z to A with `reverse`): by its `sort_key` (or `key`, the
+    same kept in a column), those starting with a number or a symbol after Z; then, among
+    those the same once folded, by the name itself in lower case."""
+    folded = sort_key(name) if key is None else key
+    return [
+        first_key(letters_first(folded), False, reverse),
+        first_key(folded, False, reverse),
+        first_key(func.lower(name), False, reverse),
+    ]
+
+
+def artist_sort_key(ignore_articles: bool = False) -> Any:
+    """`artist_sort_name` folded, as artists are put in order A to Z: the one kept in the
+    `title_key` column, or with `ignore_articles`, worked out without the article."""
+    return sort_key(artist_sort_name(True)) if ignore_articles else Artist.title_key
+
+
 def artist_sort_name(ignore_articles: bool = False) -> Any:
     """The name an artist is sorted and filed by: the files' sort name ("Beatles, The"), else
     its name; with `ignore_articles`, a leading article is skipped too ("The Beatles" as
     "Beatles")."""
     name = func.coalesce(Artist.title_sort, Artist.title)
     return func.regexp_replace(name, _ARTICLE, "", "i") if ignore_articles else name
+
+
+def first_key(column: Any, most_first: bool, reverse: bool = False) -> Any:
+    """A sort's first key: most first or not, as the sort runs, turned round with `reverse`;
+    nothing (null) last either way."""
+    return (column.desc() if most_first != reverse else column.asc()).nulls_last()
 
 
 def without_article(name: str) -> str:

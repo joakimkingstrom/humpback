@@ -10,7 +10,7 @@ from collections import defaultdict
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import quiz
@@ -26,6 +26,13 @@ from humpback.api.schemas import (
     QuizLeaderboardRow,
     QuizLevel,
     QuizOut,
+    QuizPackGameOut,
+    QuizPackIn,
+    QuizPackOut,
+    QuizPackQuestionOut,
+    QuizPackRules,
+    QuizPlayedIn,
+    QuizPlayedOut,
     QuizQuestionOut,
 )
 from humpback.artist_countries import ArtistKey, countries_for
@@ -57,8 +64,14 @@ LYRIC_SUBJECTS = 40
 LYRIC_OTHERS = 120
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
+# Offline packs (the iPhone app): a game is kept unplayed this long, and a player keeps at most
+# this many (making more lets the oldest go).
+PACK_KEPT = dt.timedelta(days=30)
+PACK_MOST = 30
 # A number one this long (or longer) is more likely a gap in Wikipedia's list: not asked about.
 LONGEST_RUN = dt.timedelta(days=365)
+# Taking turns: each player's questions, unless asked otherwise.
+EACH = 5
 
 
 async def _scrobbles(db: AsyncSession, user_id: int, *columns: Any) -> dict[Any, int]:
@@ -360,42 +373,32 @@ async def quiz_kinds(library_id: int, db: DbDep, user: UserDep) -> list[QuizKind
 async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) -> QuizOut:
     """A new game: ten questions at the level asked for, without their answers. An adaptive
     game starts with one, at the player's level from their last adaptive game; each answer
-    brings the next."""
+    brings the next. Taking turns (`players`): `each` questions for each of them, in turn
+    (an adaptive one starts everyone at the same level, and follows each on their own)."""
     conn = await get_connection(db, user, library_id)
     rng = random.Random()  # noqa: S311 - a game, not a secret
     data = await load(db, user, conn, body.level, rng)
+    each = (body.each or EACH) if body.players else None
+    count = len(body.players) * each if body.players and each else quiz.QUESTIONS
     bank: list[dict[str, Any]] | None = None
     skill: float | None = None
     if body.level == "adaptive":
         bank = [_stored(q) for q in quiz.make_bank(data, rng)]
-        enough = len(bank) >= quiz.QUESTIONS
-        skill = await db.scalar(
-            select(QuizGame.skill)
-            .where(
-                QuizGame.user_id == user.id,
-                QuizGame.level == "adaptive",
-                QuizGame.skill.is_not(None),
-            )
-            .order_by(QuizGame.started_at.desc())
-            .limit(1)
-        )
-        skill = quiz.ADAPTIVE_START if skill is None else skill
-        first = quiz.pick_next(bank, skill, []) if enough else None
+        enough = len(bank) >= count
+        if not body.players:
+            skill = await _last_skill(db, user.id)
+        start_at = quiz.ADAPTIVE_START if skill is None else skill
+        skill = None if body.players else start_at
+        first = quiz.pick_next(bank, start_at, []) if enough else None
         stored = [bank.pop(first)] if first is not None else []
     else:
-        stored = [_stored(q) for q in quiz.make_quiz(data, body.level, rng)]
-        enough = len(stored) >= quiz.QUESTIONS
+        stored = [_stored(q) for q in quiz.make_quiz(data, body.level, rng, count=count)]
+        enough = len(stored) >= count
     if not enough:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "There isn't enough to ask about in this library yet."
         )
-    await db.execute(
-        delete(QuizGame).where(
-            QuizGame.user_id == user.id,
-            QuizGame.finished_at.is_(None),
-            QuizGame.started_at < func.now() - UNFINISHED,
-        )
-    )
+    await _let_go(db, user.id)
     game = QuizGame(
         user_id=user.id,
         library_id=conn.library_id,
@@ -406,6 +409,8 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         correct=0,
         bank=bank,
         skill=skill,
+        players=body.players,
+        each=each,
     )
     db.add(game)
     await db.commit()
@@ -413,10 +418,221 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
         id=game.id,
         level=body.level,
         seconds=quiz.SECONDS,
-        count=quiz.QUESTIONS,
+        count=count,
         questions=[_public(q) for q in stored],
         skill=skill,
+        players=body.players,
     )
+
+
+async def _last_skill(db: AsyncSession, user_id: int) -> float | None:
+    """The player's adaptive level after their latest adaptive game (played alone)."""
+    return await db.scalar(
+        select(QuizGame.skill)
+        .where(
+            QuizGame.user_id == user_id,
+            QuizGame.level == "adaptive",
+            QuizGame.skill.is_not(None),
+            QuizGame.players.is_(None),
+        )
+        .order_by(QuizGame.started_at.desc())
+        .limit(1)
+    )
+
+
+async def _let_go(db: AsyncSession, user_id: int) -> None:
+    """Games that never will count: unfinished here for a day, or a pack's unplayed in time."""
+    await db.execute(
+        delete(QuizGame).where(
+            QuizGame.user_id == user_id,
+            QuizGame.finished_at.is_(None),
+            or_(
+                and_(QuizGame.kept_until.is_(None), QuizGame.started_at < func.now() - UNFINISHED),
+                QuizGame.kept_until < func.now(),
+            ),
+        )
+    )
+
+
+@router.post(
+    "/packs",
+    response_model=QuizPackOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit("quiz-pack", limit=10, window=60)],
+)
+async def make_pack(library_id: int, body: QuizPackIn, db: DbDep, user: UserDep) -> QuizPackOut:
+    """Games to play offline (the iPhone app): each with its answers, for the phone to mark
+    itself, and the rules to play by. Played, a game's answers come back with `…/played`, and
+    it counts like any other. Unplayed games are kept for 30 days; a player keeps at most 30,
+    so making more lets the oldest go."""
+    conn = await get_connection(db, user, library_id)
+    rng = random.Random()  # noqa: S311 - a game, not a secret
+    data = await load(db, user, conn, body.level, rng)
+    made: list[list[dict[str, Any]]] = []
+    for _ in range(body.games):
+        if body.level == "adaptive":
+            questions = [_stored(q) for q in quiz.make_bank(data, rng)]
+        else:
+            questions = [_stored(q) for q in quiz.make_quiz(data, body.level, rng)]
+        if len(questions) < quiz.QUESTIONS:
+            break
+        made.append(questions)
+    if not made:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "There isn't enough to ask about in this library yet."
+        )
+    await _let_go(db, user.id)
+    kept = list(
+        await db.scalars(
+            select(QuizGame.id)
+            .where(
+                QuizGame.user_id == user.id,
+                QuizGame.kept_until.is_not(None),
+                QuizGame.finished_at.is_(None),
+            )
+            .order_by(QuizGame.started_at.desc(), QuizGame.id.desc())
+        )
+    )
+    if len(kept) + len(made) > PACK_MOST:
+        gone = kept[max(0, PACK_MOST - len(made)) :]
+        await db.execute(delete(QuizGame).where(QuizGame.id.in_(gone)))
+    until = dt.datetime.now(dt.UTC) + PACK_KEPT
+    games = [
+        QuizGame(
+            user_id=user.id,
+            library_id=conn.library_id,
+            level=body.level,
+            # (An adaptive game's questions are its bank until it's played.)
+            questions=[] if body.level == "adaptive" else questions,
+            bank=questions if body.level == "adaptive" else None,
+            answers=[],
+            score=0,
+            correct=0,
+            kept_until=until,
+        )
+        for questions in made
+    ]
+    db.add_all(games)
+    skill = await _last_skill(db, user.id) if body.level == "adaptive" else None
+    await db.commit()
+    shown = [q for questions in made for q in questions]
+    choices = [c for q in shown for c in q["choices"]]
+    return QuizPackOut(
+        games=[
+            QuizPackGameOut(
+                id=game.id,
+                level=body.level,
+                questions=[_packed(q) for q in questions],
+                kept_until=until,
+            )
+            for game, questions in zip(games, made, strict=True)
+        ],
+        skill=(quiz.ADAPTIVE_START if skill is None else skill)
+        if body.level == "adaptive"
+        else None,
+        rules=QuizPackRules(
+            questions=quiz.QUESTIONS,
+            seconds=quiz.SECONDS,
+            right=quiz.RIGHT,
+            speed=quiz.SPEED,
+            adaptive_start=quiz.ADAPTIVE_START,
+            adaptive_down=quiz.ADAPTIVE_DOWN,
+            adaptive_up=round(quiz.ADAPTIVE_UP, 4),
+            quick=quiz.QUICK,
+            quick_up=round(quiz.QUICK_UP, 4),
+            kind_asked=quiz.KIND_ASKED,
+        ),
+        pictures=sorted(
+            {q["picture"] for q in shown if q.get("picture")}
+            | {c["picture"] for c in choices if c.get("picture")}
+        ),
+        photos=sorted({c["photo"] for c in choices if c.get("photo")}),
+    )
+
+
+def _packed(stored: dict[str, Any]) -> QuizPackQuestionOut:
+    """A kept question as a pack has it: with its answer, and how hard it is."""
+    return QuizPackQuestionOut.model_validate(
+        {
+            k: stored[k]
+            for k in ("kind", "prompt", "quote", "picture", "choices", "answer", "hardness")
+        }
+    )
+
+
+@games_router.post("/{game_id}/played", response_model=QuizPlayedOut)
+async def played(game_id: int, body: QuizPlayedIn, db: DbDep, user: UserDep) -> QuizPlayedOut:
+    """A pack's game, played offline: all its answers at once. Marked here again, by the same
+    rules as the phone's, and counted like a game played here, when it was finished. Sent
+    twice, it's 409 the second time; let go (over 30 days, or past the 30 kept), 404."""
+    game = await db.get(QuizGame, game_id, with_for_update=True)
+    if game is None or game.user_id != user.id or game.kept_until is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game")
+    if game.finished_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That game has been sent.")
+    adaptive = game.level == "adaptive"
+    pool = list(game.bank or []) if adaptive else game.questions
+    picked = [a.question for a in body.answers]
+    in_order = picked == list(range(len(pool)))[: len(picked)]
+    if (
+        len(picked) != quiz.QUESTIONS
+        or any(i >= len(pool) for i in picked)
+        or len(set(picked)) != len(picked)
+        or (not adaptive and not in_order)
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"A game's {quiz.QUESTIONS} answers, each to one of its questions"
+            + ("." if adaptive else ", in order."),
+        )
+    skill = (quiz.ADAPTIVE_START if body.skill is None else body.skill) if adaptive else None
+    answers: list[dict[str, Any]] = []
+    for a in body.answers:
+        question = pool[a.question]
+        correct = a.choice is not None and a.choice == question["answer"]
+        ms = min(a.ms, quiz.SECONDS * 1000)
+        answers.append(
+            {"choice": a.choice, "ms": ms, "correct": correct, "points": quiz.points(correct, ms)}
+        )
+        if skill is not None:
+            skill = quiz.next_level(skill, correct, ms)
+    now = dt.datetime.now(dt.UTC)
+    finished = min(max(body.finished_at, game.started_at), now)
+    game.questions = [pool[i] for i in picked]
+    game.bank = None
+    game.answers = answers
+    game.score = sum(int(a["points"]) for a in answers)
+    game.correct = sum(int(a["correct"]) for a in answers)
+    game.skill = skill
+    game.started_at = max(
+        game.started_at, finished - dt.timedelta(seconds=quiz.SECONDS * len(answers))
+    )
+    game.finished_at = finished
+    await db.commit()
+    return QuizPlayedOut(score=game.score, correct=game.correct, skill=skill)
+
+
+def _count(game: QuizGame) -> int:
+    """How many questions the game has."""
+    return len(game.players) * game.each if game.players and game.each else quiz.QUESTIONS
+
+
+def quiz_scores(game: QuizGame) -> list[int] | None:
+    """Taking turns: each player's points so far, in their order."""
+    if not game.players:
+        return None
+    n = len(game.players)
+    scores = [0] * n
+    for i, a in enumerate(game.answers):
+        scores[i % n] += int(a["points"])
+    return scores
+
+
+def _player_skill(game: QuizGame, player: int) -> float:
+    """Taking turns, adaptive: a player's level after their latest answer."""
+    n = len(game.players or [])
+    mine = [a for i, a in enumerate(game.answers) if i % n == player and "skill" in a]
+    return float(mine[-1]["skill"]) if mine else quiz.ADAPTIVE_START
 
 
 def _stored(q: quiz.Question) -> dict[str, Any]:
@@ -437,26 +653,33 @@ async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> 
     game = await db.get(QuizGame, game_id, with_for_update=True)
     if game is None or game.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game")
+    if game.kept_until is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That game is played offline.")
     if game.finished_at is not None or body.question != len(game.answers):
         raise HTTPException(status.HTTP_409_CONFLICT, "That question has been answered.")
     question = game.questions[body.question]
     correct = body.choice is not None and body.choice == question["answer"]
     ms = min(body.ms, quiz.SECONDS * 1000)
     got = quiz.points(correct, ms)
-    game.answers = [
-        *game.answers,
-        {"choice": body.choice, "ms": ms, "correct": correct, "points": got},
-    ]
+    given: dict[str, Any] = {"choice": body.choice, "ms": ms, "correct": correct, "points": got}
+    n = len(game.players) if game.players else 0
+    if game.level == "adaptive" and n:
+        # Each player's own level, kept with their answers.
+        given["skill"] = quiz.next_level(_player_skill(game, body.question % n), correct, ms)
+    game.answers = [*game.answers, given]
     game.score += got
     game.correct += int(correct)
     following: dict[str, Any] | None = None
     if game.level == "adaptive":
-        level = quiz.ADAPTIVE_START if game.skill is None else game.skill
-        game.skill = quiz.next_level(level, correct, ms)
+        if n:
+            next_skill = _player_skill(game, len(game.answers) % n)
+        else:
+            level = quiz.ADAPTIVE_START if game.skill is None else game.skill
+            game.skill = next_skill = quiz.next_level(level, correct, ms)
         bank = list(game.bank or [])
         pick = None
-        if len(game.answers) < quiz.QUESTIONS:
-            pick = quiz.pick_next(bank, game.skill, [q["kind"] for q in game.questions])
+        if len(game.answers) < _count(game):
+            pick = quiz.pick_next(bank, next_skill, [q["kind"] for q in game.questions])
         if pick is not None:
             following = bank.pop(pick)
             game.questions = [*game.questions, following]
@@ -474,6 +697,7 @@ async def answer(game_id: int, body: QuizAnswerIn, db: DbDep, user: UserDep) -> 
         finished=finished,
         next=_public(following) if following else None,
         skill=game.skill,
+        scores=quiz_scores(game),
     )
 
 
@@ -483,7 +707,11 @@ async def quiz_leaderboard(
 ) -> list[QuizLeaderboardRow]:
     """Everyone's finished games on this server (at one level, or all): the most points
     first, with their best and latest game."""
-    filters: list[ColumnElement[bool]] = [QuizGame.finished_at.is_not(None)]
+    # (A game played taking turns isn't one player's: it counts among the parties only.)
+    filters: list[ColumnElement[bool]] = [
+        QuizGame.finished_at.is_not(None),
+        QuizGame.players.is_(None),
+    ]
     if level:
         filters.append(QuizGame.level == level)
     totals = await db.execute(

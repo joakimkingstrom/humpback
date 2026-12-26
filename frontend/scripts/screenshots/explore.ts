@@ -5,6 +5,7 @@
  * demo always looks lived in.
  */
 import { ALBUMS as MUSIC, ARTISTS } from './music'
+import type { Turns } from '../../src/api/parties'
 
 type Route = [RegExp, string, (body: unknown, url: URL) => unknown]
 
@@ -545,6 +546,7 @@ const topListeners = (period: string | null) => {
       hours: Math.round(scrobbles * 0.066 * 10) / 10,
       sent: Math.round(scrobbles * (who % 2 ? 9e6 : 35e6)),
       top_artist: ARTISTS[(who * 3) % N],
+      top_artist_share: [0.23, 0.41, 0.12, 0.33, 0.58, 0.19][who % 6],
     }
   })
 }
@@ -588,13 +590,48 @@ exploreRoutes.push(
           { part: 'analyser', cpu: 38.5, memory: 1_900_000_000, note: '412' },
           { part: 'database', typical_ms: 1.6, slow_ms: 6.4, connections: 7, connections_max: 100 },
           { part: 'media', typical_ms: 11, slow_ms: 66, files_open: 3 },
-          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4 },
+          { part: 'cloudflare', requests: 1204, note: 'ARN', tunnel: true, connections: 4, through_today: 2_400_000_000 },
         ],
         tailscale: { state: 'Running', online: 4, devices: 7, relay: 'sto', funnel: true, sent: 9_800_000_000, sent_today: 1_300_000_000 },
       }
     },
   ],
   [/^\/api\/server-stats\/streams$/, 'GET', () => ({ streams: 5 })],
+  [
+    /^\/api\/libraries\/\d+\/sonic$/,
+    'GET',
+    () => ({
+      available: true,
+      analysed: true,
+      imported_at: new Date().toISOString(),
+      tracks: 4812,
+      matched: 4570,
+      in_file: 4570,
+      unreadable: 0,
+      problem: null,
+      dials: ['heavy', 'energy'],
+      own_dials: [],
+      tuner_hidden: [],
+      dial_words: {},
+    }),
+  ],
+  [/^\/api\/sonic\/analyser\/models$/, 'GET', () => []],
+  [
+    /^\/api\/sonic\/analyser$/,
+    'GET',
+    () => ({
+      level: 'thorough',
+      quick_first: true,
+      jobs: null,
+      on: true,
+      looked_at: new Date().toISOString(),
+      levels: { quick: 3150, thorough: 1420 },
+      first: 900,
+      tracks: 4812,
+      benchmark: null,
+      problem: null,
+    }),
+  ],
   [/^\/api\/server-stats\/history$/, 'GET', (_b, url) => serverHistory(url.searchParams.get('span'))],
   [/^\/api\/server-stats\/top$/, 'GET', (_b, url) => topListeners(url.searchParams.get('period'))],
   [
@@ -610,10 +647,142 @@ exploreRoutes.push(
       { kind: 'number_one', have: 0, need: 12 },
     ],
   ],
-  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame((body as { level: QuizLevel }).level)],
+  [/^\/api\/libraries\/1\/quiz$/, 'POST', (body) => quizGame(body as { level: QuizLevel } & Partial<Turns>)],
   [/^\/api\/quiz\/\d+\/answers$/, 'POST', (body) => quizAnswer(body as { question: number; choice: number | null; ms: number })],
   [/^\/api\/quiz\/leaderboard$/, 'GET', () => quizScores],
+  [/^\/api\/libraries\/1\/six-degrees$/, 'GET', () => ({ have: 214, need: 50 })],
+  [/^\/api\/libraries\/1\/six-degrees$/, 'POST', (body) => degreesGame((body ?? {}) as Partial<Turns>)],
+  [/^\/api\/parties$/, 'GET', () => parties],
+  [/^\/api\/six-degrees\/\d+\/moves$/, 'POST', (body) => degreesMove((body as { artist: number | null }).artist)],
+  [/^\/api\/six-degrees\/\d+\/undo$/, 'POST', () => degreesUndo()],
+  [/^\/api\/six-degrees\/\d+\/give-up$/, 'POST', () => degreesEnd('gave_up')],
+  [/^\/api\/six-degrees\/leaderboard$/, 'GET', () => degreesScores],
 )
+
+// Six degrees: the made-up library's artists (keys from 100, as their pages have them), each
+// sounding like ten others along a ring; the ways worked out here as the server would.
+const SOUNDS = [1, 4, 6, 9, 11, 15, 19, 22]
+const NAMES = [...new Set(ARTISTS)]
+const M = NAMES.length
+const degreesArtist = (i: number) => ({ key: 100 + i, title: NAMES[i], thumb: `/cover/${NAMES[i]}` })
+const soundsLike = (i: number) => SOUNDS.map((k) => (i + k) % M)
+function stepsTo(goal: number): Map<number, number> {
+  const far = new Map([[goal, 0]])
+  for (let d = 0; far.size < M && d < M; d++)
+    for (let i = 0; i < M; i++) if (!far.has(i) && soundsLike(i).some((j) => far.get(j) === d)) far.set(i, d + 1)
+  return far
+}
+let degrees = { round: 0, start: 0, goal: 0, path: [0], undos: 0, score: 0, far: new Map<number, number>() }
+// The level: how many choices a step shows, backsies a round, and points for the shortest way.
+const DEGREES_RULES = { easy: [3, 3, 200], medium: [4, 2, 300], hard: [6, 1, 400] } as const
+let degreesLevel: keyof typeof DEGREES_RULES = 'medium'
+/** A step's few choices: one nearer the goal, then the rest, in a mixed order. */
+function degreesChoices(at: number): number[] {
+  const all = soundsLike(at)
+  const here = degrees.far.get(at) ?? 99
+  const nearer = all.find((j) => degrees.far.get(j) === here - 1)
+  const picked = [...(nearer === undefined ? [] : [nearer]), ...all.filter((j) => j !== nearer)].slice(0, DEGREES_RULES[degreesLevel][0])
+  return picked.sort((a, b) => ((a * 7) % M) - ((b * 7) % M))
+}
+let degreesPlayers: string[] | null = null
+let degreesPoints: number[] = []
+const degreesTurnScores = () => degreesPlayers && turnScores(degreesPlayers, degreesPoints)
+const degreesScores = [
+  { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 3615, games: 2, reached: 9, rounds: 10, best_score: 1980 },
+  { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 1740, games: 1, reached: 4, rounds: 5, best_score: 1740 },
+].map((r, i) => ({ ...r, last_score: r.best_score, last_played_at: new Date(Date.now() - (i + 1) * 2 * DAY).toISOString() }))
+
+function degreesRound() {
+  const at = degrees.path[degrees.path.length - 1]
+  return {
+    number: degrees.round,
+    start: degreesArtist(degrees.start),
+    goal: degreesArtist(degrees.goal),
+    path: degrees.path.map(degreesArtist),
+    choices: degreesChoices(at).map(degreesArtist),
+    clicks: degrees.path.length - 1,
+    undos: degrees.undos,
+  }
+}
+
+/** The artist furthest from `start` (the most clicks away). */
+function furthest(start: number): number {
+  let best = (start + 1) % M
+  for (let g = 0; g < M; g++) if (g !== start && (stepsTo(g).get(start) ?? 0) > (stepsTo(best).get(start) ?? 0)) best = g
+  return best
+}
+
+function degreesGame({ players, each, level }: Partial<Turns> & { level?: keyof typeof DEGREES_RULES }) {
+  degreesLevel = level ?? 'medium'
+  const goal = furthest(0)
+  degrees = { round: 0, start: 0, goal, path: [0], undos: 0, score: 0, far: stepsTo(goal) }
+  degreesPlayers = players ?? null
+  degreesPoints = []
+  const rounds = players && each ? players.length * each : 5
+  const backsies = DEGREES_RULES[degreesLevel][1]
+  return {
+    id: 1,
+    level: degreesLevel,
+    rounds,
+    seconds: 30,
+    backsies,
+    most_clicks: 12,
+    round: degreesRound(),
+    players: degreesPlayers,
+  }
+}
+
+function degreesMove(artist: number | null) {
+  const before = degrees.path[degrees.path.length - 1]
+  if (artist === null) return { round: degreesRound(), direction: null, score: degrees.score, finished: false, scores: degreesTurnScores() }
+  const i = artist - 100
+  degrees.path = [...degrees.path, i]
+  if (i === degrees.goal) return degreesEnd('reached')
+  const was = degrees.far.get(before) ?? 99
+  const now = degrees.far.get(i) ?? 99
+  const direction = now < was ? 'closer' : now === was ? 'same' : 'further'
+  return { round: degreesRound(), direction, score: degrees.score, finished: false, scores: degreesTurnScores() }
+}
+
+function degreesUndo() {
+  degrees.path = degrees.path.slice(0, -1)
+  degrees.undos += 1
+  return { round: degreesRound(), direction: null, score: degrees.score, finished: false, scores: degreesTurnScores() }
+}
+
+function degreesEnd(outcome: 'reached' | 'gave_up') {
+  const clicks = degrees.path.length - 1
+  const shortest = degrees.far.get(degrees.start) ?? 0
+  const way = [degrees.start]
+  while (way[way.length - 1] !== degrees.goal) {
+    const at = way[way.length - 1]
+    way.push(soundsLike(at).find((j) => degrees.far.get(j) === (degrees.far.get(at) ?? 0) - 1)!)
+  }
+  const top = DEGREES_RULES[degreesLevel][2]
+  const more = Math.max(0, clicks - shortest)
+  const points =
+    outcome === 'reached'
+      ? { clicks: Math.round(top * Math.max(0.2, 1 - 0.2 * more)), speed: Math.round(top * 0.25 * 0.82), total: 0 }
+      : null
+  if (points) points.total = points.clicks + points.speed
+  degrees.score += points?.total ?? 0
+  degreesPoints[degrees.round] = points?.total ?? 0
+  const rating = more === 0 ? 'amazing' : more === 1 ? 'great' : more <= 3 ? 'decent' : 'there'
+  const end = { outcome, clicks, shortest, way: way.map(degreesArtist), rating: outcome === 'reached' ? rating : null, points }
+  const done = degreesRound()
+  const next = (degrees.start + 7) % M
+  degrees = { ...degrees, round: degrees.round + 1, start: next, path: [next], undos: 0, goal: furthest(next) }
+  degrees.far = stepsTo(degrees.goal)
+  return {
+    round: { ...done, choices: [] },
+    direction: outcome === 'reached' ? 'closer' : null,
+    end,
+    next: degreesRound(),
+    score: degrees.score,
+    finished: false,
+    scores: degreesTurnScores(),
+  }
+}
 
 // The quiz: album years and covers (the made-up library's), each right answer kept here; an
 // adaptive game's questions handed out one at a time.
@@ -622,17 +791,43 @@ let quizAnswers: number[] = []
 let quizScore = 0
 let quizLater: unknown[] = []
 let quizSkill: number | null = null
+// Taking turns: the players, and each answer's points (question i is player i % n's).
+let quizPlayers: string[] | null = null
+let quizPoints: number[] = []
+const turnScores = (players: string[], points: number[]) =>
+  players.map((_, p) => points.reduce((sum, x, i) => (i % players.length === p ? sum + x : sum), 0))
+const parties = [
+  {
+    game: 'quiz',
+    id: 7,
+    level: 'medium',
+    players: ['Sam', 'Alex', 'Jo'],
+    scores: [1380, 1610, 940],
+    finished_at: new Date(Date.now() - 2 * DAY).toISOString(),
+  },
+  {
+    game: 'six_degrees',
+    id: 4,
+    level: null,
+    players: ['Sam', 'Alex'],
+    scores: [1120, 1120],
+    finished_at: new Date(Date.now() - 5 * DAY).toISOString(),
+  },
+]
 const quizScores = [
   { user_id: 2, username: 'maria', thumb_url: null, you: false, points: 4210, games: 3, correct: 24, questions: 30, best_score: 1690 },
   { user_id: 1, username: 'demo', thumb_url: null, you: true, points: 2980, games: 2, correct: 16, questions: 20, best_score: 1550 },
 ].map((r, i) => ({ ...r, last_score: r.best_score - 200, last_played_at: new Date(Date.now() - (i + 1) * 3 * DAY).toISOString() }))
 
-function quizGame(level: QuizLevel) {
+function quizGame({ level, players, each }: { level: QuizLevel } & Partial<Turns>) {
   const step = { easy: 6, medium: 3, hard: 1, adaptive: 3 }[level]
   const artists = [...new Set(MUSIC.map((a) => a.artist))]
   quizAnswers = []
   quizScore = 0
-  const questions = MUSIC.slice(0, 10).map((a, i) => {
+  quizPlayers = players ?? null
+  quizPoints = []
+  const count = players && each ? players.length * each : 10
+  const questions = Array.from({ length: count }, (_, i) => MUSIC[i % MUSIC.length]).map((a, i) => {
     const place = (i * 7) % 4
     quizAnswers.push(place)
     if (i % 2 === 1) {
@@ -654,7 +849,7 @@ function quizGame(level: QuizLevel) {
       choices: [0, 1, 2, 3].map((n) => ({ label: String(a.year + (n - place) * step) })),
     }
   })
-  quizSkill = level === 'adaptive' ? 0.4 : null
+  quizSkill = level === 'adaptive' && !players ? 0.4 : null
   quizLater = level === 'adaptive' ? questions.slice(1) : []
   return {
     id: 1,
@@ -662,6 +857,7 @@ function quizGame(level: QuizLevel) {
     seconds: 20,
     count: questions.length,
     skill: quizSkill,
+    players: quizPlayers,
     questions: level === 'adaptive' ? questions.slice(0, 1) : questions,
   }
 }
@@ -671,7 +867,9 @@ function quizAnswer(body: { question: number; choice: number | null; ms: number 
   const correct = body.choice === answer
   const points = correct ? 100 + Math.round(100 * Math.max(0, 1 - body.ms / 20_000)) : 0
   quizScore += points
+  quizPoints[body.question] = points
   const finished = body.question === quizAnswers.length - 1
   if (quizSkill !== null) quizSkill = Math.min(1, Math.max(0, quizSkill + (correct ? 0.05 : -0.2)))
-  return { correct, answer, points, score: quizScore, finished, next: quizLater.shift() ?? null, skill: quizSkill }
+  const scores = quizPlayers && turnScores(quizPlayers, quizPoints)
+  return { correct, answer, points, score: quizScore, finished, next: quizLater.shift() ?? null, skill: quizSkill, scores }
 }

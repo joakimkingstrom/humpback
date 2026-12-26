@@ -26,9 +26,9 @@ const FIELDS: { id: string; label: string; about: string }[] = [
 const RULES: Record<Rule, string> = { never: 'Never', fill: 'Fill blanks', suggest: 'Suggest', replace: 'Replace' }
 
 const STARTS: { value: Start | 'custom'; label: string }[] = [
-  { value: 'add', label: 'Add to my tags, don’t change them' },
-  { value: 'leave', label: 'Don’t change my tags (suggestions only)' },
-  { value: 'keep', label: 'Keep everything up to date' },
+  { value: 'add', label: 'Add, don’t change' },
+  { value: 'leave', label: 'Suggest only' },
+  { value: 'keep', label: 'Keep up to date' },
   { value: 'custom', label: 'My own choices' },
 ]
 
@@ -169,7 +169,10 @@ export function MetadataSettingsPage() {
   return (
     <div className="space-y-4">
       {!now.has_library && <Notice>This is for a library of your own files. Set up a music folder first (Settings → Library).</Notice>}
-      <Card title="Sharing">
+      <Card
+        title="Sharing"
+        help="Requesting metadata from a server is off until you turn it on. About one answer in a hundred is checked against MusicBrainz. A server whose answers keep failing is stopped: nothing more is requested, and you decide what happens to what it shared. Paired servers can always request what this server looked up at the source."
+      >
         {now.servers.length === 0 ? (
           <p className="text-sm text-muted">
             None yet. Pair with a friend’s server on{' '}
@@ -180,11 +183,6 @@ export function MetadataSettingsPage() {
           </p>
         ) : (
           <div className="space-y-2">
-            <p className="text-sm text-muted">
-              Requesting metadata from a server is off until you turn it on. About one answer in a hundred is checked against MusicBrainz. A
-              server whose answers keep failing is stopped: nothing more is requested, and you decide what happens to what it shared. Paired
-              servers can always request what this server looked up at the source.
-            </p>
             <ul className="divide-y divide-border">
               {now.servers.map((server) => (
                 <MetadataServer key={server.peer_id} server={server} />

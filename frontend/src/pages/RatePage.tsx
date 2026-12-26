@@ -13,11 +13,14 @@ import { GameIntro, GuessBox, RoundClock } from '../components/IntroGame'
 import { useGameSettings, useIntroRound } from '../game'
 import { fetchSample, useAddToGamePlaylist, useGameStats } from '../api/game'
 import { playSample, stopAudio, unlockAudio } from '../audio'
+import { fitted, ratingText, useRatingScale } from '../components/ratingScale'
 import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, PageTitle, Spinner, UndoIcon } from '../components/ui'
 import { formatCompact, formatCount, formatDuration } from '../format'
-import { starsText, swipeResult } from '../swipe'
+import { swipeResult } from '../swipe'
 import { useLibrary } from '../components/useLibrary'
+import { TvWindowButton } from '../components/TvWindowButton'
+import { useGameOnTv, useTvGame, type TvIntro } from '../player/tvGame'
 
 type Layout = 'swipe' | 'desktop'
 type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layout; tag: number | null; game: boolean; autoplay: boolean }
@@ -40,7 +43,7 @@ const LAYOUTS: [Layout, string][] = [
   ['desktop', 'Lists'],
 ]
 const ORDERS: [RateOrder, string][] = [
-  ['weighted', 'Shuffle (favours what you play)'],
+  ['weighted', 'Shuffle'],
   ['plays', 'Most played first'],
   ['popular', 'Most popular first'],
 ]
@@ -442,6 +445,14 @@ function SwipeView({
   // While guessing, the card can't be swiped (rating comes after the answer).
   const guessing = game && round.playing
   const autoplay = settings.autoplay && !game
+  const over = game && (round.phase === 'won' || round.phase === 'lost')
+  const ending = over
+    ? round.phase === 'won'
+      ? `Correct! +${round.points}`
+      : `${round.feedback?.text.endsWith('No guesses left.') ? 'Out of guesses' : "Time's up"}${round.points ? ` · +${round.points} for the artist` : ''}`
+    : null
+  // While a TV shows the card (the TV window, or a Chromecast), this is the remote: no picture.
+  const onTv = useGameOnTv() && game
 
   // "Play songs": each card's song starts as the card comes up; the next one is prepared.
   const nextKey = next?.item_key ?? null
@@ -460,7 +471,13 @@ function SwipeView({
   const [width, setWidth] = useState(360)
   const [leaving, setLeaving] = useState<'left' | 'right' | 'down' | null>(null)
   const [hint, setHint] = useState(() => readFlag(HINT_KEY) === null)
-  const result = swipeResult(drag.dx, drag.dy, width)
+  const scale = useRatingScale()
+  // (A swipe's rating, as the person rates: whole stars, or a like or a dislike.)
+  const swiped = (dx: number, dy: number, across: number) => {
+    const found = swipeResult(dx, dy, across)
+    return found.kind === 'rate' ? { ...found, rating: fitted(found.rating, scale) } : found
+  }
+  const result = swiped(drag.dx, drag.dy, width)
 
   const next_ = () => {
     if (!autoplay) stopAudio() // (with autoplay, the next card's track takes over)
@@ -501,7 +518,7 @@ function SwipeView({
     const dx = e.clientX - start.current.x
     const dy = e.clientY - start.current.y
     setDrag({ dx, dy })
-    const r = swipeResult(dx, dy, width)
+    const r = swiped(dx, dy, width)
     const value = r.kind === 'rate' ? r.rating : null
     if (value !== lastRating.current) {
       lastRating.current = value
@@ -536,16 +553,38 @@ function SwipeView({
     // As wide as fits the screen's height too, so the card and the stars need no scrolling.
     <div className="mx-auto space-y-3" style={{ maxWidth: 'min(24rem, max(15rem, calc(100dvh - 21rem)))' }}>
       {game && (
+        <IntroOnTv
+          view={{
+            game: 'intro',
+            libraryId,
+            mode: settings.kind,
+            score: round.session.score,
+            streak: round.session.streak,
+            thumb: item.thumb ?? null,
+            phase: over ? (round.phase as 'won' | 'lost') : round.phase === 'playing' ? 'playing' : 'loading',
+            clock: round.clock,
+            details: round.reveal.artist ? details(item) || null : null,
+            song: round.reveal.song,
+            title: round.reveal.title ? item.title : null,
+            feedback: round.feedback,
+            result: ending,
+          }}
+        />
+      )}
+      {game && (
         <div className="flex items-center justify-between gap-2 text-xs text-muted" aria-live="polite">
           <span>
             Score <span className="font-semibold text-text tabular-nums">{round.session.score}</span> · Streak{' '}
             <span className="font-semibold text-text tabular-nums">{round.session.streak}</span>
           </span>
-          <span>
-            Best streak {best} ·{' '}
-            <Link to="/history/scores" className="underline hover:text-text">
-              Scores
-            </Link>
+          <span className="flex items-center gap-2">
+            <span>
+              Best streak {best} ·{' '}
+              <Link to="/history/scores" className="underline hover:text-text">
+                Scores
+              </Link>
+            </span>
+            <TvWindowButton game />
           </span>
         </div>
       )}
@@ -568,11 +607,13 @@ function SwipeView({
       )}
       {hint && !game && (
         <p className="text-center text-xs text-muted">
-          Swipe right for 2½–5 stars, left for 2–½, down to skip. The further you swipe, the higher or lower.
+          {scale.scale === 'thumbs'
+            ? 'Swipe right to like, left to dislike, down to skip.'
+            : `Swipe right for ${scale.scale === 'whole' ? '3–5' : '2½–5'} stars, left for ${scale.scale === 'whole' ? '2–1' : '2–½'}, down to skip. The further you swipe, the higher or lower.`}
         </p>
       )}
       <div className="relative">
-        {next && (
+        {next && !onTv && (
           <div className="absolute inset-x-3 top-3 rounded-2xl border border-border bg-surface p-4 opacity-60" aria-hidden>
             {/* In the game the next card is a puzzle too: hidden like a new round. */}
             <div className={`overflow-hidden ${next.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
@@ -595,35 +636,37 @@ function SwipeView({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          className={`relative cursor-grab touch-none select-none rounded-2xl border border-border bg-surface p-4 shadow-xl ring-4 ${tint} active:cursor-grabbing`}
+          className={`relative cursor-grab touch-none select-none rounded-2xl border border-border glass bg-surface p-4 shadow-xl ring-4 ${tint} active:cursor-grabbing`}
           style={{
             transform: offset,
             transition: dragging ? 'none' : 'transform 180ms ease-out',
           }}
         >
-          <div className={`overflow-hidden ${item.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
-            <Artwork
-              libraryId={libraryId}
-              path={item.thumb}
-              title={game && !round.reveal.title ? '?' : item.title}
-              size={600}
-              round={item.kind === 'artist'}
-              className="pointer-events-none w-full"
-              style={
-                game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined
-              }
-            />
-          </div>
-          {game && (round.phase === 'won' || round.phase === 'lost') && (
+          {onTv ? (
+            <p className="py-6 text-center text-sm text-muted">The card is on the TV.</p>
+          ) : (
+            <div className={`overflow-hidden ${item.kind === 'artist' ? 'rounded-full' : 'rounded-lg'}`}>
+              <Artwork
+                libraryId={libraryId}
+                path={item.thumb}
+                title={game && !round.reveal.title ? '?' : item.title}
+                size={600}
+                round={item.kind === 'artist'}
+                className="pointer-events-none w-full"
+                style={
+                  game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined
+                }
+              />
+            </div>
+          )}
+          {over && (
             <div
               className={`mt-3 rounded-lg px-3 py-2 text-center text-sm font-semibold ${
                 round.phase === 'won' ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-muted'
               }`}
               role="status"
             >
-              {round.phase === 'won'
-                ? `Correct! +${round.points}`
-                : `${round.feedback?.text.endsWith('No guesses left.') ? 'Out of guesses' : "Time's up"}${round.points ? ` · +${round.points} for the artist` : ''}`}
+              {ending}
             </div>
           )}
           <div className="mt-4 space-y-1">
@@ -636,7 +679,9 @@ function SwipeView({
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted">
-              {value !== null && value !== undefined && <Badge tone="accent">Rated {starsText(value)} ★</Badge>}
+              {value !== null && value !== undefined && (
+                <Badge tone="accent">{scale.scale === 'thumbs' ? ratingText(value, scale) : `Rated ${ratingText(value, scale)}`}</Badge>
+              )}
               {!guessing && <span>{formatCount(item.plays)} scrobbles</span>}
               {!guessing && item.popularity !== null && <span>Popularity {formatCompact(item.popularity)}</span>}
               {!game && (
@@ -691,7 +736,7 @@ function SwipeView({
               {result.kind === 'rate' ? (
                 <>
                   <Stars rating={result.rating} className="[&_svg]:size-8" />
-                  <span className="mt-1 font-display text-2xl font-bold">{starsText(result.rating)} ★</span>
+                  <span className="mt-1 font-display text-2xl font-bold">{ratingText(result.rating, scale)}</span>
                 </>
               ) : (
                 <span className="font-display text-2xl font-bold">Skip</span>
@@ -738,6 +783,13 @@ function SwipeView({
       )}
     </div>
   )
+}
+
+/** Guess the intro on a TV (the TV window, or a Chromecast): the card, big. Only while the game
+ * plays: Rate never shows on a TV. */
+function IntroOnTv({ view }: { view: TvIntro }) {
+  useTvGame(view)
+  return null
 }
 
 // --- desktop: songs ----------------------------------------------------------------------
@@ -863,7 +915,8 @@ function SongsGrid({ libraryId, queue, overrides, rate }: ViewProps) {
 
 // --- desktop: albums and artists ----------------------------------------------------------
 
-/** Artwork you can click to rate: left edge = 1 star, right edge = 5, in half stars. */
+/** Artwork you can click to rate: left edge = 1 star, right edge = 5, in half stars (whole
+ * stars, or the left half a dislike and the right a like, as the person rates). */
 function CoverRating({
   children,
   value,
@@ -876,10 +929,11 @@ function CoverRating({
   label: string
 }) {
   const [hover, setHover] = useState<number | null>(null)
+  const scale = useRatingScale()
   const ratingAt = (e: { clientX: number; currentTarget: HTMLElement }) => {
     const box = e.currentTarget.getBoundingClientRect()
     const f = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width))
-    return 2 + Math.round(f * 8) // 1-5 stars in half-star steps
+    return fitted(2 + Math.round(f * 8), scale) // 1-5 stars in half-star steps, as the person rates
   }
   return (
     <div
@@ -893,7 +947,7 @@ function CoverRating({
       {children}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-10 opacity-0 transition-opacity group-hover:opacity-100">
         <Stars rating={hover ?? value ?? 0} className="text-accent [&_svg]:size-7" />
-        <span className="text-xs font-medium text-white">{hover ? `${starsText(hover)} ★ — click to rate` : 'Click to rate'}</span>
+        <span className="text-xs font-medium text-white">{hover ? `${ratingText(hover, scale)} — click to rate` : 'Click to rate'}</span>
       </div>
     </div>
   )

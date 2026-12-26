@@ -5,7 +5,6 @@ export type QueueItem = Schemas['QueueItemOut']
 export type Queue = Schemas['QueueOut']
 /** What to play (`shuffle` defaults to false). */
 export type QueueSource = Omit<Schemas['QueueCreate'], 'shuffle'> & { shuffle?: boolean }
-type TimelineState = Schemas['TimelineIn']['state']
 
 const PLAYER_KEY = 'humpback-player-id'
 
@@ -42,6 +41,14 @@ export function createQueue(libraryId: number, source: QueueSource): Promise<Que
   )
 }
 
+/** Another of the person's players (the iPhone app, another browser) and where it is. */
+export type Elsewhere = Schemas['ElsewhereOut']
+
+/** What the person's other players are playing, or were last (for a day), the latest first. */
+export function fetchElsewhere(libraryId: number): Promise<Elsewhere[]> {
+  return unwrap(api.GET('/api/libraries/{library_id}/player/elsewhere', { params: { path: { library_id: libraryId }, header: headers() } }))
+}
+
 export function fetchQueue(libraryId: number, queueId: number, center?: number, window = 30): Promise<Queue> {
   return unwrap(
     api.GET('/api/libraries/{library_id}/player/queues/{queue_id}', {
@@ -68,24 +75,73 @@ export function addToQueue(libraryId: number, queueId: number, itemKeys: number[
   )
 }
 
-export function sendTimeline(
-  libraryId: number,
-  body: {
-    queue_id: number
-    item_id: number
-    item_key: number
-    queue_version: number
-    state: TimelineState
-    time_ms: number
-    duration_ms: number
-  },
-): Promise<number | null> {
+/** What this player is doing: for counting plays, and for the person's other players (their
+ * remotes show it). */
+export type Timeline = Schemas['TimelineIn']
+
+export function sendTimeline(libraryId: number, body: Timeline): Promise<Schemas['TimelineOut']> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/timeline', {
       params: { path: { library_id: libraryId }, header: headers() },
       body,
     }),
-  ).then((r) => r.queue_version)
+  )
+}
+
+/** Something this player is told to do by another of yours, or a script with a token (see
+ * player/commands.ts). */
+export type PlayerCommand = Schemas['PlayerCommandOut']
+
+/** Another of the person's players, as its line says: what it is, whether it's open, what it
+ * plays and how loud. */
+export type OtherPlayer = Schemas['PlayerOut']
+
+/** A command this player sent has been done by the other (or couldn't be: `failed`): the
+ * server's CommandAnswerOut, which comes only down the line (so isn't among the API's). */
+export type CommandAnswer = { id: number; player: string; command: PlayerCommand['command']; failed: string | null }
+
+/** Tell another of your players what to do (it has to be open: 409 if not). Its answer comes
+ * down this player's line. */
+export function sendCommand(libraryId: number, player: string, command: Schemas['PlayerCommandIn']): Promise<PlayerCommand> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/players/{player}/commands', {
+      params: { path: { library_id: libraryId, player }, header: headers() },
+      body: command,
+    }),
+  )
+}
+
+/** This player carries on from `player` (another of yours): it pauses now, and stops once
+ * this one plays. */
+export function takeOver(libraryId: number, player: string): Promise<void> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/take-over', {
+      params: { path: { library_id: libraryId }, header: headers() },
+      body: { player },
+    }),
+  ).then(() => undefined)
+}
+
+/** This player's line (server-sent events, see player/commands.ts): open, it's one the
+ * person's other players can choose. `canStart`: whether it can start sound without a click. */
+export function openLine(libraryId: number, canStart: boolean, signal: AbortSignal): Promise<Response> {
+  return fetch(`${globalThis.location?.origin ?? ''}/api/libraries/${libraryId}/player/line?can_start=${canStart}`, {
+    headers: { ...headers(), accept: 'text/event-stream' },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  })
+}
+
+/** Done what it was told (or couldn't: `failed`, such as "needs a click"), with what it's
+ * doing now: it isn't told again, and the player that asked hears. */
+export function commandDone(libraryId: number, id: number, answer: { failed: string | null; timeline: Timeline | null }): Promise<void> {
+  return unwrap(
+    api.POST('/api/libraries/{library_id}/player/commands/{command_id}/done', {
+      params: { path: { library_id: libraryId, command_id: id }, header: headers() },
+      body: answer,
+    }),
+  ).then(() => undefined)
 }
 
 /** The artist's album after (or before) this one, by release date (null: none). */

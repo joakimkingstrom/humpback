@@ -4,7 +4,7 @@ the Tracks view, the home page, the intro game, releases, gig playlists."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -33,6 +33,8 @@ class GameSettings(BaseModel):
 
 
 BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive", "servers"]
+# A picture plugin's tab (humpback.plugins.pictures): where what it finds is kept.
+PluginTab = Annotated[str, Field(pattern=r"^plugin:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")]
 CoverTab = Literal[
     "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "upload", "servers"
 ]  # fmt: skip
@@ -62,6 +64,22 @@ class ReleaseSettings(BaseModel):
     )
     follow_top: int = Field(
         default=50, ge=0, le=5000, description="Follow your N most played artists; 0: none."
+    )
+
+
+class RatingSettings(BaseModel):
+    """You -> Profile -> Ratings: how the person rates (humpback.ratings.scale). Ratings are
+    kept 0-10 whichever it is."""
+
+    scale: Literal["half", "whole", "thumbs"] = Field(
+        default="half",
+        description="half: five stars with halves; whole: five whole stars; thumbs: like and "
+        "dislike.",
+    )
+    like: Literal[6, 8, 10] = Field(
+        default=6,
+        description="thumbs: the rating a like saves (three, four or five stars). A dislike "
+        "saves 2 (one star). Read back, over 5 is a like, and 5 or under a dislike.",
     )
 
 
@@ -232,6 +250,12 @@ class PlayerSettings(BaseModel):
     skip_fade_seconds: int = Field(
         default=3, ge=1, le=10, description="How long a fade when you skip takes."
     )
+    skip_talk: bool = Field(
+        default=False,
+        description="Talk at the start and end of a track (a spoken intro, a word to the "
+        "crowd, a skit at the end) is skipped: it starts where the music does and ends where "
+        "the talk begins. Not between tracks that follow each other on an album.",
+    )
     autoplay: bool = Field(
         default=True,
         description="When what you started ends (an album, a playlist, an artist, a mix; not "
@@ -328,8 +352,8 @@ class PlayerSettings(BaseModel):
     )
     guest_dj: GuestDj | None = Field(
         default=None,
-        description="The DJ on what you play (not a station), on every device: its tracks go "
-        "in after each of yours as it starts. None: no DJ.",
+        description="The DJ you chose last for what you play (not a station), on every device: "
+        "the one a DJ button turns on. Anything new starts without a DJ. None: none chosen yet.",
     )
 
     @model_validator(mode="after")
@@ -362,13 +386,21 @@ def _sidebar_sections() -> list[SidebarSection]:
 
 class SidebarLayout(BaseModel):
     """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
-    items each), and the items taken off it (a swipe right)."""
+    items each), the items taken off it (a swipe right), and the order its playlists are in."""
 
     sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
     hidden: list[str] = Field(
         default_factory=list,
         max_length=300,
         description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+    playlists: list[str] = Field(
+        default_factory=list,
+        max_length=500,
+        description=(
+            'The playlists\' order in the sidebar ("playlist:4", "playlist:other:812", …), dragged '
+            "there. Playlists not in it follow, in their usual order."
+        ),
     )
 
 
@@ -407,6 +439,7 @@ TrackColumnId = Literal[
     "key",
     "tempo",
     "sounds",
+    "country",
 ]
 
 
@@ -425,7 +458,9 @@ class TracksSortKey(BaseModel):
 class TracksView(BaseModel):
     """Play's Tracks page, as each person has it."""
 
-    columns: list[TracksColumn] = Field(min_length=1, max_length=20)  # (each column once)
+    columns: list[TracksColumn] = Field(
+        min_length=1, max_length=len(get_args(TrackColumnId))
+    )  # (each column once)
     sort: str = Field(default="artist", max_length=20)
     desc: bool = False
     then: list[TracksSortKey] = Field(
@@ -464,13 +499,56 @@ class GetStartedProgress(BaseModel):
     done: bool = Field(default=False, description="Finished: it doesn't open by itself again.")
 
 
+class PhoneSettings(BaseModel):
+    """The iPhone app's own settings, kept on the account apart from the web app's: its Home
+    is one column (the web's has up to three side by side), and its look is chosen on the
+    phone. Each None: as the web app's, until it's chosen on the phone."""
+
+    home: list[str] | None = Field(
+        default=None, max_length=40, description="Home's widgets, in order."
+    )
+    theme: Literal["dark", "light", "auto", "black", "white"] | None = Field(
+        default=None,
+        description="Dark or light: a background from the colours of the cover playing; black "
+        "or white: plain; auto: dark or light, as the iPhone is set.",
+    )
+    style: str | None = Field(
+        default=None,
+        pattern=r"^[a-z][a-z0-9-]{1,29}$",
+        description="The style: soft, pop or the id of one of `themes`.",
+    )
+    cover_colours: bool | None = Field(
+        default=None,
+        description="Colours from what's playing (older versions of the app: newer ones use "
+        "`theme`, `background` and `accent`).",
+    )
+    background: Literal["random", "cover", "blurred"] | None = Field(
+        default=None,
+        description="Dark and light's background: the cover's colours scattered at random, "
+        "laid out as they are on the cover, or the cover itself, blurred.",
+    )
+    background_moves: bool | None = Field(
+        default=None, description="Dark and light's background drifts slowly."
+    )
+    background_strength: int | None = Field(
+        default=None, ge=0, le=100, description="How strong dark and light's colours are (%)."
+    )
+    accent: str | None = Field(
+        default=None,
+        pattern=r"^(#[0-9a-f]{6}|track|humpback)$",
+        description="The accent: a colour, the cover playing's (track) or Humpback's teal "
+        "(humpback); None: the web app's.",
+    )
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
     accent: str | None = Field(
         default=None,
-        pattern=r"^#[0-9a-f]{6}$",
-        description="Accent colour; None = the brand amber.",
+        pattern=r"^(#[0-9a-f]{6}|track)$",
+        description="Accent colour; track: the main colour of the cover playing; None: the "
+        "brand's teal.",
     )
     skip_threshold: int = Field(
         default=80,
@@ -488,8 +566,30 @@ class Preferences(BaseModel):
     game: GameSettings = Field(default_factory=GameSettings)
     releases: ReleaseSettings = Field(default_factory=ReleaseSettings)
     gig_playlists: GigPlaylistSettings = Field(default_factory=GigPlaylistSettings)
-    theme: Literal["dark", "light"] | None = Field(
-        default=None, description="Light or dark on every device; None: each browser's own choice."
+    theme: Literal["dark", "light", "black", "white"] | None = Field(
+        default=None,
+        description="The theme on every device (dark and light glow with the colours of the "
+        "cover playing; black and white are plain); None: each browser's own choice.",
+    )
+    backdrop: Literal["random", "cover", "blurred"] | None = Field(
+        default=None,
+        description="Dark and Light's background: the cover's colours scattered at random, "
+        "placed as on the cover, or the cover itself blurred; None: as on the cover.",
+    )
+    backdrop_moves: bool = Field(
+        default=False, description="Dark and Light's background drifts slowly."
+    )
+    backdrop_speed: Literal["slow", "normal", "fast"] | None = Field(
+        default=None,
+        description="How fast what moves behind the page moves: Dark and Light's drifting "
+        "colours (slow: half as fast, fast: twice), and the covers; None: normal.",
+    )
+    backdrop_strength: int | None = Field(
+        default=None,
+        ge=10,
+        le=100,
+        description="How strong the cover's colours are in Dark and Light's background (%); "
+        "None: 60.",
     )
     style: str | None = Field(
         default=None,
@@ -503,6 +603,7 @@ class Preferences(BaseModel):
         description="Themes the person uploaded (styles of their own), on the account.",
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
+    ratings: RatingSettings = Field(default_factory=RatingSettings)
     player: PlayerSettings = Field(default_factory=PlayerSettings)
     play_pins: list[Pin] = Field(
         default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
@@ -537,7 +638,7 @@ class Preferences(BaseModel):
     )
     server_stats_count: bool = Field(
         default=True,
-        description="Admins: how many streams are playing, on the header's Server stats icon.",
+        description="Admins: the header's Server stats icon beats while streams play.",
     )
     cover_source: Literal[
         "deezer", "itunes", "coverartarchive", "tidal", "fanart", "search", "servers"
@@ -552,6 +653,17 @@ class Preferences(BaseModel):
         default_factory=list,
         max_length=8,
         description="Album covers: the sources' tabs in this order (others after them).",
+    )
+    # (Picture plugins' tabs are kept apart from the built-in sources': apps know those.)
+    cover_plugin_default: PluginTab | None = Field(
+        default=None,
+        description="Album covers: a picture plugin's tab (plugin:<id>) an album opens on, "
+        "while the plugin's on; else cover_source.",
+    )
+    cover_plugin_tabs: list[PluginTab] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Album covers: picture plugins' tabs in this order, before Search.",
     )
     cover_low_px: Literal[600, 1000, 1500] | None = Field(
         default=None,
@@ -574,6 +686,10 @@ class Preferences(BaseModel):
         max_length=60,
         description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
         "by what they do.",
+    )
+    phone: PhoneSettings = Field(
+        default_factory=PhoneSettings,
+        description="The iPhone app's own Home and look, apart from the web app's.",
     )
     play_home: list[str] | None = Field(
         default=None,

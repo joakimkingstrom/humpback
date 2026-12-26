@@ -18,6 +18,8 @@ import hashlib
 import hmac
 import os
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -26,6 +28,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
+from humpback import watchdog
 from humpback.config import Settings, get_settings
 
 # How long a signed address is good for: asked at once, so only the clocks' difference and a
@@ -76,10 +79,20 @@ async def _file(request: Request) -> Response:
 
 
 async def _health(_: Request) -> Response:
+    # Files are read in threads: none free means every file hangs.
+    if watchdog.threads_late():
+        return PlainTextResponse("no free thread", status_code=503)
     return PlainTextResponse("ok")
 
 
 def create_app(settings: Settings | None = None) -> Starlette:
-    app = Starlette(routes=[Route("/file", _file), Route("/health", _health)])
-    app.state.settings = settings or get_settings()
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_: Starlette) -> AsyncIterator[None]:
+        async with watchdog.watching("media", settings.watchdog_seconds, threads=True):
+            yield
+
+    app = Starlette(routes=[Route("/file", _file), Route("/health", _health)], lifespan=lifespan)
+    app.state.settings = settings
     return app

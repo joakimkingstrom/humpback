@@ -304,7 +304,7 @@ function SkipRate({ libraryId, range }: { libraryId: number; range: string }) {
         <>
           <p className="font-display text-3xl font-bold tabular-nums">{formatShare(data!.skips, data!.plays)}</p>
           <p className="text-xs text-muted">{skipNote(data!.skips, data!.plays)}</p>
-          <h3 className="mt-4 mb-2 text-sm font-medium">Artists you skip most often</h3>
+          <h3 className="mt-4 mb-2 text-sm font-medium">Most skipped</h3>
           {data!.artists.length === 0 ? (
             <p className="text-sm text-muted">No artist with {data!.min_plays} or more scrobbles has been skipped in this period.</p>
           ) : (

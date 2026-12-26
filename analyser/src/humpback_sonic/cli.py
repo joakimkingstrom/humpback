@@ -197,6 +197,7 @@ def _sum(a: Progress, b: Progress) -> Progress:
         not_audio=a.not_audio + b.not_audio, removed=a.removed + b.removed,
         seconds=a.seconds + b.seconds, working=a.working + b.working,
         stopped=a.stopped or b.stopped, interrupted=a.interrupted or b.interrupted,
+        topped_up=a.topped_up + b.topped_up,
     )  # fmt: skip
 
 
@@ -228,6 +229,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
             base = Progress(
                 found=p.found, known=p.known, moved=p.moved, analysed=p.analysed,
                 failed=p.failed, not_audio=p.not_audio, working=p.working,
+                topped_up=p.topped_up,
             )  # fmt: skip
 
             def summed(now: Progress, what: str, base: Progress = base) -> None:
@@ -265,7 +267,9 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     finally:
         store.close()
     args.more = p.interrupted
-    if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
+    if getattr(args, "only_news", False) and not (
+        p.analysed or p.moved or p.failed or p.removed or p.topped_up
+    ):
         return 0  # (watching: a look that found nothing new says nothing)
     left = max(0, p.todo - p.analysed - p.failed - p.not_audio) if most is not None else 0
     args.more = left > 0 or p.interrupted
@@ -275,6 +279,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
         f"{'Stopped' if p.stopped else 'Done'} in {_time(p.seconds)}: {p.found} files, "
         f"{p.analysed} analysed ({level}), {p.known} already known, {p.moved} moved or "
         f"retagged, {p.failed} couldn't be read, {p.removed} no longer there"
+        + (f", {p.topped_up} heard for talk at their edges" if p.topped_up else "")
         + (f", {left} still to do at this level." if left else ".")
     )
     return 130 if p.stopped else 0

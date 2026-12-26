@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -21,8 +22,9 @@ FORMAT = 2
 # Raised whenever the numbers an analysis gives would change (a model, a measurement): tracks
 # analysed with an older one are analysed again.
 ANALYSIS_VERSION = 1
-# Raised when results already in a file are put right where they stand (Store._tidy), with
-# nothing analysed again: a reader that keeps a copy takes it as a sign to read them again.
+# The tidying done to results already in a file (Store._tidy), with nothing analysed again.
+# Tidying, and measures added to tracks analysed before (Store.put_measures), raise the file's
+# `revision` in `meta`: a reader that keeps a copy takes it as a sign to read them again.
 REVISION = 1
 
 # Discogs's "K-pop" is what the styles model calls modern chart pop in any language (it gave it
@@ -206,8 +208,12 @@ class Store:
 
     def _tidy(self) -> None:
         """Put right, where they stand, results an earlier humpback-sonic got wrong, so nothing
-        has to be analysed again for them. Each is done once (`revision` in `meta`)."""
-        found = self.db.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
+        has to be analysed again for them. Each is done once (`tidied` in `meta`; before
+        there was one, `revision` said)."""
+        found = self.db.execute(
+            "SELECT value FROM meta WHERE key IN ('tidied', 'revision') "
+            "ORDER BY key = 'tidied' DESC"
+        ).fetchone()
         revision = int(found[0]) if found else 0
         if revision >= REVISION:
             return
@@ -224,7 +230,15 @@ class Store:
                 "UPDATE failures SET error = ? WHERE error = 'unreadable: no audio stream'",
                 (NOT_AUDIO,),
             )
-        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('revision', ?)", (str(REVISION),))
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('tidied', ?)", (str(REVISION),))
+        self.raise_revision()
+
+    def raise_revision(self) -> None:
+        """Results already in the file have changed where they stand: readers that keep a copy
+        read them all again."""
+        found = self.db.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
+        now = max(int(found[0]) + 1 if found else 0, REVISION)
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('revision', ?)", (str(now),))
 
     def close(self) -> None:
         self.db.close()
@@ -271,6 +285,21 @@ class Store:
             "SELECT path, size, mtime FROM failures WHERE error = ? OR NOT ?", (NOT_AUDIO, retry)
         )
         return {path: (size, mtime) for path, size, mtime in rows}
+
+    def without(self, measure: str, paths: set[str]) -> list[tuple[str, str, float]]:
+        """The current analyses that have no such measure, each with one of its files among
+        `paths`: (audio id, path, duration)."""
+        rows = self.db.execute(
+            "SELECT t.audio_id, f.path, t.duration_s FROM tracks t JOIN files f USING (audio_id) "
+            "WHERE t.analysis_version = ? AND NOT EXISTS (SELECT 1 FROM measures m "
+            "WHERE m.audio_id = t.audio_id AND m.name = ?) ORDER BY f.path",
+            (ANALYSIS_VERSION, measure),
+        )
+        out: dict[str, tuple[str, str, float]] = {}
+        for audio_id, path, duration in rows:
+            if path in paths and audio_id not in out:
+                out[audio_id] = (audio_id, path, float(duration))
+        return list(out.values())
 
     def is_current(self, audio_id: str, level: str = "quick") -> bool:
         found = self.db.execute(
@@ -354,6 +383,21 @@ class Store:
                     pack(array),
                 )
                 for kind, (model, array) in a.vectors.items()
+            ],
+        )
+
+    def put_measures(self, audio_id: str, values: Mapping[str, float | str]) -> None:
+        """Measures added to a track analysed before (`raise_revision` once they're in)."""
+        self.db.executemany(
+            "INSERT OR REPLACE INTO measures VALUES (?, ?, ?, ?)",
+            [
+                (
+                    audio_id,
+                    name,
+                    None if isinstance(v, str) else float(v),
+                    v if isinstance(v, str) else None,
+                )
+                for name, v in values.items()
             ],
         )
 

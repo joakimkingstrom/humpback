@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { current, usePlayer } from '../player/engine'
+import { useSlideBeside } from './pageGlide'
+import { useShownPlayer } from '../player/playingOn'
 import { infoTab, INFO_SECONDS, showInfo, usePanels, useWidth } from '../player/sidePanels'
 import { About, LyricsView } from './AboutLyrics'
 import { PinIcon } from './QueuePanel'
 import { FlagArea } from './Flag'
+import { panelBar } from './looks'
 import { Sizer } from './Sizer'
+import { PanelTabs } from './TabNav'
 import { Tooltip } from './Tooltip'
+
+const INFO_TABS = [
+  { value: 'about' as const, label: 'About' },
+  { value: 'lyrics' as const, label: 'Lyrics' },
+]
 
 /**
  * About and lyrics beside the page (as in the Play mockup): opened from the bar, it closes by
@@ -13,11 +21,14 @@ import { Tooltip } from './Tooltip'
  * it's pinned. A pinned queue sits to its left.
  */
 export function InfoSide() {
-  const player = usePlayer()
-  const item = current()
+  const player = useShownPlayer()
+  const item = player.items[player.index] ?? null
   const { info } = usePanels()
   const width = useWidth('info')
   const on = info.shown && item !== null && player.libraryId !== null
+  const aside = useRef<HTMLElement>(null)
+  // (On its way out, it keeps its width and what's in it.)
+  const leaving = useSlideBeside(on, aside)
   // Each time it opens unpinned, the 30 seconds start again.
   const [opened, setOpened] = useState(0)
   const [was, setWas] = useState(on)
@@ -37,11 +48,12 @@ export function InfoSide() {
   }, [timed, opened])
   return (
     <aside
+      ref={aside}
       aria-label="About and lyrics"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel isolate group/info sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
-      style={{ width: on ? width : 0 }}
+      className={`side-panel isolate group/info sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l md:block ${on || leaving ? 'border-border' : 'border-transparent'}`}
+      style={{ width: on || leaving ? width : 0 }}
     >
       {on && <Sizer which="info" label="The width of About and lyrics" />}
       <div aria-hidden className="side-blur to-left" />
@@ -56,19 +68,8 @@ export function InfoSide() {
               style={{ animationDuration: `${INFO_SECONDS}s` }}
             />
           )}
-          <div role="tablist" className="flex items-center gap-1 px-3 pb-1.5 pt-3">
-            {(['about', 'lyrics'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={info.tab === t}
-                onClick={() => infoTab(t)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${info.tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-              >
-                {t === 'about' ? 'About' : 'Lyrics'}
-              </button>
-            ))}
+          <div className={`relative ${panelBar} px-3`}>
+            <PanelTabs tabs={INFO_TABS} value={info.tab} onChange={infoTab} />
             <span className="flex-1" />
             <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>
               <button
@@ -105,7 +106,7 @@ export function InfoSide() {
             </Tooltip>
           </div>
           <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-            {on &&
+            {(on || leaving) &&
               item &&
               player.libraryId !== null &&
               (info.tab === 'about' ? (

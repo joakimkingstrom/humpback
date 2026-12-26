@@ -1,24 +1,46 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
-import { startStation, usePlayer } from '../player/engine'
+import { orderStations, radioKeys, stationPicture, useRadioStations, type RadioStation } from '../api/radio'
+import { useDragOrder } from '../dragOrder'
+import { usePlayer } from '../player/engine'
+import { startStation } from '../player/playingOn'
 import { stationLine } from '../player/stations'
 import { Tooltip } from './Tooltip'
 import { Spinner } from './ui'
 
-/** Your stations (Humpback's own radio), as tiles: a click plays, the pencil edits. */
+/** Your stations (Humpback's own radio), as tiles: a click plays, the pencil edits, and they
+ * can be dragged into another order (held first on a touch screen; Alt + ← / → from the
+ * keyboard). */
 export function YourStations({ libraryId, large = false }: { libraryId: number; large?: boolean }) {
   const stations = useRadioStations(libraryId)
-  if (stations.isPending) return <Spinner />
+  const queryClient = useQueryClient()
   const list = stations.data ?? []
+  const byId = new Map(list.map((st) => [st.id, st]))
+  const drag = useDragOrder(
+    list.map((st) => st.id),
+    (ids) => {
+      // In the new order at once (the sidebar and Play's home too), then kept.
+      const key = radioKeys.stations(libraryId)
+      queryClient.setQueryData<RadioStation[]>(key, (old) => (old ? ids.map((id) => old.find((s) => s.id === id)!).filter(Boolean) : old))
+      orderStations(libraryId, ids).catch(() => queryClient.invalidateQueries({ queryKey: key }))
+    },
+  )
+  if (stations.isPending) return <Spinner />
   return (
     <ul
-      className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}
+      {...drag.list}
+      className={`relative grid select-none gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}
     >
-      {list.map((st) => (
-        <li key={st.id}>
-          <StationTile libraryId={libraryId} station={st} />
-        </li>
-      ))}
+      {drag.shown.map((id) => {
+        const st = byId.get(id)
+        return (
+          st && (
+            <li key={id} {...drag.item(id)} className="drag-item">
+              <StationTile libraryId={libraryId} station={st} />
+            </li>
+          )
+        )
+      })}
     </ul>
   )
 }

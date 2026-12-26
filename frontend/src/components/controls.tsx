@@ -356,7 +356,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
           role="dialog"
           aria-label={label}
           onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-          className="absolute left-0 z-40 mt-1 w-52 space-y-3 rounded-xl border border-border bg-surface p-3 shadow-xl"
+          className="absolute left-0 z-40 mt-1 w-52 space-y-3 rounded-xl border border-border glass bg-surface p-3 shadow-xl"
         >
           <div className="grid grid-cols-5 gap-1.5">
             {SWATCHES.map((hex) => (

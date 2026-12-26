@@ -20,6 +20,7 @@ import { PairLinkPage } from './pages/PairLinkPage'
 import { AppSignInPage } from './pages/AppSignInPage'
 import { InvitePage } from './pages/InvitePage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
+import { RatingScaleProvider } from './components/RatingScaleProvider'
 import { TitleTips } from './components/Tooltip'
 import { Spinner } from './components/ui'
 import { loadTheRest, pages } from './lazyPages'
@@ -196,7 +197,7 @@ registerServiceWorker()
 followOutput()
 loadTheRest()
 // (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
-connectNative(queryClient)
+connectNative(queryClient, (path) => void router.navigate(path))
 
 function Waiting() {
   return (
@@ -210,9 +211,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       {/* (For the pages outside the frame; inside it, Layout waits around its own page.) */}
-      <Suspense fallback={<Waiting />}>
-        <RouterProvider router={router} />
-      </Suspense>
+      <RatingScaleProvider>
+        <Suspense fallback={<Waiting />}>
+          <RouterProvider router={router} />
+        </Suspense>
+      </RatingScaleProvider>
       <TitleTips />
     </QueryClientProvider>
   </StrictMode>,

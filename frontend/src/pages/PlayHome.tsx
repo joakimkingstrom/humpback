@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { flushSync } from 'react-dom'
 import {
   Children,
   createContext,
@@ -28,12 +29,13 @@ import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibrary } from '../components/useLibrary'
-import { start, usePlayer } from '../player/engine'
+import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
 import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
 import { RoomOf, useRoom, useSideways, useWide, type Room } from '../components/widgetRoom'
+import { useGlide } from '../components/pageGlide'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -258,10 +260,12 @@ export function PlayHomePage() {
   }
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold tracking-tight">Home</h1>
+      <HomeHead editing={editing}>
+        <h1 data-head="title" className="font-display text-3xl font-bold tracking-tight">
+          Home
+        </h1>
         {editing ? (
-          <div className="flex items-center gap-2">
+          <div data-head="tools" className="flex items-center gap-2">
             <Tooltip content="Restore the default widgets and sizes">
               <button
                 type="button"
@@ -281,39 +285,41 @@ export function PlayHomePage() {
             </Button>
           </div>
         ) : (
-          <Tooltip content="Edit widgets">
-            <button
-              type="button"
-              aria-label="Edit widgets"
-              onClick={() => {
-                const p = me.data?.preferences
-                before.current = {
-                  play_home: p?.play_home ?? null,
-                  play_home_sizes: p?.play_home_sizes ?? {},
-                  play_home_boxes: p?.play_home_boxes ?? {},
-                }
-                setOrder(saved)
-                setSized(savedBoxes())
-                setEditing(true)
-              }}
-              className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-[18px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
+          <div data-head="tools">
+            <Tooltip content="Edit widgets">
+              <button
+                type="button"
+                aria-label="Edit widgets"
+                onClick={() => {
+                  const p = me.data?.preferences
+                  before.current = {
+                    play_home: p?.play_home ?? null,
+                    play_home_sizes: p?.play_home_sizes ?? {},
+                    play_home_boxes: p?.play_home_boxes ?? {},
+                  }
+                  setOrder(saved)
+                  setSized(savedBoxes())
+                  setEditing(true)
+                }}
+                className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
               >
-                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
-              </svg>
-            </button>
-          </Tooltip>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-[18px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
         )}
-      </div>
+      </HomeHead>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
       <WidgetList libraryId={libraryId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
@@ -341,6 +347,18 @@ export function PlayHomePage() {
         </Dialog>
       )}
       {!editing && shown.length === 0 && <p className="text-sm text-muted">No widgets yet. Choose the pencil to add some.</p>}
+    </div>
+  )
+}
+
+/** The page's title and its pencil (or, editing, its buttons), each named by its `data-head`:
+ * they glide with the widgets as a panel moves beside the page. */
+function HomeHead({ editing, children }: { editing: boolean; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  useGlide(row, 'head', [editing])
+  return (
+    <div ref={row} className="relative mb-6 flex items-center justify-between gap-3">
+      {children}
     </div>
   )
 }
@@ -377,6 +395,8 @@ function WidgetList({
   }, [editing, onCancel])
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   const before = useRef(new Map<string, { x: number; y: number }>())
+  // As a panel opens or closes beside the page, the widgets glide to their new places and sizes.
+  useGlide(list, 'widget', [shown, boxes])
 
   // The others slide to their new places (FLIP: where they were, to where they are).
   useLayoutEffect(() => {
@@ -692,7 +712,7 @@ function WidgetSettings({ name, children }: { name: string; children: ReactNode 
         <div
           role="dialog"
           aria-label={`${name}: settings`}
-          className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl"
+          className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border glass bg-surface p-4 shadow-xl"
         >
           {children}
         </div>
@@ -745,7 +765,7 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
           ref={menu}
           role="menu"
           style={{ visibility: 'hidden' }}
-          className="absolute left-1/2 z-20 w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-2xl"
+          className="absolute left-1/2 z-20 w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-border glass bg-surface p-1.5 shadow-2xl"
         >
           {hidden.map((id) => (
             <li key={id}>
@@ -793,7 +813,9 @@ function Measured({ className, fills, children }: { className: string; fills: nu
       )
     }
     measure()
-    const watch = new ResizeObserver(measure)
+    // (Its new room is drawn before the page is shown again: a frame of what's in it stretched
+    // to a card's new size, before it's redrawn for it, looked like a jump.)
+    const watch = new ResizeObserver(() => flushSync(measure))
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
@@ -1065,10 +1087,9 @@ type Song = {
 /** Tracks in columns (as many as the card has room for): a click plays them from there; right
  * click (or …) for the menu. */
 function Songs({ libraryId, songs: all, label }: { libraryId: number; songs: Song[]; label: string }) {
-  const player = usePlayer()
   // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
-  const nowKey = player.libraryId === libraryId ? player.items[player.index]?.item_key : null
+  const nowKey = usePlayingKey(libraryId)
   return (
     <Scrolling label={label}>
       {songs.map((s, i) => {

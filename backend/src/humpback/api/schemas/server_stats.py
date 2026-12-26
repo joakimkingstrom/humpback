@@ -85,10 +85,23 @@ class ServerPartOut(BaseModel):
     connections: int | None = Field(
         default=None, description="The database's in use; cloudflared: its tunnel's."
     )
+    busy_minutes: int | None = Field(
+        default=None,
+        description="The web app: minutes in the last hour when something waited for it over "
+        "half a second (its event loop or its threads). None: not measured.",
+    )
+    busy_from: int | None = Field(
+        default=None, description="The web app: from this many busy minutes, admins are told."
+    )
     connections_max: int | None = None
     files_open: int | None = Field(default=None, description="The media service's, now.")
     tunnel: bool | None = Field(
         default=None, description="Cloudflare: its tunnel connected (None: not known)."
+    )
+    through_today: int | None = Field(
+        default=None,
+        description="Cloudflare: bytes through its tunnel since midnight, both ways (None: "
+        "cloudflared doesn't count them, or hasn't for long enough).",
     )
 
 
@@ -136,7 +149,13 @@ class TopListenerOut(BaseModel):
     hours: float
     sent: int = Field(description="Audio sent (bytes).")
     top_artist: str | None
+    top_artist_share: float | None = Field(
+        default=None, description="Of their scrobbles, how many were their top artist's (0 to 1)."
+    )
 
 
 class StreamCountOut(BaseModel):
     streams: int
+    others: int = Field(
+        description="Those not on the asking admin's own players: links' listeners included."
+    )

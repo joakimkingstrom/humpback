@@ -46,14 +46,20 @@ class ArtistKey:
         return None
 
 
-async def plex_countries(db: AsyncSession, library_id: int) -> dict[int, str]:
-    """Artists' countries from the library's country tags (the first one Humpback knows)."""
-    rows = await db.execute(
+async def plex_countries(
+    db: AsyncSession, library_id: int, item_keys: list[int] | None = None
+) -> dict[int, str]:
+    """Artists' countries from the library's country tags (the first one Humpback knows): every
+    artist's, or just these ones'."""
+    query = (
         select(ItemTag.item_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)
         .where(ItemTag.library_id == library_id, Tag.kind == "country")
         .order_by(ItemTag.item_key, Tag.name)
     )
+    if item_keys is not None:
+        query = query.where(ItemTag.item_key.in_(item_keys))
+    rows = await db.execute(query)
     out: dict[int, str] = {}
     for key, name in rows.all():
         if key not in out and (code := country_code(name)):
@@ -111,6 +117,42 @@ async def countries_for(
         elif a.area_key and a.title.strip().casefold() not in VARIOUS:
             pending += 1
     return out, pending
+
+
+async def countries_of(
+    db: AsyncSession, library_id: int, item_keys: Iterable[int]
+) -> dict[int, str]:
+    """Some artists' countries (the library's, else MusicBrainz's), by item key: for a page of
+    tracks, without reading every artist's."""
+    keys = list(set(item_keys))
+    if not keys:
+        return {}
+    out = await plex_countries(db, library_id, keys)
+    rest = [key for key in keys if key not in out]
+    if not rest:
+        return out
+    artists = [
+        ArtistKey(*row)
+        for row in await db.execute(
+            select(Artist.item_key, Artist.title, Artist.mbid, Artist.name_key).where(
+                Artist.library_id == library_id, Artist.item_key.in_(rest)
+            )
+        )
+    ]
+    areas = {a.area_key for a in artists if a.area_key}
+    if not areas:
+        return out
+    codes: dict[str, str] = {
+        key: code
+        for key, code in await db.execute(
+            select(ArtistArea.key, ArtistArea.country_code).where(ArtistArea.key.in_(areas))
+        )
+        if code
+    }
+    for a in artists:
+        if a.area_key in codes:
+            out[a.item_key] = codes[a.area_key]
+    return out
 
 
 async def to_look_up(db: AsyncSession, now: dt.datetime, limit: int = BATCH) -> list[ArtistKey]:

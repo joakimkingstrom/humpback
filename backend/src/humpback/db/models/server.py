@@ -6,13 +6,13 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Date, Float, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["NowPlaying", "ServerSample", "StreamUse"]
+__all__ = ["NowPlaying", "PlayerCommand", "ServerSample", "StreamUse"]
 
 
 class ServerSample(Base):
@@ -21,9 +21,10 @@ class ServerSample(Base):
     memory), "database" and "media" (how fast they answered; the media service's files
     open), "cloudflare" (requests that came through it, and where), "cloudflared" (its
     tunnel's connections) or "tailscale" (the bytes it has sent since it started, as a
-    running `total`). `sent`: the audio sent that minute (bytes). Several processes add to
-    the same minute: the counts (and files open) are summed, the rest is the highest. Kept
-    for three days."""
+    running `total`). The web app's `slow_ms`: the longest anything waited for it that
+    minute (humpback.server_stats.busy). `sent`: the audio sent that minute (bytes).
+    Several processes add to the same minute: the counts (and files open) are summed, the
+    rest is the highest. Kept for three days."""
 
     __tablename__ = "server_samples"
 
@@ -58,7 +59,10 @@ class NowPlaying(Base):
     """What one of a person's players is doing, as it last said (the player's timeline, about
     every 15 seconds while it plays) or, for a Subsonic app, as it last asked for a track.
     `streams`: the quality each of its last few tracks was sent in ({item key: target, null
-    for the original}). Gone a day after it last said anything."""
+    for the original}). For remote control (humpback.player.commands): its `volume` and
+    `muted`, whether it can start sound without a click (`can_start`), the queue version it
+    holds, what it is (`kind`: browser, desktop or phone) and when its line was last seen open
+    (`line_seen_at`; cleared as it closes). Gone a day after it last said anything."""
 
     __tablename__ = "now_playing"
 
@@ -68,6 +72,9 @@ class NowPlaying(Base):
     player: Mapped[str] = mapped_column(String(80), primary_key=True)
     library_id: Mapped[int | None] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     item_key: Mapped[int | None] = mapped_column(BigInteger)
+    # The queue it's playing and its place there (Humpback's own players), to carry on elsewhere.
+    queue_id: Mapped[int | None] = mapped_column(BigInteger)
+    item_id: Mapped[int | None] = mapped_column(BigInteger)
     state: Mapped[str] = mapped_column(String(12))  # playing | paused | buffering | stopped
     position_ms: Mapped[int] = mapped_column(BigInteger, default=0)
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
@@ -79,3 +86,37 @@ class NowPlaying(Base):
     network: Mapped[str | None] = mapped_column(String(8))  # lan | wan
     location: Mapped[str | None] = mapped_column(Text)
     country_code: Mapped[str | None] = mapped_column(String(2))
+    volume: Mapped[float | None] = mapped_column(Float)
+    muted: Mapped[bool | None]
+    can_start: Mapped[bool | None]
+    queue_version: Mapped[int | None] = mapped_column(Integer)
+    kind: Mapped[str | None] = mapped_column(String(8))
+    line_seen_at: Mapped[dt.datetime | None]
+
+
+class PlayerCommand(Base):
+    """What one of a person's players is told to do by another of theirs, or by a script with
+    a token (humpback.player.commands): its `command` and what goes with it (`args`, such as
+    a seek's place). `by`: the player that asked, and what it is (`by_client`, as NowPlaying's
+    `client`). `take_over`: a pause because `by` carried on from it, which a stop follows once
+    `by` plays (`followed_at`). `done_at`: when the player said it had done it, and `failed`
+    why it couldn't (such as "needs a click"). Kept a day."""
+
+    __tablename__ = "player_commands"
+    __table_args__ = (
+        Index("ix_player_commands_player", "user_id", "player"),
+        Index("ix_player_commands_by", "user_id", "by_player"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    player: Mapped[str] = mapped_column(String(80))
+    command: Mapped[str] = mapped_column(String(16))  # humpback.player.commands.Command
+    args: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    by_player: Mapped[str | None] = mapped_column(String(80))
+    by_client: Mapped[str | None] = mapped_column(Text)
+    take_over: Mapped[bool] = mapped_column(default=False, server_default="false")
+    made_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    done_at: Mapped[dt.datetime | None]
+    followed_at: Mapped[dt.datetime | None]
+    failed: Mapped[str | None] = mapped_column(String(40))

@@ -14,16 +14,21 @@ import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
 import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
-import { useStyle, useTheme } from '../theme'
+import { glows, useStyle, useTheme } from '../theme'
 import { setOwnThemes } from '../themes/styles'
-import { useRoomForBackgrounds } from '../motion'
+import { useReducedMotion, useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
+import { ThemeBackdrop } from './ThemeBackdrop'
 import { ThemeMenu } from './ThemeMenu'
 import { ServerStatsButton } from './ServerStatsButton'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderWhoseMusic } from './WhoseMusic'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton, modeKnob, modeTrack, modeWord, navClass, navMenuItem, navMenuPanel } from './looks'
+import { frameGlass, iconButton, modeKnob, modeTrack, modeWord, NAV_ON, navClass, navMenuItem, navMenuPanel } from './looks'
+import { MarkedNav } from './MarkedNav'
+import { followLine, setLineLibrary } from '../player/commands'
+import { followChosen } from '../player/playingOn'
+import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
@@ -161,13 +166,13 @@ function ModeSwitch({ play }: { play: boolean }) {
         aria-label="Play mode"
         onClick={toggle}
         data-tour="mode"
-        className={`hidden md:grid ${modeTrack(on)}`}
+        className={`hidden md:grid ${modeTrack()}`}
       >
         <span aria-hidden className={modeKnob(on)} />
-        <span aria-hidden className={modeWord(!on, on)}>
+        <span aria-hidden className={modeWord(!on)}>
           Explore
         </span>
-        <span aria-hidden className={modeWord(on, on)}>
+        <span aria-hidden className={modeWord(on)}>
           Play
         </span>
       </button>
@@ -180,11 +185,21 @@ export function Layout() {
   const play = usePlayMode()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
+  // The part of the app you're in: the header's pages (and Play's own, under /play).
+  const parts = useLocation().pathname.split('/')
+  const section = parts[1] === 'play' ? `play/${parts[2] ?? ''}` : parts[1]
   const playerSettings = usePlayerSettings()
   const { active } = useActiveLibrary()
   // The engine knows whether the sound analysis is there (a station says so as it starts).
   const analysed = useAnalysed(active?.id)
   useEffect(() => setAnalysed(analysed), [analysed])
+  // The line to the server: this is a player your others can choose and tell what to do, and
+  // it hears about them (player/commands.ts).
+  useEffect(() => followLine(), [])
+  useEffect(() => setLineLibrary(active?.id ?? null), [active?.id])
+  // Controlling another of your players: let go of it as it closes, or as something starts
+  // here; a word when it couldn't do as told (player/playingOn.ts).
+  useEffect(() => followChosen(), [])
   const dev = useDevMode()
   // The engine follows the fade settings.
   useEffect(
@@ -199,6 +214,7 @@ export function Layout() {
         onSkip: playerSettings.skip_fade,
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
+        skipTalk: playerSettings.skip_talk,
       }),
     [
       dev,
@@ -210,6 +226,7 @@ export function Layout() {
       playerSettings.skip_fade,
       playerSettings.hold_fade,
       playerSettings.skip_fade_seconds,
+      playerSettings.skip_talk,
     ],
   )
   // The engine follows the levelling chosen (and downmixing).
@@ -271,18 +288,23 @@ export function Layout() {
     return () => setHolding(null)
   }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
-  const [theme, setTheme] = useTheme()
+  const [theme, setTheme, , themeName] = useTheme()
   const room = useRoomForBackgrounds()
+  const reduced = useReducedMotion()
   const background = me?.preferences?.background
   // The blur behind the page's content, when there are covers behind it.
   const blurred = room && (background?.mode ?? 'off') !== 'off'
+  // (Covers show only with room, and not when the system asks for less motion.)
+  const coversShown = blurred && !reduced
   useEffect(() => {
     document.documentElement.style.setProperty('--page-blur', `${background?.blur ?? 0}px`)
   }, [background?.blur])
-  const accent = me?.preferences?.accent ?? null
-  // The user's accent colour, worked out for the current theme.
-  // Or, with the setting on, colours from the cover that's playing.
-  const cover = usePlayingColour(me?.preferences?.cover_colours === true)
+  // The user's accent colour, worked out for the current theme; or the main colour of the
+  // cover playing ("Current track", as "Colours from what's playing" was before).
+  const chosenAccent = me?.preferences?.accent ?? null
+  const fromTrack = chosenAccent === 'track' || (chosenAccent === null && me?.preferences?.cover_colours === true)
+  const accent = fromTrack ? null : chosenAccent
+  const cover = usePlayingColour(fromTrack)
   useEffect(() => {
     applyAppColours(accent, cover, theme)
     // (Play's pointers are drawn in them.)
@@ -302,7 +324,7 @@ export function Layout() {
   useEffect(() => {
     if (savedThemes) setOwnThemes(savedThemes)
   }, [savedThemes])
-  const [, setStyle] = useStyle()
+  const [styleId, setStyle] = useStyle()
   const savedStyle = me?.preferences?.style ?? null
   useEffect(() => {
     if (savedStyle) setStyle(savedStyle)
@@ -350,10 +372,21 @@ export function Layout() {
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
-      <CoverBackground theme={theme} settings={me.preferences?.background} />
-      <header
-        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
-      >
+      {/* (Dark and Light's glow, unless the covers are behind the page instead.) */}
+      {glows(themeName) && !coversShown && (
+        <ThemeBackdrop
+          theme={theme}
+          styleId={styleId}
+          settings={{
+            style: me.preferences?.backdrop,
+            moves: me.preferences?.backdrop_moves,
+            strength: me.preferences?.backdrop_strength,
+            speed: me.preferences?.backdrop_speed,
+          }}
+        />
+      )}
+      <CoverBackground theme={theme} settings={me.preferences?.background} speed={me.preferences?.backdrop_speed} />
+      <header className={`pop-header sticky top-0 z-30 border-b border-border ${frameGlass} pt-[env(safe-area-inset-top)] ${phoneHidden}`}>
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
@@ -366,10 +399,12 @@ export function Layout() {
           >
             <Wordmark />
           </NavLink>
-          <nav
+          <MarkedNav
             key={play ? 'play' : 'explore'}
+            at={location.pathname}
+            look={NAV_ON}
             className="mode-fade mode-in hidden shrink-0 gap-1 md:flex"
-            aria-label={play ? 'Play' : 'Main'}
+            label={play ? 'Play' : 'Main'}
           >
             {nav.map((item) =>
               'items' in item ? (
@@ -389,7 +424,7 @@ export function Layout() {
             )}
             {/* (Which library: beside the pages, as it's what they show; not by the search.) */}
             {play && <HeaderWhoseMusic />}
-          </nav>
+          </MarkedNav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
@@ -459,9 +494,11 @@ export function Layout() {
             You’re offline. What’s on screen may be out of date, and changes can’t be saved until you’re back online.
           </div>
         )}
-        <div className="flex flex-1">
+        {/* (Clipped at the sides: a panel slides in from beyond the window's edge.) */}
+        <div className="flex flex-1 overflow-x-clip">
           {play && playerSettings.sidebar && (
-            <div className="mode-fade mode-in shrink-0">
+            // (A row, so the sidebar's room is as tall as the page: it stays at the top as you scroll.)
+            <div className="mode-fade mode-in flex shrink-0">
               <PlaySidebar />
             </div>
           )}
@@ -482,7 +519,11 @@ export function Layout() {
                   </div>
                 }
               >
-                <Outlet />
+                {/* (A new part of the app comes in as you move to it; a part's own tabs and
+                    menus bring in their pages themselves.) */}
+                <PageEnter at={section}>
+                  <Outlet />
+                </PageEnter>
               </Suspense>
             </main>
           </div>
@@ -508,7 +549,7 @@ export function Layout() {
 
       {/* Mobile bottom navigation */}
       <nav
-        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
+        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/80 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
         aria-label="Main"
       >
         {NAV.map((item) => (

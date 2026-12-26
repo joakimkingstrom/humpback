@@ -66,9 +66,39 @@ const ADAPTIVE = {
     },
   ],
 }
+const artist = (key: number, title: string) => ({ key, title, thumb: null })
+const [A, B, D, X, E, F, G] = [
+  artist(1, 'Alabama Shakes'),
+  artist(2, 'Black Pumas'),
+  artist(4, 'Son Little'),
+  artist(9, 'Kyuss'),
+  artist(5, 'Bruce Springsteen'),
+  artist(6, 'Madonna'),
+  artist(7, 'Lily Allen'),
+]
+const round = (number: number, start: typeof A, goal: typeof A, path: (typeof A)[], choices: (typeof A)[], clicks: number, undos = 0) => ({
+  number,
+  start,
+  goal,
+  path,
+  choices,
+  clicks,
+  undos,
+})
+const DEGREES = {
+  id: 3,
+  level: 'hard',
+  rounds: 2,
+  seconds: 30,
+  backsies: 1,
+  most_clicks: 12,
+  round: round(0, A, D, [A], [B, X], 0),
+}
 let started: unknown[]
 let answered: { question: number; choice: number | null; ms: number }[]
 let board: unknown[]
+let steps: { url: string; body: Record<string, unknown> }[]
+let degreesBoard: unknown[]
 
 beforeEach(() => {
   vi.resetModules()
@@ -76,6 +106,8 @@ beforeEach(() => {
   started = []
   answered = []
   board = []
+  steps = []
+  degreesBoard = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -106,6 +138,7 @@ beforeEach(() => {
       if (url.pathname === '/api/libraries/1/quiz' && input.method === 'POST') {
         const body = await input.json()
         started.push(body)
+        if (body.players) return json({ ...QUIZ, id: 9, count: 2, players: body.players }, 201)
         return json(body.level === 'adaptive' ? ADAPTIVE : QUIZ, 201)
       }
       if (url.pathname === '/api/quiz/8/answers') {
@@ -142,7 +175,76 @@ beforeEach(() => {
           ]
         return json({ correct, answer: ANSWERS[body.question], points, score, finished })
       }
+      if (url.pathname === '/api/quiz/9/answers') {
+        // Taking turns: Sam has the first question, Alex the second.
+        const body = await input.json()
+        answered.push(body)
+        const correct = body.choice === ANSWERS[body.question]
+        const points = correct ? 190 : 0
+        const scores = [0, 0]
+        answered.forEach((a, i) => (scores[i % 2] += a.choice === ANSWERS[a.question] ? 190 : 0))
+        return json({
+          correct,
+          answer: ANSWERS[body.question],
+          points,
+          score: scores[0] + scores[1],
+          finished: body.question === 1,
+          scores,
+        })
+      }
+      if (url.pathname === '/api/parties') return json([])
       if (url.pathname === '/api/quiz/leaderboard') return json(board)
+      if (url.pathname === '/api/libraries/1/six-degrees' && input.method === 'POST') {
+        started.push(await input.json())
+        return json(DEGREES, 201)
+      }
+      if (url.pathname === '/api/libraries/1/six-degrees') return json({ have: 60, need: 50 })
+      if (url.pathname === '/api/six-degrees/leaderboard') return json(degreesBoard)
+      if (url.pathname.startsWith('/api/six-degrees/3/')) {
+        const body = await input.json()
+        steps.push({ url: url.pathname, body })
+        const step = (out: Record<string, unknown>) => json({ direction: null, end: null, next: null, finished: false, score: 0, ...out })
+        if (url.pathname.endsWith('/undo')) return step({ round: round(0, A, D, [A], [B, X], 0, 1) })
+        if (url.pathname.endsWith('/give-up')) {
+          degreesBoard = [
+            {
+              user_id: 1,
+              username: 'me',
+              thumb_url: null,
+              you: true,
+              points: 495,
+              games: 1,
+              reached: 1,
+              rounds: 2,
+              best_score: 495,
+              last_score: 495,
+              last_played_at: new Date().toISOString(),
+            },
+          ]
+          return step({
+            round: round(1, E, G, [E], [], 0),
+            end: { outcome: 'gave_up', clicks: 0, shortest: 2, way: [E, F, G], rating: null, points: null },
+            finished: true,
+            score: 495,
+          })
+        }
+        if (body.artist === X.key) return step({ round: round(0, A, D, [A, X], [A], 1), direction: 'further' })
+        if (body.artist === B.key) return step({ round: round(0, A, D, [A, B], [D], 1, 1), direction: 'closer' })
+        return step({
+          round: round(0, A, D, [A, B, D], [], 2, 1),
+          direction: 'closer',
+          end: {
+            outcome: 'reached',
+            clicks: 2,
+            shortest: 2,
+            way: [A, B, D],
+            rating: 'amazing',
+            points: { clicks: 400, speed: 95, total: 495 },
+          },
+          next: round(1, E, G, [E], [F], 0),
+          score: 495,
+        })
+      }
       if (url.pathname === '/api/game/stats')
         return json([{ mode: 'album', rounds: 12, correct: 9, points: 1234, best_streak: 5, streak: 0 }])
       return json({ detail: 'no' }, 404)
@@ -170,7 +272,8 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
       .getAllByRole('listitem')
       .map((li) => li.textContent),
   ).toEqual(['Band members', 'Albums and years', 'Lyrics', 'Where artists are from', 'Years active'])
-  expect(await screen.findByText('No scores yet.')).toBeTruthy()
+  const quizScores = await screen.findByRole('region', { name: 'The quiz’s scores' })
+  expect(await within(quizScores).findByText('No scores yet.')).toBeTruthy()
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Hard' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
@@ -282,4 +385,144 @@ it('opens Guess the intro from its card, with your points in each mode', async (
   const points = await screen.findByRole('list', { name: 'Your points' })
   expect(points.textContent).toBe('Albums1,234 points · best streak 5')
   expect(screen.getByRole('link', { name: 'Play Guess the intro' }).getAttribute('href')).toBe('/play/games/intro')
+})
+
+it('plays a game of Six degrees at a level: colours by the way it goes, a backsy, and giving up', async () => {
+  localStorage.setItem('six-degrees-music', 'off')
+  HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
+  HTMLMediaElement.prototype.pause = vi.fn()
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText(/through the 60 artists with Sounds like artists/)).toBeTruthy()
+  fireEvent.click(within(screen.getByRole('group', { name: 'Six degrees’ level' })).getByRole('button', { name: 'Hard' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Play Six degrees' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'hard' }]))
+  expect(localStorage.getItem('six-degrees-level')).toContain('hard')
+
+  // From one to the other, through who each sounds like.
+  const game = await screen.findByRole('region', { name: 'Round 1 of 2' })
+  expect(within(game).getByText('Alabama Shakes', { selector: 'span.truncate' })).toBeTruthy()
+  expect(within(game).getByRole('heading', { name: 'Sounds like Alabama Shakes' })).toBeTruthy()
+
+  // The wrong way: further away; then back, with the one backsy Hard has.
+  fireEvent.click(within(game).getByRole('button', { name: 'Kyuss' }))
+  expect(await within(game).findByText('Further away')).toBeTruthy()
+  expect(steps[0]).toMatchObject({ url: '/api/six-degrees/3/moves', body: { round: 0, artist: 9 } })
+  fireEvent.click(within(game).getByRole('button', { name: 'Go back (1 left)' }))
+  await waitFor(() => expect(steps[1]).toMatchObject({ url: '/api/six-degrees/3/undo', body: { round: 0 } }))
+  expect(await within(game).findByRole('heading', { name: 'Sounds like Alabama Shakes' })).toBeTruthy()
+  expect(within(game).getByRole('button', { name: 'Go back (0 left)' })).toBeDisabled()
+
+  // The right way: closer, and there in two clicks.
+  fireEvent.click(within(game).getByRole('button', { name: 'Black Pumas' }))
+  expect(await within(game).findByText('Closer')).toBeTruthy()
+  fireEvent.click(within(game).getByRole('button', { name: 'Son Little' }))
+  expect(await within(game).findByText('Amazing')).toBeTruthy()
+  expect(within(game).getByText('2 clicks: the shortest way there is')).toBeTruthy()
+  expect(within(game).getByText('Points', { selector: 'dt' }).nextElementSibling?.textContent).toBe('495')
+
+  // The next round: given up, and the shortest way shows.
+  fireEvent.click(within(game).getByRole('button', { name: 'Next round' }))
+  const second = await screen.findByRole('region', { name: 'Round 2 of 2' })
+  fireEvent.click(within(second).getByRole('button', { name: 'Give up' }))
+  expect(await within(second).findByText('Given up')).toBeTruthy()
+  expect(within(second).getByText('The shortest way: 2 clicks')).toBeTruthy()
+  expect(within(second).getByRole('list', { name: 'Your way so far' }).textContent).toBe('Bruce Springsteen›Madonna›Lily Allen')
+
+  fireEvent.click(within(second).getByRole('button', { name: 'Your score' }))
+  const end = await screen.findByRole('region', { name: 'Your score' })
+  expect(within(end).getByText('1 of 2 reached')).toBeTruthy()
+  fireEvent.click(within(end).getByRole('button', { name: 'Back to Games' }))
+  const scores = await screen.findByRole('region', { name: 'Six degrees’ scores' })
+  await waitFor(() => expect(within(scores).getByText('50% of 2')).toBeTruthy())
+})
+
+it('puts the quiz on the TV window while it’s open, and plays it from here as the remote', async () => {
+  const { serveTvWindow } = await import('../player/tv')
+  const stop = serveTvWindow()
+  // The TV window: it says hello, and hears what to show.
+  const tv = new BroadcastChannel('humpback-tv')
+  const shown: { game?: { game: string; number: number; question: { prompt: string }; choices: string[] } | null }[] = []
+  tv.onmessage = (e) => e.data.type === 'state' && shown.push(e.data.state)
+  tv.postMessage({ type: 'hello' })
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Show it in a TV window' })[0]).toHaveAttribute('aria-pressed', 'true'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Start the quiz' }))
+
+  // Here, the remote: the choices only, no question or pictures.
+  expect(await screen.findByText('The question is on the TV.')).toBeTruthy()
+  expect(screen.queryByText('Who has been a member of Portishead?')).toBeNull()
+  expect(document.querySelector('section img')).toBeNull()
+  // There, the question, with no answer yet.
+  const last = () => shown.at(-1)?.game
+  await waitFor(() => expect(last()?.question.prompt).toBe('Who has been a member of Portishead?'))
+  expect(last()).toMatchObject({ game: 'quiz', number: 1, choices: ['open', 'open', 'open', 'open'] })
+
+  fireEvent.click(screen.getByRole('button', { name: /Liam Gallagher/ }))
+  await waitFor(() => expect(last()?.choices).toEqual(['other', 'right', 'wrong', 'other']))
+  expect(await screen.findByText('Not that one')).toBeTruthy()
+
+  // Leaving the game takes it off the TV.
+  cleanup()
+  await waitFor(() => expect(shown.at(-1)?.game).toBeNull())
+  stop()
+  tv.close()
+})
+
+it('takes turns at the quiz: each player has their own question, Ready starts it, and the scores are theirs', async () => {
+  const { GamesPage } = await import('./GamesPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/games']}>
+        <GamesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Take turns' }))
+  fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Sam' } })
+  // Not until each has a name of their own.
+  fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'sam' } })
+  expect(screen.getByText('Each player needs a name of their own.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Start the quiz' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Alex' } })
+  fireEvent.click(within(screen.getByRole('group', { name: 'Questions each' })).getByRole('button', { name: '3' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
+  await waitFor(() => expect(started).toEqual([{ level: 'medium', players: ['Sam', 'Alex'], each: 3 }]))
+  expect(JSON.parse(localStorage.getItem('game-players')!)).toEqual({ on: true, names: ['Sam', 'Alex'] })
+
+  // Sam first: the question waits for Ready.
+  expect(await screen.findByRole('heading', { name: 'Sam' })).toBeTruthy()
+  expect(screen.queryByText('Who has been a member of Portishead?')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Beth Gibbons/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+  // Then Alex, with the scores so far.
+  expect(await screen.findByRole('heading', { name: 'Alex' })).toBeTruthy()
+  expect(
+    within(screen.getByRole('list', { name: 'The scores' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['🥇Sam190', 'Alex0'])
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }))
+  expect(await screen.findByText('Where are Radiohead from?')).toBeTruthy()
+  expect(screen.getByText('Alex', { selector: 'span' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Sweden/ }))
+  expect(await screen.findByText('Not that one')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Your score' }))
+  expect(await screen.findByText('Sam wins')).toBeTruthy()
 })

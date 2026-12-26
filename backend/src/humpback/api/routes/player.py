@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_collections, own_plays
+from humpback import music_folders, own_collections, own_plays, own_queues
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -33,15 +33,19 @@ from humpback.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from humpback.api.routes import shared_libraries
+from humpback.api.routes import shared_libraries, tracks
 from humpback.api.routes.libraries import get_connection, playing_client
 from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
+from humpback.api.routes.player_remote import command_out, player_name
 from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
     PLAYER_ID,
     AlbumNeighbourOut,
     CloseEnoughOut,
     CoverOf,
+    DescribedOut,
+    DescribeIn,
+    ElsewhereOut,
     HubItemOut,
     LevelsOut,
     LyricLineOut,
@@ -62,9 +66,8 @@ from humpback.api.schemas import (
     TimelineIn,
     TimelineOut,
 )
-from humpback.config import Settings
+from humpback.config import Settings, get_settings
 from humpback.db import release
-from humpback.db.instance import get_services_off
 from humpback.db.models import (
     Album,
     AlbumColour,
@@ -76,6 +79,7 @@ from humpback.db.models import (
     Peer,
     SharedItem,
     Track,
+    TrackAnalysis,
     TrackLyrics,
     User,
 )
@@ -84,7 +88,7 @@ from humpback.federation import shared
 from humpback.levels import Measured
 from humpback.library.queries import visible
 from humpback.library_client import LibraryClient
-from humpback.player import queue_djs, radio, transcode
+from humpback.player import commands, queue_djs, radio, talk_edges, transcode
 from humpback.player.lyrics import Kind as LyricsKind
 from humpback.player.lyrics import Line as LyricLine
 from humpback.player.lyrics import from_files as lyrics_from_files
@@ -94,10 +98,12 @@ from humpback.player.queues import (
     Queue,
     insert_in_order,
     library_uri,
+    queue_item,
     queue_lock,
     queue_of,
     songs_uri,
 )
+from humpback.plugins import store as plugin_store
 from humpback.security.crypto import TokenCipher
 from humpback.server_stats import counting
 from humpback.server_stats import playing as now_playing
@@ -143,7 +149,7 @@ def _library_failed(exc: LibraryError) -> HTTPException:
 
 
 async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) -> QueueOut:
-    """The queue, each song with its album's year, its album cover's main colour where it's been
+    """The queue, each song with its album's year, its album cover's accent where it's been
     worked out (for the app's colours from what's playing), and whose song it is when it's a
     cover."""
     albums = {i.album_item_key for i in queue.items if i.album_item_key is not None}
@@ -151,7 +157,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
     years: dict[int, int] = {}
     if albums:
         rows = await db.execute(
-            select(Album.item_key, Album.year, AlbumColour.hex)
+            select(Album.item_key, Album.year, AlbumColour.accent)
             .outerjoin(
                 AlbumColour,
                 and_(
@@ -178,6 +184,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -194,6 +201,8 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "music_from": talk.get(i.item_key, (None, None))[0],
+                    "music_until": talk.get(i.item_key, (None, None))[1],
                 }
             )
             for i in queue.items
@@ -202,6 +211,28 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
         dj=queue.dj,
         close=[CloseEnoughOut(after=a, next=b) for a, b in queue.close],
     )
+
+
+async def _talk_of(
+    db: AsyncSession, library_id: int, durations: dict[int, int | None]
+) -> dict[int, tuple[float | None, float | None]]:
+    """Talk at the edges of these tracks, to skip (humpback.player.talk_edges): where the music
+    starts and where talk at the end begins, for those with any."""
+    if not durations:
+        return {}
+    rows = await db.execute(
+        select(TrackAnalysis.item_key, TrackAnalysis.measures).where(
+            TrackAnalysis.library_id == library_id,
+            TrackAnalysis.item_key.in_(durations),
+            TrackAnalysis.measures.has_key("talk_share"),
+        )
+    )
+    out: dict[int, tuple[float | None, float | None]] = {}
+    for key, measures in rows.all():
+        found = talk_edges.music_between(measures or {}, (durations[key] or 0) / 1000)
+        if found != (None, None):
+            out[key] = found
+    return out
 
 
 async def _friends_of(db: AsyncSession, library_id: int, keys: set[int]) -> dict[int, str]:
@@ -566,7 +597,11 @@ async def lyrics(
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
     return _lyrics_out(
-        found.kind, found.lines, instrumental=found.instrumental, look_up=found.look_up
+        found.kind,
+        found.lines,
+        instrumental=found.instrumental,
+        look_up=found.look_up,
+        credit=found.credit,
     )
 
 
@@ -579,10 +614,17 @@ class TrackLyricsFound:
     lines: list[LyricLine]
     instrumental: bool = False
     look_up: bool = False
+    credit: str | None = None  # a plugin found them: its attribution
+
+
+async def _credit(db: AsyncSession, source: str | None) -> str | None:
+    """A plugin's attribution, for what it found (None: LRCLIB, or a plugin gone since)."""
+    return (await plugin_store.attributions(db)).get(source) if source else None
 
 
 async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> TrackLyricsFound:
-    """The track's lyrics from its own files, or else what was found for it on LRCLIB."""
+    """The track's lyrics from its own files, or else what was found for it on LRCLIB or by a
+    lyrics plugin."""
     found = await _media_file(db, library_id, item_key)
     if found is None:
         return TrackLyricsFound("none", [])
@@ -594,14 +636,17 @@ async def track_lyrics(db: AsyncSession, library_id: int, item_key: int) -> Trac
     if row is not None:
         kind, lines = _found_lyrics(row.lyricsfile, row.word_synced, row.synced, row.plain)
         if kind != "none" or row.status == "instrumental":
-            return TrackLyricsFound(kind, lines, instrumental=kind == "none")
+            return TrackLyricsFound(
+                kind, lines, instrumental=kind == "none", credit=await _credit(db, row.source)
+            )
     # Not asked yet, asked when LRCLIB failed, or asked a while ago and it had none.
     due = (
         row is None
         or row.status == "error"
         or dt.datetime.now(dt.UTC) - row.looked_up_at > tag_lyrics.LOOK_AGAIN_AFTER
     )
-    return TrackLyricsFound("none", [], look_up=due and "lrclib" not in await get_services_off(db))
+    asked = await tag_lyrics.sources(db, get_settings())
+    return TrackLyricsFound("none", [], look_up=due and asked.any)
 
 
 @router.post("/tracks/{item_key}/lyrics/search", response_model=LyricsOut)
@@ -614,11 +659,13 @@ async def search_lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """Look up a track's lyrics on LRCLIB now. What's found is kept: the track shows it from
-    then on, and writing lyrics to the files (Edit → Lyrics) writes it too."""
+    """Look up a track's lyrics now: on LRCLIB, then with the lyrics plugins that are on.
+    What's found is kept: the track shows it from then on, and writing lyrics to the files
+    (Edit → Lyrics) writes it too."""
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
-    if "lrclib" in await get_services_off(db):
+    asked = await tag_lyrics.sources(db, settings)
+    if not asked.any:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "LRCLIB is turned off (Settings → Services → Music)."
         )
@@ -629,7 +676,7 @@ async def search_lyrics(
             "Lyrics can only be looked up for tracks in the music folder (Settings → Library).",
         )
     media, root = found
-    row, failed = await tag_lyrics.look_up(http, settings, root, media)
+    row, failed = await tag_lyrics.look_up(http, settings, root, media, db=db, asked=asked)
     if failed:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"LRCLIB: {row['error']}")
     if row["status"] == "untagged":
@@ -642,6 +689,7 @@ async def search_lyrics(
     return _lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
+        credit=await _credit(db, row["source"]),
     )
 
 
@@ -679,10 +727,16 @@ def _found_lyrics(
 
 
 def _lyrics_out(
-    kind: LyricsKind, lines: list[LyricLine], *, instrumental: bool = False, look_up: bool = False
+    kind: LyricsKind,
+    lines: list[LyricLine],
+    *,
+    instrumental: bool = False,
+    look_up: bool = False,
+    credit: str | None = None,
 ) -> LyricsOut:
     return LyricsOut(
         kind=kind,
+        credit=credit if kind != "none" or instrumental else None,
         lines=[
             LyricLineOut(
                 time_ms=line.time_ms,
@@ -728,7 +782,8 @@ async def create_queue(
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (with each track's loudness ramps). A station's goes on as it plays
-    (the server keeps it ten tracks ahead); anything else has the person's DJ on it."""
+    (the server keeps it ten tracks ahead), with its own DJ; anything else starts without a
+    DJ, unless one is asked for (`dj`)."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     djs = _djs(conn, client, user, settings)
     try:
@@ -751,6 +806,20 @@ async def create_queue(
             if not keys:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing in it to play")
             source = songs_uri(conn.server.machine_identifier, keys)
+        elif body.kind == "tracks":
+            if body.tracks is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which tracks?")
+            keys = await tracks.play_keys(
+                db,
+                user,
+                library_id,
+                body.tracks,
+                start=body.start_item_key,
+                shuffle=body.shuffle,
+            )
+            if not keys:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing to play")
+            source = songs_uri(conn.server.machine_identifier, keys)
         else:
             source = _source_uri(conn, body)
         container = await client.create_play_queue(
@@ -759,13 +828,43 @@ async def create_queue(
             start_key=body.start_item_key,
             player=x_humpback_player,
         )
-        if dj := _prefs(user).guest_dj:
+        if dj := body.dj:
             queue_id = int(container["playQueueID"])
             await queue_djs.play_along(db, djs, queue_id, dj)
             container = await client.play_queue(queue_id, player=x_humpback_player)
         return await _queue_out(db, conn, queue_of(container))
     except LibraryError as exc:
         raise _library_failed(exc) from exc
+
+
+DESCRIBED_MOST = 3000
+
+
+@router.post("/tracks/described", response_model=DescribedOut)
+async def describe_tracks(
+    library_id: int,
+    body: DescribeIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> DescribedOut:
+    """The tracks of an album, playlist, artist or given ones, each as a queue has it, for
+    keeping on a device to play with no connection. The first 3000 at most."""
+    conn, _ = await _client(db, user, library_id, settings, http, cipher)
+    source = _source_uri(conn, QueueCreate(kind=body.kind, item_keys=body.item_keys, key=body.key))
+    try:
+        keys = await own_queues.tracks_of(db, conn.library_id, user.id, source)
+    except LibraryError as exc:
+        raise _library_failed(exc) from exc
+    keys = keys[:DESCRIBED_MOST]
+    described = await own_queues.describe(db, conn.library_id, user.id, list(enumerate(keys, 1)))
+    items = [queue_item(d) for d in described]
+    queue = Queue(
+        queue_id=0, version=0, selected_item_id=None, total=len(items), shuffled=False, items=items
+    )
+    return DescribedOut(items=(await _queue_out(db, conn, queue)).items)
 
 
 @router.get("/queues/{queue_id}", response_model=QueueOut)
@@ -907,7 +1006,8 @@ async def timeline(
     request: Request,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> TimelineOut:
-    """What the player is doing (about every 15 s while playing): where plays are counted.
+    """What the player is doing (as it changes, and about every 15 s while playing): where
+    plays are counted, and what the person's other players hear of it (their lines).
     With history off (the player's settings) nothing is: no play in the history, and nothing
     scrobbled. As a track starts, the DJs see to it (humpback.player.queue_djs): the answer
     is the queue's version after, to read it again when it's newer."""
@@ -923,10 +1023,23 @@ async def timeline(
         position_ms=body.time_ms,
         duration_ms=body.duration_ms,
         where=own_plays.Where(
-            client=own_plays.player_of(request.headers.get("user-agent")),
+            client=player_name(request),
             address=request.client.host if request.client else None,
         ),
+        queue_id=body.queue_id,
+        item_id=body.item_id,
+        remote=now_playing.Remote(
+            volume=body.volume,
+            muted=body.muted,
+            can_start=body.can_start,
+            queue_version=body.queue_version,
+            kind=own_plays.kind_of(request.headers.get("user-agent")),
+        ),
     )
+    if body.state == "playing":
+        await commands.played(db, user.id, x_humpback_player)
+    await commands.changed(db, user.id)
+    told = await commands.waiting(db, user.id, x_humpback_player)
     await db.commit()
     if _prefs(user).history:
         await _count(client, body, request, x_humpback_player)
@@ -939,13 +1052,68 @@ async def timeline(
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
             await db.rollback()
-    return TimelineOut(queue_version=version)
+    return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
+
+
+@router.get("/elsewhere", response_model=list[ElsewhereOut])
+async def elsewhere(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    x_humpback_player: Annotated[str | None, Header(pattern=PLAYER_ID)] = None,
+) -> list[ElsewhereOut]:
+    """What your other players are playing, or were last (for a day), the latest first: to
+    carry on here from where one is, in the same queue."""
+    conn = await get_connection(db, user, library_id)
+    rows = await now_playing.elsewhere(db, user.id, conn.library_id, x_humpback_player)
+    if not rows:
+        return []
+    found = await db.execute(
+        select(Track, Album, Artist.title)
+        .outerjoin(
+            Album,
+            and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
+        )
+        .outerjoin(
+            Artist,
+            and_(Artist.library_id == Track.library_id, Artist.item_key == Track.artist_item_key),
+        )
+        .where(
+            Track.library_id == conn.library_id,
+            Track.item_key.in_({r.item_key for r in rows}),
+        )
+    )
+    tracks = {t.item_key: (t, album, artist) for t, album, artist in found.all()}
+    now = dt.datetime.now(dt.UTC)
+    out: list[ElsewhereOut] = []
+    for row in rows:
+        if row.item_key not in tracks or row.queue_id is None or row.item_id is None:
+            continue
+        track, album, artist = tracks[row.item_key]
+        out.append(
+            ElsewhereOut(
+                player=row.player,
+                client=row.client,
+                playing=row.state in ("playing", "buffering") and now_playing.still(row, now),
+                queue_id=row.queue_id,
+                item_id=row.item_id,
+                item_key=track.item_key,
+                title=track.title,
+                artist=track.original_title or artist,
+                album=album.title if album else None,
+                thumb=(album.thumb if album else None) or track.thumb,
+                position_ms=now_playing.left_at(row, now),
+                duration_ms=row.duration_ms or track.duration_ms,
+                reported_at=row.reported_at,
+            )
+        )
+    return out
 
 
 async def _count(client: LibraryClient, body: TimelineIn, request: Request, player: str) -> None:
     """Where the play is counted (humpback.own_plays)."""
     client.where = own_plays.Where(  # (kept with the play)
-        client=own_plays.player_of(request.headers.get("user-agent")),
+        client=player_name(request),
         address=request.client.host if request.client else None,
     )
     params = {
@@ -1013,13 +1181,15 @@ async def set_queue_dj(
     cipher: CipherDep,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """The DJ on what's playing (kept for the person, on every device): it starts with the
-    track playing. A different DJ (or none) first takes out the last one's tracks still to
-    come."""
+    """The DJ on what's playing: it starts with the track playing. A different DJ (or none)
+    first takes out the last one's tracks still to come. One put on is kept for the person,
+    on every device, as the DJ they chose last (what a DJ button turns on); none leaves that
+    be. Anything new starts without a DJ."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
-    prefs = (user.preferences or {}).get("player") or {}
-    user.preferences = {**(user.preferences or {}), "player": {**prefs, "guest_dj": body.dj}}
-    await db.commit()
+    if body.dj is not None:
+        prefs = (user.preferences or {}).get("player") or {}
+        user.preferences = {**(user.preferences or {}), "player": {**prefs, "guest_dj": body.dj}}
+        await db.commit()
     try:
         await queue_djs.set_dj(db, _djs(conn, client, user, settings), queue_id, body.dj)
         return await _playing(db, conn, client, queue_id, x_humpback_player)

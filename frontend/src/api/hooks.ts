@@ -434,6 +434,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   phone_start: 'rate',
   fonts: { heading: null, display: null, text: null },
   theme: null,
+  backdrop_moves: false,
   style: null,
   achievements: true,
   lyrics_icons: false,
@@ -444,6 +445,8 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   server_stats_count: true,
   cover_source: 'deezer',
   cover_tabs: [],
+  cover_plugin_default: null,
+  cover_plugin_tabs: [],
   square_covers: false,
   cover_colours: false,
 }
@@ -489,6 +492,7 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   skip_fade: false,
   hold_fade: true,
   skip_fade_seconds: 3,
+  skip_talk: false,
 }
 
 /** The player's settings (Settings → Play), with their defaults. */

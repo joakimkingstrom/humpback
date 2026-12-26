@@ -195,6 +195,11 @@ async def _server(db: AsyncSession, settings: Settings, out: _Families) -> None:
                 "cloudflared's tunnel connections.",
                 part.connections,
             )
+            out.gauge(
+                "humpback_cloudflare_tunnel_today_bytes",
+                "Bytes through cloudflared's tunnel since midnight, both ways.",
+                part.through_today,
+            )
     if (t := s.tailscale) is not None:
         out.gauge("humpback_tailscale_up", "Tailscale is running.", t.state == "Running")
         out.gauge("humpback_tailscale_devices", "The tailnet's other devices.", t.devices)

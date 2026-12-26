@@ -37,7 +37,7 @@ export function SearchPick({
       {open && query.trim().length >= 2 && (
         <ul
           role="listbox"
-          className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-2xl"
+          className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border glass bg-surface p-1 shadow-2xl"
         >
           {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">{loading ? 'Looking…' : 'Nothing found'}</li>}
           {found.map((f) => (

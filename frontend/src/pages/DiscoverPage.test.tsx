@@ -192,7 +192,7 @@ describe('Discover', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add Muse to Lidarr' })
     expect(await within(dialog).findByText('UK rock band · Group')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: /^Monitor/ }))
-    fireEvent.click(await within(dialog).findByRole('option', { name: 'Every album' }))
+    fireEvent.click(await within(dialog).findByRole('option', { name: 'All albums' }))
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Look for them now' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add to Lidarr' }))
     expect(await within(dialog).findByText(/Added Muse to Lidarr: Lidarr is looking for their albums now/)).toBeInTheDocument()

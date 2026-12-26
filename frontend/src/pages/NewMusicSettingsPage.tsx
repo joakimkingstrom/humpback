@@ -6,10 +6,10 @@ import { Card, Help, Notice, Spinner } from '../components/ui'
 type Write = NonNullable<NewMusicChoice['lyrics_write']>
 const NO_WRITE: Write = { sidecar: false, lyricsfile: false, embedded: false, overwrite: false }
 const WRITES: [keyof Write, string][] = [
-  ['sidecar', 'A .lrc (synced) or .txt next to each track'],
-  ['lyricsfile', 'A .lyricsfile.yaml next to each track'],
-  ['embedded', 'In each track’s tags (plain lyrics)'],
-  ['overwrite', 'Replace lyrics that files already have'],
+  ['sidecar', '.lrc or .txt file'],
+  ['lyricsfile', '.lyricsfile.yaml file'],
+  ['embedded', 'In the tags'],
+  ['overwrite', 'Replace existing lyrics'],
 ]
 
 /** Common → Library → Scans (server owners): what's done when new artists and albums arrive

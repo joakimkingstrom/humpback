@@ -187,7 +187,24 @@ function Releases({ albumId }: { albumId: number | null }) {
   )
 }
 
-function ReleaseRow({ release: r, busy, done, onGrab }: { release: LidarrRelease; busy: boolean; done: boolean; onGrab: () => void }) {
+/** A release found, with Download. `reasons`: Lidarr's reasons it wouldn't take it itself,
+ * under it (left out where they don't help, as for a quality upgrade, which Lidarr's aim
+ * already meets); `primary`: the button stands out (else only for releases Lidarr would take). */
+export function ReleaseRow({
+  release: r,
+  busy,
+  done,
+  onGrab,
+  reasons = true,
+  primary,
+}: {
+  release: LidarrRelease
+  busy: boolean
+  done: boolean
+  onGrab: () => void
+  reasons?: boolean
+  primary?: boolean
+}) {
   const facts = [
     r.quality,
     r.size ? formatBytes(r.size) : null,
@@ -200,12 +217,12 @@ function ReleaseRow({ release: r, busy, done, onGrab }: { release: LidarrRelease
       <div className="min-w-0 flex-1">
         <p className="break-words font-medium">{r.title}</p>
         <p className="text-xs text-muted">{facts.join(' · ')}</p>
-        {!r.approved && r.rejections.length > 0 && <p className="text-xs text-warn">{r.rejections.join('; ')}</p>}
+        {reasons && !r.approved && r.rejections.length > 0 && <p className="text-xs text-warn">{r.rejections.join('; ')}</p>}
       </div>
       {done ? (
         <Badge tone="ok">Sent</Badge>
       ) : (
-        <Button size="sm" variant={r.approved ? 'primary' : 'secondary'} busy={busy} onClick={onGrab}>
+        <Button size="sm" variant={(primary ?? r.approved) ? 'primary' : 'secondary'} busy={busy} onClick={onGrab}>
           Download
         </Button>
       )}

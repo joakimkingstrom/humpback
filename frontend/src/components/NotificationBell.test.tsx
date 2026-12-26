@@ -25,6 +25,8 @@ beforeEach(() => {
         items: [
           {
             id: 1,
+            ids: [1],
+            parts: [],
             level: 'error',
             title: 'Koito isn’t working',
             detail: 'Koito rejected the token.',
@@ -37,6 +39,8 @@ beforeEach(() => {
           },
           {
             id: 2,
+            ids: [2],
+            parts: [],
             level: 'warning',
             title: 'JamBase needs a look',
             detail: '765 of 900 requests this month',
@@ -48,19 +52,9 @@ beforeEach(() => {
             read: true,
           },
           {
-            id: 3,
-            level: 'error',
-            title: 'SearXNG (image search) isn’t working',
-            detail: null,
-            link: null,
-            instance: true,
-            first_at: now,
-            updated_at: now,
-            resolved_at: now,
-            read: false,
-          },
-          {
             id: 4,
+            ids: [4],
+            parts: [],
             level: 'info',
             title: '2 new gigs',
             detail: 'Portishead, Radiohead',
@@ -72,7 +66,23 @@ beforeEach(() => {
             read: true,
           },
           {
+            id: 9,
+            ids: [9, 8, 7, 6, 3, 10],
+            parts: ['Six', 'Five', 'Four', 'Three', 'Two', 'One'].map((n) => ({ title: '1 album', detail: `Artist · ${n}` })),
+            level: 'info',
+            title: 'New in your library',
+            detail: null,
+            link: '/settings/about/jobs',
+            instance: false,
+            first_at: now,
+            updated_at: now,
+            resolved_at: null,
+            read: true,
+          },
+          {
             id: 5,
+            ids: [5],
+            parts: [],
             level: 'info',
             title: 'Away shares a library with you',
             detail: 'Add it to have its music alongside yours.',
@@ -112,9 +122,8 @@ describe('The bell', () => {
       '/settings/scrobbling',
       '/settings/services/gigs',
     ])
-    expect(screen.getByText('· fixed')).toBeInTheDocument()
-    // News (new gigs): shown, not fixed.
-    expect(screen.getByRole('link', { name: 'Show' })).toHaveAttribute('href', '/gigs?show=new')
+    // News (new gigs): shown, with a way there.
+    expect(screen.getAllByRole('link', { name: 'Show' })[0]).toHaveAttribute('href', '/gigs?show=new')
     await vi.waitFor(() => expect(posted).toContain('/api/notifications/read {"ids":[1]}'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide for all admins' }))
@@ -140,5 +149,24 @@ describe('The bell', () => {
     await vi.waitFor(() => expect(posted).toContain('/api/shared-libraries/7/accept '))
     fireEvent.click(screen.getByRole('button', { name: 'Ignore' }))
     await vi.waitFor(() => expect(posted).toContain('/api/notifications/5/dismiss '))
+  })
+
+  it('lists what several shown as one say, and dismisses them all', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <NotificationBell isAdmin={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications: 1 new' }))
+    expect(screen.getByText('Artist · Three')).toBeInTheDocument()
+    expect(screen.queryByText('Artist · Two')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'And 2 more' }))
+    expect(screen.getByText('Artist · One')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss: New in your library' }))
+    await vi.waitFor(() =>
+      expect(posted).toEqual(expect.arrayContaining([9, 8, 7, 6, 3, 10].map((id) => `/api/notifications/${id}/dismiss `))),
+    )
   })
 })

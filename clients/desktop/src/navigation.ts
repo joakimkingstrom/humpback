@@ -36,11 +36,11 @@ export function shouldClearHistory(entries: string[], current: string, onServer:
   return onServer(current) && entries.some((url) => url.startsWith('file:'))
 }
 
-/** What Play does itself: Reload, and (3) drawing the title bar. */
+/** What Play does itself: Reload, (3) drawing the title bar, and (8) opening public links. */
 export type { Handled }
 
 /** What Play hears it handles: only what the app knows of. */
 export function handledFrom(sent: unknown): Set<Handled> {
-  const known: Handled[] = ['reload', 'titlebar', 'undo-rating']
+  const known: Handled[] = ['reload', 'titlebar', 'undo-rating', 'shared']
   return new Set(Array.isArray(sent) ? known.filter((what) => sent.includes(what)) : [])
 }

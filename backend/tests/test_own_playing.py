@@ -11,12 +11,12 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from humpback import media
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Library, Track, TrackAnalysis, UserItemState
+from humpback.db.models import Library, OwnQueue, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
 from tests.own import signed_in
 from tests.test_own_library import URL, _rows, _scanned, folder  # noqa: F401 - a fixture
@@ -292,6 +292,90 @@ async def test_play_queues_are_kept_here(
     assert other.status_code == 404
 
 
+@pytest.mark.db
+async def test_talk_at_a_tracks_edges_is_given_to_skip(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    """Where the music starts after a spoken intro, and where talk at the end begins: from the
+    analysis, three seconds or more, and none for a skit."""
+    from sqlalchemy import update
+
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    talks = {
+        "Paranoid Android": {"talk_start_s": 12.5, "talk_end_s": 8.0, "talk_share": 0.1},
+        "Karma Police": {"talk_start_s": 1.4, "talk_end_s": 0.0, "talk_share": 0.02},  # a hook
+        "Glory Box": {"talk_start_s": 50.0, "talk_end_s": 60.0, "talk_share": 0.9},  # a skit
+    }
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Track).where(Track.library_id == sid).values(duration_ms=240_000))
+        for title, measures in talks.items():
+            db.add(
+                TrackAnalysis(
+                    library_id=sid, item_key=keys[title], audio_id=title, measures=measures
+                )
+            )
+        await db.commit()
+    made = await owner.post(
+        f"/api/libraries/{mine}/player/queues",
+        json={"kind": "songs", "item_keys": [keys[t] for t in (*talks, "Mysterons")]},
+        headers=HEAD,
+    )
+    assert made.status_code == 200, made.text
+    edges = {i["title"]: (i["music_from"], i["music_until"]) for i in made.json()["items"]}
+    assert edges == {
+        "Paranoid Android": (12.5, 232.0),
+        "Karma Police": (None, None),
+        "Glory Box": (None, None),
+        "Mysterons": (None, None),  # (not analysed)
+    }
+
+
+@pytest.mark.db
+async def test_tracks_are_described_for_keeping(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    """What the app keeps on the phone: each track as a queue has it, with no queue made."""
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    url = f"/api/libraries/{mine}/player/tracks/described"
+    async with get_sessionmaker()() as db:
+        album = await db.scalar(
+            select(Track.album_item_key).where(Track.item_key == keys["Karma Police"])
+        )
+        before = await db.scalar(select(func.count()).select_from(OwnQueue))
+
+    # An album, in its order, each track described as in a queue.
+    got = await owner.post(url, json={"kind": "album", "key": album}, headers=CSRF)
+    assert got.status_code == 200, got.text
+    items = got.json()["items"]
+    assert _titles(got.json()) == ["Paranoid Android", "Karma Police"]
+    assert [i["item_id"] for i in items] == [1, 2]
+    first = items[0]
+    assert (first["artist"], first["album"], first["year"]) == ("Radiohead", "OK Computer", 1997)
+    assert (first["codec"], first["sampling_rate"], first["bit_depth"]) == ("flac", 44100, 16)
+    assert first["bitrate"] > 0 and first["album_item_key"] == album
+
+    # Given tracks, as given; one that isn't there is left out.
+    given = [keys["Glory Box"], keys["Mysterons"], 999999]
+    got = await owner.post(url, json={"kind": "songs", "item_keys": given}, headers=CSRF)
+    assert _titles(got.json()) == ["Glory Box", "Mysterons"]
+
+    # Nothing asked for, and nothing to say which.
+    nothing = await owner.post(url, json={"kind": "songs", "item_keys": []}, headers=CSRF)
+    assert nothing.status_code == 422
+    which = await owner.post(url, json={"kind": "album"}, headers=CSRF)
+    assert which.status_code == 422
+
+    # No queue was made for any of it.
+    async with get_sessionmaker()() as db:
+        assert await db.scalar(select(func.count()).select_from(OwnQueue)) == before
+
+
 def _at(qid: int, item: dict[str, Any], time_ms: int, duration_ms: int = 60000) -> dict[str, Any]:
     return {
         "queue_id": qid,
@@ -464,6 +548,12 @@ async def test_playlists_are_kept_here(
     )
     assert queue.status_code == 200, queue.text
     assert _titles(queue.json()) == ["Mysterons", "Glory Box", "Karma Police"]
+    described = await owner.post(
+        f"/api/libraries/{mine}/player/tracks/described",
+        json={"kind": "playlist", "key": key},
+        headers=CSRF,
+    )
+    assert _titles(described.json()) == ["Mysterons", "Glory Box", "Karma Police"]
 
     # One made from a list of tracks (an import) is listed as one not yet Humpback's.
     plain = await owner.post(

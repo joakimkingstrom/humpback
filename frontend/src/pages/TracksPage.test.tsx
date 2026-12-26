@@ -39,7 +39,7 @@ let asked: URL[]
 let valuesAsked: URL[]
 let saved: Record<string, unknown>[]
 let hold: Promise<void> | null = null
-let queued: unknown[]
+let queued: { kind?: string; shuffle?: boolean; tracks?: { covers?: string } }[]
 let total: number
 let every: number
 
@@ -206,12 +206,20 @@ it('filters, searches, and plays from a track', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Covers' }))
   fireEvent.click(screen.getByRole('option', { name: 'Originals of your covers' }))
   await waitFor(() => expect(last().get('covers')).toBe('originals'))
+  // Play and Shuffle play every track the filters let through (the server makes the queue).
+  fireEvent.click(screen.getByRole('button', { name: 'Play these tracks' }))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'tracks', tracks: { lyrics: 'synced', covers: 'originals' } }))
+  expect(queued.at(-1)?.shuffle).toBe(false)
 
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
   await waitFor(() => expect([...last().keys()].sort()).toEqual(['desc', 'limit', 'offset', 'sort']))
 
   fireEvent.click(within(table).getByRole('button', { name: 'Play Risingson' }))
-  await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', item_keys: [300, 301, 302], start_item_key: 301 }))
+  // A track plays the whole list from there, not only the rows loaded.
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'tracks', tracks: { versions: 'one', then: [] }, start_item_key: 301 }))
+  expect(queued.at(-1)?.tracks?.covers).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Shuffle all tracks' }))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'tracks', shuffle: true }))
 })
 
 it('keeps a filter chosen while the search is still waiting to apply', async () => {
@@ -448,6 +456,28 @@ it('shows what tracks sound like, and filters a column by its values, as a sprea
     // A chip clears its column's filter.
     fireEvent.click(screen.getByRole('button', { name: 'Clear the filter: Sounds like: not Folk' }))
     await waitFor(() => expect(last().getAll('cf')).toEqual(['key:only:C major', 'tempo:from:90']))
+  } finally {
+    rows[0] = track(0, 'Angel')
+  }
+})
+
+it('shows where each track’s artist is from', async () => {
+  rows[0] = { ...rows[0], country: 'SE' } as (typeof rows)[0]
+  prefs = {
+    tracks_view: {
+      sort: 'artist',
+      desc: false,
+      then: [],
+      columns: [
+        { id: 'title', width: 300 },
+        { id: 'country', width: 160 },
+      ],
+    },
+  }
+  try {
+    const table = await show()
+    expect(await within(table).findByText(new Intl.DisplayNames(undefined, { type: 'region' }).of('SE')!)).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Country/ })).toBeTruthy()
   } finally {
     rows[0] = track(0, 'Angel')
   }

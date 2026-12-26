@@ -65,5 +65,5 @@ it('turns on what happens to new music, and says what it needs', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: /Lyrics for new albums/ }))
   await vi.waitFor(() => expect(puts.at(-1)).toMatchObject({ lyrics: true, lyrics_write: { sidecar: true, embedded: false } }))
   expect(await screen.findByText(/Tag editing is turned off/)).toBeInTheDocument()
-  expect(screen.getByRole('checkbox', { name: /A .lrc \(synced\) or .txt next to each track/ })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: '.lrc or .txt file' })).toBeChecked()
 })

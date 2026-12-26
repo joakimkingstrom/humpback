@@ -26,7 +26,7 @@ from humpback.db.models import (
     User,
 )
 from humpback.server_stats import counting, machine, overview, playing
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.own import signed_in
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import HEAD, PLAYER, _keys, _library
@@ -63,6 +63,13 @@ def test_the_machine_is_read_from_linux_own_numbers(tmp_path: Path) -> None:
     assert machine.own_memory(cgroup) == 2000  # (without the cache it could give back)
     one_core = 100 / machine.cores()
     assert machine.own_share((0, 10.0), (1_000_000, 11.0)) == round(one_core, 1)
+
+    # The cores the container may use: all of them, or its share of the machine's time.
+    assert machine.own_cores(cgroup) == machine.cores()
+    (cgroup / "cpu.max").write_text("max 100000\n")
+    assert machine.own_cores(cgroup) == machine.cores()
+    (cgroup / "cpu.max").write_text("150000 100000\n")
+    assert machine.own_cores(cgroup) == min(2, machine.cores())
 
     # Not Linux, or no cgroup v2: nothing to say.
     nowhere = tmp_path / "nowhere"
@@ -196,7 +203,7 @@ async def test_admins_see_what_each_player_is_playing(
     stream = f"{base}/tracks/{keys['Karma Police']}/stream"
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 200
     assert (await owner.get("/api/server-stats")).json()["playing"] == []
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 0}
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 0, "others": 0}
 
     await tell("playing", 1000)
     got = await owner.get(stream, params={"player": PLAYER, "t": "aac128"})
@@ -211,7 +218,10 @@ async def test_admins_see_what_each_player_is_playing(
     assert now["network"] in ("lan", None)
     assert stats["streams"] == 1 and stats["kbps"] == 128
     assert {p["part"] for p in stats["parts"]} >= {"database", "media"}
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 1}
+    # (The owner's own: the header's icon doesn't beat for it.)
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 1, "others": 0}
+    async with get_sessionmaker()() as db:  # (as another admin sees it)
+        assert await overview.stream_count(db, user_id=None) == (1, 1)
 
     # Sent as the file is, and paused: shown, but not a stream.
     assert (await owner.get(stream, params={"player": PLAYER})).status_code == 200
@@ -226,6 +236,63 @@ async def test_admins_see_what_each_player_is_playing(
     friend = await signed_in(app, "friend", admin=owner)
     for path in ("", "/streams", "/history", "/top"):
         assert (await friend.get(f"/api/server-stats{path}")).status_code == 403
+
+
+@pytest.mark.db
+async def test_another_player_can_carry_on_where_one_is(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/libraries/{mine}/player"
+    made = await owner.post(
+        f"{base}/queues",
+        json={"kind": "songs", "item_keys": [keys["Karma Police"], keys["Paranoid Android"]]},
+        headers=HEAD,
+    )
+    assert made.status_code == 200, made.text
+    queue = made.json()
+    second = queue["items"][1]
+    phone = {**CSRF, "X-Humpback-Player": "phone-0001"}
+
+    # Nothing anywhere else yet.
+    assert (await owner.get(f"{base}/elsewhere", headers=phone)).json() == []
+
+    told = await owner.post(
+        f"{base}/timeline",
+        json={
+            "queue_id": queue["queue_id"],
+            "item_id": second["item_id"],
+            "item_key": keys["Paranoid Android"],
+            "state": "paused",
+            "time_ms": 61000,
+            "duration_ms": 284000,
+        },
+        headers=HEAD,
+    )
+    assert told.status_code == 200, told.text
+
+    # The phone sees the browser's place; the browser doesn't see itself.
+    [there] = (await owner.get(f"{base}/elsewhere", headers=phone)).json()
+    assert (there["player"], there["queue_id"], there["item_id"]) == (
+        PLAYER,
+        queue["queue_id"],
+        second["item_id"],
+    )
+    assert (there["title"], there["artist"], there["album"]) == (
+        "Paranoid Android",
+        "Radiohead",
+        "OK Computer",
+    )
+    assert (there["position_ms"], there["playing"]) == (61000, False)
+    assert (await owner.get(f"{base}/elsewhere", headers=HEAD)).json() == []
+
+    # Someone else's players aren't yours.
+    friend = await signed_in(app, "friend", admin=owner)
+    theirs = await friend.get(f"{base}/elsewhere", headers=phone)
+    assert theirs.status_code in (403, 404) or theirs.json() == []
 
 
 @pytest.mark.db
@@ -315,7 +382,7 @@ async def test_public_links_being_played(
     # (Who started a track in the last ten minutes.)
     assert playing_link["listening"] == 2 and playing_link["countries"] == ["NO", "SE"]
     assert stats["streams"] == 2
-    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 2}
+    assert (await owner.get("/api/server-stats/streams")).json() == {"streams": 2, "others": 2}
 
 
 @pytest.mark.db
@@ -402,6 +469,8 @@ async def test_the_top_listeners(app: FastAPI) -> None:
         ("friend", 3, 1.5, 0, "Portishead"),
         ("owner", 1, 0.5, 9000, "Radiohead"),
     ]
+    # Two of the friend's three scrobbles were Portishead's (the duplicate not counted).
+    assert [t["top_artist_share"] for t in week] == [0.667, 1.0]
     ever = (await owner.get("/api/server-stats/top", params={"period": "all"})).json()
     assert [(t["username"], t["scrobbles"], t["sent"]) for t in ever] == [
         ("friend", 3, 0),
@@ -431,6 +500,16 @@ async def test_files_open_tailscale_and_the_tunnel_are_written_by_the_web_app(
     monkeypatch.setattr(get_settings(), "cloudflared_metrics_url", "http://cloudflared.test:2000")
     ready = plex.router.get("http://cloudflared.test:2000/ready")
     ready.mock(return_value=httpx.Response(200, json={"status": 200, "readyConnections": 4}))
+    plex.router.get("http://cloudflared.test:2000/metrics").mock(
+        return_value=httpx.Response(
+            200,
+            text="# HELP quic_client_sent_bytes Bytes sent\n"
+            'quic_client_sent_bytes{conn_index="0"} 1500\n'
+            'quic_client_sent_bytes{conn_index="1"} 500\n'
+            'quic_client_receive_bytes{conn_index="0"} 250\n'
+            "cloudflared_tunnel_total_requests 9\n",
+        )
+    )
 
     now = dt.datetime.now(dt.UTC).replace(second=30, microsecond=0)
     async with get_sessionmaker()() as db:
@@ -440,6 +519,7 @@ async def test_files_open_tailscale_and_the_tunnel_are_written_by_the_web_app(
         assert rows["media"].open == 2
         assert rows["tailscale"].total == 7000
         assert rows["cloudflared"].connections == 4
+        assert rows["cloudflared"].total == 1500 + 500 + 250
         # Closed again; the tunnel down (cloudflared says so with a 503); Tailscale not there.
         ready.mock(return_value=httpx.Response(503, json={"status": 503, "readyConnections": 0}))
         monkeypatch.setattr(tailscale, "available", lambda _settings: False)
@@ -463,14 +543,14 @@ async def test_what_tailscale_sent_today(app: FastAPI) -> None:
     await signed_in(app)
     midnight = dt.datetime(2026, 12, 20, tzinfo=dt.UTC)
     async with get_sessionmaker()() as db:
-        assert await overview.tailscale_today(db, midnight) is None
+        assert await overview.total_since(db, "tailscale", midnight) is None
         # Before midnight (the start of today's count), then on; it started again at 00:03.
         for minute, total in ((-1, 900), (1, 1000), (2, 1500), (3, 200), (4, 700)):
             at = midnight + dt.timedelta(minutes=minute)
             db.add(ServerSample(at=at, part="tailscale", total=total))
         db.add(ServerSample(at=midnight - dt.timedelta(hours=2), part="tailscale", total=10))
         await db.commit()
-        assert await overview.tailscale_today(db, midnight) == 100 + 500 + 200 + 500
+        assert await overview.total_since(db, "tailscale", midnight) == 100 + 500 + 200 + 500
 
 
 @pytest.mark.db

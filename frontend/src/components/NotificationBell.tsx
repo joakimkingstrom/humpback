@@ -14,6 +14,33 @@ import { Button, Spinner } from './ui'
 import { useAcceptShared } from '../api/federation'
 import { errorMessage } from '../api/client'
 
+/** How many of several shown as one are listed before the rest are asked for. */
+const PARTS_SHOWN = 4
+
+/** What each of several notifications shown as one says. */
+function Parts({ parts }: { parts: { title: string; detail: string | null }[] }) {
+  const [all, setAll] = useState(false)
+  // (One more is shown rather than a button for it.)
+  const shown = all || parts.length <= PARTS_SHOWN + 1 ? parts : parts.slice(0, PARTS_SHOWN)
+  return (
+    <>
+      <ul className="mt-1 space-y-1.5">
+        {shown.map((part, i) => (
+          <li key={i} className="text-xs">
+            <p>{part.title}</p>
+            {part.detail && <p className="text-muted">{part.detail}</p>}
+          </li>
+        ))}
+      </ul>
+      {shown.length < parts.length && (
+        <button type="button" onClick={() => setAll(true)} className="mt-1.5 text-xs text-muted hover:text-text">
+          And {parts.length - shown.length} more
+        </button>
+      )}
+    </>
+  )
+}
+
 /** The bell in the header: a count of unread problems, and the list under it (with the
  * artwork job and lyrics lookup running on the server, and how far they've got, and the
  * windows put away here: Get started unfinished, the import from Plex). */
@@ -56,7 +83,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   const toggle = () => {
     const next = !open
     setOpen(next)
-    const fresh = items.filter((n) => !n.read && !n.resolved_at).map((n) => n.id)
+    const fresh = items.filter((n) => !n.read).flatMap((n) => n.ids)
     if (next && fresh.length) read.mutate(fresh)
     if (next) {
       job.markRead()
@@ -99,7 +126,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
       {open && (
         <div
           id={panel}
-          className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-xl`}
+          className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-xl`}
         >
           <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
           {notifications.isPending ? (
@@ -113,19 +140,17 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
               {job.job && <ArtworkJobItem job={job.job} onClose={job.close} onNavigate={() => setOpen(false)} />}
               {lyrics.job && <LyricsJobItem job={lyrics.job} onClose={lyrics.close} onNavigate={() => setOpen(false)} />}
               {items.map((n) => {
-                const fixed = Boolean(n.resolved_at)
+                // (A fixed problem isn't listed: the server leaves it out.)
                 return (
-                  <li key={n.id} className={`flex gap-2 px-2 py-2.5 text-sm ${fixed ? 'opacity-60' : ''}`}>
+                  <li key={n.id} className="flex gap-2 px-2 py-2.5 text-sm">
                     <span
-                      className={`mt-1.5 size-2 shrink-0 rounded-full ${fixed ? 'bg-ok' : n.level === 'error' ? 'bg-danger' : n.level === 'info' ? 'bg-accent' : 'bg-warn'}`}
+                      className={`mt-1.5 size-2 shrink-0 rounded-full ${n.level === 'error' ? 'bg-danger' : n.level === 'info' ? 'bg-accent' : 'bg-warn'}`}
                       aria-hidden
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">
-                        {n.title}
-                        {fixed && <span className="ml-1 font-normal text-ok">· fixed</span>}
-                      </p>
+                      <p className="font-medium">{n.title}</p>
                       {n.detail && <p className="text-xs text-muted">{n.detail}</p>}
+                      {n.parts.length > 0 && <Parts parts={n.parts} />}
                       {n.offer != null && (
                         <div className="mt-2 space-y-1.5">
                           <div className="flex items-center gap-2">
@@ -138,7 +163,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                             >
                               Add
                             </Button>
-                            <Button size="xs" variant="ghost" round onClick={() => dismiss.mutate(n.id)}>
+                            <Button size="xs" variant="ghost" round onClick={() => dismiss.mutate(n.ids)}>
                               Ignore
                             </Button>
                           </div>
@@ -148,15 +173,15 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                         </div>
                       )}
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                        <span>{formatRelative(fixed ? n.resolved_at! : n.updated_at)}</span>
+                        <span>{formatRelative(n.updated_at)}</span>
                         {n.instance && <span>For admins</span>}
-                        {!fixed && n.link && n.offer == null && (
+                        {n.link && n.offer == null && (
                           <Link to={n.link} onClick={() => setOpen(false)} className="text-accent hover:underline">
                             {n.level === 'info' ? 'Show' : 'Fix'}
                           </Link>
                         )}
-                        {isAdmin && n.instance && !fixed && (
-                          <button type="button" onClick={() => hide.mutate(n.id)} className="hover:text-text">
+                        {isAdmin && n.instance && (
+                          <button type="button" onClick={() => hide.mutate(n.ids)} className="hover:text-text">
                             Hide for all admins
                           </button>
                         )}
@@ -166,7 +191,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
                     {n.offer == null && (
                       <button
                         type="button"
-                        onClick={() => dismiss.mutate(n.id)}
+                        onClick={() => dismiss.mutate(n.ids)}
                         aria-label={`Dismiss: ${n.title}`}
                         className="self-start rounded px-1 text-muted hover:bg-surface-2 hover:text-text"
                       >

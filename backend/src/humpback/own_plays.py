@@ -19,6 +19,7 @@ import ipaddress
 import re
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import unquote
 
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -71,10 +72,13 @@ _SYSTEMS = (
 _IOS_APP = re.compile(r"HumpbackiOS/([0-9][0-9A-Za-z.]{0,19})")
 
 
-def player_of(user_agent: str | None) -> str | None:
-    """ "Firefox · macOS": the browser (or the desktop app) and the system, as far as the
-    browser's own description says; "Humpback iOS v. 0.1" for the iPhone app. None when it
-    says neither."""
+def player_of(user_agent: str | None, device: str | None = None) -> str | None:
+    """ "Firefox · macOS": the browser and the system, as far as the browser's own
+    description says. "Humpback on Studio Mac": one of Humpback's apps that says which
+    device it's on (the X-Humpback-Device header, the device's name URL-encoded); "Humpback
+    iOS v. 0.1" for an iPhone app that doesn't. None when it says none of these."""
+    if named := device_name(device):
+        return f"Humpback on {named}"
     said = user_agent or ""
     if app := _IOS_APP.search(said):
         return f"Humpback iOS v. {app.group(1)}"
@@ -83,6 +87,25 @@ def player_of(user_agent: str | None) -> str | None:
         next((name for mark, name in _SYSTEMS if mark in said), None),
     ]
     return " · ".join(p for p in parts if p) or None
+
+
+def kind_of(user_agent: str | None) -> str:
+    """What kind of player it is, for its icon: "phone" (the iPhone app), "desktop" (the
+    desktop app) or "browser"."""
+    said = user_agent or ""
+    if _IOS_APP.search(said):
+        return "phone"
+    if "HumpbackDesktop/" in said:
+        return "desktop"
+    return "browser"
+
+
+def device_name(said: str | None) -> str | None:
+    """A device's name as an app sends it (URL-encoded), kept short and plain: no control
+    characters, spaces as one."""
+    plain = " ".join(unquote(said or "").split())
+    plain = "".join(c for c in plain if c.isprintable())[:60].strip()
+    return plain or None
 
 
 def app_name(name: str | None) -> str | None:

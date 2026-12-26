@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { inviteLink, useCreateInvite, useInvites, useRemoveInvite } from '../api/accounts'
 import { errorMessage } from '../api/client'
 import { fieldClass } from './looks'
-import { Badge, Button, Card, Notice, Spinner } from './ui'
+import { Badge, Button, Card, Help, Notice, Spinner } from './ui'
 
 /** A link that's just been made, to copy and send: it can't be shown again. */
 export function LinkToCopy({ token, children }: { token: string; children: ReactNode }) {
@@ -45,7 +45,9 @@ export function InvitesCard() {
         }}
       >
         <label className="min-w-0 flex-1 text-sm">
-          <span className="mb-1 block font-medium">Who it’s for (only you see this)</span>
+          <span className="mb-1 block font-medium">
+            <Help text="Only you see this.">Who it’s for</Help>
+          </span>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} className={`w-full ${fieldClass}`} />
         </label>
         <Button type="submit" variant="primary" busy={create.isPending}>
