@@ -19,7 +19,7 @@ type Dials = StationSpec['dials']
 /**
  * The DJ button (the bar and now playing). While one of your stations plays: its DJ, any of
  * them, and the station's dials, changed while it plays (the tracks it picked further ahead go and new ones come,
- * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
+ * leaning the new way; "Save to the radio" keeps them). While anything else plays: the DJ on
  * it (one of GUEST_DJS, or none). The DJ's logo on the button, a station's DJ's too (a station
  * with no DJ: a radio; the energy arc, and nothing on what's playing: the dial).
  */
@@ -45,7 +45,7 @@ export function DjButton({ big = false }: { big?: boolean }) {
         <button
           ref={button}
           type="button"
-          aria-label={st ? 'The station’s DJ and dials' : 'DJ'}
+          aria-label={st ? 'The radio’s DJ and dials' : 'DJ'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || logo || radio ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
@@ -225,7 +225,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       <div
         ref={box}
         role="menu"
-        aria-label="The station’s DJ"
+        aria-label="The radio’s DJ"
         style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
         className="z-50 w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
       >
@@ -251,7 +251,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     <div
       ref={box}
       role="dialog"
-      aria-label="The station’s DJ and dials"
+      aria-label="The radio’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border glass bg-surface p-4 text-text shadow-2xl"
     >
@@ -318,7 +318,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
                 if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
               }}
             >
-              Back to the station’s
+              Back to the radio’s
             </Button>
           )}
           <Button
@@ -335,7 +335,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
               }
             }}
           >
-            Save to the station
+            Save to the radio
           </Button>
         </div>
       )}

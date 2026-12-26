@@ -211,7 +211,7 @@ function TrackAbout({
             rows={[
               ['Format', fileFormat(file)],
               ['Length', formatDuration(file.duration_ms ?? track.duration_ms)],
-              ['Size', [formatBytes(file.size), file.bitrate ? `${formatCount(file.bitrate)} kbit/s` : null].filter(Boolean).join(', ')],
+              ['Size', [formatBytes(file.size), file.bitrate ? `${formatCount(file.bitrate)} kbps` : null].filter(Boolean).join(', ')],
               ['Where', file.path],
             ]}
           />

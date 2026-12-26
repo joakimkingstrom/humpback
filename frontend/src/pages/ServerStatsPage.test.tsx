@@ -199,7 +199,7 @@ function renderAt(path: string) {
 describe('Server stats', () => {
   it('shows what each person is playing, and how', async () => {
     renderAt('/server')
-    expect(await screen.findByText('One playing, one paused · 256 kbit/s')).toBeTruthy()
+    expect(await screen.findByText('One playing, one paused · 256 kbps')).toBeTruthy()
     expect(screen.getByText('Running Out of Time', { exact: false })).toBeTruthy()
     // (The link's quality says it too.)
     expect(screen.getAllByText('AAC 256 kbps')).toHaveLength(2)

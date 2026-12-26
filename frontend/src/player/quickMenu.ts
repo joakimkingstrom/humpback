@@ -380,7 +380,7 @@ export function menuItems(
     const st = t.station
     add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
     playOn()
-    if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the station', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
+    if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the radio', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
     return pin()
   }
   if (t.kind === 'playlist') {

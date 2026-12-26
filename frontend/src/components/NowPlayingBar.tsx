@@ -855,7 +855,7 @@ function Controls({ player }: { player: PlayerState }) {
       </IconButton>
       <IconButton
         label="Previous"
-        tip={player.station && !player.station.rules.back ? 'No going back on this station' : 'Previous (or back to the start)'}
+        tip={player.station && !player.station.rules.back ? 'No going back on this radio' : 'Previous (or back to the start)'}
         disabled={Boolean(player.station && !player.station.rules.back)}
         onClick={previous}
       >
@@ -873,7 +873,7 @@ function Controls({ player }: { player: PlayerState }) {
       </Tooltip>
       <IconButton
         label="Next"
-        tip={player.station && !player.station.rules.skip ? 'No skipping on this station' : nextTip(settings)}
+        tip={player.station && !player.station.rules.skip ? 'No skipping on this radio' : nextTip(settings)}
         disabled={Boolean(player.station && !player.station.rules.skip)}
         onClick={() => next('click')}
         onHold={() => next('hold')}
@@ -883,7 +883,7 @@ function Controls({ player }: { player: PlayerState }) {
       {!remote && (
         <IconButton
           label="Repeat"
-          tip={radioLike(player) ? 'No repeats on this station: it works like a real radio' : repeatTip}
+          tip={radioLike(player) ? 'No repeating on this radio: it plays on like a real one' : repeatTip}
           pressed={player.repeat !== 'off'}
           disabled={radioLike(player)}
           onClick={cycleRepeat}

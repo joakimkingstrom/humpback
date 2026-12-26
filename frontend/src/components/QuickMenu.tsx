@@ -318,7 +318,7 @@ function Menu({
             : t.kind === 'collection'
               ? 'Collection'
               : t.kind === 'radio'
-                ? 'Your station'
+                ? 'Your radio'
                 : t.kind === 'outside'
                   ? 'Not in your library'
                   : 'Radio'

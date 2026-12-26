@@ -180,7 +180,7 @@ it('shows a radio’s and a playlist’s picture in its menu', async () => {
   fireEvent.contextMenu(await within(await screen.findByRole('region', { name: 'Your radios' })).findByText('Sunday morning'))
   let menu = await screen.findByRole('menu', { name: 'Sunday morning' })
   expect(menu.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/libraries\/1\/radio\/stations\/7\/picture\?size=120/)
-  expect(within(menu).getByText('Your station')).toBeTruthy()
+  expect(within(menu).getByText('Your radio')).toBeTruthy()
   fireEvent.keyDown(document, { key: 'Escape' })
   fireEvent.contextMenu(await within(screen.getByRole('region', { name: 'Playlists' })).findByText('Rainy Sunday'))
   menu = await screen.findByRole('menu', { name: 'Rainy Sunday' })
@@ -265,7 +265,7 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.pointerMove(document, { clientX: 30, clientY: 0 })
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).queryByText('Road trip')).toBeNull())
   // The plus buttons, and the sidebar’s own editor.
-  expect(screen.getByRole('button', { name: 'A new station' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'A new radio' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'A new playlist' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
   const editor = screen.getByRole('group', { name: 'Edit the sidebar' })

@@ -48,7 +48,7 @@ async function open(waitFor = 'Mood') {
       <DjButton />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'The station’s DJ and dials' }))
+  fireEvent.click(screen.getByRole('button', { name: 'The radio’s DJ and dials' }))
   await screen.findByRole('slider', { name: waitFor })
 }
 
@@ -89,7 +89,7 @@ it('is no taller than the room above its button, and scrolls past that', async (
     toJSON: () => ({}),
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
+  const box = screen.getByRole('dialog', { name: 'The radio’s DJ and dials' })
   expect(box.style.maxHeight).toBe('682px')
   expect(box.className).toContain('overflow-y-auto')
   vi.restoreAllMocks()
@@ -115,7 +115,7 @@ it('moves to stay above its button as it grows', async () => {
     return this.getAttribute('role') === 'dialog' ? rect(0, tall, 0, 360) : rect(700, 36, 400, 36)
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
+  const box = screen.getByRole('dialog', { name: 'The radio’s DJ and dials' })
   expect(box.style.top).toBe('490px')
   tall = 500
   grown()
@@ -154,7 +154,7 @@ it('shows the station’s DJ’s logo on the button: a radio for no DJ, the dial
         <DjButton />
       </QueryClientProvider>,
     )
-    return screen.getByRole('button', { name: 'The station’s DJ and dials' })
+    return screen.getByRole('button', { name: 'The radio’s DJ and dials' })
   }
   spec = { ...spec, dj: 'groupie' }
   const withLogo = button().innerHTML

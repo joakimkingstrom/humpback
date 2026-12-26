@@ -40,7 +40,7 @@ type Source = StationSpec['source']
 type LeftOut = StationSpec['left_out'][number]
 
 const BLANK: RadioStationIn = {
-  name: 'New station',
+  name: 'New radio',
   picture: 0,
   picture_preset: null,
   source: { kind: 'library' },
@@ -61,7 +61,7 @@ export function StationEditorPage() {
   const isNew = id === 'new'
   if (!isNew && stations.isPending) return <Spinner />
   const found = isNew ? null : stations.data?.find((s) => s.id === Number(id))
-  if (!isNew && !found) return <Notice tone="error">This station doesn’t exist.</Notice>
+  if (!isNew && !found) return <Notice tone="error">This radio doesn’t exist.</Notice>
   return <Editor key={found?.id ?? 'new'} libraryId={libraryId} id={found?.id ?? null} start={found ?? BLANK} />
 }
 
@@ -128,7 +128,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
         <Button variant="ghost" size="sm" onClick={() => navigate('/play/radios')} aria-label="Back to Radios">
           ←
         </Button>
-        <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'New station' : 'Edit station'}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'New radio' : 'Edit radio'}</h1>
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
@@ -142,7 +142,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
-          <Field title="Picture" about="The station’s name, in one of the playlist image styles.">
+          <Field title="Picture" about="The radio’s name, in one of the playlist image styles.">
             <PicturePick
               libraryId={libraryId}
               name={d.name}
@@ -189,7 +189,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
             </fieldset>
           </Field>
-          <Field title="Dials" about="What the station leans towards. You can also adjust them while it plays.">
+          <Field title="Dials" about="What the radio leans towards. You can also adjust them while it plays.">
             <div className={dialGrid(dials.length + ownDials.length)}>
               {dials.map((x) => (
                 <Dial
@@ -268,7 +268,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
         <aside className="space-y-3 self-start lg:sticky lg:top-20">
           <StationArt
             libraryId={libraryId}
-            name={d.name || 'A station'}
+            name={d.name || 'A radio'}
             seed={d.picture}
             preset={d.picture_preset}
             colours={d.picture_colours ?? null}
@@ -290,7 +290,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
           <Button
             className="w-full"
             disabled={needsPick}
-            onClick={() => void startStation(libraryId, { id, name: d.name || 'A station', spec: d, rules: d.rules })}
+            onClick={() => void startStation(libraryId, { id, name: d.name || 'A radio', spec: d, rules: d.rules })}
           >
             ▶ Try it
           </Button>
@@ -308,7 +308,7 @@ function useLook(libraryId: number, preset: number | null): ArtPreset | null {
 
 const art = (look: ArtPreset, name: string, seed: number, size: number, colours: string[] | null = null) => ({
   style: colours ? { ...look.style, colors: colours } : look.style,
-  title: name || 'A station',
+  title: name || 'A radio',
   seed,
   size,
   name_on_image: true,

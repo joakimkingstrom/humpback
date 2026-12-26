@@ -180,7 +180,7 @@ function Games({ libraryId }: { libraryId: number }) {
         </Card>
         <Card
           title="Six degrees"
-          help="Get from one artist to another through who they sound like, in as few clicks as you can. The shortest way there is earns the most points, and each click more earns fewer. Harder levels earn more."
+          help="Get from one artist to another through who they sound like. The fewer steps, the more points. Harder levels earn more."
         >
           <div className="space-y-4">
             <Segmented

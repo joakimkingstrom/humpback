@@ -256,7 +256,7 @@ export function failedNote(failed: string, name: string): string {
     case 'nothing loaded':
       return `Nothing’s loaded on ${name}. Move the music there instead.`
     case 'not allowed':
-      return `The station on ${name} doesn’t allow that`
+      return `The radio on ${name} doesn’t allow that`
     case 'not in the queue':
       return `That track isn’t in the queue on ${name} any more`
     default:

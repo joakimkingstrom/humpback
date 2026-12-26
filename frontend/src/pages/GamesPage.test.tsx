@@ -424,7 +424,7 @@ it('plays a game of Six degrees at a level: colours by the way it goes, a backsy
   expect(await within(game).findByText('Closer')).toBeTruthy()
   fireEvent.click(within(game).getByRole('button', { name: 'Son Little' }))
   expect(await within(game).findByText('Amazing')).toBeTruthy()
-  expect(within(game).getByText('2 clicks: the shortest way there is')).toBeTruthy()
+  expect(within(game).getByText('2 steps: the shortest way there is')).toBeTruthy()
   expect(within(game).getByText('Points', { selector: 'dt' }).nextElementSibling?.textContent).toBe('495')
 
   // The next round: given up, and the shortest way shows.
@@ -432,7 +432,7 @@ it('plays a game of Six degrees at a level: colours by the way it goes, a backsy
   const second = await screen.findByRole('region', { name: 'Round 2 of 2' })
   fireEvent.click(within(second).getByRole('button', { name: 'Give up' }))
   expect(await within(second).findByText('Given up')).toBeTruthy()
-  expect(within(second).getByText('The shortest way: 2 clicks')).toBeTruthy()
+  expect(within(second).getByText('The shortest way: 2 steps')).toBeTruthy()
   expect(within(second).getByRole('list', { name: 'Your way so far' }).textContent).toBe('Bruce Springsteen›Madonna›Lily Allen')
 
   fireEvent.click(within(second).getByRole('button', { name: 'Your score' }))

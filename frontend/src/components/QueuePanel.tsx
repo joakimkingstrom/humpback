@@ -48,7 +48,7 @@ export function QueueList({
   const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
   const hiddenLine =
     shows === 'hidden'
-      ? 'Nothing ahead shows on this station'
+      ? 'Nothing ahead shows on this radio'
       : shows === 'next' && !halfway
         ? 'The next track shows halfway through this one'
         : null

@@ -43,7 +43,7 @@ export const RATINGS: Record<NonNullable<SixDegreesEnd['rating']>, string> = {
 
 /** A round's end in a word or two. */
 export function endHeadline(end: SixDegreesEnd): string {
-  return end.outcome === 'reached' ? RATINGS[end.rating!] : end.outcome === 'gave_up' ? 'Given up' : 'Out of clicks'
+  return end.outcome === 'reached' ? RATINGS[end.rating!] : end.outcome === 'gave_up' ? 'Given up' : 'Out of steps'
 }
 
 /** Whether there's enough to play: artists with Sounds like artists of their own. */
