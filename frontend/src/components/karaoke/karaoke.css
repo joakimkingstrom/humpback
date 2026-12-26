@@ -85,7 +85,13 @@
   left: 0;
   top: 0;
   color: var(--color-accent);
-  clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0);
+  /* The clip goes past the word's box, for letters and glow that do: above and below at once,
+     on the left as the word starts, on the right as it ends. */
+  --out: calc(0.3em + 20px);
+  clip-path: inset(
+    calc(-1 * var(--out)) calc(100% - var(--f, 0%) - clamp(0px, (var(--f, 0%) - 98%) * 50, var(--out)))
+      calc(-1 * var(--out)) max(-1 * var(--out), -1 * var(--f, 0%))
+  );
   text-shadow:
     0 2px 0 rgba(60, 30, 0, 0.6),
     0 0 18px color-mix(in srgb, var(--color-accent) 45%, transparent);
