@@ -977,7 +977,7 @@ export function ArtistHeaderChooser({
       value={part}
       options={[
         ['background', 'Header picture'],
-        ['logo', 'Logo'],
+        ['logo', 'Header logo'],
         ['round', 'Artist logo'],
       ]}
       onChange={setPart}

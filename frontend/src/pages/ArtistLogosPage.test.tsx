@@ -176,7 +176,7 @@ const saved = () => waitFor(() => expect(screen.queryByText('Not saved yet.')).t
 
 /** The editor opens on the header picture: over to the logo. */
 async function onLogo() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Logo' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Header logo' }))
 }
 
 const changes = (calls: { call: string; body: unknown }[]) =>
@@ -192,11 +192,11 @@ it('picks a logo, and nothing changes until it’s saved', async () => {
     within(screen.getByRole('group', { name: 'Which picture' }))
       .getAllByRole('button')
       .map((b) => b.textContent),
-  ).toEqual(['Header picture', 'Logo', 'Artist logo'])
+  ).toEqual(['Header picture', 'Header logo', 'Artist logo'])
   fireEvent.click(screen.getByRole('tab', { name: 'Upload' }))
   expect(screen.getByLabelText('Upload a picture')).toBeInTheDocument()
   expect(lock('picture')).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
   expect(await screen.findByRole('switch', { name: 'Lock the logo' })).toHaveAttribute('aria-checked', 'false')
   // The header in small, at its own shape: the picture and the logo over it.
   const logoNow = () => screen.getByRole('img', { name: 'Portishead’s logo' }).getAttribute('src')!
@@ -376,7 +376,7 @@ it('shows one source at a time: fanart.tv’s, the web’s, an upload, or the on
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   expect(tabs()).toEqual(['fanart.tv', 'Search', 'Upload', 'Previous'])
   expect(screen.getByRole('tab', { name: 'fanart.tv' })).toHaveAttribute('aria-selected', 'true')
-  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
   expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
 })
 
@@ -389,7 +389,7 @@ it('has a tab for each header picture plugin that’s on, after the search, and 
   fireEvent.click(await screen.findByRole('button', { name: 'Header picture' }))
   await waitFor(() => expect(tabs()).toEqual(['fanart.tv', 'Search', 'Example Headers', 'Upload', 'Previous']))
   // (Not the logo's: no logo plugin is on.)
-  fireEvent.click(screen.getByRole('button', { name: 'Logo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Header logo' }))
   expect(tabs()).toEqual(['fanart.tv', 'Search', 'Custom', 'Upload', 'Previous'])
   fireEvent.click(screen.getByRole('button', { name: 'Header picture' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Example Headers' }))
