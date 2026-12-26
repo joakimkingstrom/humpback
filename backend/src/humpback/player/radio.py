@@ -42,6 +42,7 @@ from humpback.api.schemas import RadioSong, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
+from humpback.library.queries import is_short
 from humpback.player import dj_log, no_sound
 from humpback.player.guest_dj import (
     bridge_length,
@@ -115,7 +116,9 @@ async def _make(
     sections: list[str],
     d: Definition,
 ) -> tuple[list[Song], dict[int, Mix]]:
-    songs = await matching_songs(db, user_id=user_id, library_id=library_id, sections=sections, d=d)
+    songs = await matching_songs(
+        db, user_id=user_id, library_id=library_id, sections=sections, d=d, short=True
+    )
     await add_sound(db, library_id, songs, own=True)
     found = await mixes(db, library_id, [s.item_key for s in songs])
     _pools.pop(key, None)  # (to the end: the newest go last)
@@ -240,6 +243,11 @@ async def next_songs(
         and s.artist_key not in tagged
         and (s.album_key is None or s.album_key not in tagged)
     ]
+    # (Nor skits and the like, unless it starts from one, or a playlist has nothing else.)
+    asked = spec.source.ref if spec.source.kind == "song" else None
+    long = [s for s in allowed if not is_short(s.duration_ms) or s.item_key == asked]
+    if long or spec.source.kind != "playlist":
+        allowed = long
     # My library, and as far outside it as the person lets radios go: but a playlist is
     # played as it is, and whoever the station starts from is asked for.
     if spec.source.kind != "playlist":

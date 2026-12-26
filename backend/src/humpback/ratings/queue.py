@@ -12,7 +12,8 @@ or *all*. Orders:
 - *obscure* (the game's deep cuts): least popular first.
 
 Songs released several times (remasters, compilations) appear once, as the earliest
-release; a rating on any release counts as rated.
+release; a rating on any release counts as rated. Skits and the like (library.queries.SHORT_MS)
+aren't asked about: their ratings count for nothing.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ from typing import Any, Literal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from humpback.library.queries import LONG_ENOUGH
 
 Kind = Literal["track", "album", "artist"]
 Pool = Literal["listened", "unrated", "all"]
@@ -61,7 +64,7 @@ _ORDER_SQL = {
 }
 
 # One row per song (earliest release); rating and plays from the song's best release.
-_TRACKS = """
+_TRACKS = f"""
     SELECT * FROM (
         SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
@@ -77,11 +80,11 @@ _TRACKS = """
         LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         LEFT JOIN artists ar
           ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
-        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections) AND {LONG_ENOUGH}
         WINDOW song AS (PARTITION BY t.artist_item_key, t.title_norm)
     ) songs
     WHERE release = 1
-"""
+"""  # noqa: S608
 _ALBUMS = """
     SELECT al.item_key, al.title, al.artist_item_key AS artist_key,
            ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_item_key,

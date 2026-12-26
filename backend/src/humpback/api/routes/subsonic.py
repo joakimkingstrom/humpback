@@ -63,7 +63,13 @@ from humpback.db.models import (
 from humpback.db.models.base import utcnow
 from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
-from humpback.library.queries import ARTICLES, artist_sort_name, by_artist, like_pattern
+from humpback.library.queries import (
+    ARTICLES,
+    artist_sort_name,
+    by_artist,
+    like_pattern,
+    long_enough,
+)
 from humpback.library_client import FULL, LibraryClient
 from humpback.own_plays import Where
 from humpback.player import transcode
@@ -568,7 +574,7 @@ def _in_genre(c: Call, query: Any) -> Any:
 @method("getRandomSongs")
 async def random_songs(c: Call) -> dict[str, Any]:
     query, _ = shapes.song_select(c.reader)
-    query = _in_genre(c, query)
+    query = _in_genre(c, query).where(long_enough())
     if (first := c.year("fromYear")) is not None:
         query = query.where(Album.year >= first)
     if (last := c.year("toYear")) is not None:
@@ -700,9 +706,20 @@ async def _a_track(c: Call, value: str) -> int | None:
 
 
 async def _alike(c: Call, key: int, count: int) -> list[tuple[int, float]]:
-    return await sonic_file.sounds_like(
-        c.db, c.settings.data_dir, c.library_id, key, KIND, max(1, count)
+    near = await sonic_file.sounds_like(
+        c.db, c.settings.data_dir, c.library_id, key, KIND, max(1, count) * 2 + 10
     )
+    # (Apps make their radios of these: no skits and the like. Hence more than asked for.)
+    long = set(
+        await c.db.scalars(
+            select(Track.item_key).where(
+                Track.library_id == c.library_id,
+                Track.item_key.in_([k for k, _ in near]),
+                long_enough(),
+            )
+        )
+    )
+    return [(k, score) for k, score in near if k in long][: max(1, count)]
 
 
 @method("getSimilarSongs", "getSimilarSongs2")

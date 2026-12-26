@@ -35,12 +35,14 @@ from humpback.db.models import (
     Peer,
     PeerGrant,
     ScrobbleTarget,
+    Track,
     UserAchievement,
     UserItemState,
 )
 from humpback.federation import totals
 from humpback.history import heard, stats
 from humpback.kept import Kept
+from humpback.library.queries import long_enough
 
 SETTING_KEY = "achievements"
 
@@ -231,24 +233,34 @@ async def rated(db: AsyncSession, user_id: int) -> dict[str, int]:
 async def metrics(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) -> dict[str, int]:
     """The numbers achievements are about, for one person."""
     out: dict[str, int] = {}
+    long = long_enough()
     rows = await db.execute(
         select(
             UserItemState.item_type,
             func.count(),
             func.count().filter(UserItemState.user_rating > 0),
+            # (The share of tracks rated leaves out the short ones, as Rate does.)
+            func.count().filter(long),
+            func.count().filter(long, UserItemState.user_rating > 0),
+        )
+        .outerjoin(
+            Track,
+            and_(
+                Track.library_id == UserItemState.library_id,
+                Track.item_key == UserItemState.item_key,
+            ),
         )
         .where(await counted(db, user_id))
         .group_by(UserItemState.item_type)
     )
-    ratings = 0
-    for kind, count, rated in rows.all():
+    ratings = tracks = rated_tracks = 0
+    for kind, count, rated, of_long, rated_long in rows.all():
         out[f"{kind}s"] = count
         ratings += rated
         if kind == "track":
             out["rated_tracks"] = rated
+            tracks, rated_tracks = of_long, rated_long
     out["ratings"] = ratings
-    tracks = out.get("tracks", 0)
-    rated_tracks = out.get("rated_tracks", 0)
     # Whole per cent, rounded down; 100 only when every song is rated.
     out["rated_share"] = (
         100
