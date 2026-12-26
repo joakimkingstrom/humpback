@@ -85,3 +85,57 @@ it('says which of its choices open another site', () => {
   for (const name of ['Open on Last.fm', 'Find gigs on Songkick'])
     expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
 })
+
+const RULE = { way: 'everything', degrees: 0, everything: { added: [], left_out: [], left_out_alike: [] }, chosen: {} }
+
+/** This server's library, with a My library of its own or not; what's asked of it. */
+function mine({ made, on, inside = null }: { made: boolean; on: boolean; inside?: boolean | null }) {
+  const asked: { method: string; url: string; body?: unknown }[] = []
+  const out = { made, on, rule: RULE, radio_degrees: null, artists: 9, tracks: 90 }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url).pathname
+      if (input.method !== 'GET') {
+        asked.push({ method: input.method, url, body: input.method === 'PUT' ? await input.json() : undefined })
+        return json({ ...out, made: true })
+      }
+      if (url === '/api/libraries')
+        return json([{ id: 5, name: 'Home', kind: 'own', shared: 'none', my_library_made: made, my_library_on: on }])
+      if (url === '/api/libraries/5/my-library') return json(out)
+      if (url === '/api/libraries/5/library/artists/100') return json({ item_key: 100, title: 'Radiohead', in_my_library: inside })
+      return json({ detail: 'no' }, 404)
+    }),
+  )
+  show()
+  act(() => openQuickMenu({ kind: 'artist', libraryId: 5, key: 100, title: 'Radiohead' }, { x: 10, y: 10 }))
+  return asked
+}
+
+it('excludes an artist from My library, and undoes it', async () => {
+  const asked = mine({ made: true, on: true, inside: true })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Exclude from my library' }))
+  expect(await screen.findByText('Left out Radiohead')).toBeTruthy()
+  expect(asked).toEqual([{ method: 'PUT', url: '/api/libraries/5/my-library/artists/100', body: { choice: 'left_out' } }])
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(asked[1]).toMatchObject({ url: '/api/libraries/5/my-library', body: { rule: { way: 'everything' } } }))
+})
+
+it('adds one who isn’t in My library', async () => {
+  const asked = mine({ made: true, on: true, inside: false })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Add to my library' }))
+  expect(await screen.findByText('Added Radiohead to My library')).toBeTruthy()
+  expect(screen.queryByRole('menuitem', { name: 'Exclude from my library' })).toBeNull()
+  expect(asked).toEqual([{ method: 'PUT', url: '/api/libraries/5/my-library/artists/100', body: { choice: 'added' } }])
+})
+
+it('makes My library of everything but the artist, for someone without one', async () => {
+  const asked = mine({ made: false, on: false })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Exclude from my library' }))
+  expect(await screen.findByText('Left out Radiohead, and switched to My library')).toBeTruthy()
+  expect(asked).toMatchObject([
+    { method: 'PUT', url: '/api/libraries/5/my-library', body: { rule: { way: 'everything', everything: { left_out: [100] } } } },
+  ])
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(asked[1]).toMatchObject({ method: 'DELETE', url: '/api/libraries/5/my-library' }))
+})

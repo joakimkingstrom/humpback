@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
 import { useDevPart } from '../devOptions'
 import { imageUrl, useActiveLibrary, useArtist, useSongVersions } from '../api/library'
-import { useArtistsToChoose, useChooseArtist, useMyLibrary, useSaveMyLibrary } from '../api/myLibrary'
+import { useArtistsToChoose, useChooseArtist, useForgetMyLibrary, useMyLibrary, useSaveMyLibrary } from '../api/myLibrary'
 import { PATHS } from '../myLibrary/icons'
-import { ruleOf, type Choice, type Rule } from '../myLibrary/rule'
+import { ruleOf, type Choice } from '../myLibrary/rule'
+import { useMineByName, type MineDone } from '../myLibrary/byName'
 import { useUndoNote } from '../myLibrary/undoNote'
 import { andAlike, leftOutText, onlyThem } from '../myLibrary/words'
 import { stationPicture } from '../api/radio'
@@ -101,7 +102,9 @@ export function QuickMenu() {
   const [infoOf, setInfoOf] = useState<InfoOf | null>(null)
   const [artistOf, setArtistOf] = useState<ArtistOf | null>(null)
   const [note, say] = useUndoNote()
-  const undo = useSaveMyLibrary(useActiveLibrary().active?.id ?? 0, true)
+  const libraryId = useActiveLibrary().active?.id ?? 0
+  const undo = useSaveMyLibrary(libraryId, true)
+  const forget = useForgetMyLibrary(libraryId)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   return (
@@ -118,7 +121,7 @@ export function QuickMenu() {
           onMerge={setMergeOf}
           onInfo={setInfoOf}
           onArtistInfo={setArtistOf}
-          onMine={({ text, before }) => say(text, () => undo.mutate(before))}
+          onMine={({ text, before }) => say(text, () => (before ? undo.mutate(before) : forget.mutate()))}
         />
       )}
       {note}
@@ -210,12 +213,19 @@ function Menu({
   const [page, setPage] = useState<'main' | 'addto' | 'collect' | 'mine' | 'playon'>('main')
   const play = usePlayMode()
   const { active } = useActiveLibrary()
+  // An artist of this server's own: in My library, out of it, or not known (it isn't what's shown).
+  const mayChoose = t.kind === 'artist' && active?.id === t.libraryId && active.kind === 'own' && active.shared_friend == null
+  const mineOn = mayChoose && active.my_library_on
+  const inside = useArtist(t.libraryId, mineOn ? t.key : 0).data?.in_my_library
+  const byName = useMineByName(t.libraryId, onMine)
   const items = menuItems(t, {
+    exclude: mayChoose && inside !== false ? () => byName(t.key, t.title, 'left_out') : undefined,
+    include: mineOn && inside === false ? () => byName(t.key, t.title, 'added') : undefined,
     addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
     playOn: others.length ? () => setPage('playon') : undefined,
     // (Not in Play: nothing there edits the library.)
     collect: (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && !play ? () => setPage('collect') : undefined,
-    mine: t.kind === 'artist' && active?.id === t.libraryId && active.my_library_on ? () => setPage('mine') : undefined,
+    mine: mineOn && inside !== false ? () => setPage('mine') : undefined,
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () =>
@@ -575,10 +585,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
   )
 }
 
-/** What was just done to My library, and the library as it was, to go back to. */
-type MineDone = { text: string; before: { rule: Rule; radio_degrees: number | null } }
-
-/** "My library": add the artist to it, or leave them out in either way. */
+/** "My library": both ways to leave the artist out. */
 function MineTo({
   target: t,
   onBack,
@@ -588,7 +595,6 @@ function MineTo({
   onBack: () => void
   onDone: (done: MineDone) => void
 }) {
-  const inside = useArtist(t.libraryId, t.key).data?.in_my_library
   const mine = useMyLibrary(t.libraryId).data
   const known = useArtistsToChoose(t.libraryId).data?.find((a) => a.key === t.key)
   const choose = useChooseArtist(t.libraryId)
@@ -607,9 +613,9 @@ function MineTo({
         Back
       </Item>
       <div className="my-1 border-t border-border" />
-      {inside == null || !mine || !known ? (
+      {!mine || !known ? (
         <p className="px-2 py-1.5 text-xs text-muted">Looking for them in your library…</p>
-      ) : inside ? (
+      ) : (
         <>
           <Item icon={PATHS.cross} onClick={() => pick('left_out', leftOutText(known, false))}>
             {onlyThem(known)}
@@ -620,10 +626,6 @@ function MineTo({
             </Item>
           )}
         </>
-      ) : (
-        <Item icon={PATHS.plus} onClick={() => pick('added', `Added ${known.name}`)}>
-          {`Add ${known.name}`}
-        </Item>
       )}
     </>
   )
