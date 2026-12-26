@@ -575,6 +575,8 @@ class SonicScan(Base):
     scanned_at: Mapped[dt.datetime]
     artists: Mapped[int] = mapped_column(default=0)
     links: Mapped[int] = mapped_column(default=0)
+    # The genre and style tags the soniverse was worked out from, as a hash (ours only).
+    tags: Mapped[str | None] = mapped_column(String(64))
 
 
 class SoniversePoint(Base):
