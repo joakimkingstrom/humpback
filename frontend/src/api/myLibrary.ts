@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 import { keys } from './hooks'
 import type { Choice, Rule } from '../myLibrary/rule'
@@ -17,21 +17,26 @@ const myKeys = {
 }
 const path = (libraryId: number) => ({ path: { library_id: libraryId } })
 
-export function useMyLibrary(libraryId: number | null) {
-  return useQuery({
-    queryKey: myKeys.mine(libraryId ?? 0),
-    enabled: libraryId !== null,
-    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/my-library', { params: path(libraryId!) })),
+export const myLibrary = (libraryId: number) =>
+  queryOptions({
+    queryKey: myKeys.mine(libraryId),
+    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/my-library', { params: path(libraryId) })),
   })
+
+export function useMyLibrary(libraryId: number | null) {
+  return useQuery({ enabled: libraryId !== null, ...myLibrary(libraryId ?? 0) })
 }
 
 /** Every artist of the server's own, to choose from, the best known first. */
-export function useArtistsToChoose(libraryId: number) {
-  return useQuery({
+export const artistsToChoose = (libraryId: number) =>
+  queryOptions({
     queryKey: myKeys.artists(libraryId),
     queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/my-library/artists', { params: path(libraryId) })),
     staleTime: 10 * 60_000,
   })
+
+export function useArtistsToChoose(libraryId: number) {
+  return useQuery(artistsToChoose(libraryId))
 }
 
 /** What a rule comes to, saved or not: where it puts every artist, and what each degree gives.
