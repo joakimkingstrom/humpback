@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { useArtistsToChoose } from '../api/myLibrary'
+import { useArtistsToChoose, useMyLibrary, useRulePreview } from '../api/myLibrary'
 import { useSoniverse } from '../api/soniverse'
-import { handOf, isIn, type Place, type Rule } from './rule'
+import { handOf, isIn, ruleOf, type Place, type Rule } from './rule'
 import type { SkyArtist, SkyShown } from './sky'
 
 /** The server's artists on the soniverse, with their genres here. Null until it's known;
@@ -19,6 +19,15 @@ export function useSkyArtists(libraryId: number): SkyArtist[] | null {
       return [{ key: p.key, name: p.name, genre: of.a.genres[0], style: of.a.style, x: p.p2[0], y: p.p2[1], known: of.known }]
     })
   }, [map.data, map.isError, list.data])
+}
+
+/** Who's in My library, for telling them from the rest of the server's. Null when there's no
+ * telling to do: it isn't made, or it's all that's being seen. */
+export function useInMyLibrary(libraryId: number): Set<number> | null {
+  const mine = useMyLibrary(libraryId).data
+  const rule = useMemo(() => (mine?.made && !mine.on ? ruleOf(mine.rule) : null), [mine])
+  const places = useRulePreview(libraryId, rule).data?.artists
+  return useMemo(() => (rule && places ? new Set(places.filter((p) => isIn(rule, p)).map((p) => p.key)) : null), [rule, places])
 }
 
 /** What the map shows of a rule, from where the server puts everyone. */

@@ -12,6 +12,7 @@ import { rewindBackground } from '../rewindPatterns'
 import { Pile } from '../components/Pile'
 import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { formatCount, formatListeningTime } from '../format'
+import { useScrollLock } from '../scrollLock'
 
 type Rewind = Schemas['RewindOut']
 type Item = Schemas['RewindItem']
@@ -185,6 +186,7 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
     setSound(!sound)
   }
 
+  useScrollLock()
   useEffect(() => {
     closeButton.current?.focus()
     const onKey = (e: KeyboardEvent) => {
@@ -195,12 +197,7 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [go, onClose])
 
   const slide = slides[index]
