@@ -222,7 +222,7 @@ function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: numbe
                   <div className="ko-seg is-small bg-white/5" role="group" aria-label="Voice">
                     <Tooltip content="The track as it is">
                       <button type="button" aria-pressed={!quieter} onClick={() => (setQuieter(false), setVoiceQuieter(false))}>
-                        As it is
+                        Normal
                       </button>
                     </Tooltip>
                     <Tooltip content="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some tracks better than others.">
