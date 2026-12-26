@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useScrollLock } from '../scrollLock'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -52,6 +53,7 @@ export function Dialog({
     onCloseRef.current = away
   })
 
+  useScrollLock()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // (Esc that something inside already handled, like closing a dropdown, stays there.)
@@ -71,11 +73,8 @@ export function Dialog({
       }
     }
     document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
       previous?.focus()
     }
   }, [previous])

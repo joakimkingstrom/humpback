@@ -29,6 +29,7 @@ import { css, densColour, prepare, styleColour, type Genre, type MapArtist } fro
 import { centreMost, IS_MAC, SoniverseMap, type Colouring, type View } from '../soniverse/engine'
 import { ShareSoniverse } from '../soniverse/ShareSoniverse'
 import { NO_DIALS } from '../dials'
+import { useScrollLock } from '../scrollLock'
 import { useStoredChoice } from '../storedChoice'
 
 /** Library → Soniverse: the library's artists placed by what they sound like, in 3D or 2D. */
@@ -205,19 +206,15 @@ function MapView({
     else setFilling(true)
   }, [filling])
   const whole = full || filling
+  // (The page under it stays put.)
+  useScrollLock(filling)
   useEffect(() => {
     if (!filling) return
     const leave = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]')) setFilling(false)
     }
-    // (The page under it stays put.)
-    const before = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', leave)
-    return () => {
-      document.body.style.overflow = before
-      window.removeEventListener('keydown', leave)
-    }
+    return () => window.removeEventListener('keydown', leave)
   }, [filling])
 
   // Keys: the soniverse's shortcuts (Settings → Play → Keyboard shortcuts), and F.
