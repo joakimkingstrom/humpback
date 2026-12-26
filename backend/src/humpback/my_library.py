@@ -22,7 +22,7 @@ from __future__ import annotations
 import random
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -38,6 +38,7 @@ from humpback.db.models import (
     SoniversePoint,
 )
 from humpback.federation import shared
+from humpback.genres import Genre
 
 MOST_DEGREES = 6
 # A step goes to this many of an artist's nearest.
@@ -45,69 +46,9 @@ STEP = 8
 # Two artists sound a lot alike when each is among the other's this many nearest.
 ALIKE = 10
 
-Genre = Literal[
-    "rock",
-    "metal",
-    "pop",
-    "electronic",
-    "hiphop",
-    "funk",
-    "jazz",
-    "classical",
-    "folk",
-    "blues",
-    "reggae",
-    "soundtracks",
-    "other",
-]
 Why = Literal["everything", "chosen", "genre", "added", "near", "left_out", "alike", "far"]
 
-# Styles (Discogs') that make a genre of their own here, or belong to two.
-_METAL = {"Crust", "Grindcore", "Goregrind", "Pornogrind", "Deathcore", "Thrash", "Djent"}
-_REGGAE = {
-    "Dancehall",
-    "Dub",
-    "Lovers Rock",
-    "Ragga",
-    "Reggae",
-    "Reggae Gospel",
-    "Reggae-Pop",
-    "Rocksteady",
-    "Roots Reggae",
-    "Ska",
-}
-_SOUNDTRACKS = {"Musical", "Score", "Soundtrack", "Theme"}
-
 Keys = Annotated[list[int], Field(max_length=20_000)]
-
-
-def genres_of(genre: str, style: str | None) -> tuple[Genre, ...]:
-    """An artist's genres here, the main one first, from their genre and likeliest style on
-    the soniverse: its Rock has Metal in it, and its Other Reggae and Soundtracks. Pop Rock is
-    both Pop and Rock, and Blues Rock both Rock and Blues."""
-    style = style or ""
-    if genre == "rock":
-        if "Metal" in style or style in _METAL:
-            return ("metal",)
-        if style == "Pop Rock":
-            return ("rock", "pop")
-        return ("rock", "blues") if style == "Blues Rock" else ("rock",)
-    if genre == "funk" and "Blues" in style and style != "Rhythm & Blues":
-        return ("blues",)
-    if genre == "other":
-        if style in _REGGAE:
-            return ("reggae",)
-        return ("soundtracks",) if style in _SOUNDTRACKS else ("other",)
-    known: dict[str, Genre] = {
-        "pop": "pop",
-        "electronic": "electronic",
-        "hiphop": "hiphop",
-        "funk": "funk",
-        "jazz": "jazz",
-        "classical": "classical",
-        "folk": "folk",
-    }
-    return (known.get(genre, "other"),)
 
 
 class ByHand(BaseModel):
@@ -260,7 +201,7 @@ async def sounds_of(db: AsyncSession, library_id: int) -> Sounds:
     """The server's own artists (never a friend's) as the rule sees them."""
     genres: dict[int, tuple[Genre, ...]] = {}
     rows = await db.execute(
-        select(Artist.item_key, SoniversePoint.genre, SoniversePoint.style)
+        select(Artist.item_key, SoniversePoint.genre, SoniversePoint.genres)
         .outerjoin(
             SoniversePoint,
             (SoniversePoint.library_id == Artist.library_id)
@@ -268,8 +209,8 @@ async def sounds_of(db: AsyncSession, library_id: int) -> Sounds:
         )
         .where(Artist.library_id == library_id, Artist.section_key.not_in(shared.FRIENDS))
     )
-    for key, genre, style in rows:
-        genres[key] = genres_of(genre, style) if genre is not None else ()
+    for key, genre, kept in rows:
+        genres[key] = tuple(cast(list[Genre], kept or ([genre] if genre else [])))
     near: dict[int, list[int]] = {}
     links = await db.execute(
         select(SonicNeighbour.artist_item_key, SonicNeighbour.neighbour_item_key)

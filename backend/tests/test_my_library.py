@@ -47,18 +47,6 @@ def _in(rule: Rule, sounds: Sounds = LINE) -> list[int]:
     return sorted(my_library.within(rule, my_library.work_out(rule, sounds)))
 
 
-def test_genres_from_the_soniverses() -> None:
-    of = my_library.genres_of
-    assert of("rock", "Doom Metal") == ("metal",) and of("rock", "Grindcore") == ("metal",)
-    assert of("rock", "Indie Rock") == ("rock",) and of("rock", None) == ("rock",)
-    assert of("rock", "Pop Rock") == ("rock", "pop")
-    assert of("rock", "Blues Rock") == ("rock", "blues")
-    assert of("funk", "Chicago Blues") == ("blues",)
-    assert of("funk", "Rhythm & Blues") == ("funk",)
-    assert of("other", "Dub") == ("reggae",) and of("other", "Score") == ("soundtracks",)
-    assert of("other", None) == ("other",) and of("jazz", "Bop") == ("jazz",)
-
-
 def test_only_what_was_chosen_and_degrees() -> None:
     assert _in(Rule()) == []
     # A genre is all of its artists, whichever of their genres it is.
@@ -140,14 +128,20 @@ def test_what_to_listen_to() -> None:
 async def _analysed(sid: int) -> None:
     """Radiohead (rock) and Portishead (electronic) sound like each other, and Portishead and
     Secret Band (metal)."""
-    kinds = {100: ("rock", "Alternative Rock"), 101: ("electronic", "Trip Hop")}
-    kinds[102] = ("rock", "Doom Metal")
+    kinds = {100: ("rock", "Alternative Rock", ["rock"])}
+    kinds[101] = ("electronic", "Trip Hop", ["electronic"])
+    kinds[102] = ("rock", "Doom Metal", ["metal"])
     async with get_sessionmaker()() as db:
-        for key, (genre, style) in kinds.items():
+        for key, (genre, style, genres) in kinds.items():
             place = dict.fromkeys(("x", "y", "z", "u", "v", "crowd3", "crowd2"), 0.0)
             db.add(
                 SoniversePoint(
-                    library_id=sid, artist_item_key=key, genre=genre, style=style, **place
+                    library_id=sid,
+                    artist_item_key=key,
+                    genre=genre,
+                    style=style,
+                    genres=genres,
+                    **place,
                 )
             )
         for a, b, rank in ((100, 101, 0), (101, 100, 0), (101, 102, 1), (102, 101, 0)):
