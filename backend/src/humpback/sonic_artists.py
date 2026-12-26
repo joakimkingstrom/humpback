@@ -8,14 +8,15 @@ An artist is the middle of their tracks' numbers (the analyser's one set a track
 common is taken away first, so the ones that sound like everybody aren't everybody's
 nearest. An artist's neighbours are the nearest of the others, the closest first.
 
-Worked out again when the analysis has changed since (the worker's hourly look), at most
-once a day.
+Worked out again when the analysis or the genre and style tags have changed since (the
+worker's hourly look), at most once a day.
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +126,14 @@ async def _tagged(db: AsyncSession, library_id: int) -> dict[int, list[set[str]]
     return {artist: list(items.values()) for artist, items in out.items()}
 
 
+def _hash(tagged: dict[int, list[set[str]]]) -> str:
+    """The same for the same tags, whatever order they were read in."""
+    said = sorted(
+        (artist, sorted(sorted(item) for item in items)) for artist, items in tagged.items()
+    )
+    return hashlib.sha256(repr(said).encode()).hexdigest()
+
+
 async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     """Work out a server's artists' neighbours from our own analysis, and their places on
     the soniverse, and keep them. Returns how many links were found."""
@@ -173,14 +182,16 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
     await db.execute(delete(SoniversePoint).where(SoniversePoint.library_id == library_id))
     for start in range(0, len(points), 2000):
         await db.execute(insert(SoniversePoint).values(points[start : start + 2000]))
-    now = dt.datetime.now(dt.UTC)
+    done = {
+        "scanned_at": dt.datetime.now(dt.UTC),
+        "artists": len(found),
+        "links": len(links),
+        "tags": _hash(tagged),
+    }
     await db.execute(
         insert(SonicScan)
-        .values(library_id=library_id, scanned_at=now, artists=len(found), links=len(links))
-        .on_conflict_do_update(
-            index_elements=[SonicScan.library_id],
-            set_={"scanned_at": now, "artists": len(found), "links": len(links)},
-        )
+        .values(library_id=library_id, **done)
+        .on_conflict_do_update(index_elements=[SonicScan.library_id], set_=done)
     )
     # (What's near what's in someone's own part of the library may have changed.)
     await my_library.refresh_all(db, library_id)
@@ -191,9 +202,10 @@ async def scan(db: AsyncSession, data_dir: Path, library_id: int) -> int:
 async def scan_due(
     db: AsyncSession, data_dir: Path, now: dt.datetime | None = None
 ) -> dict[int, int]:
-    """`scan` for each library of our own whose analysis was read since its neighbours were
-    last worked out, a day ago or more (or never); or that has no soniverse yet, at the next
-    look (not a day later), when it has artists to place. Returns the links found, by server."""
+    """`scan` for each library of our own whose analysis was read, or whose genre and style
+    tags changed, since its neighbours were last worked out, a day ago or more (or never); or that
+    has no soniverse yet, at the next look (not a day later), when it has artists to place.
+    Returns the links found, by server."""
     now = now or dt.datetime.now(dt.UTC)
     placed = select(SoniversePoint.library_id).where(
         SoniversePoint.library_id == SonicImport.library_id,
@@ -206,6 +218,7 @@ async def scan_due(
             SonicImport.imported_at,
             SonicScan.scanned_at,
             SonicScan.artists,
+            SonicScan.tags,
             placed.exists().label("placed"),
         )
         .join(Library, Library.id == SonicImport.library_id)
@@ -213,12 +226,15 @@ async def scan_due(
         .where(Library.kind == "own")
     )
     out: dict[int, int] = {}
-    for library_id, imported_at, scanned_at, artists, has_map in rows.all():
+    for library_id, imported_at, scanned_at, artists, tags, has_map in rows.all():
         if (
             scanned_at is None
             # (Artists found last time but no map: made before the soniverse came along.)
             or (not has_map and artists > 0)
-            or (imported_at > scanned_at and now - scanned_at >= EVERY)
+            or (
+                now - scanned_at >= EVERY
+                and (imported_at > scanned_at or tags != _hash(await _tagged(db, library_id)))
+            )
         ):
             out[library_id] = await scan(db, data_dir, library_id)
     return out
