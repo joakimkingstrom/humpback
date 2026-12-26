@@ -278,6 +278,8 @@ class Notification(Base):
     title: Mapped[str] = mapped_column(Text)
     detail: Mapped[str | None] = mapped_column(Text)
     link: Mapped[str | None] = mapped_column(Text)
+    # What it tells of, for a type whose several are told as one total (new_music.Arrived).
+    about: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     first_at: Mapped[dt.datetime]
     updated_at: Mapped[dt.datetime]
     resolved_at: Mapped[dt.datetime | None]

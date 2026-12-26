@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -40,6 +41,7 @@ from humpback.db.models import (
     LibraryConnection,
     MediaFile,
     MusicFolder,
+    Notification,
     Track,
     User,
 )
@@ -116,12 +118,63 @@ async def _new(
 
 
 def _and(items: list[str]) -> str:
-    """ "a, b and c"."""
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    """ "a, b, and c"."""
+    if len(items) < 3:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
 
 
-def _names(items: list[str], most: int = 3) -> str:
-    return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
+NAMED = 3  # so many of what's new are named, the rest only counted
+
+
+class Arrived(BaseModel):
+    """What one notification tells of, kept with it (`Notification.about`): those that came
+    close together are told as one, with their total."""
+
+    albums: list[int] = []
+    artists: list[int] = []
+    names: list[str] = []  # the first few albums, or artists when there are no albums
+    doing: list[str] = []  # the jobs started: logos, covers, lyrics
+    notes: list[str] = []  # what couldn't be done, and why
+    waiting: bool = False  # the jobs wait for one that was running
+
+
+def told(arrived: Sequence[Arrived]) -> tuple[str, str]:
+    """The title and text for all of them (the newest first), each album and artist counted
+    once: "New in your library: 19 albums and 5 new artists"."""
+    albums = {key for a in arrived for key in a.albums}
+    artists = {key for a in arrived for key in a.artists}
+    what = _and([
+        *([f"{len(albums)} {'album' if len(albums) == 1 else 'albums'}"] if albums else []),
+        *([f"{len(artists)} new {'artist' if len(artists) == 1 else 'artists'}"]
+          if artists else []),
+    ])  # fmt: skip
+    names = list(dict.fromkeys(n for a in arrived if a.albums or not albums for n in a.names))[
+        :NAMED
+    ]
+    more = len(albums or artists) - len(names)
+    doing = {d for a in arrived for d in a.doing}
+    getting = [
+        text
+        for job, text in (("logos", "logos"), ("covers", "best covers"), ("lyrics", "lyrics"))
+        if job in doing
+    ]
+    said = [
+        ", ".join(names) + (f" and {more} more" if more > 0 else "") + ".",
+        f"Getting {_and(getting)}." if getting else "Nothing to do for them.",
+        *dict.fromkeys(note for a in arrived for note in a.notes),
+    ]
+    if arrived[0].waiting:
+        said.append("They start once the artwork job running now is done.")
+    return f"{NEW_IN_LIBRARY}: {what}", " ".join(said)
+
+
+def total(group: Sequence[Notification]) -> tuple[str, str] | None:
+    """What several notifications of new music (the newest first) say as one. None when one
+    of them doesn't say what it told of (from before that was kept)."""
+    if not all(n.about for n in group):
+        return None
+    return told([Arrived.model_validate(n.about) for n in group])
 
 
 async def act(
@@ -213,13 +266,6 @@ async def act(
     if lookup is not None:
         await enqueue_lyrics_lookup(lookup)
         done["lyrics"] = 1
-    if busy:
-        notes.append("They start once the artwork job running now is done.")
-
-    what = " and ".join(p for p in (
-        f"{len(albums)} {'album' if len(albums) == 1 else 'albums'}" if albums else "",
-        f"{len(artists)} new {'artist' if len(artists) == 1 else 'artists'}" if artists else "",
-    ) if p)  # fmt: skip
     # Big to small: "Paramore · After Laughter".
     keys = {a.artist_item_key for a in albums if a.artist_item_key}
     by_key = {
@@ -230,25 +276,29 @@ async def act(
             )
         )
     }
-    detail = _names(
-        [" · ".join(filter(None, [by_key.get(a.artist_item_key or 0), a.title])) for a in albums]
-        or [a.title for a in artists]
+    arrived = Arrived(
+        albums=[a.item_key for a in albums],
+        artists=[a.item_key for a in artists],
+        names=[
+            " · ".join(filter(None, [by_key.get(a.artist_item_key or 0), a.title]))
+            for a in albums[:NAMED]
+        ]
+        or [a.title for a in artists[:NAMED]],
+        doing=doing,
+        notes=notes,
+        waiting=bool(busy and doing),
     )
-    action = (
-        "Getting "
-        + _and([{"logos": "logos", "covers": "best covers", "lyrics": "lyrics"}[d] for d in doing])
-        if doing
-        else "Nothing to do for them"
-    )
+    title, detail = told([arrived])
     await raise_problem(
         db,
         Problem(
             key=f"{NEW_MUSIC}{library_id}:{now.isoformat()}",
             user_id=conn.user_id,
             level="info",
-            title=f"{NEW_IN_LIBRARY}: {what}",
-            detail=" ".join([f"{detail}. {action}.", *notes]),
+            title=title,
+            detail=detail,
             link="/settings/about/jobs",
+            about=arrived.model_dump(),
         ),
         now,
     )
