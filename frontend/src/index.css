@@ -97,6 +97,11 @@
 .glass.bg-surface-2 {
   background-color: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
 }
+/* (A menu opened in a card or a dialog can't blur what's behind it, as those blur already: solid.) */
+.pop-card [role='menu'].glass,
+[role='dialog'] [role='menu'].glass {
+  background-color: var(--color-surface);
+}
 /* The glass of what holds menus and popovers (looks.ts: frameGlass for the header, the
    sidebar and the side panels' strips, barGlass for the play bar), drawn on a layer of its own
    under what's in it. Blurring on the element itself would stop everything inside from blurring
@@ -1201,5 +1206,104 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 @keyframes backdrop-in {
   from {
     opacity: 0;
+  }
+}
+
+/* The record the machine presses in My library's wizard (MachineStep), and the rays behind it.
+   --size: how wide it is (recordAt). */
+.record {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  box-shadow:
+    0 30px 80px rgb(0 0 0 / 0.7),
+    0 0 0 2px #5d7685;
+  background:
+    radial-gradient(circle, transparent 0 21%, #0a0e12 21% 23%, transparent 23% 95%, #161d24 95%),
+    repeating-radial-gradient(circle, #0c1015 0 1.5px, #1c242c 2px 3.5px);
+}
+.record-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    transparent 8%,
+    rgb(207 233 245 / 0.22) 14%,
+    transparent 21% 58%,
+    rgb(207 233 245 / 0.22) 64%,
+    transparent 71%
+  );
+  animation: record-sheen 5s ease-in-out infinite alternate;
+}
+@keyframes record-sheen {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+.record-label {
+  position: absolute;
+  inset: 29%;
+  padding: 2.2%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #071420;
+}
+.record-paper {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--size) * 0.007);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fbf3dd, #f0e0b8);
+  color: #1b2a35;
+  font-family: var(--font-heading);
+  text-align: center;
+}
+.record-paper b {
+  font-size: calc(var(--size) * var(--long, 0.036));
+  font-weight: 400;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.record-paper small {
+  color: #6b5a3a;
+  font: 600 calc(var(--size) * 0.019) / 1.2 var(--font-sans);
+}
+.record-paper i {
+  width: calc(var(--size) * 0.02);
+  height: calc(var(--size) * 0.02);
+  margin: calc(var(--size) * 0.008) 0;
+  border-radius: 50%;
+  background: #071420;
+  box-shadow: 0 0 0 2px #cbb98c;
+}
+.record-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  opacity: 0;
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 42%);
+  mask: radial-gradient(circle, #000 10%, transparent 42%);
+  animation: record-rays 50s linear infinite;
+}
+@keyframes record-rays {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-sheen,
+  .record-rays {
+    animation: none;
   }
 }

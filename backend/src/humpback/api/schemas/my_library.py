@@ -57,6 +57,9 @@ class MyLibraryArtistOut(BaseModel):
     )
     style: str | None = Field(description="Their likeliest style.")
     popularity: int | None
+    alike: int = Field(
+        description='How many sound a lot like them: left out with them by "left_out_alike".'
+    )
 
 
 class MyLibraryPlaceOut(BaseModel):

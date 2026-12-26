@@ -17,6 +17,7 @@ export function Dialog({
   actions,
   bare = false,
   blurPage = false,
+  keep = false,
 }: {
   title: string
   subtitle?: ReactNode
@@ -38,6 +39,9 @@ export function Dialog({
   /** The page's content is blurred behind it, not the app's background (which may be
    * blurred already). */
   blurPage?: boolean
+  /** A click outside doesn't close it (Esc and its close button do): for something with several
+   * steps, not to lose by a slip. */
+  keep?: boolean
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -87,7 +91,7 @@ export function Dialog({
   return createPortal(
     <div
       className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${blurPage ? 'bg-black/40' : 'bg-black/60 backdrop-blur-sm'}`}
-      onMouseDown={(e) => e.target === e.currentTarget && away()}
+      onMouseDown={(e) => e.target === e.currentTarget && !keep && away()}
     >
       <div
         ref={panel}

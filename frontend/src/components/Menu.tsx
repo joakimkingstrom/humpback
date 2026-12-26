@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { buttonClass } from './looks'
+import { buttonClass, iconButton } from './looks'
 
 /** One thing in a menu: something to do, or a page to go to. (No tooltips: one would cover
  * the item above it. What each does is said where it leads.) */
@@ -12,7 +12,20 @@ const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm font-medium te
  * A button that opens a short list of things to do (a page's Tools): the same box as the
  * header's menus. A click away, Esc or picking one closes it.
  */
-export function MenuButton({ label, items, align = 'right' }: { label: ReactNode; items: MenuItem[]; align?: 'left' | 'right' }) {
+export function MenuButton({
+  label,
+  items,
+  align = 'right',
+  icon,
+  on = false,
+}: {
+  label: ReactNode
+  items: MenuItem[]
+  align?: 'left' | 'right'
+  /** A small icon button instead, which `label` (words) names. `on`: what it does is done. */
+  icon?: ReactNode
+  on?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -39,13 +52,16 @@ export function MenuButton({ label, items, align = 'right' }: { label: ReactNode
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        aria-label={icon && typeof label === 'string' ? label : undefined}
         onClick={() => setOpen(!open)}
-        className={`${buttonClass('secondary', 'sm')} gap-1.5`}
+        className={icon ? `${iconButton} ${on ? 'bg-surface-2 text-danger' : ''}` : `${buttonClass('secondary', 'sm')} gap-1.5`}
       >
-        {label}
-        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {icon ?? label}
+        {!icon && (
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </button>
       {open && (
         <div

@@ -4,12 +4,18 @@ import type { Playlist } from './playlists'
 
 /** The soniverse (Library → Soniverse): the library's artists placed by what they sound like. */
 
-export const soniverseKeys = { map: (libraryId: number) => ['servers', libraryId, 'soniverse'] as const }
+export const soniverseKeys = { map: (libraryId: number, whole = false) => ['servers', libraryId, 'soniverse', { whole }] as const }
 
-export function useSoniverse(libraryId: number) {
+/** (whole: all of this server's artists, not only those in My library.) */
+export function useSoniverse(libraryId: number, whole = false) {
   return useQuery({
-    queryKey: soniverseKeys.map(libraryId),
-    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/soniverse', { params: { path: { library_id: libraryId } } })),
+    queryKey: soniverseKeys.map(libraryId, whole),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/libraries/{library_id}/soniverse', {
+          params: { path: { library_id: libraryId }, query: { whole: whole || undefined } },
+        }),
+      ),
     // (Worked out once a day at most.)
     staleTime: 10 * 60_000,
   })

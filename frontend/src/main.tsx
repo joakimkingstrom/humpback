@@ -44,6 +44,7 @@ const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPag
 )
 const { LibraryStatsPage } = pages(() => import('./pages/LibraryStatsPage'), 'LibraryStatsPage')
 const { ServerStatsPage } = pages(() => import('./pages/ServerStatsPage'), 'ServerStatsPage')
+const { MyLibraryPage } = pages(() => import('./pages/MyLibraryPage'), 'MyLibraryPage')
 const { SoniversePage } = pages(() => import('./pages/SoniversePage'), 'SoniversePage')
 const { RequestsPage } = pages(() => import('./pages/RequestsPage'), 'RequestsPage')
 const { LyricsPage } = pages(() => import('./pages/LyricsPage'), 'LyricsPage')
@@ -117,6 +118,7 @@ const router = createBrowserRouter([
           { path: 'collections/:id', element: <CollectionPage /> },
           { path: 'stats', element: <LibraryStatsPage /> },
           { path: 'soniverse', element: <SoniversePage /> },
+          { path: 'mine', element: <MyLibraryPage /> },
           { path: 'rate', element: <RatePage /> },
           // Edit
           { path: 'edit/artist-pics', element: <ArtworkPage /> },

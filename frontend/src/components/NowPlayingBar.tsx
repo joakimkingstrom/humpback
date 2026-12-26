@@ -63,6 +63,7 @@ import { PlayingOnButton } from './PlayingOn'
 import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
+import { Note } from './Note'
 import { Tooltip } from './Tooltip'
 import { barGlass } from './looks'
 import { CarryOnOffer } from './CarryOn'
@@ -1049,19 +1050,7 @@ const NOTE_PLACE = (mini: boolean) => (mini ? 'fixed bottom-4 right-4 z-40' : 'a
 
 /** A passing word ("MOAR! … plays next"). */
 function NoteLine({ text, action, mini }: { text: string; action: { label: string; run: () => void } | null; mini: boolean }) {
-  return (
-    <div
-      role="status"
-      className={`${NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg`}
-    >
-      <span className="truncate">{text}</span>
-      {action && (
-        <button type="button" onClick={action.run} className="shrink-0 font-semibold text-accent hover:underline">
-          {action.label}
-        </button>
-      )}
-    </div>
-  )
+  return <Note text={text} action={action} className={NOTE_PLACE(mini)} />
 }
 
 function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean; alone?: boolean }) {

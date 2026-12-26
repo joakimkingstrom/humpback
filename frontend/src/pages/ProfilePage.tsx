@@ -11,6 +11,7 @@ import { Tooltip } from '../components/Tooltip'
 import { Avatar, Badge, Card, Columns, Help, Notice, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
 import { Segmented } from '../components/Segmented'
+import { MyLibraryCard } from '../myLibrary/ProfileCard'
 import { PhoneCard } from './SettingsPage'
 
 function useProfile() {
@@ -175,6 +176,7 @@ export function ProfilePage() {
             </Card>
             <RatingsCard />
             <PhoneCard />
+            <MyLibraryCard />
             <SharedWithYouCard />
             <GigPlaylistsCard />
           </>

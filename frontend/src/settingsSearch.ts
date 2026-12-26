@@ -302,7 +302,8 @@ export const TABS: Tab[] = [
           {
             slug: 'profile',
             label: 'Profile',
-            keywords: 'your profile scrobbles ratings gigs been to notifications achievements phone start page open on home screen install',
+            keywords:
+              'your profile scrobbles ratings gigs been to notifications achievements phone start page open on home screen install my library radios stray degrees',
           },
           {
             slug: 'appearance',
