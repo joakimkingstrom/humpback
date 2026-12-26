@@ -1597,9 +1597,10 @@ export interface paths {
         };
         /**
          * Track Index
-         * @description Where each letter (by title, artist or album) or decade (by year) starts in Tracks, for
-         *     the same search, filters and sort: its position in the list, and how many tracks are under
-         *     it; a letter with many, the narrower jumps under it. Nothing for the other sorts.
+         * @description Where each letter (by title, artist, album artist or album) or decade (by year) starts
+         *     in Tracks, for the same search, filters and sort: its position in the list, and how many
+         *     tracks are under it; a letter with many, the narrower jumps under it. Nothing for the
+         *     other sorts.
          */
         get: operations["track_index_api_libraries__library_id__library_tracks_index_get"];
         put?: never;
@@ -28309,6 +28310,11 @@ export interface components {
              */
             artist: string | null;
             /**
+             * Album Artist
+             * @description The album's artist.
+             */
+            album_artist?: string | null;
+            /**
              * Artist Item Key
              * @description The album's artist.
              */
@@ -28491,7 +28497,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover" | "key" | "tempo" | "sounds" | "country";
+            id: "number" | "title" | "artist" | "album_artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover" | "key" | "tempo" | "sounds" | "country";
             /**
              * Width
              * @description In pixels.
@@ -28542,7 +28548,7 @@ export interface components {
              * @default artist
              * @enum {string}
              */
-            sort: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+            sort: "title" | "artist" | "album_artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
             /**
              * Desc
              * @default false
@@ -31511,7 +31517,7 @@ export interface operations {
                 versions?: "one" | "all";
                 /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
                 versions_of?: number | null;
-                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+                sort?: "title" | "artist" | "album_artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
                 desc?: boolean;
                 /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
                 then?: string[];
@@ -31530,7 +31536,7 @@ export interface operations {
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
                 covers?: ("only" | "none" | "originals") | null;
-                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, album_artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
                 /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
                 stars?: number[];
@@ -31571,7 +31577,7 @@ export interface operations {
         parameters: {
             query?: {
                 versions?: "one" | "all";
-                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
+                sort?: "title" | "artist" | "album_artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent" | "key" | "tempo" | "sounds";
                 desc?: boolean;
                 then?: string[];
                 q?: string | null;
@@ -31587,7 +31593,7 @@ export interface operations {
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
                 covers?: ("only" | "none" | "originals") | null;
-                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, album_artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
                 /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
                 stars?: number[];
@@ -31642,7 +31648,7 @@ export interface operations {
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
                 covers?: ("only" | "none" | "originals") | null;
-                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, album_artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
                 /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
                 stars?: number[];
@@ -31682,7 +31688,7 @@ export interface operations {
     track_values_api_libraries__library_id__library_tracks_values_get: {
         parameters: {
             query: {
-                column: "artist" | "year" | "genre" | "format" | "key" | "sounds";
+                column: "artist" | "album_artist" | "year" | "genre" | "format" | "key" | "sounds";
                 /** @description Only values with this. */
                 find?: string | null;
                 q?: string | null;
@@ -31698,7 +31704,7 @@ export interface operations {
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
                 covers?: ("only" | "none" | "originals") | null;
-                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
+                /** @description Column filters, as in a spreadsheet: "column:only:value" (only rows with that value; several for one column: any of them) or "column:not:value" (leave those out), for the artist, album_artist, year, genre (a tag's id), format, key ("C major") and sounds (a style, "Rock---Doom Metal") columns; an empty value is a row without one. The tempo by a range: "tempo:from:90", "tempo:to:120". */
                 cf?: string[];
                 /** @description Rated any of these: 1 to 5 stars, each with the half star below it (4: 3½ and 4); 0: not rated. */
                 stars?: number[];
