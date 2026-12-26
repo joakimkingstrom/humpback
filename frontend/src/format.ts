@@ -160,3 +160,15 @@ const VARIOUS = new Set(['various artists', 'various', 'va'])
 export function isVariousArtists(title: string): boolean {
   return VARIOUS.has(title.trim().toLowerCase())
 }
+
+/** What says who an album is by. */
+export type ByArtists = {
+  artist_item_key?: number | null
+  artist_title?: string | null
+  /** A split release's artists (empty for any other album). */
+  artists?: { item_key: number; title: string }[]
+}
+
+/** Who an album is by, in words: "Panopticon / Nechochwen" for a split release. */
+export const albumBy = (album: ByArtists): string | null =>
+  album.artists?.length ? album.artists.map((a) => a.title).join(' / ') : (album.artist_title ?? null)

@@ -7,7 +7,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import BigInteger, ColumnElement, and_, cast, func, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import aliased
 
 from humpback.db.fold import letters_first, sort_key
@@ -123,13 +124,22 @@ def like_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
+def by_artist(key: Any) -> ColumnElement[bool]:
+    """The album is this artist's: its artist, or one of a split release's others. (`key`: an
+    item key, or a column of them.)"""
+    return or_(
+        Album.artist_item_key == key,
+        Album.other_artist_keys.contains(cast(array([key]), ARRAY(BigInteger))),
+    )
+
+
 def album_count(user_id: int, conn: LibraryConnection) -> Any:
     state, cond, where = visible(Album, user_id, conn)
     return (
         select(func.count())
         .select_from(Album)
         .join(state, cond)
-        .where(*where, Album.artist_item_key == Artist.item_key)
+        .where(*where, by_artist(Artist.item_key))
         .scalar_subquery()
     )
 
@@ -148,10 +158,11 @@ def artist_has_tag(library_id: int, tag_id: int) -> ColumnElement[bool]:
     tagged = select(ItemTag.item_key).where(
         ItemTag.library_id == library_id, ItemTag.tag_id == tag_id
     )
-    return Artist.item_key.in_(tagged) | Artist.item_key.in_(
-        select(Album.artist_item_key).where(
-            Album.library_id == library_id, Album.item_key.in_(tagged)
-        )
+    theirs = (Album.library_id == library_id, Album.item_key.in_(tagged))
+    return (
+        Artist.item_key.in_(tagged)
+        | Artist.item_key.in_(select(Album.artist_item_key).where(*theirs))
+        | Artist.item_key.in_(select(func.unnest(Album.other_artist_keys)).where(*theirs))
     )
 
 

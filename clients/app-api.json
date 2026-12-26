@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "50"
+    "version": "51"
   },
   "components": {
     "schemas": {
@@ -80,6 +80,21 @@
         ],
         "type": "object"
       },
+      "AlbumArtistOut": {
+        "properties": {
+          "item_key": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "title"
+        ],
+        "type": "object"
+      },
       "AlbumDetail": {
         "properties": {
           "about": {
@@ -115,6 +130,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
           },
           "critic_rating": {
             "anyOf": [
@@ -455,6 +476,12 @@
       },
       "AlbumSummary": {
         "properties": {
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
+          },
           "critic_rating": {
             "anyOf": [
               {
@@ -610,6 +637,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
           },
           "critic_rating": {
             "anyOf": [
@@ -12241,6 +12274,12 @@
               }
             ]
           },
+          "artists": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumArtistOut"
+            },
+            "type": "array"
+          },
           "critic_rating": {
             "anyOf": [
               {
@@ -22624,6 +22663,6 @@
       }
     }
   },
-  "x-humpback-api-level": 50,
+  "x-humpback-api-level": 51,
   "x-humpback-api-oldest": 48
 }

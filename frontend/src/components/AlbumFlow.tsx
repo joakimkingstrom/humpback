@@ -1,3 +1,4 @@
+import { AlbumArtists } from './AlbumArtists'
 import {
   memo,
   useCallback,
@@ -36,7 +37,7 @@ import {
   wornFilter,
   type Rgb,
 } from '../albumArt'
-import { formatCount } from '../format'
+import { albumBy, formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
 import { wheelGesture } from '../wheelGesture'
@@ -61,6 +62,8 @@ export type FlowAlbum = {
   play_rank?: number | null
   artist_item_key?: number | null
   artist_title?: string | null
+  /** A split release's artists. */
+  artists?: { item_key: number; title: string }[]
 }
 
 /** What an album is until its page arrives: a blank sleeve. */
@@ -891,7 +894,7 @@ export function AlbumFlow({
         )}
         <p className="sr-only" aria-live="polite">
           {album.title}
-          {album.artist_title && showArtist ? ` by ${album.artist_title}` : ''}, {current + 1} of {total}
+          {album.artist_title && showArtist ? ` by ${albumBy(album)}` : ''}, {current + 1} of {total}
         </p>
       </div>
 
@@ -918,17 +921,9 @@ export function AlbumFlow({
         <p className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted">
           {showArtist && album.artist_title && (
             <>
-              {album.artist_item_key ? (
-                <Link
-                  to={`/library/artists/${album.artist_item_key}`}
-                  className="hover:text-text hover:underline"
-                  {...menuProps({ kind: 'artist', libraryId, key: album.artist_item_key, title: album.artist_title })}
-                >
-                  {album.artist_title}
-                </Link>
-              ) : (
-                <span>{album.artist_title}</span>
-              )}
+              <span>
+                <AlbumArtists libraryId={libraryId} album={album} />
+              </span>
               <span aria-hidden>·</span>
             </>
           )}

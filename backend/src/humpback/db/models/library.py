@@ -26,7 +26,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.fold import TITLE_KEY
@@ -202,11 +202,17 @@ class Album(_LibraryItem, Base):
     __table_args__ = (
         Index("ix_albums_server_section", "library_id", "section_key"),
         Index("ix_albums_server_artist", "library_id", "artist_item_key"),
+        Index("ix_albums_other_artists", "other_artist_keys", postgresql_using="gin"),
     )
 
     # When it came into the library (None: before this was kept): see Artist.
     first_seen_at: Mapped[dt.datetime | None] = mapped_column(server_default=func.now())
     artist_item_key: Mapped[int | None] = mapped_column(BigInteger)
+    # A split release's other artists, as credited (own_library._splits). It's listed under
+    # each of them: humpback.library.queries.by_artist.
+    other_artist_keys: Mapped[list[int]] = mapped_column(
+        ARRAY(BigInteger), server_default=text("'{}'")
+    )
     year: Mapped[int | None]
     released: Mapped[dt.date | None] = mapped_column(Date)
     studio: Mapped[str | None] = mapped_column(Text)

@@ -63,7 +63,7 @@ from humpback.db.models import (
 from humpback.db.models.base import utcnow
 from humpback.errors import LibraryError
 from humpback.history.duplicates import mark_duplicates
-from humpback.library.queries import ARTICLES, artist_sort_name, like_pattern
+from humpback.library.queries import ARTICLES, artist_sort_name, by_artist, like_pattern
 from humpback.library_client import FULL, LibraryClient
 from humpback.own_plays import Where
 from humpback.player import transcode
@@ -385,7 +385,7 @@ async def _albums_of(c: Call, key: int) -> list[dict[str, Any]]:
     query, _ = shapes.album_select(c.reader)
     return await shapes.albums(
         c.reader,
-        query.where(Album.artist_item_key == key).order_by(
+        query.where(by_artist(key)).order_by(
             Album.year.nulls_last(), sort_key(Album), Album.item_key
         ),
     )
