@@ -1597,9 +1597,10 @@ export interface paths {
         };
         /**
          * Track Index
-         * @description Where each letter (by title, artist, album artist or album) or decade (by year) starts in Tracks, for
-         *     the same search, filters and sort: its position in the list, and how many tracks are under
-         *     it; a letter with many, the narrower jumps under it. Nothing for the other sorts.
+         * @description Where each letter (by title, artist, album artist or album) or decade (by year) starts
+         *     in Tracks, for the same search, filters and sort: its position in the list, and how many
+         *     tracks are under it; a letter with many, the narrower jumps under it. Nothing for the
+         *     other sorts.
          */
         get: operations["track_index_api_libraries__library_id__library_tracks_index_get"];
         put?: never;
