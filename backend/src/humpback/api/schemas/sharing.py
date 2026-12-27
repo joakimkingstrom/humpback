@@ -20,6 +20,9 @@ class SharingOut(BaseModel):
     """Public links: whether they're on, where they work, and the admin's settings."""
 
     enabled: bool
+    broadcasts: bool = Field(
+        description="Broadcasts are on: a public link to what someone's playing."
+    )
     can_enable: bool = Field(description="One of the app's addresses is https.")
     addresses: list[SharingAddress]
     address: str | None = Field(description="The address offered first.")

@@ -4,6 +4,7 @@
 # works wherever X lives.
 from humpback.api.schemas.accounts import *  # noqa: F403
 from humpback.api.schemas.artwork import *  # noqa: F403
+from humpback.api.schemas.broadcasts import *  # noqa: F403
 from humpback.api.schemas.discover import *  # noqa: F403
 from humpback.api.schemas.federation import *  # noqa: F403
 from humpback.api.schemas.files import *  # noqa: F403

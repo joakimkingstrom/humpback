@@ -596,7 +596,7 @@ async def lyrics(
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
-    return _lyrics_out(
+    return lyrics_out(
         found.kind,
         found.lines,
         instrumental=found.instrumental,
@@ -686,7 +686,7 @@ async def search_lyrics(
         )
     await tag_lyrics.keep(db, row)
     await db.commit()
-    return _lyrics_out(
+    return lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
         credit=await _credit(db, row["source"]),
@@ -726,7 +726,7 @@ def _found_lyrics(
     return "none", []
 
 
-def _lyrics_out(
+def lyrics_out(
     kind: LyricsKind,
     lines: list[LyricLine],
     *,

@@ -66,6 +66,8 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/humpback", None),
     ("/api/s", None),
     ("/api/shares", None),
+    ("/api/broadcast", None),
+    ("/api/libraries/{}/broadcast", None),
     ("/api/libraries/{}/shares", None),
     ("/api/health", None),
     ("/api/docs", None),

@@ -5,6 +5,7 @@
 from humpback.db.models.accounts import *  # noqa: F403
 from humpback.db.models.artwork import *  # noqa: F403
 from humpback.db.models.base import *  # noqa: F403
+from humpback.db.models.broadcasts import *  # noqa: F403
 from humpback.db.models.discover import *  # noqa: F403
 from humpback.db.models.federation import *  # noqa: F403
 from humpback.db.models.files import *  # noqa: F403

@@ -34,6 +34,7 @@ from humpback.api.routes import (
     artist_art,
     artwork,
     auth,
+    broadcasts,
     cast,
     discover,
     duplicates,
@@ -332,6 +333,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)
+    app.include_router(broadcasts.router)
+    app.include_router(broadcasts.public_router)
     app.include_router(sharing.router)
     app.include_router(sharing.public_router)
     app.include_router(cast.router)
