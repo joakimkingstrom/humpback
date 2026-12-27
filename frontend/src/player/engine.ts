@@ -1767,10 +1767,10 @@ async function moreOfStation(): Promise<void> {
 // Turns of the station's dials on their way to the server (its answers keep them as turned).
 let turning = 0
 let tuning: Promise<void> = Promise.resolve()
-/** Turn the playing station's dials, or change its DJ: the songs it picked further ahead go
- * (the next one stays, already on its way; so do MOAR!'s and yours), and new ones come,
- * leaning the new way. A new DJ first takes out the last one's tracks that haven't played,
- * and starts with what's playing now. (The server does it.) */
+/** Turn the playing station's dials: the songs it picked further ahead go (the next one stays,
+ * already on its way; so do MOAR!'s and yours), and new ones come, leaning the new way. Or
+ * change its DJ: only the last one's tracks that haven't played go, and the new one starts with
+ * what's playing now (the energy arc has new ones picked too). (The server does it.) */
 export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument' | 'dj'>>): Promise<void> {
   const st = state.station
   if (!st) return Promise.resolve()
