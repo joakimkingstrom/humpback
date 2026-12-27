@@ -30,6 +30,7 @@ for the next few songs (its dials can change at any time, and the next picks fol
 
 from __future__ import annotations
 
+import math
 import random
 import time
 from operator import itemgetter
@@ -39,13 +40,14 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders, my_library, sonic_instruments
-from humpback.api.schemas import RadioSong, StationSpec
+from humpback.api.schemas import RadioSong, StationSource, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
 from humpback.library.queries import is_short
 from humpback.player import dj_log, no_sound
 from humpback.player.guest_dj import (
+    Rules,
     bridge_length,
     nearest,
     sonic_path,
@@ -54,6 +56,7 @@ from humpback.player.mixing import Mix, follows, mixes
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, artist_gap, heard_lately, spaced
 from humpback.playlists.builder import (
+    LEAN,
     Song,
     add_sound,
     keeping,
@@ -90,6 +93,7 @@ ENOUGH_SUITING = 3
 # How much of the dials' lean a DJ goes by (its power: 0 none, 1 all of it): it follows the
 # radio it plays along with, but may stray for a track that's just right.
 LOOSELY = 0.5
+WITHOUT_IT = 0.3  # how likely a DJ's track is without the radio's instrument, against one with
 # An artist doesn't come back within this many songs, when there's a choice: more in a library
 # with many artists (humpback.player.variety.artist_gap).
 ARTIST_GAP = 5
@@ -464,6 +468,67 @@ async def next_songs(
     for line in why:
         dj_log.note(user_id, line)
     return out
+
+
+async def rules_for_djs(
+    db: AsyncSession, conn: LibraryConnection, user_id: int, spec: StationSpec
+) -> Rules:
+    """What a DJ that plays along with a station goes by: what's left out stays out, and it
+    leans the way the dials are turned (and to the instrument), loosely."""
+    artists, tagged, away = await _left_out(db, conn, spec)
+    out = set(away)
+    for out_of in spec.without:
+        has = await _having(db, conn.library_id, out_of.name)
+        too_much = sonic_instruments.MUCH[out_of.much]
+        out |= {key for key, much in has.items() if much >= too_much}
+    by_key: dict[int, Song] = {}
+    dials, turned = spec.dials, spec.own_dials
+    if any(turned.values()) or dials.any():
+        # (Any of the library's: a DJ isn't kept to the radio's playlist.)
+        whole = spec.model_copy(update={"source": StationSource(kind="library")})
+        songs, _ = await _pool(db, conn, user_id, whole)
+        dials, turned = that_can_say(songs, dials, turned)
+        if turned or dials.any():
+            by_key = {s.item_key: s for s in songs}
+    having: set[int] | None = None
+    if spec.instrument:
+        has = await _having(db, conn.library_id, spec.instrument.name)
+        least = sonic_instruments.MUCH[spec.instrument.much]
+        having = {key for key, much in has.items() if much >= least}
+    # (A favourite with the rating dial turned, or a well-known artist's hit, is over 1.)
+    most = math.exp(LEAN * abs(dials.rating))
+
+    # (One that isn't among them, such as another version of one that is.)
+    unknown = Song(
+        item_key=0,
+        title="",
+        artist_key=None,
+        artist=None,
+        album=None,
+        thumb=None,
+        duration_ms=None,
+        popularity=0,
+        rating=None,
+        liking=0.0,
+    )
+
+    def leaning(key: int) -> float:
+        w = 1.0 if having is None or key in having else WITHOUT_IT
+        if by_key:
+            song = by_key.get(key, unknown)
+            w *= min(1.0, weights([song], dials, turned)[0] / most) ** LOOSELY
+        return w
+
+    return Rules(
+        leaves_out=lambda t: (
+            t.item_key in out
+            or t.artist_item_key in artists
+            or t.artist_item_key in tagged
+            or t.album_item_key in tagged
+        ),
+        lean=leaning if by_key or having is not None else None,
+        popular=bool(dials.popularity),
+    )
 
 
 def _asked_for(spec: StationSpec, songs: list[Song]) -> set[int]:

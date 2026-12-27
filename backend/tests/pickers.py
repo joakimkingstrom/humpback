@@ -92,10 +92,15 @@ async def dj(
     after: int,
     next: int | None = None,
     avoid: Sequence[int] = (),
+    spec: dict[str, Any] | None = None,
 ) -> guest_dj.DjAnswer:
     """A DJ's tracks to go right after `after` (one of yours that just started), on the way
-    to `next`, leaving out what's in the queue (`avoid`)."""
+    to `next`, leaving out what's in the queue (`avoid`). `spec`: the radio it plays along with."""
     async with _asking(who, sid) as a:
+        rules = None
+        if spec is not None:
+            on = StationSpec.model_validate(spec)
+            rules = await radio.rules_for_djs(a.db, a.conn, a.user_id, on)
         return await guest_dj.guest_songs(
             a.db,
             a.client,
@@ -107,6 +112,7 @@ async def dj(
             avoid,
             bridge=a.bridge,
             own=a.own,
+            rules=rules,
         )
 
 

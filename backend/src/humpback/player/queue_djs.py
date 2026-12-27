@@ -176,6 +176,10 @@ async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> N
     # The next of yours (or the station's): what the bridge leads to.
     yours = [(i, k) for i, k in items[at + 1 :] if queue.marks.get(str(i)) not in NOT_YOURS]
     next_id, next_key = yours[0] if yours else (None, None)
+    rules = None
+    if queue.station is not None:  # (it follows the station's rules, loosely)
+        spec = StationSpec.model_validate(queue.station["spec"])
+        rules = await radio.rules_for_djs(db, djs.conn, djs.user_id, spec)
     answer = await guest_dj.guest_songs(
         db,
         djs.client,
@@ -187,6 +191,7 @@ async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> N
         [k for _, k in items],
         bridge=djs.bridge,
         own=djs.own(db),
+        rules=rules,
     )
     queue = await _row(db, djs, queue_id, change=True)
     ids = _ids(queue)

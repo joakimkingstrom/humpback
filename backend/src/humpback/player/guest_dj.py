@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -171,6 +171,16 @@ class DjAnswer:
     close: bool = False
 
 
+@dataclass(frozen=True)
+class Rules:
+    """What the radio a DJ plays along with goes by (humpback.player.radio.rules_for_djs)."""
+
+    leaves_out: Callable[[Track], bool]
+    # How well a track suits its dials, 0 to 1 (by its key); None: none is turned.
+    lean: Callable[[int], float] | None = None
+    popular: bool = False  # the popularity dial is one of them
+
+
 NAMES = {
     "bridge": "The Roadie",
     "stretch": "The Stagehand",
@@ -189,6 +199,8 @@ YEARS = 2
 SAMPLE = 200
 # How many of the nearest the Plus One looks through for a friend's track.
 FRIENDS_NEAREST = 200
+# How many of the nearest a DJ looks through on a radio with its dials turned.
+LEANING_NEAREST = 120
 # The artists who sound most like one, as many as the Groupie takes.
 NEIGHBOURS = 10
 
@@ -269,13 +281,15 @@ async def guest_songs(
     rng: random.Random | None = None,
     bridge: tuple[int, int] = (0, 5),
     own: OwnEars | None = None,
+    rules: Rules | None = None,
 ) -> DjAnswer:
     """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
-    the most and fewest the bridge puts in (the person's setting). In dev mode, why: in the
+    the most and fewest the bridge puts in (the person's setting). `rules`: the radio's it
+    plays along with, which it follows loosely. In dev mode, why: in the
     person's DJ log (humpback.player.dj_log)."""
     why: list[str] = []
     answer = await _guest_songs(
-        db, client, conn, user_id, dj, after, next_key, avoid, rng, bridge, own, why
+        db, client, conn, user_id, dj, after, next_key, avoid, rng, bridge, own, why, rules
     )
     if dj_log.on():
         names = await _names(db, conn.library_id, [after, *(s.item_key for s in answer.songs)])
@@ -312,6 +326,7 @@ async def _guest_songs(
     bridge: tuple[int, int] = (0, 5),
     own: OwnEars | None = None,
     why: list[str] | None = None,
+    rules: Rules | None = None,
 ) -> DjAnswer:
     """guest_songs, saying why in `why` as it goes."""
     why = why if why is not None else []
@@ -336,7 +351,14 @@ async def _guest_songs(
             t.item_key not in skip
             and (t.artist_item_key, t.title_norm) != same
             and (keep is None or t.artist_item_key in keep)
+            and (rules is None or not rules.leaves_out(t))
         )
+
+    leaning = rules.lean if rules is not None else None
+
+    def suits(t: Track) -> float:
+        """How well it goes with the radio's dials (1 when there's nothing to go by)."""
+        return leaning(t.item_key) if leaning is not None else 1.0
 
     # Spread: what was heard lately, and artists in the queue around this one (or this one's),
     # less likely; a hit leaning rather than deciding (popular=True).
@@ -347,12 +369,14 @@ async def _guest_songs(
     artists = {t.artist_item_key for t, _ in queued.values()} | {track.artist_item_key}
 
     def weight(t: Track) -> float:
-        w = lately.get(t.item_key, 1.0)
+        w = lately.get(t.item_key, 1.0) * suits(t)
         return w * SAME_ARTIST if t.artist_item_key in artists else w
 
     def known_well(t: Track) -> float:
         """For the artist's own: their better-known tracks more likely."""
-        return lately.get(t.item_key, 1.0) * popularity_weight(t.popularity)
+        w = lately.get(t.item_key, 1.0) * suits(t)
+        # (But as popular as the radio's dial asks for, when it's turned.)
+        return w if rules is not None and rules.popular else w * popularity_weight(t.popularity)
 
     # None by the artists of the last tracks heard (the one playing's too), while there are
     # others: but the Encore's, by the same artist by its nature.
@@ -373,15 +397,22 @@ async def _guest_songs(
 
     async def alike(keep: Any = None, count: int | None = None) -> list[Track]:
         """The tracks that sound like the one playing (and `keep` says yes to), closest
-        first."""
+        first. On a radio with its dials turned, one that doesn't suit them counts as that
+        much further away: it still comes up when it's by far the closest."""
+        if leaning is not None:
+            count = max(count or 0, LEANING_NEAREST)
         near = await nearest(after, own, count)
         near_now[:] = near
         found = await _tracks(db, conn, user_id, near)
-        return [
+        on = [
             found[k][0]
             for k in near
             if k in found and fresh(found[k][0]) and (keep is None or keep(*found[k]))
         ]
+        if leaning is None:
+            return on
+        far = {t.item_key: (i + 1) / max(suits(t), 0.01) for i, t in enumerate(on)}
+        return sorted(on, key=lambda t: far[t.item_key])
 
     def one(t: Track | None, how: str = "") -> DjAnswer:
         if left_out:
