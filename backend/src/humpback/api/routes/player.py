@@ -789,7 +789,7 @@ async def create_queue(
     try:
         if body.kind == "station":
             if body.station is None:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which radio?")
             made = await queue_djs.start_station(
                 db, djs, body.station, body.item_keys, conn.server.machine_identifier
             )

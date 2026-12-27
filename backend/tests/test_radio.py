@@ -413,6 +413,6 @@ async def test_in_dev_mode_a_station_says_why_it_picked_each(
     got = await pickers.station(owner, sid, {"source": {"kind": "library"}, "dj": "arc"}, count=2)
     assert len(got) == 2
     lines = [line["text"] for line in (await owner.get("/api/dev/dj-log")).json()]
-    picks = [line for line in lines if line.startswith("Station: ")]
+    picks = [line for line in lines if line.startswith("Radio: ")]
     assert len(picks) == 2
     assert "to start, from" in picks[0] and "the energy arc at" in picks[0]
