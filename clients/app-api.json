@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "59"
+    "version": "60"
   },
   "components": {
     "schemas": {
@@ -1659,6 +1659,69 @@
         ],
         "type": "object"
       },
+      "BroadcastAddedOut": {
+        "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_id": {
+            "type": "integer"
+          },
+          "item_key": {
+            "type": "integer"
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_key",
+          "title",
+          "artist",
+          "album",
+          "thumb",
+          "by"
+        ],
+        "type": "object"
+      },
       "BroadcastChange": {
         "properties": {
           "auto_add": {
@@ -1676,7 +1739,8 @@
               {
                 "enum": [
                   "listen",
-                  "request"
+                  "request",
+                  "add"
                 ],
                 "type": "string"
               },
@@ -1770,7 +1834,8 @@
             "default": "listen",
             "enum": [
               "listen",
-              "request"
+              "request",
+              "add"
             ],
             "type": "string"
           },
@@ -1832,6 +1897,12 @@
       },
       "BroadcastOut": {
         "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastAddedOut"
+            },
+            "type": "array"
+          },
           "address": {
             "anyOf": [
               {
@@ -1848,7 +1919,8 @@
           "can": {
             "enum": [
               "listen",
-              "request"
+              "request",
+              "add"
             ],
             "type": "string"
           },
@@ -6840,7 +6912,8 @@
             "default": "listen",
             "enum": [
               "listen",
-              "request"
+              "request",
+              "add"
             ],
             "type": "string"
           },
@@ -7015,6 +7088,16 @@
             ]
           },
           "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
             "anyOf": [
               {
                 "type": "string"
@@ -25561,6 +25644,6 @@
       }
     }
   },
-  "x-humpback-api-level": 59,
+  "x-humpback-api-level": 60,
   "x-humpback-api-oldest": 48
 }

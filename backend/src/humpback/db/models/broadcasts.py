@@ -48,7 +48,8 @@ class Broadcast(Base):
     # The most listeners are sent (humpback.player.transcode.Quality), under the cap the admin
     # has for public links.
     quality: Mapped[str] = mapped_column(String(8), default="original", server_default="original")
-    # What listeners can do: "listen", or "request" (ask for tracks, and vote).
+    # What listeners can do: "listen", "request" (ask for tracks, and vote) or "add" (put
+    # them in the queue themselves).
     can: Mapped[str] = mapped_column(String(8), default="listen", server_default="listen")
     # Where they may ask from: one of the person's playlists (`own_playlists`), or None: the
     # library. (No foreign key: with the playlist gone there's nothing to ask for, rather
@@ -105,6 +106,21 @@ class BroadcastVote(Base):
 
     request_id: Mapped[int] = mapped_column(ForeignKey("broadcast_requests.id", ondelete="CASCADE"))
     visitor: Mapped[str] = mapped_column(String(64))
+
+
+class BroadcastAdded(Base):
+    """A track a listener put in the queue (`item_id`, its place in the queue `queue_id`), and
+    who: for how many each may have coming up, and to take theirs out again."""
+
+    __tablename__ = "broadcast_added"
+    __table_args__ = (PrimaryKeyConstraint("broadcast_id", "queue_id", "item_id"),)
+
+    broadcast_id: Mapped[int] = mapped_column(ForeignKey("broadcasts.id", ondelete="CASCADE"))
+    queue_id: Mapped[int] = mapped_column(BigInteger)
+    item_id: Mapped[int] = mapped_column(BigInteger)
+    visitor: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str | None] = mapped_column(String(24))  # as they gave it, if they did
+    made_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 
 class BroadcastBlock(Base):

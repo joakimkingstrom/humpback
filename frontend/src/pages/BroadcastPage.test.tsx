@@ -156,6 +156,28 @@ it('asks for tracks and votes, when it may', async () => {
   expect(screen.getByText('Requests are closed for now.')).toBeTruthy()
 })
 
+it('adds tracks to the queue, where listeners may', async () => {
+  await say('hello', { listener: 'me' })
+  const adds = { ...now, can: 'add', requests_open: true, look_in: 'Late night', requests: [] }
+  await say('now', adds)
+  expect(screen.getByRole('tab', { name: 'Add tracks' })).toBeTruthy()
+  expect(screen.getByText('Search for a track, and it goes in the queue.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } })
+  fireEvent.change(screen.getByLabelText('Search Late night'), { target: { value: 'under' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Undertow' }))
+  await waitFor(() => expect(asked).toEqual([['POST', '/api/broadcast/tok/requests', { listener: 'me', key: 31, name: 'Alex' }]]))
+  expect(await screen.findByText('Undertow is in the queue.')).toBeTruthy()
+
+  // Who added what shows with what's coming up.
+  await say('now', { ...adds, coming: [{ ...track, id: 9, title: 'Undertow', artist: 'Mira Holt', requested: true, by: 'Sam' }] })
+  fireEvent.click(screen.getByRole('tab', { name: 'Coming up' }))
+  expect(screen.getByText('Mira Holt · Sam')).toBeTruthy()
+  expect(screen.getByText('Added')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'Add tracks' }))
+  await say('now', { ...adds, requests_open: false })
+  expect(screen.getByText('No more tracks are taken for now.')).toBeTruthy()
+})
+
 it('says that tracks can’t fade where a page can’t set the volume', async () => {
   await say('hello', { listener: 'me' })
   await say('now', now)

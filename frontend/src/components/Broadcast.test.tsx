@@ -24,6 +24,12 @@ beforeEach(() => {
         cast = { ...cast, requests: [] }
         return json(cast)
       }
+      const taken = /\/broadcast\/added\/(.*)$/.exec(input.url)
+      if (taken) {
+        asked.push([input.method, taken[1]])
+        cast = { ...cast, added: [] }
+        return json(cast)
+      }
       if (!input.url.endsWith('/api/libraries/1/broadcast')) return json({})
       const body = ['POST', 'PATCH'].includes(input.method) ? await input.clone().json() : null
       if (input.method !== 'GET') asked.push([input.method, body])
@@ -119,6 +125,45 @@ it('offers to broadcast from here when another player is on air', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Broadcast from here' }))
   await waitFor(() => expect(asked).toEqual([['PATCH', { player: thisPlayer() }]]))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Broadcast from here' })).toBeNull())
+})
+
+it('lets listeners add tracks, and takes them out again', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Broadcast' }))
+  fireEvent.click(screen.getByRole('radio', { name: /Add tracks/ }))
+  expect(screen.getByRole('button', { name: 'They can add from' })).toBeTruthy()
+  // (There's nothing to vote for.)
+  expect(screen.queryByRole('switch', { name: 'Add the top request by itself' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+  await screen.findByLabelText('The link')
+  expect(asked[0][1]).toMatchObject({ can: 'add', from_playlist: null })
+  expect(await screen.findByText('Nothing coming up from listeners.')).toBeTruthy()
+
+  cleanup()
+  asked.length = 0
+  const added = (item_id: number, title: string) => ({
+    item_id,
+    item_key: 3,
+    title,
+    artist: 'Mira Holt',
+    album: null,
+    thumb: null,
+    by: 'Sam',
+  })
+  cast = { ...cast, added: [added(12, 'Salt')] }
+  show()
+  expect(await screen.findByText('Mira Holt · Sam')).toBeTruthy()
+  // (Nothing waits for an answer: the button counts none.)
+  expect(screen.getByRole('button', { name: 'On air · 2 listening' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Take Salt out of the queue' }))
+  await waitFor(() => expect(asked).toEqual([['DELETE', '12']]))
+  expect(await screen.findByText('Nothing coming up from listeners.')).toBeTruthy()
+
+  cleanup()
+  cast = { ...cast, added: [added(13, 'Cinder')] }
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Block whoever added Cinder' }))
+  await waitFor(() => expect(asked[1]).toEqual(['POST', '13/block']))
 })
 
 it('takes requests: starts one that does, and answers them', async () => {
