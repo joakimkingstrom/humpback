@@ -65,6 +65,7 @@ const { ReleasesPage } = pages(() => import('./pages/ReleasesPage'), 'ReleasesPa
 const { RewindPage } = pages(() => import('./pages/RewindPage'), 'RewindPage')
 const { ScoresPage } = pages(() => import('./pages/ScoresPage'), 'ScoresPage')
 const { TastePage } = pages(() => import('./pages/TastePage'), 'TastePage')
+const { BroadcastPage } = pages(() => import('./pages/BroadcastPage'), 'BroadcastPage')
 const { SharePage } = pages(() => import('./pages/SharePage'), 'SharePage')
 const { MixTapeMakerPage } = pages(() => import('./pages/MixTapeMaker'), 'MixTapeMakerPage')
 const { StationEditorPage } = pages(() => import('./pages/StationEditor'), 'StationEditorPage')
@@ -89,6 +90,8 @@ const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // A public link's page: outside the app, without logging in.
   { path: '/s/:token', element: <SharePage /> },
+  // A broadcast's page: what someone's playing right now, without logging in.
+  { path: '/live/:token', element: <BroadcastPage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
   // An invite or reset link: a new account, or a new password.
   { path: '/invite/:token', element: <InvitePage /> },

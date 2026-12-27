@@ -20,6 +20,10 @@ function playerId(): string {
 
 const headers = () => ({ 'x-humpback-player': playerId() })
 
+/** The same, for calls made outside this file; and this player's own id. */
+export const playerHeaders = headers
+export const thisPlayer = playerId
+
 /** Where the audio element gets a track from (through Humpback, with seeking): the file as
  * it is, or converted to `target` (the person's quality, or a format the browser can't play). */
 export function streamUrl(libraryId: number, itemKey: number, target: string | null = null): string {

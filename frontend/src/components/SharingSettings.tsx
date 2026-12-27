@@ -51,6 +51,7 @@ function AdminSharing({ value }: { value: Sharing }) {
     try {
       const saved = await saveSharing({
         enabled: next.enabled,
+        broadcasts: next.broadcasts,
         address: next.address,
         expiry: next.expiry,
         bandwidth_mb: next.bandwidth_mb,
@@ -81,10 +82,24 @@ function AdminSharing({ value }: { value: Sharing }) {
             </span>
           </span>
         </label>
+        <label className={`flex items-start gap-3 ${value.can_enable ? '' : 'opacity-60'}`}>
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={value.broadcasts}
+            disabled={!value.can_enable}
+            onChange={(e) => void put({ broadcasts: e.target.checked })}
+          />
+          <span className="font-medium">
+            <Help text="Everyone here can start one from Now playing: a link where anyone hears what they play, as they play it, without signing in. It uses the quality chosen for public links.">
+              Broadcasts
+            </Help>
+          </span>
+        </label>
         {!value.can_enable && (
           <Notice tone="warn">
-            None of the app’s addresses are https (APP_URL is {value.addresses[0]?.url}). Public links need https. Add one (APP_URL, the
-            Tailscale one, or one in EXTRA_ORIGINS) to turn them on.
+            None of the app’s addresses are https (APP_URL is {value.addresses[0]?.url}). Public links and broadcasts need https. Add one
+            (APP_URL, the Tailscale one, or one in EXTRA_ORIGINS) to turn them on.
           </Notice>
         )}
         {error && <Notice tone="error">{error}</Notice>}

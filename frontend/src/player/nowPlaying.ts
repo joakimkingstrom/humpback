@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** Whether the now-playing view is open (and where its cover came from, to grow from there). */
 /** What the panel from the right edge shows. */
-export type NowPlayingPanel = 'about' | 'lyrics' | 'queue'
+export type NowPlayingPanel = 'about' | 'lyrics' | 'queue' | 'broadcast'
 
 type View = { open: boolean; from: DOMRect | null; panel: NowPlayingPanel | null }
 
