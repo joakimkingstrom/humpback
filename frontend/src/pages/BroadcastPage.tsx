@@ -10,6 +10,7 @@ import { iconButton, pillClass } from '../components/looks'
 import { Wordmark } from '../components/Mark'
 import { OnAirMark } from '../components/OnAirMark'
 import { OnAirRequests } from '../components/OnAirRequests'
+import { OpenInApp } from '../components/OpenInApp'
 import { PanelTabs } from '../components/TabNav'
 import { Tooltip } from '../components/Tooltip'
 import { formatCount } from '../format'
@@ -163,7 +164,8 @@ function Playing({
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-4 text-sm text-muted">
           <Wordmark />
           <OnAirPill on={!paused}>{paused ? 'Paused' : 'On air'}</OnAirPill>
-          <span className="max-sm:w-full">{who}</span>
+          <OpenInApp live token={token} className="ml-auto" />
+          <span className="max-sm:order-last max-sm:w-full">{who}</span>
         </header>
         <main className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-4 md:flex-row md:gap-12">
           <Cover key={track.id} src={cover} />

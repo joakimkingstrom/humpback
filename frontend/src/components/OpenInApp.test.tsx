@@ -23,4 +23,14 @@ describe('Open in Humpback, on a public link’s page', () => {
     rerender(<OpenInApp key="android" token="abc" />)
     expect(screen.queryByRole('link')).toBeNull()
   })
+
+  it('opens a broadcast in the iPhone app, and shows only there', () => {
+    agent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
+    const { rerender } = render(<OpenInApp live token="abc_DEF-123" />)
+    expect(screen.queryByRole('link')).toBeNull()
+    agent('Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)')
+    rerender(<OpenInApp key="iphone" live token="abc_DEF-123" />)
+    const link = new URL(screen.getByRole<HTMLAnchorElement>('link', { name: 'Open in Humpback' }).href)
+    expect(link.searchParams.get('link')).toBe(`${location.origin}/live/abc_DEF-123`)
+  })
 })
