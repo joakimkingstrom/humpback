@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 60
+API_LEVEL = 61
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -205,6 +205,9 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/broadcast/requests/{{request_id}}/add"),
     ("delete", f"{L}/broadcast/requests/{{request_id}}"),
     ("post", f"{L}/broadcast/requests/{{request_id}}/block"),
+    # And the tracks they've added themselves (level 61).
+    ("delete", f"{L}/broadcast/added/{{item_id}}"),
+    ("post", f"{L}/broadcast/added/{{item_id}}/block"),
     # Someone's broadcast, listened to in the app: from the server it's on, as anyone with
     # the link.
     ("get", "/api/broadcast/{token}/line"),

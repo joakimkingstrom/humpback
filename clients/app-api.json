@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "60"
+    "version": "61"
   },
   "components": {
     "schemas": {
@@ -17064,6 +17064,102 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/broadcast/added/{item_id}": {
+      "delete": {
+        "operationId": "remove_broadcast_added_api_libraries__library_id__broadcast_added__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "broadcasts"
+        ]
+      }
+    },
+    "/api/libraries/{library_id}/broadcast/added/{item_id}/block": {
+      "post": {
+        "operationId": "block_broadcast_adder_api_libraries__library_id__broadcast_added__item_id__block_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastOut"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "broadcasts"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/broadcast/requests/{request_id}": {
       "delete": {
         "operationId": "remove_broadcast_request_api_libraries__library_id__broadcast_requests__request_id__delete",
@@ -25644,6 +25740,6 @@
       }
     }
   },
-  "x-humpback-api-level": 60,
+  "x-humpback-api-level": 61,
   "x-humpback-api-oldest": 48
 }
