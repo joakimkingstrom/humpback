@@ -230,7 +230,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
         className="z-50 w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
       >
         <DjList
-          intro={`The DJ on ${st.name}: the tracks ahead change (the next one stays).`}
+          intro={`The DJ on ${st.name}. A new DJ replaces the last one’s tracks, and the radio’s stay. The energy arc chooses new ones.`}
           choices={stationDjs(friends, st.spec.dj).map((dj) => ({
             key: dj,
             logo: <StationDjLogo dj={dj} className="size-8" />,
@@ -257,7 +257,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
-        <p className="text-xs text-muted">Change the DJ or turn a dial, and the tracks ahead change (the next one stays).</p>
+        <p className="text-xs text-muted">Turn a dial, and the radio chooses new tracks after the next one.</p>
       </div>
       {!analysed && <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">{NO_ANALYSIS_ABOUT}</p>}
       <div className="flex items-center gap-3">

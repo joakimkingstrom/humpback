@@ -251,7 +251,8 @@ export function setQueueDj(libraryId: number, queueId: number, dj: Schemas['Queu
 }
 
 /** The playing station's dials or DJ, turned (only what's sent changes; nothing sent: just
- * more of it). The tracks it picked after the next one go, and new ones come. */
+ * more of it). With the dials, the tracks it picked after the next one go, and new ones come;
+ * with just the DJ, only the last DJ's tracks go. */
 export function tuneQueueStation(libraryId: number, queueId: number, turned: Schemas['StationTune']): Promise<Queue> {
   return unwrap(
     api.POST('/api/libraries/{library_id}/player/queues/{queue_id}/station', {

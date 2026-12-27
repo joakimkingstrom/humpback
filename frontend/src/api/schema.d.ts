@@ -3313,9 +3313,10 @@ export interface paths {
         put?: never;
         /**
          * Tune Station
-         * @description Turn the playing station's dials or change its DJ (only what's sent changes): the
-         *     tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
-         *     queue isn't a station's.
+         * @description Turn the playing station's dials or change its DJ (only what's sent changes). Dials: the
+         *     tracks it picked after the next one go, and new ones come, leaning the new way. Just the
+         *     DJ: only the last DJ's tracks still to come go (all of them for the energy arc, which is in
+         *     what the station picks). 409: the queue isn't a station's.
          */
         post: operations["tune_station_api_libraries__library_id__player_queues__queue_id__station_post"];
         delete?: never;

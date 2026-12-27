@@ -1210,9 +1210,10 @@ async def tune_station(
     background: BackgroundTasks,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """Turn the playing station's dials or change its DJ (only what's sent changes): the
-    tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
-    queue isn't a station's."""
+    """Turn the playing station's dials or change its DJ (only what's sent changes). Dials: the
+    tracks it picked after the next one go, and new ones come, leaning the new way. Just the
+    DJ: only the last DJ's tracks still to come go (all of them for the energy arc, which is in
+    what the station picks). 409: the queue isn't a station's."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
