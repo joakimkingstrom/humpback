@@ -181,8 +181,9 @@ export class Along {
   private timer: ReturnType<typeof setInterval> | undefined
   /** Two tracks overlapping: `from` is on its way out. */
   private fading: { from: Deck; timer: ReturnType<typeof setInterval> } | null = null
-  /** How `track` gives way to the next, as last said (kept as the next one is on). */
-  private planned: { track: number; plan: Handover } | null = null
+  /** How tracks give way to the next, as last said, by track: the one on there, and the one
+   * still playing here, which may be the one before. */
+  private planned = new Map<number, Handover>()
   /** The next track's start, timed closely as it nears. */
   private turn: ReturnType<typeof setTimeout> | undefined
 
@@ -223,8 +224,8 @@ export class Along {
   hear(now: OnAir) {
     this.now = now
     this.heard = Date.now()
-    if (now.track && now.handover) this.planned = { track: now.track.id, plan: now.handover }
-    else if (this.planned?.track === now.track?.id) this.planned = null
+    for (const track of this.planned.keys()) if (track === now.track?.id || track !== this.decks[0].item) this.planned.delete(track)
+    if (now.track && now.handover) this.planned.set(now.track.id, now.handover)
     this.moved = 0 // (Said because something changed: it may move at once.)
     this.follow()
   }
@@ -359,7 +360,8 @@ export class Along {
     let late = 0
     if (before.item !== null && !el.paused && !el.ended) {
       const left = el.duration - el.currentTime
-      const plan = this.planned?.track === before.item && this.planned.plan.item_id === item ? this.planned.plan : null
+      const said = this.planned.get(before.item)
+      const plan = said?.item_id === item ? said : null
       const past = plan ? el.currentTime - plan.at_ms / 1000 : -Infinity
       const skipped = this.now?.track?.id === item ? this.now.skipped : null
       if (plan && past > -OUT_S) {

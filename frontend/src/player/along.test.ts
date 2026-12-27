@@ -278,6 +278,17 @@ describe('the player', () => {
     expect(next.paused).toBe(true)
   })
 
+  it('keeps the plan of the track it’s still in when the next one comes with its own', () => {
+    const { first, next } = at(180, { handover: plan(192, { out_after_ms: 0, out_ms: 4_000 }) })
+    first.currentTime = 194
+    along.hear(on(2, 2, { handover: { ...plan(190), item_id: 3 } }))
+    expect([first.paused, next.paused]).toEqual([false, false])
+    // (As planned, two seconds into four: not the fade of a track that gave no plan.)
+    expect(first.volume).toBeCloseTo(Math.SQRT1_2, 1)
+    vi.advanceTimersByTime(2_100)
+    expect(first.paused).toBe(true)
+  })
+
   it('goes back when the broadcaster moves back before the next track’s start', () => {
     const { first, next, goesOn } = at(180, { handover: plan(192) })
     goesOn(192)
