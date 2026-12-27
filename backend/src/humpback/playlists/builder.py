@@ -17,6 +17,7 @@ from humpback.history.insights import forgotten_keys, long_unheard_keys
 from humpback.library.queries import LONG_ENOUGH, is_short
 from humpback.playlists.definition import Definition, Dials, NewAlbums
 from humpback.playlists.energy import energies, song_energy
+from humpback.playlists.hits import Place, add_places, popularity_weights
 from humpback.ratings import scale as rating_scale
 from humpback.ratings.scale import RatingScale
 from humpback.sync.parse import normalise_artist
@@ -190,6 +191,9 @@ class Song:
     # -1 the person's lowest rated ... 1 their favourites, as they rate (humpback.ratings.scale);
     # None: from `rating`, as stars.
     liking: float | None = None
+    # Its place among its artist's songs, for the popularity dial (humpback.playlists.hits; only
+    # worked out for the dial).
+    place: Place | None = None
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -309,6 +313,8 @@ async def matching_songs(
     if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
         await add_sound(db, library_id, songs, own=bool(turned))
         songs = [s for s in songs if not other_way(s, d.dials, turned)]
+    if d.dials.popularity and d.order == "random":
+        await add_places(db, user_id, library_id, songs)
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
         songs.sort(key=lambda s: (place.get(s.item_key, len(place)), -s.popularity))
@@ -387,23 +393,16 @@ LEAN = 0.8
 def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[float]:
     """How likely each song is to be picked, by the dials (1 each when they're all at 0).
 
-    Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
-    songs (the hits or the deep cuts) and half among all of them; rating from your
-    ratings, as you rate (unrated in the middle); energy, heavy and the server's own
-    (`own`, by slug) from its sound (unknown in the middle)."""
+    Popularity goes by a song's place among its artist's (humpback.playlists.hits). Each of
+    the others scores a song from -1 to 1: rating from your ratings, as you rate (unrated in
+    the middle); energy, heavy and the server's own (`own`, by slug) from its sound (unknown
+    in the middle)."""
     own = {slug: turn for slug, turn in (own or {}).items() if turn}
     if not dials.any() and not own:
         return [1.0] * len(songs)
-    overall: dict[int, float] = {}
-    if dials.popularity and len(songs) > 1:
-        ranked = sorted(songs, key=lambda s: -s.popularity)
-        overall = {s.item_key: i / (len(songs) - 1) for i, s in enumerate(ranked)}
     out = []
-    for s in songs:
+    for s, popular in zip(songs, popularity_weights(songs, dials.popularity), strict=True):
         lean = 0.0
-        if dials.popularity:
-            pct = (s.pct + overall.get(s.item_key, s.pct)) / 2
-            lean += dials.popularity * (1 - 2 * pct)
         if dials.rating:
             liking = s.liking if s.liking is not None else RatingScale().lean(s.rating)
             lean += dials.rating * liking
@@ -413,7 +412,7 @@ def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) 
             lean += dials.heavy * (s.heavy or 0.0)
         for slug, turn in own.items():
             lean += turn * s.own.get(slug, 0.0)
-        out.append(math.exp(LEAN * lean))
+        out.append(popular * math.exp(LEAN * lean))
     return out
 
 

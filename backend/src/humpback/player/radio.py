@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import random
 import time
+from operator import itemgetter
 from typing import Any
 
 from sqlalchemy import select, text
@@ -54,6 +55,7 @@ from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, artist_gap, heard_lately, spaced
 from humpback.playlists.builder import Song, add_sound, matching_songs, weights
 from humpback.playlists.definition import Definition, Dials
+from humpback.playlists.hits import add_places, known_hit, popularity_weights
 from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
@@ -71,6 +73,9 @@ MOST_RATED = 0.4
 CLOSE = 40
 WIDER = 120
 FEW_LIKED = 3
+# With the popularity dial up, the same for hits, and further: few of the nearest are one.
+WIDER_FOR_HITS = 300
+FEW_HITS = 8
 # An artist doesn't come back within this many songs, when there's a choice: more in a library
 # with many artists (humpback.player.variety.artist_gap).
 ARTIST_GAP = 5
@@ -134,6 +139,7 @@ async def _make(
         db, user_id=user_id, library_id=library_id, sections=sections, d=d, short=True
     )
     await add_sound(db, library_id, songs, own=True)
+    await add_places(db, user_id, library_id, songs)
     found = await mixes(db, library_id, [s.item_key for s in songs])
     _pools.pop(key, None)  # (to the end: the newest go last)
     _pools[key] = (time.monotonic(), songs, found)
@@ -360,14 +366,21 @@ async def next_songs(
             pick = _choose(seeds, dials, rng, lately, own=turned, share=share)
             how = f"to start, from {len(seeds)} seeds"
         else:
-            wide = await nearest(prev, own, WIDER)
+            popular = max(0, dials.popularity)
+            wide = await nearest(prev, own, WIDER_FOR_HITS if popular else WIDER)
             open_to = [k in by_key and fresh(by_key[k], recent) for k in wide]
             near_keys = [k for k, ok in zip(wide[:CLOSE], open_to, strict=False) if ok]
-            # (And a few the person likes from a little further out.)
-            short = FEW_LIKED - sum(_liked(by_key[k]) for k in near_keys)
-            if short > 0 and dials.rating >= 0:
-                out_there = zip(wide[CLOSE:], open_to[CLOSE:], strict=True)
-                near_keys += [k for k, ok in out_there if ok and _liked(by_key[k])][:short]
+            further = [k for k, ok in zip(wide[CLOSE:], open_to[CLOSE:], strict=True) if ok]
+            # (And from a little further out: a few hits, when that's what's asked for, and a
+            # few the person likes.)
+            if popular:
+                have = sum(known_hit(by_key[k].place, popular) > 0.5 for k in near_keys)
+                found = [k for k in further if known_hit(by_key[k].place, popular) > 0.5]
+                near_keys += found[: max(0, FEW_HITS - have)]
+            if dials.rating >= 0:
+                have = sum(_liked(by_key[k]) for k in near_keys)
+                likes = [k for k in further if _liked(by_key[k]) and k not in near_keys]
+                near_keys += likes[: max(0, FEW_LIKED - have)]
             near = [by_key[k] for k in near_keys]
             if near and rng.random() < NEAR:
                 pick = _choose(near, dials, rng, lately, last, mix, own=turned, share=share)
@@ -396,7 +409,9 @@ async def next_songs(
             n = bridge_length(len(on), *bridge)
             # (Nor by the artist it leads to, nor those just played, while there are others.)
             on, _ = spaced(on, lambda s: s.artist_key, [pick.artist_key, *latest])
-            bridged = along(on, n, heard, rng)
+            popular_on = popularity_weights(on, dials.popularity)
+            suits = [(s, heard(s) * w) for s, w in zip(on, popular_on, strict=True)]
+            bridged = [s for s, _ in along(suits, n, itemgetter(1), rng)]
             for song in bridged:
                 extra(song)
             if dj_log.on():

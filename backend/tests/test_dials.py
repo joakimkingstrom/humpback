@@ -8,6 +8,7 @@ from collections import Counter
 from humpback.playlists.builder import Song, pick, weights
 from humpback.playlists.definition import Definition, Dials
 from humpback.playlists.energy import item_energy, song_energy, word_score
+from humpback.playlists.hits import Place, fame, hit, hits, popularity_weights
 
 
 def test_words_say_how_calm_or_loud() -> None:
@@ -40,6 +41,8 @@ def song(key: int, popularity: int = 0, rating: float | None = None, pct: float 
 
 def test_dials_weigh_songs() -> None:
     songs = [song(1, 100, 10, 0.0, 1.0), song(2, 0, 2, 1.0, -1.0), song(3)]
+    songs[0].place, songs[1].place = Place(1, 60, 1.0), Place(55, 60, 0.01)
+    songs[2].place = Place(12, 60, 0.3)
     assert weights(songs, Dials()) == [1.0, 1.0, 1.0]
     hits = weights(songs, Dials(popularity=2))
     assert hits[0] > hits[2] > hits[1]
@@ -75,3 +78,59 @@ def test_a_dialled_pick_leans_but_still_mixes() -> None:
     # Most popular first ignores the dials.
     first = pick(loud + calm, d.model_copy(update={"order": "popular"}), rng)
     assert [s.item_key for s in first] == list(range(20))
+
+
+def _artist(first: int, popularity: list[int]) -> list[Song]:
+    out = []
+    for i, p in enumerate(popularity):
+        s = song(first + i, p)
+        s.place = Place(i + 1, len(popularity), p / popularity[0])
+        out.append(s)
+    return out
+
+
+def test_how_many_hits_an_artist_has() -> None:
+    # Radio friendly: the top ten, a tenth of a big catalogue, a third of a small one.
+    assert [round(hits(n, 1)) for n in (12, 30, 60, 100, 150, 900)] == [4, 10, 10, 10, 15, 30]
+    # All the hits: three to five.
+    assert [round(hits(n, 2)) for n in (6, 12, 60, 130, 900)] == [2, 3, 3, 4, 5]
+    # A band with one big song has the one; one with many has them all.
+    one = _artist(1, [1000, *[50] * 39])
+    assert [hit(s.place, 1) > 0.5 for s in one[:3]] == [True, False, False]
+    many = _artist(1, [1000 - 4 * i for i in range(130)])
+    assert sum(hit(s.place, 1) > 0.5 for s in many) in range(13, 16)
+    assert sum(hit(s.place, 2) > 0.5 for s in many) in range(3, 6)
+
+
+def test_a_known_artists_hits_come_first() -> None:
+    """A song's a hit by its own artist alone; how well known they are is a second step."""
+    known, usual, obscure = (fame(top, 100_000) for top in (3_000_000, 100_000, 500))
+    assert (known, usual, obscure) == (2.0, 1.0, 0.1)
+    assert fame(5, None) == 1.0
+    songs = [song(1), song(2), song(3)]
+    songs[0].place = Place(1, 1, 1.0, obscure)
+    songs[1].place = Place(2, 60, 0.8, known)
+    songs[2].place = Place(40, 60, 0.05, known)
+    assert hit(songs[0].place, 2) == hit(songs[1].place, 2) == 1.0
+    w = popularity_weights(songs, 2)
+    assert w[1] > 10 * w[0] > 10 * w[2]
+
+
+def test_the_popularity_dial_plays_mostly_hits() -> None:
+    """Among many artists' songs, most picks are hits: the top ten or so, then the top few."""
+    songs = [s for a in range(40) for s in _artist(a * 100, [10**6 // (i + 2) for i in range(60)])]
+    places = {s.item_key: s.place.place for s in songs if s.place}
+
+    def share(turn: int, most: int) -> float:
+        w = popularity_weights(songs, turn)
+        top = sum(x for x, s in zip(w, songs, strict=True) if places[s.item_key] <= most)
+        return top / sum(w)
+
+    assert share(0, 10) < 0.2
+    assert share(1, 12) > 0.75
+    assert share(2, 5) > 0.75
+    # The other way: hardly a hit, and at the far end mostly the lower half.
+    assert share(-1, 5) < 0.04
+    assert share(-2, 30) < 0.25
+    # Nothing known of any of them: they're all the same.
+    assert popularity_weights([song(1), song(2)], 2) == [1.0, 1.0]
