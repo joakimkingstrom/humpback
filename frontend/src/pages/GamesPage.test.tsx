@@ -366,7 +366,7 @@ it('skips a question: the answer shows, and the next waits for Next unless it mo
 
   // Moving on by itself, chosen on the Games page.
   fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }))
-  fireEvent.click(await screen.findByRole('switch', { name: 'Move on by itself' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Next question automatically' }))
   expect(localStorage.getItem('quiz-move-on')).toBe('on')
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
   fireEvent.click(within(await screen.findByRole('region', { name: 'Question 1 of 2' })).getByRole('button', { name: /Beth Gibbons/ }))
