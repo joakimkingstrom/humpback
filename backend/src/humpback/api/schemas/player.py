@@ -77,6 +77,7 @@ class QueueItemOut(BaseModel):
         default="you",
         description="Who put it in: you, the station, a DJ (a station's bridge too) or MOAR!.",
     )
+    requested: bool = Field(default=False, description="A listener of your broadcast asked for it.")
 
 
 # Who put a track in the queue.

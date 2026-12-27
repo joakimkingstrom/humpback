@@ -1,16 +1,17 @@
 """Broadcasts (humpback.broadcasts): starting, changing and stopping yours, and the routes a
 listener's page uses without signing in: its line, and the playing track's sound, cover, curve,
-lyrics, and what's written about it."""
+lyrics, what's written about it, and asking for tracks (humpback.broadcasts)."""
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 import time
 from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import aclosing
-from typing import Annotated, Any
+from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import Response as RawResponse
@@ -31,12 +32,17 @@ from humpback.api.schemas import (
     BroadcastChange,
     BroadcastIn,
     BroadcastOut,
+    BroadcastRequestOut,
     LevelsOut,
     LyricsOut,
     OnAirAbout,
+    OnAirAsk,
+    OnAirFound,
     OnAirMember,
     OnAirOut,
+    OnAirRequest,
     OnAirTrack,
+    OnAirVote,
 )
 from humpback.api.schemas.player import PLAYER_ID
 from humpback.artist_countries import ArtistKey, artist_country
@@ -59,6 +65,8 @@ from humpback.player import commands, transcode
 from humpback.security.crypto import DecryptionError, TokenCipher
 from humpback.server_stats.playing import metered
 from humpback.sync.parse import normalise_artist
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/libraries/{library_id}/broadcast", tags=["broadcasts"])
 public_router = APIRouter(
@@ -97,6 +105,9 @@ async def _out(
     except DecryptionError:  # (sealed with another APP_SECRET_KEY: stop it and start another)
         token = ""
     row = await db.get(NowPlaying, (cast.user_id, cast.player))
+    conn = await db.get(LibraryConnection, cast.connection_id)
+    waiting = await broadcasts.waiting(db, cast.id) if cast.can == "request" else []
+    found = await broadcasts.shown(db, cast, conn, {w.item_key for w in waiting}) if conn else {}
     return BroadcastOut(
         token=token,
         address=chosen if chosen in links else (links[0] if links else None),
@@ -106,9 +117,34 @@ async def _out(
         listeners=await broadcasts.listeners(db, cast.id),
         show_queue=cast.show_queue,
         most=cast.most,
+        quality=await _quality(db, cast),
+        can="request" if cast.can == "request" else "listen",
+        from_playlist=cast.from_playlist,
+        auto_add=cast.auto_add,
+        requests_open=cast.requests_open,
+        requests=[
+            BroadcastRequestOut(
+                id=w.id,
+                item_key=w.item_key,
+                title=s.track.title,
+                artist=s.artist,
+                album=s.album.title if s.album else None,
+                thumb=(s.album.thumb if s.album else None) or s.track.thumb,
+                by=w.name,
+                votes=w.votes,
+            )
+            for w in waiting
+            if (s := found.get(w.item_key)) is not None
+        ],
         started_at=cast.started_at,
         expires_at=cast.expires_at,
     )
+
+
+async def _quality(db: AsyncSession, cast: Broadcast) -> transcode.Quality:
+    """The most listeners are sent: the broadcaster's choice, or the admin's when it's lower."""
+    chosen = cast.quality if cast.quality in get_args(transcode.Quality) else "original"
+    return transcode.lower(chosen, (await sharing.get_settings(db)).quality)  # type: ignore[arg-type]
 
 
 async def _my_player(db: AsyncSession, user: User, library_id: int, player: str) -> str:
@@ -162,13 +198,24 @@ async def start_broadcast(
         player=player,
         show_queue=body.show_queue,
         most=body.most,
+        quality=body.quality,
+        can=body.can,
+        auto_add=body.auto_add,
         started_at=now,
         expires_at=None if body.lasts == "stop" else now + dt.timedelta(days=int(body.lasts)),
     )
+    if body.from_playlist is not None:
+        cast.from_playlist = await _my_playlist(db, cast, conn, body.from_playlist)
     db.add(cast)
     await commands.changed(db, user.id)
     await db.commit()
     return await _out(db, settings, cipher, cast, conn.library_id)
+
+
+async def _my_playlist(db: AsyncSession, cast: Broadcast, conn: LibraryConnection, key: int) -> int:
+    if await broadcasts.playlist_of(db, cast, conn.library_id, key) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such playlist.")
+    return key
 
 
 async def _mine(db: AsyncSession, user: User, conn: LibraryConnection) -> Broadcast:
@@ -187,8 +234,8 @@ async def change_broadcast(
     settings: SettingsDep,
     cipher: CipherDep,
 ) -> BroadcastOut:
-    """Change what listeners see, how many there's room for (fewer: nobody's sent away), or
-    which player of yours it follows."""
+    """Change what listeners see and can do, how many there's room for (fewer: nobody's sent
+    away), or which player of yours it follows."""
     conn = await get_connection(db, user, library_id)
     cast = await _mine(db, user, conn)
     if body.show_queue is not None:
@@ -197,8 +244,20 @@ async def change_broadcast(
         cast.most = body.most
     if body.player is not None:
         cast.player = await _my_player(db, user, conn.library_id, body.player)
+    if body.quality is not None:
+        cast.quality = body.quality
+    if body.can is not None:
+        cast.can = body.can
+    if body.from_playlist is not None:
+        key = body.from_playlist
+        cast.from_playlist = await _my_playlist(db, cast, conn, key) if key else None
+    if body.auto_add is not None:
+        cast.auto_add = body.auto_add
+    if body.requests_open is not None:
+        cast.requests_open = body.requests_open
     await commands.changed(db, user.id)
     await db.commit()
+    await _top_request(db, cast, conn)
     return await _out(db, settings, cipher, cast, conn.library_id)
 
 
@@ -210,6 +269,73 @@ async def stop_broadcast(library_id: int, db: DbDep, user: UserDep) -> Response:
     await commands.changed(db, user.id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _top_request(db: AsyncSession, cast: Broadcast, conn: LibraryConnection) -> None:
+    """The request with the most votes goes in by itself, when that's on and there's room.
+    (What it follows from is saved: it's no error of theirs if this can't be done.)"""
+    try:
+        await broadcasts.top_request(db, cast, conn.library_id)
+        await db.commit()
+    except Exception:
+        log.exception("The top request of broadcast %s couldn't be added", cast.id)
+        await db.rollback()
+        await db.refresh(cast)
+        await db.refresh(conn)
+
+
+@router.post("/requests/{request_id}/add", response_model=BroadcastOut)
+async def add_broadcast_request(
+    library_id: int,
+    request_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+) -> BroadcastOut:
+    """Put a listener's request in the queue on air: at the end, or with a radio playing, after
+    the tracks you've lined up yourself."""
+    conn = await get_connection(db, user, library_id)
+    cast = await _mine(db, user, conn)
+    if not await broadcasts.take(db, cast, conn.library_id, request_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Play something first, then add requests.")
+    await db.commit()
+    return await _out(db, settings, cipher, cast, conn.library_id)
+
+
+@router.delete("/requests/{request_id}", response_model=BroadcastOut)
+async def remove_broadcast_request(
+    library_id: int,
+    request_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+) -> BroadcastOut:
+    """Take a listener's request away."""
+    conn = await get_connection(db, user, library_id)
+    cast = await _mine(db, user, conn)
+    await broadcasts.turn_down(db, cast, request_id)
+    await db.commit()
+    return await _out(db, settings, cipher, cast, conn.library_id)
+
+
+@router.post("/requests/{request_id}/block", response_model=BroadcastOut)
+async def block_broadcast_requester(
+    library_id: int,
+    request_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+) -> BroadcastOut:
+    """No more requests or votes on this broadcast from whoever made this request: theirs
+    go. They can still listen."""
+    conn = await get_connection(db, user, library_id)
+    cast = await _mine(db, user, conn)
+    await broadcasts.block(db, cast, request_id)
+    await db.commit()
+    return await _out(db, settings, cipher, cast, conn.library_id)
 
 
 # --- a listener's page (no sign-in) -----------------------------------------------------------
@@ -229,7 +355,7 @@ async def _live(
     return cast, conn
 
 
-def _track(item: int, s: broadcasts.Shown) -> OnAirTrack:
+def _track(item: int, s: broadcasts.Shown, requested: bool = False) -> OnAirTrack:
     return OnAirTrack(
         id=item,
         title=s.track.title,
@@ -238,11 +364,14 @@ def _track(item: int, s: broadcasts.Shown) -> OnAirTrack:
         year=s.album.year if s.album else None,
         duration_ms=s.track.duration_ms,
         playable=s.playable,
+        requested=requested,
     )
 
 
-async def _now(db: AsyncSession, cast: Broadcast, conn: LibraryConnection, by: str) -> OnAirOut:
-    """What's on, as listeners are told."""
+async def _now(
+    db: AsyncSession, cast: Broadcast, conn: LibraryConnection, by: str, visitor: str | None = None
+) -> OnAirOut:
+    """What's on, as a listener (`visitor`) is told."""
     air = await broadcasts.on_air(db, cast, conn.library_id)
     count = await broadcasts.listeners(db, cast.id)
     off = OnAirOut(state="off", by=by, listeners=count)
@@ -251,10 +380,23 @@ async def _now(db: AsyncSession, cast: Broadcast, conn: LibraryConnection, by: s
     item, key = air.items[air.at]
     coming = air.coming()
     wanted = coming if cast.show_queue else coming[:1]
-    found = await broadcasts.shown(db, cast, conn, {key, *(k for _, k in wanted)})
+    asking = cast.can == "request"
+    waiting = await broadcasts.waiting(db, cast.id, visitor) if asking else []
+    keys = {key, *(k for _, k in wanted), *(w.item_key for w in waiting)}
+    found = await broadcasts.shown(db, cast, conn, keys)
     if key not in found:
         return off
     after = found.get(coming[0][1]) if coming else None
+    # (Someone blocked just sees them closed.)
+    taken = (
+        asking
+        and cast.requests_open
+        and (visitor is None or not await broadcasts.blocked(db, cast.id, visitor))
+    )
+    look_in = None
+    if asking and cast.from_playlist is not None:
+        playlist = await broadcasts.playlist_of(db, cast, conn.library_id)
+        look_in = playlist.title if playlist else "a playlist"
     return OnAirOut(
         state=air.state,
         by=by,
@@ -262,7 +404,26 @@ async def _now(db: AsyncSession, cast: Broadcast, conn: LibraryConnection, by: s
         track=_track(item, found[key]),
         position_ms=air.position_ms,
         next_id=coming[0][0] if after is not None and after.playable else None,
-        coming=[_track(i, found[k]) for i, k in coming if k in found] if cast.show_queue else None,
+        coming=[_track(i, found[k], i in air.requested) for i, k in coming if k in found]
+        if cast.show_queue
+        else None,
+        quality=await _quality(db, cast),
+        can="request" if asking else "listen",
+        requests_open=taken,
+        look_in=look_in,
+        requests=[
+            OnAirRequest(
+                id=w.id,
+                key=w.item_key,
+                title=s.track.title,
+                artist=s.artist,
+                by=w.name,
+                votes=w.votes,
+                voted=w.voted,
+            )
+            for w in waiting
+            if taken and (s := found.get(w.item_key)) is not None
+        ],
     )
 
 
@@ -283,6 +444,14 @@ async def broadcast_line(
     settings: SettingsDep,
     back: Annotated[
         str | None, Query(max_length=64, description="Who you were, to keep your place.")
+    ] = None,
+    visitor: Annotated[
+        str | None,
+        Query(
+            pattern=r"^[\w-]{16,64}$",
+            description="An id this browser made up and keeps, so a vote is yours after the "
+            "page is opened again.",
+        ),
     ] = None,
 ) -> StreamingResponse:
     """A listener's line (server-sent events). First `hello` (`{"listener": …}`: who you are, to
@@ -320,7 +489,7 @@ async def broadcast_line(
                             yield "event: over\ndata: {}\n\n"
                             return
                         if listener is None:
-                            listener = await broadcasts.let_in(s, cast_id, back)
+                            listener = await broadcasts.let_in(s, cast_id, back, visitor)
                             await s.commit()
                             if listener is not None:
                                 _here[listener] += 1
@@ -331,7 +500,13 @@ async def broadcast_line(
                         out = None
                         if listener is not None:
                             maker = await s.get(User, user_id)
-                            out = await _now(s, on, conn, maker.username if maker else "Someone")
+                            out = await _now(
+                                s,
+                                on,
+                                conn,
+                                maker.username if maker else "Someone",
+                                await broadcasts.visitor_of(s, cast_id, listener),
+                            )
                     if out is not None:
                         # (Said again only when something changed: the place counts on by itself.)
                         key = out.model_dump_json(exclude={"position_ms"})
@@ -407,6 +582,13 @@ async def broadcast_stream(
     convert: Annotated[
         bool, Query(description="The browser can't play the file as it is: send it as AAC.")
     ] = False,
+    quality: Annotated[
+        transcode.Quality | None,
+        Query(
+            description="As `now` said it. Refused once that's changed: the rest of a track "
+            "can't be in another quality than its start."
+        ),
+    ] = None,
 ) -> StreamingResponse:
     """The track playing, or the one either side of it, in ranges: only while your line's open."""
     cast, conn, found = await _item(db, settings, token, item)
@@ -417,9 +599,12 @@ async def broadcast_stream(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's enough for now")
     if not found.playable:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "It plays from another server")
-    target = transcode.capped(found.track, (await sharing.get_settings(db)).quality)
+    most = await _quality(db, cast)
+    if quality is not None and quality != most:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The quality has changed")
+    target = transcode.capped(found.track, most)
     if convert and (target is None or not target.startswith("aac")):
-        target = "aac256"
+        target = "aac256" if most in ("original", "cd", "320") else f"aac{most}"  # type: ignore[assignment]
     byte_range = request.headers.get("range")
     client = playing_client(conn, cipher, settings, http)
     track = found.track
@@ -634,4 +819,123 @@ async def broadcast_artist_picture(
     cast, conn, found = await _item(db, settings, token, item)
     artist = await _artist_of(db, cast, conn, found)
     thumb = (artist.art or artist.thumb) if artist else None
+    return await _photo(conn, cipher, settings, http, thumb, size)
+
+
+# --- asking for tracks ------------------------------------------------------------------------
+
+
+async def _asking(
+    db: AsyncSession, settings: Settings, token: str, listener: str
+) -> tuple[Broadcast, LibraryConnection, str]:
+    """A broadcast that takes requests, and who's asking: someone with their line open."""
+    cast, conn = await _live(db, settings, token)
+    if cast.can != "request":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This broadcast is only to listen to")
+    visitor = await broadcasts.visitor_of(db, cast.id, listener)
+    if visitor is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You aren't listening")
+    return cast, conn, visitor
+
+
+@public_router.get(
+    "/{token}/search",
+    response_model=list[OnAirFound],
+    dependencies=[rate_limit("broadcast-search", limit=120, window=60)],
+)
+async def search_broadcast(
+    token: str,
+    response: Response,
+    db: DbDep,
+    settings: SettingsDep,
+    listener: Annotated[str, Query(max_length=64)],
+    q: Annotated[str, Query(min_length=1, max_length=100)],
+) -> list[OnAirFound]:
+    """Tracks to ask for, by title, artist, and album: of the library or the playlist, as the
+    broadcaster chose."""
+    cast, conn, visitor = await _asking(db, settings, token, listener)
+    response.headers.update(PUBLIC)
+    if not cast.requests_open or await broadcasts.blocked(db, cast.id, visitor):
+        return []
+    air = await broadcasts.on_air(db, cast, conn.library_id)
+    playing = air.items[air.at][1] if air.items else None
+    ahead = {k for _, k in air.items[air.at + 1 :]}
+    return [
+        OnAirFound(
+            key=s.track.item_key,
+            title=s.track.title,
+            artist=s.artist,
+            album=s.album.title if s.album else None,
+            duration_ms=s.track.duration_ms,
+            on="playing"
+            if s.track.item_key == playing
+            else "coming"
+            if s.track.item_key in ahead
+            else None,
+        )
+        for s in await broadcasts.search(db, cast, conn, q)
+    ]
+
+
+@public_router.post(
+    "/{token}/requests",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[rate_limit("broadcast-ask", limit=120, window=3600)],
+)
+async def ask_broadcast(token: str, body: OnAirAsk, db: DbDep, settings: SettingsDep) -> Response:
+    """Ask for a track (one that's been asked for already gets your vote). It's in the next
+    `now` down your line."""
+    cast, conn, visitor = await _asking(db, settings, token, body.listener)
+    try:
+        await broadcasts.ask(db, cast, conn, visitor, body.key, body.name)
+    except broadcasts.Refused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await db.commit()
+    await _top_request(db, cast, conn)
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=PUBLIC)
+
+
+@public_router.put(
+    "/{token}/requests/{request_id}/vote",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[rate_limit("broadcast-vote", limit=300, window=3600)],
+)
+async def vote_broadcast(
+    token: str, request_id: int, body: OnAirVote, db: DbDep, settings: SettingsDep
+) -> Response:
+    """Your vote for a request, or taking it back (a request without votes goes)."""
+    cast, conn, visitor = await _asking(db, settings, token, body.listener)
+    try:
+        await broadcasts.vote(db, cast, visitor, request_id, body.on)
+    except broadcasts.Refused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await db.commit()
+    await _top_request(db, cast, conn)
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=PUBLIC)
+
+
+@public_router.get(
+    "/{token}/found/{key}/cover",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def broadcast_found_cover(
+    token: str,
+    key: int,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    size: Annotated[int, Query(ge=64, le=256)] = 128,
+) -> RawResponse:
+    """A small cover of a track that can be asked for, or that's waiting."""
+    cast, conn = await _live(db, settings, token)
+    may = cast.can == "request" and (
+        await broadcasts.may_ask_for(db, cast, conn, key)
+        or key in {w.item_key for w in await broadcasts.waiting(db, cast.id)}
+    )
+    found = (await broadcasts.shown(db, cast, conn, {key})).get(key) if may else None
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
+    thumb = (found.album.thumb if found.album else None) or found.track.thumb
     return await _photo(conn, cipher, settings, http, thumb, size)

@@ -10460,10 +10460,72 @@ export interface paths {
         head?: never;
         /**
          * Change Broadcast
-         * @description Change what listeners see, how many there's room for (fewer: nobody's sent away), or
-         *     which player of yours it follows.
+         * @description Change what listeners see and can do, how many there's room for (fewer: nobody's sent
+         *     away), or which player of yours it follows.
          */
         patch: operations["change_broadcast_api_libraries__library_id__broadcast_patch"];
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/broadcast/requests/{request_id}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Broadcast Request
+         * @description Put a listener's request in the queue on air: at the end, or with a radio playing, after
+         *     the tracks you've lined up yourself.
+         */
+        post: operations["add_broadcast_request_api_libraries__library_id__broadcast_requests__request_id__add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/broadcast/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Broadcast Request
+         * @description Take a listener's request away.
+         */
+        delete: operations["remove_broadcast_request_api_libraries__library_id__broadcast_requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/broadcast/requests/{request_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block Broadcast Requester
+         * @description No more requests or votes on this broadcast from whoever made this request: theirs
+         *     go. They can still listen.
+         */
+        post: operations["block_broadcast_requester_api_libraries__library_id__broadcast_requests__request_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/broadcast/{token}/line": {
@@ -10600,6 +10662,88 @@ export interface paths {
          * @description The artist's picture, for About.
          */
         get: operations["broadcast_artist_picture_api_broadcast__token__tracks__item__artist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Broadcast
+         * @description Tracks to ask for, by title, artist, and album: of the library or the playlist, as the
+         *     broadcaster chose.
+         */
+        get: operations["search_broadcast_api_broadcast__token__search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Broadcast
+         * @description Ask for a track (one that's been asked for already gets your vote). It's in the next
+         *     `now` down your line.
+         */
+        post: operations["ask_broadcast_api_broadcast__token__requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/requests/{request_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote Broadcast
+         * @description Your vote for a request, or taking it back (a request without votes goes).
+         */
+        put: operations["vote_broadcast_api_broadcast__token__requests__request_id__vote_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/found/{key}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Found Cover
+         * @description A small cover of a track that can be asked for, or that's waiting.
+         */
+        get: operations["broadcast_found_cover_api_broadcast__token__found__key__cover_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14060,6 +14204,22 @@ export interface components {
              * @description Broadcast this player of yours instead.
              */
             player?: string | null;
+            /** Quality */
+            quality?: ("original" | "cd" | "320" | "256" | "192" | "128" | "96") | null;
+            /** Can */
+            can?: ("listen" | "request") | null;
+            /**
+             * From Playlist
+             * @description 0: the library.
+             */
+            from_playlist?: number | null;
+            /** Auto Add */
+            auto_add?: boolean | null;
+            /**
+             * Requests Open
+             * @description Taking requests just now.
+             */
+            requests_open?: boolean | null;
         };
         /**
          * BroadcastIn
@@ -14091,6 +14251,31 @@ export interface components {
              * @description The player to broadcast, when it's another of yours (one this controls). None: this one.
              */
             player?: string | null;
+            /**
+             * Quality
+             * @description The most listeners are sent; tracks above it are converted. Never above the admin's for public links.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
+             * Can
+             * @description What listeners can do: only listen, or ask for tracks and vote for them.
+             * @default listen
+             * @enum {string}
+             */
+            can: "listen" | "request";
+            /**
+             * From Playlist
+             * @description Where they may ask from: a playlist of yours (its `playlist_key`). None: the library, as your search has it.
+             */
+            from_playlist?: number | null;
+            /**
+             * Auto Add
+             * @description The request with the most votes goes in the queue by itself, when fewer than two tracks are lined up (besides a radio's own).
+             * @default false
+             */
+            auto_add: boolean;
         };
         /**
          * BroadcastOut
@@ -14126,12 +14311,59 @@ export interface components {
             /** Most */
             most: number;
             /**
+             * Quality
+             * @description As it's sent: the admin's, when that's lower.
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
+             * Can
+             * @enum {string}
+             */
+            can: "listen" | "request";
+            /** From Playlist */
+            from_playlist: number | null;
+            /** Auto Add */
+            auto_add: boolean;
+            /** Requests Open */
+            requests_open: boolean;
+            /**
+             * Requests
+             * @description The most votes first.
+             */
+            requests: components["schemas"]["BroadcastRequestOut"][];
+            /**
              * Started At
              * Format: date-time
              */
             started_at: string;
             /** Expires At */
             expires_at: string | null;
+        };
+        /**
+         * BroadcastRequestOut
+         * @description A track a listener asked for, waiting for you.
+         */
+        BroadcastRequestOut: {
+            /** Id */
+            id: number;
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * By
+             * @description Who asked, if they said.
+             */
+            by: string | null;
+            /** Votes */
+            votes: number;
         };
         /**
          * ByHand
@@ -20845,6 +21077,42 @@ export interface components {
             year?: number | null;
             album_text?: components["schemas"]["AboutTextOut"] | null;
         };
+        /** OnAirAsk */
+        OnAirAsk: {
+            /**
+             * Listener
+             * @description Who you are (the line's hello).
+             */
+            listener: string;
+            /** Key */
+            key: number;
+            /**
+             * Name
+             * @description Your name, if you like.
+             */
+            name?: string | null;
+        };
+        /**
+         * OnAirFound
+         * @description A track that can be asked for.
+         */
+        OnAirFound: {
+            /** Key */
+            key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * On
+             * @description It's playing, or in the queue already.
+             */
+            on: ("playing" | "coming") | null;
+        };
         /** OnAirMember */
         OnAirMember: {
             /** Name */
@@ -20889,6 +21157,65 @@ export interface components {
              * @description What's coming up; None when that isn't shown.
              */
             coming?: components["schemas"]["OnAirTrack"][] | null;
+            /**
+             * Quality
+             * @description What tracks are sent as now: ask for them with it.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
+             * Can
+             * @description What listeners can do.
+             * @default listen
+             * @enum {string}
+             */
+            can: "listen" | "request";
+            /**
+             * Requests Open
+             * @description Requests and votes are taken.
+             * @default false
+             */
+            requests_open: boolean;
+            /**
+             * Look In
+             * @description The playlist requests are from. None: the library.
+             */
+            look_in?: string | null;
+            /**
+             * Requests
+             * @description The most votes first.
+             */
+            requests?: components["schemas"]["OnAirRequest"][];
+        };
+        /**
+         * OnAirRequest
+         * @description A track listeners asked for, waiting.
+         */
+        OnAirRequest: {
+            /** Id */
+            id: number;
+            /**
+             * Key
+             * @description The track, as a search gives it.
+             */
+            key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /**
+             * By
+             * @description Who asked, if they said.
+             */
+            by: string | null;
+            /** Votes */
+            votes: number;
+            /**
+             * Voted
+             * @description By you.
+             */
+            voted: boolean;
         };
         /**
          * OnAirTrack
@@ -20908,10 +21235,26 @@ export interface components {
             /** Duration Ms */
             duration_ms: number | null;
             /**
+             * Requested
+             * @description A listener asked for it.
+             * @default false
+             */
+            requested: boolean;
+            /**
              * Playable
              * @description False: it plays from another server, which only sends it to its friends.
              */
             playable: boolean;
+        };
+        /** OnAirVote */
+        OnAirVote: {
+            /** Listener */
+            listener: string;
+            /**
+             * On
+             * @description False: taken back.
+             */
+            on: boolean;
         };
         /** OnThisDayOut */
         OnThisDayOut: {
@@ -23917,6 +24260,12 @@ export interface components {
              * @enum {string}
              */
             added_by: "you" | "station" | "dj" | "moar";
+            /**
+             * Requested
+             * @description A listener of your broadcast asked for it.
+             * @default false
+             */
+            requested: boolean;
         };
         /**
          * QueueMoarOut
@@ -48476,11 +48825,109 @@ export interface operations {
             };
         };
     };
+    add_broadcast_request_api_libraries__library_id__broadcast_requests__request_id__add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_broadcast_request_api_libraries__library_id__broadcast_requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_broadcast_requester_api_libraries__library_id__broadcast_requests__request_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     broadcast_line_api_broadcast__token__line_get: {
         parameters: {
             query?: {
                 /** @description Who you were, to keep your place. */
                 back?: string | null;
+                /** @description An id this browser made up and keeps, so a vote is yours after the page is opened again. */
+                visitor?: string | null;
             };
             header?: never;
             path: {
@@ -48518,6 +48965,8 @@ export interface operations {
                 listener: string;
                 /** @description The browser can't play the file as it is: send it as AAC. */
                 convert?: boolean;
+                /** @description As `now` said it. Refused once that's changed: the rest of a track can't be in another quality than its start. */
+                quality?: ("original" | "cd" | "320" | "256" | "192" | "128" | "96") | null;
             };
             header?: never;
             path: {
@@ -48692,6 +49141,148 @@ export interface operations {
             path: {
                 token: string;
                 item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_broadcast_api_broadcast__token__search_get: {
+        parameters: {
+            query: {
+                listener: string;
+                q: string;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnAirFound"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_broadcast_api_broadcast__token__requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnAirAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vote_broadcast_api_broadcast__token__requests__request_id__vote_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnAirVote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_found_cover_api_broadcast__token__found__key__cover_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+                key: number;
             };
             cookie?: never;
         };

@@ -96,10 +96,11 @@ class QueueItem:
     start_ramp: list[tuple[float, float]] = field(default_factory=list)
     end_ramp: list[tuple[float, float]] = field(default_factory=list)
     added_by: str = "you"
+    requested: bool = False
 
 
 # Who put an item in, as the queue's marks have it (humpback.player.queue_djs), as it's sent:
-# a station's bridge is the DJ's.
+# a station's bridge is the DJ's. (A broadcast's request is "you", as you let it in.)
 ADDED_BY = {"station": "station", "station-dj": "dj", "dj": "dj", "moar": "moar"}
 
 
@@ -129,6 +130,7 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
         start_ramp=parse_ramp(stream.get("startRamp")),
         end_ramp=parse_ramp(stream.get("endRamp")),
         added_by=ADDED_BY.get(str(item.get("addedBy")), "you"),
+        requested=item.get("addedBy") == "request",
     )
 
 

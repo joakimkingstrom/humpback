@@ -8,8 +8,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from humpback.api.schemas.library import AboutTextOut
+from humpback.player.transcode import Quality
 
 Lasts = Literal["stop", "1", "7"]
+Can = Literal["listen", "request"]
 MOST_LISTENERS = 50
 
 
@@ -26,6 +28,25 @@ class BroadcastIn(BaseModel):
         description="The player to broadcast, when it's another of yours (one this controls). "
         "None: this one.",
     )
+    quality: Quality = Field(
+        default="original",
+        description="The most listeners are sent; tracks above it are converted. Never above the "
+        "admin's for public links.",
+    )
+    can: Can = Field(
+        default="listen",
+        description="What listeners can do: only listen, or ask for tracks and vote for them.",
+    )
+    from_playlist: int | None = Field(
+        default=None,
+        description="Where they may ask from: a playlist of yours (its `playlist_key`). None: "
+        "the library, as your search has it.",
+    )
+    auto_add: bool = Field(
+        default=False,
+        description="The request with the most votes goes in the queue by itself, when fewer "
+        "than two tracks are lined up (besides a radio's own).",
+    )
 
 
 class BroadcastChange(BaseModel):
@@ -36,6 +57,24 @@ class BroadcastChange(BaseModel):
     player: str | None = Field(
         default=None, max_length=80, description="Broadcast this player of yours instead."
     )
+    quality: Quality | None = None
+    can: Can | None = None
+    from_playlist: int | None = Field(default=None, description="0: the library.")
+    auto_add: bool | None = None
+    requests_open: bool | None = Field(default=None, description="Taking requests just now.")
+
+
+class BroadcastRequestOut(BaseModel):
+    """A track a listener asked for, waiting for you."""
+
+    id: int
+    item_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    by: str | None = Field(description="Who asked, if they said.")
+    votes: int
 
 
 class BroadcastOut(BaseModel):
@@ -49,6 +88,12 @@ class BroadcastOut(BaseModel):
     listeners: int
     show_queue: bool
     most: int
+    quality: Quality = Field(description="As it's sent: the admin's, when that's lower.")
+    can: Can
+    from_playlist: int | None
+    auto_add: bool
+    requests_open: bool
+    requests: list[BroadcastRequestOut] = Field(description="The most votes first.")
     started_at: dt.datetime
     expires_at: dt.datetime | None
 
@@ -62,9 +107,46 @@ class OnAirTrack(BaseModel):
     album: str | None
     year: int | None = None
     duration_ms: int | None
+    requested: bool = Field(default=False, description="A listener asked for it.")
     playable: bool = Field(
         description="False: it plays from another server, which only sends it to its friends."
     )
+
+
+class OnAirRequest(BaseModel):
+    """A track listeners asked for, waiting."""
+
+    id: int
+    key: int = Field(description="The track, as a search gives it.")
+    title: str
+    artist: str | None
+    by: str | None = Field(description="Who asked, if they said.")
+    votes: int
+    voted: bool = Field(description="By you.")
+
+
+class OnAirFound(BaseModel):
+    """A track that can be asked for."""
+
+    key: int
+    title: str
+    artist: str | None
+    album: str | None
+    duration_ms: int | None
+    on: Literal["playing", "coming"] | None = Field(
+        description="It's playing, or in the queue already."
+    )
+
+
+class OnAirAsk(BaseModel):
+    listener: str = Field(max_length=64, description="Who you are (the line's hello).")
+    key: int
+    name: str | None = Field(default=None, max_length=60, description="Your name, if you like.")
+
+
+class OnAirVote(BaseModel):
+    listener: str = Field(max_length=64)
+    on: bool = Field(description="False: taken back.")
 
 
 class OnAirOut(BaseModel):
@@ -81,6 +163,15 @@ class OnAirOut(BaseModel):
     coming: list[OnAirTrack] | None = Field(
         default=None, description="What's coming up; None when that isn't shown."
     )
+    quality: Quality = Field(
+        default="original", description="What tracks are sent as now: ask for them with it."
+    )
+    can: Can = Field(default="listen", description="What listeners can do.")
+    requests_open: bool = Field(default=False, description="Requests and votes are taken.")
+    look_in: str | None = Field(
+        default=None, description="The playlist requests are from. None: the library."
+    )
+    requests: list[OnAirRequest] = Field(default_factory=list, description="The most votes first.")
 
 
 class OnAirMember(BaseModel):

@@ -152,6 +152,12 @@ def capped(track: Track, cap: Quality) -> Target | None:
     return "cd44" if cap == "cd" else f"aac{cap}"  # type: ignore[return-value]
 
 
+def lower(a: Quality, b: Quality) -> Quality:
+    """The lower of two caps."""
+    order: tuple[Quality, ...] = get_args(Quality)  # (the highest first)
+    return max(a, b, key=order.index)
+
+
 def trim_cache(settings: Settings, max_bytes: int = MAX_CACHE_BYTES) -> int:
     """Remove the least recently used conversions beyond `max_bytes`. Returns files removed."""
     return disk_cache.trim(transcodes_dir(settings), max_bytes)

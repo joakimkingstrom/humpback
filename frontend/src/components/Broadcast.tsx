@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
+  answerRequest,
   broadcastKey,
   changeBroadcast,
   liveUrl,
@@ -8,25 +9,31 @@ import {
   stopBroadcast,
   useBroadcast,
   type Broadcast,
+  type BroadcastRequest,
   type BroadcastStart,
 } from '../api/broadcasts'
 import { ApiError, errorMessage } from '../api/client'
+import { imageUrl } from '../api/library'
 import { thisPlayer } from '../api/player'
+import { useSharing } from '../api/sharing'
+import { useOtherPlaylists, usePlaylists } from '../api/playlists'
 import { formatCount } from '../format'
 import { setPanel } from '../player/nowPlaying'
 import { nameOf, useControlled } from '../player/playingOn'
+import { qualitiesTo, type Quality } from '../player/quality'
 import { Dialog } from './Dialog'
-import { roundButton } from './looks'
+import { choiceTile, iconButton, roundButton } from './looks'
 import { OnAirMark } from './OnAirMark'
 import { Segmented } from './Segmented'
 import { Select } from './Select'
-import { SwitchRow } from './Switch'
+import { Switch, SwitchRow } from './Switch'
 import { Tooltip } from './Tooltip'
 import { Button, Help, Notice } from './ui'
 
 /**
  * Broadcasting what you play, in now playing: the button at the top (red while on air), the
- * dialog that starts one, and the panel's tab with the link, how many listen, and Stop. It's
+ * dialog that starts one, and the panel's tab with the link, how many listen, what they ask for,
+ * and Stop. It's
  * the player now playing shows that's broadcast: this one, or the one it controls.
  */
 
@@ -34,18 +41,91 @@ const MOST = [5, 10, 20, 30, 40, 50].map((n) => ({ value: n, label: String(n) })
 const SHOW_HELP = 'Listeners see the next tracks in your queue. Without it, only what’s playing.'
 const MOST_HELP = 'Each listener uses some of the server’s upload.'
 
+const AUTO_HELP =
+  'When fewer than two tracks are lined up, the request with the most votes goes in the queue. Tracks a radio or a DJ picked don’t count.'
+const OPEN_HELP = 'Closed, listeners see that you aren’t taking requests.'
+
+const QUALITY_HELP =
+  'The most that’s sent. Tracks above it are converted, and use less of the server’s upload. A change is heard from the next track.'
+
+/** What listeners are sent, up to what the admin allows public links. */
+function QualityPick({ value, onChange }: { value: Quality; onChange: (quality: Quality) => void }) {
+  const options = qualitiesTo(useSharing().data?.quality ?? 'original')
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="shrink-0 font-medium">
+        <Help text={QUALITY_HELP}>Quality</Help>
+      </span>
+      <Select<Quality>
+        label="Quality"
+        value={options.some((o) => o.value === value) ? value : options[0].value}
+        options={options}
+        onChange={onChange}
+      />
+    </div>
+  )
+}
+
+type Can = Broadcast['can']
+type Asks = { from_playlist: number | null; auto_add: boolean }
+
+/** Where listeners may ask from, and whether the top request goes in by itself. */
+function AskOptions({ libraryId, value, onChange }: { libraryId: number; value: Asks; onChange: (change: Partial<Asks>) => void }) {
+  const built = usePlaylists(libraryId).data ?? []
+  const others = useOtherPlaylists(libraryId).data ?? []
+  const lists = [
+    ...built.flatMap((p) => (p.playlist_key === null ? [] : [{ value: p.playlist_key, label: p.name }])),
+    ...others.map((p) => ({ value: p.key, label: p.title })),
+  ].sort((a, b) => a.label.localeCompare(b.label))
+  const chosen = value.from_playlist ?? 0
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <span className="shrink-0 font-medium">They can ask from</span>
+        <Select
+          label="They can ask from"
+          value={chosen}
+          options={[
+            { value: 0, label: 'Your library' },
+            ...lists,
+            ...(chosen && !lists.some((l) => l.value === chosen) ? [{ value: chosen, label: 'A playlist' }] : []),
+          ]}
+          onChange={(key) => onChange({ from_playlist: key || null })}
+        />
+      </div>
+      <SwitchRow
+        label="Add the top request by itself"
+        help={AUTO_HELP}
+        on={value.auto_add}
+        onChange={(auto_add) => onChange({ auto_add })}
+      />
+    </>
+  )
+}
+
 export function BroadcastButton({ libraryId, onStart }: { libraryId: number; onStart: () => void }) {
   const on = useBroadcast(libraryId, true).data
-  const tip = on ? `On air · ${formatCount(on.listeners)} listening` : 'Broadcast'
+  const asked = on?.requests.length ?? 0
+  const tip = on
+    ? `On air · ${formatCount(on.listeners)} listening${asked ? ` · ${asked} request${asked === 1 ? '' : 's'}` : ''}`
+    : 'Broadcast'
   return (
     <Tooltip content={tip}>
       <button
         type="button"
         aria-label={tip}
         onClick={() => (on ? setPanel('broadcast') : onStart())}
-        className={`${roundButton} ${on ? 'bg-danger text-white hover:!bg-danger hover:!text-white' : 'bg-surface/50 text-muted'}`}
+        className={`${roundButton} relative ${on ? 'bg-danger text-white hover:!bg-danger hover:!text-white' : 'bg-surface/50 text-muted'}`}
       >
         <OnAirMark />
+        {asked > 0 && (
+          <span
+            aria-hidden
+            className="absolute -right-1 -top-1 min-w-4.5 rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-4.5 text-on-accent tabular-nums"
+          >
+            {asked}
+          </span>
+        )}
       </button>
     </Tooltip>
   )
@@ -55,7 +135,15 @@ export function BroadcastButton({ libraryId, onStart }: { libraryId: number; onS
 export function BroadcastDialog({ libraryId, onClose }: { libraryId: number; onClose: () => void }) {
   const qc = useQueryClient()
   const other = useControlled()
-  const [body, setBody] = useState<BroadcastStart>({ show_queue: true, most: 20, lasts: 'stop' })
+  const [body, setBody] = useState<BroadcastStart>({
+    show_queue: true,
+    most: 20,
+    lasts: 'stop',
+    quality: 'original',
+    can: 'listen',
+    from_playlist: null,
+    auto_add: false,
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const start = async () => {
@@ -81,12 +169,40 @@ export function BroadcastDialog({ libraryId, onClose }: { libraryId: number; onC
         <p className="text-muted">
           Anyone with the link hears what you play, as you play it. They don’t need to sign in, and can’t download anything.
         </p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="What listeners can do">
+          {(
+            [
+              ['listen', 'Only listen', 'They hear what you play.'],
+              ['request', 'Request tracks', 'They ask and vote. You choose what goes in.'],
+            ] as [Can, string, string][]
+          ).map(([can, name, about]) => (
+            <button
+              key={can}
+              type="button"
+              role="radio"
+              aria-checked={body.can === can}
+              onClick={() => setBody({ ...body, can })}
+              className={choiceTile(body.can === can)}
+            >
+              <span className="block font-semibold">{name}</span>
+              <span className="text-xs text-muted">{about}</span>
+            </button>
+          ))}
+        </div>
+        {body.can === 'request' && (
+          <AskOptions
+            libraryId={libraryId}
+            value={{ from_playlist: body.from_playlist ?? null, auto_add: body.auto_add }}
+            onChange={(change) => setBody({ ...body, ...change })}
+          />
+        )}
         <SwitchRow
           label="Show what’s coming up"
           help={SHOW_HELP}
           on={body.show_queue}
           onChange={(show_queue) => setBody({ ...body, show_queue })}
         />
+        <QualityPick value={body.quality} onChange={(quality) => setBody({ ...body, quality })} />
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
           <span className="font-medium">
             <Help text={MOST_HELP}>Listeners at once, at most</Help>
@@ -203,12 +319,67 @@ function Mine({ libraryId, cast }: { libraryId: number; cast: Broadcast }) {
           </Button>
         </div>
       )}
+      {cast.can === 'request' && (
+        <section>
+          <div className="flex items-center gap-3">
+            <h3 className="flex-1 font-display text-lg font-bold">Requests</h3>
+            <span className="text-muted">
+              <Help text={OPEN_HELP}>{cast.requests_open ? 'Open' : 'Closed'}</Help>
+            </span>
+            <Switch
+              label="Take requests"
+              on={cast.requests_open}
+              onChange={(requests_open) => void run(() => changeBroadcast(libraryId, { requests_open }))}
+            />
+          </div>
+          {cast.requests.length ? (
+            <ul className="mt-2 space-y-1">
+              {cast.requests.map((r) => (
+                <Asked
+                  key={r.id}
+                  libraryId={libraryId}
+                  request={r}
+                  busy={busy}
+                  onAnswer={(what) => void run(() => answerRequest(libraryId, r.id, what))}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-muted">No requests waiting.</p>
+          )}
+        </section>
+      )}
+      <Segmented
+        label="What listeners can do"
+        className="w-full"
+        value={cast.can}
+        options={[
+          ['listen', 'Only listen'],
+          ['request', 'Request tracks'],
+        ]}
+        onChange={(can) => void run(() => changeBroadcast(libraryId, { can }))}
+      />
+      {cast.can === 'request' && (
+        <AskOptions
+          libraryId={libraryId}
+          value={{ from_playlist: cast.from_playlist, auto_add: cast.auto_add }}
+          onChange={(change) =>
+            void run(() =>
+              changeBroadcast(
+                libraryId,
+                'from_playlist' in change ? { from_playlist: change.from_playlist ?? 0 } : { auto_add: change.auto_add },
+              ),
+            )
+          }
+        />
+      )}
       <SwitchRow
         label="Show what’s coming up"
         help={SHOW_HELP}
         on={cast.show_queue}
         onChange={(show_queue) => void run(() => changeBroadcast(libraryId, { show_queue }))}
       />
+      <QualityPick value={cast.quality} onChange={(quality) => void run(() => changeBroadcast(libraryId, { quality }))} />
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">
           <Help text={MOST_HELP}>Listeners at once, at most</Help>
@@ -222,5 +393,66 @@ function Mine({ libraryId, cast }: { libraryId: number; cast: Broadcast }) {
       </div>
       {error && <Notice tone="error">{error}</Notice>}
     </div>
+  )
+}
+
+const ANSWERS = [
+  { what: 'add', tip: 'Add to the queue', name: (t: string) => `Add ${t} to the queue`, d: 'M12 5v14M5 12h14' },
+  { what: 'remove', tip: 'Remove the request', name: (t: string) => `Remove ${t}`, d: 'm6 6 12 12M18 6 6 18' },
+  {
+    what: 'block',
+    tip: 'Take no more requests from whoever asked',
+    name: (t: string) => `Block whoever asked for ${t}`,
+    d: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM6 6l12 12',
+  },
+] as const
+
+/** A request waiting: its votes, and what to do with it. */
+function Asked({
+  libraryId,
+  request: r,
+  busy,
+  onAnswer,
+}: {
+  libraryId: number
+  request: BroadcastRequest
+  busy: boolean
+  onAnswer: (what: 'add' | 'remove' | 'block') => void
+}) {
+  const src = imageUrl(libraryId, r.thumb, 96)
+  return (
+    <li className="flex items-center gap-2.5 py-1">
+      {src ? (
+        <img src={src} alt="" className="size-9 shrink-0 rounded object-cover" />
+      ) : (
+        <span className="size-9 shrink-0 rounded bg-surface-2" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{r.title}</span>
+        <span className="block truncate text-xs text-muted">{[r.artist, r.by].filter(Boolean).join(' · ')}</span>
+      </span>
+      <Tooltip content={`${r.votes} vote${r.votes === 1 ? '' : 's'}`}>
+        <span className="px-1 font-semibold text-muted tabular-nums">{r.votes}</span>
+      </Tooltip>
+      <span className="flex shrink-0">
+        {ANSWERS.map(({ what, tip, name, d }) => (
+          <Tooltip key={what} content={tip}>
+            <button type="button" aria-label={name(r.title)} disabled={busy} onClick={() => onAnswer(what)} className={iconButton}>
+              <svg
+                viewBox="0 0 24 24"
+                className="size-4.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d={d} />
+              </svg>
+            </button>
+          </Tooltip>
+        ))}
+      </span>
+    </li>
   )
 }

@@ -1,13 +1,14 @@
 """Broadcasts (humpback.broadcasts): off until an admin allows them; whoever has the link hears
 what the broadcaster's player plays, from where it is, only while their line's open and there's
 room; they get the tracks around the one playing and nothing else; the broadcast moves with the
-music, and once it's stopped the link does nothing."""
+music, and once it's stopped the link does nothing. When they may, listeners ask for tracks and
+vote: only the broadcaster, or the votes when that's on, put one in the queue."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,16 @@ from humpback import broadcasts, origins, sharing
 from humpback.api.routes.broadcasts import broadcast_line
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Artist, Broadcast, BroadcastListener, NowPlaying, Track
+from humpback.db.models import (
+    Artist,
+    Broadcast,
+    BroadcastListener,
+    BroadcastRequest,
+    NowPlaying,
+    OwnPlaylist,
+    OwnQueue,
+    Track,
+)
 from humpback.player import commands
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_own_library import folder  # noqa: F401 - a fixture
@@ -40,14 +50,15 @@ def _fresh() -> Iterator[None]:
 class Line:
     """A listener's page, with its line open."""
 
-    def __init__(self, token: str, back: str | None = None) -> None:
+    def __init__(self, token: str, back: str | None = None, visitor: str | None = None) -> None:
         self.token = token
         self.back = back
+        self.visitor = visitor
         self.heard: list[tuple[str, Any]] = []
 
     async def __aenter__(self) -> Line:
         async with get_sessionmaker()() as db:
-            answer = await broadcast_line(self.token, db, get_settings(), self.back)
+            answer = await broadcast_line(self.token, db, get_settings(), self.back, self.visitor)
         self._body: AsyncIterator[Any] = answer.body_iterator  # type: ignore[assignment]
         self._reader = asyncio.create_task(self._read())
         return self
@@ -69,6 +80,12 @@ class Line:
                     return data
             await asyncio.sleep(0.05)
         raise AssertionError(f"No {kind}: {self.heard}")
+
+    async def until(self, true: Callable[[Any], bool]) -> Any:
+        """The first `now` of which this is true."""
+        while True:
+            if true(now := await self.hears("now")):
+                return now
 
     async def __aexit__(self, *_: object) -> None:
         self._reader.cancel()
@@ -287,6 +304,41 @@ async def test_a_listener_can_only_take_so_much(
         assert got.status_code == 429
 
 
+async def test_the_quality_is_the_broadcasters_under_the_admins(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder)
+    url = base.removesuffix("/player") + "/broadcast"
+    stream = f"/api/broadcast/{token}/tracks/{queue['items'][0]['item_id']}/stream"
+    async with get_sessionmaker()() as db:  # (as big as a lossless file)
+        await db.execute(update(Track).values(file_size=30_000_000, duration_ms=240_000))
+        await db.commit()
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        assert (await line.hears("now"))["quality"] == "original"
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+
+        async def sent(quality: str) -> httpx.Response:
+            return await client_for(app).get(stream, params={"listener": me, "quality": quality})
+
+        assert (await sent("original")).headers["content-type"] == "audio/flac"
+        lower = await owner.patch(url, json={"quality": "128"}, headers=HEAD)
+        assert lower.json()["quality"] == "128"
+        await line.until(lambda n: n["quality"] == "128")
+        # The rest of a track isn't sent in another quality than its start.
+        assert (await sent("original")).status_code == 409
+        assert (await sent("128")).headers["content-type"] == "audio/mp4"
+        # Never above the admin's.
+        await owner.put(
+            "/api/admin/sharing", json={"broadcasts": True, "quality": "96"}, headers=CSRF
+        )
+        assert (await owner.get(url)).json()["quality"] == "96"
+        assert (await sent("128")).status_code == 409
+
+
 async def test_it_moves_with_the_music(
     app: FastAPI,
     plex: FakePlex,
@@ -399,3 +451,269 @@ async def test_old_ones_are_cleared_away(
         await broadcasts.clear_away(db)
         assert await db.scalar(select(Broadcast)) is None
         assert sharing.token_hash(token)
+
+
+# --- requests and votes ---
+
+
+async def _titles(owner: httpx.AsyncClient, base: str, queue: Any) -> list[str]:
+    got = await owner.get(f"{base}/queues/{queue['queue_id']}", headers=HEAD)
+    return [i["title"] for i in got.json()["items"]]
+
+
+async def _others(queue: Any) -> dict[str, int]:
+    """The library's tracks that aren't in the queue, by title."""
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(select(Track.title, Track.item_key).order_by(Track.item_key))
+    there = {i["title"] for i in queue["items"]}
+    return {title: key for title, key in rows if title not in there}
+
+
+async def test_listeners_ask_and_vote_and_the_broadcaster_adds(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder, can="request")
+    url = base.removesuffix("/player") + "/broadcast"
+    others = await _others(queue)
+    title, key = next(iter(others.items()))
+    stranger = client_for(app)
+    live = f"/api/broadcast/{token}"
+
+    async def ask(who: str, key: int, name: str | None = None) -> httpx.Response:
+        body = {"listener": who, "key": key, "name": name}
+        return await stranger.post(f"{live}/requests", json=body, headers=CSRF)
+
+    # Only with a line open.
+    assert (await ask("made-up", key)).status_code == 403
+    no = await stranger.get(f"{live}/search", params={"listener": "made-up", "q": title})
+    assert no.status_code == 403
+    async with (
+        Line(token, visitor="a" * 20) as sam,
+        Line(token, visitor="b" * 20) as alex,
+    ):
+        one = (await sam.hears("hello"))["listener"]
+        two = (await alex.hears("hello"))["listener"]
+        now = await sam.hears("now")
+        assert (now["can"], now["requests_open"], now["requests"]) == ("request", True, [])
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+
+        found = await stranger.get(f"{live}/search", params={"listener": one, "q": title})
+        assert found.status_code == 200, found.text
+        assert (found.json()[0]["title"], found.json()[0]["on"]) == (title, None)
+        # What it can say of a track, and no more.
+        assert set(found.json()[0]) == {"key", "title", "artist", "album", "duration_ms", "on"}
+        playing = await stranger.get(
+            f"{live}/search", params={"listener": one, "q": "karma police"}
+        )
+        assert [f["on"] for f in playing.json()] == ["playing"]
+        assert (await ask(one, queue["key"])).status_code == 409  # (it's on already)
+        assert (await ask(one, 999_999)).status_code == 409
+
+        assert (await ask(one, key, "  Sam\n ")).status_code == 204
+        [asked] = (await alex.until(lambda n: n["requests"]))["requests"]
+        assert (asked["title"], asked["by"], asked["votes"], asked["voted"]) == (
+            title,
+            "Sam",
+            1,
+            False,
+        )
+        [mine] = (await sam.until(lambda n: n["requests"]))["requests"]
+        assert mine["voted"] is True
+        cover = await stranger.get(f"{live}/found/{key}/cover")
+        assert cover.status_code in (200, 404)
+
+        # Asked for again, it's a vote; and a vote counts once.
+        assert (await ask(two, key, "Alex")).status_code == 204
+        vote = f"{live}/requests/{asked['id']}/vote"
+        for _ in range(2):
+            got = await stranger.put(vote, json={"listener": two, "on": True}, headers=CSRF)
+            assert got.status_code == 204
+        [waiting] = (await owner.get(url)).json()["requests"]
+        assert (waiting["votes"], waiting["by"], waiting["item_key"]) == (2, "Sam", key)
+        await stranger.put(vote, json={"listener": two, "on": False}, headers=CSRF)
+        assert (await owner.get(url)).json()["requests"][0]["votes"] == 1
+        # Nothing's in the queue until the broadcaster says so.
+        assert title not in await _titles(owner, base, queue)
+
+        out = await owner.post(f"{url}/requests/{asked['id']}/add", headers=HEAD)
+        assert out.status_code == 200 and out.json()["requests"] == []
+        assert (await _titles(owner, base, queue))[-1] == title
+        coming = (await sam.until(lambda n: n["coming"][-1]["requested"]))["coming"]
+        assert coming[-1]["title"] == title
+        # The player's told that its queue changed.
+        told = (await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)).json()
+        assert "queue" in [c["command"] for c in told["commands"]]
+        read = await owner.get(f"{base}/queues/{queue['queue_id']}", headers=HEAD)
+        last = read.json()["items"][-1]
+        assert (last["requested"], last["added_by"]) == (True, "you")
+
+
+async def test_requests_closed_blocked_and_turned_off(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder)
+    url = base.removesuffix("/player") + "/broadcast"
+    keys = list((await _others(queue)).values())
+    stranger = client_for(app)
+    asks = f"/api/broadcast/{token}/requests"
+    async with Line(token, visitor="a" * 20) as sam:
+        me = (await sam.hears("hello"))["listener"]
+        body = {"listener": me, "key": keys[0]}
+        # Only to listen to, unless the broadcaster says otherwise.
+        assert (await stranger.post(asks, json=body, headers=CSRF)).status_code == 404
+        await owner.patch(url, json={"can": "request", "requests_open": False}, headers=HEAD)
+        shut = await stranger.post(asks, json=body, headers=CSRF)
+        assert (shut.status_code, shut.json()["detail"]) == (409, broadcasts.CLOSED)
+        await owner.patch(url, json={"requests_open": True}, headers=HEAD)
+        assert (await stranger.post(asks, json=body, headers=CSRF)).status_code == 204
+        [asked] = (await owner.get(url)).json()["requests"]
+        # Taken away, and asked for again.
+        gone = await owner.delete(f"{url}/requests/{asked['id']}", headers=HEAD)
+        assert gone.json()["requests"] == []
+        assert (await stranger.post(asks, json=body, headers=CSRF)).status_code == 204
+        [asked] = (await owner.get(url)).json()["requests"]
+        out = await owner.post(f"{url}/requests/{asked['id']}/block", headers=HEAD)
+        assert out.json()["requests"] == []
+        assert (await stranger.post(asks, json=body, headers=CSRF)).status_code == 409
+        looked = await stranger.get(
+            f"/api/broadcast/{token}/search", params={"listener": me, "q": "a"}
+        )
+        assert looked.json() == []
+    # Back on the same browser: still not. On another: as anyone.
+    async with Line(token, visitor="a" * 20) as again, Line(token, visitor="b" * 20) as alex:
+        await again.hears("hello")
+        assert (await again.hears("now"))["requests_open"] is False
+        await alex.hears("hello")
+        assert (await alex.hears("now"))["requests_open"] is True
+
+
+async def test_only_so_many_requests_each(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    _hub: None,
+) -> None:
+    monkeypatch.setattr(broadcasts, "EACH_WAITING", 1)
+    _, _, queue, token = await _on_air(app, plex, folder, can="request")
+    first, second = list((await _others(queue)).values())[:2]
+    stranger = client_for(app)
+    asks = f"/api/broadcast/{token}/requests"
+    async with Line(token, visitor="a" * 20) as sam:
+        me = (await sam.hears("hello"))["listener"]
+        assert (
+            await stranger.post(asks, json={"listener": me, "key": first}, headers=CSRF)
+        ).status_code == 204
+        more = await stranger.post(asks, json={"listener": me, "key": second}, headers=CSRF)
+        assert more.status_code == 409
+
+
+async def test_only_from_the_playlist(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder, can="request")
+    url = base.removesuffix("/player") + "/broadcast"
+    (inside, key), (outside, other) = list((await _others(queue)).items())[:2]
+    async with get_sessionmaker()() as db:
+        track = await db.scalar(select(Track).where(Track.item_key == key))
+        user = await db.scalar(select(Broadcast.user_id))
+        assert track is not None and user is not None
+        db.add(
+            OwnPlaylist(
+                id=77_777,
+                library_id=track.library_id,
+                user_id=user,
+                title="Late night",
+                track_keys=[key],
+            )
+        )
+        await db.commit()
+    assert (await owner.patch(url, json={"from_playlist": 88_888}, headers=HEAD)).status_code == 404
+    set_to = await owner.patch(url, json={"from_playlist": 77_777}, headers=HEAD)
+    assert set_to.json()["from_playlist"] == 77_777
+    stranger = client_for(app)
+    live = f"/api/broadcast/{token}"
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        assert (await line.hears("now"))["look_in"] == "Late night"
+
+        async def finds(q: str) -> list[str]:
+            got = await stranger.get(f"{live}/search", params={"listener": me, "q": q})
+            return [f["title"] for f in got.json()]
+
+        assert await finds(inside) == [inside]
+        assert await finds(outside) == []
+        no = await stranger.post(
+            f"{live}/requests", json={"listener": me, "key": other}, headers=CSRF
+        )
+        assert no.status_code == 409
+        assert (await stranger.get(f"{live}/found/{other}/cover")).status_code == 404
+        # The playlist gone: nothing to ask for, not everything.
+        async with get_sessionmaker()() as db:
+            await db.delete(await db.get(OwnPlaylist, 77_777))
+            await db.commit()
+        assert await finds(inside) == []
+        whole = await owner.patch(url, json={"from_playlist": 0}, headers=HEAD)
+        assert whole.json()["from_playlist"] is None
+        assert outside in await finds(outside)
+
+
+async def test_the_top_request_goes_in_by_itself(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder, can="request")
+    url = base.removesuffix("/player") + "/broadcast"
+    (_, key), (liked, better) = list((await _others(queue)).items())[:2]
+    stranger = client_for(app)
+    live = f"/api/broadcast/{token}"
+    async with Line(token, visitor="a" * 20) as sam, Line(token, visitor="b" * 20) as alex:
+        one = (await sam.hears("hello"))["listener"]
+        two = (await alex.hears("hello"))["listener"]
+        for who, what in ((one, key), (one, better), (two, better)):
+            got = await stranger.post(
+                f"{live}/requests", json={"listener": who, "key": what}, headers=CSRF
+            )
+            assert got.status_code == 204
+        assert len((await owner.get(url)).json()["requests"]) == 2
+        # One's lined up: there's room for one more, the one with the most votes.
+        on = await owner.patch(url, json={"auto_add": True}, headers=HEAD)
+        assert [r["item_key"] for r in on.json()["requests"]] == [key]
+        assert (await _titles(owner, base, queue))[-1] == liked
+        # On to the next track: room for the other, and the player hears in the answer.
+        second = queue["items"][1]
+        body = {**_timeline(queue), "item_id": second["item_id"], "item_key": second["item_key"]}
+        before = (await owner.get(f"{base}/queues/{queue['queue_id']}", headers=HEAD)).json()
+        told = await owner.post(f"{base}/timeline", json=body, headers=HEAD)
+        assert told.json()["queue_version"] > before["version"]
+        assert (await owner.get(url)).json()["requests"] == []
+    async with get_sessionmaker()() as db:
+        assert await db.scalar(select(BroadcastRequest)) is None
+
+
+def test_with_a_radio_on_requests_go_before_its_own() -> None:
+    queue = OwnQueue(
+        items=[[1, 10], [2, 20], [3, 30], [4, 40]],
+        marks={"1": "station", "2": "station", "3": "station", "4": "station"},
+        station={"name": "A radio"},
+    )
+    # After the next one, on its way already; then after the last one somebody chose.
+    assert broadcasts._goes_after(queue, 1) == 2
+    queue.items = [[1, 10], [2, 20], [5, 50], [3, 30], [4, 40]]
+    queue.marks = {**queue.marks, "5": "request"}
+    assert broadcasts._goes_after(queue, 1) == 5
+    assert broadcasts._lined_up(queue, 1) == [5]
+    # Without a radio, at the end.
+    queue.station = None
+    assert broadcasts._goes_after(queue, 1) is None
