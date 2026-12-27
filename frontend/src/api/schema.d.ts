@@ -29811,7 +29811,7 @@ export interface components {
             added_at: string | null;
             /**
              * Popularity
-             * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex).
+             * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex, else ListenBrainz's on the same scale).
              */
             popularity: number | null;
             /**

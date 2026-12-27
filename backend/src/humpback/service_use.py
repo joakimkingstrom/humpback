@@ -58,6 +58,7 @@ HOSTS: dict[str, str] = {
     "unsplash.com": "unsplash",
     "ipify.org": "ipify",
     "lrclib.net": "lrclib",
+    "listenbrainz.org": "listenbrainz",
 }
 
 

@@ -440,7 +440,8 @@ class NetworkFilled(Base):
         String(16), primary_key=True
     )  # similar | styles | moods | popularity
     filled_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
-    # Who it's filled by: None, the open network's agreement; a paired server's
+    # Who it's filled by: None, the open network's agreement; "listenbrainz", for popularity
+    # (humpback.popularity_sources); a paired server's
     # (humpback.federation.friends.giver), taken out with what that server gave.
     given_by: Mapped[str | None] = mapped_column(String(32), index=True)
 

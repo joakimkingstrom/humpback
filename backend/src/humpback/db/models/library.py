@@ -81,7 +81,8 @@ class _LibraryItem:
     art: Mapped[str | None] = mapped_column(Text)
     added_at: Mapped[dt.datetime | None]
     plex_updated_at: Mapped[dt.datetime | None]
-    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from
+    # Tracks: Plex `ratingCount` (Last.fm listeners), else ListenBrainz's on the same scale
+    # (humpback.popularity_sources). Albums / artists: derived from
     # their tracks, see humpback.sync.popularity.
     popularity: Mapped[int | None] = mapped_column(BigInteger)
     last_seen_at: Mapped[dt.datetime]

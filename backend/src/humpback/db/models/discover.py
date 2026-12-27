@@ -103,6 +103,19 @@ class ReleaseGroup(Base):
     released: Mapped[dt.date | None] = mapped_column(Date)
 
 
+class ArtistCount(Base):
+    """How many listen to an artist's songs, as a source counts them (`source`:
+    "listenbrainz"): `titles` is normalise_title(title) → listeners, the most listened to
+    first. By the artist's MBID, for every library (humpback.popularity_sources)."""
+
+    __tablename__ = "artist_counts"
+
+    artist_mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    source: Mapped[str] = mapped_column(String(16), primary_key=True)
+    titles: Mapped[dict[str, int]] = mapped_column(JSONB)
+    checked_at: Mapped[dt.datetime]
+
+
 class ArtistReleaseCheck(Base):
     """When an artist's release groups were last read from MusicBrainz."""
 

@@ -115,7 +115,7 @@ export function TrackList({
               )}
               {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.item_key} cover={t.cover_of} />}
             </span>
-            <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
+            <Tooltip content="Listeners" className="hidden w-14 justify-end sm:inline-flex">
               <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
             </Tooltip>
             {showListens && (

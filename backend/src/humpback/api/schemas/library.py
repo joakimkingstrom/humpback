@@ -271,7 +271,8 @@ class TrackRow(BaseModel):
     user_rating: float | None = Field(description="0-10.")
     added_at: dt.datetime | None
     popularity: int | None = Field(
-        description="Popularity: a count of listeners (Last.fm's, where it came over from Plex)."
+        description="Popularity: a count of listeners (Last.fm's, where it came over from Plex, "
+        "else ListenBrainz's on the same scale)."
     )
     genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
     format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")

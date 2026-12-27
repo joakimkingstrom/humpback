@@ -45,7 +45,7 @@ export const TABS: Tab[] = [
                 slug: 'tuning',
                 label: 'Tuning',
                 who: 'admin',
-                keywords: 'popularity Last.fm listeners top tracks top artists preview ranking',
+                keywords: 'popularity Last.fm ListenBrainz listeners top tracks top artists preview ranking',
               },
               {
                 slug: 'tools',
@@ -142,7 +142,7 @@ export const TABS: Tab[] = [
                 about:
                   'What the library is looked up with: releases and artists, identifying files by their sound, finding which tracks are covers, and lyrics.',
                 keywords:
-                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics',
+                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics ListenBrainz popularity',
               },
               {
                 slug: 'artwork',

@@ -10,6 +10,7 @@ beforeEach(() => {
   services = [
     { id: 'fanart', configured: true, enabled: true },
     { id: 'lrclib', configured: true, enabled: true },
+    { id: 'listenbrainz', configured: true, enabled: true },
   ]
   puts = []
   vi.stubGlobal(
@@ -21,7 +22,7 @@ beforeEach(() => {
       if (input.method === 'PUT') {
         const body = await input.json()
         puts.push({ path, body })
-        services = services.map((s) => (s.id === 'lrclib' ? { ...s, enabled: body.enabled } : s))
+        services = services.map((s) => (path.endsWith(`/${s.id}`) ? { ...s, enabled: body.enabled } : s))
       }
       return json(services)
     }),
@@ -46,4 +47,16 @@ it('has LRCLIB on, with its requests, and turns it off', async () => {
   fireEvent.click(on)
   await waitFor(() => expect(puts).toEqual([{ path: '/api/admin/services/lrclib', body: { enabled: false } }]))
   await waitFor(() => expect(screen.getByRole('switch', { name: /LRCLIB/ })).toHaveAttribute('aria-checked', 'false'))
+})
+
+it('turns ListenBrainz off by itself', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LyricsSourcesCard />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('switch', { name: /ListenBrainz/ }))
+  await waitFor(() => expect(puts).toEqual([{ path: '/api/admin/services/listenbrainz', body: { enabled: false } }]))
+  await waitFor(() => expect(screen.getByRole('switch', { name: /ListenBrainz/ })).toHaveAttribute('aria-checked', 'false'))
+  expect(screen.getByRole('switch', { name: /LRCLIB/ })).toHaveAttribute('aria-checked', 'true')
 })
