@@ -42,6 +42,7 @@ from humpback.db.models import (
     Album,
     Artist,
     Broadcast,
+    BroadcastAdded,
     BroadcastBlock,
     BroadcastListener,
     BroadcastRequest,
@@ -69,6 +70,8 @@ A_SECOND = 1_000_000
 
 MOST_WAITING = 50  # requests on one broadcast
 EACH_WAITING = 5  # and from one listener
+MOST_ADDED = 30  # tracks added by listeners, still to come
+EACH_ADDED = 3  # and by one listener
 FOUND = 12  # a search's results
 LINED_UP = 2  # fewer than this ahead: the top request goes in by itself
 
@@ -210,6 +213,7 @@ class OnAir:
     at: int = 0
     requested: frozenset[int] = frozenset()  # the items listeners asked for
     fades: dict[str, Any] = dataclasses.field(default_factory=dict)  # (NowPlaying.fades)
+    queue_id: int | None = None
 
     def near(self) -> dict[int, int]:
         """The playing item and those either side: what a listener may be sent."""
@@ -243,6 +247,7 @@ async def on_air(db: AsyncSession, cast: Broadcast, library_id: int) -> OnAir:
         at,
         frozenset(int(i) for i, by in queue.marks.items() if by == "request"),
         row.fades or {},
+        queue.id,
     )
 
 
@@ -430,8 +435,8 @@ async def _hold(db: AsyncSession, cast: Broadcast) -> None:
     await db.execute(select(Broadcast.id).where(Broadcast.id == cast.id).with_for_update())
 
 
-async def _taking(db: AsyncSession, cast: Broadcast, visitor: str) -> None:
-    if cast.can != "request" or not cast.requests_open or await blocked(db, cast.id, visitor):
+async def _taking(db: AsyncSession, cast: Broadcast, visitor: str, can: str = "request") -> None:
+    if cast.can != can or not cast.requests_open or await blocked(db, cast.id, visitor):
         raise Refused(CLOSED)
 
 
@@ -544,7 +549,11 @@ async def block(db: AsyncSession, cast: Broadcast, request_id: int) -> None:
     row = await _request(db, cast, request_id)
     if row is None:
         return
-    visitor = row.visitor
+    await _block(db, cast, row.visitor)
+    await requests_changed(db, cast)
+
+
+async def _block(db: AsyncSession, cast: Broadcast, visitor: str) -> None:
     await db.execute(
         insert(BroadcastBlock)
         .values(broadcast_id=cast.id, visitor=visitor)
@@ -562,7 +571,6 @@ async def block(db: AsyncSession, cast: Broadcast, request_id: int) -> None:
         )
     )
     await _voteless_go(db, cast.id)
-    await requests_changed(db, cast)
 
 
 # --- into the queue ---------------------------------------------------------------------------
@@ -610,9 +618,12 @@ async def _playing_queue(
     return queue, row.item_id
 
 
-async def _put_in(db: AsyncSession, queue: OwnQueue, item_id: int, item_key: int) -> None:
-    if item_key not in (k for _, k in _ahead(queue, item_id)):  # (put in meanwhile)
-        own_queues.put_in(queue, [item_key], _goes_after(queue, item_id), mark="request")
+async def _put_in(db: AsyncSession, queue: OwnQueue, item_id: int, item_key: int) -> int | None:
+    """The track in the queue, after `item_id` as _goes_after has it: its new item (None: it
+    was put in meanwhile)."""
+    new = None
+    if item_key not in (k for _, k in _ahead(queue, item_id)):
+        [new] = own_queues.put_in(queue, [item_key], _goes_after(queue, item_id), mark="request")
     await db.execute(
         delete(BroadcastRequest).where(
             BroadcastRequest.item_key == item_key,
@@ -623,6 +634,7 @@ async def _put_in(db: AsyncSession, queue: OwnQueue, item_id: int, item_key: int
             ),
         )
     )
+    return new
 
 
 async def _tell(db: AsyncSession, cast: Broadcast, queue: OwnQueue) -> None:
@@ -678,3 +690,86 @@ async def top_request(
     else:
         await requests_changed(db, cast)
     return queue.version
+
+
+# --- added by listeners themselves ------------------------------------------------------------
+
+
+async def added(
+    db: AsyncSession, cast: Broadcast, queue_id: int | None, ahead: list[tuple[int, int]]
+) -> list[tuple[BroadcastAdded, int]]:
+    """What listeners put in the queue that's still to come (`ahead`: the items after the one
+    playing), in its order, with each track's key."""
+    if queue_id is None or not ahead:
+        return []
+    rows = await db.scalars(
+        select(BroadcastAdded).where(
+            BroadcastAdded.broadcast_id == cast.id, BroadcastAdded.queue_id == queue_id
+        )
+    )
+    theirs = {r.item_id: r for r in rows}
+    return [(theirs[i], k) for i, k in ahead if i in theirs]
+
+
+async def add(
+    db: AsyncSession,
+    cast: Broadcast,
+    conn: LibraryConnection,
+    visitor: str,
+    item_key: int,
+    name: str | None,
+) -> None:
+    """A listener puts a track in the queue on air, where a request would go. Everything's
+    looked at with the queue held, so two at once can't go over a limit. The caller commits."""
+    on = await _playing_queue(db, cast, conn.library_id)
+    await _taking(db, cast, visitor, "add")
+    if on is None:
+        raise Refused("Nothing is playing right now.")
+    queue, playing = on
+    ahead = _ahead(queue, playing)
+    if item_key in {k for _, k in ahead} | {int(k) for i, k in queue.items if int(i) == playing}:
+        raise Refused("That one's already coming up.")
+    if not await may_ask_for(db, cast, conn, item_key):
+        raise Refused("That one can't be added.")
+    there = await added(db, cast, queue.id, ahead)
+    if sum(row.visitor == visitor for row, _ in there) >= EACH_ADDED:
+        raise Refused("You have three tracks coming up. Add more once one has played.")
+    if len(there) >= MOST_ADDED:
+        raise Refused("There are plenty of tracks coming up. Try again later.")
+    new = await _put_in(db, queue, playing, item_key)
+    if new is not None:
+        db.add(
+            BroadcastAdded(
+                broadcast_id=cast.id,
+                queue_id=queue.id,
+                item_id=new,
+                visitor=visitor,
+                name=tidy_name(name),
+            )
+        )
+    await _tell(db, cast, queue)
+
+
+async def take_back(
+    db: AsyncSession, cast: Broadcast, library_id: int, item_id: int, *, block: bool = False
+) -> None:
+    """The broadcaster takes a track a listener added out of the queue, before it plays;
+    `block`: with all of theirs, and nothing more is taken from them. The caller commits."""
+    on = await _playing_queue(db, cast, library_id)
+    if on is None:
+        return
+    queue, playing = on
+    there = [row for row, _ in await added(db, cast, queue.id, _ahead(queue, playing))]
+    row = next((r for r in there if r.item_id == item_id), None)
+    if row is None and block:  # (it's playing by now, or has: whoever added it is still known)
+        row = await db.get(BroadcastAdded, (cast.id, queue.id, item_id))
+    if row is None:
+        return
+    visitor = row.visitor
+    out = [r for r in there if (r.visitor == visitor if block else r.item_id == item_id)]
+    own_queues.take_out(queue, [r.item_id for r in out])
+    for r in out:
+        await db.delete(r)
+    if block:
+        await _block(db, cast, visitor)
+    await _tell(db, cast, queue)

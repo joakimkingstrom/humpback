@@ -29,10 +29,12 @@ from humpback.api.routes.player_remote import SSE_HEADERS
 from humpback.api.routes.sharing import PUBLIC
 from humpback.api.schemas import (
     AboutTextOut,
+    BroadcastAddedOut,
     BroadcastChange,
     BroadcastIn,
     BroadcastOut,
     BroadcastRequestOut,
+    Can,
     LevelsOut,
     LyricsOut,
     OnAirAbout,
@@ -107,18 +109,25 @@ async def _out(
     row = await db.get(NowPlaying, (cast.user_id, cast.player))
     conn = await db.get(LibraryConnection, cast.connection_id)
     waiting = await broadcasts.waiting(db, cast.id) if cast.can == "request" else []
-    found = await broadcasts.shown(db, cast, conn, {w.item_key for w in waiting}) if conn else {}
+    air = await broadcasts.on_air(db, cast, library_id)
+    theirs = (
+        await broadcasts.added(db, cast, air.queue_id, air.items[air.at + 1 :])
+        if cast.can == "add"
+        else []
+    )
+    keys = {w.item_key for w in waiting} | {k for _, k in theirs}
+    found = await broadcasts.shown(db, cast, conn, keys) if conn else {}
     return BroadcastOut(
         token=token,
         address=chosen if chosen in links else (links[0] if links else None),
         player=cast.player,
         client=row.client if row else None,
-        on_air=(await broadcasts.on_air(db, cast, library_id)).state != "off",
+        on_air=air.state != "off",
         listeners=await broadcasts.listeners(db, cast.id),
         show_queue=cast.show_queue,
         most=cast.most,
         quality=await _quality(db, cast),
-        can="request" if cast.can == "request" else "listen",
+        can=_can(cast),
         from_playlist=cast.from_playlist,
         auto_add=cast.auto_add,
         requests_open=cast.requests_open,
@@ -136,9 +145,26 @@ async def _out(
             for w in waiting
             if (s := found.get(w.item_key)) is not None
         ],
+        added=[
+            BroadcastAddedOut(
+                item_id=row.item_id,
+                item_key=key,
+                title=s.track.title,
+                artist=s.artist,
+                album=s.album.title if s.album else None,
+                thumb=(s.album.thumb if s.album else None) or s.track.thumb,
+                by=row.name,
+            )
+            for row, key in theirs
+            if (s := found.get(key)) is not None
+        ],
         started_at=cast.started_at,
         expires_at=cast.expires_at,
     )
+
+
+def _can(cast: Broadcast) -> Can:
+    return "request" if cast.can == "request" else "add" if cast.can == "add" else "listen"
 
 
 async def _quality(db: AsyncSession, cast: Broadcast) -> transcode.Quality:
@@ -338,6 +364,41 @@ async def block_broadcast_requester(
     return await _out(db, settings, cipher, cast, conn.library_id)
 
 
+@router.delete("/added/{item_id}", response_model=BroadcastOut)
+async def remove_broadcast_added(
+    library_id: int,
+    item_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+) -> BroadcastOut:
+    """Take a track a listener added out of the queue, if it hasn't played yet."""
+    conn = await get_connection(db, user, library_id)
+    cast = await _mine(db, user, conn)
+    await broadcasts.take_back(db, cast, conn.library_id, item_id)
+    await db.commit()
+    return await _out(db, settings, cipher, cast, conn.library_id)
+
+
+@router.post("/added/{item_id}/block", response_model=BroadcastOut)
+async def block_broadcast_adder(
+    library_id: int,
+    item_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
+) -> BroadcastOut:
+    """Take no more tracks from whoever added this one: theirs that haven't played go. They
+    can still listen."""
+    conn = await get_connection(db, user, library_id)
+    cast = await _mine(db, user, conn)
+    await broadcasts.take_back(db, cast, conn.library_id, item_id, block=True)
+    await db.commit()
+    return await _out(db, settings, cipher, cast, conn.library_id)
+
+
 # --- a listener's page (no sign-in) -----------------------------------------------------------
 
 
@@ -355,7 +416,9 @@ async def _live(
     return cast, conn
 
 
-def _track(item: int, s: broadcasts.Shown, requested: bool = False) -> OnAirTrack:
+def _track(
+    item: int, s: broadcasts.Shown, requested: bool = False, by: str | None = None
+) -> OnAirTrack:
     return OnAirTrack(
         id=item,
         title=s.track.title,
@@ -365,6 +428,7 @@ def _track(item: int, s: broadcasts.Shown, requested: bool = False) -> OnAirTrac
         duration_ms=s.track.duration_ms,
         playable=s.playable,
         requested=requested,
+        by=by,
     )
 
 
@@ -380,8 +444,9 @@ async def _now(
     item, key = air.items[air.at]
     coming = air.coming()
     wanted = coming if cast.show_queue else coming[:1]
-    asking = cast.can == "request"
-    waiting = await broadcasts.waiting(db, cast.id, visitor) if asking else []
+    can = _can(cast)
+    asking = can != "listen"
+    waiting = await broadcasts.waiting(db, cast.id, visitor) if can == "request" else []
     keys = {key, *(k for _, k in wanted), *(w.item_key for w in waiting)}
     found = await broadcasts.shown(db, cast, conn, keys)
     if key not in found:
@@ -397,6 +462,11 @@ async def _now(
     if asking and cast.from_playlist is not None:
         playlist = await broadcasts.playlist_of(db, cast, conn.library_id)
         look_in = playlist.title if playlist else "a playlist"
+    names = (
+        {row.item_id: row.name for row, _ in await broadcasts.added(db, cast, air.queue_id, coming)}
+        if cast.show_queue
+        else {}
+    )
     next_id = coming[0][0] if after is not None and after.playable else None
     # (Said of the track that was next then: not when another is now.)
     handover = air.fades.get("handover")
@@ -411,11 +481,13 @@ async def _now(
         next_id=next_id,
         handover=handover,
         skipped=air.fades.get("skipped"),
-        coming=[_track(i, found[k], i in air.requested) for i, k in coming if k in found]
+        coming=[
+            _track(i, found[k], i in air.requested, names.get(i)) for i, k in coming if k in found
+        ]
         if cast.show_queue
         else None,
         quality=await _quality(db, cast),
-        can="request" if asking else "listen",
+        can=can,
         requests_open=taken,
         look_in=look_in,
         requests=[
@@ -835,9 +907,10 @@ async def broadcast_artist_picture(
 async def _asking(
     db: AsyncSession, settings: Settings, token: str, listener: str
 ) -> tuple[Broadcast, LibraryConnection, str]:
-    """A broadcast that takes requests, and who's asking: someone with their line open."""
+    """A broadcast that takes requests or tracks, and who's asking: someone with their line
+    open."""
     cast, conn = await _live(db, settings, token)
-    if cast.can != "request":
+    if cast.can == "listen":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This broadcast is only to listen to")
     visitor = await broadcasts.visitor_of(db, cast.id, listener)
     if visitor is None:
@@ -890,11 +963,12 @@ async def search_broadcast(
     dependencies=[rate_limit("broadcast-ask", limit=120, window=3600)],
 )
 async def ask_broadcast(token: str, body: OnAirAsk, db: DbDep, settings: SettingsDep) -> Response:
-    """Ask for a track (one that's been asked for already gets your vote). It's in the next
-    `now` down your line."""
+    """Ask for a track (one that's been asked for already gets your vote), or where listeners
+    add tracks themselves (`can`), put it in the queue. It's in the next `now` down your line."""
     cast, conn, visitor = await _asking(db, settings, token, body.listener)
     try:
-        await broadcasts.ask(db, cast, conn, visitor, body.key, body.name)
+        put = broadcasts.add if cast.can == "add" else broadcasts.ask
+        await put(db, cast, conn, visitor, body.key, body.name)
     except broadcasts.Refused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     await db.commit()
@@ -937,7 +1011,7 @@ async def broadcast_found_cover(
 ) -> RawResponse:
     """A small cover of a track that can be asked for, or that's waiting."""
     cast, conn = await _live(db, settings, token)
-    may = cast.can == "request" and (
+    may = cast.can != "listen" and (
         await broadcasts.may_ask_for(db, cast, conn, key)
         or key in {w.item_key for w in await broadcasts.waiting(db, cast.id)}
     )

@@ -10528,6 +10528,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/broadcast/added/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Broadcast Added
+         * @description Take a track a listener added out of the queue, if it hasn't played yet.
+         */
+        delete: operations["remove_broadcast_added_api_libraries__library_id__broadcast_added__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{library_id}/broadcast/added/{item_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block Broadcast Adder
+         * @description Take no more tracks from whoever added this one: theirs that haven't played go. They
+         *     can still listen.
+         */
+        post: operations["block_broadcast_adder_api_libraries__library_id__broadcast_added__item_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/broadcast/{token}/line": {
         parameters: {
             query?: never;
@@ -10702,8 +10743,8 @@ export interface paths {
         put?: never;
         /**
          * Ask Broadcast
-         * @description Ask for a track (one that's been asked for already gets your vote). It's in the next
-         *     `now` down your line.
+         * @description Ask for a track (one that's been asked for already gets your vote), or where listeners
+         *     add tracks themselves (`can`), put it in the queue. It's in the next `now` down your line.
          */
         post: operations["ask_broadcast_api_broadcast__token__requests_post"];
         delete?: never;
@@ -14191,6 +14232,32 @@ export interface components {
             sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive" | "servers")[] | null;
         };
         /**
+         * BroadcastAddedOut
+         * @description A track a listener added, still to come.
+         */
+        BroadcastAddedOut: {
+            /**
+             * Item Id
+             * @description Its place in the queue.
+             */
+            item_id: number;
+            /** Item Key */
+            item_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * By
+             * @description Who added it, if they said.
+             */
+            by: string | null;
+        };
+        /**
          * BroadcastChange
          * @description What to change on a broadcast (only what's sent).
          */
@@ -14207,7 +14274,7 @@ export interface components {
             /** Quality */
             quality?: ("original" | "cd" | "320" | "256" | "192" | "128" | "96") | null;
             /** Can */
-            can?: ("listen" | "request") | null;
+            can?: ("listen" | "request" | "add") | null;
             /**
              * From Playlist
              * @description 0: the library.
@@ -14260,11 +14327,11 @@ export interface components {
             quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
              * Can
-             * @description What listeners can do: only listen, or ask for tracks and vote for them.
+             * @description What listeners can do: only listen, ask for tracks and vote for them, or add them to the queue themselves.
              * @default listen
              * @enum {string}
              */
-            can: "listen" | "request";
+            can: "listen" | "request" | "add";
             /**
              * From Playlist
              * @description Where they may ask from: a playlist of yours (its `playlist_key`). None: the library, as your search has it.
@@ -14320,7 +14387,7 @@ export interface components {
              * Can
              * @enum {string}
              */
-            can: "listen" | "request";
+            can: "listen" | "request" | "add";
             /** From Playlist */
             from_playlist: number | null;
             /** Auto Add */
@@ -14332,6 +14399,11 @@ export interface components {
              * @description The most votes first.
              */
             requests: components["schemas"]["BroadcastRequestOut"][];
+            /**
+             * Added
+             * @description What listeners added, in the order it plays.
+             */
+            added?: components["schemas"]["BroadcastAddedOut"][];
             /**
              * Started At
              * Format: date-time
@@ -21220,10 +21292,10 @@ export interface components {
              * @default listen
              * @enum {string}
              */
-            can: "listen" | "request";
+            can: "listen" | "request" | "add";
             /**
              * Requests Open
-             * @description Requests and votes are taken.
+             * @description Requests and votes, or tracks, are taken.
              * @default false
              */
             requests_open: boolean;
@@ -21290,6 +21362,11 @@ export interface components {
              * @default false
              */
             requested: boolean;
+            /**
+             * By
+             * @description The listener who added it, if they said.
+             */
+            by?: string | null;
             /**
              * Playable
              * @description False: it plays from another server, which only sends it to its friends.
@@ -48960,6 +49037,70 @@ export interface operations {
             path: {
                 library_id: number;
                 request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_broadcast_added_api_libraries__library_id__broadcast_added__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_broadcast_adder_api_libraries__library_id__broadcast_added__item_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+                item_id: number;
             };
             cookie?: never;
         };

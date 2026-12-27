@@ -12,7 +12,7 @@ from humpback.api.schemas.player import Handover, SkipFade
 from humpback.player.transcode import Quality
 
 Lasts = Literal["stop", "1", "7"]
-Can = Literal["listen", "request"]
+Can = Literal["listen", "request", "add"]
 MOST_LISTENERS = 50
 
 
@@ -36,7 +36,8 @@ class BroadcastIn(BaseModel):
     )
     can: Can = Field(
         default="listen",
-        description="What listeners can do: only listen, or ask for tracks and vote for them.",
+        description="What listeners can do: only listen, ask for tracks and vote for them, or "
+        "add them to the queue themselves.",
     )
     from_playlist: int | None = Field(
         default=None,
@@ -78,6 +79,18 @@ class BroadcastRequestOut(BaseModel):
     votes: int
 
 
+class BroadcastAddedOut(BaseModel):
+    """A track a listener added, still to come."""
+
+    item_id: int = Field(description="Its place in the queue.")
+    item_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    by: str | None = Field(description="Who added it, if they said.")
+
+
 class BroadcastOut(BaseModel):
     """Your broadcast, while it's on."""
 
@@ -95,6 +108,9 @@ class BroadcastOut(BaseModel):
     auto_add: bool
     requests_open: bool
     requests: list[BroadcastRequestOut] = Field(description="The most votes first.")
+    added: list[BroadcastAddedOut] = Field(
+        default_factory=list, description="What listeners added, in the order it plays."
+    )
     started_at: dt.datetime
     expires_at: dt.datetime | None
 
@@ -109,6 +125,7 @@ class OnAirTrack(BaseModel):
     year: int | None = None
     duration_ms: int | None
     requested: bool = Field(default=False, description="A listener asked for it.")
+    by: str | None = Field(default=None, description="The listener who added it, if they said.")
     playable: bool = Field(
         description="False: it plays from another server, which only sends it to its friends."
     )
@@ -175,7 +192,9 @@ class OnAirOut(BaseModel):
         default="original", description="What tracks are sent as now: ask for them with it."
     )
     can: Can = Field(default="listen", description="What listeners can do.")
-    requests_open: bool = Field(default=False, description="Requests and votes are taken.")
+    requests_open: bool = Field(
+        default=False, description="Requests and votes, or tracks, are taken."
+    )
     look_in: str | None = Field(
         default=None, description="The playlist requests are from. None: the library."
     )

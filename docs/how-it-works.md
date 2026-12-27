@@ -1347,7 +1347,7 @@ Anyone with the link (`/live/{token}`) hears what the broadcaster plays, as they
 
 ### Requests and votes
 
-With `can = "request"`, listeners search for tracks, ask for them, and vote. These are the only public routes that write anything, and they only write to `broadcast_requests` and `broadcast_votes`: nothing a listener sends reaches the queue by itself.
+With `can = "request"`, listeners search for tracks, ask for them, and vote. These are the only public routes that write anything. In this mode they only write to `broadcast_requests` and `broadcast_votes`: nothing a listener sends reaches the queue by itself.
 
 - **What can be asked for** is what the broadcaster's own search finds (so My library, while that's what they see), or one playlist's tracks, and only those with a file here. The same conditions are checked again when a track is asked for. If the playlist is deleted there's nothing to ask for, rather than everything. A search gives title, artist, album, and length, and the track's key, which does nothing without signing in.
 - **Who's who.** The page makes up an id and keeps it in the browser (`visitor`), so a vote counts once and is still theirs after the page is opened again. Asking and voting need an open line, so there are never more voters than places. Someone who clears their browser gets a new vote: this is for friends, not elections. The id is never sent to anyone else.
@@ -1357,3 +1357,13 @@ With `can = "request"`, listeners search for tracks, ask for them, and vote. The
 - **The top request by itself** (`auto_add`): the one with the most votes (the oldest of equals) goes in when fewer than two tracks are lined up, not counting those a radio or a DJ picked. It's looked at as each track starts, and with each request and vote. The queue's row is always held before the broadcast's, so two at once can't lock each other out.
 - The player hears that its queue changed as from a remote (a `queue` command), or in the answer to its own timeline.
 - `QueueItemOut.requested` says a listener asked for it (`added_by` stays `you`, as released apps don't know another value). API level 56.
+
+### Tracks added by listeners
+
+With `can = "add"`, the same route (`POST /api/broadcast/{token}/requests`) puts the track in the queue at once (`broadcasts.add`). The listener only ever sends a track's key: the server decides where it goes, which is where a request would, and nothing of the queue can be moved or taken out by them.
+
+- **What can be added** is what could be asked for, checked again as it's added, and not what's playing or coming up already.
+- **Limits**, looked at with the queue's row held so two at once can't go over: three tracks still to come a listener, 30 from all of them, and per address the same 120 an hour as requests.
+- **Who added what** is kept in `broadcast_added` (the queue, the item, the visitor, and their name if they gave it), and shows in Coming up. Played tracks stay in the table, but don't count.
+- **The broadcaster** takes one out, or blocks whoever added it: all of theirs still to come go too. Only tracks listeners added can be taken out this way.
+- API level 60.

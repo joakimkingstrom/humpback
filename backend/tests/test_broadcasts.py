@@ -734,6 +734,84 @@ async def test_the_top_request_goes_in_by_itself(
         assert await db.scalar(select(BroadcastRequest)) is None
 
 
+async def test_listeners_add_tracks_themselves(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    _hub: None,
+) -> None:
+    monkeypatch.setattr(broadcasts, "EACH_ADDED", 1)
+    owner, base, queue, token = await _on_air(app, plex, folder, can="add")
+    url = base.removesuffix("/player") + "/broadcast"
+    (title, key), (other, another) = list((await _others(queue)).items())[:2]
+    stranger = client_for(app)
+    live = f"/api/broadcast/{token}"
+
+    async def add(who: str, key: int, name: str | None = None) -> httpx.Response:
+        body = {"listener": who, "key": key, "name": name}
+        return await stranger.post(f"{live}/requests", json=body, headers=CSRF)
+
+    before = await _titles(owner, base, queue)
+    assert (await add("made-up", key)).status_code == 403
+    async with (
+        Line(token, visitor="a" * 20) as sam,
+        Line(token, visitor="b" * 20) as alex,
+    ):
+        one = (await sam.hears("hello"))["listener"]
+        two = (await alex.hears("hello"))["listener"]
+        now = await sam.hears("now")
+        assert (now["can"], now["requests_open"], now["requests"]) == ("add", True, [])
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+        assert (await add(one, queue["key"])).status_code == 409  # (it's playing)
+        assert (await add(one, 999_999)).status_code == 409
+        assert (await stranger.get(f"{live}/found/{key}/cover")).status_code in (200, 404)
+
+        # In the queue at once, and everyone hears who by.
+        assert (await add(one, key, " Sam ")).status_code == 204
+        now = await alex.until(lambda n: len(n["coming"]) == 2)
+        added = now["coming"][-1]
+        assert (added["title"], added["requested"], added["by"]) == (title, True, "Sam")
+        assert await _titles(owner, base, queue) == [*before, title]
+        mine = (await owner.get(url)).json()
+        [shown] = mine["added"]
+        assert (mine["can"], mine["requests"]) == ("add", [])
+        assert (shown["title"], shown["by"], shown["item_key"]) == (title, "Sam", key)
+
+        # Once each, and only so many each.
+        assert (await add(two, key)).json()["detail"] == "That one's already coming up."
+        assert "three tracks" in (await add(one, another)).json()["detail"]
+        assert (await add(two, another)).status_code == 204
+        assert await _titles(owner, base, queue) == [*before, title, other]
+
+        # Taken out again by the broadcaster: only what listeners added.
+        own = queue["items"][1]["item_id"]
+        assert len((await owner.delete(f"{url}/added/{own}", headers=HEAD)).json()["added"]) == 2
+        assert await _titles(owner, base, queue) == [*before, title, other]
+        left = await owner.delete(f"{url}/added/{shown['item_id']}", headers=HEAD)
+        assert [a["title"] for a in left.json()["added"]] == [other]
+        assert await _titles(owner, base, queue) == [*before, other]
+
+        # Closed for a while, and blocked: theirs go, and no more is taken.
+        await owner.patch(url, json={"requests_open": False}, headers=HEAD)
+        assert (await add(one, key)).status_code == 409
+        await owner.patch(url, json={"requests_open": True}, headers=HEAD)
+        [theirs] = left.json()["added"]
+        gone = await owner.post(f"{url}/added/{theirs['item_id']}/block", headers=HEAD)
+        assert gone.json()["added"] == []
+        assert await _titles(owner, base, queue) == before
+        assert (await add(two, another)).status_code == 409
+        assert (await alex.until(lambda n: not n["requests_open"]))["can"] == "add"
+        assert (await add(one, another)).status_code == 204
+
+        # There's nothing to vote for, and only to listen, nothing to add.
+        vote = {"listener": one, "on": True}
+        no = await stranger.put(f"{live}/requests/1/vote", json=vote, headers=CSRF)
+        assert no.status_code == 409
+        await owner.patch(url, json={"can": "listen"}, headers=HEAD)
+        assert (await add(one, key)).status_code == 404
+
+
 def test_with_a_radio_on_requests_go_before_its_own() -> None:
     queue = OwnQueue(
         items=[[1, 10], [2, 20], [3, 30], [4, 40]],

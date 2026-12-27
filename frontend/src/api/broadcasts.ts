@@ -12,6 +12,7 @@ export type OnAirTrack = Schemas['OnAirTrack']
 export type OnAirAbout = Schemas['OnAirAbout']
 export type OnAirRequest = Schemas['OnAirRequest']
 export type BroadcastRequest = Schemas['BroadcastRequestOut']
+export type BroadcastAdded = Schemas['BroadcastAddedOut']
 
 /** Whether an admin allows broadcasts. */
 export function useCanBroadcast(): boolean {
@@ -56,6 +57,14 @@ export function answerRequest(libraryId: number, id: number, what: 'add' | 'remo
   if (what === 'remove') return unwrap(api.DELETE('/api/libraries/{library_id}/broadcast/requests/{request_id}', params))
   if (what === 'block') return unwrap(api.POST('/api/libraries/{library_id}/broadcast/requests/{request_id}/block', params))
   return unwrap(api.POST('/api/libraries/{library_id}/broadcast/requests/{request_id}/add', params))
+}
+
+/** What to do with a track a listener added: take it out of the queue, or all of theirs and
+ * take no more. */
+export function answerAdded(libraryId: number, item: number, what: 'remove' | 'block'): Promise<Broadcast> {
+  const params = { params: { path: { library_id: libraryId, item_id: item } } }
+  if (what === 'block') return unwrap(api.POST('/api/libraries/{library_id}/broadcast/added/{item_id}/block', params))
+  return unwrap(api.DELETE('/api/libraries/{library_id}/broadcast/added/{item_id}', params))
 }
 
 export const liveUrl = (address: string, token: string) => `${address.replace(/\/$/, '')}/live/${token}`

@@ -143,10 +143,11 @@ function Playing({
 }) {
   const cover = onAirCover(token, track.id)
   const [tab, setTab] = useState<Tab | null>(null)
-  const asks = now.can === 'request'
+  const asks = now.can === 'request' || now.can === 'add'
+  const theirs = now.can === 'add' ? 'Add tracks' : 'Requests'
   const waiting = now.requests?.length ?? 0
   const tabs: { value: Tab; label: string }[] = [
-    ...(asks ? [{ value: 'requests' as const, label: waiting ? `Requests · ${waiting}` : 'Requests' }] : []),
+    ...(asks ? [{ value: 'requests' as const, label: waiting ? `${theirs} · ${waiting}` : theirs }] : []),
     ...(now.coming ? [{ value: 'queue' as const, label: 'Coming up' }] : []),
     { value: 'about', label: 'About' },
     { value: 'lyrics', label: 'Lyrics' },
@@ -199,7 +200,7 @@ function Playing({
           {asks ? 'There’s' : 'Listen only: there’s'} nothing to download · made with Humpback
         </footer>
         <aside
-          aria-label={asks ? 'Requests, coming up, about, and lyrics' : 'Coming up, about, and lyrics'}
+          aria-label={asks ? `${theirs}, coming up, about, and lyrics` : 'Coming up, about, and lyrics'}
           className="relative isolate flex h-[70dvh] flex-col border-border/60 bg-surface/75 backdrop-blur-xl max-lg:border-t lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-96 lg:border-l"
         >
           <FlagArea>
@@ -208,7 +209,7 @@ function Playing({
               {shown === 'requests' ? (
                 <OnAirRequests token={token} listener={me} now={now} />
               ) : shown === 'queue' ? (
-                <Coming token={token} tracks={now.coming ?? []} />
+                <Coming token={token} tracks={now.coming ?? []} mark={now.can === 'add' ? 'Added' : 'Request'} />
               ) : shown === 'about' ? (
                 <AboutIt key={track.id} token={token} item={track.id} />
               ) : (
@@ -358,7 +359,8 @@ function Controls({ along }: { along: Along }) {
   )
 }
 
-function Coming({ token, tracks }: { token: string; tracks: OnAirTrack[] }) {
+/** `mark`: what a listener's track is labelled. */
+function Coming({ token, tracks, mark }: { token: string; tracks: OnAirTrack[]; mark: string }) {
   if (!tracks.length) return <p className="text-sm text-muted">Nothing lined up yet.</p>
   return (
     <ol className="space-y-1">
@@ -373,9 +375,9 @@ function Coming({ token, tracks }: { token: string; tracks: OnAirTrack[] }) {
           />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{t.title}</span>
-            <span className="block truncate text-xs text-muted">{t.artist}</span>
+            <span className="block truncate text-xs text-muted">{[t.artist, t.by].filter(Boolean).join(' · ')}</span>
           </span>
-          {t.requested && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">Request</span>}
+          {t.requested && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">{mark}</span>}
           {t.duration_ms !== null && <span className="text-xs text-muted tabular-nums">{clock(t.duration_ms / 1000)}</span>}
         </li>
       ))}

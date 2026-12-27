@@ -8,7 +8,8 @@ import { Button, Notice } from './ui'
 /**
  * Asking for tracks on a broadcast's page: a search, what others have asked for with their
  * votes, and a name to ask as. The list itself comes down the page's line, so a vote shows for
- * everyone at once.
+ * everyone at once. Where listeners add tracks themselves, the same search puts them in the
+ * queue.
  */
 
 const NAME = 'humpback-live-name'
@@ -35,6 +36,8 @@ export function OnAirRequests({ token, listener, now }: { token: string; listene
   const [name, setName] = useState(savedName)
   const [busy, setBusy] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [added, setAdded] = useState<string | null>(null)
+  const adds = now.can === 'add'
   const requests = now.requests ?? []
   const q = useSettled(text.trim(), 250)
   // (Looked for again as the queue moves: what's playing or coming up has changed.)
@@ -70,7 +73,8 @@ export function OnAirRequests({ token, listener, now }: { token: string; listene
     </Tooltip>
   )
 
-  if (!now.requests_open) return <p className="text-sm text-muted">Requests are closed for now.</p>
+  if (!now.requests_open)
+    return <p className="text-sm text-muted">{adds ? 'No more tracks are taken for now.' : 'Requests are closed for now.'}</p>
   const results = found.data ?? []
   return (
     <div className="flex min-h-full flex-col text-sm">
@@ -83,6 +87,7 @@ export function OnAirRequests({ token, listener, now }: { token: string; listene
         onChange={(e) => {
           setText(e.target.value)
           setError(null)
+          setAdded(null)
         }}
         className={`w-full ${fieldClass}`}
       />
@@ -112,15 +117,16 @@ export function OnAirRequests({ token, listener, now }: { token: string; listene
                       <Button
                         size="sm"
                         busy={busy === f.key}
-                        aria-label={`Request ${f.title}`}
+                        aria-label={`${adds ? 'Add' : 'Request'} ${f.title}`}
                         onClick={() =>
                           void run(f.key, async () => {
                             await askOnAir(token, listener, f.key, name)
                             setText('')
+                            if (adds) setAdded(f.title)
                           })
                         }
                       >
-                        Request
+                        {adds ? 'Add' : 'Request'}
                       </Button>
                     )}
                   </Row>
@@ -132,6 +138,10 @@ export function OnAirRequests({ token, listener, now }: { token: string; listene
               {found.isError ? errorMessage(found.error) : found.isFetching || q !== text.trim() ? 'Looking…' : `Nothing found for “${q}”.`}
             </p>
           )
+        ) : adds ? (
+          <p className="text-muted" aria-live="polite">
+            {added ? `${added} is in the queue.` : 'Search for a track, and it goes in the queue.'}
+          </p>
         ) : requests.length ? (
           <ul className="space-y-1" aria-label="Requests">
             {requests.map((r) => (
