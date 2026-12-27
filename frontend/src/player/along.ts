@@ -1,12 +1,13 @@
 import { openOnAirLine, onAirStream, type OnAir } from '../api/broadcasts'
 import { retryAfter, splitEvents } from './events'
+import { fadeIn, fadeOut } from './fades'
 
 /**
  * Listening along to a broadcast (the page at /live/{token}): its line to the server, which
  * says what's on, and the player that follows it. The page plays each track itself, from
  * where the broadcaster is: about a second apart, not in step. It's only moved when it's more
  * than a few seconds out, as moving is heard; and a track that has ended goes on to the next
- * at once, loaded ahead, without waiting to be told.
+ * at once, loaded ahead, without waiting to be told. Tracks that overlap there overlap here.
  */
 
 // --- the line ---------------------------------------------------------------------------------
@@ -98,6 +99,20 @@ export function whatNow(now: OnAir | null, place: number, doing: Doing): 'stay' 
   return 'change'
 }
 
+const PLAYS_OUT_S = 15 // a track with this much left is let play out under the next one
+const SKIP_S = 1.2 // the fade when the broadcaster skips
+
+/** How a track gives way to the next (seconds), with `left` of it still to play. The
+ * broadcaster's player says the next is on once it's the louder of the two, with the end of the
+ * last still sounding: so that end is heard here too, going down. Further from its end, it was
+ * skipped: a short fade. `volume`: whether a page can set it (on an iPhone it can't: there an
+ * ending plays out as it is, which is quiet by itself, and a skip is a cut). */
+export function givesWay(left: number, volume: boolean): { out: number; in: number } | null {
+  if (!(left > 0.05)) return null
+  if (left <= PLAYS_OUT_S) return { out: left, in: Math.min(SKIP_S, left) }
+  return volume ? { out: SKIP_S, in: SKIP_S } : null
+}
+
 // --- the player -------------------------------------------------------------------------------
 
 const LOOK_MS = 5_000
@@ -107,7 +122,24 @@ const TRY_AGAIN_MS = 20_000
 // (A moment of silence: played on the click, so that a phone lets both players start later.)
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='
 
-type Deck = { el: HTMLAudioElement; item: number | null; listener: string; converted: boolean; failed: number }
+type Deck = {
+  el: HTMLAudioElement
+  item: number | null
+  listener: string
+  converted: boolean
+  failed: number
+  /** Its fade, 0 to 1, under the volume. */
+  gain: number
+}
+
+/** Whether a page can set how loud it plays (an iPhone or iPad leaves that to its buttons). */
+function setsVolume(el: HTMLAudioElement): boolean {
+  const was = el.volume
+  el.volume = 0.5
+  const can = el.volume === 0.5
+  el.volume = was
+  return can
+}
 
 export class Along {
   listening = false
@@ -121,6 +153,8 @@ export class Along {
   private decks: Deck[]
   private moved = 0
   private timer: ReturnType<typeof setInterval> | undefined
+  /** Two tracks overlapping: `from` is on its way out. */
+  private fading: { from: Deck; timer: ReturnType<typeof setInterval> } | null = null
 
   private token: string
   private changed: () => void
@@ -128,10 +162,13 @@ export class Along {
   constructor(token: string, changed: () => void, make: () => HTMLAudioElement = () => new Audio()) {
     this.token = token
     this.changed = changed
-    this.decks = [0, 1].map(() => ({ el: make(), item: null, listener: '', converted: false, failed: 0 }))
+    this.decks = [0, 1].map(() => ({ el: make(), item: null, listener: '', converted: false, failed: 0, gain: 1 }))
     for (const deck of this.decks) {
       deck.el.preload = 'auto'
-      deck.el.addEventListener('ended', () => deck === this.decks[0] && this.ended())
+      deck.el.addEventListener('ended', () => {
+        if (deck === this.fading?.from) this.faded()
+        else if (deck === this.decks[0]) this.ended()
+      })
       deck.el.addEventListener('error', () => this.failed(deck))
       deck.el.addEventListener('playing', () => deck === this.decks[0] && this.changed())
     }
@@ -184,6 +221,7 @@ export class Along {
   stop() {
     this.listening = false
     clearInterval(this.timer)
+    this.faded()
     for (const deck of this.decks) this.empty(deck)
     this.changed()
   }
@@ -191,11 +229,41 @@ export class Along {
   setVolume(volume: number, muted = false) {
     this.volume = volume
     this.muted = muted
-    for (const { el } of this.decks) {
-      el.volume = volume
-      el.muted = muted
-    }
+    for (const deck of this.decks) this.loudness(deck)
     this.changed()
+  }
+
+  private loudness({ el, gain }: Deck) {
+    el.volume = this.volume * gain
+    el.muted = this.muted
+  }
+
+  /** The last track goes out under the next: `from` down over `out` seconds, `to` up. */
+  private fade(from: Deck, to: Deck, over: { out: number; in: number }) {
+    const began = Date.now()
+    const step = () => {
+      const s = (Date.now() - began) / 1000
+      from.gain = fadeOut(s / over.out)
+      to.gain = fadeIn(s / over.in)
+      this.loudness(from)
+      this.loudness(to)
+      if (s >= over.out) this.faded()
+    }
+    this.fading = { from, timer: setInterval(step, 50) }
+    step()
+  }
+
+  /** The fade is over (or cut short): the last track stops, and the next is at its full level. */
+  private faded() {
+    if (!this.fading) return
+    const { from, timer } = this.fading
+    this.fading = null
+    clearInterval(timer)
+    this.empty(from)
+    for (const deck of this.decks) {
+      deck.gain = 1
+      this.loudness(deck)
+    }
   }
 
   private empty(deck: Deck) {
@@ -209,8 +277,8 @@ export class Along {
     deck.item = item
     deck.listener = this.me ?? ''
     deck.converted = converted
-    deck.el.volume = this.volume
-    deck.el.muted = this.muted
+    deck.gain = 1
+    this.loudness(deck)
     deck.el.src = onAirStream(this.token, item, deck.listener, converted)
   }
 
@@ -237,13 +305,17 @@ export class Along {
 
   /** The next deck takes over with this item, from `place`. */
   private change(item: number, place: () => number) {
+    this.faded()
     const [before, after] = this.decks
+    const { el } = before
+    const over = before.item !== null && !el.paused && !el.ended ? givesWay(el.duration - el.currentTime, setsVolume(el)) : null
     if (after.item !== item) this.load(after, item)
     this.decks = [after, before]
     this.problem = false
     this.goTo(after, place)
     this.play(after)
-    this.empty(before)
+    if (over) this.fade(before, after, over)
+    else this.empty(before)
     this.changed()
   }
 
@@ -285,6 +357,7 @@ export class Along {
     const doing: Doing = on.item === null ? null : { item: on.item, at: el.currentTime, length: el.duration || Infinity, ended: el.ended }
     const todo = whatNow(now, this.place(), doing)
     if (todo === 'quiet') {
+      this.faded()
       if (on.item !== null) el.pause()
       return
     }
@@ -305,6 +378,7 @@ export class Along {
     }
     if (el.paused && !el.ended) this.play(on)
     const next = now!.next_id ?? null
-    if (next !== null && after.item !== next && on.item === track.id && el.duration - el.currentTime < AHEAD_S) this.load(after, next)
+    if (next !== null && !this.fading && after.item !== next && on.item === track.id && el.duration - el.currentTime < AHEAD_S)
+      this.load(after, next)
   }
 }
