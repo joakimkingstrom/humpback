@@ -19,6 +19,7 @@ export type ShortcutId =
   | 'shuffle'
   | 'repeat'
   | 'queue'
+  | 'about'
   | 'lyrics'
   | 'nowPlaying'
   | 'karaoke'
@@ -47,8 +48,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'mute', name: 'Mute, or unmute', group: 'Playing', keys: 'M' },
   { id: 'shuffle', name: 'Shuffle on or off', group: 'Playing', keys: 'S' },
   { id: 'repeat', name: 'Repeat: all, this track, off', group: 'Playing', keys: 'R' },
-  { id: 'queue', name: 'The queue (beside the page)', group: 'Showing', keys: 'Q' },
-  { id: 'lyrics', name: 'The lyrics (beside the page)', group: 'Showing', keys: 'L' },
+  { id: 'queue', name: 'Queue', group: 'Showing', keys: 'Q' },
+  { id: 'about', name: 'About', group: 'Showing', keys: 'I' },
+  { id: 'lyrics', name: 'Lyrics', group: 'Showing', keys: 'L' },
   { id: 'nowPlaying', name: 'Now playing, full screen', group: 'Showing', keys: 'O' },
   { id: 'karaoke', name: 'Karaoke', group: 'Showing', keys: 'K' },
   { id: 'search', name: 'Search', group: 'Going', keys: '/' },
@@ -128,9 +130,11 @@ export function showKeys(keys: string): string {
     .join(' then ')
 }
 
-/** Each shortcut's keys: the person's own where changed, else as they come. */
+/** Each shortcut's keys: the person's own where changed, else as they come. One whose keys the
+ * person gave to another (before it was there) has none, until it's given some. */
 export function keysOf(changed: Record<string, string> | null | undefined): Record<ShortcutId, string> {
-  return Object.fromEntries(SHORTCUTS.map((s) => [s.id, changed?.[s.id] ?? s.keys])) as Record<ShortcutId, string>
+  const own = new Set(SHORTCUTS.map((s) => changed?.[s.id]).filter(Boolean))
+  return Object.fromEntries(SHORTCUTS.map((s) => [s.id, changed?.[s.id] ?? (own.has(s.keys) ? '' : s.keys)])) as Record<ShortcutId, string>
 }
 
 /** The shortcut these keys belong to (pressed so far: one combo, or two in a row). */
@@ -161,7 +165,8 @@ export function useShortcuts() {
     set: (id: ShortcutId, next: string) => {
       const other = shortcutFor(keys, next)
       const out: Record<string, string> = { ...changed, [id]: next }
-      if (other && other !== id) out[other] = keys[id]
+      // (Nothing to swap with: the other goes back to the keys it came with.)
+      if (other && other !== id) out[other] = keys[id] || SHORTCUTS.find((s) => s.id === other)!.keys
       for (const s of SHORTCUTS) if (out[s.id] === s.keys) delete out[s.id]
       save.mutate({ shortcuts: out })
       return other && other !== id ? other : null
