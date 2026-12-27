@@ -31,6 +31,7 @@ __all__ = [
     "find_cover_colours",
     "find_cover_songs",
     "find_discover_art",
+    "find_popularity",
     "look_up_about",
     "look_up_active_years",
     "look_up_band_members",
@@ -78,6 +79,27 @@ async def find_artist_releases(timestamp: int) -> None:
         log.info("Read %d artists' releases from MusicBrainz", done)
     if saved:
         log.info("Saved the covers of %d releases", saved)
+
+
+@app.periodic(cron="40 * * * *", periodic_id="popularity")
+@app.task(
+    name="humpback.worker.find_popularity",
+    queue="maintenance",
+    queueing_lock="popularity",
+)
+async def find_popularity(timestamp: int) -> None:
+    """Hourly: how many listen to the library artists' songs, on ListenBrainz, for tracks with
+    no number of their own (see humpback.popularity_sources). A few hundred artists an hour;
+    those with something new out weekly, the rest every 60 days."""
+    from humpback import popularity_sources
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient() as http,
+    ):
+        asked, changed = await popularity_sources.look_up(db, http, get_settings())
+    if asked or changed:
+        log.info("Asked ListenBrainz how popular %d artists are: %d tracks changed", asked, changed)
 
 
 @app.periodic(cron="5 * * * *", periodic_id="discover-art")

@@ -178,7 +178,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
             <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
           {a.popularity !== null && (
-            <Tooltip content="Sum of the Last.fm listeners of the artist’s top tracks">
+            <Tooltip content="Sum of the listeners of the artist’s top tracks">
               <span>Popularity {formatCompact(a.popularity)}</span>
             </Tooltip>
           )}

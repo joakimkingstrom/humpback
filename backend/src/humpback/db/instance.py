@@ -794,6 +794,7 @@ SERVICES = (
     "acoustid",
     "lastfm",
     "lrclib",
+    "listenbrainz",
 )
 SERVICES_OFF_KEY = "services_off"
 
@@ -821,7 +822,10 @@ async def services_configured(db: AsyncSession, settings: Settings) -> dict[str,
         "unsplash": (await _stored_unsplash_access_key(db, settings))[0] is not None,
         "acoustid": (await _stored_acoustid_api_key(db, settings))[0] is not None,
         "lastfm": (await _stored_lastfm_api_key(db, settings))[0] is not None,
-        "lrclib": True,  # (needs no key: there unless switched off)
+        # (These need no key: there unless switched off. ListenBrainz for how popular tracks are:
+        # people's own scrobbling to it is theirs, and goes on.)
+        "lrclib": True,
+        "listenbrainz": True,
     }
 
 
