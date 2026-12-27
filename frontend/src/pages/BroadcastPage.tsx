@@ -174,6 +174,12 @@ function Playing({
             </div>
             <Curve key={track.id} token={token} along={along} track={track} />
             <Controls along={along} />
+            {!along.fades && (
+              <p className="text-xs text-muted">
+                An iPhone or iPad doesn’t let web pages change the volume, so tracks can’t fade smoothly into each other here. On a computer
+                they do.
+              </p>
+            )}
             <p className="min-h-5 text-sm text-muted" aria-live="polite">
               {lost
                 ? 'The server can’t be reached. Trying again…'

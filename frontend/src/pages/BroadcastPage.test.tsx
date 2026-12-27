@@ -44,6 +44,15 @@ const now = {
   coming: [{ ...track, id: 8, title: 'Salt' }],
 }
 
+function open() {
+  const router = createMemoryRouter([{ path: '/live/:token', element: <BroadcastPage /> }], { initialEntries: ['/live/tok'] })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+}
+
 beforeEach(() => {
   sent = []
   asked.length = 0
@@ -83,12 +92,7 @@ beforeEach(() => {
   HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
   HTMLMediaElement.prototype.pause = vi.fn()
   HTMLMediaElement.prototype.load = vi.fn()
-  const router = createMemoryRouter([{ path: '/live/:token', element: <BroadcastPage /> }], { initialEntries: ['/live/tok'] })
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  )
+  open()
 })
 afterEach(() => {
   cleanup()
@@ -150,4 +154,19 @@ it('asks for tracks and votes, when it may', async () => {
 
   await say('now', { ...asks, requests_open: false })
   expect(screen.getByText('Requests are closed for now.')).toBeTruthy()
+})
+
+it('says that tracks can’t fade where a page can’t set the volume', async () => {
+  await say('hello', { listener: 'me' })
+  await say('now', now)
+  expect(screen.queryByText(/iPhone or iPad/)).toBeNull()
+  cleanup()
+  const volume = vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1)
+  sent = []
+  waiting = null
+  open()
+  await say('hello', { listener: 'me' })
+  await say('now', now)
+  expect(screen.getByText(/iPhone or iPad/)).toBeTruthy()
+  volume.mockRestore()
 })
