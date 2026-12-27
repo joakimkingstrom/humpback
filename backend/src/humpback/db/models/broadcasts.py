@@ -45,6 +45,9 @@ class Broadcast(Base):
     player: Mapped[str] = mapped_column(String(80))
     show_queue: Mapped[bool] = mapped_column(default=True, server_default="true")
     most: Mapped[int] = mapped_column(default=20, server_default="20")
+    # The most listeners are sent (humpback.player.transcode.Quality), under the cap the admin
+    # has for public links.
+    quality: Mapped[str] = mapped_column(String(8), default="original", server_default="original")
     # What listeners can do: "listen", or "request" (ask for tracks, and vote).
     can: Mapped[str] = mapped_column(String(8), default="listen", server_default="listen")
     # Where they may ask from: one of the person's playlists (`own_playlists`), or None: the

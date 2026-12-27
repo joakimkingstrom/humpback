@@ -1,4 +1,4 @@
-"""Broadcasts: listeners ask for tracks and vote for them.
+"""Broadcasts: listeners ask for tracks and vote for them, and the quality they're sent.
 
 Revision ID: 7b3e9d1a4c58
 Revises: 5a1d8c3e7f26
@@ -22,6 +22,10 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column(
         "broadcasts", sa.Column("can", sa.String(8), server_default="listen", nullable=False)
+    )
+    op.add_column(
+        "broadcasts",
+        sa.Column("quality", sa.String(8), server_default="original", nullable=False),
     )
     op.add_column("broadcasts", sa.Column("from_playlist", sa.BigInteger(), nullable=True))
     op.add_column(
@@ -74,5 +78,5 @@ def downgrade() -> None:
     op.drop_table("broadcast_votes")
     op.drop_table("broadcast_requests")
     op.drop_column("broadcast_listeners", "visitor")
-    for column in ("requests_open", "auto_add", "from_playlist", "can"):
+    for column in ("requests_open", "auto_add", "from_playlist", "quality", "can"):
         op.drop_column("broadcasts", column)

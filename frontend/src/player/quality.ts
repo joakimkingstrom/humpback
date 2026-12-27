@@ -19,6 +19,9 @@ export const QUALITIES: { value: Quality; label: string }[] = [
   { value: '96', label: '96 kbps' },
 ]
 
+/** The qualities up to one (an admin's cap). */
+export const qualitiesTo = (cap: Quality) => QUALITIES.slice(QUALITIES.findIndex((q) => q.value === cap))
+
 const LOSSLESS = ['flac', 'alac', 'pcm', 'wav', 'aiff', 'ape', 'wavpack', 'tta']
 export const isLossless = (codec: string) => LOSSLESS.includes(codec) || codec.startsWith('dsd') || codec.startsWith('pcm')
 

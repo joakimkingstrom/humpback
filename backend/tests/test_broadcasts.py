@@ -304,6 +304,41 @@ async def test_a_listener_can_only_take_so_much(
         assert got.status_code == 429
 
 
+async def test_the_quality_is_the_broadcasters_under_the_admins(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder)
+    url = base.removesuffix("/player") + "/broadcast"
+    stream = f"/api/broadcast/{token}/tracks/{queue['items'][0]['item_id']}/stream"
+    async with get_sessionmaker()() as db:  # (as big as a lossless file)
+        await db.execute(update(Track).values(file_size=30_000_000, duration_ms=240_000))
+        await db.commit()
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        assert (await line.hears("now"))["quality"] == "original"
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+
+        async def sent(quality: str) -> httpx.Response:
+            return await client_for(app).get(stream, params={"listener": me, "quality": quality})
+
+        assert (await sent("original")).headers["content-type"] == "audio/flac"
+        lower = await owner.patch(url, json={"quality": "128"}, headers=HEAD)
+        assert lower.json()["quality"] == "128"
+        await line.until(lambda n: n["quality"] == "128")
+        # The rest of a track isn't sent in another quality than its start.
+        assert (await sent("original")).status_code == 409
+        assert (await sent("128")).headers["content-type"] == "audio/mp4"
+        # Never above the admin's.
+        await owner.put(
+            "/api/admin/sharing", json={"broadcasts": True, "quality": "96"}, headers=CSRF
+        )
+        assert (await owner.get(url)).json()["quality"] == "96"
+        assert (await sent("128")).status_code == 409
+
+
 async def test_it_moves_with_the_music(
     app: FastAPI,
     plex: FakePlex,

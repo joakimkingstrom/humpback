@@ -14204,6 +14204,8 @@ export interface components {
              * @description Broadcast this player of yours instead.
              */
             player?: string | null;
+            /** Quality */
+            quality?: ("original" | "cd" | "320" | "256" | "192" | "128" | "96") | null;
             /** Can */
             can?: ("listen" | "request") | null;
             /**
@@ -14249,6 +14251,13 @@ export interface components {
              * @description The player to broadcast, when it's another of yours (one this controls). None: this one.
              */
             player?: string | null;
+            /**
+             * Quality
+             * @description The most listeners are sent; tracks above it are converted. Never above the admin's for public links.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
              * Can
              * @description What listeners can do: only listen, or ask for tracks and vote for them.
@@ -14301,6 +14310,12 @@ export interface components {
             show_queue: boolean;
             /** Most */
             most: number;
+            /**
+             * Quality
+             * @description As it's sent: the admin's, when that's lower.
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
              * Can
              * @enum {string}
@@ -21142,6 +21157,13 @@ export interface components {
              * @description What's coming up; None when that isn't shown.
              */
             coming?: components["schemas"]["OnAirTrack"][] | null;
+            /**
+             * Quality
+             * @description What tracks are sent as now: ask for them with it.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
              * Can
              * @description What listeners can do.
@@ -48943,6 +48965,8 @@ export interface operations {
                 listener: string;
                 /** @description The browser can't play the file as it is: send it as AAC. */
                 convert?: boolean;
+                /** @description As `now` said it. Refused once that's changed: the rest of a track can't be in another quality than its start. */
+                quality?: ("original" | "cd" | "320" | "256" | "192" | "128" | "96") | null;
             };
             header?: never;
             path: {

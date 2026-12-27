@@ -21,6 +21,7 @@ const on = (id: number, seconds: number, more: Partial<OnAir> = {}): OnAir => ({
   position_ms: seconds * 1000,
   next_id: id + 1,
   coming: null,
+  quality: 'original',
   can: 'listen',
   requests_open: false,
   ...more,
@@ -132,7 +133,7 @@ describe('the player', () => {
     expect(along.position()).toBe(40)
     along.listen()
     const s = playing()!
-    expect(s.src).toBe('/api/broadcast/tok/tracks/1/stream?listener=me')
+    expect(s.src).toBe('/api/broadcast/tok/tracks/1/stream?listener=me&quality=original')
     s.loaded()
     expect(s.currentTime).toBe(40)
   })
@@ -224,7 +225,23 @@ describe('the player', () => {
     const s = playing()!
     along.hello('after')
     s.dispatchEvent(new Event('error'))
-    expect(s.src).toBe('/api/broadcast/tok/tracks/1/stream?listener=after')
+    expect(s.src).toBe('/api/broadcast/tok/tracks/1/stream?listener=after&quality=original')
+  })
+
+  it('loads the track again when the quality it was in has changed', () => {
+    along.hello('me')
+    along.hear(on(1, 30))
+    along.listen()
+    const s = playing()!
+    s.loaded()
+    along.hear(on(1, 31, { quality: '128' }))
+    // (What's loaded plays on; it's only once the rest is refused that it's asked for again.)
+    expect(s.src).toContain('quality=original')
+    s.readyState = 0
+    s.dispatchEvent(new Event('error'))
+    expect(s.src).toContain('quality=128')
+    s.loaded()
+    expect(s.currentTime).toBe(31)
   })
 })
 

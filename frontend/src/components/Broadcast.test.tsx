@@ -16,6 +16,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       if (input.url.endsWith('/playlists')) return json([{ id: 4, name: 'Late night', playlist_key: 44 }])
+      if (input.url.endsWith('/api/sharing')) return json({ broadcasts: true, quality: '256' })
       if (input.url.endsWith('/playlists/other')) return json([])
       const answered = /\/broadcast\/requests\/(.*)$/.exec(input.url)
       if (answered) {
@@ -81,7 +82,10 @@ it('starts one, gives the link, changes it, and stops it', async () => {
   const link = (await screen.findByLabelText('The link')) as HTMLInputElement
   expect(link.value).toBe('https://music.example.org/live/tok')
   expect(asked).toEqual([
-    ['POST', { show_queue: false, most: 20, lasts: '1', can: 'listen', from_playlist: null, auto_add: false, player: null }],
+    [
+      'POST',
+      { show_queue: false, most: 20, lasts: '1', quality: 'original', can: 'listen', from_playlist: null, auto_add: false, player: null },
+    ],
   ])
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'On air · 2 listening' })).toBeTruthy()
@@ -102,6 +106,7 @@ it('offers to broadcast from here when another player is on air', async () => {
     listeners: 0,
     show_queue: true,
     most: 20,
+    quality: 'original',
     can: 'listen',
     from_playlist: null,
     auto_add: false,
@@ -141,4 +146,18 @@ it('takes requests: starts one that does, and answers them', async () => {
   expect(await screen.findByText('No requests waiting.')).toBeTruthy()
   fireEvent.click(screen.getByRole('switch', { name: 'Take requests' }))
   await waitFor(() => expect(asked[1]).toEqual(['PATCH', { requests_open: false }]))
+})
+
+it('offers the quality up to the admin’s, and changes it', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Broadcast' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+  await screen.findByLabelText('The link')
+  asked.length = 0
+  const pick = await screen.findByRole('button', { name: 'Quality' })
+  await waitFor(() => expect(pick.textContent).toContain('256 kbps'))
+  fireEvent.click(pick)
+  expect(screen.queryByRole('option', { name: '320 kbps' })).toBeNull()
+  fireEvent.click(screen.getByRole('option', { name: '128 kbps' }))
+  await waitFor(() => expect(asked).toEqual([['PATCH', { quality: '128' }]]))
 })

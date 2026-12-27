@@ -15,10 +15,12 @@ import {
 import { ApiError, errorMessage } from '../api/client'
 import { imageUrl } from '../api/library'
 import { thisPlayer } from '../api/player'
+import { useSharing } from '../api/sharing'
 import { useOtherPlaylists, usePlaylists } from '../api/playlists'
 import { formatCount } from '../format'
 import { setPanel } from '../player/nowPlaying'
 import { nameOf, useControlled } from '../player/playingOn'
+import { qualitiesTo, type Quality } from '../player/quality'
 import { Dialog } from './Dialog'
 import { choiceTile, iconButton, roundButton } from './looks'
 import { OnAirMark } from './OnAirMark'
@@ -42,6 +44,27 @@ const MOST_HELP = 'Each listener uses some of the server’s upload.'
 const AUTO_HELP =
   'When fewer than two tracks are lined up, the request with the most votes goes in the queue. Tracks a radio or a DJ picked don’t count.'
 const OPEN_HELP = 'Closed, listeners see that you aren’t taking requests.'
+
+const QUALITY_HELP =
+  'The most that’s sent. Tracks above it are converted, and use less of the server’s upload. A change is heard from the next track.'
+
+/** What listeners are sent, up to what the admin allows public links. */
+function QualityPick({ value, onChange }: { value: Quality; onChange: (quality: Quality) => void }) {
+  const options = qualitiesTo(useSharing().data?.quality ?? 'original')
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="shrink-0 font-medium">
+        <Help text={QUALITY_HELP}>Quality</Help>
+      </span>
+      <Select<Quality>
+        label="Quality"
+        value={options.some((o) => o.value === value) ? value : options[0].value}
+        options={options}
+        onChange={onChange}
+      />
+    </div>
+  )
+}
 
 type Can = Broadcast['can']
 type Asks = { from_playlist: number | null; auto_add: boolean }
@@ -116,6 +139,7 @@ export function BroadcastDialog({ libraryId, onClose }: { libraryId: number; onC
     show_queue: true,
     most: 20,
     lasts: 'stop',
+    quality: 'original',
     can: 'listen',
     from_playlist: null,
     auto_add: false,
@@ -178,6 +202,7 @@ export function BroadcastDialog({ libraryId, onClose }: { libraryId: number; onC
           on={body.show_queue}
           onChange={(show_queue) => setBody({ ...body, show_queue })}
         />
+        <QualityPick value={body.quality} onChange={(quality) => setBody({ ...body, quality })} />
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
           <span className="font-medium">
             <Help text={MOST_HELP}>Listeners at once, at most</Help>
@@ -354,6 +379,7 @@ function Mine({ libraryId, cast }: { libraryId: number; cast: Broadcast }) {
         on={cast.show_queue}
         onChange={(show_queue) => void run(() => changeBroadcast(libraryId, { show_queue }))}
       />
+      <QualityPick value={cast.quality} onChange={(quality) => void run(() => changeBroadcast(libraryId, { quality }))} />
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">
           <Help text={MOST_HELP}>Listeners at once, at most</Help>

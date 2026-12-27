@@ -91,7 +91,7 @@ function AdminSharing({ value }: { value: Sharing }) {
             onChange={(e) => void put({ broadcasts: e.target.checked })}
           />
           <span className="font-medium">
-            <Help text="Everyone here can start one from Now playing: a link where anyone hears what they play, as they play it, without signing in. It uses the quality chosen for public links.">
+            <Help text="Everyone here can start one from Now playing: a link where anyone hears what they play, as they play it, without signing in. They choose the quality, up to the one for public links.">
               Broadcasts
             </Help>
           </span>

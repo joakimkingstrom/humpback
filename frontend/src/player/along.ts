@@ -126,6 +126,7 @@ type Deck = {
   el: HTMLAudioElement
   item: number | null
   listener: string
+  quality: OnAir['quality']
   converted: boolean
   failed: number
   /** Its fade, 0 to 1, under the volume. */
@@ -147,6 +148,8 @@ export class Along {
   problem = false
   volume = 1
   muted = false
+  /** Whether tracks can fade here (givesWay). */
+  readonly fades: boolean
   private now: OnAir | null = null
   private heard = 0
   private me: string | null = null
@@ -162,7 +165,16 @@ export class Along {
   constructor(token: string, changed: () => void, make: () => HTMLAudioElement = () => new Audio()) {
     this.token = token
     this.changed = changed
-    this.decks = [0, 1].map(() => ({ el: make(), item: null, listener: '', converted: false, failed: 0, gain: 1 }))
+    this.decks = [0, 1].map(() => ({
+      el: make(),
+      item: null,
+      listener: '',
+      quality: 'original' as const,
+      converted: false,
+      failed: 0,
+      gain: 1,
+    }))
+    this.fades = setsVolume(this.decks[0].el)
     for (const deck of this.decks) {
       deck.el.preload = 'auto'
       deck.el.addEventListener('ended', () => {
@@ -276,10 +288,11 @@ export class Along {
   private load(deck: Deck, item: number, converted = false) {
     deck.item = item
     deck.listener = this.me ?? ''
+    deck.quality = this.now?.quality ?? 'original'
     deck.converted = converted
     deck.gain = 1
     this.loudness(deck)
-    deck.el.src = onAirStream(this.token, item, deck.listener, converted)
+    deck.el.src = onAirStream(this.token, item, deck.listener, deck.quality, converted)
   }
 
   /** Go to a place in what's loaded, once it's known how long it is. */
@@ -308,7 +321,7 @@ export class Along {
     this.faded()
     const [before, after] = this.decks
     const { el } = before
-    const over = before.item !== null && !el.paused && !el.ended ? givesWay(el.duration - el.currentTime, setsVolume(el)) : null
+    const over = before.item !== null && !el.paused && !el.ended ? givesWay(el.duration - el.currentTime, this.fades) : null
     if (after.item !== item) this.load(after, item)
     this.decks = [after, before]
     this.problem = false
@@ -337,8 +350,10 @@ export class Along {
       this.goTo(deck, () => this.place())
       this.play(deck)
     }
-    // (Asked for as who this was before the line opened again.)
-    if (this.me && deck.listener !== this.me) return again(deck.converted)
+    // (Asked for as who this was before the line opened again, or in the quality before it
+    // was changed: that can't be carried on with.)
+    const { quality } = this.now ?? deck
+    if (this.me && (deck.listener !== this.me || deck.quality !== quality)) return again(deck.converted)
     // The browser can't play the file as it is: converted, then.
     if (!deck.converted) return again(true)
     deck.failed = Date.now()

@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import aclosing
-from typing import Annotated, Any
+from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import Response as RawResponse
@@ -117,6 +117,7 @@ async def _out(
         listeners=await broadcasts.listeners(db, cast.id),
         show_queue=cast.show_queue,
         most=cast.most,
+        quality=await _quality(db, cast),
         can="request" if cast.can == "request" else "listen",
         from_playlist=cast.from_playlist,
         auto_add=cast.auto_add,
@@ -138,6 +139,12 @@ async def _out(
         started_at=cast.started_at,
         expires_at=cast.expires_at,
     )
+
+
+async def _quality(db: AsyncSession, cast: Broadcast) -> transcode.Quality:
+    """The most listeners are sent: the broadcaster's choice, or the admin's when it's lower."""
+    chosen = cast.quality if cast.quality in get_args(transcode.Quality) else "original"
+    return transcode.lower(chosen, (await sharing.get_settings(db)).quality)  # type: ignore[arg-type]
 
 
 async def _my_player(db: AsyncSession, user: User, library_id: int, player: str) -> str:
@@ -191,6 +198,7 @@ async def start_broadcast(
         player=player,
         show_queue=body.show_queue,
         most=body.most,
+        quality=body.quality,
         can=body.can,
         auto_add=body.auto_add,
         started_at=now,
@@ -236,6 +244,8 @@ async def change_broadcast(
         cast.most = body.most
     if body.player is not None:
         cast.player = await _my_player(db, user, conn.library_id, body.player)
+    if body.quality is not None:
+        cast.quality = body.quality
     if body.can is not None:
         cast.can = body.can
     if body.from_playlist is not None:
@@ -397,6 +407,7 @@ async def _now(
         coming=[_track(i, found[k], i in air.requested) for i, k in coming if k in found]
         if cast.show_queue
         else None,
+        quality=await _quality(db, cast),
         can="request" if asking else "listen",
         requests_open=taken,
         look_in=look_in,
@@ -571,6 +582,13 @@ async def broadcast_stream(
     convert: Annotated[
         bool, Query(description="The browser can't play the file as it is: send it as AAC.")
     ] = False,
+    quality: Annotated[
+        transcode.Quality | None,
+        Query(
+            description="As `now` said it. Refused once that's changed: the rest of a track "
+            "can't be in another quality than its start."
+        ),
+    ] = None,
 ) -> StreamingResponse:
     """The track playing, or the one either side of it, in ranges: only while your line's open."""
     cast, conn, found = await _item(db, settings, token, item)
@@ -581,9 +599,12 @@ async def broadcast_stream(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's enough for now")
     if not found.playable:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "It plays from another server")
-    target = transcode.capped(found.track, (await sharing.get_settings(db)).quality)
+    most = await _quality(db, cast)
+    if quality is not None and quality != most:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The quality has changed")
+    target = transcode.capped(found.track, most)
     if convert and (target is None or not target.startswith("aac")):
-        target = "aac256"
+        target = "aac256" if most in ("original", "cd", "320") else f"aac{most}"  # type: ignore[assignment]
     byte_range = request.headers.get("range")
     client = playing_client(conn, cipher, settings, http)
     track = found.track

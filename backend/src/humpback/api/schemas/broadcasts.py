@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from humpback.api.schemas.library import AboutTextOut
+from humpback.player.transcode import Quality
 
 Lasts = Literal["stop", "1", "7"]
 Can = Literal["listen", "request"]
@@ -26,6 +27,11 @@ class BroadcastIn(BaseModel):
         max_length=80,
         description="The player to broadcast, when it's another of yours (one this controls). "
         "None: this one.",
+    )
+    quality: Quality = Field(
+        default="original",
+        description="The most listeners are sent; tracks above it are converted. Never above the "
+        "admin's for public links.",
     )
     can: Can = Field(
         default="listen",
@@ -51,6 +57,7 @@ class BroadcastChange(BaseModel):
     player: str | None = Field(
         default=None, max_length=80, description="Broadcast this player of yours instead."
     )
+    quality: Quality | None = None
     can: Can | None = None
     from_playlist: int | None = Field(default=None, description="0: the library.")
     auto_add: bool | None = None
@@ -81,6 +88,7 @@ class BroadcastOut(BaseModel):
     listeners: int
     show_queue: bool
     most: int
+    quality: Quality = Field(description="As it's sent: the admin's, when that's lower.")
     can: Can
     from_playlist: int | None
     auto_add: bool
@@ -154,6 +162,9 @@ class OnAirOut(BaseModel):
     )
     coming: list[OnAirTrack] | None = Field(
         default=None, description="What's coming up; None when that isn't shown."
+    )
+    quality: Quality = Field(
+        default="original", description="What tracks are sent as now: ask for them with it."
     )
     can: Can = Field(default="listen", description="What listeners can do.")
     requests_open: bool = Field(default=False, description="Requests and votes are taken.")

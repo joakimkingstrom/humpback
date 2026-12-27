@@ -64,8 +64,8 @@ export const liveUrl = (address: string, token: string) => `${address.replace(/\
 
 const at = (token: string) => `/api/broadcast/${encodeURIComponent(token)}`
 
-export function onAirStream(token: string, item: number, listener: string, convert = false): string {
-  return `${at(token)}/tracks/${item}/stream?listener=${encodeURIComponent(listener)}${convert ? '&convert=true' : ''}`
+export function onAirStream(token: string, item: number, listener: string, quality: OnAir['quality'], convert = false): string {
+  return `${at(token)}/tracks/${item}/stream?listener=${encodeURIComponent(listener)}&quality=${quality}${convert ? '&convert=true' : ''}`
 }
 export const onAirCover = (token: string, item: number, size = 1000) => `${at(token)}/tracks/${item}/cover?size=${size}`
 export const onAirArtist = (token: string, item: number) => `${at(token)}/tracks/${item}/artist?size=900`
