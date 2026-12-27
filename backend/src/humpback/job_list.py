@@ -58,6 +58,7 @@ TASK_NAMES = {
 
 FILE_JOBS = {
     "scan": "Reading the music files' tags",
+    "quick": "Reading new and changed folders",
     "identify": "Identifying files by sound",
     "rename": "Working out new file names",
     "lyrics": "Looking up lyrics",
