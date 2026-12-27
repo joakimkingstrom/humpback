@@ -1342,6 +1342,7 @@ Anyone with the link (`/live/{token}`) hears what the broadcaster plays, as they
 - **A file the browser can't play** is asked for again with `convert=true`, which sends AAC.
 - **Tracks that overlap there overlap here.** The broadcaster's player says the next track is on once it's the louder of the two, with the end of the last still sounding. So a track with 15 seconds or less left plays out under the next, going down (`givesWay` in `along.ts`), and a skip further from the end is a short fade. An iPhone doesn't let a page set its volume: there an ending plays out as it is, a skip is a cut, and the page says why (`Along.fades`).
 - API tokens can't start a broadcast or use one's link. API level 55.
+- **In the iPhone app** (API level 58): a broadcast is started and run from Now playing, and a broadcast's link opens in the app. **Open in Humpback** is on its page on an iPhone only, as the desktop app doesn't take these links yet.
 
 ### Requests and votes
 
