@@ -1370,4 +1370,4 @@ With `can = "add"`, the same route (`POST /api/broadcast/{token}/requests`) puts
 - **Limits**, looked at with the queue's row held so two at once can't go over: three tracks still to come a listener, 30 from all of them, and per address the same 120 an hour as requests.
 - **Who added what** is kept in `broadcast_added` (the queue, the item, the visitor, and their name if they gave it), and shows in Coming up. Played tracks stay in the table, but don't count.
 - **The broadcaster** takes one out, or blocks whoever added it: all of theirs still to come go too. Only tracks listeners added can be taken out this way.
-- API level 60.
+- API level 60. The iPhone app takes a track out and blocks from level 61.
