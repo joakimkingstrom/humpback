@@ -62,7 +62,9 @@ class NowPlaying(Base):
     for the original}). For remote control (humpback.player.commands): its `volume` and
     `muted`, whether it can start sound without a click (`can_start`), the queue version it
     holds, what it is (`kind`: browser, desktop or phone) and when its line was last seen open
-    (`line_seen_at`; cleared as it closes). Gone a day after it last said anything."""
+    (`line_seen_at`; cleared as it closes). `fades`: for a broadcast's listeners, how the next
+    track will start (`handover`) and how this one was skipped to (`skipped`). Gone a day
+    after it last said anything."""
 
     __tablename__ = "now_playing"
 
@@ -92,6 +94,7 @@ class NowPlaying(Base):
     queue_version: Mapped[int | None] = mapped_column(Integer)
     kind: Mapped[str | None] = mapped_column(String(8))
     line_seen_at: Mapped[dt.datetime | None]
+    fades: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class PlayerCommand(Base):

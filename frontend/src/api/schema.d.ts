@@ -17060,6 +17060,52 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * Handover
+         * @description How the playing track gives way to the next, as the player means to do it: said ahead,
+         *     so those who listen along can do the same at the same place.
+         */
+        Handover: {
+            /**
+             * Item Id
+             * @description The next track's place in the queue.
+             */
+            item_id: number;
+            /**
+             * At Ms
+             * @description Where in the playing one the next starts.
+             */
+            at_ms: number;
+            /**
+             * From Ms
+             * @description Where the next starts from.
+             * @default 0
+             */
+            from_ms: number;
+            /**
+             * Out After Ms
+             * @description How long after the next starts the playing one begins to fade out. None: it plays to its end.
+             */
+            out_after_ms?: number | null;
+            /**
+             * Out Ms
+             * @description How long it takes to fade out.
+             * @default 0
+             */
+            out_ms: number;
+            /**
+             * In After Ms
+             * @description How long the next is silent at first.
+             * @default 0
+             */
+            in_after_ms: number;
+            /**
+             * In Ms
+             * @description How long the next takes to come in.
+             * @default 0
+             */
+            in_ms: number;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -21152,6 +21198,10 @@ export interface components {
              * @description The track after it, to load ahead (None: none, or not playable).
              */
             next_id?: number | null;
+            /** @description How the next track will start, to do the same here. None: not known. */
+            handover?: components["schemas"]["Handover"] | null;
+            /** @description This track was skipped to with a fade: how long it took. */
+            skipped?: components["schemas"]["SkipFade"] | null;
             /**
              * Coming
              * @description What's coming up; None when that isn't shown.
@@ -27213,6 +27263,16 @@ export interface components {
             /** Album Keys */
             album_keys: number[];
         };
+        /**
+         * SkipFade
+         * @description The fade of a skip to the playing track: the one before out, and this one in.
+         */
+        SkipFade: {
+            /** Out Ms */
+            out_ms: number;
+            /** In Ms */
+            in_ms: number;
+        };
         /** SkipRateOut */
         SkipRateOut: {
             /**
@@ -29229,6 +29289,10 @@ export interface components {
              * @description Whether it can start sound without a click (a browser tab nobody has clicked can't). The apps always can.
              */
             can_start?: boolean | null;
+            /** @description How the next track will start. None: not known (yet). */
+            handover?: components["schemas"]["Handover"] | null;
+            /** @description Skipped to with a fade: how long it took. */
+            skipped?: components["schemas"]["SkipFade"] | null;
         };
         /**
          * TimelineOut

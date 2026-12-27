@@ -270,6 +270,34 @@ class QueueMove(BaseModel):
     after_item_id: int | None = Field(description="None: to the start.")
 
 
+A_DAY_MS = 86_400_000
+FadeMs = Annotated[int, Field(ge=0, le=600_000)]
+
+
+class Handover(BaseModel):
+    """How the playing track gives way to the next, as the player means to do it: said ahead,
+    so those who listen along can do the same at the same place."""
+
+    item_id: int = Field(description="The next track's place in the queue.")
+    at_ms: int = Field(ge=0, le=A_DAY_MS, description="Where in the playing one the next starts.")
+    from_ms: int = Field(default=0, ge=0, le=A_DAY_MS, description="Where the next starts from.")
+    out_after_ms: FadeMs | None = Field(
+        default=None,
+        description="How long after the next starts the playing one begins to fade out. None: "
+        "it plays to its end.",
+    )
+    out_ms: FadeMs = Field(default=0, description="How long it takes to fade out.")
+    in_after_ms: FadeMs = Field(default=0, description="How long the next is silent at first.")
+    in_ms: FadeMs = Field(default=0, description="How long the next takes to come in.")
+
+
+class SkipFade(BaseModel):
+    """The fade of a skip to the playing track: the one before out, and this one in."""
+
+    out_ms: FadeMs
+    in_ms: FadeMs
+
+
 class TimelineIn(BaseModel):
     """What the player is doing (for counting the play)."""
 
@@ -286,6 +314,12 @@ class TimelineIn(BaseModel):
         default=None,
         description="Whether it can start sound without a click (a browser tab nobody has "
         "clicked can't). The apps always can.",
+    )
+    handover: Handover | None = Field(
+        default=None, description="How the next track will start. None: not known (yet)."
+    )
+    skipped: SkipFade | None = Field(
+        default=None, description="Skipped to with a fade: how long it took."
     )
 
 
