@@ -280,7 +280,11 @@ export const TABS: Tab[] = [
               'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
-          { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+          {
+            slug: 'links',
+            label: 'Public links',
+            keywords: 'share sharing broadcast listen along on air public links bandwidth expiry mix tape cd',
+          },
           {
             slug: 'shortcuts',
             label: 'Keyboard shortcuts',

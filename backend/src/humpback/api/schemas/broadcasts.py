@@ -1,0 +1,107 @@
+"""Broadcasts: a public link to what someone's playing right now."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from humpback.api.schemas.library import AboutTextOut
+
+Lasts = Literal["stop", "1", "7"]
+MOST_LISTENERS = 50
+
+
+class BroadcastIn(BaseModel):
+    """A broadcast to start: what listeners see, how many there's room for, and how long the
+    link lasts."""
+
+    show_queue: bool = Field(default=True, description="Listeners see what's coming up.")
+    most: int = Field(default=20, ge=1, le=MOST_LISTENERS, description="Listeners at once.")
+    lasts: Lasts = Field(default="stop", description='Until it\'s stopped ("stop"), or days.')
+    player: str | None = Field(
+        default=None,
+        max_length=80,
+        description="The player to broadcast, when it's another of yours (one this controls). "
+        "None: this one.",
+    )
+
+
+class BroadcastChange(BaseModel):
+    """What to change on a broadcast (only what's sent)."""
+
+    show_queue: bool | None = None
+    most: int | None = Field(default=None, ge=1, le=MOST_LISTENERS)
+    player: str | None = Field(
+        default=None, max_length=80, description="Broadcast this player of yours instead."
+    )
+
+
+class BroadcastOut(BaseModel):
+    """Your broadcast, while it's on."""
+
+    token: str = Field(description="The link is {address}/live/{token}.")
+    address: str | None = Field(description="The address chosen for links.")
+    player: str
+    client: str | None = Field(description="What that player is, for people to read.")
+    on_air: bool = Field(description="Something's playing (or paused); else listeners wait.")
+    listeners: int
+    show_queue: bool
+    most: int
+    started_at: dt.datetime
+    expires_at: dt.datetime | None
+
+
+class OnAirTrack(BaseModel):
+    """A track on a broadcast: `id` is its place in the queue, not the track's own key."""
+
+    id: int
+    title: str
+    artist: str | None
+    album: str | None
+    year: int | None = None
+    duration_ms: int | None
+    playable: bool = Field(
+        description="False: it plays from another server, which only sends it to its friends."
+    )
+
+
+class OnAirOut(BaseModel):
+    """What's on a broadcast now (the `now` events down its line)."""
+
+    state: Literal["playing", "paused", "off"]
+    by: str
+    listeners: int
+    track: OnAirTrack | None = None
+    position_ms: int = Field(default=0, description="Where it is as this is sent.")
+    next_id: int | None = Field(
+        default=None, description="The track after it, to load ahead (None: none, or not playable)."
+    )
+    coming: list[OnAirTrack] | None = Field(
+        default=None, description="What's coming up; None when that isn't shown."
+    )
+
+
+class OnAirMember(BaseModel):
+    name: str
+    instruments: list[str]
+    begin: str | None
+    end: str | None
+    current: bool
+
+
+class OnAirAbout(BaseModel):
+    """About the track playing, for listeners: the artist and the album as the library and its
+    sources describe them. Nothing of whose library it is (no ratings, no scrobbles)."""
+
+    artist: str | None = None
+    artist_text: AboutTextOut | None = None
+    country: str | None = Field(default=None, description="ISO 3166.")
+    genres: list[str] = Field(default_factory=list)
+    members: list[OnAirMember] = Field(default_factory=list)
+    similar: list[str] = Field(default_factory=list)
+    picture: bool = Field(default=False, description="There's a picture of the artist.")
+    album: str | None = None
+    year: int | None = None
+    album_text: AboutTextOut | None = None

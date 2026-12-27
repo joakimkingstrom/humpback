@@ -10432,6 +10432,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/broadcast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Broadcast
+         * @description Your broadcast, if one's on (from any of your players).
+         */
+        get: operations["get_broadcast_api_libraries__library_id__broadcast_get"];
+        put?: never;
+        /**
+         * Start Broadcast
+         * @description Broadcast what a player of yours plays, at a new link. One at a time: another of yours
+         *     ends.
+         */
+        post: operations["start_broadcast_api_libraries__library_id__broadcast_post"];
+        /**
+         * Stop Broadcast
+         * @description Stop broadcasting: the link stops working at once.
+         */
+        delete: operations["stop_broadcast_api_libraries__library_id__broadcast_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Broadcast
+         * @description Change what listeners see, how many there's room for (fewer: nobody's sent away), or
+         *     which player of yours it follows.
+         */
+        patch: operations["change_broadcast_api_libraries__library_id__broadcast_patch"];
+        trace?: never;
+    };
+    "/api/broadcast/{token}/line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Line
+         * @description A listener's line (server-sent events). First `hello` (`{"listener": …}`: who you are, to
+         *     ask for the tracks with) once there's room, or `full` (`{"most": …}`) until there is; then
+         *     `now` events (an OnAirOut), at first and as it changes: the track, its place when that
+         *     jumps, pausing, what's coming up, how many listen. `over`: it has ended. Closed after ten
+         *     minutes: the page opens another, saying who it was (`back`).
+         */
+        get: operations["broadcast_line_api_broadcast__token__line_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Stream
+         * @description The track playing, or the one either side of it, in ranges: only while your line's open.
+         */
+        get: operations["broadcast_stream_api_broadcast__token__tracks__item__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Broadcast Cover */
+        get: operations["broadcast_cover_api_broadcast__token__tracks__item__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Levels
+         * @description The track's loudness along it, for its curve.
+         */
+        get: operations["broadcast_levels_api_broadcast__token__tracks__item__levels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Lyrics
+         * @description The track's lyrics, as they're known here (a listener can't have them looked up).
+         */
+        get: operations["broadcast_lyrics_api_broadcast__token__tracks__item__lyrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast About
+         * @description What's written about the track's artist and album (`source` empty: the library's own
+         *     text), as far as it's known here.
+         */
+        get: operations["broadcast_about_api_broadcast__token__tracks__item__about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/broadcast/{token}/tracks/{item}/artist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broadcast Artist Picture
+         * @description The artist's picture, for About.
+         */
+        get: operations["broadcast_artist_picture_api_broadcast__token__tracks__item__artist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sharing": {
         parameters: {
             query?: never;
@@ -13869,6 +14045,93 @@ export interface components {
              * @description Where matches may come from; None: the user's preference.
              */
             sources?: ("deezer" | "itunes" | "tidal" | "coverartarchive" | "servers")[] | null;
+        };
+        /**
+         * BroadcastChange
+         * @description What to change on a broadcast (only what's sent).
+         */
+        BroadcastChange: {
+            /** Show Queue */
+            show_queue?: boolean | null;
+            /** Most */
+            most?: number | null;
+            /**
+             * Player
+             * @description Broadcast this player of yours instead.
+             */
+            player?: string | null;
+        };
+        /**
+         * BroadcastIn
+         * @description A broadcast to start: what listeners see, how many there's room for, and how long the
+         *     link lasts.
+         */
+        BroadcastIn: {
+            /**
+             * Show Queue
+             * @description Listeners see what's coming up.
+             * @default true
+             */
+            show_queue: boolean;
+            /**
+             * Most
+             * @description Listeners at once.
+             * @default 20
+             */
+            most: number;
+            /**
+             * Lasts
+             * @description Until it's stopped ("stop"), or days.
+             * @default stop
+             * @enum {string}
+             */
+            lasts: "stop" | "1" | "7";
+            /**
+             * Player
+             * @description The player to broadcast, when it's another of yours (one this controls). None: this one.
+             */
+            player?: string | null;
+        };
+        /**
+         * BroadcastOut
+         * @description Your broadcast, while it's on.
+         */
+        BroadcastOut: {
+            /**
+             * Token
+             * @description The link is {address}/live/{token}.
+             */
+            token: string;
+            /**
+             * Address
+             * @description The address chosen for links.
+             */
+            address: string | null;
+            /** Player */
+            player: string;
+            /**
+             * Client
+             * @description What that player is, for people to read.
+             */
+            client: string | null;
+            /**
+             * On Air
+             * @description Something's playing (or paused); else listeners wait.
+             */
+            on_air: boolean;
+            /** Listeners */
+            listeners: number;
+            /** Show Queue */
+            show_queue: boolean;
+            /** Most */
+            most: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Expires At */
+            expires_at: string | null;
         };
         /**
          * ByHand
@@ -20550,6 +20813,106 @@ export interface components {
              */
             auto: boolean;
         };
+        /**
+         * OnAirAbout
+         * @description About the track playing, for listeners: the artist and the album as the library and its
+         *     sources describe them. Nothing of whose library it is (no ratings, no scrobbles).
+         */
+        OnAirAbout: {
+            /** Artist */
+            artist?: string | null;
+            artist_text?: components["schemas"]["AboutTextOut"] | null;
+            /**
+             * Country
+             * @description ISO 3166.
+             */
+            country?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Members */
+            members?: components["schemas"]["OnAirMember"][];
+            /** Similar */
+            similar?: string[];
+            /**
+             * Picture
+             * @description There's a picture of the artist.
+             * @default false
+             */
+            picture: boolean;
+            /** Album */
+            album?: string | null;
+            /** Year */
+            year?: number | null;
+            album_text?: components["schemas"]["AboutTextOut"] | null;
+        };
+        /** OnAirMember */
+        OnAirMember: {
+            /** Name */
+            name: string;
+            /** Instruments */
+            instruments: string[];
+            /** Begin */
+            begin: string | null;
+            /** End */
+            end: string | null;
+            /** Current */
+            current: boolean;
+        };
+        /**
+         * OnAirOut
+         * @description What's on a broadcast now (the `now` events down its line).
+         */
+        OnAirOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "playing" | "paused" | "off";
+            /** By */
+            by: string;
+            /** Listeners */
+            listeners: number;
+            track?: components["schemas"]["OnAirTrack"] | null;
+            /**
+             * Position Ms
+             * @description Where it is as this is sent.
+             * @default 0
+             */
+            position_ms: number;
+            /**
+             * Next Id
+             * @description The track after it, to load ahead (None: none, or not playable).
+             */
+            next_id?: number | null;
+            /**
+             * Coming
+             * @description What's coming up; None when that isn't shown.
+             */
+            coming?: components["schemas"]["OnAirTrack"][] | null;
+        };
+        /**
+         * OnAirTrack
+         * @description A track on a broadcast: `id` is its place in the queue, not the track's own key.
+         */
+        OnAirTrack: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Year */
+            year?: number | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Playable
+             * @description False: it plays from another server, which only sends it to its friends.
+             */
+            playable: boolean;
+        };
         /** OnThisDayOut */
         OnThisDayOut: {
             /**
@@ -25909,6 +26272,11 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /**
+             * Broadcasts
+             * @description Broadcasts are on: a public link to what someone's playing.
+             */
+            broadcasts: boolean;
+            /**
              * Can Enable
              * @description One of the app's addresses is https.
              */
@@ -25944,6 +26312,12 @@ export interface components {
              * @default false
              */
             enabled: boolean;
+            /**
+             * Broadcasts
+             * @description People may broadcast what they're playing: a public link others listen along at (humpback.broadcasts).
+             * @default false
+             */
+            broadcasts: boolean;
             /**
              * Address
              * @description Offered first.
@@ -47958,6 +48332,386 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LidarrOptionsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_broadcast_api_libraries__library_id__broadcast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_broadcast_api_libraries__library_id__broadcast_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-humpback-player": string;
+            };
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BroadcastIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_broadcast_api_libraries__library_id__broadcast_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_broadcast_api_libraries__library_id__broadcast_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BroadcastChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroadcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_line_api_broadcast__token__line_get: {
+        parameters: {
+            query?: {
+                /** @description Who you were, to keep your place. */
+                back?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events; the data of `now` is an OnAirOut. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                    "application/json": components["schemas"]["OnAirOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_stream_api_broadcast__token__tracks__item__stream_get: {
+        parameters: {
+            query: {
+                /** @description Who you are (the line's hello). */
+                listener: string;
+                /** @description The browser can't play the file as it is: send it as AAC. */
+                convert?: boolean;
+            };
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_cover_api_broadcast__token__tracks__item__cover_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_levels_api_broadcast__token__tracks__item__levels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_lyrics_api_broadcast__token__tracks__item__lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_about_api_broadcast__token__tracks__item__about_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnAirAbout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broadcast_artist_picture_api_broadcast__token__tracks__item__artist_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -85,6 +85,7 @@ def _out(settings: Settings, s: sharing.SharingSettings) -> SharingOut:
     links = sharing.link_addresses(settings)
     return SharingOut(
         enabled=s.enabled and bool(links),
+        broadcasts=s.broadcasts and bool(links),
         can_enable=bool(links),
         addresses=[
             SharingAddress(url=url, source=src, https=url.startswith("https://"))
@@ -106,7 +107,7 @@ async def get_sharing(db: DbDep, _: UserDep, settings: SettingsDep) -> SharingOu
 async def put_sharing(
     body: sharing.SharingSettings, db: DbDep, _: AdminDep, settings: SettingsDep
 ) -> SharingOut:
-    if body.enabled and not sharing.link_addresses(settings):
+    if (body.enabled or body.broadcasts) and not sharing.link_addresses(settings):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Public links need one of the app's addresses to be https.",

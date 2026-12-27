@@ -36,6 +36,8 @@ import { About, LyricsView, useLyrics } from './AboutLyrics'
 import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
+import { BroadcastButton, BroadcastDialog, BroadcastPanel } from './Broadcast'
+import { useBroadcast, useCanBroadcast } from '../api/broadcasts'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
 import { TvWindowButton } from './TvWindowButton'
@@ -105,6 +107,9 @@ function View({
   const settings = usePlayerSettings()
   const save = useSetPreferences()
   const remote = useControlled() !== null
+  const canBroadcast = useCanBroadcast()
+  const onAir = Boolean(useBroadcast(libraryId, canBroadcast).data)
+  const [starting, setStarting] = useState(false)
   // (No movement for those who'd rather not, or where the browser can't animate.)
   const still =
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
@@ -235,11 +240,14 @@ function View({
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
           </RoundButton>
           {!remote && <CastButton round />}
+          {canBroadcast && !onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
           <RoundButton label="Full screen" onClick={fullscreen}>
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
           </RoundButton>
           {!remote && <TvWindowButton />}
         </Tucked>
+        {/* (On air, it stays in sight.) */}
+        {canBroadcast && onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
         <RoundButton label="Close now playing" onClick={closeNowPlaying}>
           <path d="m6 9 6 6 6-6" />
         </RoundButton>
@@ -292,7 +300,17 @@ function View({
           </button>
         </Tooltip>
       </div>
-      {shownTab && <Panel libraryId={libraryId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
+      {shownTab && (
+        <Panel
+          libraryId={libraryId}
+          item={item}
+          player={player}
+          tab={panel ?? shownTab}
+          open={panel !== null}
+          onBroadcast={canBroadcast ? () => setStarting(true) : null}
+        />
+      )}
+      {starting && <BroadcastDialog libraryId={libraryId} onClose={() => setStarting(false)} />}
     </div>
   )
 }
@@ -1288,6 +1306,7 @@ const TABS: { value: NowPlayingPanel; label: string }[] = [
   { value: 'lyrics', label: 'Lyrics' },
   { value: 'queue', label: 'Queue' },
 ]
+const WITH_BROADCAST: typeof TABS = [...TABS, { value: 'broadcast', label: 'Broadcast' }]
 
 function Panel({
   libraryId,
@@ -1295,12 +1314,15 @@ function Panel({
   player,
   tab,
   open,
+  onBroadcast,
 }: {
   libraryId: number
   item: QueueItem
   player: PlayerState
   tab: NowPlayingPanel
   open: boolean
+  /** Start a broadcast (null: they're not allowed, and there's no tab). */
+  onBroadcast: (() => void) | null
 }) {
   const pw = useWidth('np')
   return (
@@ -1313,12 +1335,14 @@ function Panel({
     >
       {open && <Sizer which="np" label="The panel’s width" />}
       <FlagArea>
-        <PanelTabs tabs={TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
+        <PanelTabs tabs={onBroadcast ? WITH_BROADCAST : TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
         <div className={`relative min-h-0 flex-1 overflow-y-auto pb-6 ${tab === 'queue' ? 'px-2' : 'px-5'}`}>
           {tab === 'about' ? (
             <About libraryId={libraryId} item={item} />
           ) : tab === 'lyrics' ? (
             <LyricsView libraryId={libraryId} item={item} player={player} />
+          ) : tab === 'broadcast' && onBroadcast ? (
+            <BroadcastPanel libraryId={libraryId} onStart={onBroadcast} />
           ) : (
             // (The tab names it: no heading, and no pinning beside the page from here.)
             <QueueList player={player} pinned heading={false} />

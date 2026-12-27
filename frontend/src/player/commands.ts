@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { openLine, type CommandAnswer, type OtherPlayer, type PlayerCommand } from '../api/player'
 import { canStartSound } from './startSound'
+import { retryAfter, splitEvents } from './events'
 import { getPlayerState, setItemRating, subscribePlayer, told } from './engine'
 
 /**
@@ -19,9 +20,7 @@ import { getPlayerState, setItemRating, subscribePlayer, told } from './engine'
  * tab that couldn't, it opens another that can.
  */
 
-const RETRY_MS = 3_000
 const SHORTEST_MS = 5_000 // a line closed sooner than this counts as failing
-const RETRY_MOST_MS = 60_000
 
 /** A track the person rated (0 to 10; null: no rating now). */
 export type Rated = { item_key: number; user_rating: number | null }
@@ -35,8 +34,7 @@ export function readEvents(text: string): {
   rated: Rated[]
   rest: string
 } {
-  const blocks = text.replace(/\r\n?/g, '\n').split('\n\n')
-  const rest = blocks.pop() ?? ''
+  const { events, rest } = splitEvents(text)
   const read = {
     commands: [] as PlayerCommand[],
     players: [] as OtherPlayer[],
@@ -44,13 +42,7 @@ export function readEvents(text: string): {
     rated: [] as Rated[],
     rest,
   }
-  for (const block of blocks) {
-    let event = 'message'
-    const data: string[] = []
-    for (const line of block.split('\n')) {
-      if (line.startsWith('event:')) event = line.slice(6).trim()
-      else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
-    }
+  for (const { event, data } of events) {
     const into: unknown[] | null =
       event === 'command'
         ? read.commands
@@ -61,19 +53,14 @@ export function readEvents(text: string): {
             : event === 'rated'
               ? read.rated
               : null
-    if (!into || !data.length) continue
+    if (!into) continue
     try {
-      into.push(JSON.parse(data.join('\n')))
+      into.push(JSON.parse(data))
     } catch {
       // (Not one this player understands.)
     }
   }
   return read
-}
-
-/** How long to wait before opening the line again, after `failures` failures in a row. */
-export function retryAfter(failures: number): number {
-  return failures ? Math.min(RETRY_MOST_MS, RETRY_MS * 2 ** (failures - 1)) : 0
 }
 
 // --- the person's other players, as the line says ---------------------------------------------
