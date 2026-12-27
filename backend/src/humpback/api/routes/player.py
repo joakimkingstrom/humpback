@@ -1035,6 +1035,7 @@ async def timeline(
             queue_version=body.queue_version,
             kind=own_plays.kind_of(request.headers.get("user-agent")),
         ),
+        fades=body.model_dump(include={"handover", "skipped"}, exclude_none=True) or None,
     )
     if body.state == "playing":
         await commands.played(db, user.id, x_humpback_player)

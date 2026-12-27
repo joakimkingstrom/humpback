@@ -219,6 +219,38 @@ async def test_a_listener_hears_what_plays(
         assert await db.scalar(select(BroadcastListener)) is None
 
 
+async def test_listeners_hear_how_the_next_track_will_start(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder)
+    first, second = (i["item_id"] for i in queue["items"])
+    plan = {"item_id": second, "at_ms": 252_000, "from_ms": 0, "out_after_ms": 2000}
+    plan |= {"out_ms": 10_000, "in_after_ms": 0, "in_ms": 0}
+    async with Line(token) as line:
+        now = await line.hears("now")
+        assert (now["handover"], now["skipped"]) == (None, None)
+        await asyncio.wait_for(commands.hub.listening.wait(), 10)
+        # Said once it's known, with the track playing on as it was.
+        skipped = {"out_ms": 3000, "in_ms": 1500}
+        body = {**_timeline(queue), "handover": plan, "skipped": skipped}
+        assert (await owner.post(f"{base}/timeline", json=body, headers=HEAD)).status_code == 200
+        now = await line.hears("now")
+        assert (now["track"]["id"], now["handover"], now["skipped"]) == (first, plan, skipped)
+        # One for a track that isn't next any more isn't passed on.
+        body["handover"] = {**plan, "item_id": 999}
+        await owner.post(f"{base}/timeline", json=body, headers=HEAD)
+        now = await line.hears("now")
+        assert (now["handover"], now["skipped"]) == (None, skipped)
+        # Not said again: forgotten.
+        await owner.post(f"{base}/timeline", json=_timeline(queue), headers=HEAD)
+        assert (await line.hears("now"))["skipped"] is None
+    odd = {**_timeline(queue), "handover": {**plan, "out_ms": 10**9}}
+    assert (await owner.post(f"{base}/timeline", json=odd, headers=HEAD)).status_code == 422
+
+
 async def test_no_more_than_there_is_room_for(
     app: FastAPI,
     plex: FakePlex,

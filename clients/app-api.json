@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "58"
+    "version": "59"
   },
   "components": {
     "schemas": {
@@ -3836,6 +3836,59 @@
         },
         "type": "object"
       },
+      "Handover": {
+        "properties": {
+          "at_ms": {
+            "maximum": 86400000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "from_ms": {
+            "default": 0,
+            "maximum": 86400000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "in_after_ms": {
+            "default": 0,
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "in_ms": {
+            "default": 0,
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "item_id": {
+            "type": "integer"
+          },
+          "out_after_ms": {
+            "anyOf": [
+              {
+                "maximum": 600000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "out_ms": {
+            "default": 0,
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "at_ms"
+        ],
+        "type": "object"
+      },
       "HealthOut": {
         "properties": {
           "api_level": {
@@ -6804,6 +6857,16 @@
               }
             ]
           },
+          "handover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Handover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "listeners": {
             "type": "integer"
           },
@@ -6853,6 +6916,16 @@
           "requests_open": {
             "default": false,
             "type": "boolean"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkipFade"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "enum": [
@@ -12787,6 +12860,25 @@
         ],
         "type": "object"
       },
+      "SkipFade": {
+        "properties": {
+          "in_ms": {
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "out_ms": {
+            "maximum": 600000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "out_ms",
+          "in_ms"
+        ],
+        "type": "object"
+      },
       "SongListens": {
         "properties": {
           "listens": {
@@ -14203,6 +14295,16 @@
             "minimum": 0.0,
             "type": "integer"
           },
+          "handover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Handover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item_id": {
             "type": "integer"
           },
@@ -14225,6 +14327,16 @@
           "queue_version": {
             "default": 1,
             "type": "integer"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkipFade"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "enum": [
@@ -25449,6 +25561,6 @@
       }
     }
   },
-  "x-humpback-api-level": 58,
+  "x-humpback-api-level": 59,
   "x-humpback-api-oldest": 48
 }

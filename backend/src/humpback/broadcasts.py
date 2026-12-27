@@ -30,7 +30,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import secrets
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
@@ -209,6 +209,7 @@ class OnAir:
     items: list[tuple[int, int]] = dataclasses.field(default_factory=list)
     at: int = 0
     requested: frozenset[int] = frozenset()  # the items listeners asked for
+    fades: dict[str, Any] = dataclasses.field(default_factory=dict)  # (NowPlaying.fades)
 
     def near(self) -> dict[int, int]:
         """The playing item and those either side: what a listener may be sent."""
@@ -241,6 +242,7 @@ async def on_air(db: AsyncSession, cast: Broadcast, library_id: int) -> OnAir:
         items,
         at,
         frozenset(int(i) for i, by in queue.marks.items() if by == "request"),
+        row.fades or {},
     )
 
 

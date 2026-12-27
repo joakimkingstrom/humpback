@@ -397,13 +397,20 @@ async def _now(
     if asking and cast.from_playlist is not None:
         playlist = await broadcasts.playlist_of(db, cast, conn.library_id)
         look_in = playlist.title if playlist else "a playlist"
+    next_id = coming[0][0] if after is not None and after.playable else None
+    # (Said of the track that was next then: not when another is now.)
+    handover = air.fades.get("handover")
+    if handover is not None and handover["item_id"] != next_id:
+        handover = None
     return OnAirOut(
         state=air.state,
         by=by,
         listeners=count,
         track=_track(item, found[key]),
         position_ms=air.position_ms,
-        next_id=coming[0][0] if after is not None and after.playable else None,
+        next_id=next_id,
+        handover=handover,
+        skipped=air.fades.get("skipped"),
         coming=[_track(i, found[k], i in air.requested) for i, k in coming if k in found]
         if cast.show_queue
         else None,

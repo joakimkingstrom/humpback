@@ -905,6 +905,7 @@ function settleHandover() {
       )
     }
   }
+  skippedTo = null
   const index = state.items.findIndex((x) => x.item_id === h.item.item_id)
   const length = Number.isFinite(h.to.el.duration) ? h.to.el.duration : (h.item.duration_ms ?? 0) / 1000
   set({
@@ -956,6 +957,8 @@ function withRamps(item: QueueItem): QueueItem {
 
 /** Talk at the end of a track goes out over this long as it's skipped (no click). */
 const TALK_OUT_S = 0.3
+/** And the next one comes in over this. */
+const TALK_IN_S = 0.1
 
 /** The track at `index` in the queue as its fades take it: with its ramps, trimmed to its
  * music. */
@@ -1006,7 +1009,7 @@ function watchTalk(deck: Deck): boolean {
   log(`Talk at the end of ${named(deck.item)}: skipped`)
   if (handover?.from === deck) settleHandover()
   if (deck === playing()) {
-    void songEnded({ out: TALK_OUT_S, in: 0.1 })
+    void songEnded({ out: TALK_OUT_S, in: TALK_IN_S })
   } else {
     const was = deck.gain
     ramp(
@@ -1263,6 +1266,7 @@ async function playIndex(
       ? `Fading into ${named(item)} (out over ${secs(fade!.out)}, in over ${secs(fade!.in)})`
       : `Playing ${named(item)}${at > 0 ? ` from ${secs(at)}` : ''}`,
   )
+  skippedTo = crossing ? { item: item.item_id, out_ms: ms(fade!.out), in_ms: ms(fade!.in) } : null
   stopRamp(deck)
   deck.gain = crossing ? 0 : 1
   applyVolume()
@@ -2404,6 +2408,43 @@ function timelineState(): TimelineState | null {
   return state.status === 'playing' ? 'playing' : state.status === 'loading' ? 'buffering' : state.status === 'paused' ? 'paused' : null
 }
 
+const ms = (s: number) => Math.max(0, Math.round(s * 1000))
+/** (A fade's times: the server takes at most ten minutes, and refuses the timeline otherwise.) */
+const fadeMs = (s: number) => Math.min(600_000, ms(s))
+
+/** The track that was faded into (a skip), and how. */
+let skippedTo: { item: number; out_ms: number; in_ms: number } | null = null
+
+/** How the next track will start and how each of the two fades, said ahead: a broadcast's
+ * listeners do the same at the same place (see along.ts). None: nothing's next, or it isn't
+ * played here. */
+function handoverPlan(): NonNullable<Timeline['handover']> | null {
+  const next = state.items[state.index + 1]
+  if (!current() || !next || remote || oneDeck || state.repeat === 'one') return null
+  const until = untilAt(state.index)
+  const end = until ?? state.duration
+  if (!end || !Number.isFinite(end)) return null
+  const [from, to] = [shaped(state.index), shaped(state.index + 1)]
+  const plan = lateSeek === current()!.item_id ? null : fadePlan(from, to, fades)
+  const start = plan?.start ?? 0
+  // (As settleHandover, cutEnding and watchTalk do it.)
+  const shown = plan && fades.silentIntro ? handoverAfter(plan, from, to) : null
+  const out =
+    shown !== null
+      ? { after: shown, seconds: TAKE_OVER_OUT_S }
+      : (plan?.cut ?? (until !== null ? { after: start, seconds: TALK_OUT_S } : null))
+  const comesIn = shown !== null ? TAKE_OVER_IN_S : until !== null && !plan ? TALK_IN_S : 0
+  return {
+    item_id: next.item_id,
+    at_ms: ms(end - start),
+    from_ms: ms(startAt(state.index + 1)),
+    out_after_ms: out ? fadeMs(out.after) : null,
+    out_ms: fadeMs(out?.seconds ?? 0),
+    in_after_ms: fadeMs(shown ?? 0),
+    in_ms: ms(comesIn),
+  }
+}
+
 /** What the server's told: the track and the place, and (for the person's other players, whose
  * remotes show it) the volume, and whether this one can start sound without a click. */
 function timelineOf(kind: TimelineState, at?: number): Timeline | null {
@@ -2420,14 +2461,27 @@ function timelineOf(kind: TimelineState, at?: number): Timeline | null {
     volume: state.volume,
     muted: state.muted,
     can_start: canStartSound(),
+    handover: handoverPlan(),
+    skipped: skippedTo?.item === item.item_id ? { out_ms: skippedTo.out_ms, in_ms: skippedTo.in_ms } : null,
   }
 }
 
 let lastTimeline = 0
+let lastPlan = 'null'
+
+/** Whether the next track, soon to start, will do so otherwise than was last said (its ending
+ * was measured, or another track is next now). */
+const PLAN_SOON_S = 20
+function planChanged(): boolean {
+  const plan = handoverPlan()
+  return plan !== null && plan.at_ms / 1000 - state.position < PLAN_SOON_S && JSON.stringify(plan) !== lastPlan
+}
+
 function timeline(kind: TimelineState, at?: number, playedHere = true) {
   const body = timelineOf(kind, at)
   if (!body || state.libraryId === null) return
   lastTimeline = Date.now()
+  lastPlan = JSON.stringify(body.handover)
   // (Not when told to stop: what plays elsewhere now is offered back here.)
   if (playedHere) markPlayedHere()
   const queueId = body.queue_id
@@ -2444,7 +2498,7 @@ function timeline(kind: TimelineState, at?: number, playedHere = true) {
 // While playing: the server hears every 15 seconds, and the place is remembered.
 setInterval(() => {
   if (state.status !== 'playing') return
-  if (Date.now() - lastTimeline >= TIMELINE_EVERY_MS) timeline('playing')
+  if (Date.now() - lastTimeline >= TIMELINE_EVERY_MS || planChanged()) timeline('playing')
   if (Date.now() - lastSaved >= 5_000) remember()
 }, 1_000)
 

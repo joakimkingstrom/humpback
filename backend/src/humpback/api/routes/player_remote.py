@@ -233,6 +233,7 @@ async def player_command_done(
                 can_start=t.can_start,
                 queue_version=t.queue_version,
             ),
+            fades=t.model_dump(include={"handover", "skipped"}, exclude_none=True) or None,
         )
         await commands.changed(db, user.id)
     await db.commit()

@@ -60,6 +60,8 @@ describe('how a track gives way to the next', () => {
     expect(givesWay(8, false)).toEqual({ out: 8, in: 1.2 })
     expect(givesWay(90, true)).toEqual({ out: 1.2, in: 1.2 })
     expect(givesWay(90, false)).toBeNull()
+    // (As long as the broadcaster's own.)
+    expect(givesWay(90, true, { out: 3, in: 2 })).toEqual({ out: 3, in: 2 })
     expect(givesWay(0, true)).toBeNull()
     expect(givesWay(NaN, true)).toBeNull()
   })
@@ -177,6 +179,115 @@ describe('the player', () => {
     expect(along.position()).toBe(second.currentTime)
     vi.advanceTimersByTime(5_100)
     expect([first.paused, first.src, second.paused]).toEqual([true, '', false])
+  })
+
+  const plan = (at: number, more: Partial<NonNullable<OnAir['handover']>> = {}) => ({
+    item_id: 2,
+    at_ms: at * 1000,
+    from_ms: 0,
+    out_after_ms: null,
+    out_ms: 0,
+    in_after_ms: 0,
+    in_ms: 0,
+    ...more,
+  })
+  /** Listening to the first track, `at` seconds in; `next`: the player the second one goes on. */
+  const at = (seconds: number, more: Partial<OnAir>) => {
+    along.hello('me')
+    along.hear(on(1, seconds, more))
+    along.listen()
+    const first = playing()!
+    first.loaded()
+    vi.advanceTimersByTime(5_000)
+    const next = sounds.find((s) => s !== first)!
+    next.loaded()
+    const goesOn = (to: number) => {
+      first.currentTime = to
+      first.dispatchEvent(new Event('timeupdate'))
+    }
+    return { first, next, goesOn }
+  }
+
+  it('starts the next track where the broadcaster’s player said, both at full volume', () => {
+    const { first, next, goesOn } = at(180, { handover: plan(192) })
+    goesOn(191)
+    expect(next.src).toContain('/tracks/2/')
+    expect(next.paused).toBe(true)
+    // (To the moment, not to the next time update.)
+    goesOn(191.7)
+    vi.advanceTimersByTime(200)
+    expect(next.paused).toBe(true)
+    first.currentTime = 192
+    vi.advanceTimersByTime(110)
+    expect([first.paused, next.paused, first.volume, next.volume]).toEqual([false, false, 1, 1])
+    // The broadcaster's still shows the one before for a while, then the next: neither moves it.
+    along.hear(on(1, 193, { handover: plan(192) }))
+    vi.advanceTimersByTime(2_000)
+    next.currentTime = 2
+    along.hear(on(2, 3))
+    expect([first.paused, next.paused, next.currentTime]).toEqual([false, false, 2])
+    vi.advanceTimersByTime(3_000)
+    expect([first.volume, next.volume]).toEqual([1, 1])
+    first.finish()
+    expect([first.src, next.paused]).toEqual(['', false])
+  })
+
+  it('fades a long ending as the broadcaster’s does, from where it does', () => {
+    const { first, next, goesOn } = at(130, { handover: plan(140, { out_after_ms: 2_000, out_ms: 10_000 }) })
+    // (Loaded in time for it, though the track itself has a minute left.)
+    expect(next.src).toContain('/tracks/2/')
+    goesOn(140)
+    vi.advanceTimersByTime(1_900)
+    expect(first.volume).toBe(1)
+    vi.advanceTimersByTime(5_100)
+    expect(first.volume).toBeCloseTo(Math.SQRT1_2, 1)
+    expect(next.volume).toBe(1)
+    vi.advanceTimersByTime(5_100)
+    expect([first.paused, next.paused]).toEqual([true, false])
+  })
+
+  it('keeps the next track silent until it takes over, and starts it past talk', () => {
+    const { first, next, goesOn } = at(180, {
+      handover: plan(190, { from_ms: 1_000, out_after_ms: 3_000, out_ms: 1_000, in_after_ms: 3_000, in_ms: 300 }),
+    })
+    goesOn(190)
+    expect(next.currentTime).toBe(1)
+    vi.advanceTimersByTime(2_900)
+    expect([first.volume, next.volume]).toEqual([1, 0])
+    vi.advanceTimersByTime(500)
+    expect(next.volume).toBe(1)
+    vi.advanceTimersByTime(700)
+    expect([first.paused, next.paused]).toEqual([true, false])
+  })
+
+  it('catches up with a fade the broadcaster is already in, and ignores a plan when they skip', () => {
+    const { first, next } = at(180, { handover: plan(192, { out_after_ms: 0, out_ms: 4_000 }) })
+    // (A moment behind: it's told the next is on before it got there.)
+    first.currentTime = 194
+    along.hear(on(2, 2))
+    expect([first.paused, next.paused]).toEqual([false, false])
+    expect(first.volume).toBeCloseTo(Math.SQRT1_2, 1)
+    // Then a skip to the next, fading as long as theirs did.
+    vi.advanceTimersByTime(5_000)
+    along.hear(on(2, 7, { handover: { ...plan(190), item_id: 3 } }))
+    next.currentTime = 60
+    along.hear(on(3, 0, { skipped: { out_ms: 3_000, in_ms: 1_000 } }))
+    vi.advanceTimersByTime(1_500)
+    expect(next.volume).toBeCloseTo(Math.SQRT1_2, 1)
+    vi.advanceTimersByTime(1_600)
+    expect(next.paused).toBe(true)
+  })
+
+  it('goes back when the broadcaster moves back before the next track’s start', () => {
+    const { first, next, goesOn } = at(180, { handover: plan(192) })
+    goesOn(192)
+    expect(next.paused).toBe(false)
+    along.hear(on(1, 60, { handover: plan(192) }))
+    first.loaded()
+    expect([first.src.includes('/tracks/1/'), first.paused, first.currentTime]).toEqual([true, false, 60])
+    // (And doesn't skip on from there: the plan's for later.)
+    vi.advanceTimersByTime(3_000)
+    expect([first.paused, next.paused]).toEqual([false, true])
   })
 
   it('stops both at once when the broadcaster pauses in a fade', () => {

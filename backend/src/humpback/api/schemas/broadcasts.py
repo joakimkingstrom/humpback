@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from humpback.api.schemas.library import AboutTextOut
+from humpback.api.schemas.player import Handover, SkipFade
 from humpback.player.transcode import Quality
 
 Lasts = Literal["stop", "1", "7"]
@@ -159,6 +160,13 @@ class OnAirOut(BaseModel):
     position_ms: int = Field(default=0, description="Where it is as this is sent.")
     next_id: int | None = Field(
         default=None, description="The track after it, to load ahead (None: none, or not playable)."
+    )
+    handover: Handover | None = Field(
+        default=None,
+        description="How the next track will start, to do the same here. None: not known.",
+    )
+    skipped: SkipFade | None = Field(
+        default=None, description="This track was skipped to with a fade: how long it took."
     )
     coming: list[OnAirTrack] | None = Field(
         default=None, description="What's coming up; None when that isn't shown."

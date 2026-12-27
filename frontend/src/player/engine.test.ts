@@ -501,6 +501,48 @@ it('starts the next track in the quiet ending, both at full volume, and shows it
   }
 })
 
+it('says ahead how the next track will start, for those listening along', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  served = queue(songs([300, 301, 302]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
+  rampsServed()
+  const e = await engine()
+  e.setFades({ on: true, seconds: 10, onSkip: true, skipSeconds: 3, quietEnd: -12, quietStart: -12 })
+  await e.start(5, { kind: 'songs', item_keys: [300, 301, 302] })
+  await flush()
+  const said = () =>
+    requests.filter((r) => r.path.endsWith('/timeline')).at(-1)!.body as {
+      item_key: number
+      handover: Record<string, number | null> | null
+      skipped: unknown
+    }
+  try {
+    e.seek(20)
+    await flush()
+    // 4.2 s of quiet ending and 1.8 s of quiet intro (its fade, neither one's volume changing).
+    const plain = { out_after_ms: null, out_ms: 0, in_after_ms: 0, in_ms: 0 }
+    expect(said().handover).toMatchObject({ item_id: 501, from_ms: 0, ...plain })
+    expect(said().handover!.at_ms! / 1000).toBeCloseTo(194, 0)
+    // With a silent intro: when it takes over, too.
+    e.setFades({ on: true, seconds: 10, onSkip: true, skipSeconds: 3, quietEnd: -12, quietStart: -12, silentIntro: true })
+    e.seek(30)
+    await flush()
+    expect(said().handover).toMatchObject({ out_ms: 1000, in_ms: 300 })
+    expect(said().handover!.in_after_ms).toBeGreaterThan(0)
+    expect(said().handover!.out_after_ms).toBe(said().handover!.in_after_ms)
+    // Moved to near its end, it plays out.
+    e.seek(198)
+    await flush()
+    expect(said().handover).toMatchObject({ at_ms: 200_000, ...plain })
+    expect(said().skipped).toBeNull()
+    // Skipped with a fade: how long it took.
+    e.next()
+    await flush()
+    expect(said()).toMatchObject({ item_key: 301, skipped: { out_ms: 3000 } })
+  } finally {
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
 it('starts the next track where a long quiet ending begins, and fades that ending out', async () => {
   Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
   served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_item_key: 200 + i })) as Item[])
