@@ -110,7 +110,7 @@ function AskOptions({
       </div>
       {can === 'request' && (
         <SwitchRow
-          label="Add the top request by itself"
+          label="Add the top request automatically"
           help={AUTO_HELP}
           on={value.auto_add}
           onChange={(auto_add) => onChange({ auto_add })}
