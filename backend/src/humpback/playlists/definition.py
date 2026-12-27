@@ -78,6 +78,11 @@ class Dials(BaseModel):
     far ends of energy and of heavy, which leave out songs clearly the other way."""
 
     popularity: Dial = Field(default=0, description="-2 deep cuts ... 2 the hits.")
+    crowd: Dial = Field(
+        default=0,
+        description="How big a crowd the artist would draw: -2 buskers ... 2 arena rockers (by "
+        "their most popular song, against the library's other artists).",
+    )
     rating: Dial = Field(default=0, description="-2 your lower-rated ... 2 your favourites.")
     energy: Dial = Field(
         default=0,
@@ -94,7 +99,7 @@ class Dials(BaseModel):
     )
 
     def any(self) -> bool:
-        return bool(self.popularity or self.rating or self.energy or self.heavy)
+        return bool(self.popularity or self.crowd or self.rating or self.energy or self.heavy)
 
 
 class Sound(BaseModel):

@@ -127,6 +127,7 @@ export function rulesText(rules: StationRules): string | null {
 export function stationLine(st: RadioStation): string {
   const lean = [
     st.dials.popularity < 0 ? 'deep cuts' : st.dials.popularity > 0 ? 'the hits' : '',
+    (st.dials.crowd ?? 0) < 0 ? 'little-known artists' : (st.dials.crowd ?? 0) > 0 ? 'big names' : '',
     (st.dials.rating ?? 0) > 0 ? 'favourites' : '',
     (st.dials.energy ?? 0) < 0 ? 'calm' : (st.dials.energy ?? 0) > 0 ? 'lively' : '',
     (st.dials.heavy ?? 0) < 0 ? 'soft' : (st.dials.heavy ?? 0) > 0 ? 'heavy' : '',

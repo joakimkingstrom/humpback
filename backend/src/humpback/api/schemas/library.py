@@ -523,7 +523,7 @@ class SonicStatusOut(BaseModel):
     # builder's dials: `own_dials` in a playlist's definition).
     own_dials: list[SonicOwnDialNameOut] = []
     # The dials the owner left out of the DJ button's: "energy", "heavy", "popularity",
-    # "rating", or one of the server's own by its slug.
+    # "crowd", "rating", or one of the server's own by its slug.
     tuner_hidden: list[str] = []
     # The words the owner gave dials' ends, by dial as above (only those changed).
     dial_words: dict[str, DialWordsOut] = {}

@@ -939,7 +939,7 @@ const library = {
   source: { kind: 'library' as const },
   dj: 'bridge' as const,
   left_out: [],
-  dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
+  dials: { popularity: 0, crowd: 0, rating: 0, energy: 0, heavy: 0 },
 }
 type Rules = { queue: 'shown' | 'next' | 'hidden'; skip: boolean; back: boolean }
 const shown: Rules = { queue: 'shown', skip: true, back: true }
@@ -1077,7 +1077,7 @@ it('turns a station’s dials: the server replaces what it picked further ahead'
   const e = await engine()
   await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: shown })
   await flush()
-  const dials = { popularity: 2, rating: 0, energy: 0, heavy: 0 }
+  const dials = { popularity: 2, crowd: 0, rating: 0, energy: 0, heavy: 0 }
   // (As turned at once; and kept so while the server's answer is on its way.)
   const turning = e.tuneStation({ dials })
   expect(e.getPlayerState().station!.spec.dials.popularity).toBe(2)

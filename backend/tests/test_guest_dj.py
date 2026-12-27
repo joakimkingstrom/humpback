@@ -225,3 +225,45 @@ async def test_in_dev_mode_the_djs_say_why(
     assert lines[2].startswith("The Residency, after ") and "that sound alike" in lines[2]
     # (Anyone else's log is their own.)
     assert all(isinstance(line["at"], int) for line in (await owner.get("/api/dev/dj-log")).json())
+
+
+@pytest.mark.db
+async def test_a_dj_follows_the_radio_loosely(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """What a radio leaves out, its DJ does too; the way its dials are turned, it leans, but
+    may stray when nothing else is as close."""
+    from sqlalchemy import text
+
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+        # (Lucky's heavy, the rest of Radiohead's soft.)
+        await db.execute(
+            text(
+                "UPDATE track_analyses SET energy = 0,"
+                " heavy = CASE WHEN item_key = 303 THEN 0.9 ELSE -0.9 END"
+                " WHERE library_id = :sid"
+            ),
+            {"sid": sid},
+        )
+        await db.execute(text("UPDATE tracks SET popularity = 100"))
+        await db.commit()
+
+    async def dj(name: GuestDj, spec: dict[str, Any], **more: Any) -> list[int]:
+        got = await pickers.dj(owner, sid, name, 300, spec=spec, **more)
+        return [s.item_key for s in got.songs]
+
+    assert await dj("stretch", {}, next=303) == [304]
+    portishead = {"kind": "artist", "key": 101, "name": "Portishead"}
+    assert await dj("stretch", {"left_out": [portishead]}, next=303) == []
+    # Mostly the heavy one of the artist's, now and then another.
+    heavy: dict[str, Any] = {"dials": {"heavy": 2}}
+    picked = [await dj("twofer", heavy) for _ in range(40)]
+    assert picked.count([303]) > 20
+    # The only one that sounds alike is soft: it plays anyway.
+    assert await dj("freeze", heavy) == [301]

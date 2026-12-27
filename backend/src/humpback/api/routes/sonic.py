@@ -540,7 +540,7 @@ async def make_own_dial(library_id: int, body: SonicOwnDialIn, db: DbDep, user: 
 
 
 # The dials every library has (beside the server's own), as the DJ button knows them.
-TUNER_DIALS = ("energy", "heavy", "popularity", "rating")
+TUNER_DIALS = ("energy", "heavy", "popularity", "crowd", "rating")
 
 
 @router.put("/tuner/{dial}", response_model=list[str])
@@ -578,7 +578,7 @@ async def name_dial_ends(
     user: UserDep,
 ) -> dict[str, DialWordsOut]:
     """The words at a dial's two ends, wherever it's turned (the owner's choice, for
-    everyone): any of the four every library has, or the server's own. An end left empty has
+    everyone): any of those every library has, or the server's own. An end left empty has
     the dial's own words again. Answers every dial's words that were changed."""
     conn = await _owner(db, user, library_id)
     if dial not in TUNER_DIALS:
