@@ -152,8 +152,8 @@ function Games({ libraryId }: { libraryId: number }) {
                 Start the quiz
               </Button>
               <SwitchRow
-                label="Move on by itself"
-                help="After each answer, the next question comes up by itself after two seconds, instead of when you choose Next."
+                label="Next question automatically"
+                help="The next question comes up two seconds after each answer."
                 on={moveOn === 'on'}
                 onChange={(on) => setMoveOn(on ? 'on' : 'off')}
                 className="text-sm"
