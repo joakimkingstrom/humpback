@@ -57,6 +57,20 @@ from humpback.playlists.definition import Definition, Dials
 from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
+# How much of what a station plays is rated, at least, where there's enough to choose from:
+# about one in six or seven. Those the person likes are made likelier until it is (never more
+# than MOST_RAISED times, so the few there are don't come back all the time).
+RATED = 0.15
+MOST_RAISED = 5.0
+# Ratings can come in clumps (whole albums, a favourite artist's), so among many tracks there
+# are none: when fewer than that of the last LOOK_BACK were rated, it aims higher, up to MOST_RATED.
+LOOK_BACK = 20
+MOST_RATED = 0.4
+# How many of the tracks that sound most like the last there are to choose from, and how far
+# it looks among them for a few the person likes, when the nearest hold fewer than that.
+CLOSE = 40
+WIDER = 120
+FEW_LIKED = 3
 # An artist doesn't come back within this many songs, when there's a choice: more in a library
 # with many artists (humpback.player.variety.artist_gap).
 ARTIST_GAP = 5
@@ -177,6 +191,34 @@ async def _left_out(
     return artists, tagged, away
 
 
+def _liked(s: Song) -> bool:
+    """Rated, and over the middle as the person rates."""
+    return s.liking is not None and s.liking > 0
+
+
+def rated_share(played: list[Song]) -> float:
+    """How much of the next picks should be rated, by how many of the last ones were."""
+    last = played[-LOOK_BACK:]
+    if not last:
+        return RATED
+    behind = RATED * len(last) - sum(s.rating is not None for s in last)
+    # (Made up for over the next few, not all at once.)
+    return max(RATED, min(MOST_RATED, RATED + behind / 10))
+
+
+def raise_liked(songs: list[Song], lean: list[float], share: float = RATED) -> list[float]:
+    """How likely each is, with those the person likes made likelier when rated tracks come up
+    less often than `share`. The rest keep their places among each other, as do the liked."""
+    liked = sum(w for w, s in zip(lean, songs, strict=True) if _liked(s))
+    rated = sum(w for w, s in zip(lean, songs, strict=True) if s.rating is not None)
+    unrated = sum(lean) - rated
+    if not liked or rated >= share * (rated + unrated):
+        return lean
+    wanted = share / (1 - share) * unrated - (rated - liked)
+    raised = min(MOST_RAISED, wanted / liked)
+    return [w * raised if _liked(s) else w for w, s in zip(lean, songs, strict=True)]
+
+
 def _choose(
     songs: list[Song],
     dials: Dials,
@@ -185,10 +227,11 @@ def _choose(
     after: Mix | None = None,
     mix: dict[int, Mix] | None = None,
     own: dict[str, int] | None = None,
+    share: float = RATED,
 ) -> Song | None:
     """One of them, as the dials lean (`own`: the server's own that are turned, by slug),
-    what was heard lately less likely, and what follows
-    `after` well by key and tempo likelier."""
+    what was heard lately less likely, what follows `after` well by key and tempo likelier,
+    and `share` of them rated, if it can be."""
     if not songs:
         return None
     lean = weights(songs, dials, own)
@@ -196,6 +239,8 @@ def _choose(
         lean = [w * follows(after, mix.get(s.item_key)) for w, s in zip(lean, songs, strict=True)]
     if lately:
         lean = [w * lately.get(s.item_key, 1.0) for w, s in zip(lean, songs, strict=True)]
+    if dials.rating >= 0:  # (turned to the lower rated: that's what's asked for)
+        lean = raise_liked(songs, lean, share)
     return rng.choices(songs, weights=lean, k=1)[0]
 
 
@@ -306,18 +351,26 @@ async def next_songs(
         recent = set(latest)
         prev = played[-1] if played else None
         last = mix.get(prev) if prev is not None else None
+        share = rated_share([by_key[k] for k in played if k in by_key])
         pick: Song | None = None
         near_keys: list[int] = []
         how = ""
         if prev is None:
             seeds = [s for s in _seeds(spec, allowed) if fresh(s, set())]
-            pick = _choose(seeds, dials, rng, lately, own=turned)
+            pick = _choose(seeds, dials, rng, lately, own=turned, share=share)
             how = f"to start, from {len(seeds)} seeds"
         else:
-            near_keys = await nearest(prev, own)
-            near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
+            wide = await nearest(prev, own, WIDER)
+            open_to = [k in by_key and fresh(by_key[k], recent) for k in wide]
+            near_keys = [k for k, ok in zip(wide[:CLOSE], open_to, strict=False) if ok]
+            # (And a few the person likes from a little further out.)
+            short = FEW_LIKED - sum(_liked(by_key[k]) for k in near_keys)
+            if short > 0 and dials.rating >= 0:
+                out_there = zip(wide[CLOSE:], open_to[CLOSE:], strict=True)
+                near_keys += [k for k, ok in out_there if ok and _liked(by_key[k])][:short]
+            near = [by_key[k] for k in near_keys]
             if near and rng.random() < NEAR:
-                pick = _choose(near, dials, rng, lately, last, mix, own=turned)
+                pick = _choose(near, dials, rng, lately, last, mix, own=turned, share=share)
                 if pick is not None:
                     how = (
                         f"{dj_log.rank_in(pick.item_key, near_keys)} that sound like the last "
@@ -325,13 +378,13 @@ async def next_songs(
                     )
         if pick is None and spec.source.refs:  # (back to the chosen artists)
             pool = [s for s in _seeds(spec, allowed) if fresh(s, recent)]
-            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
             how = how or f"back to the chosen artists, {len(pool)} tracks"
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
             ]
-            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
             how = how or f"from the whole radio, {len(pool)} tracks"
         if pick is None:
             why.append("Radio: nothing left to play")
