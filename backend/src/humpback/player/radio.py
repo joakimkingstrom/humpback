@@ -218,7 +218,7 @@ async def next_songs(
     why: list[str] = []  # (in dev mode, each pick's reason: humpback.player.dj_log)
     if not await no_sound.analysed(db, conn.library_id):
         spec = no_sound.without_sound(spec)
-        why.append("Station: no sound analysis, so no DJ and no sound dials")
+        why.append("Radio: no sound analysis, so no DJ and no sound dials")
     songs, mix = await _pool(db, conn, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:
@@ -258,7 +258,7 @@ async def next_songs(
     by_key = {s.item_key: s for s in allowed}
     if dj_log.on() and len(allowed) < len(songs):
         why.append(
-            f"Station: {len(allowed)} of {len(songs)} tracks to choose from, after what's left out"
+            f"Radio: {len(allowed)} of {len(songs)} tracks to choose from, after what's left out"
         )
     played = list(history)
     taken = set(played)
@@ -332,9 +332,9 @@ async def next_songs(
                 s for s in allowed if fresh(s, set())
             ]
             pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
-            how = how or f"from the whole station, {len(pool)} tracks"
+            how = how or f"from the whole radio, {len(pool)} tracks"
         if pick is None:
-            why.append("Station: nothing left to play")
+            why.append("Radio: nothing left to play")
             break  # (nothing left to play)
         far = pick.item_key not in near_keys
         if prev is not None and spec.dj == "bridge" and far:
@@ -350,11 +350,11 @@ async def next_songs(
                 lead = ", ".join(dj_log.named(b.artist, b.title) for b in bridged) or "none"
                 why.append(
                     f"The Roadie, before {dj_log.named(pick.artist, pick.title)}: {lead} "
-                    f"(a sonic path of {len(path)}, {len(on)} on the station; "
+                    f"(a sonic path of {len(path)}, {len(on)} on the radio; "
                     f"the setting {bridge[0]} to {bridge[1]})"
                 )
         if dj_log.on():
-            why.append(f"Station: {dj_log.named(pick.artist, pick.title)} ({how}{lean})")
+            why.append(f"Radio: {dj_log.named(pick.artist, pick.title)} ({how}{lean})")
         take(pick)
         picks += 1
     for line in why:
