@@ -62,7 +62,7 @@ export function DjDials({
   value: DialValues
   onChange: (value: DialValues) => void
   /** The server's own dials (made on the Sonic page), by slug, where they can be used: those
-   * in use are shown beside the four. */
+   * in use are shown beside the fixed ones. */
   own?: Record<string, number>
   onOwnChange?: (own: Record<string, number>) => void
   /** Only a shuffled pick leans. */

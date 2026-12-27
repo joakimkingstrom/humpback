@@ -125,9 +125,9 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
         return got
 
     sunny = picked({"sunny": 2})
-    assert sunny[1] > sunny[3] > sunny[2]
+    assert sunny[1] > 550 > 50 > sunny[2] + sunny[3]
     gloomy = picked({"sunny": -2})
-    assert gloomy[2] > gloomy[3] > gloomy[1]
+    assert gloomy[2] > 550 > 50 > gloomy[1] + gloomy[3]
     for nothing in ({}, {"sunny": 0}, {"gone": 2}):
         even = picked(nothing)
         assert min(even.values()) > 150
@@ -221,6 +221,45 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     many = {**library, "own_dials": {f"d{i}": 1 for i in range(9)}}
     with pytest.raises(ValidationError):
         StationSpec.model_validate(many)
+
+
+@pytest.mark.db
+async def test_a_station_keeps_to_the_type_of_music(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Heaviness, energy and the server's own dials are a rule for the radio's own picks."""
+    from sqlalchemy import text
+
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from humpback.playlists import builder
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    monkeypatch.setattr(builder, "ENOUGH_LEFT", 1)
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", ON_THE_WAY)
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+        await db.execute(
+            text(
+                "UPDATE track_analyses SET energy = 0,"
+                " heavy = CASE WHEN item_key IN (303, 304, 305) THEN 0.8 ELSE -0.8 END,"
+                " own = CASE WHEN item_key = 304 THEN CAST(:on AS jsonb)"
+                " ELSE CAST(:off AS jsonb) END WHERE library_id = :sid"
+            ),
+            {"sid": sid, "on": '{"electronic": 0.9}', "off": '{"electronic": -0.9}'},
+        )
+        await db.commit()
+    heavy = {"source": {"kind": "library"}, "dj": "none", "dials": {"heavy": 2}}
+    for _ in range(10):
+        # (Karma Police sounds most like Paranoid Android, but it's soft.)
+        picked = await pickers.station(owner, sid, heavy, history=[300], count=2)
+        assert {s["item_key"] for s in picked} <= {303, 304, 305}
+        synths = {**heavy, "own_dials": {"electronic": 1}}
+        (one,) = await pickers.station(owner, sid, synths, history=[300], count=1)
+        assert one["item_key"] == 304
 
 
 @pytest.mark.db

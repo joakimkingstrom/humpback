@@ -8505,7 +8505,7 @@ export interface paths {
         /**
          * Name Dial Ends
          * @description The words at a dial's two ends, wherever it's turned (the owner's choice, for
-         *     everyone): any of the four every library has, or the server's own. An end left empty has
+         *     everyone): any of those every library has, or the server's own. An end left empty has
          *     the dial's own words again. Answers every dial's words that were changed.
          */
         put: operations["name_dial_ends_api_libraries__library_id__sonic_words__dial__put"];
@@ -15132,6 +15132,12 @@ export interface components {
              * @default 0
              */
             popularity: number;
+            /**
+             * Crowd
+             * @description How big a crowd the artist would draw: -2 buskers ... 2 arena rockers (by their most popular song, against the library's other artists).
+             * @default 0
+             */
+            crowd: number;
             /**
              * Rating
              * @description -2 your lower-rated ... 2 your favourites.

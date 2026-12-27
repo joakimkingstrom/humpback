@@ -194,6 +194,8 @@ class Song:
     # Its place among its artist's songs, for the popularity dial (humpback.playlists.hits; only
     # worked out for the dial).
     place: Place | None = None
+    # How big a crowd its artist would draw: -1 the least known here ... 1 the best known.
+    crowd: float | None = None
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -313,7 +315,7 @@ async def matching_songs(
     if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
         await add_sound(db, library_id, songs, own=bool(turned))
         songs = [s for s in songs if not other_way(s, d.dials, turned)]
-    if d.dials.popularity and d.order == "random":
+    if (d.dials.popularity or d.dials.crowd) and d.order == "random":
         await add_places(db, user_id, library_id, songs)
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
@@ -385,35 +387,111 @@ def other_way(song: Song, dials: Dials, own: dict[str, int] | None = None) -> bo
 
 # A song "clearly the other way" for the far ends of the energy and the heavy dial.
 FAR_END = 0.15
-# How strongly a dial leans: at 2, a song at one end is e^(2 * 2 * LEAN) (about 25 times)
-# likelier than one at the other.
+# How strongly the rating dial leans: at 2, a favourite is e^(2 * 2 * LEAN) (about 25 times)
+# likelier than one of the lowest rated.
 LEAN = 0.8
+# The dials that go by a song's place (-1 to 1, spread evenly over the library): from where a
+# song suits a turn of 1 or 2, how gently that begins, and how likely the rest still are.
+SUITS_FROM = {1: 0.15, 2: 0.55}
+GENTLY = {1: 0.15, 2: 0.1}
+REST = {1: 0.1, 2: 0.01}
+
+
+def suits(value: float | None, turn: int) -> float:
+    """How well a song at `value` suits a dial turned to `turn`, 0 to 1: about the upper two
+    fifths at 1, the top fifth or so at 2 (the lower, turned the other way). One without a
+    place counts as in the middle."""
+    by = abs(turn)
+    if not by:
+        return 1.0
+    along = (value or 0.0) * (1 if turn > 0 else -1)
+    return REST[by] + (1 - REST[by]) / (1 + math.exp((SUITS_FROM[by] - along) / GENTLY[by]))
 
 
 def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[float]:
     """How likely each song is to be picked, by the dials (1 each when they're all at 0).
 
-    Popularity goes by a song's place among its artist's (humpback.playlists.hits). Each of
-    the others scores a song from -1 to 1: rating from your ratings, as you rate (unrated in
-    the middle); energy, heavy and the server's own (`own`, by slug) from its sound (unknown
-    in the middle)."""
+    Popularity goes by a song's place among its artist's (humpback.playlists.hits); energy,
+    heavy, the server's own (`own`, by slug) and the crowd its artist draws by its place among
+    the library's (`suits`); rating leans by your ratings, as you rate (unrated in the
+    middle)."""
     own = {slug: turn for slug, turn in (own or {}).items() if turn}
     if not dials.any() and not own:
         return [1.0] * len(songs)
-    out = []
-    for s, popular in zip(songs, popularity_weights(songs, dials.popularity), strict=True):
-        lean = 0.0
-        if dials.rating:
-            liking = s.liking if s.liking is not None else RatingScale().lean(s.rating)
-            lean += dials.rating * liking
-        if dials.energy:
-            lean += dials.energy * (s.energy or 0.0)
-        if dials.heavy:
-            lean += dials.heavy * (s.heavy or 0.0)
-        for slug, turn in own.items():
-            lean += turn * s.own.get(slug, 0.0)
-        out.append(popular * math.exp(LEAN * lean))
+    out = popularity_weights(songs, dials.popularity, known=not dials.crowd)
+    if turn := dials.crowd:
+        out = [w * suits(s.crowd, turn) for w, s in zip(out, songs, strict=True)]
+    if turn := dials.energy:
+        out = [w * suits(s.energy, turn) for w, s in zip(out, songs, strict=True)]
+    if turn := dials.heavy:
+        out = [w * suits(s.heavy, turn) for w, s in zip(out, songs, strict=True)]
+    for slug, turn in own.items():
+        out = [w * suits(s.own.get(slug), turn) for w, s in zip(out, songs, strict=True)]
+    if turn := dials.rating:
+        likings = [
+            s.liking if s.liking is not None else RatingScale().lean(s.rating) for s in songs
+        ]
+        out = [w * math.exp(LEAN * turn * liking) for w, liking in zip(out, likings, strict=True)]
     return out
+
+
+# The dials for the type of music (energy, heavy and the server's own) are a rule on a radio, not
+# a lean: from where a song may play at a turn of 1 (the upper half) or 2 (the upper quarter).
+KEEPS_FROM = {1: 0.0, 2: 0.5}
+# With fewer than this left to play, the rule gives way a step at a time, so there's something.
+ENOUGH_LEFT = 10
+GIVES_WAY = 0.25
+
+
+def that_can_say(
+    songs: list[Song], dials: Dials, own: dict[str, int]
+) -> tuple[Dials, dict[str, int]]:
+    """The dials without those none of the songs has a place on (not taught yet, taken away, or
+    nothing's known of how many listen): they can't say anything, so they're as at 0."""
+    off = {
+        name: 0
+        for name in ("energy", "heavy", "crowd")
+        if getattr(dials, name) and all(getattr(s, name) is None for s in songs)
+    }
+    if dials.popularity and all(s.place is None for s in songs):
+        off["popularity"] = 0
+    said = {slug: turn for slug, turn in own.items() if turn and any(slug in s.own for s in songs)}
+    return dials.model_copy(update=off), said
+
+
+def keeping(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[Song]:
+    """The songs of the type of music the dials ask for. One without a place on a dial isn't."""
+    turns: list[tuple[int, list[float | None]]] = [
+        (dials.energy, [s.energy for s in songs]),
+        (dials.heavy, [s.heavy for s in songs]),
+        *((turn, [s.own.get(slug) for s in songs]) for slug, turn in (own or {}).items()),
+    ]
+    # How far past where it may play each song is, by the dial it suits the least.
+    spare = [math.inf] * len(songs)
+    for turn, values in turns:
+        if not turn:
+            continue
+        way, start = (1 if turn > 0 else -1), KEEPS_FROM[abs(turn)]
+        spare = [
+            min(least, -math.inf if v is None else v * way - start)
+            for least, v in zip(spare, values, strict=True)
+        ]
+    given = 0.0
+    while given <= 2:
+        kept = [s for s, by in zip(songs, spare, strict=True) if by >= -given]
+        if len(kept) >= min(ENOUGH_LEFT, len(songs)):
+            return kept
+        given += GIVES_WAY
+    return songs
+
+
+def suiting(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[bool]:
+    """Which of the songs suit the dials as they're turned (all, when none is). The rating
+    dial has no say: most songs aren't rated."""
+    dials = dials.model_copy(update={"rating": 0})
+    turned = [dials.popularity, dials.crowd, dials.energy, dials.heavy, *(own or {}).values()]
+    least = 0.5 ** sum(1 for turn in turned if turn)
+    return [w >= least for w in weights(songs, dials, own)]
 
 
 def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:

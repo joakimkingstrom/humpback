@@ -261,6 +261,9 @@ async def tune(db: AsyncSession, djs: Djs, queue_id: int, turned: StationTune) -
         for name in ("dials", "own_dials", "dj"):  # (None: not changed; no instrument is None)
             if changes.get(name) is None:
                 changes.pop(name, None)
+        if turned.dials is not None:  # (an older app doesn't know every dial: those stay)
+            sent = {name: getattr(turned.dials, name) for name in turned.dials.model_fields_set}
+            changes["dials"] = spec.dials.model_copy(update=sent)
         spec = spec.model_copy(update=changes)
         after = _after_playing(queue)
         drop = [i for i, _ in after if new_dj and queue.marks.get(str(i)) in ("dj", "station-dj")]

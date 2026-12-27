@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from humpback.playlists.builder import Song, pick, weights
+from humpback.playlists.builder import Song, keeping, pick, suiting, that_can_say, weights
 from humpback.playlists.definition import Definition, Dials
 from humpback.playlists.energy import item_energy, song_energy, word_score
 from humpback.playlists.hits import Place, fame, hit, hits, popularity_weights
@@ -50,18 +50,54 @@ def test_dials_weigh_songs() -> None:
     assert favourites[0] > favourites[2] > favourites[1]  # unrated in the middle
     calm = weights(songs, Dials(energy=-2))
     assert calm[1] > calm[2] > calm[0]
-    # The far end against the other end: about 25 times likelier.
-    assert 20 < calm[1] / calm[0] < 30
+    # The far end against the other end: a clear choice, though not quite a rule.
+    assert calm[1] / calm[0] > 50
     # Heavy leans the same way, by its own place (none: in the middle).
     songs = [song(1, heavy=1.0), song(2, heavy=-1.0), song(3)]
     heavy = weights(songs, Dials(heavy=2))
-    assert heavy[0] > heavy[2] > heavy[1] and 20 < heavy[0] / heavy[1] < 30
+    assert heavy[0] > heavy[2] > heavy[1] and heavy[0] / heavy[1] > 50
     # One of the server's own dials too (by its slug), and with the others.
     songs = [song(1), song(2), song(3)]
     songs[0].own, songs[1].own = {"d1": 1.0}, {"d1": -1.0, "d2": 1.0}
-    assert weights(songs, Dials(), {"d1": 0, "gone": 2}) == [1.0, 1.0, 1.0]
+    assert weights(songs, Dials(), {"d1": 0}) == [1.0, 1.0, 1.0]
+    assert len(set(weights(songs, Dials(), {"gone": 2}))) == 1
     dark = weights(songs, Dials(), {"d1": -2})
-    assert dark[1] > dark[2] > dark[0] and 20 < dark[1] / dark[0] < 30
+    assert dark[1] > dark[2] > dark[0] and dark[1] / dark[0] > 50
+
+
+def test_the_type_of_music_is_a_rule() -> None:
+    """On a radio, energy, heavy and the server's own dials keep out what isn't of the type."""
+    songs = [song(k, energy=k / 100 - 1, heavy=1 - k / 100) for k in range(201)]
+    for s in songs:
+        s.own = {"electronic": s.energy or 0.0}
+    assert keeping(songs, Dials()) == songs
+    assert keeping(songs, Dials(popularity=2, crowd=2, rating=2)) == songs  # (they only lean)
+    assert min(s.energy or 0 for s in keeping(songs, Dials(energy=1))) == 0
+    assert min(s.energy or 0 for s in keeping(songs, Dials(energy=2))) == 0.5
+    assert max(s.heavy or 0 for s in keeping(songs, Dials(heavy=-2))) == -0.5
+    assert min(s.own["electronic"] for s in keeping(songs, Dials(), {"electronic": 2})) == 0.5
+    # A song without a place isn't of the type.
+    assert song(999) not in keeping([*songs, song(999)], Dials(heavy=1))
+    # A dial that none has a place on (not taught, taken away) can't say anything.
+    said = that_can_say([song(1)], Dials(heavy=2, crowd=1, popularity=1, rating=1), {"gone": 2})
+    assert said == (Dials(rating=1), {})
+    kept = that_can_say(songs, Dials(heavy=2), {"electronic": 1, "happy": 0})
+    assert kept == (Dials(heavy=2), {"electronic": 1})
+    # Too few left to play (loud and soft here at once): it gives way just as far as it must.
+    few = keeping(songs, Dials(energy=1, heavy=1))
+    assert 10 <= len(few) < 60 and all(abs(s.energy or 0) <= 0.25 for s in few)
+
+
+def test_the_crowd_an_artist_draws() -> None:
+    """Turned, how well known the artist is decides, not the popularity dial's second step."""
+    songs = [song(1), song(2), song(3)]
+    for s, crowd, known in zip(songs, (-0.95, 0.0, 0.95), (0.1, 1.0, 2.0), strict=True):
+        s.crowd, s.place = crowd, Place(1, 60, 1.0, known)
+    buskers, usual, arena = weights(songs, Dials(crowd=2))
+    assert arena > 20 * usual > 20 * buskers * 0.9
+    buskers, usual, arena = weights(songs, Dials(crowd=-2, popularity=2))
+    assert buskers > 20 * usual > 20 * arena * 0.9
+    assert suiting(songs, Dials(crowd=-2, popularity=2)) == [True, False, False]
 
 
 def test_a_dialled_pick_leans_but_still_mixes() -> None:

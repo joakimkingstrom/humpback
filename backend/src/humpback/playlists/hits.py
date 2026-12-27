@@ -19,6 +19,10 @@ known the artist is (by their biggest song, against what's usual in the library)
 an artist many listen to are a few times likelier than those of one hardly anybody does.
 Without it, a library with thousands of little-known artists would play mostly them.
 
+The crowd dial takes that second step over: how big a crowd the artist would draw, from buskers
+to arena rockers, by the place of their biggest song among the library's artists (spread evenly
+over its songs, as the sound dials are).
+
 The other way, **Crate digging** (-1) leaves the hits mostly out, and **B-sides** (-2) goes for
 the lower half of what an artist has.
 """
@@ -50,32 +54,51 @@ STEEP = 6  # how fast it falls away past the last place
 # The least and the most an artist's fame counts for.
 KNOWN = (0.1, 2.0)
 
+# (`lead`: who a song counts with. "2Pac feat. Talent" on one of 2Pac's albums is 2Pac's, or it
+# would be the only song, and so the hit, of an artist of its own.)
 _PLACES = f"""
-    WITH best AS (
-        SELECT t.artist_key, t.title_norm, max(t.popularity) AS popularity
+    WITH led AS MATERIALIZED (
+        SELECT t.item_key, t.title_norm,
+               CASE WHEN a.name_key <> '' AND (starts_with(t.artist_key, a.name_key || ' ')
+                                               OR starts_with(t.artist_key, a.name_key || ','))
+                    THEN a.name_key ELSE split_part(t.artist_key, ' feat. ', 1) END AS lead,
+               CASE WHEN s.item_key IS NOT NULL AND t.popularity > 0 AND {LONG_ENOUGH}
+                    THEN t.popularity END AS popularity
         FROM tracks t
-        JOIN user_item_state s
+        LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
+        LEFT JOIN user_item_state s
           ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
-        WHERE t.library_id = :library_id AND t.popularity > 0 AND {LONG_ENOUGH}
-        GROUP BY t.artist_key, t.title_norm
+        WHERE t.library_id = :library_id
+    ),
+    best AS (
+        SELECT lead, title_norm, max(popularity) AS popularity
+        FROM led WHERE popularity IS NOT NULL
+        GROUP BY lead, title_norm
     ),
     placed AS (
         SELECT *, row_number() OVER (
-                   PARTITION BY artist_key ORDER BY popularity DESC, title_norm
-               ) AS place,
-               count(*) OVER (PARTITION BY artist_key) AS songs,
-               max(popularity) OVER (PARTITION BY artist_key) AS top
+                   PARTITION BY lead ORDER BY popularity DESC, title_norm
+               ) AS place
         FROM best
     ),
+    artists_by_top AS (
+        SELECT lead, count(*) AS songs, max(popularity) AS top FROM best GROUP BY lead
+    ),
+    crowds AS (
+        SELECT lead, songs, top,
+               2 * (sum(songs) OVER (ORDER BY top) - songs / 2.0) / sum(songs) OVER () - 1
+                   AS crowd
+        FROM artists_by_top
+    ),
     usual AS (
-        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY popularity) AS top
-        FROM placed WHERE place = 1 AND songs >= :many
+        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY top) AS top
+        FROM artists_by_top WHERE songs >= :many
     )
-    SELECT t.item_key, p.place, p.songs, p.popularity, p.top, usual.top
-    FROM tracks t
-    JOIN placed p ON p.artist_key = t.artist_key AND p.title_norm = t.title_norm
+    SELECT led.item_key, p.place, c.songs, p.popularity, c.top, usual.top, c.crowd
+    FROM led
+    JOIN crowds c ON c.lead = led.lead
+    LEFT JOIN placed p ON p.lead = led.lead AND p.title_norm = led.title_norm
     CROSS JOIN usual
-    WHERE t.library_id = :library_id
 """  # noqa: S608
 MANY_SONGS = 16  # an artist well enough covered here to say how popular their biggest usually is
 
@@ -92,15 +115,20 @@ class Place:
 
 
 async def add_places(db: AsyncSession, user_id: int, library_id: int, songs: list[Song]) -> None:
-    """Give the songs their places (None for those nothing's known of)."""
+    """Give the songs their places, and how big a crowd their artists draw (None for those
+    nothing's known of)."""
     rows = await db.execute(
         text(_PLACES), {"user_id": user_id, "library_id": library_id, "many": MANY_SONGS}
     )
     places: dict[int, Place] = {}
-    for key, place, count, popularity, top, usual in rows.all():
-        places[key] = Place(place, count, popularity / top, fame(top, usual))
+    crowds: dict[int, float] = {}
+    for key, place, count, popularity, top, usual, crowd in rows.all():
+        crowds[key] = float(crowd)
+        if place is not None:
+            places[key] = Place(place, count, popularity / top, fame(top, usual))
     for s in songs:
         s.place = places.get(s.item_key)
+        s.crowd = crowds.get(s.item_key)
 
 
 def fame(top: float, usual: float | None) -> float:
@@ -132,12 +160,14 @@ def known_hit(p: Place | None, turn: int) -> float:
     return hit(p, turn) * p.known if p else 0.0
 
 
-def popularity_weights(songs: Sequence[Song], turn: int) -> list[float]:
-    """How likely each song is, by the popularity dial (-2 to 2)."""
+def popularity_weights(songs: Sequence[Song], turn: int, *, known: bool = True) -> list[float]:
+    """How likely each song is, by the popularity dial (-2 to 2). `known`: how well known the
+    artist is counts too (not when the crowd dial says how well known they should be)."""
     if not turn or not any(s.place for s in songs):
         return [1.0] * len(songs)
     if turn > 0:
-        return [REST[turn] + known_hit(s.place, turn) for s in songs]
+        how = known_hit if known else hit
+        return [REST[turn] + how(s.place, turn) for s in songs]
     return [_deep(s.place, turn) for s in songs]
 
 

@@ -53,9 +53,17 @@ from humpback.player.guest_dj import (
 from humpback.player.mixing import Mix, follows, mixes
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, artist_gap, heard_lately, spaced
-from humpback.playlists.builder import Song, add_sound, matching_songs, weights
+from humpback.playlists.builder import (
+    Song,
+    add_sound,
+    keeping,
+    matching_songs,
+    suiting,
+    that_can_say,
+    weights,
+)
 from humpback.playlists.definition import Definition, Dials
-from humpback.playlists.hits import add_places, known_hit, popularity_weights
+from humpback.playlists.hits import add_places
 from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
@@ -73,9 +81,15 @@ MOST_RATED = 0.4
 CLOSE = 40
 WIDER = 120
 FEW_LIKED = 3
-# With the popularity dial up, the same for hits, and further: few of the nearest are one.
-WIDER_FOR_HITS = 300
-FEW_HITS = 8
+# With a dial turned, the same for tracks that suit it, and further: what sounds alike is about
+# as heavy, so few of the nearest are heavier (nor is one in ten of them a hit). When hardly any
+# suit even so, it looks in the whole radio more often.
+WIDER_FOR_DIALS = 300
+FEW_SUITING = 8
+ENOUGH_SUITING = 3
+# How much of the dials' lean a DJ goes by (its power: 0 none, 1 all of it): it follows the
+# radio it plays along with, but may stray for a track that's just right.
+LOOSELY = 0.5
 # An artist doesn't come back within this many songs, when there's a choice: more in a library
 # with many artists (humpback.player.variety.artist_gap).
 ARTIST_GAP = 5
@@ -344,12 +358,24 @@ async def next_songs(
             return True
         return False
 
-    turned = {slug: turn for slug, turn in spec.own_dials.items() if turn}
+    base, turned = that_can_say(allowed, spec.dials, spec.own_dials)
+    arc = any(s.energy is not None for s in allowed)
+    kept: dict[tuple[int, int], set[int]] = {}
+
+    def of_the_type(dials: Dials) -> set[int]:
+        """The tracks the dials for the type of music let play (worked out once a turn: the
+        energy arc turns its own), of those not played yet."""
+        turn = (dials.energy, dials.heavy)
+        if turn not in kept:
+            left = [s for s in allowed if fresh(s, set())]
+            kept[turn] = {s.item_key for s in keeping(left, dials, turned)}
+        return kept[turn]
+
     picks = 0
     while picks < count:
-        dials = spec.dials
+        dials = base
         lean = ""
-        if spec.dj == "arc":
+        if spec.dj == "arc" and arc:
             at = elapsed_s + len(out) * SONG_S
             dials = dials.model_copy(update={"energy": arc_energy(at)})
             lean = f", the energy arc at {arc_energy(at)} ({at // 60} minutes in)"
@@ -358,31 +384,38 @@ async def next_songs(
         prev = played[-1] if played else None
         last = mix.get(prev) if prev is not None else None
         share = rated_share([by_key[k] for k in played if k in by_key])
+        strict = of_the_type(dials)
         pick: Song | None = None
         near_keys: list[int] = []
         how = ""
         if prev is None:
             seeds = [s for s in _seeds(spec, allowed) if fresh(s, set())]
+            # (What it starts from is asked for, even when none of it is of the type.)
+            seeds = [s for s in seeds if s.item_key in strict] or seeds
             pick = _choose(seeds, dials, rng, lately, own=turned, share=share)
             how = f"to start, from {len(seeds)} seeds"
         else:
-            popular = max(0, dials.popularity)
-            wide = await nearest(prev, own, WIDER_FOR_HITS if popular else WIDER)
-            open_to = [k in by_key and fresh(by_key[k], recent) for k in wide]
+            leans = bool(turned) or dials.model_copy(update={"rating": 0}).any()
+            wide = await nearest(prev, own, WIDER_FOR_DIALS if leans else WIDER)
+            open_to = [k in strict and fresh(by_key[k], recent) for k in wide]
             near_keys = [k for k, ok in zip(wide[:CLOSE], open_to, strict=False) if ok]
             further = [k for k, ok in zip(wide[CLOSE:], open_to[CLOSE:], strict=True) if ok]
-            # (And from a little further out: a few hits, when that's what's asked for, and a
-            # few the person likes.)
-            if popular:
-                have = sum(known_hit(by_key[k].place, popular) > 0.5 for k in near_keys)
-                found = [k for k in further if known_hit(by_key[k].place, popular) > 0.5]
-                near_keys += found[: max(0, FEW_HITS - have)]
+            # (And from a little further out: a few that suit the dials, and a few the person
+            # likes.)
+            close_by = NEAR
+            if leans:
+                have = sum(suiting([by_key[k] for k in near_keys], dials, turned))
+                fits = suiting([by_key[k] for k in further], dials, turned)
+                found = [k for k, ok in zip(further, fits, strict=True) if ok]
+                found = found[: max(0, FEW_SUITING - have)]
+                near_keys += found
+                close_by *= min(1.0, (have + len(found)) / ENOUGH_SUITING)
             if dials.rating >= 0:
                 have = sum(_liked(by_key[k]) for k in near_keys)
                 likes = [k for k in further if _liked(by_key[k]) and k not in near_keys]
                 near_keys += likes[: max(0, FEW_LIKED - have)]
             near = [by_key[k] for k in near_keys]
-            if near and rng.random() < NEAR:
+            if near and rng.random() < close_by:
                 pick = _choose(near, dials, rng, lately, last, mix, own=turned, share=share)
                 if pick is not None:
                     how = (
@@ -390,13 +423,16 @@ async def next_songs(
                         f"({len(near)} of them to choose from)"
                     )
         if pick is None and spec.source.refs:  # (back to the chosen artists)
-            pool = [s for s in _seeds(spec, allowed) if fresh(s, recent)]
+            pool = [s for s in _seeds(spec, allowed) if s.item_key in strict and fresh(s, recent)]
             pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
             how = how or f"back to the chosen artists, {len(pool)} tracks"
         if pick is None:
-            pool = [s for s in allowed if fresh(s, recent)] or [
-                s for s in allowed if fresh(s, set())
-            ]
+            typed = [s for s in allowed if s.item_key in strict]
+            pool = (
+                [s for s in typed if fresh(s, recent)]
+                or [s for s in typed if fresh(s, set())]
+                or [s for s in allowed if fresh(s, set())]
+            )
             pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
             how = how or f"from the whole radio, {len(pool)} tracks"
         if pick is None:
@@ -409,9 +445,9 @@ async def next_songs(
             n = bridge_length(len(on), *bridge)
             # (Nor by the artist it leads to, nor those just played, while there are others.)
             on, _ = spaced(on, lambda s: s.artist_key, [pick.artist_key, *latest])
-            popular_on = popularity_weights(on, dials.popularity)
-            suits = [(s, heard(s) * w) for s, w in zip(on, popular_on, strict=True)]
-            bridged = [s for s, _ in along(suits, n, itemgetter(1), rng)]
+            lean_on = weights(on, dials.model_copy(update={"rating": 0}), turned)
+            choices = [(s, heard(s) * w**LOOSELY) for s, w in zip(on, lean_on, strict=True)]
+            bridged = [s for s, _ in along(choices, n, itemgetter(1), rng)]
             for song in bridged:
                 extra(song)
             if dj_log.on():
