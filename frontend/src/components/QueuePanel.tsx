@@ -418,6 +418,11 @@ function QueueRow({
               </Tooltip>
             )}
             {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
+            {item.requested && (
+              <Tooltip content="Asked for by a listener of your broadcast">
+                <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">Request</span>
+              </Tooltip>
+            )}
           </button>
           {/* (Its stars, once the queue is wide enough for them.) */}
           <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>

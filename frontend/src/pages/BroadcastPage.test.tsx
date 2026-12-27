@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BroadcastPage } from './BroadcastPage'
 
 // The line, as the page reads it (jsdom has no streams).
 let sent: Uint8Array[]
+const asked: [string, string, unknown][] = []
 let waiting: ((chunk: { value: Uint8Array; done: false }) => void) | null
 const reader = {
   read: () =>
@@ -45,12 +46,22 @@ const now = {
 
 beforeEach(() => {
   sent = []
+  asked.length = 0
   waiting = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://x').pathname
       if (url.endsWith('/line')) return { ok: true, status: 200, body: { getReader: () => reader } }
+      if (typeof input !== 'string' && input.method !== 'GET') {
+        asked.push([input.method, url, await input.clone().json()])
+        return new Response(null, { status: 204 })
+      }
+      if (url.endsWith('/search'))
+        return json([
+          { key: 31, title: 'Undertow', artist: 'Mira Holt', album: 'Tides', duration_ms: 1000, on: null },
+          { key: 32, title: 'Under Glass', artist: 'Mira Holt', album: 'Tides', duration_ms: 1000, on: 'coming' },
+        ])
       if (url.endsWith('/levels')) return json({ levels: [] })
       if (url.endsWith('/lyrics')) return json({ kind: 'plain', lines: [{ time_ms: null, text: 'Lights on the water', words: [] }] })
       if (url.endsWith('/about'))
@@ -114,4 +125,29 @@ it('says when it’s full, off air, and over', async () => {
   expect(screen.getByRole('heading', { name: 'Off air' })).toBeTruthy()
   await say('over', {})
   expect(screen.getByRole('heading', { name: 'This broadcast has ended' })).toBeTruthy()
+})
+
+it('asks for tracks and votes, when it may', async () => {
+  await say('hello', { listener: 'me' })
+  await say('now', now)
+  expect(screen.queryByRole('tab', { name: /Requests/ })).toBeNull()
+  const asks = { ...now, can: 'request', requests_open: true, look_in: null, requests: [] }
+  await say('now', asks)
+  expect(screen.getByText(/No requests yet/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Sam' } })
+  fireEvent.change(screen.getByLabelText('Search for a track'), { target: { value: 'under' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Request Undertow' }))
+  // (One that's coming up already can't be asked for.)
+  expect(screen.queryByRole('button', { name: 'Request Under Glass' })).toBeNull()
+  await waitFor(() => expect(asked).toEqual([['POST', '/api/broadcast/tok/requests', { listener: 'me', key: 31, name: 'Sam' }]]))
+
+  const request = { id: 5, key: 31, title: 'Undertow', artist: 'Mira Holt', by: 'Sam', votes: 1, voted: false }
+  await say('now', { ...asks, requests: [request] })
+  expect(screen.getByRole('tab', { name: 'Requests · 1' })).toBeTruthy()
+  expect(screen.getByText('Mira Holt · Sam')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Vote for Undertow: 1 so far' }))
+  await waitFor(() => expect(asked[1]).toEqual(['PUT', '/api/broadcast/tok/requests/5/vote', { listener: 'me', on: true }]))
+
+  await say('now', { ...asks, requests_open: false })
+  expect(screen.getByText('Requests are closed for now.')).toBeTruthy()
 })

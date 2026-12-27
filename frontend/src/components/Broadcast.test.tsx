@@ -15,6 +15,14 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
+      if (input.url.endsWith('/playlists')) return json([{ id: 4, name: 'Late night', playlist_key: 44 }])
+      if (input.url.endsWith('/playlists/other')) return json([])
+      const answered = /\/broadcast\/requests\/(.*)$/.exec(input.url)
+      if (answered) {
+        asked.push([input.method, answered[1]])
+        cast = { ...cast, requests: [] }
+        return json(cast)
+      }
       if (!input.url.endsWith('/api/libraries/1/broadcast')) return json({})
       const body = ['POST', 'PATCH'].includes(input.method) ? await input.clone().json() : null
       if (input.method !== 'GET') asked.push([input.method, body])
@@ -27,6 +35,8 @@ beforeEach(() => {
           on_air: true,
           listeners: 2,
           started_at: '2026-12-27T12:00:00Z',
+          requests_open: true,
+          requests: [],
           expires_at: null,
           ...body,
           ...(body.player ? {} : { player: thisPlayer() }),
@@ -70,7 +80,9 @@ it('starts one, gives the link, changes it, and stops it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   const link = (await screen.findByLabelText('The link')) as HTMLInputElement
   expect(link.value).toBe('https://music.example.org/live/tok')
-  expect(asked).toEqual([['POST', { show_queue: false, most: 20, lasts: '1', player: null }]])
+  expect(asked).toEqual([
+    ['POST', { show_queue: false, most: 20, lasts: '1', can: 'listen', from_playlist: null, auto_add: false, player: null }],
+  ])
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'On air · 2 listening' })).toBeTruthy()
   fireEvent.click(screen.getByRole('switch', { name: 'Show what’s coming up' }))
@@ -90,6 +102,11 @@ it('offers to broadcast from here when another player is on air', async () => {
     listeners: 0,
     show_queue: true,
     most: 20,
+    can: 'listen',
+    from_playlist: null,
+    auto_add: false,
+    requests_open: true,
+    requests: [],
     started_at: '',
     expires_at: null,
   }
@@ -97,4 +114,31 @@ it('offers to broadcast from here when another player is on air', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Broadcast from here' }))
   await waitFor(() => expect(asked).toEqual([['PATCH', { player: thisPlayer() }]]))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Broadcast from here' })).toBeNull())
+})
+
+it('takes requests: starts one that does, and answers them', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Broadcast' }))
+  expect(screen.queryByRole('switch', { name: 'Add the top request by itself' })).toBeNull()
+  fireEvent.click(screen.getByRole('radio', { name: /Request tracks/ }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Add the top request by itself' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+  await screen.findByLabelText('The link')
+  expect(asked[0][1]).toMatchObject({ can: 'request', auto_add: true, from_playlist: null })
+  expect(await screen.findByText('No requests waiting.')).toBeTruthy()
+
+  cleanup()
+  asked.length = 0
+  cast = {
+    ...cast,
+    requests: [{ id: 9, item_key: 3, title: 'Salt', artist: 'The Pale Engines', album: null, thumb: null, by: 'Sam', votes: 2 }],
+  }
+  show()
+  expect(await screen.findByText('The Pale Engines · Sam')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'On air · 2 listening · 1 request' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Add Salt to the queue' }))
+  await waitFor(() => expect(asked).toEqual([['POST', '9/add']]))
+  expect(await screen.findByText('No requests waiting.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('switch', { name: 'Take requests' }))
+  await waitFor(() => expect(asked[1]).toEqual(['PATCH', { requests_open: false }]))
 })

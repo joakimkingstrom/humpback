@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_collections, own_plays, own_queues
+from humpback import broadcasts, music_folders, own_collections, own_plays, own_queues
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -1051,6 +1051,16 @@ async def timeline(
             )
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
+            await db.rollback()
+        # (Their broadcast's top request goes in when little is lined up.)
+        try:
+            cast = await broadcasts.of(db, user.id)
+            if cast is not None and cast.player == x_humpback_player:
+                added = await broadcasts.top_request(db, cast, conn.library_id, tell=False)
+                await db.commit()
+                version = added or version
+        except Exception:
+            log.exception("The top request couldn't be added to queue %s", body.queue_id)
             await db.rollback()
     return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
 

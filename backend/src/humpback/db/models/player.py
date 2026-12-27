@@ -229,7 +229,7 @@ class OwnQueue(Base):
     station: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     dj: Mapped[str | None] = mapped_column(String(20))
     # Who put an item in, by its id (none: you): "station", "station-dj" (the station's
-    # bridge), "dj" or "moar".
+    # bridge), "dj", "moar" or "request" (a broadcast's listener asked).
     marks: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     # [[item, next item], ...]: where the bridge had nothing to add, the two already close
     # enough.

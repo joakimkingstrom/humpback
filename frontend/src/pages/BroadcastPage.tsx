@@ -9,6 +9,7 @@ import { LyricLines } from '../components/LyricLines'
 import { iconButton, pillClass } from '../components/looks'
 import { Wordmark } from '../components/Mark'
 import { OnAirMark } from '../components/OnAirMark'
+import { OnAirRequests } from '../components/OnAirRequests'
 import { PanelTabs } from '../components/TabNav'
 import { Tooltip } from '../components/Tooltip'
 import { formatCount } from '../format'
@@ -19,7 +20,8 @@ import { heights, outline } from '../player/levels'
 /**
  * A broadcast's page (/live/{token}), outside the app and without signing in: what someone's
  * playing right now, from where they are (player/along.ts), with what's coming up, about the
- * artist and the album, and the lyrics. Listening only: nothing here changes what plays.
+ * artist and the album, and the lyrics; and when the broadcaster lets them, asking for tracks
+ * and voting (OnAirRequests).
  */
 export function BroadcastPage() {
   const token = useParams().token ?? ''
@@ -35,6 +37,7 @@ function Live({ token }: { token: string }) {
   const [now, setNow] = useState<OnAir | null>(null)
   const [most, setMost] = useState(0)
   const [lost, setLost] = useState(false)
+  const [me, setMe] = useState('')
 
   useEffect(() => {
     const stop = new AbortController()
@@ -42,7 +45,10 @@ function Live({ token }: { token: string }) {
       token,
       (said) => {
         setLost(said.kind === 'lost')
-        if (said.kind === 'hello') along.hello(said.listener)
+        if (said.kind === 'hello') {
+          along.hello(said.listener)
+          setMe(said.listener)
+        }
         if (said.kind === 'now') {
           along.hear(said.now)
           setNow(said.now)
@@ -102,7 +108,7 @@ function Live({ token }: { token: string }) {
         {now?.by} isn’t playing anything right now. Keep this page open: the music comes back when they do.
       </Message>
     )
-  return <Playing token={token} along={along} now={now} track={track} lost={lost} />
+  return <Playing token={token} me={me} along={along} now={now} track={track} lost={lost} />
 }
 
 function Message({ heading, mark = false, children }: { heading: string; mark?: boolean; children: ReactNode }) {
@@ -116,17 +122,35 @@ function Message({ heading, mark = false, children }: { heading: string; mark?: 
   )
 }
 
-type Tab = 'queue' | 'about' | 'lyrics'
+type Tab = 'requests' | 'queue' | 'about' | 'lyrics'
 
-function Playing({ token, along, now, track, lost }: { token: string; along: Along; now: OnAir; track: OnAirTrack; lost: boolean }) {
+function Playing({
+  token,
+  me,
+  along,
+  now,
+  track,
+  lost,
+}: {
+  token: string
+  /** Who this listener is, to ask for tracks as. */
+  me: string
+  along: Along
+  now: OnAir
+  track: OnAirTrack
+  lost: boolean
+}) {
   const cover = onAirCover(token, track.id)
-  const [tab, setTab] = useState<Tab>('queue')
+  const [tab, setTab] = useState<Tab | null>(null)
+  const asks = now.can === 'request'
+  const waiting = now.requests?.length ?? 0
   const tabs: { value: Tab; label: string }[] = [
+    ...(asks ? [{ value: 'requests' as const, label: waiting ? `Requests · ${waiting}` : 'Requests' }] : []),
     ...(now.coming ? [{ value: 'queue' as const, label: 'Coming up' }] : []),
     { value: 'about', label: 'About' },
     { value: 'lyrics', label: 'Lyrics' },
   ]
-  const shown = tabs.some((t) => t.value === tab) ? tab : 'about'
+  const shown = tab && tabs.some((t) => t.value === tab) ? tab : tabs[0].value
   const paused = now.state === 'paused'
   const who = `${now.by} is playing · ${formatCount(now.listeners)} listening`
   return (
@@ -164,16 +188,18 @@ function Playing({ token, along, now, track, lost }: { token: string; along: Alo
           </div>
         </main>
         <footer className="px-6 py-4 text-center text-xs text-muted max-lg:order-last">
-          Listen only: there’s nothing to download · made with Humpback
+          {asks ? 'There’s' : 'Listen only: there’s'} nothing to download · made with Humpback
         </footer>
         <aside
-          aria-label="Coming up, about, and lyrics"
+          aria-label={asks ? 'Requests, coming up, about, and lyrics' : 'Coming up, about, and lyrics'}
           className="relative isolate flex h-[70dvh] flex-col border-border/60 bg-surface/75 backdrop-blur-xl max-lg:border-t lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-96 lg:border-l"
         >
           <FlagArea>
             <PanelTabs tabs={tabs} value={shown} onChange={setTab} className="p-3" />
             <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-              {shown === 'queue' ? (
+              {shown === 'requests' ? (
+                <OnAirRequests token={token} listener={me} now={now} />
+              ) : shown === 'queue' ? (
                 <Coming token={token} tracks={now.coming ?? []} />
               ) : shown === 'about' ? (
                 <AboutIt key={track.id} token={token} item={track.id} />
@@ -341,6 +367,7 @@ function Coming({ token, tracks }: { token: string; tracks: OnAirTrack[] }) {
             <span className="block truncate font-medium">{t.title}</span>
             <span className="block truncate text-xs text-muted">{t.artist}</span>
           </span>
+          {t.requested && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">Request</span>}
           {t.duration_ms !== null && <span className="text-xs text-muted tabular-nums">{clock(t.duration_ms / 1000)}</span>}
         </li>
       ))}

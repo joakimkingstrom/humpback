@@ -26,6 +26,7 @@ const item = {
   start_ramp: [],
   end_ramp: [],
   added_by: 'you' as const,
+  requested: false,
 }
 
 beforeEach(() => {
