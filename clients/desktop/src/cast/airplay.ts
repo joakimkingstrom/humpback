@@ -1,7 +1,7 @@
 /**
  * AirPlay, on a Mac: Apple's own player and picker (native/airplay.swift), behind the same calls
  * as a Chromecast (session.ts). The picker says where it plays, this Mac or a speaker or a TV:
- * a speaker chosen starts it, and this Mac chosen again (or the speaker gone) ends it. The native
+ * a speaker chosen starts it, and this Mac chosen again (as stopping it) or the speaker gone ends it. The native
  * part doesn't call back, so it's asked how it's going a few times a second while it's in use.
  */
 import type { CastEvent, CastTrack } from '../bridge'
@@ -138,7 +138,8 @@ export class AirPlay {
     }
     if (s.device === '' && !s.picking) {
       this.backSince ||= now
-      if (now - this.backSince >= BACK) return this.end('ended')
+      // (Chosen in the picker, or the speaker's gone.)
+      if (now - this.backSince >= BACK) return this.end(now < this.lookUntil ? 'stopped' : 'ended')
     } else this.backSince = 0
     this.follow(s, now)
   }

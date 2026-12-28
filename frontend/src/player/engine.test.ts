@@ -1364,6 +1364,18 @@ it('casts: the TV plays each song, here goes quiet, and taking it back picks up 
   await e.setRemote(null)
   expect(e.isCasting()).toBe(false)
   expect(e.getPlayerState()).toMatchObject({ index: 1, position: 12, status: 'paused' })
+  // Stopped by the person: as it was, paused or playing.
+  await e.setRemote(tv)
+  e.remoteState('paused')
+  await e.setRemote(null, true)
+  expect(e.getPlayerState().status).toBe('paused')
+  await e.setRemote(tv)
+  e.remoteState('playing')
+  e.remoteTime(20)
+  await e.setRemote(null, true)
+  await flush()
+  expect(e.playingElement().paused).toBe(false)
+  expect(e.getPlayerState().position).toBe(20)
 })
 
 it('plays each track as its now-playing screen while on AirPlay, from where it was', async () => {

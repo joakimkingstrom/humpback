@@ -127,6 +127,8 @@ export function initCast(appId: string | null): Promise<boolean> {
 let player: Player | null = null
 let controller: Controller | null = null
 let wasPlaying = false
+/** Stopped here (not on the TV, nor by losing it): what was playing carries on here. */
+let stopping = false
 
 function setUp(appId: string | null) {
   const fw = cast()!
@@ -142,6 +144,7 @@ function setUp(appId: string | null) {
   controller.addEventListener(E.IS_CONNECTED_CHANGED, () => {
     const p = player!
     if (p.isConnected) {
+      stopping = false
       const session = ctx.getCurrentSession()
       set({ connected: true, device: session?.getCastDevice().friendlyName ?? null, games: false })
       void setRemote(remote)
@@ -151,7 +154,7 @@ function setUp(appId: string | null) {
       tellReceiver({ type: 'hello' })
     } else {
       set({ connected: false, device: null, games: false })
-      void setRemote(null)
+      void setRemote(null, stopping)
     }
   })
   controller.addEventListener(E.CURRENT_TIME_CHANGED, () => player && remoteTime(player.currentTime))
@@ -186,7 +189,8 @@ function setUpApp(cast: AppCast, appId: string | null) {
     } else if (e.kind === 'over') {
       ours.target = null
       set({ connected: false, device: null, games: false })
-      void setRemote(null)
+      // (Stopped by the person: it carries on here if it was playing. Lost: it waits, paused.)
+      void setRemote(null, e.why === 'stopped')
     } else if (e.kind === 'playing') {
       remoteTime(e.time)
       remoteState(e.state)
@@ -261,6 +265,7 @@ export async function startCasting(): Promise<void> {
 
 export function stopCasting() {
   if (inApp) return inApp.cast.stop()
+  stopping = true
   cast()?.CastContext.getInstance().endCurrentSession(true)
 }
 

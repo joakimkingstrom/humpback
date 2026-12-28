@@ -728,7 +728,7 @@ Google's Cast library works only in Chrome itself, not in Electron, so the deskt
 
 Electron has no AirPlay, and what the page plays can't be sent there. So the app has Apple's own player and picker in a native module (`clients/desktop/native/airplay.swift`, built and packed with `widgets.node`), and Play hands it the music as it does a Chromecast: the same calls on the bridge's `cast`, with `airplay` as the device.
 
-- **The picker** is Apple's `AVRoutePickerView`, put unseen at the Cast button and pressed. A speaker or TV chosen there starts it. This Mac chosen again, or the speaker gone, ends it, and the music waits here, paused.
+- **The picker** is Apple's `AVRoutePickerView`, put unseen at the Cast button and pressed. A speaker or TV chosen there starts it. Stop AirPlay, or this Mac chosen again, ends it, and the music carries on here as it was, playing or paused (so does stopping a Chromecast). If the speaker's gone by itself, the music waits here, paused, rather than suddenly play out loud.
 - **Knowing where it plays.** Apple's player says so in public only for video (`isExternalPlaybackActive` stays false with sound alone; tried 28 Dec). Its `outputContext` knows the device and its name, but isn't documented. It's asked with care: if a macOS doesn't have it, the picker's closing is taken as a choice, and the list says just "AirPlay".
 - **Asked, not told.** The module has two functions, `send` and `state`, and the app asks how it's going five times a second while it's in use (`src/cast/airplay.ts`).
 - **What it plays:** the track's signed link as it is. What Apple's player can't play (Ogg, Opus, DSD) comes as the MP4 the server makes for Safari's AirPlay.

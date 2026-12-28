@@ -8,7 +8,7 @@ const engine = vi.hoisted(() => ({
   remoteEnded: vi.fn(),
   remoteState: vi.fn(),
   remoteTime: vi.fn(),
-  setRemote: vi.fn<(remote: Remote | null) => Promise<void>>(async () => undefined),
+  setRemote: vi.fn<(remote: Remote | null, carryOn?: boolean) => Promise<void>>(async () => undefined),
 }))
 vi.mock('./engine', () => engine)
 vi.mock('../api/client', () => ({
@@ -74,7 +74,7 @@ it('casts with the app, not Google’s library', async () => {
   cast.stopCasting()
   expect(app.stop).toHaveBeenCalled()
   tell({ kind: 'over', why: 'stopped' })
-  expect(engine.setRemote).toHaveBeenLastCalledWith(null)
+  expect(engine.setRemote).toHaveBeenLastCalledWith(null, true)
   expect(cast.castTarget()).toBeNull()
 })
 
@@ -98,6 +98,11 @@ it('plays over AirPlay, with an MP4 of what Apple’s player can’t play', asyn
   app.load.mockResolvedValueOnce(false)
   await remote.load(item, 0, true)
   expect(app.load).toHaveBeenLastCalledWith(expect.objectContaining({ contentType: 'video/mp4' }), 0, true)
+  // The speaker's gone: the music waits here.
+  tell({ kind: 'over', why: 'ended' })
+  expect(engine.setRemote).toHaveBeenLastCalledWith(null, false)
+  engine.setRemote.mockClear()
+  tell({ kind: 'casting', target: { id: 'airplay', name: 'Kitchen', model: 'AirPlay', screen: false } })
   // Another speaker: the music's there already.
   tell({ kind: 'casting', target: { id: 'airplay', name: 'Bedroom', model: 'AirPlay', screen: false } })
   expect(engine.setRemote).toHaveBeenCalledTimes(1)

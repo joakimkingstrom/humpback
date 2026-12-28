@@ -116,9 +116,17 @@ describe('AirPlay', () => {
     expect(events.map((e) => e.kind)).toEqual(['casting', 'casting'])
     await choose('')
     await wait(1000)
-    expect(events.at(-1)).toEqual({ kind: 'over', why: 'ended' })
+    expect(events.at(-1)).toEqual({ kind: 'over', why: 'stopped' })
     expect(asked.at(-1)).toEqual({ do: 'stop' })
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('says so when the speaker’s gone by itself', async () => {
+    await choose('Kitchen')
+    await wait(5000)
+    state.device = ''
+    await wait(1500)
+    expect(events.at(-1)).toEqual({ kind: 'over', why: 'ended' })
   })
 
   it('stops', async () => {

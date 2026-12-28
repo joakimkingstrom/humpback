@@ -158,7 +158,8 @@ export type CastEvent =
   | { kind: 'failed' }
   /** Something from Humpback's own receiver (JSON). */
   | { kind: 'message'; text: string }
-  /** It's over: stopped here, ended on the device (or taken over), or the line was lost. */
+  /** It's over: stopped here (or this Mac chosen in AirPlay's picker), ended on the device (or
+   * taken over, or gone), or the line was lost. */
   | { kind: 'over'; why: 'stopped' | 'ended' | 'lost' }
 
 /** (10) Casting. */
