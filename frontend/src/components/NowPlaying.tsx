@@ -4,6 +4,7 @@ import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { cycleRepeat, radioLike, type PlayerState, setItemRating } from '../player/engine'
+import { useOffer } from '../player/carryOn'
 import {
   jumpTo,
   nameOf,
@@ -111,6 +112,7 @@ export function NowPlayingScreen({
   const settings = usePlayerSettings()
   const save = useSetPreferences()
   const remote = useControlled() !== null
+  const offer = useOffer()
   const canBroadcast = useCanBroadcast()
   const onAir = Boolean(useBroadcast(libraryId, canBroadcast).data)
   const [starting, setStarting] = useState(false)
@@ -238,7 +240,8 @@ export function NowPlayingScreen({
         <Tucked>
           {/* (Karaoke, casting and the TV window are this player's: not while controlling another.) */}
           {!remote && !mini && <KaraokeButton libraryId={libraryId} item={item} />}
-          <PlayingOnButton round />
+          {/* (Not from the mini window: it plays nothing itself.) */}
+          <PlayingOnButton round offer={mini ? null : offer} />
           <VolumeButton player={player} />
           <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
