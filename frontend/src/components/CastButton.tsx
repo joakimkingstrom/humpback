@@ -1,15 +1,28 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { pickAirPlay, useAirPlay } from '../player/airplay'
-import { startCasting, stopCasting, useCast } from '../player/cast'
+import { castTarget, castTo, lookForDevices, startCasting, stopCasting, useCast } from '../player/cast'
+import { nativeBridge, type CastTarget } from '../player/native'
+import { usePopover } from './popover'
 import { Tooltip } from './Tooltip'
 import { roundButton } from './looks'
 
 const ICON = 'M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'
 
-/** What the one button does: Chromecast in Chrome, AirPlay in Safari. */
-function useCastOrAirPlay(soundOnly: boolean) {
+/** What the one button does: Chromecast in Chrome and the desktop app (there from a list of our
+ * own), AirPlay in Safari. */
+function useCastOrAirPlay(soundOnly: boolean, list: () => void) {
   const picker = () => pickAirPlay(!soundOnly)
   const cast = useCast()
   const air = useAirPlay()
+  if (cast.lists)
+    return {
+      on: cast.connected,
+      can: true,
+      label: cast.connected ? `Casting to ${cast.device ?? 'the TV'}` : 'Cast',
+      tip: cast.connected ? `Casting to ${cast.device ?? 'a TV'}: change or stop` : 'Play on a TV or speaker (Chromecast)',
+      go: list,
+    }
   if (cast.connected)
     return {
       on: true,
@@ -43,7 +56,7 @@ function useCastOrAirPlay(soundOnly: boolean) {
     on: false,
     can: false,
     label: 'Cast or AirPlay',
-    tip: 'Casting works in Chrome (Chromecast) and Safari (AirPlay)',
+    tip: 'Casting works in Chrome and the desktop app (Chromecast), and in Safari (AirPlay)',
     go: () => undefined,
   }
 }
@@ -51,33 +64,141 @@ function useCastOrAirPlay(soundOnly: boolean) {
 /** Chromecast or AirPlay, one button: round in now playing (AirPlay the sound only there),
  * plain in the bar. */
 export function CastButton({ round = false }: { round?: boolean }) {
-  const c = useCastOrAirPlay(round)
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const { lists } = useCast()
+  const c = useCastOrAirPlay(round, () => setOpen((o) => !o))
   const look = round
     ? `${roundButton} ${c.on ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted'}`
     : `flex size-9 items-center justify-center rounded-full transition-colors ${c.on ? 'text-accent hover:bg-surface-2' : 'text-muted hover:bg-surface-2 hover:text-text'}`
   return (
-    <Tooltip content={c.tip}>
-      <button
-        type="button"
-        aria-label={c.label}
-        aria-pressed={c.on}
-        aria-disabled={!c.can || undefined}
-        onClick={() => c.can && c.go()}
-        className={`${look} ${c.can ? '' : 'cursor-not-allowed opacity-40'}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-[18px]"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+    <>
+      <Tooltip content={c.tip}>
+        <button
+          ref={button}
+          type="button"
+          aria-label={c.label}
+          aria-pressed={lists ? undefined : c.on}
+          aria-expanded={lists ? open : undefined}
+          aria-disabled={!c.can || undefined}
+          onClick={() => c.can && c.go()}
+          className={`${look} ${c.can ? '' : 'cursor-not-allowed opacity-40'}`}
         >
-          <path d={ICON} />
-        </svg>
-      </button>
-    </Tooltip>
+          <CastIcon />
+        </button>
+      </Tooltip>
+      {open && <DeviceList anchor={button} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function CastIcon({ className = 'size-[18px]' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={ICON} />
+    </svg>
+  )
+}
+
+/** How long to look before saying there are none (it goes on looking). */
+const NONE_AFTER = 5000
+
+/** The desktop app's list of Chromecasts: found while it's open, the one in use ticked. */
+function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+  const box = usePopover(anchor, onClose)
+  const { connected, device } = useCast()
+  const [found, setFound] = useState<CastTarget[]>([])
+  const [none, setNone] = useState(false)
+  // (What's asked for: being connected to, or didn't answer.)
+  const [asked, setAsked] = useState<{ id: string; failed: boolean } | null>(null)
+  useEffect(() => {
+    const stop = lookForDevices(setFound)
+    const timer = window.setTimeout(() => setNone(true), NONE_AFTER)
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+    }
+  }, [])
+  const using = connected ? castTarget() : null
+  // (The one in use is listed before it's found again.)
+  const devices =
+    using && !found.some((d) => d.id === using) ? [{ id: using, name: device ?? '', model: null, screen: true }, ...found] : found
+  const choose = async (id: string) => {
+    if (id === using) return onClose()
+    setAsked({ id, failed: false })
+    if (await castTo(id)) onClose()
+    else setAsked({ id, failed: true })
+  }
+  const connecting = asked !== null && !asked.failed
+  return createPortal(
+    <div
+      ref={box}
+      role="menu"
+      aria-label="Cast to"
+      style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
+      className="z-50 max-h-[70vh] w-[300px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
+    >
+      <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Cast to</p>
+      {devices.map((d) => {
+        const on = d.id === using
+        const line = asked?.id === d.id ? (asked.failed ? 'It didn’t answer. Try again.' : 'Connecting…') : on ? 'Casting' : d.model
+        return (
+          <button
+            key={d.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={on}
+            disabled={connecting}
+            onClick={() => void choose(d.id)}
+            className={`flex w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 ${on ? 'text-accent' : 'text-text'}`}
+          >
+            <CastIcon className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{d.name}</span>
+              {line && <span className="block truncate text-xs text-muted">{line}</span>}
+            </span>
+            {on && (
+              <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                <path d="M5 12l5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </button>
+        )
+      })}
+      {!devices.length && (
+        <p className="px-2 py-2 text-sm text-muted" role="status">
+          {none
+            ? `No Chromecasts found on this network.${
+                nativeBridge()?.platform === 'darwin'
+                  ? ' If yours should be here, check that Humpback is on in System Settings → Privacy & Security → Local Network.'
+                  : ''
+              }`
+            : 'Looking for Chromecasts…'}
+        </p>
+      )}
+      {connected && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            stopCasting()
+            onClose()
+          }}
+          className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-surface-2"
+        >
+          Stop casting
+        </button>
+      )}
+    </div>,
+    document.body,
   )
 }

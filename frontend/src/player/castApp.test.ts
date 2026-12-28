@@ -1,0 +1,78 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { AppCastEvent } from './native'
+import type { Remote } from './engine'
+
+// Casting in the desktop app: its events drive the engine, and the engine's remote drives it.
+const engine = vi.hoisted(() => ({
+  getPlayerState: () => ({ libraryId: 1 }),
+  remoteEnded: vi.fn(),
+  remoteState: vi.fn(),
+  remoteTime: vi.fn(),
+  setRemote: vi.fn<(remote: Remote | null) => Promise<void>>(async () => undefined),
+}))
+vi.mock('./engine', () => engine)
+vi.mock('../api/client', () => ({
+  api: { POST: vi.fn() },
+  unwrap: async () => ({ url: 'https://music.example.com/a', cover: null, content_type: 'audio/flac' }),
+}))
+
+let tell: (event: AppCastEvent) => void = () => undefined
+const app = {
+  look: vi.fn(() => () => undefined),
+  start: vi.fn(async () => true),
+  stop: vi.fn(),
+  load: vi.fn(async () => true),
+  play: vi.fn(),
+  pause: vi.fn(),
+  seek: vi.fn(),
+  volume: vi.fn(),
+  say: vi.fn(),
+  onEvent: (f: typeof tell) => {
+    tell = f
+    return () => undefined
+  },
+}
+vi.mock('./native', () => ({ nativeBridge: () => ({ version: 10, cast: app }) }))
+const cast = await import('./cast')
+const TARGET = { id: 'tv', name: 'Living room', model: null, screen: true }
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  await cast.initCast('31F5A9DE')
+})
+
+it('casts with the app, not Google’s library', async () => {
+  expect(document.querySelector('script[src*="gstatic"]')).toBeNull()
+  expect(await cast.castTo('tv')).toBe(true)
+  expect(app.start).toHaveBeenCalledWith('tv', '31F5A9DE')
+  tell({ kind: 'casting', target: TARGET })
+  tell({ kind: 'casting', target: TARGET })
+  expect(engine.setRemote).toHaveBeenCalledTimes(1)
+  expect(cast.castTarget()).toBe('tv')
+  expect(app.say).toHaveBeenCalledWith('{"type":"hello"}')
+  tell({ kind: 'message', text: '{"type":"hello","games":1}' })
+  expect(cast.castsGames()).toBe(true)
+
+  const remote = engine.setRemote.mock.calls[0][0]!
+  const item = { item_key: 7, title: 'One', artist: null, album: 'Three' } as Parameters<Remote['load']>[0]
+  await remote.load(item, 12, true)
+  expect(app.load).toHaveBeenCalledWith(
+    { url: 'https://music.example.com/a', contentType: 'audio/flac', cover: null, title: 'One', artist: '', album: 'Three', itemKey: 7 },
+    12,
+    true,
+  )
+  app.load.mockResolvedValueOnce(false)
+  await expect(remote.load(item, 0, true)).rejects.toThrow('couldn’t play')
+
+  tell({ kind: 'playing', state: 'playing', time: 13 })
+  expect(engine.remoteTime).toHaveBeenCalledWith(13)
+  expect(engine.remoteState).toHaveBeenCalledWith('playing')
+  tell({ kind: 'finished' })
+  expect(engine.remoteEnded).toHaveBeenCalledTimes(1)
+
+  cast.stopCasting()
+  expect(app.stop).toHaveBeenCalled()
+  tell({ kind: 'over', why: 'stopped' })
+  expect(engine.setRemote).toHaveBeenLastCalledWith(null)
+  expect(cast.castTarget()).toBeNull()
+})

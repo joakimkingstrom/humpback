@@ -44,6 +44,11 @@ protocols:
 
 mac:
   category: public.app-category.music
+  # (Looking for Chromecasts: macOS asks the first time, with this text.)
+  extendInfo:
+    NSLocalNetworkUsageDescription: Humpback looks for Chromecasts on your network, to play your music on them.
+    NSBonjourServices:
+      - _googlecast._tcp
   target:
     - target: dmg
       arch: [universal]

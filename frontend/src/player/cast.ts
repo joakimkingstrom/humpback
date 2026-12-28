@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { api, unwrap } from '../api/client'
 import type { QueueItem } from '../api/player'
+import { nativeBridge, type AppCast, type CastTarget } from './native'
 import { getPlayerState, remoteEnded, remoteState, remoteTime, setRemote, type Remote } from './engine'
 
 /**
- * Casting to a Chromecast (Chrome only: Google's Cast library). With the admin's Cast app it's
+ * Casting to a Chromecast: in Chrome with Google's Cast library, and in the desktop app with its
+ * own (the library only works in Chrome), which finds the devices for a list of ours. With the admin's Cast app it's
  * Humpback's own receiver (public/cast/receiver.html); without one, Google's default media
  * receiver. While casting, the engine sends each song to the TV (a signed link it can fetch
  * itself) and the TV tells it where it is; stopping brings it back here, paused, where it was.
@@ -14,9 +16,17 @@ const NAMESPACE = 'urn:x-cast:com.plekstender.app'
 const SDK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCascadeFramework=1'
 const DEFAULT_RECEIVER = 'CC1AD845'
 
-/** `games`: the receiver said it shows games (cast/games.js), so they go to the TV. */
-export type CastState = { available: boolean; connected: boolean; device: string | null; own: boolean; games: boolean }
-let state: CastState = { available: false, connected: false, device: null, own: false, games: false }
+/** `games`: the receiver said it shows games (cast/games.js), so they go to the TV. `lists`: the
+ * devices are picked from our own list (the desktop app), not Chrome's. */
+export type CastState = {
+  available: boolean
+  connected: boolean
+  device: string | null
+  own: boolean
+  games: boolean
+  lists: boolean
+}
+let state: CastState = { available: false, connected: false, device: null, own: false, games: false, lists: false }
 const listeners = new Set<() => void>()
 function set(next: Partial<CastState>) {
   state = { ...state, ...next }
@@ -89,9 +99,15 @@ const chrome = () => (window as unknown as { chrome?: Chrome }).chrome
 
 let started: Promise<boolean> | null = null
 
-/** Get casting ready (once): Chrome only; with the admin's app id, Humpback's receiver. */
+/** Get casting ready (once), in Chrome or the desktop app; with the admin's app id, Humpback's
+ * receiver. */
 export function initCast(appId: string | null): Promise<boolean> {
   if (started) return started
+  const app = nativeBridge()
+  if (app) {
+    if (app.cast) setUpApp(app.cast, appId)
+    return (started = Promise.resolve(Boolean(app.cast)))
+  }
   started = new Promise((resolve) => {
     if (typeof window === 'undefined' || !('chrome' in window) || !/Chrome\//.test(navigator.userAgent)) return resolve(false)
     ;(window as unknown as { __onGCastApiAvailable: (ok: boolean) => void }).__onGCastApiAvailable = (ok) => {
@@ -153,6 +169,45 @@ function setUp(appId: string | null) {
   })
 }
 
+/** The desktop app's casting, and the receiver it starts. */
+let inApp: { cast: AppCast; receiver: string; target: string | null } | null = null
+
+function setUpApp(cast: AppCast, appId: string | null) {
+  const ours = (inApp = { cast, receiver: appId ?? DEFAULT_RECEIVER, target: null as string | null })
+  set({ available: true, own: appId !== null, lists: true })
+  cast.onEvent((e) => {
+    if (e.kind === 'casting') {
+      if (ours.target === e.target.id) return
+      ours.target = e.target.id
+      set({ connected: true, device: e.target.name, games: false })
+      void setRemote(appRemote(cast))
+      tellReceiver({ type: 'hello' })
+    } else if (e.kind === 'over') {
+      ours.target = null
+      set({ connected: false, device: null, games: false })
+      void setRemote(null)
+    } else if (e.kind === 'playing') {
+      remoteTime(e.time)
+      remoteState(e.state)
+    } else if (e.kind === 'finished') remoteEnded()
+    else if (e.kind === 'failed') remoteState('paused')
+    else heard(e.text)
+  })
+}
+
+/** Look for Chromecasts (the desktop app): the list as it changes, until it's stopped. */
+export function lookForDevices(listener: (devices: CastTarget[]) => void): () => void {
+  return inApp?.cast.look(listener) ?? (() => undefined)
+}
+
+/** The one it's casting to, in the desktop app's list. */
+export const castTarget = () => inApp?.target ?? null
+
+/** Cast to one from the list. Whether it worked. */
+export async function castTo(id: string): Promise<boolean> {
+  return (await inApp?.cast.start(id, inApp.receiver).catch(() => false)) ?? false
+}
+
 type ReceiverMessage = { type?: string; games?: number; playing?: string }
 const waiting = new Set<(msg: ReceiverMessage) => void>()
 
@@ -192,12 +247,14 @@ export async function startCasting(): Promise<void> {
 }
 
 export function stopCasting() {
+  if (inApp) return inApp.cast.stop()
   cast()?.CastContext.getInstance().endCurrentSession(true)
 }
 
 /** Something for Humpback's receiver (karaoke's lyrics, say); nothing on Google's. */
 export function tellReceiver(message: unknown) {
   if (!state.connected || !state.own) return
+  if (inApp) return inApp.cast.say(JSON.stringify(message))
   void cast()
     ?.CastContext.getInstance()
     .getCurrentSession()
@@ -213,7 +270,32 @@ function media(server: number, itemKey: number): Promise<Media> {
   )
 }
 
-/** The engine's remote, through the TV. */
+/** The engine's remote, through the desktop app. */
+function appRemote(app: AppCast): Remote {
+  return {
+    async load(item, at, autoplay) {
+      const libraryId = getPlayerState().libraryId
+      if (libraryId === null) throw new Error('Not casting')
+      const m = await media(libraryId, item.item_key)
+      const track = {
+        url: m.url,
+        contentType: m.content_type,
+        cover: m.cover,
+        title: item.title,
+        artist: item.artist ?? '',
+        album: item.album ?? '',
+        itemKey: item.item_key,
+      }
+      if (!(await app.load(track, at, autoplay))) throw new Error('The Chromecast couldn’t play this track.')
+    },
+    play: () => app.play(),
+    pause: () => app.pause(),
+    seek: (seconds) => app.seek(seconds),
+    volume: (volume, muted) => app.volume(volume, muted),
+  }
+}
+
+/** The engine's remote, through Chrome. */
 const remote: Remote = {
   async load(item: QueueItem, at: number, autoplay: boolean) {
     const session = cast()?.CastContext.getInstance().getCurrentSession()

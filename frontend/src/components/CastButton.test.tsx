@@ -1,16 +1,33 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-let cast = { available: false, connected: false, device: null as string | null, own: false }
+let cast = { available: false, connected: false, device: null as string | null, own: false, lists: false }
 let air = { supported: false, available: false, connected: false }
 const startCasting = vi.fn(async () => undefined)
 const pickAirPlay = vi.fn()
-vi.mock('../player/cast', () => ({ useCast: () => cast, startCasting: () => startCasting(), stopCasting: vi.fn() }))
+const stopCasting = vi.fn()
+const castTo = vi.fn<(id: string) => Promise<boolean>>()
+let find: (devices: object[]) => void = () => undefined
+const stopLooking = vi.fn()
+let using: string | null = null
+vi.mock('../player/cast', () => ({
+  useCast: () => cast,
+  startCasting: () => startCasting(),
+  stopCasting: () => stopCasting(),
+  castTo: (id: string) => castTo(id),
+  castTarget: () => using,
+  lookForDevices: (f: typeof find) => {
+    find = f
+    return stopLooking
+  },
+}))
 vi.mock('../player/airplay', () => ({ useAirPlay: () => air, pickAirPlay: () => pickAirPlay() }))
 const { CastButton } = await import('./CastButton')
 
 beforeEach(() => {
-  cast = { available: false, connected: false, device: null, own: false }
+  cast = { available: false, connected: false, device: null, own: false, lists: false }
+  castTo.mockReset()
+  stopCasting.mockClear()
   air = { supported: false, available: false, connected: false }
   startCasting.mockClear()
   pickAirPlay.mockClear()
@@ -43,4 +60,37 @@ it("opens Safari's AirPlay picker, once there's somewhere to play", () => {
   air = { supported: true, available: true, connected: true }
   rerender(<CastButton round />)
   expect(screen.getByRole('button', { name: 'AirPlay' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+const TV = { id: 'tv', name: 'Living room', model: 'Chromecast', screen: true }
+
+it('lists the Chromecasts in the desktop app, and casts to the one chosen', async () => {
+  cast = { ...cast, available: true, lists: true }
+  castTo.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  render(<CastButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Cast' }))
+  expect(screen.getByText('Looking for Chromecasts…')).toBeInTheDocument()
+  act(() => find([TV]))
+  const row = screen.getByRole('menuitemradio', { name: /Living room/ })
+  fireEvent.click(row)
+  expect(row).toHaveTextContent('Connecting…')
+  expect(await screen.findByText('It didn’t answer. Try again.')).toBeInTheDocument()
+  fireEvent.click(row)
+  await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  expect(castTo).toHaveBeenCalledWith('tv')
+  expect(stopLooking).toHaveBeenCalled()
+  expect(startCasting).not.toHaveBeenCalled()
+})
+
+it('ticks the one in use there, found again or not, and stops', () => {
+  cast = { ...cast, available: true, lists: true, connected: true, device: 'Living room' }
+  using = 'tv'
+  render(<CastButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Casting to Living room' }))
+  expect(screen.getByRole('menuitemradio', { name: /Living room/ })).toHaveAttribute('aria-checked', 'true')
+  act(() => find([TV]))
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Stop casting' }))
+  expect(stopCasting).toHaveBeenCalled()
+  using = null
 })

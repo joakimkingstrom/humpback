@@ -7,7 +7,18 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BrowserSignIn, Command, Handled, History, MiniLook, NativeBridge, NowPlaying } from './bridge'
+import type {
+  BrowserSignIn,
+  CastEvent,
+  CastTarget,
+  CastTrack,
+  Command,
+  Handled,
+  History,
+  MiniLook,
+  NativeBridge,
+  NowPlaying,
+} from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -34,8 +45,15 @@ const CHANNEL = {
   miniLookNow: 'humpback:mini-look-now',
   miniPointer: 'humpback:mini-pointer',
   miniApp: 'humpback:mini-app',
+  castLook: 'humpback:cast-look',
+  castFound: 'humpback:cast-found',
+  castStart: 'humpback:cast-start',
+  castLoad: 'humpback:cast-load',
+  castDo: 'humpback:cast-do',
+  castEvent: 'humpback:cast-event',
+  castNow: 'humpback:cast-now',
 }
-const BRIDGE_VERSION = 9
+const BRIDGE_VERSION = 10
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
@@ -154,6 +172,34 @@ if (location.protocol === 'file:') {
           showApp: () => ipcRenderer.send(CHANNEL.miniApp),
         }
       : null,
+    cast: {
+      look(listener: (targets: CastTarget[]) => void) {
+        const handler = (_: unknown, targets: CastTarget[]) => listener(targets)
+        ipcRenderer.on(CHANNEL.castFound, handler)
+        ipcRenderer.send(CHANNEL.castLook, true)
+        return () => {
+          ipcRenderer.removeListener(CHANNEL.castFound, handler)
+          if (!ipcRenderer.listenerCount(CHANNEL.castFound)) ipcRenderer.send(CHANNEL.castLook, false)
+        }
+      },
+      start: (id: string, receiver: string): Promise<boolean> => ipcRenderer.invoke(CHANNEL.castStart, id, receiver),
+      load: (track: CastTrack, at: number, autoplay: boolean): Promise<boolean> =>
+        ipcRenderer.invoke(CHANNEL.castLoad, track, at, autoplay),
+      stop: () => ipcRenderer.send(CHANNEL.castDo, 'stop'),
+      play: () => ipcRenderer.send(CHANNEL.castDo, 'play'),
+      pause: () => ipcRenderer.send(CHANNEL.castDo, 'pause'),
+      seek: (seconds: number) => ipcRenderer.send(CHANNEL.castDo, 'seek', seconds),
+      volume: (level: number, muted: boolean) => ipcRenderer.send(CHANNEL.castDo, 'volume', level, muted),
+      say: (message: string) => ipcRenderer.send(CHANNEL.castDo, 'say', message),
+      onEvent(listener: (event: CastEvent) => void) {
+        const handler = (_: unknown, event: CastEvent) => listener(event)
+        ipcRenderer.on(CHANNEL.castEvent, handler)
+        void ipcRenderer.invoke(CHANNEL.castNow).then((event: CastEvent | null) => event && listener(event))
+        return () => {
+          ipcRenderer.removeListener(CHANNEL.castEvent, handler)
+        }
+      },
+    },
   }
   contextBridge.exposeInMainWorld('humpback', { native })
   // On a sign-in page away from your server (the app says which), the page's two-finger swipes
