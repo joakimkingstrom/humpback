@@ -78,7 +78,8 @@ _TRACKS = f"""
         SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
                al.title AS album_title, t.album_item_key, al.thumb, al.year,
-               t.duration_ms, t.popularity, t.score, t.place, NULL::text AS summary,
+               t.duration_ms, t.popularity, t.score, t.place,
+               t.place_filled, t.listenbrainz, NULL::text AS summary,
                NULL::float AS critic_rating,
                max(s.user_rating) OVER song AS user_rating,
                max(greatest(s.view_count, s.listens)) OVER song AS plays,
@@ -98,7 +99,7 @@ _ALBUMS = """
     SELECT al.item_key, al.title, al.artist_item_key AS artist_key,
            ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_item_key,
            al.thumb, al.year, NULL::int AS duration_ms, al.popularity, al.score,
-           NULL::real AS place,
+           NULL::real AS place, false AS place_filled, NULL::bigint AS listenbrainz,
            al.summary,
            al.critic_rating, s.user_rating, greatest(s.view_count, s.listens) AS plays
     FROM albums al
@@ -111,7 +112,7 @@ _ARTISTS = """
     SELECT ar.item_key, ar.title, ar.item_key AS artist_key, NULL::text AS subtitle,
            NULL::text AS album_title, NULL::bigint AS album_item_key, ar.thumb,
            NULL::int AS year, NULL::int AS duration_ms, ar.popularity, ar.score,
-           NULL::real AS place, ar.summary,
+           NULL::real AS place, false AS place_filled, NULL::bigint AS listenbrainz, ar.summary,
            NULL::float AS critic_rating, s.user_rating,
            greatest(s.view_count, s.listens) AS plays
     FROM artists ar
@@ -165,7 +166,11 @@ class QueueItem:
     critic_rating: float | None
     user_rating: float | None
     plays: int
-    score: float | None = None  # how popular, 0 to 100 (humpback.sync.places)
+    # How popular, 0 to 100: among the library's, and a track among its artist's
+    # (humpback.sync.places); and its listeners on ListenBrainz.
+    popularity_score: float | None = None
+    popularity_place: float | None = None
+    listenbrainz_listeners: int | None = None
 
 
 def interleave(
@@ -259,7 +264,9 @@ async def build_queue(
             critic_rating=r.critic_rating,
             user_rating=r.user_rating,
             plays=int(r.plays or 0),
-            score=r.score,
+            popularity_score=r.score,
+            popularity_place=None if r.place_filled else r.place,
+            listenbrainz_listeners=r.listenbrainz,
         )
         for r in rows.all()
     ]
@@ -271,5 +278,5 @@ async def build_queue(
         return interleave(items, lambda i: 0.0, limit, rng)  # every artist equally likely
     if order == "known":
         # Already in a random order; better-known artists come up a little more often.
-        return interleave(items, lambda i: audience(i.score or 0) ** 0.5, limit, rng)
-    return interleave(items, lambda i: audience(i.score or 0), limit, rng)
+        return interleave(items, lambda i: audience(i.popularity_score or 0) ** 0.5, limit, rng)
+    return interleave(items, lambda i: audience(i.popularity_score or 0), limit, rng)

@@ -13723,6 +13723,11 @@ export interface components {
             thumb: string | null;
             /** Popularity */
             popularity: number | null;
+            /**
+             * Popularity Score
+             * @description How popular it is among the library's, 0 to 100 (a rank, by every source that counts who listens). None: nobody's counted.
+             */
+            popularity_score?: number | null;
             /** User Rating */
             user_rating: number | null;
             /** Plays */
@@ -13913,6 +13918,11 @@ export interface components {
             thumb: string | null;
             /** Popularity */
             popularity: number | null;
+            /**
+             * Popularity Score
+             * @description How popular it is among the library's, 0 to 100 (a rank, by every source that counts who listens). None: nobody's counted.
+             */
+            popularity_score?: number | null;
             /** User Rating */
             user_rating: number | null;
             /** Plays */
@@ -25046,6 +25056,21 @@ export interface components {
             /** Popularity */
             popularity: number | null;
             /**
+             * Popularity Score
+             * @description How popular it is among the library's, 0 to 100 (a rank, by every source that counts who listens). None: nobody's counted.
+             */
+            popularity_score?: number | null;
+            /**
+             * Popularity Place
+             * @description How popular it is among its artist's tracks, 0 to 100 (their biggest), however well known they are. None: nobody's counted, or it's under 90 seconds.
+             */
+            popularity_place?: number | null;
+            /**
+             * Listenbrainz Listeners
+             * @description How many listen to it on ListenBrainz.
+             */
+            listenbrainz_listeners?: number | null;
+            /**
              * Summary
              * @description Album review or artist biography.
              */
@@ -29724,6 +29749,16 @@ export interface components {
             duration_ms: number | null;
             /** Popularity */
             popularity: number | null;
+            /**
+             * Popularity Place
+             * @description How popular it is among its artist's tracks, 0 to 100 (their biggest), however well known they are. None: nobody's counted, or it's under 90 seconds.
+             */
+            popularity_place?: number | null;
+            /**
+             * Listenbrainz Listeners
+             * @description How many listen to it on ListenBrainz.
+             */
+            listenbrainz_listeners?: number | null;
             /** User Rating */
             user_rating: number | null;
             /** Plays */
@@ -29848,6 +29883,16 @@ export interface components {
              * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex).
              */
             popularity: number | null;
+            /**
+             * Popularity Score
+             * @description How popular it is among the library's, 0 to 100 (a rank, by every source that counts who listens). None: nobody's counted.
+             */
+            popularity_score?: number | null;
+            /**
+             * Listenbrainz Listeners
+             * @description How many listen to it on ListenBrainz.
+             */
+            listenbrainz_listeners?: number | null;
             /**
              * Genres
              * @description Its album's genres, else its artist's (at most 3).

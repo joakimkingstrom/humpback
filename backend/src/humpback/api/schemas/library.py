@@ -21,6 +21,11 @@ class ArtistSummary(BaseModel):
     title: str
     thumb: str | None
     popularity: int | None
+    popularity_score: float | None = Field(
+        default=None,
+        description="How popular it is among the library's, 0 to 100 (a rank, by every source that "
+        "counts who listens). None: nobody's counted.",
+    )
     user_rating: float | None
     plays: int
     album_count: int
@@ -223,6 +228,14 @@ class TrackOut(BaseModel):
     number: int | None
     duration_ms: int | None
     popularity: int | None
+    popularity_place: float | None = Field(
+        default=None,
+        description="How popular it is among its artist's tracks, 0 to 100 (their biggest), "
+        "however well known they are. None: nobody's counted, or it's under 90 seconds.",
+    )
+    listenbrainz_listeners: int | None = Field(
+        default=None, description="How many listen to it on ListenBrainz."
+    )
     user_rating: float | None
     plays: int
     album_item_key: int | None
@@ -272,6 +285,14 @@ class TrackRow(BaseModel):
     added_at: dt.datetime | None
     popularity: int | None = Field(
         description="Popularity: a count of listeners (Last.fm's, where it came over from Plex)."
+    )
+    popularity_score: float | None = Field(
+        default=None,
+        description="How popular it is among the library's, 0 to 100 (a rank, by every source that "
+        "counts who listens). None: nobody's counted.",
+    )
+    listenbrainz_listeners: int | None = Field(
+        default=None, description="How many listen to it on ListenBrainz."
     )
     genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
     format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")

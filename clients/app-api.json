@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "61"
+    "version": "62"
   },
   "components": {
     "schemas": {
@@ -1213,6 +1213,16 @@
               }
             ]
           },
+          "popularity_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "similar": {
             "items": {
               "$ref": "#/components/schemas/SimilarArtistOut"
@@ -1442,6 +1452,16 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity_score": {
+            "anyOf": [
+              {
+                "type": "number"
               },
               {
                 "type": "null"
@@ -10677,6 +10697,16 @@
             ],
             "type": "string"
           },
+          "listenbrainz_listeners": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plays": {
             "type": "integer"
           },
@@ -10684,6 +10714,26 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity_place": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity_score": {
+            "anyOf": [
+              {
+                "type": "number"
               },
               {
                 "type": "null"
@@ -14965,6 +15015,16 @@
           "item_key": {
             "type": "integer"
           },
+          "listenbrainz_listeners": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "listens": {
             "default": 0,
             "type": "integer"
@@ -15013,6 +15073,16 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity_place": {
+            "anyOf": [
+              {
+                "type": "number"
               },
               {
                 "type": "null"
@@ -15206,6 +15276,16 @@
               }
             ]
           },
+          "listenbrainz_listeners": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lyrics": {
             "anyOf": [
               {
@@ -15240,6 +15320,16 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "popularity_score": {
+            "anyOf": [
+              {
+                "type": "number"
               },
               {
                 "type": "null"
@@ -25740,6 +25830,6 @@
       }
     }
   },
-  "x-humpback-api-level": 61,
+  "x-humpback-api-level": 62,
   "x-humpback-api-oldest": 48
 }

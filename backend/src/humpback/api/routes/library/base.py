@@ -75,6 +75,7 @@ def artist_summary(row: Any) -> ArtistSummary:
         title=artist.title,
         thumb=artist.thumb,
         popularity=artist.popularity,
+        popularity_score=artist.score,
         user_rating=user_rating,
         plays=plays,
         album_count=album_count,

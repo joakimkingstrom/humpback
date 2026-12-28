@@ -714,7 +714,7 @@ async def _listing(
         "last_played": last_played,
         "rating": state.user_rating,
         "added": Track.added_at,
-        "popularity": Track.popularity,
+        "popularity": Track.score,
         "format": Track.file_format,
         "size": Track.file_size,
         "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
@@ -1024,6 +1024,8 @@ async def list_tracks(
                 user_rating=user_rating,
                 added_at=track.added_at,
                 popularity=track.popularity,
+                popularity_score=track.score,
+                listenbrainz_listeners=track.listenbrainz,
                 genres=(
                     genres.get(track.album_item_key or -1)
                     or genres.get(track.artist_item_key or -1)

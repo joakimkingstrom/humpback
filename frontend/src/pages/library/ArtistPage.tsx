@@ -33,13 +33,14 @@ import { TagHistory } from '../../components/TagEditor'
 import { TagChips } from '../../components/TagChip'
 import { Card, Notice, Spinner } from '../../components/ui'
 import { pillClass } from '../../components/looks'
-import { formatCompact, formatCount, formatYearsActive } from '../../format'
+import { formatCount, formatYearsActive } from '../../format'
 import { countryFlag, countryName } from '../../places'
 import { InfoNote } from '../../components/InfoNote'
 import { useCoverSize } from '../../coverSize'
 import { useStoredChoice } from '../../storedChoice'
 import { AboutCredit } from '../../components/AboutCredit'
 import { aboutText } from '../../aboutText'
+import { PopularityBar } from '../../components/PopularityBar'
 import { TrackList, PastGigs, Summary, BackLink, YourListens, Releases, AppearsOn } from './artistParts'
 import { heroPicture } from './shared'
 import { ArtistHero } from './ArtistHero'
@@ -177,10 +178,11 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
           <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
             <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
-          {a.popularity !== null && (
-            <Tooltip content="Sum of the listeners of the artist’s top tracks">
-              <span>Popularity {formatCompact(a.popularity)}</span>
-            </Tooltip>
+          {a.popularity_score != null && (
+            <span className="flex items-center gap-2">
+              Popularity
+              <PopularityBar value={a.popularity_score} among="person" lastfm={a.popularity} />
+            </span>
           )}
           {play && place && <span className="ml-auto">{place}</span>}
         </div>

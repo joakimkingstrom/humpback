@@ -196,6 +196,22 @@ async def test_fills_what_has_no_number(
             )
         ).one()
         assert top.score is not None
+        # A guessed place isn't said.
+        await db.execute(
+            text("UPDATE tracks SET place = 80, place_filled = (item_key = :two)"), {"two": two}
+        )
+        await db.commit()
+    seen = (await owner.get(f"/api/libraries/{lib}/library/artists/{artist}")).json()
+    assert seen["popularity_score"] == pytest.approx(top.score)
+    shown = {t["item_key"]: t for t in seen["top_tracks"]}
+    assert (shown[one]["popularity_place"], shown[one]["listenbrainz_listeners"]) == (80, 100)
+    assert (shown[two]["popularity_place"], shown[two]["listenbrainz_listeners"]) == (None, 200)
+    listed = (
+        await owner.get(f"/api/libraries/{lib}/library/tracks?sort=popularity&desc=true")
+    ).json()
+    scores_seen = [t["popularity_score"] for t in listed["items"]]
+    known = [s for s in scores_seen if s is not None]
+    assert known == sorted(known, reverse=True) and scores_seen[: len(known)] == known
 
     # Not again so soon; after 60 days it is, and the number follows. A week does when there's
     # something new out.

@@ -28,7 +28,8 @@ import { Tooltip } from '../components/Tooltip'
 import { CheckBox, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
-import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
+import { PopularityBar } from '../components/PopularityBar'
+import { describeCover, formatBytes, formatCount, formatDuration, formatRelative } from '../format'
 import { countryName } from '../places'
 import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
@@ -163,8 +164,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 104,
     sort: 'popularity',
     most: true,
-    right: true,
-    cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash),
+    cell: (r) => <PopularityBar value={r.popularity_score} among="track" lastfm={r.popularity} listenbrainz={r.listenbrainz_listeners} />,
   },
   genre: {
     label: 'Genre',
