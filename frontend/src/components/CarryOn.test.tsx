@@ -154,33 +154,42 @@ it('Not now: gone until that player moves on to another track', async () => {
   expect(localStorage.getItem('humpback-elsewhere-declined')).toBe('iphone-1 9 90')
 })
 
-it('is the bar’s own while nothing plays, and the bar comes for it outside Play too', async () => {
+it('is beside the button for your other players while nothing plays, and the bar comes for it outside Play too', async () => {
   await show('/library/artists')
-  const bar = await screen.findByRole('region', { name: 'Lighthouse, Saltwater Choir: carry on from the iPhone app' })
-  expect(bar).toContainElement(screen.getByRole('button', { name: 'Carry on here' }))
-  expect(bar).toContainElement(screen.getByRole('button', { name: 'Playing on' }))
+  const offer = await screen.findByRole('region', { name: 'Lighthouse, Saltwater Choir: carry on from the iPhone app' })
+  expect(screen.getByRole('region', { name: 'Nothing playing' })).toContainElement(offer)
   expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+  // (The button's list doesn't say it twice.)
+  fireEvent.click(screen.getByRole('button', { name: 'Playing on' }))
+  expect(screen.getByRole('menu', { name: 'Playing on' })).not.toHaveTextContent('Lighthouse')
+  fireEvent.click(screen.getByRole('button', { name: 'Playing on' }))
   // (Turned down: the bar goes too.)
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(screen.queryByRole('region')).toBeNull()
   expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
 })
 
-it('is beside a paused track, whose own Play stays, and makes way for its stars once turned down', async () => {
+it('with something paused, lights the button up and is first in its list; the paused track stays as it is', async () => {
   const engine = await carriedOn()
+  const button = () => screen.getByRole('button', { name: 'Playing on' })
+  expect(button()).not.toHaveClass('text-accent')
   await act(async () => engine.toggle())
   expect(engine.getPlayerState().status).toBe('paused')
   // (Played on the iPhone since, on another track.)
   localStorage.setItem('humpback-played-here', '0')
   elsewhere = { item_id: 91, item_key: 301, title: 'Tidewater' }
   await act(async () => void window.dispatchEvent(new Event('visibilitychange')))
-  const offer = await screen.findByRole('region', { name: 'Tidewater, Saltwater Choir: carry on from the iPhone app' })
-  const bar = screen.getByRole('region', { name: 'Now playing' })
-  expect(bar).toContainElement(offer)
-  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
-  expect(screen.queryByRole('slider', { name: 'Rate Lighthouse' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  await vi.waitFor(() => expect(button()).toHaveClass('text-accent'))
+  expect(screen.queryByText('Tidewater')).toBeNull()
   expect(screen.getByRole('slider', { name: 'Rate Lighthouse' })).toBeInTheDocument()
+
+  fireEvent.click(button())
+  const list = screen.getByRole('menu', { name: 'Playing on' })
+  expect(list).toContainElement(screen.getByRole('region', { name: 'Tidewater, Saltwater Choir: carry on from the iPhone app' }))
+  // (Turned down: the list closes, and the button's as it was.)
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(button()).not.toHaveClass('text-accent')
 })
 
 async function carriedOn() {

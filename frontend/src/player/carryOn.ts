@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { imageUrl, useActiveLibrary } from '../api/library'
-import { fetchElsewhere, type Elsewhere, type OtherPlayer } from '../api/player'
-import { useOtherPlayers } from './commands'
+import { fetchElsewhere, type Elsewhere } from '../api/player'
 import { carryOn, current, playedHere, usePlayer } from './engine'
 import { playerName } from './playerName'
 import { useControlled } from './playingOn'
@@ -23,6 +22,13 @@ const mark = (one: Elsewhere) => `${one.player} ${one.queue_id} ${one.item_id}`
 
 function declined(): string | null {
   return localStorage.getItem(DECLINED_KEY)
+}
+
+// (Turned down in one place, the bar or Now playing, it's gone from both.)
+const watching = new Set<() => void>()
+function watchDeclined(told: () => void) {
+  watching.add(told)
+  return () => void watching.delete(told)
 }
 
 /** The other player to offer, if any: the latest, unless it was turned down at that track,
@@ -49,7 +55,7 @@ function useElsewhere(libraryId: number | null): {
 } {
   const player = usePlayer()
   const playing = player.status === 'playing' || player.status === 'loading'
-  const [turnedDown, setTurnedDown] = useState(declined)
+  const turnedDown = useSyncExternalStore(watchDeclined, declined)
   const found = useQuery({
     queryKey: ['player', 'elsewhere', libraryId],
     queryFn: () => fetchElsewhere(libraryId!),
@@ -71,9 +77,8 @@ function useElsewhere(libraryId: number | null): {
     },
     notNow: () => {
       if (!there) return
-      const m = mark(there)
-      localStorage.setItem(DECLINED_KEY, m)
-      setTurnedDown(m)
+      localStorage.setItem(DECLINED_KEY, mark(there))
+      for (const told of watching) told()
     },
   }
 }
@@ -83,14 +88,12 @@ export function elsewhereName(one: Pick<Elsewhere, 'client'>): string {
   return playerName(one.client)
 }
 
-/** What the play bar offers to carry on with here. */
+/** What "Playing on" offers to carry on with here. */
 export type Offer = {
   there: Elsewhere
   /** The other player, in words. */
   name: string
   cover: string | null
-  /** That player, while it's open: it can be controlled from here instead. */
-  open: OtherPlayer | null
   carryOnHere: () => Promise<void>
   notNow: () => void
 }
@@ -100,20 +103,18 @@ export function offerLabel({ there, name }: Offer): string {
   return `${there.title}${there.artist ? `, ${there.artist}` : ''}: carry on from ${name}`
 }
 
-/** The offer for the play bar, if there's one. */
+/** The offer, if there's one. */
 export function useOffer(): Offer | null {
   const { active } = useActiveLibrary()
   const libraryId = active?.id ?? null
   const { there, carryOnHere, notNow } = useElsewhere(libraryId)
-  const others = useOtherPlayers()
-  // (Not while another is controlled from here: the bar is its remote.)
+  // (Not while another is controlled from here: the controls are its.)
   const controlling = useControlled() !== null
   if (!there || libraryId === null || controlling) return null
   return {
     there,
     name: elsewhereName(there),
     cover: imageUrl(libraryId, there.thumb, 160),
-    open: others.find((p) => p.player === there.player && p.there) ?? null,
     carryOnHere,
     notNow,
   }
