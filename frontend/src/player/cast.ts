@@ -220,8 +220,9 @@ export function lookForDevices(listener: (devices: CastTarget[]) => void): () =>
 /** The one it's casting to, in the desktop app's list. */
 export const castTarget = () => inApp?.target ?? null
 
-/** Cast to one from the list. Whether it worked. */
-export async function castTo(id: string): Promise<boolean> {
+/** Cast to one from the list. Whether it worked (`unproven`: it couldn't prove it's a real
+ * Chromecast, so it was sent nothing). */
+export async function castTo(id: string): Promise<boolean | 'unproven'> {
   return (await inApp?.cast.start(id, inApp.receiver).catch(() => false)) ?? false
 }
 

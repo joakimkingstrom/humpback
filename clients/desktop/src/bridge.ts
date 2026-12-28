@@ -167,8 +167,9 @@ export type NativeCast = {
   /** Look for Chromecasts: the whole list each time it changes. Returns a function that stops
    * looking. (macOS asks once whether the app may use the local network.) */
   look(listener: (targets: CastTarget[]) => void): () => void
-  /** Cast to one that was found, with this receiver (its app id). Whether it worked. */
-  start(id: string, receiver: string): Promise<boolean>
+  /** Cast to one that was found, with this receiver (its app id). Whether it worked (`unproven`:
+   * it couldn't prove it's a real Chromecast, so it was sent nothing). */
+  start(id: string, receiver: string): Promise<boolean | 'unproven'>
   stop(): void
   /** On a Mac: show Apple's AirPlay picker at this place in the page. A speaker or TV chosen there
    * comes as `casting` (its id: `airplay`), and then goes as a Chromecast does. Whether it could

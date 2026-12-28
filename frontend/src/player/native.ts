@@ -131,7 +131,7 @@ export type AppCastEvent =
 
 export type AppCast = {
   look(listener: (targets: CastTarget[]) => void): () => void
-  start(id: string, receiver: string): Promise<boolean>
+  start(id: string, receiver: string): Promise<boolean | 'unproven'>
   stop(): void
   /** On a Mac: Apple's AirPlay picker, at this place in the page. */
   pickAirPlay?(at: { x: number; y: number; width: number; height: number }): Promise<boolean>

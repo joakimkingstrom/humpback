@@ -38,6 +38,7 @@ import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe,
 import { AirPlay, type AirPlayNative } from './cast/airplay'
 import { isReceiver, level, placeAsked, seconds, trackAsked } from './cast/asked'
 import { look, type CastDevice } from './cast/find'
+import { NotGenuine } from './cast/genuine'
 import { CastSession } from './cast/session'
 import { isOver, lookChange, MINI_LEAST, miniAddress } from './miniWindow'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
@@ -1108,10 +1109,10 @@ ipcMain.handle(CHANNEL.castStart, async (e, id: unknown, receiver: unknown) => {
   })
   try {
     await session.start(receiver)
-  } catch {
+  } catch (e) {
     // (What it was casting to before has stopped by now.)
     if (before && !casting) tellCast({ kind: 'over', why: 'ended' })
-    return false
+    return e instanceof NotGenuine ? 'unproven' : false
   }
   await stopCasting() // (Another that was started meanwhile.)
   casting = session

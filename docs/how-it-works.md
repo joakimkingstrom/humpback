@@ -718,11 +718,15 @@ People who aren't admins can ask for music to be added; admins approve or declin
 Google's Cast library works only in Chrome itself, not in Electron, so the desktop app speaks the Chromecast's own protocol (`clients/desktop/src/cast/`, no packages: the ones there are are old, and the part needed is small).
 
 - **Finding them.** A multicast DNS question for `_googlecast._tcp`, from a port of its own on every network the computer's on, so the answers come straight back. It asks only while the Cast button's list is open, which is also when macOS first asks about the local network. Only addresses on the local network are believed.
-- **The line.** TLS to the device, with a length and a small protocol buffer around each JSON message. Chromecasts sign their own certificates, so there's nothing to check them by. A heartbeat every five seconds; 15 seconds of silence and it's over.
+- **The line.** TLS to the device, with a length and a small protocol buffer around each JSON message. Chromecasts sign their own certificates, so the line alone says nothing about who's at the other end: the next step does. A heartbeat every five seconds; 15 seconds of silence and it's over.
+- **Is it a real one?** (`genuine.ts`) Asked before anything else, so before any signed link is sent. Each device has a key from the factory, with a certificate that leads back to one of Google's two (`roots.ts`). It's sent 16 random bytes, and must sign them together with the line's own certificate. So a stand-in can't pass, nor can something in between that passes on a real one's answer. If it can't prove itself, the list says so and nothing more is sent.
+  - The rules are Chrome's, with one stricter: Chrome also takes an answer without the random bytes, which is how copied answers get past it.
+  - Also as Chrome: a device that's outlived its maker's certificate still counts (the one over the second Chromecasts ran out in March 2025), if both were made for more than five years.
+  - Not checked: Google's list of devices it no longer trusts. Someone with the key out of a real device could still pass as one.
 - **The same behind it.** `player/cast.ts` has one set of functions for both: Chrome's library or the bridge's `cast` (version 10). The receiver, the signed links, karaoke and the games' messages are the same.
 - **It's the app's, not the page's.** A reload finds the casting still on and carries on with it. Closing the window or quitting the app stops the TV, which is told before the app goes.
 - **What the page may ask** is checked (`asked.ts`): a device that was found, a receiver's app id, and http or https links.
-- **Not yet**: tried on a real Chromecast. It's been tried in the real app with a stand-in that answers the search and speaks the protocol.
+- **Not yet**: tried on a real Chromecast. It's been tried in the real app with a stand-in that answers the search and speaks the protocol, before the check was there. The check is tested with real devices' certificates and a real signature, from Chromium's own tests.
 
 ## AirPlay in the desktop app, on a Mac (28 Dec)
 
