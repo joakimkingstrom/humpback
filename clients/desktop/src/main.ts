@@ -449,12 +449,14 @@ const SHARED_WAIT = 8000
 let linkWin: BrowserWindow | null = null
 
 /** Opens a public link: Play looks for it in the library here, once it's loaded; when it can't
- * (no server yet, not signed in, an older Play), the link's own page shows. */
+ * (no server yet, not signed in, an older Play), the link's own page shows. A broadcast's page
+ * shows at once. */
 function openShared(shared: SharedLink) {
   clearTimeout(sharedTimer)
   sharedWaiting = null
-  if (handled.has('shared') && send({ kind: 'shared', ...shared })) return
-  if (app.isReady() && !settings.server) return showLink(shared.link)
+  const { link, token, live } = shared
+  if (app.isReady() && (live || !settings.server)) return showLink(link)
+  if (!live && handled.has('shared') && send({ kind: 'shared', link, token })) return
   sharedWaiting = shared
   // (Before the app's ready there's nothing to wait for yet: it's opened again once it is.)
   if (!app.isReady()) return
