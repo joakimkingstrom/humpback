@@ -200,8 +200,11 @@ _TRACKS = text(
     SELECT t.item_key, {LEAD} AS lead, t.title_norm, t.artist_item_key, t.album_item_key,
            coalesce(al.title_norm, '#' || t.album_item_key) AS album,
            nullif(t.popularity, 0) AS popularity, {LONG_ENOUGH} AS long,
-           t.lastfm AS had_lastfm, t.listenbrainz AS had, t.score, t.place, t.place_filled
+           t.lastfm AS had_lastfm, t.listenbrainz AS had, t.score, t.place, t.place_filled,
+           f.item_key IS NOT NULL AS given
     FROM tracks t
+    LEFT JOIN network_filled f
+      ON f.library_id = t.library_id AND f.item_key = t.item_key AND f.kind = 'listenbrainz'
     LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
     LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
     WHERE t.library_id = :library_id
@@ -217,6 +220,13 @@ _COUNTS = text(
     SELECT c.source, k.name_key, c.titles FROM known k
     JOIN artist_counts c ON c.artist_mbid = k.mbid
     WHERE c.titles <> '{}'
+    """
+)
+# (What this server has asked ListenBrainz itself is its own word, whoever's it was before.)
+_OWN_WORD = text(
+    """
+    DELETE FROM network_filled
+    WHERE library_id = :library_id AND kind = 'listenbrainz' AND item_key = ANY(:keys)
     """
 )
 _SET = text(
@@ -259,10 +269,10 @@ def artist_scores(rows: Iterable[Any], top_n: int) -> dict[int, float]:
 @dataclass(frozen=True, slots=True)
 class _Row:
     """A track, as `_TRACKS` reads it, and its listeners by asking Last.fm and ListenBrainz
-    (`had_lastfm`, `had`: as kept)."""
+    (`had_lastfm`, `had`: as kept; `given`: ListenBrainz's are what other servers say)."""
 
     asked: int | None
-    listenbrainz: int | None
+    asked_listenbrainz: int | None
     item_key: int
     lead: str | None
     title_norm: str
@@ -276,10 +286,15 @@ class _Row:
     score: float | None
     place: float | None
     place_filled: bool
+    given: bool
 
     @property
     def lastfm(self) -> int | None:
         return self.asked or self.popularity
+
+    @property
+    def listenbrainz(self) -> int | None:
+        return self.asked_listenbrainz or (self.had if self.given else None)
 
 
 async def recompute_places(
@@ -358,6 +373,9 @@ async def recompute_places(
             or not _same(r.score, points, MOVED)
         ):
             changed.append((r.item_key, r.asked, r.listenbrainz, points, place, guessed))
+    own_word = [r.item_key for r in rows if r.given and r.asked_listenbrainz]
+    if own_word:
+        await db.execute(_OWN_WORD, {"library_id": library_id, "keys": own_word})
     if changed:
         keys, asked, theirs, scores, at, filled = zip(*changed, strict=True)
         await db.execute(

@@ -9,7 +9,8 @@ the popular ones; by the title, they do.
 
 A track keeps its listeners here (`tracks.listenbrainz`) beside those of Last.fm
 (`popularity`, and `lastfm`: humpback.popularity_lastfm): how the two are put together is
-humpback.sync.places. They're never said on over the network: any server can ask for itself.
+humpback.sync.places. Servers pass ListenBrainz's on to each other, so one without a token has
+them too (humpback.federation.popularity).
 """
 
 from __future__ import annotations

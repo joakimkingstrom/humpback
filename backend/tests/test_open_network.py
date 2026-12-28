@@ -80,6 +80,7 @@ class Other:
         self.texts_asked: list[Any] = []
         # How popular it says recordings are ({recording: listeners}; None: it says nothing).
         self.popular: dict[str, int] | None = None
+        self.listenbrainz: dict[str, int] | None = None
         self.popular_asked: list[int] = []
         # How it says sources rate albums ([mbid, source, rating, votes, url]; None: it
         # says nothing), and the buckets asked for (humpback.federation.album_ratings).
@@ -174,7 +175,14 @@ class Other:
             numbers = [
                 [m, n] for m, n in self.popular.items() if popularity.bucket(m) == said_["bucket"]
             ]
-            return httpx.Response(200, json={"items": numbers})
+            theirs = [
+                [m, n]
+                for m, n in (self.listenbrainz or {}).items()
+                if popularity.bucket(m) == said_["bucket"]
+            ]
+            # (A server from before ListenBrainz's were shared doesn't say so.)
+            more = {} if self.listenbrainz is None else {"listenbrainz": theirs}
+            return httpx.Response(200, json={"items": numbers, **more})
         if request.url.path == texts.PATH:
             if self.writes is None:
                 return httpx.Response(404)

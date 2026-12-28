@@ -107,6 +107,11 @@ async def _recordings(sid: int) -> dict[str, int]:
     return {A: keys[0], B: keys[1]}
 
 
+async def _listenbrainz(track: int) -> int | None:
+    async with get_sessionmaker()() as db:
+        return await db.scalar(select(Track.listenbrainz).where(Track.item_key == track))
+
+
 async def _numbers(sid: int) -> dict[str, int | None]:
     async with get_sessionmaker()() as db:
         rows = await db.execute(
@@ -217,6 +222,8 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
             f"similar/{PORTISHEAD}": ["Massive Attack"],
             f"popularity/{A}": 1200,
             f"popularity/{B}": 5,
+            # ListenBrainz's: neither has any here.
+            f"listenbrainz/{B}": 60,
             "similar/99999999-9999-4999-8999-999999999999": ["Somebody"],  # (not here)
         },
     )
@@ -233,7 +240,13 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     await _taken()
     (asked,) = friend.asked
     assert sorted(asked) == sorted(
-        [f"similar/{RADIOHEAD}", f"styles/{OK_COMPUTER}", f"moods/{OK_COMPUTER}", f"popularity/{A}"]
+        [
+            f"similar/{RADIOHEAD}",
+            f"styles/{OK_COMPUTER}",
+            f"moods/{OK_COMPUTER}",
+            f"popularity/{A}",
+            f"listenbrainz/{B}",
+        ]
     )
     assert await _similar(sid, artists["Radiohead"]) == ["Thom Yorke", "Blur", "x" * 120]
     assert await _similar(sid, artists["Portishead"]) == ["Tricky"]
@@ -242,9 +255,11 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     assert await _numbers(sid) == {A: 1200, B: 777}
     by = await _filled_by()
     assert by[(tracks[A], "popularity")] == friends.giver(peer)
+    assert by[(tracks[B], "listenbrainz")] == friends.giver(peer)
+    assert await _listenbrainz(tracks[B]) == 60
     assert by[(artists["Radiohead"], "similar")] == friends.giver(peer)
     kind = _kind((await owner.get(URL)).json()["peers"][0])
-    assert (kind["held"], kind["offered"], kind["problem"]) == (4, 7, None)
+    assert (kind["held"], kind["offered"], kind["problem"]) == (5, 8, None)
     # (Everything it may have of use here was asked for: nothing is left.)
     assert kind["looked_at"] is not None and kind["to_ask"] == 0
 
@@ -263,6 +278,7 @@ async def test_a_paired_servers_word_fills_what_the_library_lacks(
     assert ("OK Computer", "Art Rock") not in await _tags(sid, "style")
     assert await _numbers(sid) == {A: None, B: 777}
     assert await _filled_by() == {}
+    assert await _listenbrainz(tracks[B]) is None
     async with get_sessionmaker()() as db:
         assert list(await db.scalars(select(FriendWord))) == []
 
