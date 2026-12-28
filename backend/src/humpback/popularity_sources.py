@@ -1,5 +1,5 @@
 """How popular tracks are, asked of sources that count who listens: ListenBrainz (open data,
-no key).
+but asked with an account's token since it shut scrapers out: Settings → Services → Music).
 
 A source is asked about an artist at a time, for every recording of theirs that's been listened
 to. What's kept is a number of listeners for each title, not for each recording: a song is out
@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import __version__, own_library, shared
 from humpback.config import Settings
-from humpback.db.instance import get_services_off
+from humpback.db.instance import get_listenbrainz_token
 from humpback.db.models import ArtistCount
 from humpback.sync.parse import normalise_title
 from humpback.sync.popularity import VARIOUS_ARTISTS_MBID, recompute_popularity
@@ -55,6 +55,10 @@ class SourceError(Exception):
     """The source couldn't be reached, or its answer couldn't be read."""
 
 
+class TokenRefused(SourceError):
+    """The source doesn't take the token."""
+
+
 def by_title(recordings: Any) -> dict[str, int]:
     """Title → listeners, by the version most listen to; the most listened to first."""
     if not isinstance(recordings, list):
@@ -72,7 +76,7 @@ def by_title(recordings: Any) -> dict[str, int]:
     return dict(sorted(out.items(), key=lambda s: (-s[1], s[0]))[:MOST_TITLES])
 
 
-async def ask(http: httpx.AsyncClient, base: str, artist_mbid: str) -> dict[str, int]:
+async def ask(http: httpx.AsyncClient, base: str, token: str, artist_mbid: str) -> dict[str, int]:
     """An artist's titles and their listeners on ListenBrainz (none: it doesn't know the
     artist). Asks once more when it's busy or the answer can't be read."""
     problem = ""
@@ -81,7 +85,11 @@ async def ask(http: httpx.AsyncClient, base: str, artist_mbid: str) -> dict[str,
         try:
             got = await http.get(
                 f"{base.rstrip('/')}/1/popularity/top-recordings-for-artist/{artist_mbid}",
-                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "application/json",
+                    "Authorization": f"Token {token}",
+                },
                 timeout=60,
             )
         except httpx.HTTPError as exc:
@@ -89,6 +97,8 @@ async def ask(http: httpx.AsyncClient, base: str, artist_mbid: str) -> dict[str,
             continue
         if got.status_code in (400, 404):
             return {}
+        if got.status_code in (401, 403):
+            raise TokenRefused("ListenBrainz doesn't accept the token")
         if got.status_code == 429 and attempt == 0:
             wait = got.headers.get("X-RateLimit-Reset-In", "")
             await asyncio.sleep(min(60, int(wait)) if wait.isdigit() else 10)
@@ -230,10 +240,11 @@ async def look_up(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, limit: int = BATCH
 ) -> tuple[int, int]:
     """Ask ListenBrainz about the artists it's time for, and fill in the tracks. An artist that
-    fails is asked about again next run; a few failures in a row end this one. Returns how many
-    artists were asked about, and how many tracks changed."""
+    fails is asked about again next run; a few failures in a row, or a refused token, end this
+    one. Returns how many artists were asked about, and how many tracks changed."""
     own = await own_library.find(db)
-    if own is None or LISTENBRAINZ in await get_services_off(db):
+    token, _ = await get_listenbrainz_token(db, settings)
+    if own is None or token is None:
         return 0, 0
     library_id = own.id
     asked: list[str] = []
@@ -241,7 +252,10 @@ async def look_up(
     for mbid in await due(db, library_id, dt.datetime.now(dt.UTC), limit):
         await db.commit()  # (no transaction held open while waiting for an answer)
         try:
-            titles = await ask(http, settings.listenbrainz_api_url, mbid)
+            titles = await ask(http, settings.listenbrainz_api_url, token, mbid)
+        except TokenRefused as exc:
+            log.warning("%s: set another under Settings → Services → Music", exc)
+            break
         except SourceError as exc:
             errors += 1
             log.info("popularity of %s: %s", mbid, exc)

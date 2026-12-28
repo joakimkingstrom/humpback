@@ -26,6 +26,7 @@ __all__ = [
     "enqueue_band_members",
     "enqueue_cover_sizes",
     "enqueue_discover_art",
+    "enqueue_popularity_lookup",
     "find_artist_countries",
     "find_artist_releases",
     "find_cover_colours",
@@ -86,11 +87,12 @@ async def find_artist_releases(timestamp: int) -> None:
     name="humpback.worker.find_popularity",
     queue="maintenance",
     queueing_lock="popularity",
+    lock="popularity",
 )
-async def find_popularity(timestamp: int) -> None:
-    """Hourly: how many listen to the library artists' songs, on ListenBrainz, for tracks with
-    no number of their own (see humpback.popularity_sources). A few hundred artists an hour;
-    those with something new out weekly, the rest every 60 days."""
+async def find_popularity(timestamp: int | None = None) -> None:
+    """Hourly (and when a token is set): how many listen to the library artists' songs, on
+    ListenBrainz, for tracks with no number of their own (see humpback.popularity_sources). A
+    few hundred artists an hour; those with something new out weekly, the rest every 60 days."""
     from humpback import popularity_sources
 
     async with (
@@ -100,6 +102,13 @@ async def find_popularity(timestamp: int) -> None:
         asked, changed = await popularity_sources.look_up(db, http, get_settings())
     if asked or changed:
         log.info("Asked ListenBrainz how popular %d artists are: %d tracks changed", asked, changed)
+
+
+async def enqueue_popularity_lookup() -> None:
+    try:
+        await find_popularity.defer_async()
+    except AlreadyEnqueued:
+        pass
 
 
 @app.periodic(cron="5 * * * *", periodic_id="discover-art")

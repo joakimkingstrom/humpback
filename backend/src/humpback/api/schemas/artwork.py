@@ -307,6 +307,14 @@ class AcoustIdKeyIn(BaseModel):
     api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,64}$")
 
 
+class PopularityTokenIn(BaseModel):
+    """A ListenBrainz account's user token."""
+
+    api_key: str | None = Field(
+        default=None, pattern=r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+    )
+
+
 class UnsplashKeyIn(BaseModel):
     api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{20,100}$")
 
