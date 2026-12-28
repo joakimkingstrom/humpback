@@ -297,7 +297,7 @@ async def _top_tracks(
             func.row_number()
             .over(
                 partition_by=Track.title_norm,
-                order_by=(Track.popularity.desc().nulls_last(), Track.item_key),
+                order_by=(Track.score.desc().nulls_last(), Track.item_key),
             )
             .label("rn"),
         )
@@ -315,7 +315,7 @@ async def _top_tracks(
             and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .where(Track.library_id == conn.library_id)
-        .order_by(Track.popularity.desc().nulls_last(), Track.title)
+        .order_by(Track.score.desc().nulls_last(), Track.title)
         .limit(limit)
     )
     return [_track_out(t, r, p, a) for t, r, p, a in rows.all()]

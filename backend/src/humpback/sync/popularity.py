@@ -1,5 +1,5 @@
-"""Derived popularity for albums and artists (and each track's place among its artist's:
-humpback.sync.places).
+"""Derived popularity for albums and artists: the listeners shown with them, by Last.fm. (What
+things are compared and sorted by is their score, from every source: humpback.sync.places.)
 
 Plex only has popularity (`ratingCount`, Last.fm listeners) on tracks, so:
 - album popularity  = sum of its N most popular tracks (default 3)
@@ -13,13 +13,16 @@ on the Settings page (see humpback.db.instance.LibrarySettings).
 
 from __future__ import annotations
 
+import asyncio
+import bisect
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.instance import LibrarySettings, get_library_settings
-from humpback.sync.places import recompute_places
+from humpback.sync.places import artist_scores, recompute_places
 
 _ALBUMS = text(
     """
@@ -69,33 +72,29 @@ _ARTISTS = text(
     """  # noqa: S608 - constant SQL fragment, values are bound parameters
 )
 
-# Top artists the user can see, scored with a candidate N, next to their current rank.
 # Plex's album artist for compilations isn't a real artist; it would top every ranking.
 VARIOUS_ARTISTS_MBID = "89ad4ac3-39f7-470e-963a-56509c546377"
 VARIOUS_ARTISTS_TITLES = ("various artists", "various", "va")
 
-_PREVIEW = text(
-    f"""
-    WITH visible AS (
-        SELECT a.item_key, a.title, a.popularity
-        FROM artists a
-        JOIN user_item_state s
-          ON s.user_id = :user_id AND s.library_id = a.library_id AND s.item_key = a.item_key
-        WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
-          AND lower(btrim(a.title)) <> ALL(:various_titles)
-          AND a.mbid IS DISTINCT FROM :various_mbid
-    ),
-    current AS (
-        SELECT item_key, rank() OVER (ORDER BY popularity DESC NULLS LAST) AS current_rank
-        FROM visible
-    )
-    SELECT v.item_key, v.title, scores.p AS popularity, c.current_rank
-    FROM visible v
-    JOIN ({_ARTIST_SCORES}) scores ON scores.artist_item_key = v.item_key
-    JOIN current c ON c.item_key = v.item_key
-    ORDER BY scores.p DESC, v.title
-    LIMIT :limit
-    """  # noqa: S608 - constant SQL fragment, values are bound parameters
+_VISIBLE = text(
+    """
+    SELECT a.item_key, a.title, a.score
+    FROM artists a
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.library_id = a.library_id AND s.item_key = a.item_key
+    WHERE a.library_id = :library_id AND a.section_key = ANY(:sections)
+      AND lower(btrim(a.title)) <> ALL(:various_titles)
+      AND a.mbid IS DISTINCT FROM :various_mbid
+    """
+)
+_LISTENERS = text(
+    """
+    SELECT artist_item_key, title_norm, nullif(max(popularity), 0) AS lastfm,
+           max(listenbrainz) AS listenbrainz
+    FROM tracks
+    WHERE library_id = :library_id AND (popularity > 0 OR listenbrainz IS NOT NULL)
+    GROUP BY artist_item_key, title_norm
+    """
 )
 
 
@@ -103,7 +102,7 @@ _PREVIEW = text(
 class PreviewRow:
     item_key: int
     title: str
-    popularity: int
+    popularity: int | None
     current_rank: int
 
 
@@ -113,7 +112,7 @@ async def recompute_popularity(
     settings = settings or await get_library_settings(db)
     await db.execute(_ALBUMS, {"library_id": library_id, "top_n": settings.album_top_n})
     await db.execute(_ARTISTS, {"library_id": library_id, "top_n": settings.artist_top_n})
-    await recompute_places(db, library_id)
+    await recompute_places(db, library_id, settings)
 
 
 async def preview_artist_ranking(
@@ -125,16 +124,34 @@ async def preview_artist_ranking(
     artist_top_n: int,
     limit: int = 20,
 ) -> list[PreviewRow]:
-    rows = await db.execute(
-        _PREVIEW,
-        {
-            "user_id": user_id,
-            "library_id": library_id,
-            "sections": sections,
-            "top_n": artist_top_n,
-            "limit": limit,
-            "various_titles": list(VARIOUS_ARTISTS_TITLES),
-            "various_mbid": VARIOUS_ARTISTS_MBID,
-        },
+    visible = (
+        await db.execute(
+            _VISIBLE,
+            {
+                "user_id": user_id,
+                "library_id": library_id,
+                "sections": sections,
+                "various_titles": list(VARIOUS_ARTISTS_TITLES),
+                "various_mbid": VARIOUS_ARTISTS_MBID,
+            },
+        )
+    ).all()
+    songs = (await db.execute(_LISTENERS, {"library_id": library_id})).all()
+    scores = await asyncio.to_thread(artist_scores, songs, artist_top_n)
+    # (As they're shown: Last.fm's listeners.)
+    listeners = await db.execute(
+        text(_ARTIST_SCORES), {"library_id": library_id, "top_n": artist_top_n}
     )
-    return [PreviewRow(int(k), str(t), int(p), int(r)) for k, t, p, r in rows.all()]
+    sums: dict[int, Any] = {artist: total for artist, total in listeners.all()}
+    now = sorted(-r.score for r in visible if r.score is not None)
+    best = sorted((r for r in visible if r.item_key in scores), key=lambda r: r.title)
+    best.sort(key=lambda r: -scores[r.item_key])
+    return [
+        PreviewRow(
+            r.item_key,
+            r.title,
+            int(sums[r.item_key]) if r.item_key in sums else None,
+            1 + (bisect.bisect_left(now, -r.score) if r.score is not None else len(now)),
+        )
+        for r in best[:limit]
+    ]

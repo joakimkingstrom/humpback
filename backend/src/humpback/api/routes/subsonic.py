@@ -627,7 +627,7 @@ async def top_songs(c: Call) -> dict[str, Any]:
     query, state = shapes.song_select(c.reader)
     query = query.where(func.lower(Artist.title) == name.lower()).order_by(
         func.greatest(state.view_count, state.listens).desc(),
-        Track.popularity.desc().nulls_last(),
+        Track.score.desc().nulls_last(),
         Track.item_key,
     )
     return {

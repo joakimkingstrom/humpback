@@ -189,7 +189,7 @@ async def artists_to_choose(library_id: int, db: DbDep, user: UserDep) -> list[M
             & (SoniversePoint.artist_item_key == Artist.item_key),
         )
         .where(Artist.library_id == conn.library_id, Artist.section_key.not_in(FRIENDS))
-        .order_by(Artist.popularity.desc().nulls_last(), Artist.title, Artist.item_key)
+        .order_by(Artist.score.desc().nulls_last(), Artist.title, Artist.item_key)
     )
     return [
         MyLibraryArtistOut(
@@ -329,7 +329,7 @@ async def _best_known(
             func.row_number()
             .over(
                 partition_by=Track.artist_item_key,
-                order_by=(Track.popularity.desc().nulls_last(), Track.item_key),
+                order_by=(Track.score.desc().nulls_last(), Track.item_key),
             )
             .label("place"),
         )

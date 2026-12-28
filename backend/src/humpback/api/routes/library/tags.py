@@ -96,7 +96,7 @@ async def get_tag(
     name = func.coalesce(Artist.title_sort, Artist.title)
     # Each sort's first key, whether it runs most first, and what breaks ties.
     artist_orders: dict[str, tuple[Any, bool, list[Any]]] = {
-        "plays": (plays_of(state), True, [Artist.popularity.desc().nulls_last()]),
+        "plays": (plays_of(state), True, [Artist.score.desc().nulls_last()]),
         "rating": (state.user_rating, True, [plays_of(state).desc()]),
         "year": (Artist.title_key, False, [func.lower(name)]),
         "name": (Artist.title_key, False, [func.lower(name)]),
@@ -127,7 +127,7 @@ async def get_tag(
         ),
     )
     album_orders: dict[str, tuple[Any, bool, list[Any]]] = {
-        "plays": (plays_of(a_state), True, [Album.popularity.desc().nulls_last()]),
+        "plays": (plays_of(a_state), True, [Album.score.desc().nulls_last()]),
         "rating": (a_state.user_rating, True, [plays_of(a_state).desc()]),
         "year": (Album.year, True, [Album.title]),
         "name": (

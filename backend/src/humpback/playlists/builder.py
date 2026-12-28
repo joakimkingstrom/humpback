@@ -28,7 +28,7 @@ from humpback.tags.read import LYRICS_READER
 _SONGS = f"""
     WITH songs AS (
         SELECT t.item_key, t.title, t.artist_item_key, t.album_item_key,
-               t.duration_ms, coalesce(t.popularity, 0) AS popularity,
+               t.duration_ms, coalesce(t.score, 0) AS popularity,
                coalesce(t.original_title, ar.title) AS artist_name, al.title AS album_title,
                al.thumb,
                max(s.user_rating) FILTER (WHERE {LONG_ENOUGH}) OVER song AS rating,
@@ -79,7 +79,7 @@ _FRESH = f"""
     SELECT item_key FROM (
         SELECT t.item_key, row_number() OVER (
                    PARTITION BY t.album_item_key
-                   ORDER BY coalesce(t.popularity, 0) DESC, s.user_rating DESC NULLS LAST,
+                   ORDER BY coalesce(t.score, 0) DESC, s.user_rating DESC NULLS LAST,
                             t.disc NULLS LAST, t.number NULLS LAST, t.item_key
                ) AS n
         FROM tracks t
@@ -177,7 +177,7 @@ class Song:
     album: str | None
     thumb: str | None
     duration_ms: int | None
-    popularity: int
+    popularity: float  # its score, 0 to 100 (humpback.sync.places)
     rating: float | None
     album_key: int | None = None
     # Within its artist's songs: 0 the most popular, 1 the least.
@@ -517,19 +517,19 @@ def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
 
 
 _SEARCH_ARTISTS = """
-    SELECT ar.item_key, ar.title, ar.thumb, ar.popularity
+    SELECT ar.item_key, ar.title, ar.thumb
     FROM artists ar
     JOIN user_item_state s
       ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
     WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
       AND ar.title ILIKE :like ESCAPE '\\'
-    ORDER BY (lower(ar.title) = lower(:q)) DESC, ar.popularity DESC NULLS LAST, ar.title
+    ORDER BY (lower(ar.title) = lower(:q)) DESC, ar.score DESC NULLS LAST, ar.title
     LIMIT 8
 """
 _SEARCH_TRACKS = """
     SELECT DISTINCT ON (t.artist_item_key, t.title_norm)
            t.item_key, t.title, coalesce(t.original_title, ar.title) AS artist,
-           al.thumb, t.popularity, t.duration_ms
+           al.thumb, t.score, t.duration_ms
     FROM tracks t
     JOIN user_item_state s
       ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
@@ -569,7 +569,7 @@ async def search(
     }
     artists = (await db.execute(text(_SEARCH_ARTISTS), params)).all()
     tracks = (await db.execute(text(_SEARCH_TRACKS), params)).all()
-    tracks = sorted(tracks, key=lambda t: -(t.popularity or 0))[:limit]
+    tracks = sorted(tracks, key=lambda t: -(t.score or 0))[:limit]
     return list(artists), tracks
 
 
@@ -581,7 +581,7 @@ async def top_artists_for_tag(
     rows = await db.execute(
         text(
             """
-            SELECT ar.item_key, ar.title, ar.thumb, ar.popularity,
+            SELECT ar.item_key, ar.title, ar.thumb,
                    greatest(s.view_count, s.listens) AS plays
             FROM artists ar
             JOIN user_item_state s
@@ -598,7 +598,7 @@ async def top_artists_for_tag(
                           AND al.artist_item_key = ar.item_key
                     ))
               )
-            ORDER BY plays DESC, ar.popularity DESC NULLS LAST, ar.title
+            ORDER BY plays DESC, ar.score DESC NULLS LAST, ar.title
             LIMIT 10
             """
         ),
@@ -643,7 +643,7 @@ async def similar_artists(
              AND s.item_key = ar.item_key
             WHERE ar.library_id = :library_id AND ar.section_key = ANY(:sections)
               AND ar.name_key = ANY(:keys) AND NOT (ar.item_key = ANY(:artists))
-            ORDER BY ar.name_key, ar.popularity DESC NULLS LAST
+            ORDER BY ar.name_key, ar.score DESC NULLS LAST
             """
         ),
         {
@@ -678,7 +678,7 @@ async def visible_items(
     artists = await db.execute(
         text(
             """
-            SELECT ar.item_key, ar.title, ar.thumb, ar.popularity
+            SELECT ar.item_key, ar.title, ar.thumb
             FROM artists ar
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = ar.library_id
@@ -693,7 +693,7 @@ async def visible_items(
         text(
             """
             SELECT t.item_key, t.title, coalesce(t.original_title, ar.title) AS artist,
-                   t.artist_item_key, al.thumb, t.popularity
+                   t.artist_item_key, al.thumb
             FROM tracks t
             JOIN user_item_state s
               ON s.user_id = :user_id AND s.library_id = t.library_id

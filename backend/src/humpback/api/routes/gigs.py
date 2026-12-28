@@ -66,9 +66,9 @@ def _same(a: str | None, b: str | None) -> bool:
     return (a or "").casefold() == (b or "").casefold()
 
 
-async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], int]:
-    """How popular each library artist on these gigs is (Humpback's score from Last.fm
-    listeners, see humpback.sync.popularity)."""
+async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], float]:
+    """How popular each library artist on these gigs is (their score, 0 to 100: see
+    humpback.sync.places)."""
     refs = {
         (a["library_id"], a["item_key"])
         for g in gigs
@@ -78,20 +78,20 @@ async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], int]:
     if not refs:
         return {}
     rows = await db.execute(
-        select(Artist.library_id, Artist.item_key, Artist.popularity).where(
+        select(Artist.library_id, Artist.item_key, Artist.score).where(
             tuple_(Artist.library_id, Artist.item_key).in_(list(refs)),
-            Artist.popularity.is_not(None),
+            Artist.score.is_not(None),
         )
     )
-    return {(sid, key): int(pop or 0) for sid, key, pop in rows.all()}
+    return {(sid, key): pop or 0.0 for sid, key, pop in rows.all()}
 
 
-def _by_popularity(gig: Gig, popularity: dict[tuple[int, int], int]) -> GigOut:
+def _by_popularity(gig: Gig, popularity: dict[tuple[int, int], float]) -> GigOut:
     """The gig with its bill biggest artist first (ones not in the library, or without a
     score, after the rest in the order they were given)."""
     out = gig_out(gig)
 
-    def score(artist: GigArtistOut) -> int:
+    def score(artist: GigArtistOut) -> float:
         if artist.library_id is None or artist.item_key is None:
             return -1
         return popularity.get((artist.library_id, artist.item_key), -1)
@@ -133,7 +133,7 @@ async def list_gigs(
     popularity = await _popularity(db, gigs)
     out = [_by_popularity(g, popularity) for g in gigs]
 
-    def biggest(g: GigOut) -> int:
+    def biggest(g: GigOut) -> float:
         return max(
             (popularity.get((a.library_id, a.item_key), -1) for a in g.artists
              if a.library_id is not None and a.item_key is not None),

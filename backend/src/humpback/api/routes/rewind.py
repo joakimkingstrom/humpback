@@ -67,7 +67,7 @@ async def _song_keys(
             Track.title_norm.in_(titles),
             Track.part_key.is_not(None),
         )
-        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
+        .order_by(Track.score.desc().nulls_last(), Track.item_key)
     )
     found = rows.all()
     out: list[int | None] = []

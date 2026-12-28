@@ -16,8 +16,8 @@ export function ListenBrainzTokenCard() {
       query={useListenBrainzToken()}
       save={useSetListenBrainzToken()}
     >
-      How many people listen to each track, for tracks without a popularity of their own. It’s asked about your artists by their MusicBrainz
-      IDs. Any account’s token works, and scrobbling isn’t affected. Find yours at{' '}
+      How many people listen to each track, to go with Last.fm’s numbers. It’s asked about your artists by their MusicBrainz IDs. Any
+      account’s token works, and scrobbling isn’t affected. Find yours at{' '}
       <a href="https://listenbrainz.org/settings/" target="_blank" rel="noreferrer" className="text-accent underline">
         listenbrainz.org/settings
       </a>

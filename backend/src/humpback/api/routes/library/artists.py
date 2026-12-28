@@ -131,7 +131,7 @@ async def list_artists(
 
     # Each sort's first key, and whether it runs most first.
     orders: dict[str, tuple[Any, bool]] = {
-        "popularity": (Artist.popularity, True),
+        "popularity": (Artist.score, True),
         "plays": (plays_of(state), True),
         "rating": (state.user_rating, True),
         "added": (Artist.added_at, True),

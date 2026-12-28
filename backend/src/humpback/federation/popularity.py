@@ -4,10 +4,10 @@ A track's popularity (a count of listeners, as a library got it from wherever it
 from: Plex has Last.fm's) is in no file, and no source can be asked without a key. So
 servers say the number they have for a recording, and one is used here only where servers
 with standing on several unrelated networks (humpback.federation.standing.AGREE) say
-about the same. (ListenBrainz can be asked: humpback.popularity_sources. Its numbers are used
-until the network has one, and never said on.) It's a number that moves, and servers got
-theirs at different times, so "the same" has a margin: within a factor of MARGIN of the
-middle value. The middle of those is what's used, so one server can't pull it anywhere.
+about the same. (ListenBrainz can be asked: humpback.popularity_sources. Its numbers are kept
+apart from these, and never said on.) It's a number that moves, and servers got theirs at
+different times, so "the same" has a margin: within a factor of MARGIN of the middle value.
+The middle of those is what's used, so one server can't pull it anywhere.
 
 It goes by the same two switches as similar artists, styles and moods
 (humpback.federation.said): what no source can be asked about. Only tracks with no
@@ -38,7 +38,6 @@ from humpback.db.models import Library, NetworkFilled, NetworkPopularity, OpenSe
 from humpback.db.models.base import utcnow
 from humpback.federation import open_network, said, signing, standing
 from humpback.federation.keys import OurKey
-from humpback.popularity_sources import LISTENBRAINZ
 from humpback.sync.popularity import recompute_popularity
 
 log = logging.getLogger(__name__)
@@ -358,5 +357,4 @@ async def filled(db: AsyncSession) -> int:
     own = await own_library.find(db)
     if own is None:
         return 0
-    given = _filled(own).where(NetworkFilled.given_by.is_distinct_from(LISTENBRAINZ))
-    return await db.scalar(select(func.count()).select_from(given.subquery())) or 0
+    return await db.scalar(select(func.count()).select_from(_filled(own).subquery())) or 0

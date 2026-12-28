@@ -83,10 +83,12 @@ class _LibraryItem:
     art: Mapped[str | None] = mapped_column(Text)
     added_at: Mapped[dt.datetime | None]
     plex_updated_at: Mapped[dt.datetime | None]
-    # Tracks: Plex `ratingCount` (Last.fm listeners), else ListenBrainz's on the same scale
-    # (humpback.popularity_sources). Albums / artists: derived from
-    # their tracks, see humpback.sync.popularity.
+    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from their
+    # tracks, see humpback.sync.popularity. Shown; what's compared is the score.
     popularity: Mapped[int | None] = mapped_column(BigInteger)
+    # How popular it is among the library's, 0 to 100, by every source that counts who listens
+    # (humpback.sync.places). None: nobody's counted.
+    score: Mapped[float | None] = mapped_column(REAL)
     last_seen_at: Mapped[dt.datetime]
 
 
@@ -263,6 +265,8 @@ class Track(_LibraryItem, Base):
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
+    # How many listen to it on ListenBrainz, by its title (humpback.popularity_sources).
+    listenbrainz: Mapped[int | None] = mapped_column(BigInteger)
     # How popular it is for its artist, 0 to 100, and whether that's only its album's or
     # artist's middle, as nobody's counted it (humpback.sync.places).
     place: Mapped[float | None] = mapped_column(REAL)

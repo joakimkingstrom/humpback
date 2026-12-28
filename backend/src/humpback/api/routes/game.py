@@ -110,7 +110,7 @@ async def _top_tracks(
             select(Track)
             .join(state, cond)
             .where(*where, column == key, Track.part_key.is_not(None))
-            .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
+            .order_by(Track.score.desc().nulls_last(), Track.item_key)
             .limit(limit * 3)
         )
     )
@@ -252,7 +252,7 @@ async def game_search(
             )
             .order_by(
                 (func.lower(Artist.title) == q.lower()).desc(),
-                Artist.popularity.desc().nulls_last(),
+                Artist.score.desc().nulls_last(),
                 Artist.title,
             )
             .limit(8)
@@ -276,7 +276,7 @@ async def game_search(
             .where(*where, Album.title.ilike(like, escape="\\"))
             .order_by(
                 (func.lower(Album.title) == q.lower()).desc(),
-                Album.popularity.desc().nulls_last(),
+                Album.score.desc().nulls_last(),
                 Album.title,
             )
             .limit(8)
@@ -308,7 +308,7 @@ async def game_search(
             (Album.library_id == Track.library_id) & (Album.item_key == Track.album_item_key),
         )
         .where(*filters)
-        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
+        .order_by(Track.score.desc().nulls_last(), Track.item_key)
         .limit(60)
     )
     # (A song once, however many releases: by the track's own artist, as a compilation's album
@@ -452,7 +452,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
             select(Artist)
             .join(state, cond)
             .where(*where, func.lower(func.btrim(Artist.title)).not_in(VARIOUS))
-            .order_by(Artist.popularity.desc().nulls_last(), Artist.title, Artist.item_key)
+            .order_by(Artist.score.desc().nulls_last(), Artist.title, Artist.item_key)
         )
     )
     by_key = {a.item_key: core_artist(a.title) for a in artist_rows}
@@ -478,7 +478,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
             (owner.library_id == Album.library_id) & (owner.item_key == Album.artist_item_key),
         )
         .where(*where)
-        .order_by(Album.popularity.desc().nulls_last(), Album.title, Album.item_key)
+        .order_by(Album.score.desc().nulls_last(), Album.title, Album.item_key)
     )
     albums = [
         GameNameOut(
@@ -496,7 +496,7 @@ async def game_names(library_id: int, db: DbDep, user: UserDep) -> GameNamesOut:
         select(Track)
         .join(state, cond)
         .where(*where)
-        .order_by(Track.popularity.desc().nulls_last(), Track.item_key)
+        .order_by(Track.score.desc().nulls_last(), Track.item_key)
     )
     # (A song once, however many releases: as `…/search` has them.)
     seen: set[tuple[str | int | None, str]] = set()

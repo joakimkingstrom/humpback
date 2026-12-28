@@ -217,7 +217,7 @@ async def check_server(db: AsyncSession, server: Library) -> None:
     artist = await db.scalar(
         select(Artist)
         .where(Artist.library_id == server.id, Artist.title.not_ilike("various%"))
-        .order_by(Artist.popularity.desc().nulls_last(), Artist.item_key)
+        .order_by(Artist.score.desc().nulls_last(), Artist.item_key)
         .limit(1)
     )
     result = await check_mapping(db, server, artist)

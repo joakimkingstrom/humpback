@@ -140,7 +140,7 @@ def test_how_many_hits_an_artist_has() -> None:
 
 def test_a_known_artists_hits_come_first() -> None:
     """A song's a hit by its own artist alone; how well known they are is a second step."""
-    known, usual, obscure = (fame(top, 100_000) for top in (3_000_000, 100_000, 500))
+    known, usual, obscure = (fame(top, 70) for top in (99, 70, 5))
     assert (known, usual, obscure) == (2.0, 1.0, 0.1)
     assert fame(5, None) == 1.0
     songs = [song(1), song(2), song(3)]
