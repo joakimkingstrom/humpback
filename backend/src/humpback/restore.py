@@ -3,8 +3,9 @@
 Run with Humpback stopped, from the worker's image (it has the data folder and the music
 folders). In this order, so that a restore that fails leaves everything as it was:
 
-1. The file is read to its end, and compared with this server: its APP_SECRET_KEY, and
-   whether this version knows the backup's database (a newer one's it doesn't).
+1. The file, and what it shares with other backups, is read to its end and compared with this
+   server: its APP_SECRET_KEY, and whether this version knows the backup's database (a newer
+   one's it doesn't).
 2. The database that's here is put aside (its schema renamed), the backup's restored beside
    it, and brought up to date. Only then does the old one go; if anything fails, it comes back.
 3. The data folder's files are put back, over those with the same names. Others stay. The
@@ -20,15 +21,19 @@ import sqlite3
 import subprocess
 import tempfile
 import zipfile
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath
+from typing import IO
 
 import psycopg
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 
-from humpback import backup, sonic_copy
+from humpback import backup, backup_store, sonic_copy
 from humpback.backup import BackupError
+from humpback.backup_store import Listing, Store
 from humpback.config import Settings
 from humpback.migrate import alembic_config, migrate
 
@@ -128,19 +133,52 @@ def _database(z: zipfile.ZipFile, settings: Settings) -> None:
         conn.execute(f"DROP SCHEMA {ASIDE} CASCADE")
 
 
+def _shared(z: zipfile.ZipFile) -> tuple[Store, Listing] | None:
+    """The files beside this backup that belong to it, for a scheduled one."""
+    try:
+        found = backup_store.listing(z)
+    except ValueError as exc:
+        raise BackupError("The file is damaged (its list of files).") from exc
+    return (Store(Path(z.filename or "").parent), found) if found else None
+
+
+def _check_shared(store: Store, found: Listing) -> None:
+    ids = found.ids()
+    if ids and not store.root.is_dir():
+        raise BackupError(
+            f"The files that belong to this backup aren't here ({store.root}). Scheduled backups"
+            f" share them: copy the whole {backup.FOLDER} folder, not only the one file."
+        )
+    wrong = sorted(i for i in ids if not store.right(i))
+    if wrong:
+        raise BackupError(
+            f"{len(wrong)} of the backup's {len(ids)} shared files are missing or damaged,"
+            f" the first of them {store.path(wrong[0])}. Try another backup."
+        )
+
+
+def _entries(z: zipfile.ZipFile) -> Iterator[tuple[str, Callable[[], IO[bytes]]]]:
+    """The data folder's files, each with how to open it."""
+    for info in z.infolist():
+        if info.filename.startswith(backup.DATA) and not info.is_dir():
+            yield info.filename, partial(z.open, info)
+    if shared := _shared(z):
+        store, found = shared
+        for file in found.files:
+            yield backup.DATA + file.name, partial(store.open, file.id)
+
+
 def _files(z: zipfile.ZipFile, data_dir: Path) -> int:
     n = 0
-    for info in z.infolist():
-        name = PurePosixPath(info.filename)
-        if info.is_dir() or name.parts[0] != backup.DATA.rstrip("/"):
-            continue
+    for named, opening in _entries(z):
+        name = PurePosixPath(named)
         inside = name.parts[1:]
         if name.is_absolute() or not inside or ".." in inside:
-            raise BackupError(f"The backup has a file outside its folder: {info.filename}")
+            raise BackupError(f"The backup has a file outside its folder: {named}")
         target = data_dir.joinpath(*inside)
         target.parent.mkdir(parents=True, exist_ok=True)
         part = target.with_name(target.name + backup.PART)
-        with z.open(info) as source, part.open("wb") as out:
+        with opening() as source, part.open("wb") as out:
             shutil.copyfileobj(source, out, backup.CHUNK)
         os.replace(part, target)
         n += 1
@@ -149,16 +187,25 @@ def _files(z: zipfile.ZipFile, data_dir: Path) -> int:
 
 def _sonic(z: zipfile.ZipFile, target: Path) -> bool:
     names = sorted(n for n in z.namelist() if n.startswith(backup.SONIC))
+    pieces = (z.read(n) for n in names)
+    if shared := _shared(z):
+        store, listed = shared
+        names, pieces = listed.sonic, (_whole(store, i) for i in listed.sonic)
     if not names:
         return False
     try:
-        sonic_copy.rebuild((z.read(n) for n in names), target)
+        sonic_copy.rebuild(pieces, target)
     except (OSError, sqlite3.Error) as exc:
         raise BackupError(
             "Everything was restored but the sonic analysis's results, which couldn't be written"
             f" to {target}: {exc}."
         ) from exc
     return True
+
+
+def _whole(store: Store, id_: str) -> bytes:
+    with store.open(id_) as source:
+        return source.read()
 
 
 def opened(path: Path) -> zipfile.ZipFile:
@@ -185,6 +232,8 @@ def look(z: zipfile.ZipFile, settings: Settings, other_key: bool = False) -> Man
             "services have to be entered again."
         )
     backup.check(z)
+    if shared := _shared(z):
+        _check_shared(*shared)
     return found
 
 

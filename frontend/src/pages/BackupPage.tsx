@@ -126,7 +126,7 @@ function ScheduleCard({ schedule: s, folders }: { schedule: BackupSchedule; fold
   return (
     <Card
       title="Back up on a schedule"
-      help="Each backup is kept in .humpback-backup in your music folder. Older scheduled ones are deleted once a new one is made, and never the ones you make yourself. You’re told if one fails."
+      help="Backups are kept in .humpback-backup in your music folder. Pictures and the sonic analysis are kept once for all of them, so a new backup only adds what has changed. To copy one somewhere else, copy the whole folder. Older scheduled ones are deleted once a new one is made, and never the ones you make yourself. You’re told if one fails."
       action={
         <Switch
           label="Back up on a schedule"
@@ -174,7 +174,7 @@ function ScheduleCard({ schedule: s, folders }: { schedule: BackupSchedule; fold
 function BackupRow({ b, onDelete, deleting }: { b: Backup; onDelete: () => void; deleting: boolean }) {
   const making = b.status === 'queued' || b.status === 'running'
   const facts = [
-    b.size !== null && formatBytes(b.size),
+    b.size !== null && (b.scheduled ? `${formatBytes(b.size)} added` : formatBytes(b.size)),
     b.scheduled && 'scheduled',
     !b.covers && 'without large covers',
     b.sonic && 'with the sonic analysis',
@@ -227,7 +227,9 @@ export function BackupPage() {
     if (b.status !== 'done') return remove.mutate(b.id)
     ask({
       title: 'Delete this backup?',
-      body: `The file is deleted from ${b.folder ?? 'the server'}.`,
+      body: b.scheduled
+        ? `It’s deleted from ${b.folder ?? 'the server'}, with the files no other backup needs.`
+        : `The file is deleted from ${b.folder ?? 'the server'}.`,
       yes: 'Delete',
       danger: true,
       then: () => remove.mutate(b.id),

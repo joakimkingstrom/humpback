@@ -108,6 +108,13 @@ it('makes them on a schedule, in the music folder', async () => {
   await waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ on: true, keep: 8, folder: '/music' }))
 })
 
+it('says what a scheduled one added, and what goes with it', async () => {
+  renderWith([{ ...done, size: 3_000_000, scheduled: true, folder: '/music/.humpback-backup', kept_until: null }])
+  expect(await screen.findByText('3 MB added · scheduled')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByText('It’s deleted from /music/.humpback-backup, with the files no other backup needs.')).toBeInTheDocument()
+})
+
 it('has no schedule to set without a music folder', async () => {
   renderWith([], [])
   expect(await screen.findByRole('switch', { name: 'Back up on a schedule' })).toBeDisabled()

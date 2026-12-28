@@ -12,6 +12,7 @@ from humpback.db.models import Backup
 from humpback.worker.base import app
 
 __all__ = [
+    "clear_shared_files",
     "delete_backup",
     "enqueue_backup",
     "enqueue_backup_removal",
@@ -30,7 +31,16 @@ async def delete_backup(backup_id: int) -> None:
     async with get_sessionmaker()() as db:
         found = await db.get(Backup, backup_id)
         if found is not None and found.status == "deleting":
+            folder = found.folder
             await backup.remove(db, get_settings(), found)
+            if folder is not None:
+                await clear_shared_files.configure(lock="backup").defer_async(folder=folder)
+
+
+@app.task(name="humpback.worker.clear_shared_files", queue="backups")
+async def clear_shared_files(folder: str) -> None:
+    """(With the lock of making one: the new one's files aren't in any list yet.)"""
+    await backup.clear_shared(folder)
 
 
 @app.periodic(cron="*/5 * * * *", periodic_id="tidy-backups")
