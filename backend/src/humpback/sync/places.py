@@ -34,6 +34,11 @@ A place few listeners decided is pulled to the middle: by n / (n + 3), n being h
 the artist's biggest. (Measured by thinning four well-known artists' counts down to a small
 audience: within a hundredth of the best there is, from two listeners to a thousand.)
 
+Where at least three people here have scrobbled a song (`SEVERAL`: with fewer, it'd be one
+person's taste, and tell the others what they listen to), that raises its place a little: they're
+a small audience of their own (`raised`). It never lowers one, as a song they haven't got to says
+nothing. Their ratings have no say: those have a dial of their own.
+
 A track nobody's counted has no score. Its place is the middle one of its album's (any edition of
 it), else of its artist's, else 50, and is marked (`place_filled`): something for a radio to go
 by, never shown. Tracks too short for a radio have no place.
@@ -60,6 +65,11 @@ MIDDLE = 50.0
 # The least of the biggest song's listeners a title needs to count as a song.
 REAL = 0.01
 PULL = 3
+# How many people here must have scrobbled a song for it to count, how often each, and how many it
+# takes for them to say as much as the sources do.
+SEVERAL = 3
+MORE_THAN_ONCE = 2
+AS_MUCH = 20
 # How much of what's here a source must know to say where it all belongs, and how much of what
 # one knows the other must, for the two to be put on one scale.
 KNOWS = 0.5
@@ -131,9 +141,11 @@ def places(
     lastfm: Mapping[str, int],
     listenbrainz: Mapping[str, int] | None = None,
     everything: Iterable[int] = (),
+    here: Mapping[str, int] | None = None,
 ) -> dict[str, float]:
     """Each of an artist's songs' place, 0 to 100. The first two: title → listeners, for the
-    songs in the library. `everything`: the listeners of all they've made, by ListenBrainz."""
+    songs in the library. `everything`: the listeners of all they've made, by ListenBrainz.
+    `here`: title → how many people on this server scrobble it."""
     listenbrainz = listenbrainz or {}
     titles = lastfm.keys() | listenbrainz.keys()
     if not titles:
@@ -148,7 +160,19 @@ def places(
     for title in titles:
         among = score(ranks, lastfm.get(title), listenbrainz.get(title))
         assert among is not None
-        out[title] = round(MIDDLE + sure * (among - MIDDLE), 2)
+        out[title] = MIDDLE + sure * (among - MIDDLE)
+    return {title: round(place, 2) for title, place in raised(out, here or {}).items()}
+
+
+def raised(found: dict[str, float], here: Mapping[str, int]) -> dict[str, float]:
+    """The places, with those of songs several people here listen to raised towards their rank
+    among the artist's by that."""
+    heard = {title: n for title, n in here.items() if title in found and n >= SEVERAL}
+    ranked = sorted(heard.values(), reverse=True)
+    out = dict(found)
+    for title, people in heard.items():
+        among = 100 * (1 - _middle(ranked, people) / len(found))
+        out[title] += people / (people + AS_MUCH) * max(0.0, among - out[title])
     return out
 
 
@@ -220,6 +244,22 @@ _COUNTS = text(
     SELECT c.source, k.name_key, c.titles FROM known k
     JOIN artist_counts c ON c.artist_mbid = k.mbid
     WHERE c.titles <> '{}'
+    """
+)
+# (By the names the scrobbles were made under, as `LEAD` has them. Nothing's read when too few
+# people scrobble here.)
+_HERE = text(
+    """
+    SELECT artist, title, count(*) AS people
+    FROM (
+        SELECT split_part(artist_key, ' feat. ', 1) AS artist, track_key AS title
+        FROM listens
+        WHERE duplicate_of IS NULL AND (
+            SELECT count(*) FROM users u WHERE EXISTS (SELECT 1 FROM listens WHERE user_id = u.id)
+        ) >= :several
+        GROUP BY 1, 2, user_id HAVING count(*) >= :often
+    ) theirs
+    GROUP BY artist, title HAVING count(*) >= :several
     """
 )
 # (What this server has asked ListenBrainz itself is its own word, whoever's it was before.)
@@ -308,6 +348,11 @@ async def recompute_places(
         said[source][name] = titles
     counts = said[LISTENBRAINZ]
     none: dict[str, int] = {}
+    here: dict[str, dict[str, int]] = defaultdict(dict)
+    for artist, title, people in await db.execute(
+        _HERE, {"several": SEVERAL, "often": MORE_THAN_ONCE}
+    ):
+        here[artist][title] = people
     rows = [
         _Row(
             said[LASTFM].get(r.lead, none).get(r.title_norm) or None,  # (0: it isn't listed)
@@ -340,7 +385,10 @@ async def recompute_places(
     apart = apart_by(ranks, ((song[0], a or None, b or None) for song, (a, b) in heard.items()))
     found = {
         lead: places(
-            lastfm.get(lead, none), listenbrainz.get(lead, none), counts.get(lead, none).values()
+            lastfm.get(lead, none),
+            listenbrainz.get(lead, none),
+            counts.get(lead, none).values(),
+            here.get(lead, none),
         )
         for lead in lastfm.keys() | listenbrainz.keys()
     }
