@@ -60,6 +60,7 @@ RUN tar -xJf /src/ffmpeg-9.0.2.tar.xz -C /src && cd /src/ffmpeg-9.0.2 \
 # --- pg_dump and pg_restore, for backups ---------------------------------------------------
 # Static binaries of these two alone, of the database's version (compose's `db`): a pg_dump
 # reads databases of its own version and older ones, so a newer `db` needs a newer one here.
+# (The _shlib libraries have the functions the shared libpq would have brought along.)
 FROM alpine:3.23 AS pg-tools
 RUN apk add --no-cache build-base bison flex perl linux-headers \
     openssl-dev openssl-libs-static zlib-dev zlib-static
@@ -68,7 +69,8 @@ ADD --checksum=sha256:441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0
 RUN tar -xjf /src/postgresql-18.7.tar.bz2 -C /src && cd /src/postgresql-18.7 \
     && ./configure --without-readline --without-icu --with-openssl \
     && make -s -j"$(nproc)" -C src/backend generated-headers \
-    && make -s -j"$(nproc)" -C src/bin/pg_dump LDFLAGS_EX=-static pg_dump pg_restore \
+    && make -s -j"$(nproc)" -C src/bin/pg_dump pg_dump pg_restore \
+        LDFLAGS_EX="-static -lpgcommon_shlib -lpgport_shlib" \
     && mkdir /out && cp src/bin/pg_dump/pg_dump src/bin/pg_dump/pg_restore /out/ \
     && strip /out/pg_dump /out/pg_restore \
     && /out/pg_dump --version && /out/pg_restore --version
