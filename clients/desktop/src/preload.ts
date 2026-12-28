@@ -183,7 +183,7 @@ if (location.protocol === 'file:') {
           if (!ipcRenderer.listenerCount(CHANNEL.castFound)) ipcRenderer.send(CHANNEL.castLook, false)
         }
       },
-      start: (id: string, receiver: string): Promise<boolean> => ipcRenderer.invoke(CHANNEL.castStart, id, receiver),
+      start: (id: string, receiver: string): Promise<boolean | 'unproven'> => ipcRenderer.invoke(CHANNEL.castStart, id, receiver),
       load: (track: CastTrack, at: number, autoplay: boolean): Promise<boolean> =>
         ipcRenderer.invoke(CHANNEL.castLoad, track, at, autoplay),
       stop: () => ipcRenderer.send(CHANNEL.castDo, 'stop'),

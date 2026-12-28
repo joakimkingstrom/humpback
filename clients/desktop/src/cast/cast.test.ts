@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CastEvent, CastTrack } from '../bridge'
 import { isReceiver, level, placeAsked, trackAsked } from './asked'
 import { devicesIn, isLocal, question, type CastDevice } from './find'
+import { AUTH, NotGenuine } from './genuine'
 import { packed, reader, unpacked, type CastMessage } from './message'
 import { CastSession } from './session'
 
@@ -119,6 +120,8 @@ class FakeTV extends Duplex {
   told: Told[] = []
   said: string[] = []
   answers = true
+  proves = true
+  asked = 0
   quiet = false
   private media = 0
   private read1 = reader((m) => this.take(m))
@@ -147,7 +150,16 @@ class FakeTV extends Duplex {
   types() {
     return this.told.map((t) => t.type).filter((t) => t !== 'PING')
   }
+  getPeerCertificate() {
+    return { raw: Buffer.from('its certificate') }
+  }
   private take({ to, namespace, text }: CastMessage) {
+    if (namespace === AUTH) {
+      this.asked++
+      if (this.proves) this.push(packed({ from: 'receiver-0', to: '*', namespace, bytes: Buffer.from('proof') }))
+      return
+    }
+    if (text === undefined) return
     if (namespace === 'urn:x-cast:com.plekstender.app') return void this.said.push(text)
     const m = { to, ...(JSON.parse(text) as object) } as Told
     this.told.push(m)
@@ -177,6 +189,9 @@ describe('casting', () => {
       DEVICE,
       (e) => events.push(e),
       () => tvs,
+      (answer, _, line) => {
+        if (String(answer) !== 'proof' || String(line) !== 'its certificate') throw new NotGenuine()
+      },
     )
   })
   afterEach(() => {
@@ -278,6 +293,26 @@ describe('casting', () => {
     tvs.quiet = true
     await vi.advanceTimersByTimeAsync(25_000)
     expect(events).toEqual([{ kind: 'over', why: 'lost' }])
+  })
+
+  it('sends nothing to one that doesn’t prove itself', async () => {
+    tvs.proves = false
+    const start = expect(session.start('31F5A9DE')).rejects.toThrow('answer')
+    tvs.running(1) // (it says it's started: that doesn't count)
+    await vi.advanceTimersByTimeAsync(21_000)
+    await start
+    expect(tvs.asked).toBe(1)
+    expect(tvs.told).toEqual([])
+    expect(events).toEqual([{ kind: 'over', why: 'lost' }])
+  })
+
+  it('nor to one that hangs up', async () => {
+    tvs.proves = false
+    const start = expect(session.start('31F5A9DE')).rejects.toThrow('hung up')
+    tvs.destroy()
+    await settle()
+    await start
+    expect(tvs.told).toEqual([])
   })
 
   it('gives up on one that doesn’t answer', async () => {

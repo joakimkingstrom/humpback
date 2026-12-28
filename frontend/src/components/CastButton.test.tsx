@@ -6,7 +6,7 @@ let air = { supported: false, available: false, connected: false }
 const startCasting = vi.fn(async () => undefined)
 const pickAirPlay = vi.fn()
 const stopCasting = vi.fn()
-const castTo = vi.fn<(id: string) => Promise<boolean>>()
+const castTo = vi.fn<(id: string) => Promise<boolean | 'unproven'>>()
 let find: (devices: object[]) => void = () => undefined
 const stopLooking = vi.fn()
 let using: string | null = null
@@ -85,6 +85,16 @@ it('lists the Chromecasts in the desktop app, and casts to the one chosen', asyn
   expect(castTo).toHaveBeenCalledWith('tv')
   expect(stopLooking).toHaveBeenCalled()
   expect(startCasting).not.toHaveBeenCalled()
+})
+
+it('says so when one can’t prove it’s a Chromecast', async () => {
+  cast = { ...cast, available: true, lists: true }
+  castTo.mockResolvedValueOnce('unproven')
+  render(<CastButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Cast' }))
+  act(() => find([TV]))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /Living room/ }))
+  expect(await screen.findByText('It couldn’t prove it’s a Chromecast.')).toBeInTheDocument()
 })
 
 it('ticks the one in use there, found again or not, and stops', () => {

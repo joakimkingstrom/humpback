@@ -8,6 +8,7 @@ import { connect as tlsConnect } from 'node:tls'
 import type { Duplex } from 'node:stream'
 import type { CastEvent, CastTrack } from '../bridge'
 import type { CastDevice } from './find'
+import { AUTH, check, fresh, NotGenuine, question } from './genuine'
 import { MOST, packed, reader, type CastMessage } from './message'
 
 const US = 'sender-0'
@@ -32,14 +33,17 @@ type Json = Record<string, unknown>
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {})
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj) : [])
 
-/** The line to a device. (Chromecasts sign their own certificates, so there's nothing to check
- * them by; find.ts only believes addresses on the local network.) */
-function line(device: CastDevice): Duplex {
+/** The line to a device: its certificate, whatever it is, is what it then has to prove is its own. */
+export type Line = Duplex & { getPeerCertificate(): { raw?: Buffer } | null }
+
+/** (Chromecasts sign their own certificates, so there's nothing to check them by here. It's sent
+ * nothing until it's proved what it is over this very line: `prove`, genuine.ts.) */
+function line(device: CastDevice): Line {
   return tlsConnect({ host: device.address, port: device.port, rejectUnauthorized: false })
 }
 
 export class CastSession {
-  private stream: Duplex
+  private stream: Line
   private waiting = new Map<number, { answer: (message: Json) => void; fail: (why: Error) => void }>()
   private request = 0
   private heard = Date.now()
@@ -52,11 +56,15 @@ export class CastSession {
   /** A track on its way there: what the one before it says no longer counts. */
   private loading = 0
   private over = false
+  /** Waiting for its proof: what it answers (the rest it says till then doesn't count). */
+  private proof: ((answer: Buffer) => void) | null = null
+  private proven = false
 
   constructor(
     readonly device: CastDevice,
     private readonly tell: (event: CastEvent) => void,
-    open: (device: CastDevice) => Duplex = line,
+    open: (device: CastDevice) => Line = line,
+    private readonly real: typeof check = check,
   ) {
     this.stream = open(device)
     const read = reader((message) => this.hear(message))
@@ -72,8 +80,36 @@ export class CastSession {
     this.stream.on('close', () => this.end('lost'))
   }
 
-  /** Start this receiver on it. Fails if it doesn't answer, or can't. */
+  /** Have it prove it's a real Chromecast. Fails (NotGenuine) if it can't. */
+  private async prove(): Promise<void> {
+    const nonce = fresh()
+    let timer: NodeJS.Timeout | undefined
+    try {
+      const answer = await new Promise<Buffer>((answered, fail) => {
+        if (this.over) return fail(new Error('Not casting'))
+        this.proof = answered
+        this.stream.once('close', () => fail(new Error('It hung up')))
+        timer = setTimeout(() => fail(new Error('It didn’t answer')), ANSWER)
+        this.write({ from: US, to: DEVICE, namespace: AUTH, bytes: question(nonce) })
+      }).finally(() => {
+        clearTimeout(timer)
+        this.proof = null
+      })
+      try {
+        this.real(answer, nonce, this.stream.getPeerCertificate()?.raw ?? Buffer.alloc(0))
+      } catch (e) {
+        throw e instanceof NotGenuine ? e : new NotGenuine('An answer that can’t be read')
+      }
+      this.proven = true
+    } catch (e) {
+      this.end('lost')
+      throw e
+    }
+  }
+
+  /** Start this receiver on it, once it's proved what it is. Fails if it doesn't answer, or can't. */
   async start(appId: string): Promise<void> {
+    await this.prove()
     this.send(DEVICE, NS.connection, { type: 'CONNECT', origin: {} })
     this.timers.push(
       setInterval(() => {
@@ -194,7 +230,9 @@ export class CastSession {
     })
   }
 
-  private hear({ from, namespace, text }: CastMessage) {
+  private hear({ from, namespace, text, bytes }: CastMessage) {
+    if (namespace === AUTH && bytes && from === DEVICE) return this.proof?.(bytes)
+    if (!this.proven || text === undefined) return
     if (namespace === NS.ours) {
       if (this.app?.transport === from) this.tell({ kind: 'message', text })
       return

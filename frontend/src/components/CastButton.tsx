@@ -115,6 +115,8 @@ function CastIcon({ className = 'size-[18px]' }: { className?: string }) {
 /** How long to look before saying there are none (it goes on looking). */
 const NONE_AFTER = 5000
 
+const FAILED = { silent: 'It didn’t answer. Try again.', unproven: 'It couldn’t prove it’s a Chromecast.' }
+
 /** The desktop app's list of Chromecasts: found while it's open, the one in use ticked. */
 function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const box = usePopover(anchor, onClose)
@@ -122,7 +124,7 @@ function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEle
   const [found, setFound] = useState<CastTarget[]>([])
   const [none, setNone] = useState(false)
   // (What's asked for: being connected to, or didn't answer.)
-  const [asked, setAsked] = useState<{ id: string; failed: boolean } | null>(null)
+  const [asked, setAsked] = useState<{ id: string; failed: false | 'silent' | 'unproven' } | null>(null)
   useEffect(() => {
     const stop = lookForDevices(setFound)
     const timer = window.setTimeout(() => setNone(true), NONE_AFTER)
@@ -140,8 +142,9 @@ function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEle
   const choose = async (id: string) => {
     if (id === using) return onClose()
     setAsked({ id, failed: false })
-    if (await castTo(id)) onClose()
-    else setAsked({ id, failed: true })
+    const worked = await castTo(id)
+    if (worked === true) onClose()
+    else setAsked({ id, failed: worked || 'silent' })
   }
   const connecting = asked !== null && !asked.failed
   return createPortal(
@@ -170,7 +173,7 @@ function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEle
       )}
       {devices.map((d) => {
         const on = d.id === using
-        const line = asked?.id === d.id ? (asked.failed ? 'It didn’t answer. Try again.' : 'Connecting…') : on ? 'Casting' : d.model
+        const line = asked?.id === d.id ? (asked.failed ? FAILED[asked.failed] : 'Connecting…') : on ? 'Casting' : d.model
         return (
           <DeviceRow
             key={d.id}
