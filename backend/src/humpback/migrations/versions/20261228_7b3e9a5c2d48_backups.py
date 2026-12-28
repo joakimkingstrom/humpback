@@ -1,7 +1,7 @@
 """Backups made in the app
 
 Revision ID: 7b3e9a5c2d48
-Revises: 8c4e2f7a9d15
+Revises: 1f6b9d3c7a42
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "7b3e9a5c2d48"
-down_revision = "8c4e2f7a9d15"
+down_revision = "1f6b9d3c7a42"
 branch_labels = None
 depends_on = None
 
