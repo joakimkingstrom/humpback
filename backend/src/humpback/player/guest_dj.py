@@ -11,6 +11,9 @@
 - friends (The Plus One): one of a friend's tracks (from a library a paired server shares),
   what sounds alike first, else by the same artist or their circle.
 
+Of a song the library has more than once, never the copy on a compilation while there's one on
+the artist's own release (humpback.library.copies).
+
 The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
 own_ears) and the library, only those
 the person can see; spread out (humpback.player.variety): what was heard lately less likely,
@@ -41,6 +44,7 @@ from humpback.db.models import (
     UserItemState,
 )
 from humpback.federation import shared
+from humpback.library.copies import lesser_copies
 from humpback.library.queries import long_enough
 from humpback.player import dj_log, no_sound
 from humpback.player.own_ears import OwnEars
@@ -223,6 +227,7 @@ async def _sample(
         )
     found = list(await db.scalars(query.order_by(func.random()).limit(SAMPLE)))
     slow = await shared.slow_tracks(db, conn.library_id)
+    slow = slow | await lesser_copies(db, conn, user_id, [t.item_key for t in found])
     return [t for t in found if t.item_key not in slow]
 
 
@@ -341,7 +346,7 @@ async def _guest_songs(
     track, year = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
-    same = (track.artist_item_key, track.title_norm)
+    same = (_artist(track), track.title_norm)
     # Only from My library, and as far outside it as radios go, while that's what the person
     # sees: but the Encore's, by the artist who's playing anyway.
     keep = None if dj == "twofer" else await my_library.radio_artists(db, conn)
@@ -349,7 +354,7 @@ async def _guest_songs(
     def fresh(t: Track) -> bool:
         return (
             t.item_key not in skip
-            and (t.artist_item_key, t.title_norm) != same
+            and (_artist(t), t.title_norm) != same
             and (keep is None or t.artist_item_key in keep)
             and (rules is None or not rules.leaves_out(t))
         )
@@ -404,10 +409,14 @@ async def _guest_songs(
         near = await nearest(after, own, count)
         near_now[:] = near
         found = await _tracks(db, conn, user_id, near)
+        lesser = await lesser_copies(db, conn, user_id, near)
         on = [
             found[k][0]
             for k in near
-            if k in found and fresh(found[k][0]) and (keep is None or keep(*found[k]))
+            if k in found
+            and k not in lesser
+            and fresh(found[k][0])
+            and (keep is None or keep(*found[k]))
         ]
         if leaning is None:
             return on
@@ -513,7 +522,8 @@ async def _guest_songs(
     found = await _tracks(db, conn, user_id, [*path, next_key])
     if recent and next_key in found:  # (nor by the artist it leads to)
         recent = [_artist(found[next_key][0]), *recent]
-    on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
+    lesser = await lesser_copies(db, conn, user_id, path)
+    on = [found[k][0] for k in path if k in found and k not in lesser and fresh(found[k][0])]
     if dj == "stretch":
         # One from the middle of the way (its middle third; all of a short one).
         third = len(on) // 3

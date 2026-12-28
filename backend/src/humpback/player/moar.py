@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import my_library
 from humpback.db.models import LibraryConnection, MoarAdded, Track
+from humpback.library.copies import lesser_copies
 from humpback.library.queries import long_enough, visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import AnyClient
@@ -120,7 +121,7 @@ async def pick(
     if mode == "alike":
         if own is not None:
             keep = await my_library.radio_artists(db, conn)
-            found = await _alike_ours(db, own, song, left_out, rng, keep)
+            found = await _alike_ours(db, conn, user_id, own, song, left_out, rng, keep)
     if found is None:
         found = await _by_artist(db, conn, user_id, song, left_out, at, rng)
     if found is not None:
@@ -166,10 +167,14 @@ async def _by_artist(
             )
         )
     ).all()
-    # One of each song (versions of it count once: the most popular).
+    # One of each song (versions of it count once: the most popular, but not one on a
+    # compilation while there's another).
+    lesser = await lesser_copies(db, conn, user_id, [r.item_key for r in rows])
     best: dict[str, tuple[int, float | None, float | None]] = {}
     places: dict[int, float] = {}
     for key, popularity, rating, title, place in rows:
+        if key in lesser:
+            continue
         if place is not None:
             places[key] = place
         have = best.get(title)
@@ -197,6 +202,8 @@ async def _artist(db: AsyncSession, track: Track) -> str | None:
 
 async def _alike_ours(
     db: AsyncSession,
+    conn: LibraryConnection,
+    user_id: int,
     own: OwnEars,
     song: Track,
     left_out: set[int],
@@ -208,6 +215,7 @@ async def _alike_ours(
     near = [key for key in await own.nearest(song.item_key) if key not in left_out]
     if not near:
         return None
+    lesser = await lesser_copies(db, conn, user_id, near)
     tracks = {
         t.item_key: t
         for t in await db.scalars(
@@ -218,7 +226,7 @@ async def _alike_ours(
     candidates: list[Track] = []
     for key in near:
         track = tracks.get(key)
-        if track is None or track.title_norm in titles:
+        if track is None or key in lesser or track.title_norm in titles:
             continue
         if keep is not None and track.artist_item_key not in keep | {song.artist_item_key}:
             continue
