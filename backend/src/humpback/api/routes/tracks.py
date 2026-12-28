@@ -1023,7 +1023,7 @@ async def list_tracks(
                 last_played=last,
                 user_rating=user_rating,
                 added_at=track.added_at,
-                popularity=track.popularity,
+                popularity=track.listeners,
                 popularity_score=track.score,
                 listenbrainz_listeners=track.listenbrainz,
                 genres=(

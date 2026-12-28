@@ -265,6 +265,9 @@ class Track(_LibraryItem, Base):
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
+    # How many listen to it on Last.fm, by its title, asked of Last.fm itself: used instead of
+    # `popularity`, and never passed on to other servers (humpback.popularity_lastfm).
+    lastfm: Mapped[int | None] = mapped_column(BigInteger)
     # How many listen to it on ListenBrainz, by its title (humpback.popularity_sources).
     listenbrainz: Mapped[int | None] = mapped_column(BigInteger)
     # How popular it is for its artist, 0 to 100, and whether that's only its album's or
@@ -283,6 +286,11 @@ class Track(_LibraryItem, Base):
     live_title: Mapped[bool | None] = mapped_column(
         Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
     )
+
+    @property
+    def listeners(self) -> int | None:
+        """How many listen to it on Last.fm: by its own word, else as Plex or servers have it."""
+        return self.popularity if self.lastfm is None else self.lastfm
 
 
 class Tag(Base):

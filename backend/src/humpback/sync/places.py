@@ -1,7 +1,8 @@
 """How popular things are, with what every source says put together.
 
 Two sources count who listens: Last.fm (`popularity`: a track's own number, brought over from
-Plex or said by other servers) and ListenBrainz (`listenbrainz`: by title,
+Plex or said by other servers; or `lastfm`, asked of Last.fm itself, which goes first:
+humpback.popularity_lastfm) and ListenBrainz (`listenbrainz`: by title,
 humpback.popularity_sources). One listener there isn't one here, and by how much differs from
 artist to artist, so the counts are never added up or turned into each other. Each source ranks
 what it knows from 0 to 1, and the ranks are averaged (`blend`), over the sources that know the
@@ -53,6 +54,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.db.instance import LibrarySettings, get_library_settings
 from humpback.library.queries import LONG_ENOUGH
 
+LASTFM = "lastfm"  # (as `artist_counts` names the sources)
+LISTENBRAINZ = "listenbrainz"
 MIDDLE = 50.0
 # The least of the biggest song's listeners a title needs to count as a song.
 REAL = 0.01
@@ -196,8 +199,8 @@ _TRACKS = text(
     f"""
     SELECT t.item_key, {LEAD} AS lead, t.title_norm, t.artist_item_key, t.album_item_key,
            coalesce(al.title_norm, '#' || t.album_item_key) AS album,
-           nullif(t.popularity, 0) AS lastfm, {LONG_ENOUGH} AS long,
-           t.listenbrainz AS had, t.score, t.place, t.place_filled
+           nullif(t.popularity, 0) AS popularity, {LONG_ENOUGH} AS long,
+           t.lastfm AS had_lastfm, t.listenbrainz AS had, t.score, t.place, t.place_filled
     FROM tracks t
     LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
     LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
@@ -211,18 +214,19 @@ _COUNTS = text(
         WHERE library_id = :library_id AND mbid IS NOT NULL AND name_key <> ''
         GROUP BY name_key
     )
-    SELECT k.name_key, c.titles FROM known k
+    SELECT c.source, k.name_key, c.titles FROM known k
     JOIN artist_counts c ON c.artist_mbid = k.mbid
     WHERE c.titles <> '{}'
     """
 )
 _SET = text(
     """
-    UPDATE tracks t SET listenbrainz = n.listenbrainz, score = n.score, place = n.place,
-                        place_filled = n.filled
-    FROM unnest(CAST(:keys AS bigint[]), CAST(:listenbrainz AS bigint[]),
-                CAST(:scores AS real[]), CAST(:places AS real[]), CAST(:filled AS boolean[]))
-         AS n(item_key, listenbrainz, score, place, filled)
+    UPDATE tracks t SET lastfm = n.lastfm, listenbrainz = n.listenbrainz, score = n.score,
+                        place = n.place, place_filled = n.filled
+    FROM unnest(CAST(:keys AS bigint[]), CAST(:lastfm AS bigint[]),
+                CAST(:listenbrainz AS bigint[]), CAST(:scores AS real[]),
+                CAST(:places AS real[]), CAST(:filled AS boolean[]))
+         AS n(item_key, lastfm, listenbrainz, score, place, filled)
     WHERE t.library_id = :library_id AND t.item_key = n.item_key
     """
 )
@@ -254,8 +258,10 @@ def artist_scores(rows: Iterable[Any], top_n: int) -> dict[int, float]:
 
 @dataclass(frozen=True, slots=True)
 class _Row:
-    """A track, as `_TRACKS` reads it, and its listeners on ListenBrainz (`had`: as kept)."""
+    """A track, as `_TRACKS` reads it, and its listeners by asking Last.fm and ListenBrainz
+    (`had_lastfm`, `had`: as kept)."""
 
+    asked: int | None
     listenbrainz: int | None
     item_key: int
     lead: str | None
@@ -263,12 +269,17 @@ class _Row:
     artist_item_key: int | None
     album_item_key: int | None
     album: str | None
-    lastfm: int | None
+    popularity: int | None
     long: bool
+    had_lastfm: int | None
     had: int | None
     score: float | None
     place: float | None
     place_filled: bool
+
+    @property
+    def lastfm(self) -> int | None:
+        return self.asked or self.popularity
 
 
 async def recompute_places(
@@ -277,13 +288,17 @@ async def recompute_places(
     """Work out every score and place anew. Returns how many tracks changed; the caller
     commits."""
     settings = settings or await get_library_settings(db)
-    counts: dict[str, dict[str, int]] = {
-        name: titles
-        for name, titles in (await db.execute(_COUNTS, {"library_id": library_id})).all()
-    }
+    said: dict[str, dict[str, dict[str, int]]] = {LASTFM: {}, LISTENBRAINZ: {}}
+    for source, name, titles in (await db.execute(_COUNTS, {"library_id": library_id})).all():
+        said[source][name] = titles
+    counts = said[LISTENBRAINZ]
     none: dict[str, int] = {}
     rows = [
-        _Row(counts.get(r.lead, none).get(r.title_norm), *r)
+        _Row(
+            said[LASTFM].get(r.lead, none).get(r.title_norm) or None,  # (0: it isn't listed)
+            counts.get(r.lead, none).get(r.title_norm),
+            *r,
+        )
         for r in (await db.execute(_TRACKS, {"library_id": library_id})).all()
     ]
     # Songs, each by the most popular version of it: among everything here, and by artist.
@@ -322,7 +337,7 @@ async def recompute_places(
     of_album = {key: round(median(known), 2) for key, known in of.items()}
     of_artist = {lead: round(median(known.values()), 2) for lead, known in found.items()}
 
-    changed: list[tuple[int, int | None, float | None, float | None, bool]] = []
+    changed: list[tuple[int, int | None, int | None, float | None, float | None, bool]] = []
     for r in rows:
         guessed = False
         place = None
@@ -336,19 +351,21 @@ async def recompute_places(
                 )
         points = score(ranks, r.lastfm, r.listenbrainz, apart.get(r.lead or r.artist_item_key, 0.0))
         if (
-            r.had != r.listenbrainz
+            r.had_lastfm != r.asked
+            or r.had != r.listenbrainz
             or r.place_filled != guessed
             or not _same(r.place, place, 0.005)
             or not _same(r.score, points, MOVED)
         ):
-            changed.append((r.item_key, r.listenbrainz, points, place, guessed))
+            changed.append((r.item_key, r.asked, r.listenbrainz, points, place, guessed))
     if changed:
-        keys, theirs, scores, at, filled = zip(*changed, strict=True)
+        keys, asked, theirs, scores, at, filled = zip(*changed, strict=True)
         await db.execute(
             _SET,
             {
                 "library_id": library_id,
                 "keys": list(keys),
+                "lastfm": list(asked),
                 "listenbrainz": list(theirs),
                 "scores": list(scores),
                 "places": list(at),

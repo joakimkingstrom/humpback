@@ -24,50 +24,56 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from humpback.db.instance import LibrarySettings, get_library_settings
 from humpback.sync.places import artist_scores, recompute_places
 
+# A track's listeners: Last.fm's own word goes first (humpback.popularity_lastfm).
+_LISTENERS_OF = "coalesce(lastfm, popularity)"
+
+# (None where no track has a number any more.)
 _ALBUMS = text(
-    """
+    f"""
     UPDATE albums a SET popularity = s.p
-    FROM (
-        SELECT album_item_key, sum(popularity) AS p
+    FROM albums was
+    LEFT JOIN (
+        SELECT album_item_key, sum(p) AS p
         FROM (
-            SELECT album_item_key, popularity,
+            SELECT album_item_key, {_LISTENERS_OF} AS p,
                    row_number() OVER (PARTITION BY album_item_key
-                                      ORDER BY popularity DESC) AS rn
+                                      ORDER BY {_LISTENERS_OF} DESC) AS rn
             FROM tracks
-            WHERE library_id = :library_id AND popularity IS NOT NULL
+            WHERE library_id = :library_id AND {_LISTENERS_OF} IS NOT NULL
         ) ranked
         WHERE rn <= :top_n
         GROUP BY album_item_key
-    ) s
-    WHERE a.library_id = :library_id
-      AND a.item_key = s.album_item_key
+    ) s ON s.album_item_key = was.item_key
+    WHERE was.library_id = :library_id
+      AND a.library_id = was.library_id AND a.item_key = was.item_key
       AND a.popularity IS DISTINCT FROM s.p
-    """
+    """  # noqa: S608 - constant SQL fragments, values are bound parameters
 )
 
 # Per-artist sum of the top N songs; shared by the update and the settings preview.
-_ARTIST_SCORES = """
+_ARTIST_SCORES = f"""
     SELECT artist_item_key, sum(p) AS p
     FROM (
         SELECT artist_item_key, p,
                row_number() OVER (PARTITION BY artist_item_key ORDER BY p DESC) AS rn
         FROM (
-            SELECT artist_item_key, title_norm, max(popularity) AS p
+            SELECT artist_item_key, title_norm, max({_LISTENERS_OF}) AS p
             FROM tracks
-            WHERE library_id = :library_id AND popularity IS NOT NULL
+            WHERE library_id = :library_id AND {_LISTENERS_OF} IS NOT NULL
             GROUP BY artist_item_key, title_norm
         ) songs
     ) ranked
     WHERE rn <= :top_n
     GROUP BY artist_item_key
-"""
+"""  # noqa: S608 - constant SQL fragments
 
 _ARTISTS = text(
     f"""
     UPDATE artists a SET popularity = s.p
-    FROM ({_ARTIST_SCORES}) s
-    WHERE a.library_id = :library_id
-      AND a.item_key = s.artist_item_key
+    FROM artists was
+    LEFT JOIN ({_ARTIST_SCORES}) s ON s.artist_item_key = was.item_key
+    WHERE was.library_id = :library_id
+      AND a.library_id = was.library_id AND a.item_key = was.item_key
       AND a.popularity IS DISTINCT FROM s.p
     """  # noqa: S608 - constant SQL fragment, values are bound parameters
 )
@@ -88,13 +94,13 @@ _VISIBLE = text(
     """
 )
 _LISTENERS = text(
-    """
-    SELECT artist_item_key, title_norm, nullif(max(popularity), 0) AS lastfm,
+    f"""
+    SELECT artist_item_key, title_norm, nullif(max({_LISTENERS_OF}), 0) AS lastfm,
            max(listenbrainz) AS listenbrainz
     FROM tracks
-    WHERE library_id = :library_id AND (popularity > 0 OR listenbrainz IS NOT NULL)
+    WHERE library_id = :library_id AND ({_LISTENERS_OF} > 0 OR listenbrainz IS NOT NULL)
     GROUP BY artist_item_key, title_norm
-    """
+    """  # noqa: S608 - constant SQL fragments
 )
 
 
@@ -110,9 +116,10 @@ async def recompute_popularity(
     db: AsyncSession, library_id: int, settings: LibrarySettings | None = None
 ) -> None:
     settings = settings or await get_library_settings(db)
+    # (First, as it puts what Last.fm says on the tracks, which the sums go by.)
+    await recompute_places(db, library_id, settings)
     await db.execute(_ALBUMS, {"library_id": library_id, "top_n": settings.album_top_n})
     await db.execute(_ARTISTS, {"library_id": library_id, "top_n": settings.artist_top_n})
-    await recompute_places(db, library_id, settings)
 
 
 async def preview_artist_ranking(

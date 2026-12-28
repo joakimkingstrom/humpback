@@ -287,6 +287,8 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
         "source": "settings",
         "scrobbling": False,
         "note": None,
+        "popularity": False,
+        "popularity_refused": False,
     }
     assert (await owner.get("/api/scrobblers/lastfm")).json() == {"available": False}
     assert _location(await owner.get("/api/scrobblers/lastfm/connect")).endswith(
@@ -296,7 +298,14 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
     wrong = await owner.put("/api/admin/lastfm", json={"shared_secret": "0" * 32}, headers=CSRF)
     assert wrong.status_code == 400 and "shared secret" in wrong.json()["detail"]
     ok = await owner.put("/api/admin/lastfm", json={"shared_secret": LASTFM_SECRET}, headers=CSRF)
-    assert ok.json() == {"configured": True, "source": "settings", "scrobbling": True, "note": None}
+    assert ok.json() == {
+        "configured": True,
+        "source": "settings",
+        "scrobbling": True,
+        "note": None,
+        "popularity": False,
+        "popularity_refused": False,
+    }
     assert (await owner.get("/api/scrobblers/lastfm")).json() == {"available": True}
     nope = await owner.post("/api/scrobblers", json={"service": "lastfm"}, headers=CSRF)
     assert nope.status_code == 422

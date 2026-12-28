@@ -78,7 +78,7 @@ _TRACKS = f"""
         SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
                al.title AS album_title, t.album_item_key, al.thumb, al.year,
-               t.duration_ms, t.popularity, t.score, t.place,
+               t.duration_ms, coalesce(t.lastfm, t.popularity) AS popularity, t.score, t.place,
                t.place_filled, t.listenbrainz, NULL::text AS summary,
                NULL::float AS critic_rating,
                max(s.user_rating) OVER song AS user_rating,
