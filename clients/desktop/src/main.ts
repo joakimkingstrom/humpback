@@ -35,7 +35,8 @@ import { recordKey } from './keys'
 import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
 import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
-import { isReceiver, level, seconds, trackAsked } from './cast/asked'
+import { AirPlay, type AirPlayNative } from './cast/airplay'
+import { isReceiver, level, placeAsked, seconds, trackAsked } from './cast/asked'
 import { look, type CastDevice } from './cast/find'
 import { CastSession } from './cast/session'
 import { isOver, lookChange, MINI_LEAST, miniAddress } from './miniWindow'
@@ -1066,13 +1067,14 @@ ipcMain.on(CHANNEL.miniApp, (e) => {
 
 // --- casting (src/cast) --------------------------------------------------------------------------
 
-/** The Chromecasts found, and the one in use. (Looked for only while Play shows its list: macOS
+/** The Chromecasts found, and the one in use (or AirPlay). (Looked for only while Play shows its list: macOS
  * asks whether the app may use the local network the first time.) */
 let castFound: CastDevice[] = []
 let stopLooking: (() => void) | null = null
-let casting: CastSession | null = null
+let casting: CastSession | AirPlay | null = null
 
-const castTarget = ({ id, name, model, screen }: CastDevice): CastTarget => ({ id, name, model, screen })
+const castTarget = ({ id, name, model, screen }: CastTarget): CastTarget => ({ id, name, model, screen })
+const tellCast = (event: CastEvent) => win?.webContents.send(CHANNEL.castEvent, event)
 
 function lookForCasts(on: boolean) {
   stopLooking?.()
@@ -1097,25 +1099,60 @@ ipcMain.on(CHANNEL.castLook, (e, on: unknown) => {
 ipcMain.handle(CHANNEL.castStart, async (e, id: unknown, receiver: unknown) => {
   const device = castFound.find((d) => d.id === id)
   if (!fromServer(e) || !device || !isReceiver(receiver)) return false
+  const before = casting
   await stopCasting()
   const session: CastSession = new CastSession(device, (event) => {
     if (casting !== session) return
     if (event.kind === 'over') casting = null
-    win?.webContents.send(CHANNEL.castEvent, event)
+    tellCast(event)
   })
   try {
     await session.start(receiver)
   } catch {
+    // (What it was casting to before has stopped by now.)
+    if (before && !casting) tellCast({ kind: 'over', why: 'ended' })
     return false
   }
   await stopCasting() // (Another that was started meanwhile.)
   casting = session
-  win?.webContents.send(CHANNEL.castEvent, { kind: 'casting', target: castTarget(device) } satisfies CastEvent)
+  tellCast({ kind: 'casting', target: castTarget(device) })
   return true
 })
 ipcMain.handle(CHANNEL.castNow, (e): CastEvent | null =>
-  fromServer(e) && casting ? { kind: 'casting', target: castTarget(casting.device) } : null,
+  fromServer(e) && casting?.device ? { kind: 'casting', target: castTarget(casting.device) } : null,
 )
+
+/** AirPlay (on a Mac), once it's first asked for: undefined till then, null if it can't be had. */
+let airPlay: AirPlay | null | undefined
+function airPlayHere(): AirPlay | null {
+  if (airPlay !== undefined) return airPlay
+  airPlay = null
+  if (!MAC) return null
+  try {
+    const module = { exports: {} as AirPlayNative }
+    // (From the sources, it's where native/build.sh puts it.)
+    process.dlopen(module, join(app.isPackaged ? process.resourcesPath : join(__dirname, '..', 'native', 'build'), 'airplay.node'))
+    const made = new AirPlay(module.exports, (event) => {
+      if (event.kind === 'casting') {
+        if (casting !== made) void stopCasting()
+        casting = made
+      } else if (casting !== made) return
+      if (event.kind === 'over') casting = null
+      tellCast(event)
+    })
+    airPlay = made
+  } catch (e) {
+    console.error(`AirPlay: airplay.node didn't load: ${String(e)}`)
+  }
+  return airPlay
+}
+ipcMain.handle(CHANNEL.castAirPlay, (e, at: unknown) => {
+  const place = placeAsked(at, win?.webContents.getZoomFactor() ?? 1)
+  const air = airPlayHere()
+  if (!fromServer(e) || !win || !place || !air) return false
+  air.pick(win.getNativeWindowHandle(), place)
+  return true
+})
 ipcMain.handle(CHANNEL.castLoad, async (e, sent: unknown, at: unknown, autoplay: unknown) => {
   const track = trackAsked(sent)
   if (!fromServer(e) || !casting || !track) return false

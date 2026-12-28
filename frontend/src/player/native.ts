@@ -133,6 +133,8 @@ export type AppCast = {
   look(listener: (targets: CastTarget[]) => void): () => void
   start(id: string, receiver: string): Promise<boolean>
   stop(): void
+  /** On a Mac: Apple's AirPlay picker, at this place in the page. */
+  pickAirPlay?(at: { x: number; y: number; width: number; height: number }): Promise<boolean>
   load(
     track: { url: string; contentType: string; cover: string | null; title: string; artist: string; album: string; itemKey: number },
     at: number,

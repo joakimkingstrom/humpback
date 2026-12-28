@@ -177,9 +177,10 @@ function setUpApp(cast: AppCast, appId: string | null) {
   set({ available: true, own: appId !== null, lists: true })
   cast.onEvent((e) => {
     if (e.kind === 'casting') {
-      if (ours.target === e.target.id) return
+      // (Another AirPlay speaker: the music's gone there already.)
+      if (ours.target === e.target.id) return set({ device: e.target.name })
       ours.target = e.target.id
-      set({ connected: true, device: e.target.name, games: false })
+      set({ connected: true, device: e.target.name, own: appId !== null && e.target.id !== AIRPLAY, games: false })
       void setRemote(appRemote(cast))
       tellReceiver({ type: 'hello' })
     } else if (e.kind === 'over') {
@@ -193,6 +194,18 @@ function setUpApp(cast: AppCast, appId: string | null) {
     else if (e.kind === 'failed') remoteState('paused')
     else heard(e.text)
   })
+}
+
+/** What AirPlay goes by among the desktop app's devices. */
+export const AIRPLAY = 'airplay'
+
+/** Whether the desktop app has AirPlay (on a Mac). */
+export const hasAirPlay = () => Boolean(inApp?.cast.pickAirPlay)
+
+/** Apple's AirPlay picker, at this button. Whether it could be shown. */
+export async function pickAppAirPlay(at: DOMRect): Promise<boolean> {
+  const { x, y, width, height } = at
+  return (await inApp?.cast.pickAirPlay?.({ x, y, width, height }).catch(() => false)) ?? false
 }
 
 /** Look for Chromecasts (the desktop app): the list as it changes, until it's stopped. */
@@ -270,6 +283,16 @@ function media(server: number, itemKey: number): Promise<Media> {
   )
 }
 
+/** What Apple's player plays as it is. */
+const APPLE_PLAYS = /^audio\/(mpeg|mp4|x-m4a|aac|flac|x-flac|wav|x-wav|aiff|x-aiff)$/
+
+/** The track made into an MP4 by the server, as for Safari's AirPlay: for what Apple's player
+ * can't play (Ogg, Opus, DSD…). */
+async function asMp4(library: number, itemKey: number) {
+  const { base } = await unwrap(api.POST('/api/libraries/{library_id}/airplay', { params: { path: { library_id: library } } }))
+  return { url: `${base}/${itemKey}.mp4?l=true`, contentType: 'video/mp4' }
+}
+
 /** The engine's remote, through the desktop app. */
 function appRemote(app: AppCast): Remote {
   return {
@@ -277,6 +300,7 @@ function appRemote(app: AppCast): Remote {
       const libraryId = getPlayerState().libraryId
       if (libraryId === null) throw new Error('Not casting')
       const m = await media(libraryId, item.item_key)
+      const air = inApp?.target === AIRPLAY
       const track = {
         url: m.url,
         contentType: m.content_type,
@@ -286,7 +310,11 @@ function appRemote(app: AppCast): Remote {
         album: item.album ?? '',
         itemKey: item.item_key,
       }
-      if (!(await app.load(track, at, autoplay))) throw new Error('The Chromecast couldn’t play this track.')
+      if ((!air || APPLE_PLAYS.test(m.content_type)) && (await app.load(track, at, autoplay))) return
+      if (!air || !(await app.load({ ...track, ...(await asMp4(libraryId, item.item_key)) }, at, autoplay)))
+        throw new Error(
+          inApp?.target === AIRPLAY ? 'This track couldn’t be played over AirPlay.' : 'The Chromecast couldn’t play this track.',
+        )
     },
     play: () => app.play(),
     pause: () => app.pause(),

@@ -23,7 +23,7 @@ export const BRIDGE_VERSION = 10
 // 8: public links opened in the app: the `shared` command (sent only once Play
 //    `handles(['shared'])`), and `openLink` for one that isn't in the library here.
 // 9: the mini window (`openMini`, `closeMini`), and in that window, its own `mini`.
-// 10: casting to a Chromecast (`cast`).
+// 10: casting to a Chromecast, and on a Mac AirPlay (`cast`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -169,6 +169,10 @@ export type NativeCast = {
   /** Cast to one that was found, with this receiver (its app id). Whether it worked. */
   start(id: string, receiver: string): Promise<boolean>
   stop(): void
+  /** On a Mac: show Apple's AirPlay picker at this place in the page. A speaker or TV chosen there
+   * comes as `casting` (its id: `airplay`), and then goes as a Chromecast does. Whether it could
+   * be shown. */
+  pickAirPlay?(at: { x: number; y: number; width: number; height: number }): Promise<boolean>
   /** Play a track on it, from `at` seconds. Whether it took it. */
   load(track: CastTrack, at: number, autoplay: boolean): Promise<boolean>
   play(): void
@@ -230,6 +234,7 @@ export const CHANNEL = {
   castStart: 'humpback:cast-start',
   castLoad: 'humpback:cast-load',
   castDo: 'humpback:cast-do',
+  castAirPlay: 'humpback:cast-airplay',
   castEvent: 'humpback:cast-event',
   castNow: 'humpback:cast-now',
 } as const

@@ -13,9 +13,10 @@ const engine = vi.hoisted(() => ({
 vi.mock('./engine', () => engine)
 vi.mock('../api/client', () => ({
   api: { POST: vi.fn() },
-  unwrap: async () => ({ url: 'https://music.example.com/a', cover: null, content_type: 'audio/flac' }),
+  unwrap: async () => ({ url: 'https://music.example.com/a', cover: null, content_type: type, base: 'https://music.example.com/tv' }),
 }))
 
+let type = 'audio/flac'
 let tell: (event: AppCastEvent) => void = () => undefined
 const app = {
   look: vi.fn(() => () => undefined),
@@ -75,4 +76,29 @@ it('casts with the app, not Google’s library', async () => {
   tell({ kind: 'over', why: 'stopped' })
   expect(engine.setRemote).toHaveBeenLastCalledWith(null)
   expect(cast.castTarget()).toBeNull()
+})
+
+it('plays over AirPlay, with an MP4 of what Apple’s player can’t play', async () => {
+  tell({ kind: 'casting', target: { id: 'airplay', name: 'Kitchen', model: 'AirPlay', screen: false } })
+  // (No receiver of ours there: nothing's said to it, and karaoke stays here.)
+  expect(app.say).not.toHaveBeenCalled()
+  const remote = engine.setRemote.mock.calls[0][0]!
+  const item = { item_key: 7, title: 'One', artist: null, album: null } as Parameters<Remote['load']>[0]
+  await remote.load(item, 0, true)
+  expect(app.load).toHaveBeenLastCalledWith(expect.objectContaining({ url: 'https://music.example.com/a' }), 0, true)
+  type = 'audio/ogg'
+  await remote.load(item, 0, true)
+  expect(app.load).toHaveBeenLastCalledWith(
+    expect.objectContaining({ url: 'https://music.example.com/tv/7.mp4?l=true', contentType: 'video/mp4' }),
+    0,
+    true,
+  )
+  // Told it's an MP3, and it isn't: tried again as an MP4.
+  type = 'audio/mpeg'
+  app.load.mockResolvedValueOnce(false)
+  await remote.load(item, 0, true)
+  expect(app.load).toHaveBeenLastCalledWith(expect.objectContaining({ contentType: 'video/mp4' }), 0, true)
+  // Another speaker: the music's there already.
+  tell({ kind: 'casting', target: { id: 'airplay', name: 'Bedroom', model: 'AirPlay', screen: false } })
+  expect(engine.setRemote).toHaveBeenCalledTimes(1)
 })

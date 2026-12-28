@@ -32,6 +32,13 @@ export function trackAsked(sent: unknown): CastTrack | null {
   }
 }
 
+/** A place in the page (null: not one), on a page zoomed this much. */
+export function placeAsked(sent: unknown, zoom: number) {
+  const { x, y, width, height } = (sent && typeof sent === 'object' ? sent : {}) as Record<string, unknown>
+  const all = [x, y, width, height].map((n) => (typeof n === 'number' && Number.isFinite(n) ? n * zoom : NaN))
+  return all.some(Number.isNaN) ? null : { x: all[0], y: all[1], width: all[2], height: all[3] }
+}
+
 /** Seconds into a track. */
 export const seconds = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0)
 

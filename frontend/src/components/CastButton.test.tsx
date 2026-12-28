@@ -10,11 +10,16 @@ const castTo = vi.fn<(id: string) => Promise<boolean>>()
 let find: (devices: object[]) => void = () => undefined
 const stopLooking = vi.fn()
 let using: string | null = null
+let mac = false
+const pickAppAirPlay = vi.fn(async () => true)
 vi.mock('../player/cast', () => ({
   useCast: () => cast,
   startCasting: () => startCasting(),
   stopCasting: () => stopCasting(),
   castTo: (id: string) => castTo(id),
+  AIRPLAY: 'airplay',
+  hasAirPlay: () => mac,
+  pickAppAirPlay: () => pickAppAirPlay(),
   castTarget: () => using,
   lookForDevices: (f: typeof find) => {
     find = f
@@ -86,11 +91,30 @@ it('ticks the one in use there, found again or not, and stops', () => {
   cast = { ...cast, available: true, lists: true, connected: true, device: 'Living room' }
   using = 'tv'
   render(<CastButton />)
-  fireEvent.click(screen.getByRole('button', { name: 'Casting to Living room' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Playing on Living room' }))
   expect(screen.getByRole('menuitemradio', { name: /Living room/ })).toHaveAttribute('aria-checked', 'true')
   act(() => find([TV]))
   expect(screen.getAllByRole('menuitemradio')).toHaveLength(1)
   fireEvent.click(screen.getByRole('menuitem', { name: 'Stop casting' }))
   expect(stopCasting).toHaveBeenCalled()
   using = null
+})
+
+it('opens Apple’s AirPlay picker from the list on a Mac, and names the speaker', async () => {
+  mac = true
+  cast = { ...cast, available: true, lists: true }
+  const { rerender } = render(<CastButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Cast or AirPlay' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /AirPlay/ }))
+  await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  expect(pickAppAirPlay).toHaveBeenCalled()
+  cast = { ...cast, connected: true, device: 'Kitchen' }
+  using = 'airplay'
+  rerender(<CastButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Playing on Kitchen' }))
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(1)
+  expect(screen.getByRole('menuitemradio', { name: /Kitchen/ })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('menuitem', { name: 'Stop AirPlay' })).toBeInTheDocument()
+  using = null
+  mac = false
 })

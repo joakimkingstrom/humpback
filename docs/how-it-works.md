@@ -724,6 +724,16 @@ Google's Cast library works only in Chrome itself, not in Electron, so the deskt
 - **What the page may ask** is checked (`asked.ts`): a device that was found, a receiver's app id, and http or https links.
 - **Not yet**: tried on a real Chromecast. It's been tried in the real app with a stand-in that answers the search and speaks the protocol.
 
+## AirPlay in the desktop app, on a Mac (28 Dec)
+
+Electron has no AirPlay, and what the page plays can't be sent there. So the app has Apple's own player and picker in a native module (`clients/desktop/native/airplay.swift`, built and packed with `widgets.node`), and Play hands it the music as it does a Chromecast: the same calls on the bridge's `cast`, with `airplay` as the device.
+
+- **The picker** is Apple's `AVRoutePickerView`, put unseen at the Cast button and pressed. A speaker or TV chosen there starts it. This Mac chosen again, or the speaker gone, ends it, and the music waits here, paused.
+- **Knowing where it plays.** Apple's player says so in public only for video (`isExternalPlaybackActive` stays false with sound alone; tried 28 Dec). Its `outputContext` knows the device and its name, but isn't documented. It's asked with care: if a macOS doesn't have it, the picker's closing is taken as a choice, and the list says just "AirPlay".
+- **Asked, not told.** The module has two functions, `send` and `state`, and the app asks how it's going five times a second while it's in use (`src/cast/airplay.ts`).
+- **What it plays:** the track's signed link as it is. What Apple's player can't play (Ogg, Opus, DSD) comes as the MP4 the server makes for Safari's AirPlay.
+- **As with a Chromecast:** no smooth fades and no equaliser, as the page's own sound isn't used. Karaoke and the games stay on the computer's screen.
+
 ## The TV window (3 Dec)
 
 - Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Centre → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).

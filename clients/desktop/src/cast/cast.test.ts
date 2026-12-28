@@ -1,7 +1,7 @@
 import { Duplex } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CastEvent, CastTrack } from '../bridge'
-import { isReceiver, level, trackAsked } from './asked'
+import { isReceiver, level, placeAsked, trackAsked } from './asked'
 import { devicesIn, isLocal, question, type CastDevice } from './find'
 import { packed, reader, unpacked, type CastMessage } from './message'
 import { CastSession } from './session'
@@ -96,6 +96,8 @@ describe('what Play asks for', () => {
       album: '',
       itemKey: 1,
     })
+    expect(placeAsked({ x: 1, y: 2, width: 3, height: 4 }, 2)).toEqual({ x: 2, y: 4, width: 6, height: 8 })
+    expect(placeAsked({ x: 1 }, 1)).toBeNull()
     expect([level(2), level(-1), level(NaN), level(0.4)]).toEqual([1, 0, 0, 0.4])
   })
 })

@@ -50,6 +50,7 @@ const CHANNEL = {
   castStart: 'humpback:cast-start',
   castLoad: 'humpback:cast-load',
   castDo: 'humpback:cast-do',
+  castAirPlay: 'humpback:cast-airplay',
   castEvent: 'humpback:cast-event',
   castNow: 'humpback:cast-now',
 }
@@ -186,6 +187,9 @@ if (location.protocol === 'file:') {
       load: (track: CastTrack, at: number, autoplay: boolean): Promise<boolean> =>
         ipcRenderer.invoke(CHANNEL.castLoad, track, at, autoplay),
       stop: () => ipcRenderer.send(CHANNEL.castDo, 'stop'),
+      ...(process.platform === 'darwin'
+        ? { pickAirPlay: (at: object): Promise<boolean> => ipcRenderer.invoke(CHANNEL.castAirPlay, at) }
+        : {}),
       play: () => ipcRenderer.send(CHANNEL.castDo, 'play'),
       pause: () => ipcRenderer.send(CHANNEL.castDo, 'pause'),
       seek: (seconds: number) => ipcRenderer.send(CHANNEL.castDo, 'seek', seconds),
