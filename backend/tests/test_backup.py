@@ -478,14 +478,19 @@ async def test_stopped_failed_and_tidied(
     assert await rows() == []
 
     # Deleted while it's being made: it stops, and nothing's left.
-    (tools / "pg_dump").write_text("#!/bin/sh\nwhile echo more; do sleep 0.01; done\n")
+    # (Looking up how much there is comes first, and takes a while in a much-used test database.)
+    begun = tmp_path / "begun"
+    (tools / "pg_dump").write_text(
+        f"#!/bin/sh\ntouch '{begun}'\nwhile echo more; do sleep 0.01; done\n"
+    )
     (tools / "pg_dump").chmod(0o755)
     monkeypatch.setattr(backup, "CHUNK", 16)
     three = await start()
     making = asyncio.create_task(backup.run(sessions, settings, three))
-    async with asyncio.timeout(10):
-        while (await rows())[0][1] != "running":  # noqa: ASYNC110
+    async with asyncio.timeout(60):
+        while not begun.exists():  # noqa: ASYNC110
             await asyncio.sleep(0.02)
+    assert [status for _, status, _ in await rows()] == ["running"]
     assert (await owner.delete(f"{url}/{three}", headers=CSRF)).status_code == 204
     async with asyncio.timeout(10):
         await making

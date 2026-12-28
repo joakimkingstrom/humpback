@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, text, update
 
 from humpback.db import get_sessionmaker
-from humpback.db.models import ArtistCount, Track
+from humpback.db.models import Album, ArtistCount, Listen, Track, User
 from humpback.playlists.builder import Song
 from humpback.playlists.hits import add_places, hit, near
 from humpback.sync.places import places, recompute_places, scores_of, top_sums, waiting
@@ -54,6 +55,22 @@ def test_few_listeners_say_little() -> None:
     # (Three people listen to the biggest: halfway to the middle.)
     assert places({"one": 3, "two": 2}) == {"one": 62.5, "two": 37.5}
     assert places({"one": 3000, "two": 2})["one"] == pytest.approx(75, abs=0.1)
+
+
+def test_what_several_here_listen_to() -> None:
+    songs = {f"song {i}": 100_000 - 1000 * i for i in range(50)}
+    plain = places(songs)
+    # Two of them: that's between them.
+    assert places(songs, here={"song 40": 2}) == plain
+    # Three raise it a little, and more people more. The others stay where they are.
+    three, twenty = (places(songs, here={"song 40": n}) for n in (3, 20))
+    assert plain["song 40"] + 5 < three["song 40"] < plain["song 40"] + 15
+    assert twenty["song 40"] == pytest.approx((plain["song 40"] + 99) / 2, abs=0.1)
+    assert {**three, "song 40": 0} == {**plain, "song 40": 0}
+    # It never lowers one: everyone here listens to all of them, and nothing changes at the top.
+    assert places(songs, here=dict.fromkeys(songs, 5))["song 0"] == plain["song 0"]
+    # Nor is one placed that no source knows.
+    assert "other" not in places(songs, here={"other": 9})
 
 
 def test_each_source_ranks_what_it_knows() -> None:
@@ -233,3 +250,121 @@ async def test_scale_from_listenbrainz(
         assert song.place is not None and song.place.songs == 1
         assert song.place.place == pytest.approx(1.5 - place / 100)
         assert hit(song.place, 2) < 0.2
+
+
+@pytest.mark.db
+async def test_new_releases(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    _, _, lib = await _library(app, plex, folder)
+    today = dt.date(2026, 12, 28)
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Track).values(popularity=None, duration_ms=200_000))
+        await db.execute(
+            update(Album).values(released=dt.date(2001, 1, 1), year=2001, release_type="Album")
+        )
+        track = await db.scalar(
+            select(Track).where(Track.library_id == lib).order_by(Track.item_key).limit(1)
+        )
+        assert track is not None
+        album = update(Album).where(Album.item_key == track.album_item_key)
+        user_id = await db.scalar(text("SELECT min(user_id) FROM user_item_state"))
+        assert user_id is not None
+
+        async def placed() -> Any:
+            await recompute_places(db, lib)
+            song = Song(
+                item_key=track.item_key,
+                title="",
+                artist_key=None,
+                artist=None,
+                album=None,
+                thumb=None,
+                duration_ms=None,
+                popularity=0,
+                rating=None,
+            )
+            await add_places(db, user_id, lib, [song], today)
+            return song.place
+
+        # Old, and nobody's counted it: nothing to go by.
+        assert await placed() is None
+        # Out today: placed among its release's songs, whoever has counted them.
+        await db.execute(album.values(released=today))
+        place = await placed()
+        assert place.new.much == 1.0
+        assert place.new.place is None
+        assert hit(place, 1) > 0
+        await db.execute(
+            update(Track).where(Track.item_key == track.item_key).values(popularity=100)
+        )
+        assert (await placed()).new.place == 1
+        # Half a year on, half as new; and after a year, not at all.
+        await db.execute(album.values(released=today - dt.timedelta(days=183)))
+        assert (await placed()).new.much == pytest.approx(0.5, abs=0.01)
+        await db.execute(album.values(released=today - dt.timedelta(days=365)))
+        assert (await placed()).new is None
+        # Only the year's known: from the start of it.
+        await db.execute(album.values(released=None, year=2026))
+        assert 0 < (await placed()).new.much < 0.05
+        # A new compilation is of songs that have been out.
+        await db.execute(album.values(released=today, release_type="Compilation"))
+        assert (await placed()).new is None
+
+
+@pytest.mark.db
+async def test_scrobbles_of_three_people_here(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    _, _, lib = await _library(app, plex, folder)
+    async with get_sessionmaker()() as db:
+        tracks = list(
+            await db.scalars(select(Track).where(Track.library_id == lib).order_by(Track.item_key))
+        )
+        theirs = [t for t in tracks if t.artist_item_key == tracks[0].artist_item_key]
+        lead = await db.scalar(
+            text("SELECT name_key FROM artists WHERE item_key = :a"),
+            {"a": theirs[0].artist_item_key},
+        )
+        for i, t in enumerate(theirs):
+            t.duration_ms, t.artist_key, t.popularity = 200_000, lead, 10_000 - i * 1000
+            t.title_norm = f"song {i}"
+        assert len(theirs) > 1
+        last = theirs[-1].item_key
+        await db.flush()
+
+        async def place() -> float:
+            await recompute_places(db, lib)
+            found = await db.scalar(select(Track.place).where(Track.item_key == last))
+            assert found is not None
+            return found
+
+        async def scrobbles(name: str, times: int) -> None:
+            user = User(username=name, plex_token_enc="")
+            db.add(user)
+            await db.flush()
+            for i in range(times):
+                db.add(
+                    Listen(
+                        user_id=user.id,
+                        listened_at=dt.datetime(2026, 12, 1, i, tzinfo=dt.UTC),
+                        source="own",
+                        artist_name="",
+                        track_name="",
+                        artist_key=lead,
+                        track_key=f"song {len(theirs) - 1}",
+                    )
+                )
+            await db.flush()
+
+        before = await place()
+        await scrobbles("one", 3)
+        await scrobbles("two", 3)
+        await scrobbles("three", 1)  # (heard it once: that isn't listening to it)
+        assert await place() == before
+        await scrobbles("four", 2)
+        assert await place() > before
