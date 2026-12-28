@@ -75,12 +75,28 @@ def test_scores_among_everything() -> None:
         f"known {i}": (50_000 - i, 10_000 - i) for i in range(10)
     }
     counts |= {f"little known {i}": (4000 - i, 100 - i) for i in range(10)}
-    out = scores_of(counts)
+    whose = {k: k.split(" ")[0] for k in [*counts, "new"]}
+    out = scores_of(counts, whose)
     assert sorted(out, key=lambda k: -out[k]) == list(counts)
     # One Last.fm has nothing on is among those with as many listeners on the other.
-    out = scores_of({**counts, "new": (None, 95)})
+    out = scores_of({**counts, "new": (None, 95)}, whose)
     assert out["little known 9"] < out["new"] < out["little known 0"]
-    assert scores_of({"nobody": (None, None)}) == {}
+    assert scores_of({"nobody": (None, None)}, {"nobody": 1}) == {}
+
+
+def test_a_star_listenbrainz_hardly_knows() -> None:
+    # Its people don't listen to this one: known to both, they're still where Last.fm has them,
+    # and so is the song only ListenBrainz knows.
+    counts: dict[str, tuple[int | None, ...]] = {
+        f"usual {i}": (60_000 - 1000 * i, 10_000 - 100 * i) for i in range(50)
+    }
+    star: dict[str, tuple[int | None, ...]] = {
+        f"star {i}": (900_000 - i, 4000 - i) for i in range(4)
+    }
+    counts |= star | {"star new": (None, 4000)}
+    out = scores_of(counts, {k: k.split(" ")[0] for k in counts})
+    assert min(out[k] for k in star) > max(n for k, n in out.items() if "usual" in k)
+    assert out["star new"] > 90
 
 
 def test_sums_of_the_biggest_songs() -> None:

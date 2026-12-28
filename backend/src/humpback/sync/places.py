@@ -8,6 +8,14 @@ what it knows from 0 to 1, and the ranks are averaged (`blend`), over the source
 thing. The source that knows the most sets the scale; the other's ranks are put on it by what
 both know, or a source that knows only the hits would have half of them down as unpopular.
 
+The people who use them don't have the same taste, either. For most well-known artists Last.fm
+has five to eight listeners for each of ListenBrainz's; for the biggest names in pop and hip-hop
+now, two or three hundred (measured on 1,356 artists). So before ListenBrainz's ranks are
+averaged in, an artist's are moved by how far apart the two have that artist (`apart_by`). Where
+both know an artist, how high they are is Last.fm's word, and ListenBrainz has a say in which of
+their songs. (With a fifth of the songs hidden from Last.fm, ListenBrainz's guess was typically
+5.5 points of 100 off for well-known artists and 2.6 for others; without this, 11.5 and 7.4.)
+
 What's kept:
 
 - **`score`** (tracks, albums, artists): among everything in the library, 0 to 100. Compares
@@ -91,10 +99,29 @@ def blend[K: Hashable](
     return ranks[0], ranks[1]
 
 
-def score(ranks: tuple[Rank, Rank], lastfm: int | None, listenbrainz: int | None) -> float | None:
-    """0 to 100: the average of what the sources that know it say (None: neither does)."""
-    said = [rank(n) for rank, n in zip(ranks, (lastfm, listenbrainz), strict=True) if n is not None]
+def score(
+    ranks: tuple[Rank, Rank], lastfm: int | None, listenbrainz: int | None, apart: float = 0.0
+) -> float | None:
+    """0 to 100: the average of what the sources that know it say (None: neither does).
+    `apart`: how much further down Last.fm has the artist (`apart_by`)."""
+    said = []
+    if lastfm is not None:
+        said.append(ranks[0](lastfm))
+    if listenbrainz is not None:
+        said.append(min(1.0, max(0.0, ranks[1](listenbrainz) + apart)))
     return 100 * (1 - sum(said) / len(said)) if said else None
+
+
+def apart_by[G: Hashable](
+    ranks: tuple[Rank, Rank], counts: Iterable[tuple[G, int | None, int | None]]
+) -> dict[G, float]:
+    """How much further down the list Last.fm has each artist's things than ListenBrainz, going
+    by those both know (the middle one of the differences)."""
+    differences: dict[G, list[float]] = defaultdict(list)
+    for artist, lastfm, listenbrainz in counts:
+        if lastfm is not None and listenbrainz is not None:
+            differences[artist].append(ranks[0](lastfm) - ranks[1](listenbrainz))
+    return {artist: median(theirs) for artist, theirs in differences.items()}
 
 
 def places(
@@ -135,14 +162,16 @@ def top_sums(songs: Iterable[tuple[int | None, int | None]], most: int) -> tuple
 
 
 def scores_of[K: Hashable](
-    counts: Mapping[K, tuple[int | None, ...]],
+    counts: Mapping[K, tuple[int | None, ...]], artists: Mapping[K, Hashable]
 ) -> dict[K, float]:
-    """Each one's score among them all, from its listeners by each source."""
+    """Each one's score among them all, from its listeners by each source. `artists`: whose it
+    is."""
     ranks = blend(
         {k: c[0] for k, c in counts.items() if c[0] is not None},
         {k: c[1] for k, c in counts.items() if c[1] is not None},
     )
-    found = ((k, score(ranks, c[0], c[1])) for k, c in counts.items())
+    apart = apart_by(ranks, ((artists[k], c[0], c[1]) for k, c in counts.items()))
+    found = ((k, score(ranks, c[0], c[1], apart.get(artists[k], 0.0))) for k, c in counts.items())
     return {k: round(s, 4) for k, s in found if s is not None}
 
 
@@ -218,7 +247,8 @@ def artist_scores(rows: Iterable[Any], top_n: int) -> dict[int, float]:
         {
             artist: top_sums([(a or None, b or None) for a, b in theirs.values()], top_n)
             for artist, theirs in songs.items()
-        }
+        },
+        {artist: artist for artist in songs},
     )
 
 
@@ -261,12 +291,14 @@ async def recompute_places(
     lastfm: dict[str, dict[str, int]] = defaultdict(dict)
     listenbrainz: dict[str, dict[str, int]] = defaultdict(dict)
     albums: dict[int, list[tuple[int | None, int | None]]] = defaultdict(list)
+    whose: dict[int, int | None] = {}  # the albums' artists
     for r in rows:
         song = (r.lead or r.artist_item_key, r.title_norm)
         had = heard.get(song, (0, 0))
         heard[song] = (max(had[0], r.lastfm or 0), max(had[1], r.listenbrainz or 0))
         if r.album_item_key is not None:
             albums[r.album_item_key].append((r.lastfm, r.listenbrainz))
+            whose[r.album_item_key] = r.artist_item_key
         if r.long and r.lead:
             for n, kept in ((r.lastfm, lastfm), (r.listenbrainz, listenbrainz)):
                 if n:
@@ -275,6 +307,7 @@ async def recompute_places(
         {song: n for song, (n, _) in heard.items() if n},
         {song: n for song, (_, n) in heard.items() if n},
     )
+    apart = apart_by(ranks, ((song[0], a or None, b or None) for song, (a, b) in heard.items()))
     found = {
         lead: places(
             lastfm.get(lead, none), listenbrainz.get(lead, none), counts.get(lead, none).values()
@@ -301,7 +334,7 @@ async def recompute_places(
                 place = of_album.get(
                     (r.artist_item_key, r.album), of_artist.get(r.lead or "", MIDDLE)
                 )
-        points = score(ranks, r.lastfm, r.listenbrainz)
+        points = score(ranks, r.lastfm, r.listenbrainz, apart.get(r.lead or r.artist_item_key, 0.0))
         if (
             r.had != r.listenbrainz
             or r.place_filled != guessed
@@ -326,7 +359,9 @@ async def recompute_places(
         db,
         "albums",
         library_id,
-        scores_of({key: top_sums(songs, settings.album_top_n) for key, songs in albums.items()}),
+        scores_of(
+            {key: top_sums(songs, settings.album_top_n) for key, songs in albums.items()}, whose
+        ),
     )
     await _keep(db, "artists", library_id, artist_scores(rows, settings.artist_top_n))
     return len(changed)
