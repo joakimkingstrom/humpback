@@ -23,12 +23,19 @@ The crowd dial takes that second step over: how big a crowd the artist would dra
 to arena rockers, by the place of their biggest song among the library's artists (spread evenly
 over its songs, as the sound dials are).
 
+Listeners take years to gather, so by them a new release's songs are nearly all among its artist's
+least heard. While it's new, its songs are also placed among the release's own (`New`), and one
+that's a hit there counts as one: in full on the day it's out, half as much after six months, and
+not at all after a year (`NEW_FOR`). Songs nobody's counted yet share the release's hits evenly.
+A song that's been out before isn't new, nor is anything on a compilation.
+
 The other way, **Crate digging** (-1) leaves the hits mostly out, and **B-sides** (-2) goes for
 the lower half of what an artist has.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -57,16 +64,25 @@ SPREAD = 4.5 / 100
 # The least and the most an artist's fame counts for.
 KNOWN = (0.1, 2.0)
 
-# (`lead`: who a song counts with. `at`: its place, 0 to 100, where it's been counted.)
+# How long a release is new for, in days.
+NEW_FOR = 365
+
+# (`lead`: who a song counts with. `at`: its place, 0 to 100, where it's been counted. `out`: when
+# it came out, the first time; a compilation's songs came out before it, whenever that was.)
 _PLACES = f"""
     WITH led AS MATERIALIZED (
         SELECT t.item_key, t.title_norm,
                {LEAD} AS lead,
+               s.item_key IS NOT NULL AND {LONG_ENOUGH} AS plays,
                CASE WHEN s.item_key IS NOT NULL AND {LONG_ENOUGH} THEN t.score END AS score,
                coalesce(t.lastfm, nullif(t.popularity, 0)) AS lastfm, t.listenbrainz,
-               CASE WHEN NOT t.place_filled THEN t.place END AS at
+               CASE WHEN NOT t.place_filled THEN t.place END AS at,
+               t.album_item_key AS album, al.release_type = 'Compilation' AS compiled,
+               coalesce(least(al.released, rg.released), make_date(al.year, 1, 1)) AS out
         FROM tracks t
         LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
+        LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
+        LEFT JOIN release_groups rg ON rg.artist_mbid = a.mbid AND rg.mbid = al.mbid
         LEFT JOIN user_item_state s
           ON s.user_id = :user_id AND s.library_id = t.library_id AND s.item_key = t.item_key
         WHERE t.library_id = :library_id
@@ -95,18 +111,48 @@ _PLACES = f"""
                    AS crowd
         FROM artists_by_top
     ),
+    first_out AS (
+        SELECT lead, title_norm, min(out) AS out FROM led GROUP BY lead, title_norm
+        HAVING min(out) > :new_since AND NOT bool_or(coalesce(compiled, false))
+    ),
+    new AS (
+        SELECT led.item_key, f.out,
+               CASE WHEN led.score IS NOT NULL
+                    THEN rank() OVER (release ORDER BY led.score DESC NULLS LAST) END AS place,
+               count(*) OVER release AS songs,
+               ARRAY[max(led.lastfm) OVER release, max(led.listenbrainz) OVER release] AS biggest,
+               ARRAY[count(led.lastfm) OVER release, count(led.listenbrainz) OVER release]
+                   AS known,
+               ARRAY[led.lastfm, led.listenbrainz] AS listeners
+        FROM led JOIN first_out f ON f.lead = led.lead AND f.title_norm = led.title_norm
+        WHERE led.plays
+        WINDOW release AS (PARTITION BY led.album)
+    ),
     usual AS (
         SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY top) AS top
         FROM artists_by_top WHERE songs >= :many
     )
     SELECT led.item_key, led.at, p.place, c.songs, ARRAY[p.lastfm, p.listenbrainz],
-           c.biggest, c.known, c.top, usual.top, c.crowd
+           c.biggest, c.known, c.top, usual.top, c.crowd,
+           n.out, n.place, n.songs, n.listeners, n.biggest, n.known
     FROM led
-    JOIN crowds c ON c.lead = led.lead
+    LEFT JOIN crowds c ON c.lead = led.lead
+    LEFT JOIN new n ON n.item_key = led.item_key
     LEFT JOIN placed p ON p.lead = led.lead AND p.title_norm = led.title_norm
     CROSS JOIN usual
 """  # noqa: S608
 MANY_SONGS = 16  # an artist well enough covered here to say how popular their biggest usually is
+
+
+@dataclass(frozen=True, slots=True)
+class New:
+    """A song's place among those of the new release it's on (None: nobody's counted it yet), as
+    `Place` has it. `much`: how new it is, 1 the day it's out to 0 after a year."""
+
+    much: float
+    place: float | None
+    songs: int
+    near: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,27 +165,63 @@ class Place:
     songs: int
     near: float
     known: float = 1.0
+    new: New | None = None
 
 
-async def add_places(db: AsyncSession, user_id: int, library_id: int, songs: list[Song]) -> None:
+async def add_places(
+    db: AsyncSession,
+    user_id: int,
+    library_id: int,
+    songs: list[Song],
+    today: dt.date | None = None,
+) -> None:
     """Give the songs their places, and how big a crowd their artists draw (None for those
     nothing's known of)."""
+    today = today or dt.datetime.now(dt.UTC).date()
     rows = await db.execute(
-        text(_PLACES), {"user_id": user_id, "library_id": library_id, "many": MANY_SONGS}
+        text(_PLACES),
+        {
+            "user_id": user_id,
+            "library_id": library_id,
+            "many": MANY_SONGS,
+            "new_since": today - dt.timedelta(days=NEW_FOR),
+        },
     )
     places: dict[int, Place] = {}
     crowds: dict[int, float] = {}
-    for key, at, place, count, listeners, biggest, known, top, usual, crowd in rows.all():
-        crowds[key] = float(crowd)
+    for key, at, place, count, listeners, biggest, known, top, usual, crowd, *release in rows.all():
+        if crowd is not None:
+            crowds[key] = float(crowd)
+        new = _new(today, *release)
         if place is not None:
             # (Among all the artist has made: with only their B-sides here, none is a hit. By
             # what's here until it's worked out: humpback.sync.places.)
             if at is not None:
                 place = count * (1 - at / 100) + 0.5
-            places[key] = Place(place, count, near(listeners, biggest, known), fame(top, usual))
+            close = near(listeners, biggest, known)
+            places[key] = Place(place, count, close, fame(top, usual), new)
+        elif new is not None:
+            # (Not counted yet: a hit only as one of the release's.)
+            famous = fame(top, usual) if top is not None else 1.0
+            places[key] = Place(count or 1, count or 1, 0.0, famous, new)
     for s in songs:
         s.place = places.get(s.item_key)
         s.crowd = crowds.get(s.item_key)
+
+
+def _new(
+    today: dt.date,
+    out: dt.date | None,
+    place: int | None,
+    songs: int,
+    listeners: Sequence[int | None],
+    biggest: Sequence[int | None],
+    known: Sequence[int],
+) -> New | None:
+    if out is None:
+        return None
+    much = min(1.0, 1 - (today - out).days / NEW_FOR)
+    return New(much, place, songs, near(listeners, biggest, known))
 
 
 def near(
@@ -185,9 +267,20 @@ def hit(p: Place | None, turn: int) -> float:
     """How much of a hit a song is for its artist, 0 to 1."""
     if p is None:
         return 0.0
-    most = hits(p.songs, turn)
-    past = 1.0 if p.place <= most else (most / p.place) ** STEEP
-    return past * min(1.0, p.near / NEAR_TOP[turn])
+    by_all = _hit(p.place, p.songs, p.near, turn)
+    return max(by_all, p.new.much * _hit_of_release(p.new, turn)) if p.new else by_all
+
+
+def _hit(place: float, songs: int, near: float, turn: int) -> float:
+    most = hits(songs, turn)
+    past = 1.0 if place <= most else (most / place) ** STEEP
+    return past * min(1.0, near / NEAR_TOP[turn])
+
+
+def _hit_of_release(n: New, turn: int) -> float:
+    if n.place is None:  # (any of them may be one)
+        return min(1.0, hits(n.songs, turn) / n.songs)
+    return _hit(n.place, n.songs, n.near, turn)
 
 
 def known_hit(p: Place | None, turn: int) -> float:
@@ -212,5 +305,10 @@ def _deep(p: Place | None, turn: int) -> float:
     out = 1 - 0.95 * hit(p, 1)
     if turn == -2 and p.songs >= FEW_SONGS:
         down = max(0.0, (p.place - 1) / (p.songs - 1))
+        if p.new:  # (nor is it a B-side for being new)
+            there = 0.5
+            if p.new.place is not None and p.new.songs > 1:
+                there = (p.new.place - 1) / (p.new.songs - 1)
+            down += p.new.much * (there - down)
         out *= 0.02 + 0.98 * min(1.0, down / 0.5) ** 2
     return out

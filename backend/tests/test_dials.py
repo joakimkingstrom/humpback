@@ -5,10 +5,12 @@ from __future__ import annotations
 import random
 from collections import Counter
 
+import pytest
+
 from humpback.playlists.builder import Song, keeping, pick, suiting, that_can_say, weights
 from humpback.playlists.definition import Definition, Dials
 from humpback.playlists.energy import item_energy, song_energy, word_score
-from humpback.playlists.hits import Place, fame, hit, hits, popularity_weights
+from humpback.playlists.hits import New, Place, fame, hit, hits, popularity_weights
 
 
 def test_words_say_how_calm_or_loud() -> None:
@@ -150,6 +152,31 @@ def test_a_known_artists_hits_come_first() -> None:
     assert hit(songs[0].place, 2) == hit(songs[1].place, 2) == 1.0
     w = popularity_weights(songs, 2)
     assert w[1] > 10 * w[0] > 10 * w[2]
+
+
+def test_a_new_releases_own_hits_count() -> None:
+    """Hardly anybody's listened to it yet, so it's placed among its own songs for a year."""
+
+    def of(much: float, place: float | None, near: float = 1.0) -> Place:
+        return Place(50, 60, 0.02, new=New(much, place, 12, near))
+
+    old = Place(50, 60, 0.02)
+    assert hit(of(1, 1), 1) == 1.0
+    assert hit(of(0.5, 1), 1) == 0.5
+    assert hit(of(0, 1), 1) == hit(old, 1) < 0.01
+    # Not all of it: the release's lesser songs aren't hits, nor what's far from its biggest.
+    assert hit(of(1, 10), 1) < 0.01
+    assert hit(of(1, 1, 0.025), 1) == pytest.approx(0.1)
+    # Nobody's counted them: they share what hits a release of twelve has.
+    assert hit(of(1, None), 1) == pytest.approx(hits(12, 1) / 12)
+    # One that's a hit by all they've made stays one.
+    assert hit(Place(1, 60, 1.0, new=New(0.1, 9, 12, 0.1)), 1) == 1.0
+    # A new song isn't a B-side for being new.
+    songs = [song(1), song(2), song(3)]
+    songs[0].place, songs[1].place, songs[2].place = old, of(1, 2), of(1, 12)
+    w = popularity_weights(songs, -2)
+    assert w[0] > 5 * w[1]
+    assert w[2] == pytest.approx(w[0], rel=0.05)
 
 
 def test_the_popularity_dial_plays_mostly_hits() -> None:
