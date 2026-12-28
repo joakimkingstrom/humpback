@@ -12282,6 +12282,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Backups */
+        get: operations["list_backups_api_admin_backups_get"];
+        put?: never;
+        /** Start Backup */
+        post: operations["start_backup_api_admin_backups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups/sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backup Sizes */
+        get: operations["backup_sizes_api_admin_backups_sizes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Backup Schedule
+         * @description Back up every day or week, into a music folder.
+         */
+        put: operations["set_backup_schedule_api_admin_backups_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups/{backup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Backup
+         * @description Delete it, or stop making it.
+         */
+        delete: operations["delete_backup_api_admin_backups__backup_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups/{backup_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Backup */
+        get: operations["download_backup_api_admin_backups__backup_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/plugins": {
         parameters: {
             query?: never;
@@ -14194,6 +14286,181 @@ export interface components {
              * @default 0
              */
             blur: number;
+        };
+        /** BackupFolder */
+        BackupFolder: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+        };
+        /** BackupIn */
+        BackupIn: {
+            /**
+             * Folder
+             * @description The music folder to put it in (in `.humpback-backup`); none: to download
+             */
+            folder?: string | null;
+            /**
+             * Covers
+             * @description With the large covers that the music files hold
+             * @default true
+             */
+            covers: boolean;
+            /**
+             * Sonic
+             * @description With the sonic analysis's results
+             * @default false
+             */
+            sonic: boolean;
+        };
+        /** BackupOut */
+        BackupOut: {
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @description The file's name
+             */
+            name: string;
+            /**
+             * Folder
+             * @description The folder it's in; none: it's to download
+             */
+            folder: string | null;
+            /** Covers */
+            covers: boolean;
+            /** Sonic */
+            sonic: boolean;
+            /**
+             * Scheduled
+             * @description Made by the schedule
+             */
+            scheduled: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "deleting";
+            /** Step */
+            step: ("database" | "files" | "sonic" | "check") | null;
+            /**
+             * Done
+             * @description How far the step is, in bytes, of `total`
+             */
+            done: number;
+            /** Total */
+            total: number;
+            /** Size */
+            size: number | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Kept Until
+             * @description When one to download is deleted
+             */
+            kept_until: string | null;
+        };
+        /**
+         * BackupSchedule
+         * @description When backups are made by themselves, and what they're like.
+         */
+        BackupSchedule: {
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Every
+             * @default week
+             * @enum {string}
+             */
+            every: "day" | "week";
+            /**
+             * Weekday
+             * @description Every week: the day (0: Monday)
+             * @default 6
+             */
+            weekday: number;
+            /**
+             * Hour
+             * @default 4
+             */
+            hour: number;
+            /**
+             * Tz
+             * @description The time zone the hour is in
+             * @default UTC
+             */
+            tz: string;
+            /**
+             * Folder
+             * @description The music folder they're put in
+             */
+            folder?: string | null;
+            /**
+             * Covers
+             * @description With the large covers the music files hold
+             * @default true
+             */
+            covers: boolean;
+            /**
+             * Sonic
+             * @description With the sonic analysis's results
+             * @default false
+             */
+            sonic: boolean;
+            /**
+             * Keep
+             * @description How many scheduled ones are kept: the latest
+             * @default 4
+             */
+            keep: number;
+        };
+        /**
+         * BackupSizes
+         * @description About how large a backup gets, in bytes.
+         */
+        BackupSizes: {
+            /** Database */
+            database: number;
+            /**
+             * Files
+             * @description With the covers
+             */
+            files: number;
+            /**
+             * Covers
+             * @description The large covers that can be left out
+             */
+            covers: number;
+            /**
+             * Sonic
+             * @description The sonic analysis's results; none: there aren't any here
+             */
+            sonic: number | null;
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            /**
+             * Backups
+             * @description The latest first
+             */
+            backups: components["schemas"]["BackupOut"][];
+            /**
+             * Folders
+             * @description The music folders one can be put in
+             */
+            folders: components["schemas"]["BackupFolder"][];
+            schedule: components["schemas"]["BackupSchedule"];
         };
         /** BandMemberOut */
         BandMemberOut: {
@@ -52119,6 +52386,172 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_backups_api_admin_backups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
+                };
+            };
+        };
+    };
+    start_backup_api_admin_backups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backup_sizes_api_admin_backups_sizes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSizes"];
+                };
+            };
+        };
+    };
+    set_backup_schedule_api_admin_backups_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupSchedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_backup_api_admin_backups__backup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_backup_api_admin_backups__backup_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

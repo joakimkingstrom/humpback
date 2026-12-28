@@ -1,5 +1,6 @@
-"""Command-line entry point: `humpback web|worker|media|echo|migrate|healthcheck|openapi`, and
-`humpback import-plekstender` (a one-off: humpback.plekstender_import)."""
+"""Command-line entry point: `humpback web|worker|media|echo|migrate|healthcheck|openapi`,
+`humpback restore` (a backup: humpback.restore), and `humpback import-plekstender` (a one-off:
+humpback.plekstender_import)."""
 
 from __future__ import annotations
 
@@ -100,6 +101,37 @@ def cmd_migrate(_: argparse.Namespace) -> int:
     # The one folder the echo container writes to (the analysis taken from the network),
     # mounted on its own there, so it has to be there before the container starts.
     (get_settings().data_dir / "sonic").mkdir(parents=True, exist_ok=True)
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    """Put a backup back, in place of what's here (humpback.restore)."""
+    from pathlib import Path
+
+    from humpback import restore
+    from humpback.backup import BackupError
+
+    settings = get_settings()
+    try:
+        with restore.opened(Path(args.file)) as z:
+            print("Checking the backup…", flush=True)
+            found = restore.look(z, settings, other_key=args.other_key)
+            print(f"A backup of {found.made_at}, made by Humpback {found.version}.")
+            if not args.yes:
+                print("Everything in Humpback now is replaced by what's in it. Music files aren't.")
+                if input('Type "restore" to go on: ').strip().lower() != "restore":
+                    print("Nothing was changed.")
+                    return 1
+            print("Restoring…", flush=True)
+            files, sonic = restore.restore(z, settings)
+    except BackupError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except EOFError:
+        print("Nothing was changed. To go on without being asked, add --yes.", file=sys.stderr)
+        return 1
+    also = ", and the sonic analysis's results" if sonic else ""
+    print(f"Done: the database, {files:,} files{also}. Start Humpback again.")
     return 0
 
 
@@ -230,6 +262,15 @@ def main(argv: list[str] | None = None) -> None:
         "echo", help="Run the echo container (humpback.network, through a buoy)"
     ).set_defaults(func=cmd_echo)
     sub.add_parser("migrate", help="Apply database migrations").set_defaults(func=cmd_migrate)
+    back = sub.add_parser("restore", help="Put a backup back, in place of what's here")
+    back.add_argument("file", help="The backup (Settings → Backup makes them)")
+    back.add_argument("--yes", action="store_true", help="Don't ask first")
+    back.add_argument(
+        "--other-key",
+        action="store_true",
+        help="Restore it even if it's from a server with another APP_SECRET_KEY",
+    )
+    back.set_defaults(func=cmd_restore)
     hc = sub.add_parser("healthcheck", help="Exit 0 if the given service is healthy")
     hc.add_argument("target", choices=["web", "worker", "media"])
     hc.set_defaults(func=cmd_healthcheck)

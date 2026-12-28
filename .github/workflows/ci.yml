@@ -186,13 +186,17 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
+      # (And the image's own pg_dump and pg_restore, with which a backup is made and put back.)
       - name: The backend's tests with the image's ffmpeg
         working-directory: backend
         run: |
           docker create --name ffmpeg humpback-worker:ci > /dev/null
           docker cp ffmpeg:/usr/local/bin/ffmpeg "$RUNNER_TEMP/ffmpeg"
+          mkdir "$RUNNER_TEMP/pg"
+          docker cp ffmpeg:/usr/local/bin/pg_dump "$RUNNER_TEMP/pg/pg_dump"
+          docker cp ffmpeg:/usr/local/bin/pg_restore "$RUNNER_TEMP/pg/pg_restore"
           docker rm ffmpeg > /dev/null
           uv sync --locked
-          FFMPEG_PATH="$RUNNER_TEMP/ffmpeg" uv run pytest -n auto
+          PG_TOOLS_DIR="$RUNNER_TEMP/pg" FFMPEG_PATH="$RUNNER_TEMP/ffmpeg" uv run pytest -n auto
         env:
           TEST_DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test

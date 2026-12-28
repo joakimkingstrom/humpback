@@ -115,6 +115,9 @@ class Settings(BaseSettings):
     # ffmpeg for previews, levels and transcoding: the images set it to their own (a build
     # with only what Humpback uses); else the development one or what PATH has.
     ffmpeg_path: str | None = None
+    # Where pg_dump and pg_restore are, for backups (as new as the database's version or
+    # newer). None: wherever PATH has them, as in the images.
+    pg_tools_dir: Path | None = None
     # Identifying music files by sound: Chromaprint's fpcalc (in the Docker image) and an
     # AcoustID application key (or set on Settings → Services by an admin; that wins).
     fpcalc_path: str = "fpcalc"

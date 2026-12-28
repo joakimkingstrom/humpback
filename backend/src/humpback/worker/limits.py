@@ -11,7 +11,7 @@ times a day, each time a minute and a half of work before the same error.
 The limits come from staging's own history (procrastinate's events, 14-21 Dec): nearly
 every job takes seconds, the longest scheduled one 25 minutes; the long ones are on the
 files, imports, sync and artwork queues (looking up a whole library's lyrics took 6.7
-hours, a folder scan 71 minutes).
+hours, a folder scan 71 minutes). A backup copies everything, to a slow disk perhaps.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 # library (more than twice the longest seen).
 USUAL_S = 60 * 60
 LONG_S = 12 * 60 * 60
-LONG_QUEUES = frozenset({"files", "imports", "sync", "artwork"})
+LONG_QUEUES = frozenset({"files", "imports", "sync", "artwork", "backups"})
 
 # A scheduled job that has failed this many times in a row rests: its runs are skipped for
 # an hour, then six, then a day at a time, until one succeeds.

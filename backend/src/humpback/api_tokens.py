@@ -74,6 +74,8 @@ RULES: tuple[tuple[str, str | None], ...] = (
     ("/api/openapi.json", None),
     # Prometheus's numbers (humpback.metrics).
     ("/metrics", "admin"),
+    # A backup holds everything about everyone: only for an admin who's signed in.
+    ("/api/admin/backups", None),
     # The server's settings.
     ("/api/admin", "admin"),
     ("/api/own-library", "admin"),
