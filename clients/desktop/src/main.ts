@@ -27,7 +27,7 @@ import { autoUpdater } from 'electron-updater'
 import { rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
+import { CHANNEL, type CastEvent, type CastTarget, type Command, type History, type NowPlaying } from './bridge'
 import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
@@ -35,6 +35,10 @@ import { recordKey } from './keys'
 import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
 import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
+import { AirPlay, type AirPlayNative } from './cast/airplay'
+import { isReceiver, level, placeAsked, seconds, trackAsked } from './cast/asked'
+import { look, type CastDevice } from './cast/find'
+import { CastSession } from './cast/session'
 import { isOver, lookChange, MINI_LEAST, miniAddress } from './miniWindow'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
@@ -150,7 +154,13 @@ app.on('before-quit', () => {
   rememberBounds()
   rememberMini()
 })
-app.on('will-quit', () => {
+app.on('will-quit', (e) => {
+  // (The TV stops too: it's told before the app goes.)
+  if (casting) {
+    e.preventDefault()
+    void stopCasting().then(() => app.quit())
+    return
+  }
   globalShortcut.unregisterAll()
   // (Nothing left behind in the notification centre.)
   for (const note of showing) note.close()
@@ -222,7 +232,11 @@ function createWindow() {
     }
   })
   // (Gone, so is what the mini window follows.)
-  win.on('closed', () => miniWin?.close())
+  win.on('closed', () => {
+    miniWin?.close()
+    lookForCasts(false)
+    void stopCasting()
+  })
   followHistory(win)
   win.webContents.on('did-fail-load', (_e, code, description, _url, mainFrame) => {
     // (-3: a load replaced by another, which isn't a failure.)
@@ -1049,6 +1063,115 @@ ipcMain.on(CHANNEL.miniLook, (e, sent: unknown) => {
 })
 ipcMain.on(CHANNEL.miniApp, (e) => {
   if (fromMini(e)) show()
+})
+
+// --- casting (src/cast) --------------------------------------------------------------------------
+
+/** The Chromecasts found, and the one in use (or AirPlay). (Looked for only while Play shows its list: macOS
+ * asks whether the app may use the local network the first time.) */
+let castFound: CastDevice[] = []
+let stopLooking: (() => void) | null = null
+let casting: CastSession | AirPlay | null = null
+
+const castTarget = ({ id, name, model, screen }: CastTarget): CastTarget => ({ id, name, model, screen })
+const tellCast = (event: CastEvent) => win?.webContents.send(CHANNEL.castEvent, event)
+
+function lookForCasts(on: boolean) {
+  stopLooking?.()
+  stopLooking = on
+    ? look((devices) => {
+        castFound = devices
+        win?.webContents.send(CHANNEL.castFound, devices.map(castTarget))
+      })
+    : null
+}
+
+/** Stop casting, if it is: done once the Chromecast has been told (or doesn't take it). */
+async function stopCasting() {
+  const session = casting
+  casting = null
+  if (session) await Promise.race([session.stop(), new Promise((done) => setTimeout(done, 500))])
+}
+
+ipcMain.on(CHANNEL.castLook, (e, on: unknown) => {
+  if (fromServer(e)) lookForCasts(on === true)
+})
+ipcMain.handle(CHANNEL.castStart, async (e, id: unknown, receiver: unknown) => {
+  const device = castFound.find((d) => d.id === id)
+  if (!fromServer(e) || !device || !isReceiver(receiver)) return false
+  const before = casting
+  await stopCasting()
+  const session: CastSession = new CastSession(device, (event) => {
+    if (casting !== session) return
+    if (event.kind === 'over') casting = null
+    tellCast(event)
+  })
+  try {
+    await session.start(receiver)
+  } catch {
+    // (What it was casting to before has stopped by now.)
+    if (before && !casting) tellCast({ kind: 'over', why: 'ended' })
+    return false
+  }
+  await stopCasting() // (Another that was started meanwhile.)
+  casting = session
+  tellCast({ kind: 'casting', target: castTarget(device) })
+  return true
+})
+ipcMain.handle(CHANNEL.castNow, (e): CastEvent | null =>
+  fromServer(e) && casting?.device ? { kind: 'casting', target: castTarget(casting.device) } : null,
+)
+
+/** AirPlay (on a Mac), once it's first asked for: undefined till then, null if it can't be had. */
+let airPlay: AirPlay | null | undefined
+function airPlayHere(): AirPlay | null {
+  if (airPlay !== undefined) return airPlay
+  airPlay = null
+  if (!MAC) return null
+  try {
+    const module = { exports: {} as AirPlayNative }
+    // (From the sources, it's where native/build.sh puts it.)
+    process.dlopen(module, join(app.isPackaged ? process.resourcesPath : join(__dirname, '..', 'native', 'build'), 'airplay.node'))
+    const made = new AirPlay(module.exports, (event) => {
+      if (event.kind === 'casting') {
+        if (casting !== made) void stopCasting()
+        casting = made
+      } else if (casting !== made) return
+      if (event.kind === 'over') casting = null
+      tellCast(event)
+    })
+    airPlay = made
+  } catch (e) {
+    console.error(`AirPlay: airplay.node didn't load: ${String(e)}`)
+  }
+  return airPlay
+}
+ipcMain.handle(CHANNEL.castAirPlay, (e, at: unknown) => {
+  const place = placeAsked(at, win?.webContents.getZoomFactor() ?? 1)
+  const air = airPlayHere()
+  if (!fromServer(e) || !win || !place || !air) return false
+  air.pick(win.getNativeWindowHandle(), place)
+  return true
+})
+ipcMain.handle(CHANNEL.castLoad, async (e, sent: unknown, at: unknown, autoplay: unknown) => {
+  const track = trackAsked(sent)
+  if (!fromServer(e) || !casting || !track) return false
+  return casting.load(track, seconds(at), autoplay === true).then(
+    () => true,
+    () => false,
+  )
+})
+ipcMain.on(CHANNEL.castDo, (e, what: unknown, a: unknown, b: unknown) => {
+  if (!fromServer(e) || !casting) return
+  if (what === 'play') casting.play()
+  else if (what === 'pause') casting.pause()
+  else if (what === 'seek') casting.seek(seconds(a))
+  else if (what === 'volume') casting.volume(level(a), b === true)
+  else if (what === 'say' && typeof a === 'string') casting.say(a)
+  else if (what === 'stop') {
+    const session = casting
+    void session.stop()
+  }
 })
 
 // --- the settings window --------------------------------------------------------------------

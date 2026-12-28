@@ -713,6 +713,27 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
 - **The look (23 Dec).** Waiting for something to play, the receiver shows Humpback's lockup (`cast/lockup.svg`: the on-dark lockup from `branding/` without its navy background) over a slow sea of soft blobs in Humpback's colours (sonar teals and krill corals on navy, `#sea`, CSS transforms only, still when reduced motion is asked for). The `idle` class on `body` marks that state; the first track takes it off for good (a game covers it with its own screen), and the sea fades out behind the cover's colours. While a track plays, the lockup sits small in the corner (`.bug`).
 
+## Casting from the desktop app (28 Dec)
+
+Google's Cast library works only in Chrome itself, not in Electron, so the desktop app speaks the Chromecast's own protocol (`clients/desktop/src/cast/`, no packages: the ones there are are old, and the part needed is small).
+
+- **Finding them.** A multicast DNS question for `_googlecast._tcp`, from a port of its own on every network the computer's on, so the answers come straight back. It asks only while the Cast button's list is open, which is also when macOS first asks about the local network. Only addresses on the local network are believed.
+- **The line.** TLS to the device, with a length and a small protocol buffer around each JSON message. Chromecasts sign their own certificates, so there's nothing to check them by. A heartbeat every five seconds; 15 seconds of silence and it's over.
+- **The same behind it.** `player/cast.ts` has one set of functions for both: Chrome's library or the bridge's `cast` (version 10). The receiver, the signed links, karaoke and the games' messages are the same.
+- **It's the app's, not the page's.** A reload finds the casting still on and carries on with it. Closing the window or quitting the app stops the TV, which is told before the app goes.
+- **What the page may ask** is checked (`asked.ts`): a device that was found, a receiver's app id, and http or https links.
+- **Not yet**: tried on a real Chromecast. It's been tried in the real app with a stand-in that answers the search and speaks the protocol.
+
+## AirPlay in the desktop app, on a Mac (28 Dec)
+
+Electron has no AirPlay, and what the page plays can't be sent there. So the app has Apple's own player and picker in a native module (`clients/desktop/native/airplay.swift`, built and packed with `widgets.node`), and Play hands it the music as it does a Chromecast: the same calls on the bridge's `cast`, with `airplay` as the device.
+
+- **The picker** is Apple's `AVRoutePickerView`, put unseen at the Cast button and pressed. A speaker or TV chosen there starts it. Stop AirPlay, or this Mac chosen again, ends it, and the music carries on here as it was, playing or paused (so does stopping a Chromecast). If the speaker's gone by itself, the music waits here, paused, rather than suddenly play out loud.
+- **Knowing where it plays.** Apple's player says so in public only for video (`isExternalPlaybackActive` stays false with sound alone; tried 28 Dec). Its `outputContext` knows the device and its name, but isn't documented. It's asked with care: if a macOS doesn't have it, the picker's closing is taken as a choice, and the list says just "AirPlay".
+- **Asked, not told.** The module has two functions, `send` and `state`, and the app asks how it's going five times a second while it's in use (`src/cast/airplay.ts`).
+- **What it plays:** the track's signed link as it is. What Apple's player can't play (Ogg, Opus, DSD) comes as the MP4 the server makes for Safari's AirPlay.
+- **As with a Chromecast:** no smooth fades and no equaliser, as the page's own sound isn't used. Karaoke and the games stay on the computer's screen.
+
 ## The TV window (3 Dec)
 
 - Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Centre → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).

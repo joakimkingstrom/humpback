@@ -633,9 +633,10 @@ export function isCasting(): boolean {
   return remote !== null
 }
 
-/** Hand playing over to a TV, or back: the same song, the same place, playing if it was (back
- * here, paused: whoever stopped casting may be anywhere). */
-export async function setRemote(next: Remote | null): Promise<void> {
+/** Hand playing over to a TV, or back: the same song, the same place, playing if it was. Back
+ * here, that's only when the person stopped it here (`carryOn`): when the TV's gone, or was stopped
+ * there, it waits, paused, as nobody may be at this player. */
+export async function setRemote(next: Remote | null, carryOn = false): Promise<void> {
   const wasPlaying = state.status === 'playing' || state.status === 'loading'
   const at = remote || !decks ? state.position : playing().el.currentTime
   if (next && decks) {
@@ -650,7 +651,7 @@ export async function setRemote(next: Remote | null): Promise<void> {
   heard = { t: at, at: performance.now() }
   if (!current()) return
   if (next) next.volume(state.volume, state.muted)
-  await playIndex(state.index, { at, autoplay: Boolean(next) && wasPlaying })
+  await playIndex(state.index, { at, autoplay: (Boolean(next) || carryOn) && wasPlaying })
 }
 
 /** The TV says where it is. */
