@@ -44,7 +44,7 @@ export function OpenSaidCard({ className = '' }: { className?: string }) {
         />
         <SwitchRow
           label="Share"
-          help="Similar artists, styles, moods, and track popularity, by MusicBrainz ID. Only what came with the library, never what other servers filled in."
+          help="Similar artists, styles, moods, and track popularity, by MusicBrainz ID. Only this server’s own data, never what other servers filled in or what Last.fm gave with your API key."
           note={`${formatCount(now.given)} ${now.given === 1 ? 'artist or album has' : 'artists and albums have'} something to share`}
           on={now.give}
           onChange={(on) => set.mutate({ give: on })}
