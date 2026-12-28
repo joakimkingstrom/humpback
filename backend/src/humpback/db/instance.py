@@ -218,6 +218,39 @@ async def set_musicbrainz_contact(db: AsyncSession, contact: str | None) -> None
     await _put(db, MUSICBRAINZ_KEY, {"contact": contact} if contact else {})
 
 
+# --- ListenBrainz user token (for popularity) ------------------------------------------------
+
+LISTENBRAINZ_KEY = "listenbrainz"
+LISTENBRAINZ_PURPOSE = "instance.listenbrainz_token"
+
+
+async def _stored_listenbrainz_token(
+    db: AsyncSession, settings: Settings
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """The token popularity is asked with, and where it came from: Settings page first, then
+    LISTENBRAINZ_TOKEN."""
+    stored = await _get(db, LISTENBRAINZ_KEY) or {}
+    if encrypted := stored.get("token_enc"):
+        try:
+            return _cipher(settings).decrypt(encrypted, purpose=LISTENBRAINZ_PURPOSE), "settings"
+        except DecryptionError:
+            pass
+    if settings.listenbrainz_token and (
+        env := settings.listenbrainz_token.get_secret_value().strip()
+    ):
+        return env, "environment"
+    return None, None
+
+
+async def set_listenbrainz_token(db: AsyncSession, settings: Settings, token: str | None) -> None:
+    value = (
+        {"token_enc": _cipher(settings).encrypt(token, purpose=LISTENBRAINZ_PURPOSE)}
+        if token
+        else {}
+    )
+    await _put(db, LISTENBRAINZ_KEY, value)
+
+
 # --- AcoustID application key --------------------------------------------------------------
 
 ACOUSTID_KEY = "acoustid"
@@ -822,10 +855,9 @@ async def services_configured(db: AsyncSession, settings: Settings) -> dict[str,
         "unsplash": (await _stored_unsplash_access_key(db, settings))[0] is not None,
         "acoustid": (await _stored_acoustid_api_key(db, settings))[0] is not None,
         "lastfm": (await _stored_lastfm_api_key(db, settings))[0] is not None,
-        # (These need no key: there unless switched off. ListenBrainz for how popular tracks are:
-        # people's own scrobbling to it is theirs, and goes on.)
-        "lrclib": True,
-        "listenbrainz": True,
+        "lrclib": True,  # (needs no key: there unless switched off)
+        # (For how popular tracks are: people's own scrobbling to it is theirs, and goes on.)
+        "listenbrainz": (await _stored_listenbrainz_token(db, settings))[0] is not None,
     }
 
 
@@ -857,6 +889,16 @@ async def get_fanart_api_key(
     if not even_off and "fanart" in await get_services_off(db):
         return None, None
     return await _stored_fanart_api_key(db, settings)
+
+
+async def get_listenbrainz_token(
+    db: AsyncSession, settings: Settings, *, even_off: bool = False
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """As stored or from the environment, unless an admin has switched the service off
+    (`even_off`: all the same, for the page that shows what's set)."""
+    if not even_off and "listenbrainz" in await get_services_off(db):
+        return None, None
+    return await _stored_listenbrainz_token(db, settings)
 
 
 async def get_acoustid_api_key(

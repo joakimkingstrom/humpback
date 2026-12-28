@@ -9264,6 +9264,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/listenbrainz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Listenbrainz
+         * @description Whether there's a ListenBrainz token to ask how popular tracks are with, and from
+         *     where.
+         */
+        get: operations["get_listenbrainz_api_admin_listenbrainz_get"];
+        /**
+         * Put Listenbrainz
+         * @description Set (after checking it with ListenBrainz) or clear the token. A new one is put to use
+         *     right away.
+         */
+        put: operations["put_listenbrainz_api_admin_listenbrainz_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/unsplash": {
         parameters: {
             query?: never;
@@ -23816,6 +23842,14 @@ export interface components {
             popularity: number;
             /** Current Rank */
             current_rank: number;
+        };
+        /**
+         * PopularityTokenIn
+         * @description A ListenBrainz account's user token.
+         */
+        PopularityTokenIn: {
+            /** Api Key */
+            api_key?: string | null;
         };
         /**
          * Preferences
@@ -46757,6 +46791,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcoustIdKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_listenbrainz_api_admin_listenbrainz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+        };
+    };
+    put_listenbrainz_api_admin_listenbrainz_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PopularityTokenIn"];
             };
         };
         responses: {

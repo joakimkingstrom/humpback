@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     lastfm_shared_secret: SecretStr | None = None
     lastfm_api_url: str = "https://ws.audioscrobbler.com/2.0/"
     listenbrainz_api_url: str = "https://api.listenbrainz.org"
+    # Asking ListenBrainz how popular tracks are: any account's user token (or set on Settings →
+    # Services by an admin; that wins). People's own scrobbling has their own tokens.
+    listenbrainz_token: SecretStr | None = None
     librefm_api_url: str = "https://libre.fm/2.0/"
 
     # Artwork. fanart.tv key can also be set on Settings by an admin (that value wins).

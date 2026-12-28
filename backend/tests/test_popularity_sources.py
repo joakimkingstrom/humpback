@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 
 from humpback import popularity_sources as sources
+from humpback.api.routes import admin
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import NetworkFilled, Track
@@ -22,6 +23,7 @@ from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _library
 
 ONE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+TOKEN = "12345678-abcd-4abc-8abc-1234567890ab"
 OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
 
@@ -58,13 +60,18 @@ async def test_asks_again_when_the_answer_cannot_be_read(monkeypatch: pytest.Mon
         return answers.pop(0)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
-        assert await sources.ask(http, "https://lb.example/", ONE) == {"hit": 9}
+        assert await sources.ask(http, "https://lb.example/", TOKEN, ONE) == {"hit": 9}
+        assert seen[0].headers["authorization"] == f"Token {TOKEN}"
         assert seen[0].url.path == f"/1/popularity/top-recordings-for-artist/{ONE}"
         answers = [httpx.Response(400, json={"code": 400})]
-        assert await sources.ask(http, "https://lb.example", ONE) == {}
+        assert await sources.ask(http, "https://lb.example", TOKEN, ONE) == {}
         answers = [httpx.Response(500), httpx.Response(500)]
         with pytest.raises(sources.SourceError):
-            await sources.ask(http, "https://lb.example", ONE)
+            await sources.ask(http, "https://lb.example", TOKEN, ONE)
+        # (Refused: said at once, not asked again.)
+        answers = [httpx.Response(401, json={"code": 401})]
+        with pytest.raises(sources.TokenRefused):
+            await sources.ask(http, "https://lb.example", TOKEN, ONE)
 
 
 @pytest.mark.db
@@ -138,6 +145,28 @@ async def test_fills_what_has_no_number(
                 {"at": dt.datetime.now(dt.UTC) - dt.timedelta(days=days)},
             )
             await db.commit()
+
+    # Without a token nothing's asked. One is checked before it's kept, and put to use at once.
+    assert await run() == (0, 0)
+    lb = "https://api.listenbrainz.org/1/validate-token"
+    plex.router.get(lb).mock(return_value=httpx.Response(200, json={"valid": False}))
+    url = "/api/admin/listenbrainz"
+    refused = await owner.put(url, json={"api_key": TOKEN}, headers=CSRF)
+    assert (refused.status_code, "accept" in refused.json()["detail"]) == (400, True)
+    assert (await owner.put(url, json={"api_key": "nonsense"}, headers=CSRF)).status_code == 422
+    assert (await owner.get(url)).json() == {"configured": False, "source": None}
+    plex.router.get(lb).mock(
+        return_value=httpx.Response(200, json={"valid": True, "user_name": "someone"})
+    )
+    enqueued: list[bool] = []
+
+    async def enqueue() -> None:
+        enqueued.append(True)
+
+    monkeypatch.setattr(admin, "enqueue_popularity_lookup", enqueue)
+    kept = await owner.put(url, json={"api_key": TOKEN}, headers=CSRF)
+    assert kept.json() == {"configured": True, "source": "settings"}
+    assert enqueued == [True] and TOKEN not in kept.text
 
     # Off: nothing's asked.
     await owner.put("/api/admin/services/listenbrainz", json={"enabled": False}, headers=CSRF)

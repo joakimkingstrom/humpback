@@ -30,6 +30,7 @@ from humpback.db.instance import (
     get_jambase_api_key,
     get_jambase_usage,
     get_lastfm_api_key,
+    get_listenbrainz_token,
     get_musicbrainz_contact,
     get_setlistfm_api_key,
     get_spotify_app,
@@ -170,6 +171,11 @@ async def instance_connections(
     )
     simple(
         "AcoustID", (await get_acoustid_api_key(db, settings))[0] is not None, f"{SERVICES}/music"
+    )
+    simple(
+        "ListenBrainz (popularity)",
+        (await get_listenbrainz_token(db, settings))[0] is not None,
+        f"{SERVICES}/music",
     )
     # (Nothing is sent to MusicBrainz without a contact: covers, releases and band members
     # wait for it, so admins are told.)

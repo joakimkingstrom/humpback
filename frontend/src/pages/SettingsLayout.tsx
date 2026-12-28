@@ -17,6 +17,7 @@ import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
 import { CoverSourcesCard } from '../components/CoverSourcesCard'
+import { ListenBrainzTokenCard } from '../components/ListenBrainzTokenCard'
 import { LyricsSourcesCard } from '../components/LyricsSourcesCard'
 import { DataThistleCard } from '../components/DataThistleCard'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
@@ -277,6 +278,12 @@ function MusicServices() {
           configured: Boolean(musicBrainz.data?.source),
         },
         { id: 'acoustid', name: 'AcoustID', about: 'Identifying files by what they sound like.', card: <AcoustIdKeyCard /> },
+        {
+          id: 'listenbrainz',
+          name: 'ListenBrainz',
+          about: 'How popular tracks are, where the library doesn’t know. It needs an account’s token.',
+          card: <ListenBrainzTokenCard />,
+        },
         {
           id: 'secondhandsongs',
           name: 'SecondHandSongs',

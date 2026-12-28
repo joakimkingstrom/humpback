@@ -41,6 +41,7 @@ from humpback.api.schemas import (
     MusicBrainzContactIn,
     MusicBrainzContactOut,
     PopularityPreviewItem,
+    PopularityTokenIn,
     ServiceEnabledIn,
     ServiceOut,
     ServiceUseOut,
@@ -78,6 +79,7 @@ from humpback.db.instance import (
     get_lastfm_api_key,
     get_lastfm_shared_secret,
     get_library_settings,
+    get_listenbrainz_token,
     get_musicbrainz_contact,
     get_services_off,
     get_setlistfm_api_key,
@@ -99,6 +101,7 @@ from humpback.db.instance import (
     set_jambase_api_key,
     set_lastfm_api_key,
     set_library_settings,
+    set_listenbrainz_token,
     set_musicbrainz_contact,
     set_service_off,
     set_setlistfm_api_key,
@@ -116,11 +119,11 @@ from humpback.history.lastfm import (
     LastFmClient,
     LastFmError,
 )
-from humpback.history.listenbrainz import ScrobbleServiceError
+from humpback.history.listenbrainz import ListenBrainzClient, ScrobbleServiceError
 from humpback.live import datathistle, jambase, ticketmaster
 from humpback.origins import add as allow_origin
 from humpback.sync.popularity import preview_artist_ranking
-from humpback.worker import enqueue_popularity_recompute
+from humpback.worker import enqueue_popularity_lookup, enqueue_popularity_recompute
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -575,6 +578,37 @@ async def put_acoustid(
     await set_acoustid_api_key(db, settings, body.api_key)
     await db.commit()
     return await get_acoustid(db, admin, settings)
+
+
+@router.get("/listenbrainz", response_model=AcoustIdKeyOut)
+async def get_listenbrainz(db: DbDep, _: AdminDep, settings: SettingsDep) -> AcoustIdKeyOut:
+    """Whether there's a ListenBrainz token to ask how popular tracks are with, and from
+    where."""
+    token, source = await get_listenbrainz_token(db, settings, even_off=True)
+    return AcoustIdKeyOut(configured=token is not None, source=source)
+
+
+@router.put("/listenbrainz", response_model=AcoustIdKeyOut)
+async def put_listenbrainz(
+    body: PopularityTokenIn, db: DbDep, admin: AdminDep, settings: SettingsDep, http: HttpDep
+) -> AcoustIdKeyOut:
+    """Set (after checking it with ListenBrainz) or clear the token. A new one is put to use
+    right away."""
+    if body.api_key:
+        client = ListenBrainzClient(http, settings.listenbrainz_api_url, body.api_key)
+        try:
+            known = await client.validate()
+        except ScrobbleServiceError as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        if known is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "ListenBrainz doesn't accept this token."
+            )
+    await set_listenbrainz_token(db, settings, body.api_key)
+    await db.commit()
+    if body.api_key:
+        await enqueue_popularity_lookup()
+    return await get_listenbrainz(db, admin, settings)
 
 
 @router.get("/unsplash", response_model=AcoustIdKeyOut)

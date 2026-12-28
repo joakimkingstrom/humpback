@@ -334,6 +334,22 @@ export function useAcoustIdKey(enabled: boolean) {
   return useQuery({ queryKey: ['admin', 'acoustid'], enabled, queryFn: () => unwrap(api.GET('/api/admin/acoustid')) })
 }
 
+/** The token ListenBrainz is asked with for how popular tracks are. */
+export function useListenBrainzToken() {
+  return useQuery({ queryKey: ['admin', 'listenbrainz'], queryFn: () => unwrap(api.GET('/api/admin/listenbrainz')) })
+}
+
+export function useSetListenBrainzToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (token: string | null) => unwrap(api.PUT('/api/admin/listenbrainz', { body: { api_key: token } })),
+    onSuccess: (data) => {
+      qc.setQueryData(['admin', 'listenbrainz'], data)
+      qc.invalidateQueries({ queryKey: ['servers'] })
+    },
+  })
+}
+
 export function useSetAcoustIdKey() {
   const qc = useQueryClient()
   return useMutation({
