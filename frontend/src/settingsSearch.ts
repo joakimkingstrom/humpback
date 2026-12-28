@@ -181,6 +181,12 @@ export const TABS: Tab[] = [
             ],
           },
           {
+            slug: 'backup',
+            label: 'Backup',
+            who: 'admin',
+            keywords: 'back up backups restore download copy database export safe',
+          },
+          {
             slug: 'tailscale',
             label: 'Tailscale',
             who: 'admin',

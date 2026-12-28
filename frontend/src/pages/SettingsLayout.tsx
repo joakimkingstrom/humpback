@@ -80,6 +80,7 @@ import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts } f
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
+import { BackupPage } from './BackupPage'
 import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
@@ -357,6 +358,7 @@ const VIEWS: Record<string, () => ReactNode> = {
   ),
   'common/services/plugins': () => <PluginsPage />,
   'common/services/other': () => <OtherServices />,
+  'common/backup': () => <BackupPage />,
   'common/tailscale': () => <TailscalePage />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,
   'explore/playlist-images/services': () => <Columns left={<UnsplashKeyCard />} right={null} />,

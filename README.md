@@ -125,28 +125,31 @@ Your music folder (`MUSIC_MOUNT`, plus `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for m
 
 ### Backups
 
-Back up regularly, and before every update:
+Back up regularly, and before every update. **Settings → Backup** makes one file with the database (ratings, history, playlists, accounts, and settings), and the pictures and fonts kept on the server. Download it, or keep it in your music folder, in `.humpback-backup`.
 
-- **The database** (ratings, history, playlists, and settings), with Humpback running:
+These aren't in it, so keep copies of them yourself:
 
-  ```bash
-  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > humpback.dump
-  ```
-
-  To restore it, stop the web app and the worker (`docker compose stop frontend worker`), then run:
-
-  ```bash
-  docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < humpback.dump
-  ```
-
-  Then start them again (`docker compose start frontend worker`).
-- **The `data` volume** (fonts, uploads, logo packs, previews, and video covers), for example:
-
-  ```bash
-  docker run --rm -v humpback_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/humpback-data.tgz -C /data .
-  ```
-
+- **`.env`**. Without its `APP_SECRET_KEY`, a restore can't read the saved keys and tokens for other services.
 - **Your music files**, if you've allowed Humpback to change them (in a folder's settings, under **Settings → Library → Folders**). You can undo every change from Tag history, but that isn't a backup.
+- **The sonic analysis's own results** (the `sonic` volume). The analyser makes them again, which can take days for a large library.
+
+Keep the file private: it holds everyone's history and accounts.
+
+To restore a backup, stop Humpback, restore the file, and start again. Everything in Humpback is replaced by what's in the backup.
+
+```bash
+docker compose stop frontend worker echo
+docker compose run --rm worker humpback restore /music/.humpback-backup/FILE
+docker compose up -d
+```
+
+For a file you've downloaded, put it beside `compose.yaml`, and use this as the second line:
+
+```bash
+docker compose run --rm -v "$PWD":/backup:ro worker humpback restore /backup/FILE
+```
+
+The same version of Humpback can restore it, or a newer one. If a restore fails, the database stays as it was.
 
 ### Who can sign in
 
