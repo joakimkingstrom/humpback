@@ -92,7 +92,7 @@ const editorFile = (id: number, key: number, title: string, number: number, extr
     artist: ['Radiohead'],
     album: ['OK Computer'],
     albumartist: ['Radiohead'],
-    tracknumber: [String(number)],
+    tracknumber: [numbered(number)],
     discnumber: ['1'],
     date: ['1997'],
     ...extra,
@@ -124,6 +124,8 @@ const compare = {
 }
 
 let owner = true
+/** How the files write a track's number. */
+let numbered = (n: number) => String(n)
 let editFails = false
 let history: unknown[] = []
 const closed = vi.fn()
@@ -154,6 +156,7 @@ const fetchMock = vi.fn(async (input: Request) => {
 
 beforeEach(() => {
   owner = true
+  numbered = String
   editFails = false
   history = []
   forgetSaved()
@@ -194,6 +197,18 @@ describe('The info panel', () => {
     expect(within(release).getByText('GBAYE9700368')).toBeInTheDocument()
     const file = within(dialog).getByRole('region', { name: 'The file' })
     expect(within(file).getByText('FLAC, 16-bit, 44.1 kHz, stereo')).toBeInTheDocument()
+  })
+
+  it('says out of how many once, whether or not the file does', async () => {
+    open()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    expect((await screen.findAllByDisplayValue('1'))[0]).toHaveAccessibleDescription('of 2')
+    cleanup()
+    numbered = (n) => `${n}/2`
+    open()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Tags' }))
+    expect(await screen.findByDisplayValue('1/2')).not.toHaveAccessibleDescription()
+    expect(screen.queryByText('/ 2')).toBeNull()
   })
 
   it('opens the album from a track, then another track, and goes back', async () => {

@@ -65,7 +65,17 @@ function open() {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  const own = { ...getPlayerState(), libraryId: 1, queueId: 7, items: [item], index: 0, total: 1, status: 'playing', duration: 383 }
+  const own = {
+    ...getPlayerState(),
+    label: 'OK Computer',
+    libraryId: 1,
+    queueId: 7,
+    items: [item],
+    index: 0,
+    total: 1,
+    status: 'playing',
+    duration: 383,
+  }
   say({ type: 'state', state: { own, shown: null, controlled: null, others: [] }, sentAt: Date.now() })
   return router
 }
@@ -80,6 +90,7 @@ it('shows what plays, laid out by its size, and hands each press over', async ()
   // The queue takes the cover's place, and the small cover puts it back.
   fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
   expect(screen.getByRole('region', { name: 'Queue' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Save this session/ })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Back to the cover' }))
   expect(screen.queryByRole('region', { name: 'Queue' })).toBeNull()
   // The app's pages open in the window that plays.
@@ -90,6 +101,14 @@ it('shows what plays, laid out by its size, and hands each press over', async ()
   size(200, 200)
   expect(screen.queryByRole('button', { name: 'Shuffle' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+})
+
+it('on its side, says where it plays from once there’s room', () => {
+  size(640, 245)
+  open()
+  expect(screen.queryByText('Playing from OK Computer')).toBeNull()
+  size(720, 360)
+  expect(screen.getByText('Playing from OK Computer')).toBeTruthy()
 })
 
 it('says when nothing plays', () => {
