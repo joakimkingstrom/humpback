@@ -878,6 +878,16 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A folder picture (cover.jpg) is written beside itself under a hidden name (`.cover.jpg.humpback`) and then moved over, so it's whole or not there. When the write or the move failed (a full disk), that hidden file stayed in the music folder. Now it's removed (`pictures.write_whole`, which the picture store and the thumbnails use too).
 - `tests/test_pictures.py` covers what the picture code does when things aren't as it expects: broken and unsupported files, read-only files, a cover that changed since the scan, sources that went or changed, paths and links out of the music folder, failed writes, and Ogg, ID3v2.3 and PNG-in-M4A covers.
 
+## The mini window (28 Dec)
+
+Now playing in a small window of its own, opened from the right end of the play bar. It replaced the mini player the bar used to shrink into.
+
+- **It's one page, `/mini?with=<id>`** (`pages/MiniPage.tsx`), outside the app's frame, made of Now playing's own parts. What it shows goes by its size (`player/miniLayout.ts`): under 260 × 200 just the cover, with the buttons over it under the pointer; in between as on the iPhone, upright or on its side, where the lyrics, the queue, or About take the cover's place; from 900 × 480 the whole Now playing screen with its sidebar. Upright, the rating goes first when it's short of room, then the row of small buttons.
+- **It plays nothing.** The window that opened it does, and tells it what's playing on a `BroadcastChannel` (`player/mini.ts`): everything when something changes, only the place in the track otherwise. Every control in `player/engine.ts` and `player/playingOn.ts` that the page can reach starts with `relayed(…)` (`player/relay.ts`), which in the mini window hands the press back to the window that plays. A new control needs that line, its name in `RelayedAction`, and its function in `ACTIONS`.
+- **The id is the window's own.** It's put in `sessionStorage` only as the page goes and taken out as it loads, so a reload finds its mini window again and a copied tab doesn't answer the same one.
+- **Which window**: picture-in-picture (`documentPictureInPicture`) where the browser has it, which stays over the others, with the page in a frame in it; else an ordinary small window. So `/mini` is the one page that may be framed, and only by the app itself (`frame-ancestors 'self'`; every other page says `'none'`).
+- **Its links open in the window that plays**, and so do its menus' "Go to the artist" and the like. The size is kept in the browser.
+
 ## Now playing: the corner's controls in one button (5 Dec)
 
 - The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.

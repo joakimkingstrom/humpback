@@ -163,7 +163,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
       role="menu"
       aria-label="DJ"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
+      className="z-50 max-h-[70vh] w-[min(360px,calc(100vw-16px))] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
     >
       <DjList
         intro={analysed ? 'Plays along with what’s playing: its tracks go in after yours as they start.' : NO_ANALYSIS_ABOUT}
@@ -227,7 +227,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
         role="menu"
         aria-label="The radio’s DJ"
         style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-        className="z-50 w-[360px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
+        className="z-50 w-[min(360px,calc(100vw-16px))] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
       >
         <DjList
           intro={`The DJ on ${st.name}. A new DJ replaces the last one’s tracks, and the radio’s stay. The energy arc chooses new ones.`}
@@ -253,7 +253,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       role="dialog"
       aria-label="The radio’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
-      className="z-50 w-[360px] space-y-4 overflow-y-auto rounded-xl border border-border glass bg-surface p-4 text-text shadow-2xl"
+      className="z-50 w-[min(360px,calc(100vw-16px))] space-y-4 overflow-y-auto rounded-xl border border-border glass bg-surface p-4 text-text shadow-2xl"
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>

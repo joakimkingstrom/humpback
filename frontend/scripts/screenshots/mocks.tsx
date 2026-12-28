@@ -1400,7 +1400,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 localStorage.setItem('humpback-play-mode', '1')
 if (DEMO) {
   // The page asked for (the site sends every address here), Play's home at the top.
-  if (location.pathname === '/' || !/^\/(play|library|settings|history|gigs|profile)/.test(location.pathname))
+  if (location.pathname === '/' || !/^\/(play|library|settings|history|gigs|profile|mini)/.test(location.pathname))
     history.replaceState(null, '', '/play')
 } else {
   const page = location.pathname

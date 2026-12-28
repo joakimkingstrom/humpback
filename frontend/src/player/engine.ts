@@ -27,6 +27,7 @@ import {
 import { onPreviewPlay, stopAudio } from '../audio'
 import { log, named, secs } from './devLog'
 import { playerName } from './playerName'
+import { relayed, relaying } from './relay'
 import { canStartSound, NEEDS_A_CLICK, refusedToStart } from './startSound'
 import {
   fadeIn,
@@ -207,6 +208,14 @@ export function subscribePlayer(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** In the mini window (player/mini.ts): show this, the state of the window that plays. */
+export function showState(next: PlayerState) {
+  shownAt = performance.now()
+  state = next
+  listeners.forEach((l) => l())
+}
+let shownAt = 0
+
 /** The player's state, for React. */
 export function usePlayer(): PlayerState {
   return useSyncExternalStore(subscribePlayer, getPlayerState, getPlayerState)
@@ -214,6 +223,7 @@ export function usePlayer(): PlayerState {
 
 /** A track was rated (its stars in the bar or now playing): the queue's copy follows. */
 export function setItemRating(itemKey: number, rating: number | null) {
+  if (relayed('setItemRating', itemKey, rating)) return
   if (!state.items.some((x) => x.item_key === itemKey)) return
   set({ items: state.items.map((x) => (x.item_key === itemKey ? { ...x, user_rating: rating } : x)) })
 }
@@ -347,6 +357,7 @@ function wire(deck: Deck, n: number) {
 /** Where the playing song is, right now (smoother than the state's position: karaoke's words
  * fill by it). Casting: the TV's last word, and the time since. */
 export function playingTime(): number {
+  if (relaying()) return state.position + (state.status === 'playing' ? (performance.now() - shownAt) / 1000 : 0)
   if (remote) return heard.t + (state.status === 'playing' ? (performance.now() - heard.at) / 1000 : 0)
   return decks ? playing().el.currentTime : state.position
 }
@@ -1662,6 +1673,7 @@ function keepBefore() {
 /** Go back to what played before what's playing was started, where it was. What's playing now
  * is kept in its place, so going back again returns to it. */
 export async function goBack(): Promise<void> {
+  if (relayed('goBack')) return
   const b = before
   if (!b) return
   before = null
@@ -1776,6 +1788,7 @@ let tuning: Promise<void> = Promise.resolve()
  * change its DJ: only the last one's tracks that haven't played go, and the new one starts with
  * what's playing now (the energy arc has new ones picked too). (The server does it.) */
 export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument' | 'dj'>>): Promise<void> {
+  if (relayed('tuneStation', turned)) return Promise.resolve()
   const st = state.station
   if (!st) return Promise.resolve()
   set({ station: { ...st, spec: { ...st.spec, ...turned } } })
@@ -1799,6 +1812,7 @@ export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dia
  * different DJ (or none) first takes out the tracks the last one put in that haven't played
  * yet; the one playing stays. (The server does it, and keeps the choice for what's next.) */
 export function setGuestDj(dj: GuestDj | null): Promise<void> {
+  if (relayed('setGuestDj', dj)) return Promise.resolve()
   set({ guestDj: dj })
   preferredDj = dj
   djChange = djChange.then(async () => {
@@ -1850,6 +1864,7 @@ export async function queueSongs(libraryId: number, itemKeys: number[], where: '
  * playing song and any MOAR! added before it, in that order (the server picks it and puts it
  * in). */
 export async function moar(): Promise<void> {
+  if (relayed('moar')) return
   const item = current()
   if (!item || state.libraryId === null || state.queueId === null) return
   const [libraryId, queueId] = [state.libraryId, state.queueId]
@@ -2016,6 +2031,7 @@ const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 let noteTimer: ReturnType<typeof setTimeout> | undefined
 /** A passing word in the bar (a few seconds; longer with something to do about it). */
 export function showNote(text: string, action: { label: string; run: () => void } | null = null) {
+  if (relayed('showNote', text, action)) return
   clearTimeout(noteTimer)
   set({ note: text, noteAction: action })
   noteTimer = setTimeout(() => set({ note: null, noteAction: null }), action ? 8000 : 4500)
@@ -2023,6 +2039,7 @@ export function showNote(text: string, action: { label: string; run: () => void 
 
 /** The note gone (its action done, say). */
 export function hideNote() {
+  if (relayed('hideNote')) return
   clearTimeout(noteTimer)
   set({ note: null, noteAction: null })
 }
@@ -2241,6 +2258,7 @@ export function radioLike(player: { station: PlayingStation | null } = state): b
 
 /** Repeat: off, all, this track, and round again. On a radio, just off and this track. */
 export function cycleRepeat() {
+  if (relayed('cycleRepeat')) return
   if (radioLike()) return
   if (state.radio) set({ repeat: state.repeat === 'off' ? 'one' : 'off' })
   else set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
@@ -2266,6 +2284,7 @@ export async function toggleShuffle() {
 
 /** Stop and close the player (the bar goes). */
 export function stop() {
+  if (relayed('stop')) return
   closePlayer(false)
 }
 
@@ -2300,10 +2319,12 @@ function closePlayer(taken: boolean) {
 
 /** Say something went wrong (in the bar, or on its own when nothing's playing). */
 export function showError(message: string) {
+  if (relayed('showError', message)) return
   set({ error: message })
 }
 
 export function dismissError() {
+  if (relayed('dismissError')) return
   set({ error: null })
 }
 

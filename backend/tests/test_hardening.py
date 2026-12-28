@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI, Request
-from starlette.responses import PlainTextResponse
+from starlette.responses import HTMLResponse, PlainTextResponse
 from starlette.types import Receive, Scope, Send
 
 from humpback.api.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
@@ -33,6 +33,16 @@ async def test_hsts_only_over_https(hsts: bool, expected: str | None) -> None:
         resp = await c.get("/")
     assert resp.headers.get("strict-transport-security") == expected
     assert resp.headers["x-frame-options"] == "DENY"
+
+
+async def test_only_the_mini_window_can_be_in_a_frame_and_only_in_the_apps_own() -> None:
+    app = SecurityHeadersMiddleware(HTMLResponse("<p>ok</p>"), hsts=False)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        mini, page = await c.get("/mini?with=abc"), await c.get("/library")
+    assert mini.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in mini.headers["content-security-policy"]
+    assert page.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
 
 
 def _limited() -> httpx.AsyncClient:

@@ -75,6 +75,7 @@ const { DiscoverPage } = pages(() => import('./pages/DiscoverPage'), 'DiscoverPa
 const { TagEditingPage } = pages(() => import('./pages/TagEditingPage'), 'TagEditingPage')
 const { TagPage } = pages(() => import('./pages/TagPage'), 'TagPage')
 const { TvPage } = pages(() => import('./pages/TvPage'), 'TvPage')
+const { MiniPage } = pages(() => import('./pages/MiniPage'), 'MiniPage')
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -101,6 +102,8 @@ const router = createBrowserRouter([
   { path: '/app-sign-in', element: <AppSignInPage /> },
   // The TV window: what the player in another window plays, big, for a TV.
   { path: '/tv', element: <TvPage /> },
+  // The mini window: just Now playing, for the player in the window that opened it.
+  { path: '/mini', element: <MiniPage /> },
   {
     element: <Layout />,
     children: [
@@ -201,8 +204,9 @@ registerServiceWorker()
 // (The equaliser keeps one per output, where the output's name is known.)
 followOutput()
 loadTheRest()
-// (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
-connectNative(queryClient, (path) => void router.navigate(path))
+// (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing. Not in
+// the mini window, which only shows what the window that plays does.)
+if (window.location.pathname !== '/mini') connectNative(queryClient, (path) => void router.navigate(path))
 
 function Waiting() {
   return (

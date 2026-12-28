@@ -283,7 +283,7 @@ export const TABS: Tab[] = [
             slug: 'layout',
             label: 'Layout',
             keywords:
-              'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
+              'sidebar cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
           {

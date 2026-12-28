@@ -381,8 +381,7 @@ input[type='checkbox']:disabled {
   }
 }
 
-/* The progress line (straight along the bar's top, or a ring round the mini player's cover):
-   the track, and the played part over it; both grow under the pointer. */
+/* The progress line (along the bar's top): the track, and the played part over it; both grow under the pointer. */
 .np-track {
   stroke: var(--color-border);
   stroke-width: 3px;
@@ -920,8 +919,7 @@ body.sizing .side-panel {
   }
 }
 
-/* The bar with the song's curve along its top: the plain line steps aside (it's back for the
-   mini player's ring) */
+/* The bar with the song's curve along its top: the plain line steps aside */
 .np-curved .np-track,
 .np-curved .np-played {
   opacity: 0;

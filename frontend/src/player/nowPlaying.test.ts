@@ -7,7 +7,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-it('opened by a key (O), it grows from the cover in the bar or the mini player, as a click on it does', () => {
+it('opened by a key (O), it grows from the cover in the bar, as a click on it does', () => {
   const cover = document.createElement('div')
   cover.dataset.npCover = ''
   cover.getBoundingClientRect = () => ({
