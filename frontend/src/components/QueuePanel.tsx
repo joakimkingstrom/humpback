@@ -30,12 +30,15 @@ export function QueueList({
   pinned,
   onSaved,
   heading = true,
+  saving = true,
 }: {
   player: PlayerState
   pinned: boolean
   onSaved?: () => void
   /** Its heading, with the pin (not in now playing's panel, whose tab names it). */
   heading?: boolean
+  /** Whether the session can be saved from here (not in the mini window). */
+  saving?: boolean
 }) {
   // (Saved sessions are in Play's sidebar.)
   const { sidebar } = usePlayerSettings()
@@ -112,7 +115,7 @@ export function QueueList({
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
       {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
       {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ adds more tracks automatically</p>}
-      {sidebar && now && (
+      {saving && sidebar && now && (
         <>
           {/* (Room between the last line and Save this session, however long the queue.) */}
           <span aria-hidden className="h-4 shrink-0" />

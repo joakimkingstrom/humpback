@@ -319,6 +319,7 @@ export function NowPlayingScreen({
           tab={panel ?? shownTab}
           open={panel !== null}
           onBroadcast={canBroadcast ? () => setStarting(true) : null}
+          saving={!mini}
         />
       )}
       {starting && <BroadcastDialog libraryId={libraryId} onClose={() => setStarting(false)} />}
@@ -845,18 +846,15 @@ function Info({
   const navigate = useNavigate()
   const settings = usePlayerSettings()
   const other = useControlled()
-  const lyrics = useLyrics(libraryId, item.item_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
     closeNowPlaying()
     navigate(to)
   }
-  const label = formatLabel(item)
-  const lyricKind = lyrics.data?.kind
   return (
     <div className="space-y-6">
       <div className="min-w-0">
-        {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
+        <PlayingFrom player={player} className="mb-2" />
         <h2
           className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
           {...menuProps({
@@ -925,20 +923,7 @@ function Info({
             onRated={(r) => setItemRating(item.item_key, r)}
           />
           <span className="flex-1" />
-          {(lyricKind === 'word' || lyricKind === 'synced') && (
-            <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
-              <button
-                type="button"
-                onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
-                data-grade={lyricKind === 'word' ? 'best' : 'good'}
-                className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
-              >
-                {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
-              </button>
-            </Tooltip>
-          )}
-          <FriendBadge item={item} big />
-          {label && <FormatBadge item={item} big />}
+          <TrackPills libraryId={libraryId} item={item} panel={panel} />
         </div>
         {item.cover_of?.artist && (
           <div className="mt-2 flex min-w-0">
@@ -1018,6 +1003,35 @@ function Info({
   )
 }
 
+/** "Playing from OK Computer": the album, the playlist, or the radio it came from. */
+export function PlayingFrom({ player, className = '' }: { player: PlayerState; className?: string }) {
+  if (!player.label) return null
+  return <p className={`${className} text-xs font-semibold uppercase tracking-wider text-muted`}>Playing from {player.label}</p>
+}
+
+/** Beside the stars: its lyrics (a click shows them), whose library it's from, and its format. */
+export function TrackPills({ libraryId, item, panel }: { libraryId: number; item: QueueItem; panel: NowPlayingPanel | null }) {
+  const lyricKind = useLyrics(libraryId, item.item_key).data?.kind
+  return (
+    <>
+      {(lyricKind === 'word' || lyricKind === 'synced') && (
+        <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
+          <button
+            type="button"
+            onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
+            data-grade={lyricKind === 'word' ? 'best' : 'good'}
+            className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
+          >
+            {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
+          </button>
+        </Tooltip>
+      )}
+      <FriendBadge item={item} big />
+      {formatLabel(item) && <FormatBadge item={item} big />}
+    </>
+  )
+}
+
 /** The track info at a scale (it grows and shrinks with the cover): drawn at its own size and
  * scaled, in a box as big as it looks, so the row lays out around what's seen. (A transform,
  * not zoom: its menus and the progress line measure where things are on screen.) */
@@ -1058,7 +1072,7 @@ export function InfoScaled({ scale, box, children }: { scale: number; box: RefOb
  * when it's there (its album, else its artist), else to the original on its source. Linking in
  * the library, a small info icon beside it still goes to the source (SecondHandSongs asks to be
  * linked to). */
-function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
+export function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
@@ -1325,6 +1339,7 @@ function Panel({
   tab,
   open,
   onBroadcast,
+  saving,
 }: {
   libraryId: number
   item: QueueItem
@@ -1333,6 +1348,8 @@ function Panel({
   open: boolean
   /** Start a broadcast (null: they're not allowed, and there's no tab). */
   onBroadcast: (() => void) | null
+  /** Whether the queue has Save this session. */
+  saving: boolean
 }) {
   const pw = useWidth('np')
   return (
@@ -1355,7 +1372,7 @@ function Panel({
             <BroadcastPanel libraryId={libraryId} onStart={onBroadcast} />
           ) : (
             // (The tab names it: no heading, and no pinning beside the page from here.)
-            <QueueList player={player} pinned heading={false} />
+            <QueueList player={player} pinned heading={false} saving={saving} />
           )}
         </div>
       </FlagArea>

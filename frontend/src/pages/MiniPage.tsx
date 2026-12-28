@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { useBlocker, useSearchParams } from 'react-router'
+import { useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { useAppLook } from '../appLook'
 import { keys, usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
@@ -9,7 +9,7 @@ import { About, LyricsView } from '../components/AboutLyrics'
 import { Mark } from '../components/Mark'
 import { MiniFrame } from '../components/MiniFrame'
 import { Note } from '../components/Note'
-import { NowPlayingScreen, Progress } from '../components/NowPlaying'
+import { CoverNote, NowPlayingScreen, PlayingFrom, Progress, TrackPills } from '../components/NowPlaying'
 import { PlayerIcon } from '../components/PlayingOn'
 import { QueueList } from '../components/QueuePanel'
 import { MoreButton, QuickMenu } from '../components/QuickMenu'
@@ -185,23 +185,38 @@ function Tall({ w, h, ...all }: Parts & { w: number; h: number }) {
   )
 }
 
+/** Beside the cover, the rows stay together, level with its middle, as in Now playing. */
 function Wide({ w, h, ...all }: Parts & { w: number; h: number }) {
   const { player, item, libraryId } = all
-  const size = wideLayout(w, h)
+  const navigate = useNavigate()
+  const size = wideLayout(w, h, Boolean(item.cover_of?.artist))
   const panel = inPlace(all.panel)
+  const stars = <Rating item={item} libraryId={libraryId} size="size-6" />
   return (
-    <div className="flex h-full items-center gap-6 pl-[18px] pr-5">
+    <div className="flex h-full items-center justify-center gap-6 pl-[18px] pr-5">
       <div className="flex h-full shrink-0 items-center" style={{ width: size.cover }}>
         {panel ? <InPlace {...all} panel={panel} /> : <Cover item={item} libraryId={libraryId} size={size.cover} />}
       </div>
-      <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-4">
+      <div className="flex shrink-0 flex-col" style={{ width: size.width, gap: size.gap }}>
+        {size.from && <PlayingFrom player={player} className="truncate" />}
         <Names item={item} libraryId={libraryId} small={Boolean(panel)} />
+        {size.pills && (
+          <div className="flex h-6 min-w-0 items-center gap-2">
+            {size.together && <span className="mr-auto">{stars}</span>}
+            <TrackPills libraryId={libraryId} item={item} panel={panel} />
+          </div>
+        )}
+        {size.coverNote && item.cover_of && (
+          <div className="flex h-6 min-w-0 items-center">
+            <CoverNote cover={item.cover_of} go={navigate} />
+          </div>
+        )}
         <Progress player={player} />
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Transport player={player} />
           </div>
-          {size.stars && <Rating item={item} libraryId={libraryId} size="size-6" />}
+          {size.stars && !size.together && stars}
         </div>
         {size.extras && <Extras {...all} panel={panel} />}
       </div>
@@ -235,7 +250,7 @@ function InPlace({ player, item, libraryId, panel }: Parts & { panel: NowPlaying
       ) : panel === 'lyrics' ? (
         <LyricsView libraryId={libraryId} item={item} player={player} />
       ) : (
-        <QueueList player={player} pinned heading={false} />
+        <QueueList player={player} pinned heading={false} saving={false} />
       )}
     </div>
   )

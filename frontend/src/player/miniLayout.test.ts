@@ -28,7 +28,26 @@ describe('the mini window by its size', () => {
   })
 
   it('on its side, keeps room beside the cover', () => {
-    expect(wideLayout(640, 300)).toEqual({ cover: 264, stars: true, extras: true })
-    expect(wideLayout(480, 210)).toMatchObject({ stars: false, extras: false })
+    expect(wideLayout(640, 300)).toMatchObject({ cover: 264, width: 314, stars: true, extras: true })
+    expect(wideLayout(480, 210)).toMatchObject({ stars: false, extras: false, from: false, pills: false })
+  })
+
+  it('on its side, says where it plays from, and shows the pills, as soon as there’s room', () => {
+    expect(wideLayout(640, 250)).toMatchObject({ from: false, pills: false })
+    expect(wideLayout(640, 285)).toMatchObject({ from: true, pills: false })
+    expect(wideLayout(640, 300)).toMatchObject({ from: true, pills: true, together: false })
+    expect(wideLayout(720, 340)).toMatchObject({ from: true, pills: true, together: true, coverNote: false })
+    // A cover's own line goes before the others; higher still, both.
+    expect(wideLayout(720, 310, true)).toMatchObject({ pills: false, coverNote: true })
+    expect(wideLayout(760, 380, true)).toMatchObject({ pills: true, coverNote: true })
+  })
+
+  it('on its side, keeps the rows close together, and inside the window', () => {
+    for (let h = 240; h < 480; h += 10) {
+      const { gap, cover, width } = wideLayout(890, h, true)
+      expect(gap).toBeGreaterThanOrEqual(0)
+      expect(gap).toBeLessThanOrEqual(16)
+      expect(cover + width).toBeLessThan(890)
+    }
   })
 })
