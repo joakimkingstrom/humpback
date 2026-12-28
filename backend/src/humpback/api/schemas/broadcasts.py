@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from humpback.api.schemas.library import AboutTextOut
 from humpback.api.schemas.player import Handover, SkipFade
@@ -14,6 +14,24 @@ from humpback.player.transcode import Quality
 Lasts = Literal["stop", "1", "7"]
 Can = Literal["listen", "request", "add"]
 MOST_LISTENERS = 50
+
+
+def _no_nul(text: str) -> str:
+    if "\x00" in text:
+        raise ValueError("There's a character in it that can't be used")
+    return text
+
+
+def _fits(key: int) -> int:
+    if not -(2**63) <= key < 2**63:
+        raise ValueError("There's nothing with that number")
+    return key
+
+
+# What anyone may send a broadcast, without signing in: only what the database takes, so nonsense
+# is refused (422) before it gets there.
+PlainText = Annotated[str, AfterValidator(_no_nul)]
+AnyKey = Annotated[int, AfterValidator(_fits)]
 
 
 class BroadcastIn(BaseModel):
@@ -157,13 +175,13 @@ class OnAirFound(BaseModel):
 
 
 class OnAirAsk(BaseModel):
-    listener: str = Field(max_length=64, description="Who you are (the line's hello).")
-    key: int
+    listener: PlainText = Field(max_length=64, description="Who you are (the line's hello).")
+    key: AnyKey
     name: str | None = Field(default=None, max_length=60, description="Your name, if you like.")
 
 
 class OnAirVote(BaseModel):
-    listener: str = Field(max_length=64)
+    listener: PlainText = Field(max_length=64)
     on: bool = Field(description="False: taken back.")
 
 
