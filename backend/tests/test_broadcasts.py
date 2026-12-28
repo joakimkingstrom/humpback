@@ -14,11 +14,11 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from sqlalchemy import select, update
 
 from humpback import broadcasts, origins, sharing
-from humpback.api.routes.broadcasts import broadcast_line
+from humpback.api.routes.broadcasts import SAVE_EVERY, _counted, broadcast_line
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
@@ -31,6 +31,7 @@ from humpback.db.models import (
     OwnQueue,
     Track,
 )
+from humpback.db.models.base import utcnow
 from humpback.player import commands
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_own_library import folder  # noqa: F401 - a fixture
@@ -334,6 +335,122 @@ async def test_a_listener_can_only_take_so_much(
             params={"listener": me},
         )
         assert got.status_code == 429
+
+
+async def test_what_is_sent_is_counted_as_its_sent(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Many can be asked for at once, so each stops when the listener, or the address they're at,
+    has had enough."""
+    _, _, queue, token = await _on_air(app, plex, folder, most=1)
+
+    async def body() -> AsyncIterator[bytes]:
+        for _ in range(10):
+            yield b"x" * SAVE_EVERY
+
+    async def taken(me: str, room: int) -> int:
+        left = iter([True] * room)
+        sent = _counted(cast_id, me, body(), lambda: next(left, False))
+        return sum([len(chunk) async for chunk in sent]) // SAVE_EVERY
+
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        async with get_sessionmaker()() as db:
+            cast_id = await db.scalar(select(Broadcast.id))
+        assert cast_id is not None
+        assert await taken(me, 100) == 10
+        assert await taken(me, 3) == 3
+        monkeypatch.setattr(broadcasts, "HEAD_START", 15 * SAVE_EVERY)
+        monkeypatch.setattr(broadcasts, "A_SECOND", 0)
+        assert await taken(me, 100) == 0  # (they've had more than that)
+        # A line that's closed: what it had begun is sent to the end.
+        assert await taken("somebody-else", 100) == 10
+        # The address has a limit of its own, whoever they say they are.
+        monkeypatch.setattr(broadcasts, "HEAD_START", 10**12)
+        url = f"/api/broadcast/{token}/tracks/{queue['items'][0]['item_id']}/stream"
+        monkeypatch.setattr("humpback.api.routes.broadcasts.EACH_TAKES", 1)
+        got = [await client_for(app).get(url, params={"listener": me}) for _ in range(5)]
+        assert [r.status_code for r in got] == [200, 200, 200, 200, 429]
+
+
+async def test_nonsense_is_refused(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    """What the database can't take is the asker's mistake, not the server's."""
+    _, _, queue, token = await _on_air(app, plex, folder, can="request")
+    url = f"/api/broadcast/{token}"
+    stranger = client_for(app)
+    first, huge, nul = queue["items"][0]["item_id"], 2**70, "a\x00b"
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        for path, params in (
+            ("/search", {"listener": me, "q": nul}),
+            ("/search", {"listener": nul, "q": "a"}),
+            (f"/tracks/{first}/stream", {"listener": nul}),
+            ("/line", {"back": nul}),
+            (f"/found/{huge}/cover", {}),
+        ):
+            got = await stranger.get(url + path, params=params)
+            assert got.status_code == 422, path
+        for body in ({"listener": me, "key": huge}, {"listener": nul, "key": 1}):
+            asked = await stranger.post(f"{url}/requests", json=body, headers=CSRF)
+            assert asked.status_code == 422
+        for request, who in ((huge, me), (1, nul)):
+            voted = await stranger.put(
+                f"{url}/requests/{request}/vote", json={"listener": who, "on": True}, headers=CSRF
+            )
+            assert voted.status_code == 422
+
+
+async def test_covers_only_while_requests_are_taken(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, base, queue, token = await _on_air(app, plex, folder, can="request")
+    url = base.removesuffix("/player") + "/broadcast"
+
+    async def picture(*_: Any) -> Response:
+        return Response(b"jpeg", media_type="image/jpeg")
+
+    monkeypatch.setattr("humpback.api.routes.broadcasts._photo", picture)
+    key = next(iter((await _others(queue)).values()))
+    cover = f"/api/broadcast/{token}/found/{key}/cover"
+    stranger = client_for(app)
+    assert (await stranger.get(cover)).status_code == 200
+    await owner.patch(url, json={"requests_open": False}, headers=HEAD)
+    assert (await stranger.get(cover)).status_code == 404
+
+
+async def test_a_line_to_another_process_keeps_the_place(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    _hub: None,
+) -> None:
+    """The old line may only be noticed gone after the new one's open."""
+    _, _, _, token = await _on_air(app, plex, folder)
+    async with Line(token) as line:
+        me = (await line.hears("hello"))["listener"]
+        async with get_sessionmaker()() as db:
+            cast_id = await db.scalar(select(Broadcast.id))
+            assert cast_id is not None
+            touched = utcnow()
+            assert await broadcasts.still_here(db, me)  # (by the new line)
+            await broadcasts.gone(db, me, touched)
+            assert await broadcasts.may_take(db, cast_id, me) is True
+            await broadcasts.gone(db, me, utcnow())
+            assert await broadcasts.may_take(db, cast_id, me) is None
+            assert not await broadcasts.still_here(db, me)
 
 
 async def test_the_quality_is_the_broadcasters_under_the_admins(

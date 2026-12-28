@@ -172,14 +172,25 @@ async def let_in(
     return listener
 
 
-async def still_here(db: AsyncSession, listener: str) -> None:
-    await db.execute(
-        update(BroadcastListener).where(BroadcastListener.id == listener).values(seen_at=utcnow())
+async def still_here(db: AsyncSession, listener: str) -> bool:
+    """Seen just now (False: they've no place any more)."""
+    seen = await db.scalar(
+        update(BroadcastListener)
+        .where(BroadcastListener.id == listener)
+        .values(seen_at=utcnow())
+        .returning(BroadcastListener.id)
     )
+    return seen is not None
 
 
-async def gone(db: AsyncSession, listener: str) -> None:
-    await db.execute(delete(BroadcastListener).where(BroadcastListener.id == listener))
+async def gone(db: AsyncSession, listener: str, touched: dt.datetime) -> None:
+    """Their line closed, which last saw them at `touched`: their place goes, unless they've
+    been seen since, by a line they opened to another of the web processes."""
+    await db.execute(
+        delete(BroadcastListener).where(
+            BroadcastListener.id == listener, BroadcastListener.seen_at <= touched
+        )
+    )
 
 
 async def may_take(db: AsyncSession, broadcast_id: int, listener: str) -> bool | None:

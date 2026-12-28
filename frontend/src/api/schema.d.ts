@@ -10829,7 +10829,7 @@ export interface paths {
         };
         /**
          * Broadcast Found Cover
-         * @description A small cover of a track that can be asked for, or that's waiting.
+         * @description A small cover of a track that can be asked for, or that's waiting: while they're taken.
          */
         get: operations["broadcast_found_cover_api_broadcast__token__found__key__cover_get"];
         put?: never;

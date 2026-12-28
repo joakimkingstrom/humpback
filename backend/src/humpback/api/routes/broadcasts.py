@@ -9,7 +9,7 @@ import datetime as dt
 import logging
 import time
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from typing import Annotated, Any, get_args
 
@@ -21,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import broadcasts, musicbrainz, sharing
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, StreamHttpDep, UserDep
-from humpback.api.ratelimit import rate_limit
+from humpback.api.middleware import RateLimiter
+from humpback.api.ratelimit import _client_key, rate_limit
 from humpback.api.routes.libraries import connection_client, get_connection, playing_client
 from humpback.api.routes.library.parts import _tags_for, about_for
 from humpback.api.routes.player import lyrics_out, stream_converted, stream_file, track_lyrics
@@ -46,6 +47,7 @@ from humpback.api.schemas import (
     OnAirTrack,
     OnAirVote,
 )
+from humpback.api.schemas.broadcasts import AnyKey, PlainText
 from humpback.api.schemas.player import PLAYER_ID
 from humpback.artist_countries import ArtistKey, artist_country
 from humpback.config import Settings
@@ -81,7 +83,11 @@ LINE_FOR_S = 600.0  # a line is closed after this long, and the page opens anoth
 STILL_HERE_S = 20.0  # looked again, seen and something sent, at least this often
 OUT_OF_STEP_MS = 1500  # the place moved by more than this: said again (a seek)
 MOST_LINES = 200  # one broadcast's lines in this process, those waiting for a place included
-SAVE_EVERY = 1_000_000
+SAVE_EVERY = 1_000_000  # bytes
+# What one address may take, however many listeners it says it is: as much as a full room would
+# (in lossless, looking ahead and back) in this long, in SAVE_EVERYs.
+TAKE_S = 600
+EACH_TAKES = 300
 
 _lines: Counter[int] = Counter()
 _here: Counter[str] = Counter()  # each listener's lines (a new one opens before an old one's gone)
@@ -522,7 +528,7 @@ async def broadcast_line(
     db: DbDep,
     settings: SettingsDep,
     back: Annotated[
-        str | None, Query(max_length=64, description="Who you were, to keep your place.")
+        PlainText | None, Query(max_length=64, description="Who you were, to keep your place.")
     ] = None,
     visitor: Annotated[
         str | None,
@@ -551,6 +557,7 @@ async def broadcast_line(
         started = 0.0
         full = False
         kept = False
+        touched = utcnow()
         until = time.monotonic() + LINE_FOR_S
         _lines[cast_id] += 1
         try:
@@ -570,6 +577,7 @@ async def broadcast_line(
                         if listener is None:
                             listener = await broadcasts.let_in(s, cast_id, back, visitor)
                             await s.commit()
+                            touched = utcnow()
                             if listener is not None:
                                 _here[listener] += 1
                                 said.append(f'event: hello\ndata: {{"listener": "{listener}"}}\n\n')
@@ -605,8 +613,11 @@ async def broadcast_line(
                         still_at = time.monotonic() + STILL_HERE_S
                         if listener is not None:
                             async with sessions() as s:
-                                await broadcasts.still_here(s, listener)
+                                there = await broadcasts.still_here(s, listener)
                                 await s.commit()
+                            touched = utcnow()
+                            if not there:  # (their place went: the page asks for another)
+                                return
                         yield ": still here\n\n"
                 kept = True  # (Closed here: their place is theirs for a while.)
         finally:
@@ -618,16 +629,16 @@ async def broadcast_line(
                 if _here[listener] <= 0:
                     del _here[listener]
                     if not kept:
-                        await asyncio.shield(_left(listener))
+                        await asyncio.shield(_left(listener, touched))
 
     return StreamingResponse(
         lines(), media_type="text/event-stream", headers={**SSE_HEADERS, **PUBLIC}
     )
 
 
-async def _left(listener: str) -> None:
+async def _left(listener: str, touched: dt.datetime) -> None:
     async with get_sessionmaker()() as s:
-        await broadcasts.gone(s, listener)
+        await broadcasts.gone(s, listener, touched)
         await s.commit()
 
 
@@ -657,7 +668,9 @@ async def broadcast_stream(
     settings: SettingsDep,
     http: StreamHttpDep,
     cipher: CipherDep,
-    listener: Annotated[str, Query(max_length=64, description="Who you are (the line's hello).")],
+    listener: Annotated[
+        PlainText, Query(max_length=64, description="Who you are (the line's hello).")
+    ],
     convert: Annotated[
         bool, Query(description="The browser can't play the file as it is: send it as AAC.")
     ] = False,
@@ -685,6 +698,15 @@ async def broadcast_stream(
     if convert and (target is None or not target.startswith("aac")):
         target = "aac256" if most in ("original", "cd", "320") else f"aac{most}"  # type: ignore[assignment]
     byte_range = request.headers.get("range")
+    limiter: RateLimiter = request.app.state.rate_limiter
+    sender = f"{cast.id} {_client_key(request)}"
+    room = max(cast.most, 4) * EACH_TAKES
+
+    def has_room() -> bool:
+        return limiter.hit("broadcast-sent", sender, limit=room, window=TAKE_S)
+
+    if not has_room():
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's enough for now")
     client = playing_client(conn, cipher, settings, http)
     track = found.track
     await release(db)  # (converting can take a while)
@@ -692,29 +714,37 @@ async def broadcast_stream(
         resp = await stream_converted(settings, client, track, target, byte_range)
     else:
         resp = await stream_file(client, track, byte_range, None)
-    resp.body_iterator = metered(_counted(listener, resp.body_iterator), None)
+    resp.body_iterator = metered(_counted(cast.id, listener, resp.body_iterator, has_room), None)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp
 
 
-async def _counted(listener: str, body: Any) -> AsyncIterator[bytes]:
-    """`body`, with what it sends counted to the listener, a megabyte at a time."""
+async def _counted(
+    cast_id: int, listener: str, body: Any, has_room: Callable[[], bool]
+) -> AsyncIterator[bytes]:
+    """`body`, with what it sends counted to the listener, a megabyte at a time. It stops when
+    they, or the address they're at (`has_room`), have been sent too much: looked at as it's
+    sent, as many can be asked for at once."""
     unsaved = 0
 
-    async def save() -> None:
+    async def save() -> bool:
+        """Whether they may be sent more."""
         nonlocal unsaved
         size, unsaved = unsaved, 0
-        if size:
-            async with get_sessionmaker()() as db:
-                await broadcasts.sent(db, listener, size)
-                await db.commit()
+        if not size:
+            return True
+        async with get_sessionmaker()() as db:
+            await broadcasts.sent(db, listener, size)
+            await db.commit()
+            # (None: their line closed. They can have the rest of what they'd begun.)
+            return await broadcasts.may_take(db, cast_id, listener) is not False
 
     try:
         async with aclosing(body):
             async for chunk in body:
                 unsaved += len(chunk)
-                if unsaved >= SAVE_EVERY:
-                    await save()
+                if unsaved >= SAVE_EVERY and not (await save() and has_room()):
+                    return
                 yield chunk
     finally:
         await asyncio.shield(save())
@@ -928,8 +958,8 @@ async def search_broadcast(
     response: Response,
     db: DbDep,
     settings: SettingsDep,
-    listener: Annotated[str, Query(max_length=64)],
-    q: Annotated[str, Query(min_length=1, max_length=100)],
+    listener: Annotated[PlainText, Query(max_length=64)],
+    q: Annotated[PlainText, Query(min_length=1, max_length=100)],
 ) -> list[OnAirFound]:
     """Tracks to ask for, by title, artist, and album: of the library or the playlist, as the
     broadcaster chose."""
@@ -982,7 +1012,7 @@ async def ask_broadcast(token: str, body: OnAirAsk, db: DbDep, settings: Setting
     dependencies=[rate_limit("broadcast-vote", limit=300, window=3600)],
 )
 async def vote_broadcast(
-    token: str, request_id: int, body: OnAirVote, db: DbDep, settings: SettingsDep
+    token: str, request_id: AnyKey, body: OnAirVote, db: DbDep, settings: SettingsDep
 ) -> Response:
     """Your vote for a request, or taking it back (a request without votes goes)."""
     cast, conn, visitor = await _asking(db, settings, token, body.listener)
@@ -1002,16 +1032,16 @@ async def vote_broadcast(
 )
 async def broadcast_found_cover(
     token: str,
-    key: int,
+    key: AnyKey,
     db: DbDep,
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
     size: Annotated[int, Query(ge=64, le=256)] = 128,
 ) -> RawResponse:
-    """A small cover of a track that can be asked for, or that's waiting."""
+    """A small cover of a track that can be asked for, or that's waiting: while they're taken."""
     cast, conn = await _live(db, settings, token)
-    may = cast.can != "listen" and (
+    may = (cast.can != "listen" and cast.requests_open) and (
         await broadcasts.may_ask_for(db, cast, conn, key)
         or key in {w.item_key for w in await broadcasts.waiting(db, cast.id)}
     )
