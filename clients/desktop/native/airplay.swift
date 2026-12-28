@@ -58,13 +58,22 @@ private final class AirPlay: NSObject, AVRoutePickerViewDelegate {
         // Where it plays. Apple's player doesn't say so in public (its isExternalPlaybackActive is
         // about pictures: false with sound alone), but it knows, as Safari does. Asked with care:
         // without an answer there's no "device" at all, and airplay.ts goes by the picker.
-        let context = NSSelectorFromString("outputContext"), device = NSSelectorFromString("outputDevice")
-        if player.responds(to: context), let place = player.value(forKey: "outputContext") as? NSObject, place.responds(to: device) {
-            let to = place.value(forKey: "outputDevice") as? NSObject
-            let name = place.responds(to: NSSelectorFromString("deviceName")) ? place.value(forKey: "deviceName") as? String : nil
-            out["device"] = to == nil ? "" : (name ?? "AirPlay")
+        // (A stereo pair or a group is several devices, and may have no single one.)
+        let place = value(player, "outputContext") as? NSObject
+        if place == nil, player.responds(to: NSSelectorFromString("outputContext")) {
+            out["device"] = "" // (It has none until something's played or chosen: this Mac.)
+        } else if let place, place.responds(to: NSSelectorFromString("outputDevice")) {
+            let one = value(place, "outputDevice") as? NSObject
+            let all = value(place, "outputDevices") as? [NSObject] ?? []
+            out["device"] = one == nil && all.isEmpty ? "" : (value(place, "deviceName") as? String ?? "AirPlay")
+            out["names"] = (all.isEmpty ? [one].compactMap { $0 } : all).compactMap { value($0, "name") as? String }
         }
         return out
+    }
+
+    /// A value it has, if it still has it.
+    private func value(_ of: NSObject, _ key: String) -> Any? {
+        of.responds(to: NSSelectorFromString(key)) ? of.value(forKey: key) : nil
     }
 
     /// The server's links don't end in .flac or the like: what's in them is told.

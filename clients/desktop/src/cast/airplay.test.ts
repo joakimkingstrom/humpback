@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CastEvent, CastTrack } from '../bridge'
-import { AirPlay, type AirPlayState } from './airplay'
+import { AirPlay, placeName, type AirPlayState } from './airplay'
 
 const TRACK: CastTrack = {
   url: 'https://music.example.com/a',
@@ -53,6 +53,15 @@ describe('AirPlay', () => {
     expect(events).toEqual([{ kind: 'casting', target: { id: 'airplay', name: 'Kitchen', model: 'AirPlay', screen: false } }])
     await choose('Bedroom')
     expect(events.at(-1)).toMatchObject({ kind: 'casting', target: { name: 'Bedroom' } })
+  })
+
+  it('calls a pair or a group by its speakers, never by macOS’s own name for it', () => {
+    const own = 'APEndpointAggregate-SM-[0x0135]'
+    expect(placeName({ device: 'Kitchen', names: ['Kitchen'] })).toBe('Kitchen')
+    expect(placeName({ device: own, names: ['Kitchen', 'Bedroom'] })).toBe('Kitchen + Bedroom')
+    expect(placeName({ device: own, names: ['Kitchen', 'Kitchen'] })).toBe('Kitchen')
+    expect(placeName({ device: 'Living room', names: [own] })).toBe('Living room')
+    expect(placeName({ device: own, names: [own] })).toBe('AirPlay')
   })
 
   it('does nothing when none is, and stops asking', async () => {

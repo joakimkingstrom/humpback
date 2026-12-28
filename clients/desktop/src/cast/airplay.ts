@@ -21,12 +21,22 @@ export type AirPlayState = {
   closed: number
   /** The speaker or TV ('': this Mac; none: macOS didn't say). */
   device?: string
+  /** The names of all it plays on: one, or a pair's or a group's. */
+  names?: string[]
   load: number
   ready: boolean
   failed: boolean
   finished: boolean
   status: 'playing' | 'paused' | 'buffering'
   time: number
+}
+
+/** What to call where it plays. A pair or a group goes by a name of macOS's own
+ * ("APEndpointAggregate-SM-[0x0135]"), which says nothing: its speakers' names then. */
+export function placeName(s: Pick<AirPlayState, 'device' | 'names'>): string {
+  const good = [...new Set([...(s.names ?? []), s.device ?? ''])].filter((n) => n.trim() && !/^AP[A-Z]\w*-|\[0x[0-9a-f]+\]/i.test(n))
+  const names = s.names?.length ? good.filter((n) => s.names!.includes(n)) : good
+  return names.join(' + ') || good[0] || 'AirPlay'
 }
 
 const TICK = 200
@@ -121,7 +131,7 @@ export class AirPlay {
       // in the list ends it.)
       if (s.device === undefined && this.name === null) return this.begin('AirPlay')
     }
-    if (s.device && s.device !== this.name) this.begin(s.device)
+    if (s.device && placeName(s) !== this.name) this.begin(placeName(s))
     if (this.name === null) {
       if (!s.picking && now > this.lookUntil) this.rest()
       return
