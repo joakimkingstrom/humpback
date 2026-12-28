@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { fetchElsewhere, type Elsewhere } from '../api/player'
+import { imageUrl, useActiveLibrary } from '../api/library'
+import { fetchElsewhere, type Elsewhere, type OtherPlayer } from '../api/player'
+import { useOtherPlayers } from './commands'
 import { carryOn, current, playedHere, usePlayer } from './engine'
 import { playerName } from './playerName'
+import { useControlled } from './playingOn'
 
 /**
  * Carrying on here from another of the person's players (the iPhone app, another browser, the
@@ -39,7 +42,7 @@ export function pickElsewhere(
 
 /** What another player is on, to carry on with here, while nothing plays here; with what to do
  * about it. */
-export function useElsewhere(libraryId: number | null): {
+function useElsewhere(libraryId: number | null): {
   there: Elsewhere | null
   carryOnHere: () => Promise<void>
   notNow: () => void
@@ -78,4 +81,40 @@ export function useElsewhere(libraryId: number | null): {
 /** What the other player is, for people (see playerName). */
 export function elsewhereName(one: Pick<Elsewhere, 'client'>): string {
   return playerName(one.client)
+}
+
+/** What the play bar offers to carry on with here. */
+export type Offer = {
+  there: Elsewhere
+  /** The other player, in words. */
+  name: string
+  cover: string | null
+  /** That player, while it's open: it can be controlled from here instead. */
+  open: OtherPlayer | null
+  carryOnHere: () => Promise<void>
+  notNow: () => void
+}
+
+/** What an offer is, in words, for its region's name. */
+export function offerLabel({ there, name }: Offer): string {
+  return `${there.title}${there.artist ? `, ${there.artist}` : ''}: carry on from ${name}`
+}
+
+/** The offer for the play bar, if there's one. */
+export function useOffer(): Offer | null {
+  const { active } = useActiveLibrary()
+  const libraryId = active?.id ?? null
+  const { there, carryOnHere, notNow } = useElsewhere(libraryId)
+  const others = useOtherPlayers()
+  // (Not while another is controlled from here: the bar is its remote.)
+  const controlling = useControlled() !== null
+  if (!there || libraryId === null || controlling) return null
+  return {
+    there,
+    name: elsewhereName(there),
+    cover: imageUrl(libraryId, there.thumb, 160),
+    open: others.find((p) => p.player === there.player && p.there) ?? null,
+    carryOnHere,
+    notNow,
+  }
 }

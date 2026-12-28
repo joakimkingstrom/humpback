@@ -46,6 +46,7 @@ import { BetterCopyButton, BetterCopyDialog } from './BetterCopy'
 import { useLidarrAvailable } from '../api/lidarr'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
+import { offerLabel, useOffer, type Offer } from '../player/carryOn'
 import { modeFor } from '../player/mode'
 import { next, previous, seek, setVolume, toggle, toggleMute, toggleShuffle, useControlled, useShownPlayer } from '../player/playingOn'
 import { PlayingOnButton } from './PlayingOn'
@@ -56,7 +57,7 @@ import { MiniWindowButton } from './MiniWindow'
 import { Note } from './Note'
 import { Tooltip } from './Tooltip'
 import { barGlass } from './looks'
-import { CarryOnOffer } from './CarryOn'
+import { CarryOnChip, CarryOnControl, CarryOnNotNow, CarryOnPlay } from './CarryOn'
 
 const BAR_HEIGHT = 76
 
@@ -76,7 +77,9 @@ export function NowPlayingBar() {
   // button is how to reach your other players.
   const inPlay = modeFor(useLocation().pathname) === 'play'
   const controlling = useControlled() !== null
-  const idle = !playing && (inPlay || controlling)
+  // (And anywhere, while another of your players has something to carry on with here.)
+  const offer = useOffer()
+  const idle = !playing && (inPlay || controlling || offer !== null)
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
   const barShown = playing || idle
   useEffect(() => {
@@ -86,9 +89,8 @@ export function NowPlayingBar() {
   if (idle) {
     return (
       <>
-        <CarryOnOffer />
         <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
-        <IdleBar error={player.error} />
+        <IdleBar error={player.error} offer={offer} />
       </>
     )
   }
@@ -101,30 +103,52 @@ export function NowPlayingBar() {
             <ErrorLine text={player.error} alone />
           </div>
         )}
-        <CarryOnOffer />
       </>
     )
   }
   return (
     <>
-      <CarryOnOffer />
       <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
-      <Frame player={player} item={item} />
+      <Frame player={player} item={item} offer={offer} />
     </>
   )
 }
 
-/** The bar with nothing playing: an empty cover, Play on, and the mini window. */
-function IdleBar({ error }: { error: string | null }) {
+/** The bar with nothing playing: an empty cover, Play on, and the mini window. Or what another of
+ * your players is on, laid out as a track is, with Play carrying on with it here. */
+function IdleBar({ error, offer }: { error: string | null; offer: Offer | null }) {
   return (
-    <section aria-label="Nothing playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
+    <section
+      aria-label={offer ? offerLabel(offer) : 'Nothing playing'}
+      className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden"
+      style={{ height: BAR_HEIGHT }}
+    >
       <div className={`pop-bar ${barGlass} absolute inset-0 border-t border-border pb-[env(safe-area-inset-bottom)]`}>
         <div className="flex h-[76px] items-center gap-3 pl-2.5 pr-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-            <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 text-muted">
+            {offer?.cover ? (
+              <img src={offer.cover} alt="" className="size-full object-cover" draggable={false} />
+            ) : (
+              <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+            )}
           </div>
-          <p className="text-sm text-muted">Nothing playing</p>
+          {offer ? (
+            <>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{offer.there.title}</p>
+                  {offer.there.artist && <p className="truncate text-xs text-muted">{offer.there.artist}</p>}
+                  <p className="truncate text-xs text-muted">Carry on from {offer.name}</p>
+                </div>
+                <CarryOnNotNow offer={offer} />
+              </div>
+              <CarryOnPlay offer={offer} />
+            </>
+          ) : (
+            <p className="text-sm text-muted">Nothing playing</p>
+          )}
           <div className="flex flex-1 items-center justify-end gap-1">
+            {offer && <CarryOnControl offer={offer} />}
             <PlayingOnButton />
             <MiniWindowButton />
           </div>
@@ -135,7 +159,7 @@ function IdleBar({ error }: { error: string | null }) {
   )
 }
 
-function Frame({ player, item }: { player: PlayerState; item: QueueItem }) {
+function Frame({ player, item, offer }: { player: PlayerState; item: QueueItem; offer: Offer | null }) {
   const [width] = useWindowSize()
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
@@ -162,7 +186,8 @@ function Frame({ player, item }: { player: PlayerState; item: QueueItem }) {
     <section aria-label="Now playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
       <div className={`pop-bar ${barGlass} absolute inset-0 overflow-hidden border-t border-border pb-[env(safe-area-inset-bottom)]`}>
         <div className="absolute inset-x-0 left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
-          <SongText item={item} libraryId={player.libraryId} />
+          {/* (Measured afresh as the offer comes and goes.) */}
+          <SongText key={offer ? 'offer' : 'song'} item={item} libraryId={player.libraryId} offer={offer} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
             {!remote && (
@@ -253,8 +278,10 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
 
 /** The track's title over its artist and album (links to them); to their right its stars (as
  * tall as MOAR!), and its format after them: those only while the words fit beside them (on a
- * narrower window, or a longer title, they make way rather than cut the words short). */
-function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | null }) {
+ * narrower window, or a longer title, they make way rather than cut the words short). While
+ * another of your players has something to carry on with (this track's paused), that's there
+ * instead: without its words when there's no room, and not at all in the narrowest window. */
+function SongText({ item, libraryId, offer }: { item: QueueItem; libraryId: number | null; offer: Offer | null }) {
   const stars = libraryId !== null && (
     <RateStars
       libraryId={libraryId}
@@ -272,6 +299,8 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
   // (How wide the stars and the format were when last shown: room is kept for them by that.)
   const extrasWidth = useRef(0)
   const [roomy, setRoomy] = useState(true)
+  // (Room for the offer's cover and cross at least, with some of the title. If not, it stays away.)
+  const [tight, setTight] = useState(false)
   useLayoutEffect(() => {
     const fit = () => {
       const box = root.current
@@ -281,6 +310,7 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
       const lines = [...text.children] as HTMLElement[]
       const need = Math.max(0, ...lines.map((l) => l.scrollWidth)) + (extrasWidth.current ? extrasWidth.current + 12 : 0)
       setRoomy(need <= box.clientWidth)
+      setTight(box.clientWidth < 160)
     }
     fit()
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
@@ -356,11 +386,18 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
       </div>
       {roomy && (
         <div ref={extras} className="flex shrink-0 items-center gap-3">
-          {stars && <span className="inline-flex">{stars}</span>}
-          <FormatBadge item={item} />
-          <FriendBadge item={item} />
+          {offer ? (
+            <CarryOnChip offer={offer} />
+          ) : (
+            <>
+              {stars && <span className="inline-flex">{stars}</span>}
+              <FormatBadge item={item} />
+              <FriendBadge item={item} />
+            </>
+          )}
         </div>
       )}
+      {!roomy && !tight && offer && <CarryOnChip offer={offer} small />}
     </div>
   )
 }

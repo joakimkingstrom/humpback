@@ -1,76 +1,100 @@
-import { imageUrl, useActiveLibrary } from '../api/library'
-import { elsewhereName, useElsewhere } from '../player/carryOn'
-import { useOtherPlayers } from '../player/commands'
-import { control, useControlled } from '../player/playingOn'
+import { offerLabel, type Offer } from '../player/carryOn'
+import { control } from '../player/playingOn'
 import { iconButton } from './looks'
 import { PlayerIcon } from './PlayingOn'
 import { Tooltip } from './Tooltip'
 
-/**
+/*
  * While nothing plays here: what another of your players (the iPhone app, another browser, the
- * desktop app) is on, or was last, to carry on with here from where it is. Over the play bar's
- * middle (or the page's foot, with nothing in the bar), until it's taken up or turned down.
+ * desktop app) is on, or was last, to carry on with here from where it is. It's in the play bar:
+ * with nothing in the bar, it's what the bar shows (NowPlayingBar's IdleBar); with something
+ * paused, it's beside that track (CarryOnChip), until it's taken up or turned down.
  */
-export function CarryOnOffer() {
-  const { active } = useActiveLibrary()
-  const libraryId = active?.id ?? null
-  const { there, carryOnHere, notNow } = useElsewhere(libraryId)
-  const others = useOtherPlayers()
-  // (Not while it's controlled from here: the bar is its remote.)
-  const controlling = useControlled() !== null
-  if (!there || libraryId === null || controlling) return null
-  // (Open now: it can be controlled from here instead.)
-  const open = others.find((p) => p.player === there.player && p.there)
-  const name = elsewhereName(there)
-  const cover = imageUrl(libraryId, there.thumb, 96)
+
+function PlayGlyph({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Carry on here: in the middle of the empty bar, as its Play is with a track. */
+export function CarryOnPlay({ offer }: { offer: Offer }) {
+  return (
+    <Tooltip content="Carry on here">
+      <button
+        type="button"
+        aria-label="Carry on here"
+        onClick={() => void offer.carryOnHere()}
+        className="pop-btn mx-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
+      >
+        <PlayGlyph className="ml-0.5 size-5" />
+      </button>
+    </Tooltip>
+  )
+}
+
+/** Control that player from here instead, while it's open. */
+export function CarryOnControl({ offer: { open, name } }: { offer: Offer }) {
+  if (!open) return null
+  return (
+    <Tooltip content={`Control ${name} from here`}>
+      <button
+        type="button"
+        aria-label={`Control ${name} from here`}
+        onClick={() => control(open.player)}
+        className={`${iconButton} shrink-0`}
+      >
+        <PlayerIcon kind={open.kind} className="size-4" />
+      </button>
+    </Tooltip>
+  )
+}
+
+export function CarryOnNotNow({ offer }: { offer: Offer }) {
+  return (
+    <Tooltip content="Not now">
+      <button type="button" aria-label="Not now" onClick={offer.notNow} className={`${iconButton} shrink-0`}>
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
+/** The offer beside a paused track: its cover carries on here. `small`: without its words (the
+ * cover's tooltip has them), where there's no room for them. */
+export function CarryOnChip({ offer, small = false }: { offer: Offer; small?: boolean }) {
+  const { there, name, cover } = offer
   return (
     <div
       role="region"
-      aria-label={`${there.title}${there.artist ? `, ${there.artist}` : ''}: carry on from ${name}`}
-      className="fixed left-1/2 z-40 flex max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-border bg-surface-2 p-2 shadow-lg max-md:hidden"
-      style={{ bottom: 'calc(var(--np-bottom, 0px) + 0.75rem)' }}
+      aria-label={offerLabel(offer)}
+      className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-1.5"
     >
-      {/* (Play first, at the left, far from Not now's cross at the right.) */}
-      <Tooltip content="Carry on here">
+      <Tooltip content={small ? `Carry on here: ${there.title}, from ${name}` : 'Carry on here'}>
         <button
           type="button"
           aria-label="Carry on here"
-          onClick={() => void carryOnHere()}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-strong"
+          onClick={() => void offer.carryOnHere()}
+          className="group/carry relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface"
         >
-          <svg viewBox="0 0 24 24" className="ml-0.5 size-4" aria-hidden>
-            <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
-          </svg>
+          {cover && <img src={cover} alt="" className="absolute inset-0 size-full object-cover" />}
+          <span className="relative flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow group-hover/carry:bg-accent-strong">
+            <PlayGlyph className="ml-px size-3" />
+          </span>
         </button>
       </Tooltip>
-      {cover ? (
-        <img src={cover} alt="" className="size-10 shrink-0 rounded-md object-cover" />
-      ) : (
-        <div aria-hidden className="size-10 shrink-0 rounded-md bg-surface" />
+      {!small && (
+        <div className="max-w-48 min-w-0">
+          <p className="truncate text-xs font-medium">{there.title}</p>
+          <p className="truncate text-xs text-muted">Carry on from {name}</p>
+        </div>
       )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{there.title}</p>
-        <p className="truncate text-xs text-muted">Carry on from {name}</p>
-      </div>
-      {open && (
-        <Tooltip content={`Control ${name} from here`}>
-          <button
-            type="button"
-            aria-label={`Control ${name} from here`}
-            onClick={() => control(open.player)}
-            className={`${iconButton} shrink-0`}
-          >
-            <PlayerIcon kind={open.kind} className="size-4" />
-          </button>
-        </Tooltip>
-      )}
-      <Tooltip content="Not now">
-        <button type="button" aria-label="Not now" onClick={notNow} className={`${iconButton} shrink-0`}>
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-      </Tooltip>
+      {!small && <CarryOnControl offer={offer} />}
+      <CarryOnNotNow offer={offer} />
     </div>
   )
 }

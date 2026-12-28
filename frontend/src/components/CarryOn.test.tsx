@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const item = {
@@ -25,6 +26,8 @@ const item = {
 }
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let calls: string[] = []
+/** What the iPhone app is on, where it isn't what it usually is. */
+let elsewhere: Record<string, unknown> = {}
 type Answer = {
   failed: string | null
   timeline: { state: string; item_id: number; volume?: number; muted?: boolean; can_start?: boolean } | null
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   calls = []
+  elsewhere = {}
   answered = {}
   tookOver = []
   vi.stubGlobal(
@@ -77,6 +81,7 @@ beforeEach(() => {
             position_ms: 84_000,
             duration_ms: 235_000,
             reported_at: new Date().toISOString(),
+            ...elsewhere,
           },
         ])
       if (url.pathname.endsWith('/timeline')) return json({ queue_version: 1, commands: [] })
@@ -115,11 +120,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function show() {
-  const { CarryOnOffer } = await import('./CarryOn')
+async function show(path = '/play') {
+  const { NowPlayingBar } = await import('./NowPlayingBar')
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CarryOnOffer />
+      <MemoryRouter initialEntries={[path]}>
+        <NowPlayingBar />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -145,6 +152,35 @@ it('Not now: gone until that player moves on to another track', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
   expect(screen.queryByText('Carry on from the iPhone app')).toBeNull()
   expect(localStorage.getItem('humpback-elsewhere-declined')).toBe('iphone-1 9 90')
+})
+
+it('is the bar’s own while nothing plays, and the bar comes for it outside Play too', async () => {
+  await show('/library/artists')
+  const bar = await screen.findByRole('region', { name: 'Lighthouse, Saltwater Choir: carry on from the iPhone app' })
+  expect(bar).toContainElement(screen.getByRole('button', { name: 'Carry on here' }))
+  expect(bar).toContainElement(screen.getByRole('button', { name: 'Playing on' }))
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+  // (Turned down: the bar goes too.)
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(screen.queryByRole('region')).toBeNull()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
+})
+
+it('is beside a paused track, whose own Play stays, and makes way for its stars once turned down', async () => {
+  const engine = await carriedOn()
+  await act(async () => engine.toggle())
+  expect(engine.getPlayerState().status).toBe('paused')
+  // (Played on the iPhone since, on another track.)
+  localStorage.setItem('humpback-played-here', '0')
+  elsewhere = { item_id: 91, item_key: 301, title: 'Tidewater' }
+  await act(async () => void window.dispatchEvent(new Event('visibilitychange')))
+  const offer = await screen.findByRole('region', { name: 'Tidewater, Saltwater Choir: carry on from the iPhone app' })
+  const bar = screen.getByRole('region', { name: 'Now playing' })
+  expect(bar).toContainElement(offer)
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+  expect(screen.queryByRole('slider', { name: 'Rate Lighthouse' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(screen.getByRole('slider', { name: 'Rate Lighthouse' })).toBeInTheDocument()
 })
 
 async function carriedOn() {
