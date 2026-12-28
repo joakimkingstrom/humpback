@@ -170,7 +170,7 @@ def test_looks_before_it_restores(tmp_path: Path) -> None:
 
     assert look(_zip(tmp_path / "a.zip")).version == "9.9"
     with pytest.raises(BackupError, match="newer version"):
-        look(_zip(tmp_path / "b.zip", format=2))
+        look(_zip(tmp_path / "b.zip", format=backup.FORMAT + 1))
     with pytest.raises(BackupError, match="newer version"):
         look(_zip(tmp_path / "c.zip", revision="ffffffffffff"))
     other = _zip(tmp_path / "d.zip", key="another")
@@ -246,12 +246,12 @@ def test_sonic_results_in_pieces(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     with closing(sqlite3.connect(source, timeout=0)) as analyser:
         for n, piece in enumerate(sonic_copy.pieces(source)):
             found.append(piece)
-            analyser.execute("INSERT INTO tracks VALUES (?, 0)", (f"a{n}",))  # (its place is past)
+            analyser.execute("INSERT INTO tracks VALUES (?, 0)", (f"a{n}",))
             analyser.commit()
-            if n == 0:
-                analyser.execute("DELETE FROM tracks WHERE audio_id = 'a0'")
-                analyser.commit()
-    assert len(found) == 4  # what isn't by track, then 3, 3 and 1
+            analyser.execute("DELETE FROM tracks WHERE audio_id = ?", (f"a{n}",))
+            analyser.commit()
+    # What isn't by track, and then the three tables' for 3, 3 and 1.
+    assert len(found) == 10
 
     target = _touch(tmp_path / "new" / "sonic.db", b"old")
     stale = _touch(target.with_name("sonic.db-journal"))
@@ -417,6 +417,27 @@ async def test_there_and_back(
                 assert conn.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)  # type: ignore[call-overload]  # noqa: S608
         assert (data / "fonts" / "backup-test.ttf").read_bytes() == b"letters"
         assert "sonic analysis" in out and _dumped(theirs_sonic) == _dumped(results)
+        # A scheduled one, with its files beside it. Alone, it changes nothing.
+        async with sessions() as db:
+            row = Backup(folder=music, sonic=True, scheduled=True)
+            db.add(row)
+            await db.commit()
+            await backup.run(sessions, settings, row.id)
+            await db.refresh(row)
+            assert row.status == "done", row.error
+            shared = backup.place(row, settings)
+            shutil.copy(shared, tmp_path / "alone.zip")
+            shutil.copytree(shared.parent, tmp_path / "copy")
+            await backup.remove(db, settings, row)
+        (data / "fonts" / "backup-test.ttf").write_bytes(b"other")
+        _touch(theirs_sonic, b"other")
+        code, out = await run("restore", str(tmp_path / "alone.zip"), "--yes")
+        assert code == 1 and "copy the whole .humpback-backup folder" in out
+        assert (data / "fonts" / "backup-test.ttf").read_bytes() == b"other"
+        code, out = await run("restore", str(tmp_path / "copy" / shared.name), "--yes")
+        assert code == 0, out
+        assert (data / "fonts" / "backup-test.ttf").read_bytes() == b"letters"
+        assert _dumped(theirs_sonic) == _dumped(results)
         # The restored database is one this version can go on with (and back up again).
         code, out = await run("migrate")
         assert code == 0, out
@@ -600,6 +621,7 @@ async def test_on_a_schedule(
         kept = _touch(backup.place(by_hand, settings))
 
     # It works again: the last two are kept.
+    _touch(settings.data_dir / "fonts" / "schedule-test.ttf", b"letters")
     tools.mkdir()
     (tools / "pg_dump").write_text("#!/bin/sh\necho dumped\n")
     (tools / "pg_dump").chmod(0o755)
@@ -609,8 +631,14 @@ async def test_on_a_schedule(
         rows = (await db.scalars(select(Backup).where(Backup.status == "done"))).all()
         assert len(rows) == 3 and kept.exists()
         assert {p.name for p in (Path(music) / backup.FOLDER).iterdir()} == {
-            backup.filename(r) for r in rows
+            "files",
+            *(backup.filename(r) for r in rows),
         }
+        # (Each has only the database and its list.)
+        for row in rows:
+            if row.scheduled:
+                with zipfile.ZipFile(backup.place(row, settings)) as z:
+                    assert z.namelist() == ["backup.json", "humpback.dump", "files.json"]
 
     # The size of the analyser's results is noted for the page, and there have to be some.
     assert (await owner.get(f"{url}/sizes")).json()["sonic"] is None

@@ -22,6 +22,11 @@ kept in DATA_DIR/backups for a day. One in a music folder is in `.humpback-backu
 (scans don't look in hidden folders), readable by Humpback's user only, until it's deleted.
 A file has its own name only once it's whole and has been read back.
 
+**What scheduled ones share.** The data folder and the sonic analysis are nearly the same from one
+to the next. So their zips have only the database, and a list of the files that belong with it,
+which are kept once for all of them, in `files` beside the zips (humpback.backup_store). One made
+by hand has everything in it.
+
 **On a schedule** (`Schedule`): every day or week, in a music folder, keeping the last few of
 those made by the schedule (never deleting one somebody made). Times the server slept through
 are caught up with once. The admins are told when one fails.
@@ -56,13 +61,16 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from humpback import __version__, notifications, sonic_copy
+from humpback.backup_store import LIST as SHARED
+from humpback.backup_store import Adding, Store
 from humpback.config import Settings
 from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import Backup, MediaFile
 
 log = logging.getLogger(__name__)
 
-FORMAT = 1
+FORMAT = 2
+WHOLE = 1  # the format of one that has everything in it
 MANIFEST = "backup.json"
 DUMP = "humpback.dump"
 DATA = "data/"
@@ -141,6 +149,7 @@ class Plan:
     database_size: int = 0
     held: frozenset[str] = field(default_factory=frozenset)  # covers the music files hold
     sonic: Path | None = None  # the analyser's results file, when it's to go in
+    shared: bool = False  # files beside the zip, with those of other backups
 
 
 # --- the tools ----------------------------------------------------------------------------------
@@ -314,10 +323,12 @@ def _zip_time(at: float | None = None) -> tuple[int, int, int, int, int, int]:
     return (max(when[0], 1980), when[1], when[2], when[3], when[4], when[5])
 
 
-def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> None:
+def _fill(
+    plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path, adding: Adding | None = None
+) -> None:
     left_out = frozenset() if plan.covers else plan.held
     manifest = {
-        "format": FORMAT,
+        "format": WHOLE if adding is None else FORMAT,
         "made_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "version": __version__,
         "revision": plan.revision,
@@ -331,7 +342,13 @@ def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> N
     guess = int(plan.database_size * DUMP_SHARE)
     sonic = (_size(plan.sonic) or 0) if plan.sonic is not None else 0
     progress.total = guess + data
-    _room(folder, guess + data + sonic)
+    if adding is None:
+        _room(folder, guess + data + sonic)
+    else:  # (what has changed since the last one, as far as can be told yet)
+        _read_again(adding, progress)
+        new = sum(size for path, name, size in todo if _changed(adding, path, name))
+        _room(folder, guess + new + (0 if adding.last and adding.last.sonic else sonic))
+        progress.step, progress.done, progress.total = "database", 0, guess + data
 
     dumped = _dump(plan, z, progress, folder)
     progress.step, progress.done, progress.total = "files", dumped, dumped + data
@@ -339,10 +356,18 @@ def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> N
         if progress.stop:
             raise Stopped
         try:
+            if adding is not None and (was := adding.unchanged(name.as_posix(), path)):
+                adding.list.files.append(was)
+                progress.add(was.size)
+                continue
             source = path.open("rb")
         except FileNotFoundError:
             continue  # (deleted since: something newer took its place)
         with source:
+            if adding is not None:
+                pack = path.suffix.lower() not in AS_IT_IS
+                adding.file(name.as_posix(), source, pack, progress.add)
+                continue
             info = zipfile.ZipInfo(DATA + name.as_posix(), _zip_time(path.stat().st_mtime))
             info.compress_type = (
                 zipfile.ZIP_STORED if path.suffix.lower() in AS_IT_IS else zipfile.ZIP_DEFLATED
@@ -351,12 +376,39 @@ def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> N
                 _copy(source, entry, progress, folder)
     if plan.sonic is not None:
         progress.step, progress.done, progress.total = "sonic", 0, sonic
-        _sonic(plan.sonic, z, progress, folder)
+        _sonic(plan.sonic, z, progress, folder, adding)
+    if adding is not None:
+        info = zipfile.ZipInfo(SHARED, _zip_time())
+        info.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(info, adding.list.dumps())
 
 
-def _sonic(path: Path, z: zipfile.ZipFile, progress: Progress, folder: Path) -> None:
+def _changed(adding: Adding, path: Path, name: Path) -> bool:
+    try:
+        return adding.unchanged(name.as_posix(), path) is None
+    except OSError:
+        return False  # (deleted since)
+
+
+def _read_again(adding: Adding, progress: Progress) -> None:
+    """A part of the files the backups share, before it's relied on once more."""
+    ids = adding.again()
+    progress.step = "check"
+    progress.total = sum(adding.store.path(i).stat().st_size for i in ids)
+    for id_ in ids:
+        if not adding.store.right(id_, progress.add):
+            adding.damaged(id_)
+
+
+def _sonic(
+    path: Path, z: zipfile.ZipFile, progress: Progress, folder: Path, adding: Adding | None
+) -> None:
     try:
         for n, piece in enumerate(sonic_copy.pieces(path)):
+            if adding is not None:
+                adding.sonic(piece)
+                progress.add(len(piece))
+                continue
             info = zipfile.ZipInfo(f"{SONIC}{n:06}.db", _zip_time())
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, piece, compresslevel=1)  # (numbers: little to gain from more)
@@ -379,31 +431,65 @@ def check(z: zipfile.ZipFile, on_read: Callable[[int], None] = lambda _: None) -
 
 
 def make(plan: Plan, target: Path, progress: Progress) -> int:
-    """Make a backup at `target` (in a thread): its size. Whatever goes wrong, nothing is
-    left of it."""
+    """Make a backup at `target` (in a thread): its size, with what it adds to the shared files.
+    Whatever goes wrong, nothing is left of it."""
     part = target.with_name(target.name + PART)
+    adding: Adding | None = None
     try:
         with contextlib.suppress(FileExistsError):
             target.parent.mkdir(mode=0o700)
+        if plan.shared:
+            adding = Adding(Store(target.parent), _watch_room(target.parent))
         with open(os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as f:
             with zipfile.ZipFile(f, "w") as z:
-                _fill(plan, z, progress, target.parent)
+                _fill(plan, z, progress, target.parent, adding)
             f.flush()
             os.fsync(f.fileno())
         size = part.stat().st_size
         with zipfile.ZipFile(part) as z:
             progress.step, progress.done = "check", 0
             progress.total = sum(info.file_size for info in z.infolist())
+            if adding is not None:
+                progress.total += sum(adding.added.values())
             check(z, progress.add)
+        if adding is not None:
+            _check_added(adding, progress)
+            size += sum(adding.added.values())
         part.rename(target)
     except OSError as exc:
         part.unlink(missing_ok=True)
+        if adding is not None:
+            adding.undo()
         log.warning("a backup couldn't be written: %s", exc)
         raise BackupError(f"It couldn't be written there: {exc.strerror or exc}.") from exc
     except BaseException:
         part.unlink(missing_ok=True)
+        if adding is not None:
+            adding.undo()
         raise
     return size
+
+
+def _watch_room(folder: Path) -> Callable[[int], None]:
+    since = 0
+
+    def wrote(size: int) -> None:
+        nonlocal since
+        since += size
+        if since >= 64 * CHUNK:
+            _room(folder)
+            since = 0
+
+    return wrote
+
+
+def _check_added(adding: Adding, progress: Progress) -> None:
+    os.sync()  # (thousands of small files: all at once, not one by one)
+    for id_ in adding.added:
+        if not adding.store.right(id_, progress.add):
+            raise BackupError("A file that was written there couldn't be read back.")
+    if adding.missing():
+        raise BackupError("Files the backups share were deleted while it was made.")
 
 
 def downloads(settings: Settings) -> Path:
@@ -435,6 +521,7 @@ async def _plan(db: AsyncSession, settings: Settings, backup: Backup) -> Plan:
         database_size=await database_size(db),
         held=frozenset() if covers else await held_covers(db),
         sonic=settings.sonic_db if backup.sonic else None,
+        shared=backup.scheduled,
     )
 
 
@@ -484,6 +571,17 @@ async def run(sessions: async_sessionmaker[AsyncSession], settings: Settings, id
         backup.finished_at = backup.updated_at = dt.datetime.now(dt.UTC)
         await _after(db, settings, backup)
         await db.commit()
+        if backup.folder is not None:
+            await clear_shared(backup.folder)
+
+
+async def clear_shared(folder: str) -> None:
+    """Delete the shared files in this music folder that no backup there needs any more. Never
+    while one's being made."""
+    try:
+        await asyncio.to_thread(Store(Path(folder) / FOLDER).clear)
+    except OSError as exc:
+        log.warning("the backups' shared files couldn't be tidied: %s", exc)
 
 
 async def _after(db: AsyncSession, settings: Settings, backup: Backup) -> None:

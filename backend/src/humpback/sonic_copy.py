@@ -3,8 +3,14 @@
 The analyser waits only a few seconds for the file, and while it's being read, nothing can be
 written to it. So it isn't copied in one go (gigabytes, perhaps to a slow disk): it's read some
 tracks at a time, and let go in between. Each piece is a small SQLite database of its own, with
-the same tables. A track is written in one go, so it's whole in its piece; one analysed after
-its place was passed isn't in the copy, and is analysed again after a restore.
+all the tables, and the rows of one of them. A track is written in one go, and its pieces are read
+in one go, so it's whole. One analysed after the copy began may not be in it, and is analysed again
+after a restore.
+
+A piece is the same, byte for byte, for as long as its rows are, so that a backup can tell it has
+it already (humpback.backup_store). That's why the tracks are cut in the order they were added: new
+ones come after the others, and move none of them to another piece. It's also why each table has
+its own pieces: a file's new date leaves those with the large numbers alone.
 
 Nothing here knows the tables by name, but `tracks`: those with an `audio_id` are cut by it, and
 the others go whole into the first piece."""
@@ -40,6 +46,15 @@ def _put(db: sqlite3.Connection, table: str, rows: Iterable[tuple[object, ...]])
         db.execute(f"INSERT INTO {_named(table)} VALUES ({marks})", row)  # noqa: S608
 
 
+def _order(db: sqlite3.Connection, table: str) -> str:
+    """The order its rows are read in: always the same for the same rows."""
+    if table == "tracks":
+        return "rowid"  # (kept by a restore, so the next cut is where this one was)
+    columns = db.execute(f"PRAGMA table_info({_named(table)})").fetchall()
+    key = [c[1] for c in sorted(columns, key=lambda c: c[5]) if c[5]] or [c[1] for c in columns]
+    return ", ".join(_named(c) for c in key)
+
+
 def pieces(path: Path) -> Iterator[bytes]:
     """The file, some tracks at a time. Raises sqlite3.Error when it can't be read."""
     uri = f"{path.resolve().as_uri()}?mode=ro"
@@ -50,38 +65,36 @@ def pieces(path: Path) -> Iterator[bytes]:
             for name, _ in tables
             if any(c[1] == "audio_id" for c in db.execute(f"PRAGMA table_info({_named(name)})"))
         }
+        order = {name: _order(db, name) for name, _ in tables}
 
-        def piece(names: Iterable[str], where: str = "", args: tuple[str, ...] = ()) -> bytes:
+        def piece(names: Iterable[str], where: str = "", args: tuple[int, ...] = ()) -> bytes:
+            """(None of the rows: b"".)"""
             with closing(sqlite3.connect(":memory:")) as part:
                 for _, sql in tables:
                     part.execute(sql)
                 for name in names:
-                    _put(part, name, db.execute(f"SELECT * FROM {_named(name)}{where}", args))  # noqa: S608
+                    rows = f"SELECT * FROM {_named(name)}{where} ORDER BY {order[name]}"  # noqa: S608
+                    _put(part, name, db.execute(rows, args))
                 if not where:
                     for _, sql in indexes:
                         part.execute(sql)
+                elif not part.total_changes:
+                    return b""
                 part.commit()
-                return part.serialize()
+                data = part.serialize()
+                # (The version of SQLite that wrote it: a new one shouldn't make it another piece.)
+                return data[:96] + bytes(4) + data[100:]
 
         yield piece(name for name, _ in tables if name not in by_track)
-        after = ""
-        while True:
+        last = db.execute("SELECT max(rowid) FROM tracks").fetchone()[0] or 0
+        some = " WHERE audio_id IN (SELECT audio_id FROM tracks WHERE rowid > ? AND rowid <= ?)"
+        for after in range(0, last, TRACKS):
             db.execute("BEGIN")
             try:
-                last = db.execute(
-                    "SELECT max(audio_id) FROM (SELECT audio_id FROM tracks"
-                    " WHERE audio_id > ? ORDER BY audio_id LIMIT ?)",
-                    (after, TRACKS),
-                ).fetchone()[0]
-                if last is None:
-                    return
-                found = piece(
-                    sorted(by_track), " WHERE audio_id > ? AND audio_id <= ?", (after, last)
-                )
+                found = [piece([name], some, (after, after + TRACKS)) for name in sorted(by_track)]
             finally:
-                db.execute("ROLLBACK")  # (let go of the file before it's written out)
-            yield found
-            after = last
+                db.execute("ROLLBACK")  # (let go of the file before they're written out)
+            yield from filter(None, found)
 
 
 def rebuild(found: Iterable[bytes], target: Path) -> None:
