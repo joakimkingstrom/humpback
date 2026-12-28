@@ -23839,7 +23839,7 @@ export interface components {
             /** Title */
             title: string;
             /** Popularity */
-            popularity: number;
+            popularity: number | null;
             /** Current Rank */
             current_rank: number;
         };
@@ -29845,7 +29845,7 @@ export interface components {
             added_at: string | null;
             /**
              * Popularity
-             * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex, else ListenBrainz's on the same scale).
+             * @description Popularity: a count of listeners (Last.fm's, where it came over from Plex).
              */
             popularity: number | null;
             /**

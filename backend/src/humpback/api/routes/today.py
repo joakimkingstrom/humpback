@@ -42,7 +42,7 @@ NUMBER_ONE_REACH = dt.timedelta(days=400)
 
 async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibraryOut]:
     day = month_day(on)
-    found: list[tuple[TodayLibraryOut, int]] = []
+    found: list[tuple[TodayLibraryOut, float]] = []
     # Albums: Plex gives 1 January when only the year is known, so not on that day.
     if day != "01-01":
         rows = await db.execute(
@@ -52,7 +52,7 @@ async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibrary
                 Album.title_norm,
                 Album.released,
                 Album.thumb,
-                Album.popularity,
+                Album.score,
                 Album.artist_item_key,
                 Artist.title,
             )
@@ -93,7 +93,7 @@ async def _library(db: DbDep, library_id: int, on: dt.date) -> list[TodayLibrary
             Artist.item_key,
             Artist.title,
             Artist.thumb,
-            Artist.popularity,
+            Artist.score,
             ArtistDay.kind,
             ArtistDay.day,
         )

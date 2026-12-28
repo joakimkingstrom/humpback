@@ -384,15 +384,15 @@ async def search(db: AsyncSession, cast: Broadcast, conn: LibraryConnection, q: 
                 and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
             )
             .where(*where, *has)  # type: ignore[arg-type]
-            .order_by(Track.artist_key, Track.title_norm, Track.popularity.desc().nulls_last())
+            .order_by(Track.artist_key, Track.title_norm, Track.score.desc().nulls_last())
             .limit(500)
         )
     ).all()
     wanted = folded(q)
 
-    def rank(row: tuple[Track, str | None, Album | None]) -> tuple[bool, bool, int, str]:
+    def rank(row: tuple[Track, str | None, Album | None]) -> tuple[bool, bool, float, str]:
         title = folded(row[0].title)
-        return (title != wanted, not title.startswith(wanted), -(row[0].popularity or 0), title)
+        return (title != wanted, not title.startswith(wanted), -(row[0].score or 0), title)
 
     best = sorted(((t, artist, album) for t, artist, album in rows), key=rank)[:FOUND]
     return [Shown(t, t.original_title or artist, album) for t, artist, album in best]

@@ -121,7 +121,7 @@ async def load(
                     Artist.thumb,
                     Artist.mbid,
                     Artist.name_key,
-                    Artist.popularity,
+                    Artist.score,
                 )
                 .join(state, cond)
                 .where(*where)
@@ -164,7 +164,7 @@ async def load(
             key=a.item_key,
             title=a.title,
             thumb=a.thumb,
-            familiar=quiz.Familiar(by_artist.get(a.name_key, 0), a.popularity or 0),
+            familiar=quiz.Familiar(by_artist.get(a.name_key, 0), a.score or 0),
             country=countries.get(a.item_key),
             started=started.get(a.mbid) if a.mbid else None,
             members=members.get(a.mbid, ()) if a.mbid else (),
@@ -184,7 +184,7 @@ async def load(
                 Album.thumb,
                 Album.artist_item_key,
                 Album.year,
-                Album.popularity,
+                Album.score,
             )
             .join(state, cond)
             .where(
@@ -209,7 +209,7 @@ async def load(
             thumb=al.thumb,
             artist=al.artist_item_key,
             year=al.year,
-            familiar=quiz.Familiar(plays, al.popularity or 0),
+            familiar=quiz.Familiar(plays, al.score or 0),
         )
         if al.year is not None and len(years_of[al.artist_item_key, al.title_norm]) == 1:
             data.albums.append(facts)
@@ -235,7 +235,7 @@ async def load(
                 Track.artist_item_key,
                 Track.artist_key,
                 Track.title_norm,
-                Track.popularity,
+                Track.score,
                 TrackLyrics.media_file_id,
             )
             .join(state, cond)
@@ -254,7 +254,7 @@ async def load(
     by_track = await _scrobbles(db, user.id, Listen.artist_key, Listen.track_key)
 
     def familiar(t: Any) -> quiz.Familiar:
-        return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.popularity or 0)
+        return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.score or 0)
 
     if level == "adaptive":
         # Evenly from the most familiar to the least, so there's some at every level.

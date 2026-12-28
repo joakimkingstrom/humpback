@@ -15,9 +15,9 @@ from humpback import popularity_sources as sources
 from humpback.api.routes import admin
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import NetworkFilled, Track
-from humpback.federation import popularity
+from humpback.db.models import Artist, NetworkFilled, Track
 from humpback.sync.parse import normalise_title
+from humpback.worker.metadata import place_new_tracks
 from tests.fakes import CSRF, FakePlex
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _library
@@ -129,14 +129,14 @@ async def test_fills_what_has_no_number(
         ):
             return await sources.look_up(db, http, get_settings())
 
-    async def numbers() -> dict[int, int | None]:
+    async def numbers() -> dict[int, tuple[int | None, int | None]]:
         async with get_sessionmaker()() as db:
             got = await db.execute(
-                select(Track.item_key, Track.popularity).where(
+                select(Track.item_key, Track.popularity, Track.listenbrainz).where(
                     Track.library_id == lib, Track.item_key.in_([one, two])
                 )
             )
-            return {k: p for k, p in got.all()}
+            return {k: (p, n) for k, p, n in got.all()}
 
     async def ago(days: int) -> None:
         async with get_sessionmaker()() as db:
@@ -174,20 +174,28 @@ async def test_fills_what_has_no_number(
     await owner.put("/api/admin/services/listenbrainz", json={"enabled": True}, headers=CSRF)
     assert asked == []
 
-    # The one without gets a number, on Last.fm's scale; the one with keeps its own.
+    # Both keep ListenBrainz's own count, and Last.fm's stays as it is; both have a score.
     done, changed = await run()
-    assert (done, asked) == (1, [ONE]) and changed >= 1
-    assert await numbers() == {one: 500, two: 777}
+    assert (done, asked) == (1, [ONE]) and changed >= 2
+    assert await numbers() == {one: (None, 100), two: (777, 200)}
     async with get_sessionmaker()() as db:
-        marks = (await db.execute(select(NetworkFilled.item_key, NetworkFilled.given_by))).all()
-        assert (one, "listenbrainz") in [tuple(m) for m in marks]
-        assert two not in [m[0] for m in marks]
-        assert await popularity.filled(db) == 0  # (not the network's)
-        top = await db.scalar(
-            text("SELECT popularity FROM artists WHERE library_id = :l AND item_key = :a"),
-            {"l": lib, "a": artist},
+        assert (await db.execute(select(NetworkFilled.item_key))).all() == []
+        scores = dict(
+            (
+                await db.execute(
+                    select(Track.item_key, Track.score).where(Track.item_key.in_([one, two]))
+                )
+            ).all()
         )
-        assert top is not None and top >= 1277
+        assert (scores[one] or 0) < (scores[two] or 0)
+        top = (
+            await db.execute(
+                select(Artist.popularity, Artist.score).where(
+                    Artist.library_id == lib, Artist.item_key == artist
+                )
+            )
+        ).one()
+        assert top.score is not None
 
     # Not again so soon; after 60 days it is, and the number follows. A week does when there's
     # something new out.
@@ -205,28 +213,19 @@ async def test_fills_what_has_no_number(
         )
         await db.commit()
     assert (await run())[0] == 1
-    assert await numbers() == {one: 600, two: 777}
+    assert await numbers() == {one: (None, 120), two: (777, 200)}
 
-    # Music that comes in later is filled in from what's kept, without asking.
+    # Music that comes in later has it from what's kept, without asking.
     async with get_sessionmaker()() as db:
         await db.execute(
-            text("UPDATE tracks SET popularity = NULL WHERE library_id = :l AND item_key = :k"),
+            text(
+                "UPDATE tracks SET popularity = NULL, listenbrainz = NULL, score = NULL, "
+                "place = NULL, duration_ms = 200000 WHERE library_id = :l AND item_key = :k"
+            ),
             {"l": lib, "k": two},
         )
         await db.commit()
-    assert await run() == (0, 1)
-    assert await numbers() == {one: 600, two: 1000}
-
-    # What somebody else said stays theirs.
-    async with get_sessionmaker()() as db:
-        await db.execute(
-            text("UPDATE network_filled SET given_by = NULL WHERE item_key = :k"), {"k": one}
-        )
-        await db.execute(
-            text("UPDATE tracks SET popularity = 42 WHERE library_id = :l AND item_key = :k"),
-            {"l": lib, "k": one},
-        )
-        await db.commit()
-    await ago(61)
-    assert (await run())[0] == 1
-    assert await numbers() == {one: 42, two: 1000}
+    assert await run() == (0, 0)
+    await place_new_tracks.func(0)
+    assert await numbers() == {one: (None, 120), two: (None, 200)}
+    assert len(asked) == 2

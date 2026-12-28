@@ -12,18 +12,20 @@ from sqlalchemy import select, text, update
 from humpback.db import get_sessionmaker
 from humpback.db.models import ArtistCount, Track
 from humpback.playlists.builder import Song
-from humpback.playlists.hits import add_places, hit
-from humpback.sync.places import places, recompute_places, waiting
+from humpback.playlists.hits import add_places, hit, near
+from humpback.sync.places import places, recompute_places, scores_of, top_sums, waiting
 from tests.fakes import FakePlex
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import _library
 
 SONGS = {"one": 9000, "two": 5000, "three": 4000, "four": 10}
+THEIRS = {"one": 90, "two": 80, "three": 70, "four": 60}
 
 
 def test_places() -> None:
     # Of four songs: the middles of the four quarters, however far apart they are.
-    assert places(SONGS) == {"one": 87.5, "two": 62.5, "three": 37.5, "four": 12.5}
+    middles = {"one": 87.5, "two": 62.5, "three": 37.5, "four": 12.5}
+    assert places(SONGS) == pytest.approx(middles, abs=0.02)
     # Equals share theirs; one alone says nothing.
     assert places({"one": 5, "two": 5}) == {"one": 50, "two": 50}
     assert places({"one": 5}) == {"one": 50}
@@ -34,24 +36,66 @@ def test_among_everything_they_made() -> None:
     # The library has their B-sides only: the best of them isn't a hit.
     hits = {f"hit {i}": 1000 - i for i in range(10)}
     ours = {"side a": 90, "side b": 80, "side c": 70}
-    out = places({"side a": 900, "side b": 800, "side c": 700}, [*hits.items(), *ours.items()])
+    lastfm = {"side a": 90_000, "side b": 80_000, "side c": 70_000}
+    everything = [*hits.values(), *ours.values()]
+    out = places(lastfm, ours, everything)
     assert 0 < out["side c"] < out["side b"] < out["side a"] < 25
-    # Ours decides the order, everything only where they belong.
-    turned = places({"side a": 700, "side b": 800, "side c": 900}, [*hits.items(), *ours.items()])
-    assert (turned["side c"], turned["side a"]) == (out["side a"], out["side c"])
+    # Where the two don't agree on the order, it's halfway.
+    turned = places({"side a": 70_000, "side b": 80_000, "side c": 90_000}, ours, everything)
+    assert turned["side a"] == turned["side c"] == pytest.approx(out["side b"], abs=0.01)
     # Thousands of titles hardly anybody's heard don't make hits of the rest.
-    junk = {f"take {i}": 3 for i in range(4000)}
-    everything = [*hits.items(), *ours.items(), *junk.items()]
-    assert places({"side a": 900, "side b": 800, "side c": 700}, everything) == out
-    # A source that knows few of the songs here isn't gone by.
-    assert places(SONGS, [*hits.items(), ("one", 5)]) == places(SONGS)
+    assert places(lastfm, ours, [*everything, *[3] * 4000]) == out
+    # A source that knows few of the songs here doesn't say where they all belong.
+    few = places(SONGS, {"one": 5}, [*hits.values(), 5])
+    assert (few["two"], few["four"]) == (places(SONGS)["two"], places(SONGS)["four"])
 
 
 def test_few_listeners_say_little() -> None:
-    sure = places(SONGS)
-    few = places(SONGS, listeners=3)
-    assert few["one"] == 50 + (sure["one"] - 50) / 2
-    assert abs(places(SONGS, listeners=3000)["one"] - sure["one"]) < 0.1
+    # (Three people listen to the biggest: halfway to the middle.)
+    assert places({"one": 3, "two": 2}) == {"one": 62.5, "two": 37.5}
+    assert places({"one": 3000, "two": 2})["one"] == pytest.approx(75, abs=0.1)
+
+
+def test_each_source_ranks_what_it_knows() -> None:
+    # How many listen on each has nothing to do with the other: the order is what counts.
+    assert places(SONGS, THEIRS) == pytest.approx(places(SONGS), abs=0.01)
+    # A song only one knows goes by that one alone, on the same scale.
+    some = {t: n for t, n in SONGS.items() if t != "two"}
+    assert places(some, THEIRS) == pytest.approx(places(SONGS), abs=0.01)
+    # One that only knows the hits doesn't have the least of them down as unpopular.
+    many = {f"song {i}": 1000 - i for i in range(100)}
+    only_hits = {f"song {i}": 50 - i for i in range(5)}
+    assert places(only_hits, many)["song 4"] > 90
+    assert places(many, only_hits)["song 4"] > 90
+
+
+def test_scores_among_everything() -> None:
+    # Two sources, forty times apart for one artist and five for another: the same order.
+    counts: dict[str, tuple[int | None, ...]] = {
+        f"known {i}": (50_000 - i, 10_000 - i) for i in range(10)
+    }
+    counts |= {f"little known {i}": (4000 - i, 100 - i) for i in range(10)}
+    out = scores_of(counts)
+    assert sorted(out, key=lambda k: -out[k]) == list(counts)
+    # One Last.fm has nothing on is among those with as many listeners on the other.
+    out = scores_of({**counts, "new": (None, 95)})
+    assert out["little known 9"] < out["new"] < out["little known 0"]
+    assert scores_of({"nobody": (None, None)}) == {}
+
+
+def test_sums_of_the_biggest_songs() -> None:
+    songs = [(100, 9), (90, 8), (80, None), (None, 7)]
+    assert top_sums(songs, 2) == (190, 17)
+    # One that knows a song of four says nothing about the artist.
+    assert top_sums([(100, 9), (90, None), (80, None), (70, None)], 10) == (340, None)
+
+
+def test_near_the_biggest() -> None:
+    assert near([50, 4], [100, 5], [10, 10]) == pytest.approx(0.65)
+    assert near([None, 4], [100, 5], [10, 10]) == 0.8
+    # (Last.fm knows one song in ten: its biggest there may not be theirs.)
+    assert near([100, 1], [100, 10], [1, 10]) == 0.1
+    assert near([100, None], [100, 10], [1, 10]) == 1
 
 
 @pytest.mark.db

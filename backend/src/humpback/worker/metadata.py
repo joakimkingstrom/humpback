@@ -496,5 +496,5 @@ async def place_new_tracks(timestamp: int) -> None:
     (see humpback.sync.places)."""
     async with get_sessionmaker()() as db:
         for library_id in await places.waiting(db):
-            await places.recompute_places(db, library_id)
+            await recompute_popularity(db, library_id)
             await db.commit()

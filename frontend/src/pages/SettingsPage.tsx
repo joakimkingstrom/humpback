@@ -464,7 +464,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       left={
         <>
           <Card
-            help="Only tracks have their own popularity: how many people listen to them, from Last.fm (brought over from Plex) or ListenBrainz. Albums and artists add up their most popular tracks. Counting only the top few stops huge discographies from outranking a handful of big hits. Used wherever things sort by popularity, such as top tracks, Rate, rule-based playlists, MOAR!, and Guess the intro."
+            help="Only tracks have their own popularity: how many people listen to them, from Last.fm (brought over from Plex) and ListenBrainz. Each ranks what it knows, and the average of the two is what counts. Albums and artists add up their most popular tracks. Counting only the top few stops huge discographies from outranking a handful of big hits. Used wherever things sort by popularity, such as top tracks, Rate, rule-based playlists, MOAR!, and Guess the intro."
             title="Popularity"
           >
             <div className="space-y-5">

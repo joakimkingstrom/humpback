@@ -166,7 +166,7 @@ async def sample_covers(db: DbDep, client: AnyClient, library_id: int) -> list[b
     thumbs = await db.scalars(
         select(Album.thumb)
         .where(Album.library_id == library_id, Album.thumb.is_not(None))
-        .order_by(Album.popularity.desc().nulls_last(), Album.item_key)
+        .order_by(Album.score.desc().nulls_last(), Album.item_key)
         .limit(9)
     )
     return await images.album_covers(client, [t for t in thumbs if t])
@@ -202,7 +202,7 @@ async def artist_mbid(db: DbDep, library_id: int, artist_key: int | None) -> str
     if artist_key is not None:
         query = query.where(Artist.item_key == artist_key)
     else:
-        query = query.order_by(Artist.popularity.desc().nulls_last(), func.random())
+        query = query.order_by(Artist.score.desc().nulls_last(), func.random())
     for mbid in await db.scalars(query.limit(20)):
         if mbid and musicbrainz.MBID.fullmatch(mbid):
             return mbid

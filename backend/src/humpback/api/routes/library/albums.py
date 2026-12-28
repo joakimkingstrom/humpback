@@ -89,7 +89,7 @@ def _album_order(
         "added": (Album.added_at, True, []),
         "rating": (state.user_rating, True, by_title),
         "plays": (plays_of(state), True, by_title),
-        "popularity": (Album.popularity, True, by_title),
+        "popularity": (Album.score, True, by_title),
     }
     first, most_first, then = orders[sort]
     return [first_key(first, most_first, reverse), *then]

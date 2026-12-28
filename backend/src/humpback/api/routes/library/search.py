@@ -49,11 +49,11 @@ async def search_library(
     like = like_pattern(q.strip())
     starts = f"{like[1:]}"  # the text, then anything
 
-    def ranked(column: Any, popularity: Any) -> tuple[Any, ...]:
+    def ranked(column: Any, score: Any) -> tuple[Any, ...]:
         return (
             (func.lower(column) == q.strip().lower()).desc(),
             column.ilike(starts, escape="\\").desc(),
-            popularity.desc().nulls_last(),
+            score.desc().nulls_last(),
             column,
         )
 
@@ -72,7 +72,7 @@ async def search_library(
             select(Artist, inside(Artist))
             .join(a_state, a_cond)
             .where(*a_where, *own(Artist), Artist.title.ilike(like, escape="\\"))
-            .order_by(*ranked(Artist.title, Artist.popularity))
+            .order_by(*ranked(Artist.title, Artist.score))
             .limit(SEARCH_EACH)
         )
     ).all()
@@ -90,7 +90,7 @@ async def search_library(
                 ),
             )
             .where(*al_where, *own(Album), Album.title.ilike(like, escape="\\"))
-            .order_by(*ranked(Album.title, Album.popularity))
+            .order_by(*ranked(Album.title, Album.score))
             .limit(SEARCH_EACH)
         )
     ).all()
@@ -118,7 +118,7 @@ async def search_library(
                 ),
             )
             .where(*t_where, *own(Track), Track.title.ilike(like, escape="\\"))
-            .order_by(Track.artist_key, Track.title_norm, Track.popularity.desc().nulls_last())
+            .order_by(Track.artist_key, Track.title_norm, Track.score.desc().nulls_last())
             .limit(200)
         )
     ).all()
@@ -127,7 +127,7 @@ async def search_library(
         key=lambda r: (
             r[0].title.lower() != q.strip().lower(),
             not r[0].title.lower().startswith(q.strip().lower()),
-            -(r[0].popularity or 0),
+            -(r[0].score or 0),
             r[0].title,
         ),
     )[:SEARCH_EACH]

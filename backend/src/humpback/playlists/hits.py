@@ -38,7 +38,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.library.queries import LONG_ENOUGH
-from humpback.sync.places import LEAD
+from humpback.sync.places import KNOWS, LEAD
 
 if TYPE_CHECKING:
     from humpback.playlists.builder import Song
@@ -52,6 +52,8 @@ NEAR_TOP = {1: 0.25, 2: 0.35}
 # makes most picks one.)
 REST = {1: 0.02, 2: 0.004}
 STEEP = 6  # how fast it falls away past the last place
+# How many times more listen, in powers of ten, for each point of score.
+SPREAD = 4.5 / 100
 # The least and the most an artist's fame counts for.
 KNOWN = (0.1, 2.0)
 
@@ -60,8 +62,8 @@ _PLACES = f"""
     WITH led AS MATERIALIZED (
         SELECT t.item_key, t.title_norm,
                {LEAD} AS lead,
-               CASE WHEN s.item_key IS NOT NULL AND t.popularity > 0 AND {LONG_ENOUGH}
-                    THEN t.popularity END AS popularity,
+               CASE WHEN s.item_key IS NOT NULL AND {LONG_ENOUGH} THEN t.score END AS score,
+               nullif(t.popularity, 0) AS lastfm, t.listenbrainz,
                CASE WHEN NOT t.place_filled THEN t.place END AS at
         FROM tracks t
         LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
@@ -70,21 +72,25 @@ _PLACES = f"""
         WHERE t.library_id = :library_id
     ),
     best AS (
-        SELECT lead, title_norm, max(popularity) AS popularity
-        FROM led WHERE popularity IS NOT NULL
+        SELECT lead, title_norm, max(score) AS score, max(lastfm) AS lastfm,
+               max(listenbrainz) AS listenbrainz
+        FROM led WHERE score IS NOT NULL
         GROUP BY lead, title_norm
     ),
     placed AS (
         SELECT *, row_number() OVER (
-                   PARTITION BY lead ORDER BY popularity DESC, title_norm
+                   PARTITION BY lead ORDER BY score DESC, title_norm
                ) AS place
         FROM best
     ),
     artists_by_top AS (
-        SELECT lead, count(*) AS songs, max(popularity) AS top FROM best GROUP BY lead
+        SELECT lead, count(*) AS songs, max(score) AS top,
+               ARRAY[max(lastfm), max(listenbrainz)] AS biggest,
+               ARRAY[count(lastfm), count(listenbrainz)] AS known
+        FROM best GROUP BY lead
     ),
     crowds AS (
-        SELECT lead, songs, top,
+        SELECT lead, songs, top, biggest, known,
                2 * (sum(songs) OVER (ORDER BY top) - songs / 2.0) / sum(songs) OVER () - 1
                    AS crowd
         FROM artists_by_top
@@ -93,7 +99,8 @@ _PLACES = f"""
         SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY top) AS top
         FROM artists_by_top WHERE songs >= :many
     )
-    SELECT led.item_key, led.at, p.place, c.songs, p.popularity, c.top, usual.top, c.crowd
+    SELECT led.item_key, led.at, p.place, c.songs, ARRAY[p.lastfm, p.listenbrainz],
+           c.biggest, c.known, c.top, usual.top, c.crowd
     FROM led
     JOIN crowds c ON c.lead = led.lead
     LEFT JOIN placed p ON p.lead = led.lead AND p.title_norm = led.title_norm
@@ -122,24 +129,48 @@ async def add_places(db: AsyncSession, user_id: int, library_id: int, songs: lis
     )
     places: dict[int, Place] = {}
     crowds: dict[int, float] = {}
-    for key, at, place, count, popularity, top, usual, crowd in rows.all():
+    for key, at, place, count, listeners, biggest, known, top, usual, crowd in rows.all():
         crowds[key] = float(crowd)
         if place is not None:
             # (Among all the artist has made: with only their B-sides here, none is a hit. By
             # what's here until it's worked out: humpback.sync.places.)
             if at is not None:
                 place = count * (1 - at / 100) + 0.5
-            places[key] = Place(place, count, popularity / top, fame(top, usual))
+            places[key] = Place(place, count, near(listeners, biggest, known), fame(top, usual))
     for s in songs:
         s.place = places.get(s.item_key)
         s.crowd = crowds.get(s.item_key)
 
 
+def near(
+    listeners: Sequence[int | None], biggest: Sequence[int | None], known: Sequence[int]
+) -> float:
+    """How popular a song is against its artist's biggest, 0 to 1: the average of what each
+    source counts (each against its own). One that knows few of the artist's songs may not know
+    the biggest, so it's gone by only when no other knows this one."""
+    shares = [
+        (n / most, songs)
+        for n, most, songs in zip(listeners, biggest, known, strict=True)
+        if n and most
+    ]
+    enough = [share for share, songs in shares if songs >= KNOWS * max(known)]
+    said = enough or [share for share, _ in shares]
+    return sum(said) / len(said) if said else 1.0
+
+
+def audience(score: float) -> float:
+    """About how many listen, for a score (against others: 1 at 0, some 30,000 at 100). Scores
+    are spread evenly, listeners anything but: each step up the list has more than the last."""
+    return 10 ** (score * SPREAD)
+
+
 def fame(top: float, usual: float | None) -> float:
-    """How much an artist's fame counts for, by their biggest song against the usual: gently
-    (a hundred times fewer listeners, ten times less likely)."""
+    """How much an artist's fame counts for, by their biggest song's score against the usual:
+    gently (a hundred times fewer listeners, ten times less likely)."""
     least, most = KNOWN
-    return max(least, min(most, math.sqrt(top / usual))) if usual else 1.0
+    if usual is None:
+        return 1.0
+    return max(least, min(most, math.sqrt(audience(top) / audience(usual))))
 
 
 def hits(songs: int, turn: int) -> float:

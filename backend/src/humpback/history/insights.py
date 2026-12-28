@@ -83,7 +83,7 @@ _ARTISTS_BY_KEY = text(
     JOIN user_item_state s
       ON s.user_id = :user_id AND s.library_id = ar.library_id AND s.item_key = ar.item_key
     WHERE ar.library_id = :library_id AND ar.name_key = ANY(:keys)
-    ORDER BY ar.name_key, ar.popularity DESC NULLS LAST, ar.item_key
+    ORDER BY ar.name_key, ar.score DESC NULLS LAST, ar.item_key
     """
 )
 
@@ -438,7 +438,7 @@ _SONGS = f"""
                max(s.user_rating) AS rating,
                greatest(sum(s.view_count), max(s.listens))::int AS plays,
                greatest(max(s.last_viewed_at), max(s.last_listened_at)) AS last_played_at,
-               max(t.popularity) AS popularity,
+               max(t.score) AS score,
                bool_or(h.item_key IS NOT NULL) AS hidden
         FROM tracks t
         JOIN user_item_state s
@@ -461,7 +461,7 @@ _REDISCOVER_WHERE: dict[RediscoverKind, tuple[str, str]] = {
     "unplayed": (
         "so.rating >= :loved AND so.plays <= :hardly"
         " AND (so.last_played_at IS NULL OR so.last_played_at >= :cutoff)",
-        "so.rating DESC, so.popularity DESC NULLS LAST, so.item_key",
+        "so.rating DESC, so.score DESC NULLS LAST, so.item_key",
     ),
     # Played a lot, but rated low.
     "disliked": (

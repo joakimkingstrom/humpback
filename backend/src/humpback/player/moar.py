@@ -73,7 +73,7 @@ async def forget(db: AsyncSession, user_id: int, library_id: int) -> None:
 
 
 def nearest_the_spot(
-    songs: list[tuple[int, int | None, float | None]],
+    songs: list[tuple[int, float | None, float | None]],
     at: float,
     scale: RatingScale | None = None,
     places: Mapping[int, float] | None = None,
@@ -155,9 +155,7 @@ async def _by_artist(
     state, cond, where = visible(Track, user_id, conn)
     rows = (
         await db.execute(
-            select(
-                Track.item_key, Track.popularity, state.user_rating, Track.title_norm, Track.place
-            )
+            select(Track.item_key, Track.score, state.user_rating, Track.title_norm, Track.place)
             .join(state, cond)
             .where(
                 *where,
@@ -169,7 +167,7 @@ async def _by_artist(
         )
     ).all()
     # One of each song (versions of it count once: the most popular).
-    best: dict[str, tuple[int, int | None, float | None]] = {}
+    best: dict[str, tuple[int, float | None, float | None]] = {}
     places: dict[int, float] = {}
     for key, popularity, rating, title, place in rows:
         if place is not None:

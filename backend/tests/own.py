@@ -242,6 +242,15 @@ async def make_library(
                     ),
                     {"p": popularity, "sid": sid, "k": key},
                 )
+            await db.execute(  # (as humpback.sync.places has it with one source)
+                text(
+                    f"UPDATE {table} i SET score = 100 * r.share FROM ("  # noqa: S608
+                    " SELECT item_key, percent_rank() OVER (ORDER BY popularity) AS share"
+                    f" FROM {table} WHERE library_id = :sid AND popularity > 0"
+                    ") r WHERE i.library_id = :sid AND i.item_key = r.item_key"
+                ),
+                {"sid": sid},
+            )
         for key, tags in TAGS.items():
             for kind, name in tags:
                 tag = await db.scalar(

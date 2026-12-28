@@ -91,7 +91,7 @@ async def find_artist_releases(timestamp: int) -> None:
 )
 async def find_popularity(timestamp: int | None = None) -> None:
     """Hourly (and when a token is set): how many listen to the library artists' songs, on
-    ListenBrainz, for tracks with no number of their own (see humpback.popularity_sources). A
+    ListenBrainz, to go with Last.fm's numbers (see humpback.popularity_sources). A
     few hundred artists an hour; those with something new out weekly, the rest every 60 days."""
     from humpback import popularity_sources
 
