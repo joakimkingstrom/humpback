@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -75,10 +76,12 @@ def nearest_the_spot(
     songs: list[tuple[int, int | None, float | None]],
     at: float,
     scale: RatingScale | None = None,
+    places: Mapping[int, float] | None = None,
 ) -> list[int]:
-    """By the artist: each song's place from the deep cuts (0) to the favourites (1), its
-    popularity rank among them, with the person's rating (as they rate: `scale`) counting as
-    much where there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
+    """By the artist: each song's place from the deep cuts (0) to the favourites (1), as it
+    is among all the artist's (`places`, 0 to 100: humpback.sync.places), else its popularity
+    rank among these, with the person's rating (as they rate: `scale`) counting as much where
+    there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
     scale = scale or RatingScale()
     if not songs:
         return []
@@ -87,6 +90,8 @@ def nearest_the_spot(
     place: dict[int, float] = {}
     for i, (key, _, rating) in enumerate(by_pop):
         rank = i / (n - 1) if n > 1 else 0.5
+        if places and key in places:
+            rank = places[key] / 100
         place[key] = (rank + scale.share(rating)) / 2 if rating is not None else rank
     return sorted(place, key=lambda k: (abs(place[k] - at), k))[:CLOSEST]
 
@@ -150,7 +155,9 @@ async def _by_artist(
     state, cond, where = visible(Track, user_id, conn)
     rows = (
         await db.execute(
-            select(Track.item_key, Track.popularity, state.user_rating, Track.title_norm)
+            select(
+                Track.item_key, Track.popularity, state.user_rating, Track.title_norm, Track.place
+            )
             .join(state, cond)
             .where(
                 *where,
@@ -163,11 +170,16 @@ async def _by_artist(
     ).all()
     # One of each song (versions of it count once: the most popular).
     best: dict[str, tuple[int, int | None, float | None]] = {}
-    for key, popularity, rating, title in rows:
+    places: dict[int, float] = {}
+    for key, popularity, rating, title, place in rows:
+        if place is not None:
+            places[key] = place
         have = best.get(title)
         if have is None or (popularity or 0) > (have[1] or 0):
             best[title] = (key, popularity, rating)
-    keys = nearest_the_spot(list(best.values()), at, await rating_scale.of_user(db, user_id))
+    keys = nearest_the_spot(
+        list(best.values()), at, await rating_scale.of_user(db, user_id), places
+    )
     if not keys:
         return None
     chosen = await db.get(Track, (conn.library_id, rng.choice(keys)))

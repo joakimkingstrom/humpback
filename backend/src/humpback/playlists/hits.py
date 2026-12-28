@@ -1,7 +1,7 @@
 """The popularity dial: which of an artist's songs are their hits, and how much likelier each
 turn of the dial makes them.
 
-A song has a place among everything the library has by its artist (the track's own, so a
+A song has a place among its artist's (humpback.sync.places; the track's own artist, so a
 compilation's songs count with their artists' others; versions of a song count once, by the
 most popular). How many places count as hits goes by the artist:
 
@@ -38,6 +38,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.library.queries import LONG_ENOUGH
+from humpback.sync.places import LEAD
 
 if TYPE_CHECKING:
     from humpback.playlists.builder import Song
@@ -54,16 +55,14 @@ STEEP = 6  # how fast it falls away past the last place
 # The least and the most an artist's fame counts for.
 KNOWN = (0.1, 2.0)
 
-# (`lead`: who a song counts with. "2Pac feat. Talent" on one of 2Pac's albums is 2Pac's, or it
-# would be the only song, and so the hit, of an artist of its own.)
+# (`lead`: who a song counts with. `at`: its place, 0 to 100, where it's been counted.)
 _PLACES = f"""
     WITH led AS MATERIALIZED (
         SELECT t.item_key, t.title_norm,
-               CASE WHEN a.name_key <> '' AND (starts_with(t.artist_key, a.name_key || ' ')
-                                               OR starts_with(t.artist_key, a.name_key || ','))
-                    THEN a.name_key ELSE split_part(t.artist_key, ' feat. ', 1) END AS lead,
+               {LEAD} AS lead,
                CASE WHEN s.item_key IS NOT NULL AND t.popularity > 0 AND {LONG_ENOUGH}
-                    THEN t.popularity END AS popularity
+                    THEN t.popularity END AS popularity,
+               CASE WHEN NOT t.place_filled THEN t.place END AS at
         FROM tracks t
         LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key
         LEFT JOIN user_item_state s
@@ -94,7 +93,7 @@ _PLACES = f"""
         SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY top) AS top
         FROM artists_by_top WHERE songs >= :many
     )
-    SELECT led.item_key, p.place, c.songs, p.popularity, c.top, usual.top, c.crowd
+    SELECT led.item_key, led.at, p.place, c.songs, p.popularity, c.top, usual.top, c.crowd
     FROM led
     JOIN crowds c ON c.lead = led.lead
     LEFT JOIN placed p ON p.lead = led.lead AND p.title_norm = led.title_norm
@@ -105,10 +104,11 @@ MANY_SONGS = 16  # an artist well enough covered here to say how popular their b
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """A song's among its artist's: `place` 1 the most popular of `songs`, and how popular
-    against the biggest (`near`, 0 to 1). `known`: how well known the artist is, 1 as usual."""
+    """A song's among its artist's: `place` 1 the most popular of `songs` (the artist's here:
+    a place among all they've made is brought to as many), and how popular against the biggest
+    (`near`, 0 to 1). `known`: how well known the artist is, 1 as usual."""
 
-    place: int
+    place: float
     songs: int
     near: float
     known: float = 1.0
@@ -122,9 +122,13 @@ async def add_places(db: AsyncSession, user_id: int, library_id: int, songs: lis
     )
     places: dict[int, Place] = {}
     crowds: dict[int, float] = {}
-    for key, place, count, popularity, top, usual, crowd in rows.all():
+    for key, at, place, count, popularity, top, usual, crowd in rows.all():
         crowds[key] = float(crowd)
         if place is not None:
+            # (Among all the artist has made: with only their B-sides here, none is a hit. By
+            # what's here until it's worked out: humpback.sync.places.)
+            if at is not None:
+                place = count * (1 - at / 100) + 0.5
             places[key] = Place(place, count, popularity / top, fame(top, usual))
     for s in songs:
         s.place = places.get(s.item_key)
@@ -176,6 +180,6 @@ def _deep(p: Place | None, turn: int) -> float:
         return 1.0
     out = 1 - 0.95 * hit(p, 1)
     if turn == -2 and p.songs >= FEW_SONGS:
-        down = (p.place - 1) / (p.songs - 1)
+        down = max(0.0, (p.place - 1) / (p.songs - 1))
         out *= 0.02 + 0.98 * min(1.0, down / 0.5) ** 2
     return out

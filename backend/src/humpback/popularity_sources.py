@@ -31,6 +31,7 @@ from humpback.config import Settings
 from humpback.db.instance import get_services_off
 from humpback.db.models import ArtistCount
 from humpback.sync.parse import normalise_title
+from humpback.sync.places import recompute_places
 from humpback.sync.popularity import VARIOUS_ARTISTS_MBID, recompute_popularity
 
 log = logging.getLogger(__name__)
@@ -223,6 +224,8 @@ async def fill(db: AsyncSession, library_id: int, asked: list[str]) -> int:
     changed = max(0, getattr(done, "rowcount", 0) or 0)
     if changed:
         await recompute_popularity(db, library_id)
+    elif asked:  # (what else the artists have made says where the library's songs belong)
+        await recompute_places(db, library_id)
     return changed
 
 

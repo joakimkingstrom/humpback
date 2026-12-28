@@ -33,7 +33,12 @@ Kind = Literal["track", "album", "artist"]
 Pool = Literal["listened", "unrated", "all"]
 Order = Literal["weighted", "plays", "popular", "known", "obscure"]
 
-# Weighted random: weight = (plays + 1)^ALPHA x (1 + ln(1 + popularity / 1000)).
+# How popular something is, for an order: by how many listen, and for a track first by its place
+# among its artist's (humpback.sync.places), so a hit by someone few know comes before an album
+# track by someone everybody does. (Albums and artists have no place: 100.)
+POPULAR = "coalesce(place, 100) / 100 * ln(1 + coalesce(popularity, 0))"
+
+# Weighted random: weight = (plays + 1)^ALPHA x (1 + place x ln(1 + popularity / 1000)).
 ALPHA = 0.7
 # Interleaving: an artist's chance = (its best remaining metric + 1)^BETA.
 BETA = 0.6
@@ -52,15 +57,16 @@ _POOLS = {
 _ORDER_SQL = {
     "weighted": (
         "-ln(random() + 1e-12) / (power(plays + 1, :alpha) "
-        "* (1 + ln(1 + coalesce(popularity, 0) / 1000.0)))"
+        "* (1 + coalesce(place, 100) / 100 * ln(1 + coalesce(popularity, 0) / 1000.0)))"
     ),
     "plays": "plays DESC, coalesce(popularity, 0) DESC, item_key",
-    "popular": "coalesce(popularity, 0) DESC, plays DESC, item_key",
+    "popular": f"{POPULAR} DESC, plays DESC, item_key",
     # Weighted random (Efraimidis-Spirakis), weight sqrt(popularity): a hit five times as
     # popular as the artist's fifth-best song is only about twice as likely.
     "known": "-ln(random() + 1e-12) / sqrt(popularity)",
-    # Deep cuts (the game): least popular first, but only items with known popularity.
-    "obscure": "(coalesce(popularity, 0) = 0), popularity ASC NULLS LAST, item_key",
+    # Deep cuts (the game): the least popular of each artist's first, but only items with known
+    # popularity.
+    "obscure": "(coalesce(popularity, 0) = 0), place, popularity ASC NULLS LAST, item_key",
 }
 
 # One row per song (earliest release); rating and plays from the song's best release.
@@ -69,7 +75,7 @@ _TRACKS = f"""
         SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
                al.title AS album_title, t.album_item_key, al.thumb, al.year,
-               t.duration_ms, t.popularity, NULL::text AS summary,
+               t.duration_ms, t.popularity, t.place, NULL::text AS summary,
                NULL::float AS critic_rating,
                max(s.user_rating) OVER song AS user_rating,
                max(greatest(s.view_count, s.listens)) OVER song AS plays,
@@ -88,7 +94,8 @@ _TRACKS = f"""
 _ALBUMS = """
     SELECT al.item_key, al.title, al.artist_item_key AS artist_key,
            ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_item_key,
-           al.thumb, al.year, NULL::int AS duration_ms, al.popularity, al.summary,
+           al.thumb, al.year, NULL::int AS duration_ms, al.popularity, NULL::real AS place,
+           al.summary,
            al.critic_rating, s.user_rating, greatest(s.view_count, s.listens) AS plays
     FROM albums al
     JOIN user_item_state s
@@ -99,7 +106,8 @@ _ALBUMS = """
 _ARTISTS = """
     SELECT ar.item_key, ar.title, ar.item_key AS artist_key, NULL::text AS subtitle,
            NULL::text AS album_title, NULL::bigint AS album_item_key, ar.thumb,
-           NULL::int AS year, NULL::int AS duration_ms, ar.popularity, ar.summary,
+           NULL::int AS year, NULL::int AS duration_ms, ar.popularity,
+           NULL::real AS place, ar.summary,
            NULL::float AS critic_rating, s.user_rating,
            greatest(s.view_count, s.listens) AS plays
     FROM artists ar

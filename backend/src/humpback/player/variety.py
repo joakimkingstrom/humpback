@@ -113,9 +113,10 @@ def spaced[T](
     return list(items), 0
 
 
-def popularity_weight(popularity: int | None) -> float:
-    """How much a track's popularity (Last.fm listeners) counts: by its square root."""
-    return math.sqrt((popularity or 0) + 100)
+def popularity_weight(place: float | None) -> float:
+    """How much a track's popularity counts among its artist's, by its place there (0 to 100,
+    humpback.sync.places): the biggest five times as much as the least, the middle twice."""
+    return 0.2 + 0.8 * ((50 if place is None else place) / 100) ** 2
 
 
 def draw[T](items: Sequence[T], weight: Callable[[T], float], rng: random.Random) -> T | None:

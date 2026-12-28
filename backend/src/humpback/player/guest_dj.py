@@ -376,7 +376,7 @@ async def _guest_songs(
         """For the artist's own: their better-known tracks more likely."""
         w = lately.get(t.item_key, 1.0) * suits(t)
         # (But as popular as the radio's dial asks for, when it's turned.)
-        return w if rules is not None and rules.popular else w * popularity_weight(t.popularity)
+        return w if rules is not None and rules.popular else w * popularity_weight(t.place)
 
     # None by the artists of the last tracks heard (the one playing's too), while there are
     # others: but the Encore's, by the same artist by its nature.

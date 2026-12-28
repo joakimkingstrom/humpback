@@ -12,6 +12,7 @@ import datetime as dt
 from typing import Any
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Computed,
     Date,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -261,6 +263,10 @@ class Track(_LibraryItem, Base):
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
+    # How popular it is for its artist, 0 to 100, and whether that's only its album's or
+    # artist's middle, as nobody's counted it (humpback.sync.places).
+    place: Mapped[float | None] = mapped_column(REAL)
+    place_filled: Mapped[bool] = mapped_column(server_default=false())
     file_path: Mapped[str | None] = mapped_column(Text)
     file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes
     # Worked out by Postgres whenever the row is written, so they're never out of date and
