@@ -108,6 +108,23 @@ type NativeBridge = {
   /** (8) Show a public link that isn't in the library here: its own page, in a window of the
    * app's. */
   openLink?(link: string): void
+  /** (9) Open the mini window for the page with this id, and close it. */
+  openMini?(id: string): void
+  closeMini?(): void
+  /** (9) In the mini window: the window itself. */
+  mini?: AppMiniWindow | null
+}
+
+/** (9) The mini window in the desktop app: with the system's frame or without one, and over the
+ * other windows or not. */
+export type MiniLook = { frame: boolean; onTop: boolean }
+export type AppMiniWindow = {
+  onLook(listener: (look: MiniLook) => void): () => void
+  setLook(change: Partial<MiniLook>): void
+  /** Whether the pointer's over the window (without a frame, the page doesn't hear of one over
+   * the parts the window's moved by). */
+  onPointer(listener: (over: boolean) => void): () => void
+  showApp(): void
 }
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */

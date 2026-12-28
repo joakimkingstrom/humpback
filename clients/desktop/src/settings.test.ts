@@ -30,5 +30,6 @@ describe('settings', () => {
       height: 800,
       maximised: false,
     })
+    expect(onScreen({ ...DEFAULTS.mini, x: 2500, y: 50 }, screens)).toEqual(DEFAULTS.mini)
   })
 })

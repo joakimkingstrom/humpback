@@ -35,6 +35,7 @@ import { recordKey } from './keys'
 import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
 import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
+import { isOver, lookChange, MINI_LEAST, miniAddress } from './miniWindow'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
@@ -68,6 +69,9 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 let settings: Settings
 let win: BrowserWindow | null = null
 let settingsWin: BrowserWindow | null = null
+/** The mini window (miniWindow.ts), and the page it follows. */
+let miniWin: BrowserWindow | null = null
+let miniId: string | null = null
 /** The shortcut listening for its keys in the settings window (its keys go to it, not to the
  * shortcuts, until it has them). */
 let recording: Action | null = null
@@ -144,6 +148,7 @@ app.on('activate', show)
 app.on('before-quit', () => {
   quitting = true
   rememberBounds()
+  rememberMini()
 })
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
@@ -216,6 +221,8 @@ function createWindow() {
       win?.hide()
     }
   })
+  // (Gone, so is what the mini window follows.)
+  win.on('closed', () => miniWin?.close())
   followHistory(win)
   win.webContents.on('did-fail-load', (_e, code, description, _url, mainFrame) => {
     // (-3: a load replaced by another, which isn't a failure.)
@@ -793,6 +800,7 @@ function menuItem(line: Line): MenuItemConstructorOptions {
 }
 
 function changeServer() {
+  miniWin?.close()
   show()
   showConnect(null)
 }
@@ -939,6 +947,109 @@ function onUpdate() {
     autoUpdater.quitAndInstall()
   } else if (update.kind === 'download') void shell.openExternal(update.page)
 }
+
+// --- the mini window (src/miniWindow.ts) -------------------------------------------------------
+
+/** Open it for the page with this id, or show it if it's open for that page already. */
+function openMini(id: string) {
+  const address = miniAddress(settings.server, id)
+  if (!address) return
+  if (miniWin && miniId === id) return miniWin.show()
+  miniWin?.destroy()
+  miniId = id
+  makeMini(address)
+}
+
+function makeMini(address: string, instead?: BrowserWindow) {
+  const { frame, onTop, ...bounds } = onScreen(
+    settings.mini,
+    screen.getAllDisplays().map((d) => d.workArea),
+  )
+  const made = new BrowserWindow({
+    ...bounds,
+    useContentSize: true,
+    minWidth: MINI_LEAST,
+    minHeight: MINI_LEAST,
+    title: 'Now playing',
+    backgroundColor: '#0b1c2c',
+    show: false,
+    frame,
+    alwaysOnTop: onTop,
+    // (Without a frame, a double-click on its background would fill the screen with it.)
+    maximizable: frame,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    icon: MAC ? undefined : ICON,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      additionalArguments: [`--humpback-app=${app.getVersion()}`, '--humpback-mini'],
+    },
+  })
+  miniWin = made
+  if (!MAC) made.removeMenu()
+  made.once('ready-to-show', () => {
+    made.show()
+    instead?.destroy()
+  })
+  // Without a frame, its page can't tell when the pointer's over it: it's told.
+  let over = false
+  const pointer = frame
+    ? undefined
+    : setInterval(() => {
+        if (made.isDestroyed() || !made.isVisible()) return
+        const at = isOver(screen.getCursorScreenPoint(), made.getBounds())
+        if (at !== over) made.webContents.send(CHANNEL.miniPointer, (over = at))
+      }, 150)
+  made.on('close', rememberMini)
+  made.on('closed', () => {
+    clearInterval(pointer)
+    instead?.destroy()
+    if (miniWin === made) miniWin = miniId = null
+  })
+  void made.loadURL(address).catch(() => undefined)
+}
+
+/** Its place on the screen, and the size of what's in it (the frame comes and goes). */
+function rememberMini() {
+  if (!miniWin || miniWin.isDestroyed()) return
+  const { x, y } = miniWin.getNormalBounds()
+  if (!miniWin.isMaximized()) {
+    const { width, height } = miniWin.getContentBounds()
+    settings.mini = { ...settings.mini, x, y, width, height }
+  }
+  save()
+}
+
+const fromMini = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  Boolean(miniWin && settings.server && e.sender === miniWin.webContents && onServer(e.senderFrame?.url ?? '', settings.server))
+const miniLook = () => ({ frame: settings.mini.frame, onTop: settings.mini.onTop })
+
+ipcMain.on(CHANNEL.miniOpen, (e, id: unknown) => {
+  if (fromServer(e) && typeof id === 'string') openMini(id)
+})
+ipcMain.on(CHANNEL.miniClose, (e) => {
+  if (fromServer(e) || fromMini(e)) miniWin?.close()
+})
+ipcMain.handle(CHANNEL.miniLookNow, (e) => (fromMini(e) ? miniLook() : null))
+ipcMain.on(CHANNEL.miniLook, (e, sent: unknown) => {
+  if (!miniWin || !fromMini(e)) return
+  const before = settings.mini.frame
+  rememberMini()
+  settings.mini = { ...settings.mini, ...lookChange(sent) }
+  save()
+  miniWin.setAlwaysOnTop(settings.mini.onTop)
+  const address = miniAddress(settings.server, miniId)
+  // (A window has a frame or not from the start: another one takes its place.)
+  if (settings.mini.frame !== before && address) makeMini(address, miniWin)
+  else miniWin.webContents.send(CHANNEL.miniLook, miniLook())
+})
+ipcMain.on(CHANNEL.miniApp, (e) => {
+  if (fromMini(e)) show()
+})
 
 // --- the settings window --------------------------------------------------------------------
 

@@ -4,9 +4,6 @@ import { DEFAULT_PLAYER, useDevMode, useLogout, useMe, usePlayerSettings } from 
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
-import { applyAppColours } from '../accent'
-import { applyPointers } from '../pointers'
-import { usePlayingColour } from '../player/coverColour'
 import { DevMenu } from './DevMenu'
 import { SoundLevelPanel } from './SoundLevelPanel'
 import { goBack, setAnalysed, setFades, setLevelling, setPlayerOptions, stop, usePlayer } from '../player/engine'
@@ -14,8 +11,10 @@ import { useAnalysed } from '../api/sonic'
 import { setQuality } from '../player/quality'
 import { useGuestDjSetting } from '../player/guestDjSetting'
 import { serveTvWindow } from '../player/tv'
-import { glows, useStyle, useTheme } from '../theme'
-import { setOwnThemes } from '../themes/styles'
+import { useServeMiniWindow } from '../player/miniHooks'
+import { MiniWindowFeed } from './MiniWindow'
+import { glows } from '../theme'
+import { useAppLook } from '../appLook'
 import { usePhone, useReducedMotion, useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeBackdrop } from './ThemeBackdrop'
@@ -44,7 +43,6 @@ import { LookUpLyrics } from './AboutLyrics'
 import { useActiveLibrary } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
-import { applyFonts } from '../fonts'
 import { ImportWizard } from './ImportWizard'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
@@ -182,6 +180,7 @@ function ModeSwitch({ play }: { play: boolean }) {
 
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
+  const navigate = useNavigate()
   const play = usePlayMode()
   const phone = usePhone()
   // (A reload draws the page afresh: see reload.ts.)
@@ -243,6 +242,8 @@ export function Layout() {
   )
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
+  // The mini window, if it's open, shows what plays here, and its buttons act here.
+  useServeMiniWindow(navigate)
   // Play's pointers that say what a click does (index.css); not in 2-tap mode.
   const pointers = play && playerSettings.tap !== 'two'
   useEffect(() => {
@@ -268,7 +269,6 @@ export function Layout() {
   }, [cast.isSuccess, appId])
   const online = useOnline()
   const location = useLocation()
-  const navigate = useNavigate()
   // Play's click and hold (Settings → Play). Swapping needs 1-tap (in 2-tap a click opens
   // the menu).
   const { hold, hold_ms: ms, hold_swap: swap, tap } = playerSettings
@@ -289,7 +289,7 @@ export function Layout() {
     return () => setHolding(null)
   }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
-  const [theme, setTheme, , themeName] = useTheme()
+  const { theme, themeName, styleId } = useAppLook()
   const room = useRoomForBackgrounds()
   const reduced = useReducedMotion()
   const background = me?.preferences?.background
@@ -300,36 +300,7 @@ export function Layout() {
   useEffect(() => {
     document.documentElement.style.setProperty('--page-blur', `${background?.blur ?? 0}px`)
   }, [background?.blur])
-  // The user's accent colour, worked out for the current theme; or the main colour of the
-  // cover playing ("Current track", as "Colours from what's playing" was before).
-  const chosenAccent = me?.preferences?.accent ?? null
-  const fromTrack = chosenAccent === 'track' || (chosenAccent === null && me?.preferences?.cover_colours === true)
-  const accent = fromTrack ? null : chosenAccent
-  const cover = usePlayingColour(fromTrack)
-  useEffect(() => {
-    applyAppColours(accent, cover, theme)
-    // (Play's pointers are drawn in them.)
-    applyPointers()
-  }, [accent, cover, theme])
-  // Fonts of their own choosing (Settings → You → Appearance).
-  const fonts = me?.preferences?.fonts
-  useEffect(() => applyFonts(fonts), [fonts])
   useAppTime(Boolean(me))
-  // A theme saved to the account wins over this browser's own choice.
-  const savedTheme = me?.preferences?.theme ?? null
-  useEffect(() => {
-    if (savedTheme) setTheme(savedTheme)
-  }, [savedTheme, setTheme])
-  // The person's own themes (checked again as they arrive), then the style, kept with the theme.
-  const savedThemes = me?.preferences?.themes
-  useEffect(() => {
-    if (savedThemes) setOwnThemes(savedThemes)
-  }, [savedThemes])
-  const [styleId, setStyle] = useStyle()
-  const savedStyle = me?.preferences?.style ?? null
-  useEffect(() => {
-    if (savedStyle) setStyle(savedStyle)
-  }, [savedStyle, setStyle])
 
   if (isPending) {
     return <PageLoader />
@@ -545,6 +516,7 @@ export function Layout() {
         {import.meta.env.MODE !== 'demo' && <TourOffer />}
         <TourHost />
         <NowPlaying />
+        <MiniWindowFeed />
         <Karaoke />
         <TvKaraokeFeed />
       </div>

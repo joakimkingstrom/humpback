@@ -7,7 +7,7 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 8
+export const BRIDGE_VERSION = 9
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
@@ -22,6 +22,7 @@ export const BRIDGE_VERSION = 8
 //    playing; the `dj`, `play-item` and `now-playing` commands.
 // 8: public links opened in the app: the `shared` command (sent only once Play
 //    `handles(['shared'])`), and `openLink` for one that isn't in the library here.
+// 9: the mini window (`openMini`, `closeMini`), and in that window, its own `mini`.
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -120,6 +121,29 @@ export type NativeBridge = {
   accessSeen(): Promise<boolean>
   /** (8) Show a public link's own page, in a window of the app's. */
   openLink(link: string): void
+  /** (9) Open Play's mini window (its /mini page) for the page with this id, or show it. */
+  openMini(id: string): void
+  /** (9) Close it (Play, or the mini window itself). */
+  closeMini(): void
+  /** (9) In the mini window: the window itself (null in any other). */
+  mini: MiniWindow | null
+}
+
+/** (9) How the mini window is: with the system's frame or without one, and over the other
+ * windows or not. */
+export type MiniLook = { frame: boolean; onTop: boolean }
+
+/** (9) What the mini window's page can do with its window. */
+export type MiniWindow = {
+  /** How it is, now and as it changes. Returns a function that stops listening. */
+  onLook(listener: (look: MiniLook) => void): () => void
+  /** Change it. (With or without a frame, it's another window with the same page.) */
+  setLook(change: Partial<MiniLook>): void
+  /** Whether the pointer is over the window: without a frame, the page itself hears nothing of a
+   * pointer over the parts the window's moved by. Returns a function that stops listening. */
+  onPointer(listener: (over: boolean) => void): () => void
+  /** Bring the app's window forward. */
+  showApp(): void
 }
 
 /** (4) What signing in from the browser comes to. */
@@ -144,4 +168,10 @@ export const CHANNEL = {
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
   openLink: 'humpback:open-link',
+  miniOpen: 'humpback:mini-open',
+  miniClose: 'humpback:mini-close',
+  miniLook: 'humpback:mini-look',
+  miniLookNow: 'humpback:mini-look-now',
+  miniPointer: 'humpback:mini-pointer',
+  miniApp: 'humpback:mini-app',
 } as const

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { MiniLook } from './bridge'
 import { DEFAULT_SHORTCUTS, type Action } from './shortcuts'
 
 /** The app's own settings, kept in a file in its data folder (Play's are on your server). */
@@ -8,6 +9,8 @@ export type Settings = {
   server: string | null
   /** Where the window was, to open there again. */
   bounds: { x?: number; y?: number; width: number; height: number; maximised: boolean }
+  /** The mini window: where it was, and how it is (miniWindow.ts). */
+  mini: { x?: number; y?: number; width: number; height: number } & MiniLook
   notifications: {
     /** A track starts: its cover, title and artist. */
     track: boolean
@@ -25,6 +28,7 @@ export type Settings = {
 export const DEFAULTS: Settings = {
   server: null,
   bounds: { width: 1440, height: 900, maximised: false },
+  mini: { width: 340, height: 624, frame: false, onTop: true },
   notifications: { track: true, paused: false },
   shortcuts: DEFAULT_SHORTCUTS,
   keepPlaying: true,
@@ -44,6 +48,7 @@ export function loadSettings(file: string): Settings {
   return {
     server: typeof saved.server === 'string' ? saved.server : null,
     bounds: { ...DEFAULTS.bounds, ...saved.bounds },
+    mini: { ...DEFAULTS.mini, ...saved.mini },
     notifications: { ...DEFAULTS.notifications, ...saved.notifications },
     shortcuts: { ...DEFAULTS.shortcuts, ...saved.shortcuts },
     keepPlaying: typeof saved.keepPlaying === 'boolean' ? saved.keepPlaying : DEFAULTS.keepPlaying,
@@ -62,9 +67,13 @@ type Rect = { x: number; y: number; width: number; height: number }
 
 /** The window's saved place, if some of it is still on a screen (a monitor unplugged since
  * leaves it off them all: then the system places it). */
-export function onScreen(bounds: Settings['bounds'], screens: Rect[]): Settings['bounds'] {
+export function onScreen<B extends { x?: number; y?: number; width: number; height: number }>(bounds: B, screens: Rect[]): B {
   const { x, y } = bounds
   if (x === undefined || y === undefined) return bounds
   const seen = screens.some((s) => x + 100 > s.x && x < s.x + s.width - 100 && y >= s.y - 20 && y < s.y + s.height - 100)
-  return seen ? bounds : { width: bounds.width, height: bounds.height, maximised: bounds.maximised }
+  if (seen) return bounds
+  const anywhere = { ...bounds }
+  delete anywhere.x
+  delete anywhere.y
+  return anywhere
 }

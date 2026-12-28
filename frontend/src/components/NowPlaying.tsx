@@ -73,7 +73,7 @@ export function NowPlaying() {
   }, [item, view.open])
   if (!shown || !item || player.libraryId === null) return null
   return (
-    <View
+    <NowPlayingScreen
       player={player}
       item={item}
       libraryId={player.libraryId}
@@ -85,7 +85,7 @@ export function NowPlaying() {
   )
 }
 
-function View({
+export function NowPlayingScreen({
   player,
   item,
   libraryId,
@@ -93,6 +93,7 @@ function View({
   from,
   panel,
   onGone,
+  mini = false,
 }: {
   player: PlayerState
   item: QueueItem
@@ -101,6 +102,9 @@ function View({
   from: DOMRect | null
   panel: NowPlayingPanel | null
   onGone: () => void
+  /** The mini window at its largest (pages/MiniPage.tsx): there from the start, and without what
+   * only the window that plays can do. */
+  mini?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const coverBox = useRef<HTMLDivElement>(null)
@@ -112,7 +116,7 @@ function View({
   const [starting, setStarting] = useState(false)
   // (No movement for those who'd rather not, or where the browser can't animate.)
   const still =
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
+    mini || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
   const art = imageUrl(libraryId, item.thumb, 1200)
 
   // In: slides up while the bar's cover grows into the big one. Out: the other way round.
@@ -202,7 +206,7 @@ function View({
       ref={root}
       role="dialog"
       aria-label="Now playing"
-      aria-modal="true"
+      aria-modal={!mini}
       className="np-full fixed inset-0 z-40 overflow-hidden text-text"
       onPointerDown={(e) => {
         // A swipe in from the right edge (a finger, or the mouse) opens About and lyrics; on
@@ -233,24 +237,28 @@ function View({
       >
         <Tucked>
           {/* (Karaoke, casting and the TV window are this player's: not while controlling another.) */}
-          {!remote && <KaraokeButton libraryId={libraryId} item={item} />}
+          {!remote && !mini && <KaraokeButton libraryId={libraryId} item={item} />}
           <PlayingOnButton round />
           <VolumeButton player={player} />
           <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
           </RoundButton>
-          {!remote && <CastButton round />}
+          {!remote && !mini && <CastButton round />}
           {canBroadcast && !onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
-          <RoundButton label="Full screen" onClick={fullscreen}>
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </RoundButton>
-          {!remote && <TvWindowButton />}
+          {!mini && (
+            <RoundButton label="Full screen" onClick={fullscreen}>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </RoundButton>
+          )}
+          {!remote && !mini && <TvWindowButton />}
         </Tucked>
         {/* (On air, it stays in sight.) */}
         {canBroadcast && onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
-        <RoundButton label="Close now playing" onClick={closeNowPlaying}>
-          <path d="m6 9 6 6 6-6" />
-        </RoundButton>
+        {!mini && (
+          <RoundButton label="Close now playing" onClick={closeNowPlaying}>
+            <path d="m6 9 6 6 6-6" />
+          </RoundButton>
+        )}
       </div>
 
       {/* The cover and the track, centred in the room the panel leaves (not in the whole
@@ -502,8 +510,7 @@ function VolumeButton({ player }: { player: PlayerState }) {
 
 /**
  * The corner's controls, tucked into one button until it's clicked: then they move out of it,
- * to its left, one after the other (and back into it on the next click), as the play bar grows
- * out of the mini player. The screen is the cover and the track until they're wanted.
+ * to its left, one after the other (and back into it on the next click). The screen is the cover and the track until they're wanted.
  */
 function Tucked({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -1188,7 +1195,7 @@ function clock(seconds: number): string {
 
 /** The song's progress: press or drag anywhere on it; arrow keys. Drawn as the song's curve
  * (its loudness along it, mirrored) when it's been measured, else a line. */
-function Progress({ player }: { player: PlayerState }) {
+export function Progress({ player }: { player: PlayerState }) {
   // A station that can't be skipped can't be jumped ahead in either: the curve only shows.
   const locked = Boolean(player.station && !player.station.rules.skip)
   const line = useRef<HTMLDivElement>(null)

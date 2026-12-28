@@ -102,6 +102,10 @@ function setOthers(next: OtherPlayer[]) {
   for (const l of othersListeners) l()
 }
 
+/** In the mini window (player/mini.ts), which has no line of its own: the players the window
+ * that plays knows of. */
+export const showOthers = setOthers
+
 const ratedListeners = new Set<(rated: Rated) => void>()
 
 /** Hear the tracks the person rates, here or on another of their players or pages. */
