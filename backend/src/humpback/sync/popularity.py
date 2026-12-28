@@ -1,4 +1,5 @@
-"""Derived popularity for albums and artists.
+"""Derived popularity for albums and artists (and each track's place among its artist's:
+humpback.sync.places).
 
 Plex only has popularity (`ratingCount`, Last.fm listeners) on tracks, so:
 - album popularity  = sum of its N most popular tracks (default 3)
@@ -18,6 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.instance import LibrarySettings, get_library_settings
+from humpback.sync.places import recompute_places
 
 _ALBUMS = text(
     """
@@ -111,6 +113,7 @@ async def recompute_popularity(
     settings = settings or await get_library_settings(db)
     await db.execute(_ALBUMS, {"library_id": library_id, "top_n": settings.album_top_n})
     await db.execute(_ARTISTS, {"library_id": library_id, "top_n": settings.artist_top_n})
+    await recompute_places(db, library_id)
 
 
 async def preview_artist_ranking(

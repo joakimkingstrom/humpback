@@ -19,6 +19,7 @@ from humpback.db.models import (
     LibraryConnection,
     SyncRun,
 )
+from humpback.sync import places
 from humpback.sync.popularity import recompute_popularity
 from humpback.worker.base import ACTIVE, app
 from humpback.worker.files import enqueue_write_known_tags
@@ -484,3 +485,16 @@ async def enqueue_popularity_recompute() -> None:
         await recompute_all_popularity.defer_async()
     except AlreadyEnqueued:
         pass  # one is already waiting and will use the latest settings
+
+
+@app.periodic(cron="*/10 * * * *", periodic_id="track-places")
+@app.task(
+    name="humpback.worker.place_new_tracks", queue="maintenance", queueing_lock="track-places"
+)
+async def place_new_tracks(timestamp: int) -> None:
+    """Every ten minutes: where new tracks have no place among their artist's yet, work it out
+    (see humpback.sync.places)."""
+    async with get_sessionmaker()() as db:
+        for library_id in await places.waiting(db):
+            await places.recompute_places(db, library_id)
+            await db.commit()
