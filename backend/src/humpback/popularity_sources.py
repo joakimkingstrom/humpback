@@ -8,8 +8,8 @@ the recording's own ID, ListenBrainz and Last.fm hardly agree on which of the Be
 the popular ones; by the title, they do.
 
 A track keeps its listeners here (`tracks.listenbrainz`) beside those of Last.fm
-(`popularity`): how the two are put together is humpback.sync.places. They're never said on over
-the network: any server can ask for itself.
+(`popularity`, and `lastfm`: humpback.popularity_lastfm): how the two are put together is
+humpback.sync.places. They're never said on over the network: any server can ask for itself.
 """
 
 from __future__ import annotations
@@ -30,12 +30,11 @@ from humpback.config import Settings
 from humpback.db.instance import get_listenbrainz_token
 from humpback.db.models import ArtistCount
 from humpback.sync.parse import normalise_title
-from humpback.sync.places import recompute_places
+from humpback.sync.places import LISTENBRAINZ, recompute_places
 from humpback.sync.popularity import VARIOUS_ARTISTS_MBID
 
 log = logging.getLogger(__name__)
 
-LISTENBRAINZ = "listenbrainz"
 USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 INTERVAL = 1.1  # seconds between requests (ListenBrainz asks for one a second at most)
 BATCH = 500  # artists a run (about ten minutes)
@@ -149,10 +148,12 @@ async def due(db: AsyncSession, library_id: int, now: dt.datetime, limit: int = 
     return [str(m) for m in rows]
 
 
-async def keep(db: AsyncSession, artist_mbid: str, titles: dict[str, int]) -> None:
+async def keep(
+    db: AsyncSession, artist_mbid: str, titles: dict[str, int], source: str = LISTENBRAINZ
+) -> None:
     row = insert(ArtistCount).values(
         artist_mbid=artist_mbid,
-        source=LISTENBRAINZ,
+        source=source,
         titles=titles,
         checked_at=dt.datetime.now(dt.UTC),
     )

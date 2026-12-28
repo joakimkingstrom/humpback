@@ -105,8 +105,9 @@ class ReleaseGroup(Base):
 
 class ArtistCount(Base):
     """How many listen to an artist's songs, as a source counts them (`source`:
-    "listenbrainz"): `titles` is normalise_title(title) → listeners, the most listened to
-    first. By the artist's MBID, for every library (humpback.popularity_sources)."""
+    "listenbrainz" or "lastfm"): `titles` is normalise_title(title) → listeners. Last.fm's are
+    only the library's titles, 0 for one it didn't list. By the artist's MBID, for every library
+    (humpback.popularity_sources, humpback.popularity_lastfm)."""
 
     __tablename__ = "artist_counts"
 

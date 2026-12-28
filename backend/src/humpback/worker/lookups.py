@@ -26,12 +26,14 @@ __all__ = [
     "enqueue_band_members",
     "enqueue_cover_sizes",
     "enqueue_discover_art",
+    "enqueue_lastfm_popularity",
     "enqueue_popularity_lookup",
     "find_artist_countries",
     "find_artist_releases",
     "find_cover_colours",
     "find_cover_songs",
     "find_discover_art",
+    "find_lastfm_popularity",
     "find_popularity",
     "look_up_about",
     "look_up_active_years",
@@ -107,6 +109,35 @@ async def find_popularity(timestamp: int | None = None) -> None:
 async def enqueue_popularity_lookup() -> None:
     try:
         await find_popularity.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
+@app.periodic(cron="15 * * * *", periodic_id="lastfm-popularity")
+@app.task(
+    name="humpback.worker.find_lastfm_popularity",
+    queue="maintenance",
+    queueing_lock="lastfm-popularity",
+    lock="popularity",
+)
+async def find_lastfm_popularity(timestamp: int | None = None) -> None:
+    """Hourly (and when it's switched on or off, or the key changes): how many listen to the
+    library's tracks, asked of Last.fm with the server's own key; or, when that's off, those
+    numbers deleted (see humpback.popularity_lastfm)."""
+    from humpback import popularity_lastfm
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient() as http,
+    ):
+        asked = await popularity_lastfm.look_up(db, http, get_settings())
+    if asked:
+        log.info("Asked Last.fm how popular %d artists are", asked)
+
+
+async def enqueue_lastfm_popularity() -> None:
+    try:
+        await find_lastfm_popularity.defer_async()
     except AlreadyEnqueued:
         pass
 

@@ -63,7 +63,7 @@ _PLACES = f"""
         SELECT t.item_key, t.title_norm,
                {LEAD} AS lead,
                CASE WHEN s.item_key IS NOT NULL AND {LONG_ENOUGH} THEN t.score END AS score,
-               nullif(t.popularity, 0) AS lastfm, t.listenbrainz,
+               coalesce(t.lastfm, nullif(t.popularity, 0)) AS lastfm, t.listenbrainz,
                CASE WHEN NOT t.place_filled THEN t.place END AS at
         FROM tracks t
         LEFT JOIN artists a ON a.library_id = t.library_id AND a.item_key = t.artist_item_key

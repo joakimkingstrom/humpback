@@ -117,6 +117,8 @@ async def test_admin_sets_lastfm_key(app: FastAPI, plex: FakePlex, lastfm: FakeL
         "source": None,
         "scrobbling": False,
         "note": None,
+        "popularity": False,
+        "popularity_refused": False,
     }
     status = (await owner.get("/api/listens/lastfm")).json()
     assert status["available"] is False
@@ -133,6 +135,8 @@ async def test_admin_sets_lastfm_key(app: FastAPI, plex: FakePlex, lastfm: FakeL
         "source": "settings",
         "scrobbling": False,
         "note": None,
+        "popularity": False,
+        "popularity_refused": False,
     }
     assert (await owner.get("/api/listens/lastfm")).json()["available"] is True
 
@@ -142,6 +146,8 @@ async def test_admin_sets_lastfm_key(app: FastAPI, plex: FakePlex, lastfm: FakeL
         "source": None,
         "scrobbling": False,
         "note": None,
+        "popularity": False,
+        "popularity_refused": False,
     }
 
 
@@ -156,6 +162,8 @@ async def test_lastfm_key_from_environment(
         "source": "environment",
         "scrobbling": False,
         "note": None,
+        "popularity": False,
+        "popularity_refused": False,
     }
 
 

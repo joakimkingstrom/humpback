@@ -9065,6 +9065,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/lastfm/popularity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Lastfm Popularity
+         * @description Ask Last.fm how many listen to the library's tracks (after checking that it lets the key
+         *     read), or stop, which deletes the numbers it gave.
+         */
+        put: operations["put_lastfm_popularity_api_admin_lastfm_popularity_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/cover-sources": {
         parameters: {
             query?: never;
@@ -17866,6 +17887,21 @@ export interface components {
              * @description On saving: something to know (it can't be used to import).
              */
             note?: string | null;
+            /**
+             * Popularity
+             * @description Last.fm is asked how many listen to the library's tracks.
+             */
+            popularity: boolean;
+            /**
+             * Popularity Refused
+             * @description It didn't take the key when it was last asked for that (no Last.fm Pro).
+             */
+            popularity_refused: boolean;
+        };
+        /** LastFmPopularityIn */
+        LastFmPopularityIn: {
+            /** Enabled */
+            enabled: boolean;
         };
         /** LastFmScrobblingOut */
         LastFmScrobblingOut: {
@@ -46443,6 +46479,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LastFmKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastFmKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_lastfm_popularity_api_admin_lastfm_popularity_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LastFmPopularityIn"];
             };
         };
         responses: {

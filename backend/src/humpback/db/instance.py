@@ -150,6 +150,25 @@ async def set_lastfm_api_key(
     await _put(db, LASTFM_KEY, value)
 
 
+LASTFM_NUMBERS_KEY = "lastfm_popularity"
+
+
+class LastFmNumbers(BaseModel):
+    """Whether Last.fm is asked how popular tracks are (humpback.popularity_lastfm)."""
+
+    on: bool = False
+    refused: bool = False  # it didn't take the key when last asked
+
+
+async def get_lastfm_numbers(db: AsyncSession) -> LastFmNumbers:
+    stored = await _get(db, LASTFM_NUMBERS_KEY) or {}
+    return LastFmNumbers(on=stored.get("on") is True, refused=stored.get("refused") is True)
+
+
+async def set_lastfm_numbers(db: AsyncSession, state: LastFmNumbers) -> None:
+    await _put(db, LASTFM_NUMBERS_KEY, state.model_dump())
+
+
 # --- fanart.tv API key --------------------------------------------------------------------
 
 FANART_KEY = "fanart"

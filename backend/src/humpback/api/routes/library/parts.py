@@ -276,7 +276,7 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         disc=track.disc,
         number=track.number,
         duration_ms=track.duration_ms,
-        popularity=track.popularity,
+        popularity=track.listeners,
         popularity_place=None if track.place_filled else track.place,
         listenbrainz_listeners=track.listenbrainz,
         user_rating=rating,

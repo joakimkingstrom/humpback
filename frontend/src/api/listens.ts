@@ -223,6 +223,15 @@ export function useSetLastFmKey() {
   })
 }
 
+/** Ask Last.fm how many listen to the library's tracks, or stop (admins). */
+export function useSetLastFmPopularity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (enabled: boolean) => unwrap(api.PUT('/api/admin/lastfm/popularity', { body: { enabled } })),
+    onSuccess: (data) => qc.setQueryData(listenKeys.lastfmKey, data),
+  })
+}
+
 /** How Plex play history is read for each of the user's servers. */
 export function usePlexCapture() {
   return useQuery({

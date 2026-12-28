@@ -9,7 +9,15 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from humpback import acoustid, cover_songs, musicbrainz, profile_pictures, tidal, unsplash
+from humpback import (
+    acoustid,
+    cover_songs,
+    musicbrainz,
+    popularity_lastfm,
+    profile_pictures,
+    tidal,
+    unsplash,
+)
 from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas import (
@@ -38,6 +46,7 @@ from humpback.api.schemas import (
     JamBaseKeyOut,
     LastFmKeyIn,
     LastFmKeyOut,
+    LastFmPopularityIn,
     MusicBrainzContactIn,
     MusicBrainzContactOut,
     PopularityPreviewItem,
@@ -66,6 +75,7 @@ from humpback.db.instance import (
     SERVICES,
     CoverSongsSettings,
     DataThistleTokens,
+    LastFmNumbers,
     LibrarySettings,
     get_acoustid_api_key,
     get_cover_songs,
@@ -77,6 +87,7 @@ from humpback.db.instance import (
     get_jambase_api_key,
     get_jambase_usage,
     get_lastfm_api_key,
+    get_lastfm_numbers,
     get_lastfm_shared_secret,
     get_library_settings,
     get_listenbrainz_token,
@@ -100,6 +111,7 @@ from humpback.db.instance import (
     set_fonts,
     set_jambase_api_key,
     set_lastfm_api_key,
+    set_lastfm_numbers,
     set_library_settings,
     set_listenbrainz_token,
     set_musicbrainz_contact,
@@ -123,7 +135,11 @@ from humpback.history.listenbrainz import ListenBrainzClient, ScrobbleServiceErr
 from humpback.live import datathistle, jambase, ticketmaster
 from humpback.origins import add as allow_origin
 from humpback.sync.popularity import preview_artist_ranking
-from humpback.worker import enqueue_popularity_lookup, enqueue_popularity_recompute
+from humpback.worker import (
+    enqueue_lastfm_popularity,
+    enqueue_popularity_lookup,
+    enqueue_popularity_recompute,
+)
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -354,7 +370,35 @@ async def preview_popularity(
 async def get_lastfm(db: DbDep, _: AdminDep, settings: SettingsDep) -> LastFmKeyOut:
     key, source = await get_lastfm_api_key(db, settings, even_off=True)
     secret = await get_lastfm_shared_secret(db, settings, even_off=True)
-    return LastFmKeyOut(configured=key is not None, source=source, scrobbling=bool(key and secret))
+    numbers = await get_lastfm_numbers(db)
+    return LastFmKeyOut(
+        configured=key is not None,
+        source=source,
+        scrobbling=bool(key and secret),
+        popularity=numbers.on,
+        popularity_refused=numbers.on and numbers.refused,
+    )
+
+
+@router.put("/lastfm/popularity", response_model=LastFmKeyOut)
+async def put_lastfm_popularity(
+    body: LastFmPopularityIn, db: DbDep, admin: AdminDep, settings: SettingsDep, http: HttpDep
+) -> LastFmKeyOut:
+    """Ask Last.fm how many listen to the library's tracks (after checking that it lets the key
+    read), or stop, which deletes the numbers it gave."""
+    if body.enabled:
+        key, _ = await get_lastfm_api_key(db, settings)
+        if key is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Add an API key first.")
+        try:
+            await popularity_lastfm.check(http, settings, key)
+        except LastFmError as exc:
+            code = status.HTTP_502_BAD_GATEWAY if exc.transient else status.HTTP_400_BAD_REQUEST
+            raise HTTPException(code, str(exc)) from exc
+    await set_lastfm_numbers(db, LastFmNumbers(on=body.enabled))
+    await db.commit()
+    await enqueue_lastfm_popularity()
+    return await get_lastfm(db, admin, settings)
 
 
 @router.put("/lastfm", response_model=LastFmKeyOut)
@@ -400,6 +444,8 @@ async def put_lastfm(
     keep_key = body.api_key or (key if body.shared_secret and source == "settings" else None)
     await set_lastfm_api_key(db, settings, keep_key, body.shared_secret)
     await db.commit()
+    if (await get_lastfm_numbers(db)).on:  # (a new key is put to use; without one they go)
+        await enqueue_lastfm_popularity()
     saved = await get_lastfm(db, admin, settings)
     if not reads:
         saved.note = (
@@ -490,6 +536,8 @@ async def put_service(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such service")
     await set_service_off(db, service, not body.enabled)
     await db.commit()
+    if service == "lastfm" and (await get_lastfm_numbers(db)).on:
+        await enqueue_lastfm_popularity()
     return await get_services(db, admin, settings)
 
 
