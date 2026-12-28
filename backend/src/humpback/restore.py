@@ -7,7 +7,8 @@ folders). In this order, so that a restore that fails leaves everything as it wa
    whether this version knows the backup's database (a newer one's it doesn't).
 2. The database that's here is put aside (its schema renamed), the backup's restored beside
    it, and brought up to date. Only then does the old one go; if anything fails, it comes back.
-3. The data folder's files are put back, over those with the same names. Others stay."""
+3. The data folder's files are put back, over those with the same names. Others stay. The
+   sonic analysis's results, if they're in it, take the place of those here."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import zipfile
@@ -25,7 +27,7 @@ import psycopg
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 
-from humpback import backup
+from humpback import backup, sonic_copy
 from humpback.backup import BackupError
 from humpback.config import Settings
 from humpback.migrate import alembic_config, migrate
@@ -107,7 +109,8 @@ def _database(z: zipfile.ZipFile, settings: Settings) -> None:
     with psycopg.connect(settings.libpq_url, autocommit=True) as conn:
         if _in_use(conn):
             raise BackupError(
-                "Humpback is still running. Stop it first: docker compose stop frontend worker echo"
+                "Humpback is still running. Stop it first: "
+                "docker compose stop frontend worker echo sonic"
             )
         if _schema(conn, ASIDE):
             # A restore that was cut off: what was here before it is the one to go by.
@@ -144,6 +147,20 @@ def _files(z: zipfile.ZipFile, data_dir: Path) -> int:
     return n
 
 
+def _sonic(z: zipfile.ZipFile, target: Path) -> bool:
+    names = sorted(n for n in z.namelist() if n.startswith(backup.SONIC))
+    if not names:
+        return False
+    try:
+        sonic_copy.rebuild((z.read(n) for n in names), target)
+    except (OSError, sqlite3.Error) as exc:
+        raise BackupError(
+            "Everything was restored but the sonic analysis's results, which couldn't be written"
+            f" to {target}: {exc}."
+        ) from exc
+    return True
+
+
 def opened(path: Path) -> zipfile.ZipFile:
     try:
         return zipfile.ZipFile(path)
@@ -171,7 +188,8 @@ def look(z: zipfile.ZipFile, settings: Settings, other_key: bool = False) -> Man
     return found
 
 
-def restore(z: zipfile.ZipFile, settings: Settings) -> int:
-    """Put it back: how many files there were (look at it first)."""
+def restore(z: zipfile.ZipFile, settings: Settings) -> tuple[int, bool]:
+    """Put it back (look at it first): how many files there were, and whether the sonic
+    analysis's results were in it."""
     _database(z, settings)
-    return _files(z, settings.data_dir)
+    return _files(z, settings.data_dir), _sonic(z, settings.sonic_db)

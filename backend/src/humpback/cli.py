@@ -123,14 +123,15 @@ def cmd_restore(args: argparse.Namespace) -> int:
                     print("Nothing was changed.")
                     return 1
             print("Restoring…", flush=True)
-            files = restore.restore(z, settings)
+            files, sonic = restore.restore(z, settings)
     except BackupError as exc:
         print(str(exc), file=sys.stderr)
         return 1
     except EOFError:
         print("Nothing was changed. To go on without being asked, add --yes.", file=sys.stderr)
         return 1
-    print(f"Done: the database, and {files:,} files. Start Humpback again.")
+    also = ", and the sonic analysis's results" if sonic else ""
+    print(f"Done: the database, {files:,} files{also}. Start Humpback again.")
     return 0
 
 

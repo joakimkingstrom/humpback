@@ -128,13 +128,17 @@ class PlayerCommand(Base):
 class Backup(Base):
     """A backup of the server (humpback.backup): one to download, or in a music folder
     (`folder`, as the worker sees it). `covers`: with the large covers the music files hold.
-    While it's made: its `step` (database, files or check), and how far that is (bytes)."""
+    `sonic`: with the sonic analysis's results. `scheduled`: made by the schedule, which keeps
+    the last few. While it's made: its `step` (database, files, sonic or check), and how far
+    that is (bytes)."""
 
     __tablename__ = "backups"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     folder: Mapped[str | None] = mapped_column(Text)
     covers: Mapped[bool] = mapped_column(default=True, server_default="true")
+    sonic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    scheduled: Mapped[bool] = mapped_column(default=False, server_default="false")
     # queued | running | done | failed | deleting
     status: Mapped[str] = mapped_column(String(16), default="queued")
     step: Mapped[str | None] = mapped_column(String(16))

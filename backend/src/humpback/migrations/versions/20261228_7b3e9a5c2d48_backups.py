@@ -22,6 +22,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("folder", sa.Text(), nullable=True),
         sa.Column("covers", sa.Boolean(), server_default="true", nullable=False),
+        sa.Column("sonic", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("scheduled", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("status", sa.String(length=16), nullable=False),
         sa.Column("step", sa.String(length=16), nullable=True),
         sa.Column("done", sa.BigInteger(), server_default="0", nullable=False),

@@ -184,7 +184,7 @@ export const TABS: Tab[] = [
             slug: 'backup',
             label: 'Backup',
             who: 'admin',
-            keywords: 'back up backups restore download copy database export safe',
+            keywords: 'back up backups restore download copy database export safe schedule every day week sonic analysis',
           },
           {
             slug: 'tailscale',

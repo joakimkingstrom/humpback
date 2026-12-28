@@ -1,29 +1,77 @@
 import { useState, type ReactNode } from 'react'
-import { underWay, useBackups, useBackupSizes, useDeleteBackup, useMakeBackup, type Backup } from '../api/backups'
+import {
+  underWay,
+  useBackups,
+  useBackupSizes,
+  useDeleteBackup,
+  useMakeBackup,
+  useSetBackupSchedule,
+  type Backup,
+  type BackupSchedule,
+} from '../api/backups'
 import { errorMessage } from '../api/client'
 import { useConfirm } from '../components/Confirm'
 import { BinIcon } from '../components/GigRow'
 import { DownloadIcon } from '../components/LidarrDownload'
 import { iconButton } from '../components/looks'
+import { SchedulePicker } from '../components/SchedulePicker'
 import { Select } from '../components/Select'
-import { SwitchRow } from '../components/Switch'
+import { Switch, SwitchRow } from '../components/Switch'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Card, Columns, Notice, ProgressBar, Spinner } from '../components/ui'
 import { formatBytes, formatDate, formatTime } from '../format'
+import { here } from '../timeZone'
 
 /** Where one goes when it isn't to a music folder. */
 const DOWNLOAD = ''
-const STEPS = { database: 'Copying the database', files: 'Copying files', check: 'Checking the backup' }
+const STEPS = {
+  database: 'Copying the database',
+  files: 'Copying files',
+  sonic: 'Copying the sonic analysis',
+  check: 'Checking the backup',
+}
+/** How many scheduled ones can be kept. */
+const KEEP = [1, 2, 3, 4, 6, 8, 12, 14, 30]
+
+type Folder = { path: string; name: string }
+type Parts = { covers: boolean; sonic: boolean }
+
+const folderOptions = (folders: Folder[]) =>
+  folders.map((f) => ({ value: f.path, label: folders.length > 1 ? `Music folder: ${f.name}` : 'Music folder' }))
+
+/** What can be left out of a backup, with its size. */
+function PartSwitches({ covers, sonic, onChange }: Parts & { onChange: (change: Partial<Parts>) => void }) {
+  const s = useBackupSizes().data
+  return (
+    <div className="space-y-3">
+      <SwitchRow
+        label="Large album covers"
+        help="Without them, the backup is smaller. After a restore, albums show their small covers until your music folders are read again. Covers you’ve chosen yourself are always included."
+        note={s && formatBytes(s.covers)}
+        on={covers}
+        onChange={(on) => onChange({ covers: on })}
+      />
+      <SwitchRow
+        label="Sonic analysis"
+        help="What the analyser has found in every track. Without it, a restored server has to analyse your music again, which can take days for a large library."
+        note={s && (s.sonic === null ? 'No results yet' : `Up to ${formatBytes(s.sonic)}`)}
+        on={sonic}
+        disabled={!sonic && s?.sonic == null}
+        onChange={(on) => onChange({ sonic: on })}
+      />
+    </div>
+  )
+}
 
 function Command({ children }: { children: ReactNode }) {
   return <code className="block overflow-x-auto whitespace-pre rounded-lg bg-surface-2 px-3 py-2 text-xs">{children}</code>
 }
 
-function MakeCard({ folders, busy }: { folders: { path: string; name: string }[]; busy: boolean }) {
+function MakeCard({ folders, busy }: { folders: Folder[]; busy: boolean }) {
   const sizes = useBackupSizes()
   const make = useMakeBackup()
   const [folder, setFolder] = useState(DOWNLOAD)
-  const [covers, setCovers] = useState(true)
+  const [parts, setParts] = useState<Parts>({ covers: true, sonic: false })
   const s = sizes.data
   return (
     <Card title="Make a backup">
@@ -39,32 +87,27 @@ function MakeCard({ folders, busy }: { folders: { path: string; name: string }[]
             labelledBy="backup-where"
             value={folder}
             onChange={setFolder}
-            options={[
-              { value: DOWNLOAD, label: 'Download' },
-              ...folders.map((f) => ({ value: f.path, label: folders.length > 1 ? `Music folder: ${f.name}` : 'Music folder' })),
-            ]}
+            options={[{ value: DOWNLOAD, label: 'Download' }, ...folderOptions(folders)]}
           />
           <p className="text-xs text-muted">
             {folder === DOWNLOAD ? 'Kept here for a day, to download.' : `Kept in ${folder}/.humpback-backup until you delete it.`}
           </p>
         </div>
-        <SwitchRow
-          label="Large album covers"
-          help="Without them, the backup is smaller. After a restore, albums show their small covers until your music folders are read again. Covers you’ve chosen yourself are always included."
-          note={s && `${formatBytes(s.covers)}`}
-          on={covers}
-          onChange={setCovers}
-        />
+        <PartSwitches {...parts} onChange={(change) => setParts((now) => ({ ...now, ...change }))} />
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="primary"
             busy={make.isPending}
             disabled={busy}
-            onClick={() => make.mutate({ folder: folder === DOWNLOAD ? null : folder, covers })}
+            onClick={() => make.mutate({ folder: folder === DOWNLOAD ? null : folder, ...parts })}
           >
             Make a backup
           </Button>
-          {s && <span className="text-muted">About {formatBytes(s.database + s.files - (covers ? 0 : s.covers))}</span>}
+          {s && (
+            <span className="text-muted">
+              About {formatBytes(s.database + s.files - (parts.covers ? 0 : s.covers) + (parts.sonic ? (s.sonic ?? 0) : 0))}
+            </span>
+          )}
         </div>
         {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
         <Notice tone="warn">
@@ -76,11 +119,65 @@ function MakeCard({ folders, busy }: { folders: { path: string; name: string }[]
   )
 }
 
+function ScheduleCard({ schedule: s, folders }: { schedule: BackupSchedule; folders: Folder[] }) {
+  const set = useSetBackupSchedule()
+  const folder = s.folder ?? folders[0]?.path ?? null
+  const change = (part: Partial<BackupSchedule>) => set.mutate({ ...s, folder, ...part })
+  return (
+    <Card
+      title="Back up on a schedule"
+      help="Each backup is kept in .humpback-backup in your music folder. Older scheduled ones are deleted once a new one is made, and never the ones you make yourself. You’re told if one fails."
+      action={
+        <Switch
+          label="Back up on a schedule"
+          on={s.on}
+          disabled={folder === null}
+          onChange={(on) => change(on ? { on, tz: here() } : { on })}
+        />
+      }
+    >
+      <div className="space-y-4 text-sm">
+        {folder === null ? (
+          <p className="text-muted">Add a music folder first: that’s where they’re kept.</p>
+        ) : (
+          <>
+            <SchedulePicker every={s.every} weekday={s.weekday} hour={s.hour} tz={s.tz} onChange={change} />
+            <div className="flex flex-wrap items-center gap-2">
+              {folders.length > 1 && (
+                <Select
+                  size="sm"
+                  label="Where to"
+                  value={folder}
+                  options={folderOptions(folders)}
+                  onChange={(f) => change({ folder: f })}
+                />
+              )}
+              <Select
+                size="sm"
+                label="How many to keep"
+                value={s.keep}
+                options={[...new Set([...KEEP, s.keep])]
+                  .sort((a, b) => a - b)
+                  .map((n) => ({ value: n, label: n === 1 ? 'Keep the latest' : `Keep the latest ${n}` }))}
+                onChange={(keep) => change({ keep })}
+              />
+            </div>
+            <PartSwitches covers={s.covers} sonic={s.sonic} onChange={change} />
+          </>
+        )}
+        {set.isError && <Notice tone="error">{errorMessage(set.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}
+
 function BackupRow({ b, onDelete, deleting }: { b: Backup; onDelete: () => void; deleting: boolean }) {
   const making = b.status === 'queued' || b.status === 'running'
   const facts = [
     b.size !== null && formatBytes(b.size),
+    b.scheduled && 'scheduled',
     !b.covers && 'without large covers',
+    b.sonic && 'with the sonic analysis',
     b.kept_until && `kept until ${formatDate(b.kept_until)}, ${formatTime(b.kept_until)}`,
   ].filter(Boolean)
   return (
@@ -125,7 +222,7 @@ export function BackupPage() {
   const [ask, dialog] = useConfirm()
   if (list.isPending) return <Spinner />
   if (list.isError) return <Notice tone="error">{errorMessage(list.error)}</Notice>
-  const { backups, folders } = list.data
+  const { backups, folders, schedule } = list.data
   const onDelete = (b: Backup) => {
     if (b.status !== 'done') return remove.mutate(b.id)
     ask({
@@ -139,7 +236,12 @@ export function BackupPage() {
   return (
     <>
       <Columns
-        left={<MakeCard folders={folders} busy={backups.some((b) => b.status !== 'deleting' && underWay(b))} />}
+        left={
+          <>
+            <MakeCard folders={folders} busy={backups.some((b) => b.status !== 'deleting' && underWay(b))} />
+            <ScheduleCard schedule={schedule} folders={folders} />
+          </>
+        }
         right={
           <>
             <Card title="Backups">
@@ -158,7 +260,7 @@ export function BackupPage() {
               <div className="space-y-3 text-sm">
                 <p>In the folder with your compose file, stop the server, restore the file, and start again:</p>
                 <Command>
-                  {`docker compose stop frontend worker echo
+                  {`docker compose stop frontend worker echo sonic
 docker compose run --rm worker \\
   humpback restore ${folders[0]?.path ?? '/music'}/.humpback-backup/FILE
 docker compose up -d`}

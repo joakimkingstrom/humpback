@@ -8,9 +8,11 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import zipfile
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,12 +23,12 @@ from fastapi import FastAPI
 from psycopg import sql
 from sqlalchemy import select, text
 
-from humpback import backup, restore
+from humpback import backup, restore, sonic_copy
 from humpback.api.routes import backups as routes
 from humpback.backup import BackupError, Progress
 from humpback.config import Settings, get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Backup, MediaFile, MusicFolder
+from humpback.db.models import Backup, MediaFile, MusicFolder, Notification
 from tests.fakes import CSRF, FakePlex
 from tests.own import signed_in
 from tests.test_own_library import folder  # noqa: F401
@@ -205,6 +207,78 @@ def test_files_stay_in_the_data_folder(tmp_path: Path) -> None:
         restore._files(z, data)
 
 
+def _results(path: Path, tracks: int) -> Path:
+    """A results file with the analyser's own kinds of tables."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(
+            """
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE tracks (audio_id TEXT PRIMARY KEY, duration_s REAL NOT NULL);
+            CREATE TABLE files (path TEXT PRIMARY KEY,
+                audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE);
+            CREATE INDEX files_audio ON files (audio_id);
+            CREATE TABLE vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL, data BLOB NOT NULL,
+                PRIMARY KEY (audio_id, kind)) WITHOUT ROWID;
+            INSERT INTO meta VALUES ('format', '2');
+            """
+        )
+        for n in range(tracks):
+            db.execute("INSERT INTO tracks VALUES (?, ?)", (f"id{n:03}", n * 1.5))
+            db.execute("INSERT INTO files VALUES (?, ?)", (f"{n}'s song.flac", f"id{n:03}"))
+            for kind in ("clap", "effnet"):
+                db.execute("INSERT INTO vectors VALUES (?, ?, ?)", (f"id{n:03}", kind, bytes([n])))
+        db.commit()
+    return path
+
+
+def _dumped(path: Path) -> list[str]:
+    with closing(sqlite3.connect(path)) as db:
+        return sorted(db.iterdump())
+
+
+def test_sonic_results_in_pieces(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sonic_copy, "TRACKS", 3)
+    source = _results(tmp_path / "sonic.db", 7)
+    before = _dumped(source)
+    found = []
+    # The analyser can write between any two pieces: the file is let go of each time.
+    with closing(sqlite3.connect(source, timeout=0)) as analyser:
+        for n, piece in enumerate(sonic_copy.pieces(source)):
+            found.append(piece)
+            analyser.execute("INSERT INTO tracks VALUES (?, 0)", (f"a{n}",))  # (its place is past)
+            analyser.commit()
+            if n == 0:
+                analyser.execute("DELETE FROM tracks WHERE audio_id = 'a0'")
+                analyser.commit()
+    assert len(found) == 4  # what isn't by track, then 3, 3 and 1
+
+    target = _touch(tmp_path / "new" / "sonic.db", b"old")
+    stale = _touch(target.with_name("sonic.db-journal"))
+    sonic_copy.rebuild(found, target)
+    assert _dumped(target) == before and not stale.exists()
+    # Pieces that are no good leave the file that's there.
+    with pytest.raises(sqlite3.Error):
+        sonic_copy.rebuild([b"nonsense" * 100], target)
+    assert _dumped(target) == before
+    assert [p.name for p in target.parent.iterdir()] == ["sonic.db"]
+
+
+def test_when_the_schedule_comes_round() -> None:
+    day = backup.Schedule(every="day", hour=4, tz="Europe/London")
+    week = backup.Schedule(every="week", weekday=6, hour=4, tz="Europe/London")
+
+    def latest(chosen: backup.Schedule, *at: int) -> str:
+        found = chosen.latest(dt.datetime(2026, *at, tzinfo=dt.UTC))  # type: ignore[arg-type]
+        return found.astimezone(dt.UTC).strftime("%a %d %b %H:%M")
+
+    assert latest(day, 12, 28, 4, 0) == "Mon 28 Dec 04:00"
+    assert latest(day, 12, 28, 3, 59) == "Sun 27 Dec 04:00"
+    assert latest(day, 7, 1, 3, 0) == "Wed 01 Jul 03:00"  # (four o'clock in summer)
+    assert latest(week, 12, 28, 12, 0) == "Sun 27 Dec 04:00"
+    assert latest(week, 12, 27, 3, 0) == "Sun 20 Dec 04:00"
+
+
 @pytest.fixture
 def queued(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
     """What the routes would have queued for the worker."""
@@ -244,7 +318,9 @@ async def test_there_and_back(
     """One is made in the music folder and one to download; the first is restored on another
     server, over what's there."""
     owner, _, _ = await _library(app, plex, folder)
-    settings, sessions = get_settings(), get_sessionmaker()
+    results = _results(tmp_path / "sonic" / "sonic.db", 5)
+    settings = get_settings().model_copy(update={"sonic_db": results})
+    sessions = get_sessionmaker()
     _touch(settings.data_dir / "fonts" / "backup-test.ttf", b"letters")
     url = "/api/admin/backups"
 
@@ -253,7 +329,7 @@ async def test_there_and_back(
     [music] = [f["path"] for f in listed["folders"]]
     nowhere = await owner.post(url, json={"folder": "/etc"}, headers=CSRF)
     assert nowhere.status_code == 422
-    made = await owner.post(url, json={"folder": music}, headers=CSRF)
+    made = await owner.post(url, json={"folder": music, "sonic": True}, headers=CSRF)
     assert made.status_code == 201, made.text
     first = made.json()
     assert queued == [("make", first["id"])]
@@ -290,11 +366,13 @@ async def test_there_and_back(
     name = f"{urlsplit(settings.libpq_url).path.lstrip('/')}_restore"
     theirs = urlsplit(settings.libpq_url)._replace(path=f"/{name}").geturl()
     data = tmp_path / "their-data"
+    theirs_sonic = _results(tmp_path / "their-sonic" / "sonic.db", 1)
 
     async def run(*args: str, **env: str) -> tuple[int, str]:
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-c", "from humpback.cli import main; main()", *args,
-            env=os.environ | {"DATABASE_URL": theirs, "DATA_DIR": str(data)} | env,
+            env=os.environ | env
+            | {"DATABASE_URL": theirs, "DATA_DIR": str(data), "SONIC_DB": str(theirs_sonic)},
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )  # fmt: skip
@@ -338,6 +416,7 @@ async def test_there_and_back(
             for table in backup.EMPTY:
                 assert conn.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)  # type: ignore[call-overload]  # noqa: S608
         assert (data / "fonts" / "backup-test.ttf").read_bytes() == b"letters"
+        assert "sonic analysis" in out and _dumped(theirs_sonic) == _dumped(results)
         # The restored database is one this version can go on with (and back up again).
         code, out = await run("migrate")
         assert code == 0, out
@@ -450,3 +529,99 @@ async def test_scans_leave_backups_alone(
         assert await db.scalar(select(MediaFile.id).limit(1)) is not None
     _touch(Path(root) / backup.FOLDER / "one.zip")
     assert not [d for d in look.walk_dirs(Path(root)) if backup.FOLDER in d]
+
+
+@pytest.mark.db
+async def test_on_a_schedule(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    owner, _, _ = await _library(app, plex, folder)
+    sessions, url = get_sessionmaker(), "/api/admin/backups"
+    tools = tmp_path / "tools"
+    settings = get_settings().model_copy(
+        update={"pg_tools_dir": tools, "sonic_db": tmp_path / "none.db"}
+    )
+    listed = (await owner.get(url)).json()
+    assert listed["schedule"]["on"] is False
+    music = listed["folders"][0]["path"]
+
+    chosen = listed["schedule"] | {"on": True, "every": "day", "hour": 4, "keep": 2}
+    for wrong in ({}, {"folder": "/etc"}, {"folder": music, "tz": "Mars/Base"}):
+        refused = await owner.put(f"{url}/schedule", json=chosen | wrong, headers=CSRF)
+        assert refused.status_code == 422, wrong
+    chosen["folder"] = music
+    set_ = await owner.put(f"{url}/schedule", json=chosen, headers=CSRF)
+    assert set_.status_code == 200, set_.text
+    assert (await owner.get(url)).json()["schedule"] == chosen
+
+    now = dt.datetime.now(dt.UTC)
+
+    async def made(days: int) -> str | None:
+        """What came of the look at the schedule that many days from now."""
+        async with sessions() as db:
+            row = await backup.due(db, now + dt.timedelta(days=days))
+            if row is None:
+                return None
+            assert row.scheduled and row.folder == music
+            # (Not twice, and not while it's being made.)
+            assert await backup.due(db, now + dt.timedelta(days=days)) is None
+            assert await backup.due(db, now + dt.timedelta(days=days + 1)) is None
+            id_ = row.id
+        await backup.run(sessions, settings, id_)
+        async with sessions() as db:
+            row = await db.get(Backup, id_)
+            assert row is not None
+            return row.status
+
+    async def told() -> list[bool]:
+        async with sessions() as db:
+            found = await db.scalars(select(Notification).where(Notification.key == "stuck:backup"))
+            return [n.resolved_at is None for n in found]
+
+    # Not at once; then it fails (there's no pg_dump), and the admins are told, once.
+    assert await made(0) is None
+    assert await made(1) == "failed"
+    assert await told() == [True]
+    assert await made(2) == "failed"
+    async with sessions() as db:
+        assert len((await db.scalars(select(Backup))).all()) == 1
+        # One somebody made is never deleted for being old.
+        by_hand = Backup(folder=music, status="done", size=1, finished_at=now)
+        db.add(by_hand)
+        await db.commit()
+        kept = _touch(backup.place(by_hand, settings))
+
+    # It works again: the last two are kept.
+    tools.mkdir()
+    (tools / "pg_dump").write_text("#!/bin/sh\necho dumped\n")
+    (tools / "pg_dump").chmod(0o755)
+    assert [await made(day) for day in (3, 4, 5)] == ["done"] * 3
+    assert await told() == [False]
+    async with sessions() as db:
+        rows = (await db.scalars(select(Backup).where(Backup.status == "done"))).all()
+        assert len(rows) == 3 and kept.exists()
+        assert {p.name for p in (Path(music) / backup.FOLDER).iterdir()} == {
+            backup.filename(r) for r in rows
+        }
+
+    # The size of the analyser's results is noted for the page, and there have to be some.
+    assert (await owner.get(f"{url}/sizes")).json()["sonic"] is None
+    async with sessions() as db:
+        await backup.note_sonic(
+            db, settings.model_copy(update={"sonic_db": _touch(tmp_path / "s.db", b"12345")})
+        )
+        row = Backup(sonic=True)
+        db.add(row)
+        await db.commit()
+        id_ = row.id
+    assert (await owner.get(f"{url}/sizes")).json()["sonic"] == 5
+    await backup.run(sessions, settings, id_)
+    async with sessions() as db:
+        row = await db.get(Backup, id_)
+        assert row is not None and row.error is not None and "no results" in row.error
+    off = await owner.put(f"{url}/schedule", json=chosen | {"on": False}, headers=CSRF)
+    assert off.status_code == 200
+    assert await made(9) is None

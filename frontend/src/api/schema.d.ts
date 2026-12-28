@@ -12317,6 +12317,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Backup Schedule
+         * @description Back up every day or week, into a music folder.
+         */
+        put: operations["set_backup_schedule_api_admin_backups_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backups/{backup_id}": {
         parameters: {
             query?: never;
@@ -14287,6 +14307,12 @@ export interface components {
              * @default true
              */
             covers: boolean;
+            /**
+             * Sonic
+             * @description With the sonic analysis's results
+             * @default false
+             */
+            sonic: boolean;
         };
         /** BackupOut */
         BackupOut: {
@@ -14304,13 +14330,20 @@ export interface components {
             folder: string | null;
             /** Covers */
             covers: boolean;
+            /** Sonic */
+            sonic: boolean;
+            /**
+             * Scheduled
+             * @description Made by the schedule
+             */
+            scheduled: boolean;
             /**
              * Status
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "deleting";
             /** Step */
-            step: ("database" | "files" | "check") | null;
+            step: ("database" | "files" | "sonic" | "check") | null;
             /**
              * Done
              * @description How far the step is, in bytes, of `total`
@@ -14336,6 +14369,63 @@ export interface components {
             kept_until: string | null;
         };
         /**
+         * BackupSchedule
+         * @description When backups are made by themselves, and what they're like.
+         */
+        BackupSchedule: {
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Every
+             * @default week
+             * @enum {string}
+             */
+            every: "day" | "week";
+            /**
+             * Weekday
+             * @description Every week: the day (0: Monday)
+             * @default 6
+             */
+            weekday: number;
+            /**
+             * Hour
+             * @default 4
+             */
+            hour: number;
+            /**
+             * Tz
+             * @description The time zone the hour is in
+             * @default UTC
+             */
+            tz: string;
+            /**
+             * Folder
+             * @description The music folder they're put in
+             */
+            folder?: string | null;
+            /**
+             * Covers
+             * @description With the large covers the music files hold
+             * @default true
+             */
+            covers: boolean;
+            /**
+             * Sonic
+             * @description With the sonic analysis's results
+             * @default false
+             */
+            sonic: boolean;
+            /**
+             * Keep
+             * @description How many scheduled ones are kept: the latest
+             * @default 4
+             */
+            keep: number;
+        };
+        /**
          * BackupSizes
          * @description About how large a backup gets, in bytes.
          */
@@ -14352,6 +14442,11 @@ export interface components {
              * @description The large covers that can be left out
              */
             covers: number;
+            /**
+             * Sonic
+             * @description The sonic analysis's results; none: there aren't any here
+             */
+            sonic: number | null;
         };
         /** BackupsOut */
         BackupsOut: {
@@ -14365,6 +14460,7 @@ export interface components {
              * @description The music folders one can be put in
              */
             folders: components["schemas"]["BackupFolder"][];
+            schedule: components["schemas"]["BackupSchedule"];
         };
         /** BandMemberOut */
         BandMemberOut: {
@@ -52371,6 +52467,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupSizes"];
+                };
+            };
+        };
+    };
+    set_backup_schedule_api_admin_backups_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupSchedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -14,7 +14,14 @@ from sqlalchemy import select
 
 from humpback import backup
 from humpback.api.deps import AdminDep, DbDep, SettingsDep
-from humpback.api.schemas import BackupFolder, BackupIn, BackupOut, BackupSizes, BackupsOut
+from humpback.api.schemas import (
+    BackupFolder,
+    BackupIn,
+    BackupOut,
+    BackupSchedule,
+    BackupSizes,
+    BackupsOut,
+)
 from humpback.db.models import Backup, MusicFolder
 from humpback.worker import enqueue_backup, enqueue_backup_removal
 
@@ -30,6 +37,8 @@ def _out(row: Backup) -> BackupOut:
         name=backup.filename(row),
         folder=str(Path(row.folder) / backup.FOLDER) if row.folder else None,
         covers=row.covers,
+        sonic=row.sonic,
+        scheduled=row.scheduled,
         status=cast(Any, row.status),
         step=cast(Any, row.step),
         done=row.done,
@@ -49,24 +58,42 @@ async def list_backups(db: DbDep, _: AdminDep) -> BackupsOut:
     return BackupsOut(
         backups=[_out(r) for r in rows],
         folders=[BackupFolder(path=f.path, name=f.name) for f in folders],
+        schedule=BackupSchedule.model_validate((await backup.schedule(db)).model_dump()),
     )
 
 
 @router.get("/sizes")
 async def backup_sizes(db: DbDep, _: AdminDep, settings: SettingsDep) -> BackupSizes:
     found = await backup.sizes(db, settings)
-    return BackupSizes(database=found.database, files=found.files, covers=found.covers)
+    return BackupSizes(
+        database=found.database, files=found.files, covers=found.covers, sonic=found.sonic
+    )
+
+
+async def _music_folder(db: DbDep, path: str) -> None:
+    if not await db.scalar(select(MusicFolder.id).where(MusicFolder.path == path).limit(1)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't a music folder.")
+
+
+@router.put("/schedule")
+async def set_backup_schedule(body: BackupSchedule, db: DbDep, _: AdminDep) -> BackupSchedule:
+    """Back up every day or week, into a music folder."""
+    if body.folder is not None:
+        await _music_folder(db, body.folder)
+    elif body.on:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a music folder.")
+    await backup.set_schedule(db, body)
+    await db.commit()
+    return body
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def start_backup(body: BackupIn, db: DbDep, _: AdminDep) -> BackupOut:
-    if body.folder is not None and not await db.scalar(
-        select(MusicFolder.id).where(MusicFolder.path == body.folder).limit(1)
-    ):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That isn't a music folder.")
+    if body.folder is not None:
+        await _music_folder(db, body.folder)
     if await db.scalar(select(Backup.id).where(Backup.status.in_(("queued", "running"))).limit(1)):
         raise HTTPException(status.HTTP_409_CONFLICT, "A backup is already being made.")
-    row = Backup(folder=body.folder, covers=body.covers)
+    row = Backup(folder=body.folder, covers=body.covers, sonic=body.sonic)
     db.add(row)
     await db.commit()
     await enqueue_backup(row.id)

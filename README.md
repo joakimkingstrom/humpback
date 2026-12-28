@@ -125,20 +125,21 @@ Your music folder (`MUSIC_MOUNT`, plus `MUSIC_MOUNT_2` and `MUSIC_MOUNT_3` for m
 
 ### Backups
 
-Back up regularly, and before every update. **Settings → Backup** makes one file with the database (ratings, history, playlists, accounts, and settings), and the pictures and fonts kept on the server. Download it, or keep it in your music folder, in `.humpback-backup`.
+Back up regularly, and before every update. **Settings → Backup** makes one file with the database (ratings, history, playlists, accounts, and settings), and the pictures and fonts kept on the server. Download it, or keep it in your music folder, in `.humpback-backup`. It can also be made every day or week, keeping the last few.
 
 These aren't in it, so keep copies of them yourself:
 
 - **`.env`**. Without its `APP_SECRET_KEY`, a restore can't read the saved keys and tokens for other services.
 - **Your music files**, if you've allowed Humpback to change them (in a folder's settings, under **Settings → Library → Folders**). You can undo every change from Tag history, but that isn't a backup.
-- **The sonic analysis's own results** (the `sonic` volume). The analyser makes them again, which can take days for a large library.
+
+The sonic analysis's results are large, so they're only included if you choose. Without them, the analyser has to go through your music again after a restore, which can take days for a large library.
 
 Keep the file private: it holds everyone's history and accounts.
 
 To restore a backup, stop Humpback, restore the file, and start again. Everything in Humpback is replaced by what's in the backup.
 
 ```bash
-docker compose stop frontend worker echo
+docker compose stop frontend worker echo sonic
 docker compose run --rm worker humpback restore /music/.humpback-backup/FILE
 docker compose up -d
 ```

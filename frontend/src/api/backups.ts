@@ -34,6 +34,16 @@ export function useMakeBackup() {
   })
 }
 
+export type BackupSchedule = Schemas['BackupSchedule']
+
+export function useSetBackupSchedule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: BackupSchedule) => unwrap(api.PUT('/api/admin/backups/schedule', { body })),
+    onSuccess: (schedule) => qc.setQueryData<Schemas['BackupsOut']>(LIST, (now) => now && { ...now, schedule }),
+  })
+}
+
 /** Delete one, or stop making it. */
 export function useDeleteBackup() {
   const qc = useQueryClient()

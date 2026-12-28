@@ -5,11 +5,13 @@ download or kept in a music folder.
 (the whole database, pg_dump's own format), and the data folder under `data/`. A zip, because
 the dump can go straight into it, without room on the disk for a second copy.
 
-**What isn't.** The music files; the sonic analyser's own results file (its volume); and
-`.env`. `backup.json` has a fingerprint of APP_SECRET_KEY, so a restore can say that the key
-isn't the one the backup's keys and tokens were encrypted with. Folders that fill themselves
-again (`LEFT_OUT`) stay out too, and so do the jobs waiting in the queue, which would all run
-at once on the restored server.
+**The sonic analysis.** The analyser's own results file (its volume) goes in when asked for, in
+pieces (humpback.sonic_copy): it's large, and could be made again, in days.
+
+**What isn't.** The music files, and `.env`. `backup.json` has a fingerprint of APP_SECRET_KEY,
+so a restore can say that the key isn't the one the backup's keys and tokens were encrypted
+with. Folders that fill themselves again (`LEFT_OUT`) stay out too, and so do the jobs waiting
+in the queue, which would all run at once on the restored server.
 
 **Without the large covers.** They're most of the data folder. Those the music files hold are
 made again the next time the folders are read (the small ones, which are always in the
@@ -19,6 +21,10 @@ backup, are shown until then). Covers that no file here holds (chosen ones) alwa
 kept in DATA_DIR/backups for a day. One in a music folder is in `.humpback-backup` there
 (scans don't look in hidden folders), readable by Humpback's user only, until it's deleted.
 A file has its own name only once it's whole and has been read back.
+
+**On a schedule** (`Schedule`): every day or week, in a music folder, keeping the last few of
+those made by the schedule (never deleting one somebody made). Times the server slept through
+are caught up with once. The admins are told when one fails.
 
 `humpback restore FILE` puts one back (humpback.restore)."""
 
@@ -33,6 +39,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -40,14 +47,17 @@ import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
-from sqlalchemy import select, text
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from humpback import __version__
+from humpback import __version__, notifications, sonic_copy
 from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import Backup, MediaFile
 
 log = logging.getLogger(__name__)
@@ -56,6 +66,7 @@ FORMAT = 1
 MANIFEST = "backup.json"
 DUMP = "humpback.dump"
 DATA = "data/"
+SONIC = "sonic/"  # the analyser's results, in pieces
 FOLDER = ".humpback-backup"  # in a music folder
 PART = ".part"  # after the name, until it's whole
 
@@ -86,6 +97,11 @@ KEEP_FREE = 1_000_000_000
 # A dump is compressed, and has no indexes: at most about this share of the database's size.
 DUMP_SHARE = 0.25
 
+SONIC_KEY = "backup.sonic"
+SCHEDULE_KEY = "backup.schedule"
+LINK = "/settings/common/backup"
+TOLD = "backup"  # what the admins are told under, when a scheduled one fails
+
 INTERRUPTED = "Interrupted (the worker stopped). Make a new one."
 
 
@@ -101,7 +117,7 @@ class Stopped(Exception):
 class Progress:
     """Written by the thread that makes the backup, read by the job."""
 
-    step: str = "database"  # database | files | check
+    step: str = "database"  # database | files | sonic | check
     done: int = 0
     total: int = 0
     stop: bool = False
@@ -124,6 +140,7 @@ class Plan:
     pg_dump: str
     database_size: int = 0
     held: frozenset[str] = field(default_factory=frozenset)  # covers the music files hold
+    sonic: Path | None = None  # the analyser's results file, when it's to go in
 
 
 # --- the tools ----------------------------------------------------------------------------------
@@ -198,11 +215,12 @@ async def database_size(db: AsyncSession) -> int:
 @dataclass(frozen=True)
 class Sizes:
     """About how large a backup gets: the database's part, the files', and the part of the
-    files that can be left out."""
+    files that can be left out; and the sonic analysis's results, when there are any."""
 
     database: int
     files: int
     covers: int
+    sonic: int | None
 
 
 async def sizes(db: AsyncSession, settings: Settings) -> Sizes:
@@ -218,7 +236,23 @@ async def sizes(db: AsyncSession, settings: Settings) -> Sizes:
         return total, covers
 
     total, covers = await asyncio.to_thread(look)
-    return Sizes(database, total, covers)
+    sonic = (await get_instance_value(db, SONIC_KEY) or {}).get("size")
+    return Sizes(database, total, covers, sonic if isinstance(sonic, int) else None)
+
+
+async def note_sonic(db: AsyncSession, settings: Settings) -> None:
+    """How large the analyser's results are, kept for the page: only the worker sees them."""
+    size = await asyncio.to_thread(_size, settings.sonic_db)
+    if (await get_instance_value(db, SONIC_KEY) or {}).get("size") != size:
+        await put_instance_value(db, SONIC_KEY, {"size": size})
+        await db.commit()
+
+
+def _size(path: Path) -> int | None:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None
 
 
 # --- making one ---------------------------------------------------------------------------------
@@ -289,13 +323,15 @@ def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> N
         "revision": plan.revision,
         "key": plan.fingerprint,
         "covers": plan.covers,
+        "sonic": plan.sonic is not None,
     }
     z.writestr(zipfile.ZipInfo(MANIFEST, _zip_time()), json.dumps(manifest, indent=2))
     todo = list(files(plan.data_dir, left_out))
     data = sum(size for _, _, size in todo)
     guess = int(plan.database_size * DUMP_SHARE)
+    sonic = (_size(plan.sonic) or 0) if plan.sonic is not None else 0
     progress.total = guess + data
-    _room(folder, guess + data)
+    _room(folder, guess + data + sonic)
 
     dumped = _dump(plan, z, progress, folder)
     progress.step, progress.done, progress.total = "files", dumped, dumped + data
@@ -313,6 +349,21 @@ def _fill(plan: Plan, z: zipfile.ZipFile, progress: Progress, folder: Path) -> N
             )
             with z.open(info, "w", force_zip64=True) as entry:
                 _copy(source, entry, progress, folder)
+    if plan.sonic is not None:
+        progress.step, progress.done, progress.total = "sonic", 0, sonic
+        _sonic(plan.sonic, z, progress, folder)
+
+
+def _sonic(path: Path, z: zipfile.ZipFile, progress: Progress, folder: Path) -> None:
+    try:
+        for n, piece in enumerate(sonic_copy.pieces(path)):
+            info = zipfile.ZipInfo(f"{SONIC}{n:06}.db", _zip_time())
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, piece, compresslevel=1)  # (numbers: little to gain from more)
+            progress.add(len(piece))
+            _room(folder)
+    except sqlite3.Error as exc:
+        raise BackupError(f"The sonic analysis's results couldn't be read: {exc}.") from exc
 
 
 def check(z: zipfile.ZipFile, on_read: Callable[[int], None] = lambda _: None) -> None:
@@ -370,7 +421,10 @@ def filename(backup: Backup) -> str:
     return f"humpback-{backup.created_at.astimezone():%Y-%m-%d-%H%M}-{backup.id}.zip"
 
 
-async def _plan(db: AsyncSession, settings: Settings, covers: bool) -> Plan:
+async def _plan(db: AsyncSession, settings: Settings, backup: Backup) -> Plan:
+    if backup.sonic and _size(settings.sonic_db) is None:
+        raise BackupError("There are no results of the sonic analysis here to back up.")
+    covers = backup.covers
     return Plan(
         conninfo=settings.libpq_url,
         data_dir=settings.data_dir,
@@ -380,6 +434,7 @@ async def _plan(db: AsyncSession, settings: Settings, covers: bool) -> Plan:
         pg_dump=tool(settings, "pg_dump"),
         database_size=await database_size(db),
         held=frozenset() if covers else await held_covers(db),
+        sonic=settings.sonic_db if backup.sonic else None,
     )
 
 
@@ -398,7 +453,7 @@ async def run(sessions: async_sessionmaker[AsyncSession], settings: Settings, id
         error: str | None = None
         size: int | None = None
         try:
-            plan = await _plan(db, settings, backup.covers)
+            plan = await _plan(db, settings, backup)
             await db.commit()  # (no transaction left open meanwhile)
             working = asyncio.create_task(asyncio.to_thread(make, plan, target, progress))
             try:
@@ -427,7 +482,29 @@ async def run(sessions: async_sessionmaker[AsyncSession], settings: Settings, id
         backup.status = "done" if size is not None else "failed"
         backup.size, backup.error = size, error or (INTERRUPTED if size is None else None)
         backup.finished_at = backup.updated_at = dt.datetime.now(dt.UTC)
+        await _after(db, settings, backup)
         await db.commit()
+
+
+async def _after(db: AsyncSession, settings: Settings, backup: Backup) -> None:
+    """A scheduled one ended: the admins are told if it failed, and the oldest go if not."""
+    if not backup.scheduled:
+        return
+    if backup.status == "failed":
+        await notifications.stuck(
+            db,
+            TOLD,
+            "The scheduled backup failed",
+            f"{backup.error} It's tried again at its next time.",
+            LINK,
+        )
+        return
+    await notifications.unstuck(db, TOLD)
+    keep = (await schedule(db)).keep
+    await db.commit()
+    made = select(Backup).where(Backup.scheduled, Backup.status == "done")
+    for old in (await db.scalars(made.order_by(Backup.id.desc()).offset(keep))).all():
+        await remove(db, settings, old)
 
 
 async def remove(db: AsyncSession, settings: Settings, backup: Backup) -> None:
@@ -462,6 +539,7 @@ async def tidy(db: AsyncSession, settings: Settings) -> None:
             with contextlib.suppress(OSError):
                 half.with_name(half.name + PART).unlink(missing_ok=True)
             backup.status, backup.error, backup.finished_at = "failed", INTERRUPTED, now
+            await _after(db, settings, backup)
             await db.commit()
         elif (
             backup.folder is None
@@ -469,3 +547,80 @@ async def tidy(db: AsyncSession, settings: Settings) -> None:
             and backup.finished_at < now - DOWNLOAD_KEPT
         ):
             await remove(db, settings, backup)
+
+
+# --- on a schedule ------------------------------------------------------------------------------
+
+
+class Schedule(BaseModel):
+    """When backups are made by themselves, and what they're like."""
+
+    on: bool = False
+    every: Literal["day", "week"] = "week"
+    weekday: int = Field(default=6, ge=0, le=6, description="Every week: the day (0: Monday)")
+    hour: int = Field(default=4, ge=0, le=23)
+    tz: str = Field(default="UTC", max_length=64, description="The time zone the hour is in")
+    folder: str | None = Field(default=None, description="The music folder they're put in")
+    covers: bool = Field(default=True, description="With the large covers the music files hold")
+    sonic: bool = Field(default=False, description="With the sonic analysis's results")
+    keep: int = Field(
+        default=4, ge=1, le=60, description="How many scheduled ones are kept: the latest"
+    )
+
+    @field_validator("tz")
+    @classmethod
+    def _a_zone(cls, tz: str) -> str:
+        try:
+            ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("Unknown time zone.") from exc
+        return tz
+
+    def latest(self, now: dt.datetime) -> dt.datetime:
+        """The last time one was to be made, up to now."""
+        local = now.astimezone(ZoneInfo(self.tz))
+        at = local.replace(hour=self.hour, minute=0, second=0, microsecond=0)
+        if at > local:
+            at -= dt.timedelta(days=1)
+        if self.every == "week":
+            at -= dt.timedelta(days=(at.weekday() - self.weekday) % 7)
+        return at
+
+
+async def schedule(db: AsyncSession) -> Schedule:
+    try:
+        return Schedule.model_validate(await get_instance_value(db, SCHEDULE_KEY) or {})
+    except ValidationError:
+        return Schedule()
+
+
+async def set_schedule(db: AsyncSession, value: Schedule) -> None:
+    """The first is made at the next time, not at once for the one just gone. The caller
+    commits."""
+    now = dt.datetime.now(dt.UTC).isoformat()
+    await put_instance_value(db, SCHEDULE_KEY, value.model_dump() | {"since": now})
+    if not value.on:
+        await notifications.unstuck(db, TOLD)
+
+
+async def due(db: AsyncSession, now: dt.datetime | None = None) -> Backup | None:
+    """The scheduled backup it's time for, put on the list (to be queued); none if it isn't
+    time, or while another's being made (it's asked again in a few minutes)."""
+    now = now or dt.datetime.now(dt.UTC)
+    stored = await get_instance_value(db, SCHEDULE_KEY) or {}
+    wanted = await schedule(db)
+    if not wanted.on or wanted.folder is None or "since" not in stored:
+        return None
+    if wanted.latest(now) <= dt.datetime.fromisoformat(stored["since"]):
+        return None
+    if await db.scalar(select(Backup.id).where(Backup.status.in_(("queued", "running"))).limit(1)):
+        return None
+    # (One line says that it fails, not one for every time it did.)
+    await db.execute(
+        delete(Backup).where(Backup.scheduled, Backup.status == "failed", Backup.size.is_(None))
+    )
+    row = Backup(folder=wanted.folder, covers=wanted.covers, sonic=wanted.sonic, scheduled=True)
+    db.add(row)
+    await put_instance_value(db, SCHEDULE_KEY, stored | {"since": now.isoformat()})
+    await db.commit()
+    return row
