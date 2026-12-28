@@ -1305,3 +1305,14 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     animation: none;
   }
 }
+
+/* The mini window without the system's frame (the desktop app): it's moved by its background, or
+   by the top when it's large. What can be clicked isn't part of that. */
+.mini-move {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.mini-bare :is(button, a, input, [role='slider'], [role='menu'], [role='region'], [role='dialog']:not(.np-full)) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

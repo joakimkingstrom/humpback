@@ -7,6 +7,7 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { About, LyricsView } from '../components/AboutLyrics'
 import { Mark } from '../components/Mark'
+import { MiniFrame } from '../components/MiniFrame'
 import { Note } from '../components/Note'
 import { NowPlayingScreen, Progress } from '../components/NowPlaying'
 import { PlayerIcon } from '../components/PlayingOn'
@@ -20,7 +21,7 @@ import { nextTip, useLongPress } from '../components/longPress'
 import { cycleRepeat, dismissError, radioLike, setItemRating, type PlayerState } from '../player/engine'
 import { followPlayer, keepBounds, openInPlayer, savedInMini } from '../player/mini'
 import { useOnSaved } from '../player/miniHooks'
-import { miniLayout, tallLayout, wideLayout } from '../player/miniLayout'
+import { miniLayout, tallLayout, wideLayout, type MiniLayout } from '../player/miniLayout'
 import { openNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
 import { useWindowSize } from '../player/nowPlayingLayout'
 import { nameOf, next, previous, toggle, toggleShuffle, useControlled, useShownPlayer } from '../player/playingOn'
@@ -119,13 +120,17 @@ function Empty({ text }: { text: string | null }) {
 type Parts = { player: PlayerState; item: QueueItem; libraryId: number; panel: NowPlayingPanel | null }
 
 function Playing(all: Parts) {
-  const { player, item, libraryId, panel } = all
   const [w, h] = useWindowSize()
   const layout = miniLayout(w, h)
+  return <MiniFrame large={layout === 'large'}>{(over) => <Laid {...all} w={w} h={h} layout={layout} over={over} />}</MiniFrame>
+}
+
+function Laid({ w, h, layout, over, ...all }: Parts & { w: number; h: number; layout: MiniLayout; over: boolean }) {
+  const { player, item, libraryId, panel } = all
   const nothing = useCallback(() => undefined, [])
   if (layout === 'large')
     return <NowPlayingScreen player={player} item={item} libraryId={libraryId} open from={null} panel={panel} onGone={nothing} mini />
-  if (layout === 'small') return <Small {...all} />
+  if (layout === 'small') return <Small {...all} over={over} />
   const art = imageUrl(libraryId, item.thumb, 1200)
   return (
     <main aria-label="Now playing" className="fixed inset-0 overflow-hidden text-text">
@@ -446,7 +451,7 @@ function IconButton({
 
 /** The smallest: the cover, filling the window. The buttons, the rating, and the names come over
  * it under the pointer (or the keyboard). */
-function Small({ player, item, libraryId }: Parts) {
+function Small({ player, item, libraryId, over }: Parts & { over: boolean }) {
   const [w, h] = useWindowSize()
   const art = imageUrl(libraryId, item.thumb, 640)
   const done = player.duration ? Math.min(1, player.position / player.duration) : 0
@@ -457,7 +462,9 @@ function Small({ player, item, libraryId }: Parts) {
       {...menuProps(menuFor(item, libraryId))}
     >
       {art && <img src={art} alt="" className="size-full object-cover" draggable={false} />}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/50 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover/mini:opacity-100 motion-reduce:transition-none">
+      <div
+        className={`absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/50 text-white transition-opacity focus-within:opacity-100 group-hover/mini:opacity-100 motion-reduce:transition-none ${over ? '' : 'opacity-0'}`}
+      >
         <div className="flex items-center gap-2">
           <Transport player={player} plain />
         </div>

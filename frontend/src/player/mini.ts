@@ -221,10 +221,12 @@ export function keptBounds(): Bounds {
 
 /** Open the mini window. (From a click: browsers open a window only then.) */
 export async function openMini(): Promise<void> {
+  const native = nativeBridge()
+  if (native?.openMini) return native.openMini(ownId())
   const url = `/mini?with=${ownId()}`
   const { w, h, x, y } = keptBounds()
   const pictures = (window as { documentPictureInPicture?: Pip }).documentPictureInPicture
-  if (pictures && !nativeBridge()) {
+  if (pictures && !native) {
     try {
       pip = await pictures.requestWindow({ width: w, height: h })
       const frame = pip.document.createElement('iframe')
@@ -253,6 +255,7 @@ export function closeMini() {
   tell({ type: 'close' })
   pip?.close()
   popup?.close()
+  nativeBridge()?.closeMini?.()
   pip = popup = null
   setOpened(0)
 }
@@ -262,11 +265,13 @@ export function closeMini() {
 let up: BroadcastChannel | null = null
 const ask = (message: FromMini) => up?.postMessage(message)
 
-/** Open a page of the app in the window that plays (this one only shows what's playing). */
-export function openInPlayer(path: string) {
+/** Open a page of the app in the window that plays, as this one only shows what's playing (null:
+ * just bring that window forward). */
+export function openInPlayer(path: string | null) {
   // (Browsers let a window bring forward the one that opened it, after a click.)
   ;(window.opener as Window | null)?.focus()
-  ask({ type: 'open', path })
+  nativeBridge()?.mini?.showApp()
+  if (path !== null) ask({ type: 'open', path })
 }
 
 /** Something was saved here: the window that plays reads it again. */
