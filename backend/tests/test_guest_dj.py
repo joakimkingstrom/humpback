@@ -13,7 +13,7 @@ from humpback.api.schemas import GuestDj, QueueDjIn, StationSpec
 from humpback.db import get_sessionmaker
 from tests import pickers
 from tests.fakes import CSRF, FakePlex
-from tests.own import owner_with_own_library
+from tests.own import change, owner_with_own_library
 
 pytestmark = pytest.mark.db
 
@@ -106,7 +106,8 @@ async def test_the_djs_that_put_one_in(app: FastAPI, plex: FakePlex, tmp_path: P
     assert await dj("freeze", 300, avoid=[301]) == []
     # The Revival Night: from the same few years (OK Computer, 1997: not Dummy, 1994).
     assert await dj("contempo", 300) == [301]
-    assert await dj("contempo", 303) == [302]  # (OKNOTOK, 2017)
+    # (OKNOTOK's year: but its Karma Police is on OK Computer too, and it's a compilation.)
+    assert await dj("contempo", 303) == []
     assert await dj("contempo", 304) == []
     # The Encore: another of the same artist's, never the same track again.
     assert await dj("twofer", 300) in ([301], [302], [303])
@@ -172,6 +173,7 @@ async def test_not_by_the_artists_just_heard(
     from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
 
     owner, sid = await owner_with_own_library(app)
+    await change("albums", 201, release_type="Album")  # (not a compilation: played from too)
     await _folder()
     results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
     async with get_sessionmaker()() as db:

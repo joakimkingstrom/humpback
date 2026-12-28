@@ -14,6 +14,7 @@ from humpback import music_folders, sonic_instruments, sonic_region
 from humpback.config import get_settings
 from humpback.db.models.library import TrackAnalysis
 from humpback.history.insights import forgotten_keys, long_unheard_keys
+from humpback.library.copies import BEST_FIRST, WHOSE
 from humpback.library.queries import LONG_ENOUGH, is_short
 from humpback.playlists.definition import Definition, Dials, NewAlbums
 from humpback.playlists.energy import energies, song_energy
@@ -23,7 +24,8 @@ from humpback.ratings.scale import RatingScale
 from humpback.sync.parse import normalise_artist
 from humpback.tags.read import LYRICS_READER
 
-# Songs released more than once count once (earliest release); a song's rating is its
+# Songs released more than once count once (the artist's own release before a compilation,
+# then the earliest: humpback.library.copies); a song's rating is its
 # best-rated release's. Popularity rank is within each artist (0 = most popular).
 _SONGS = f"""
     WITH songs AS (
@@ -33,7 +35,7 @@ _SONGS = f"""
                al.thumb,
                max(s.user_rating) FILTER (WHERE {LONG_ENOUGH}) OVER song AS rating,
                row_number() OVER (
-                   song ORDER BY NOT {LONG_ENOUGH}, al.year NULLS LAST, t.item_key
+                   song ORDER BY NOT {LONG_ENOUGH}, {BEST_FIRST}, al.year NULLS LAST, t.item_key
                ) AS release,
                t.item_key = ANY(:tracks) AS chosen,
                t.item_key = ANY(:fresh) AS fresh,
@@ -60,7 +62,7 @@ _SONGS = f"""
         WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
           AND (:whole OR t.artist_item_key = ANY(:artists) OR t.item_key = ANY(:tracks)
                OR t.item_key = ANY(:found) OR t.item_key = ANY(:fresh))
-        WINDOW song AS (PARTITION BY t.artist_item_key, t.title_norm)
+        WINDOW song AS (PARTITION BY {WHOSE}, t.title_norm)
     ),
     ranked AS (
         SELECT *, percent_rank() OVER (
