@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type StationSpec } from '../api/radio'
 import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials, useTunerHidden } from '../dials'
-import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
+import { getPlayerState, setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { useActiveLibrary } from '../api/library'
 import { useAnalysed } from '../api/sonic'
 import { DJ_ABOUT, DJ_NAMES, GUEST_DJ_ABOUT, GUEST_DJ_NAMES, GUEST_DJS, guestDjOf, NO_ANALYSIS_ABOUT, stationDjs } from '../player/stations'
@@ -18,9 +18,9 @@ type Dials = StationSpec['dials']
 
 /**
  * The DJ button (the bar and now playing). While one of your stations plays: its DJ, any of
- * them, and the station's dials, changed while it plays (the tracks it picked further ahead go and new ones come,
- * leaning the new way; "Save to the radio" keeps them). While anything else plays: the DJ on
- * it (one of GUEST_DJS, or none). The DJ's logo on the button, a station's DJ's too (a station
+ * them, and the station's dials, changed while it plays (once the panel closes, the tracks it
+ * picked further ahead go and new ones come, leaning the new way; "Save to the radio" keeps
+ * them). While anything else plays: the DJ on it (one of GUEST_DJS, or none). The DJ's logo on the button, a station's DJ's too (a station
  * with no DJ: a radio; the energy arc, and nothing on what's playing: the dial).
  */
 export function DjButton({ big = false }: { big?: boolean }) {
@@ -188,6 +188,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   const [dials, setDials] = useState<Dials>(st.spec.dials)
   const [own, setOwn] = useState<Record<string, number>>(st.spec.own_dials ?? {})
   const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
+  const [dj, setDj] = useState(st.spec.dj)
   const [saving, setSaving] = useState(false)
   // Choosing the DJ: the panel shows them all (as the DJ menu does), then the dials again.
   const [picking, setPicking] = useState(false)
@@ -207,16 +208,36 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   // without them; what they're set to is kept).
   const analysed = useAnalysed(libraryId)
 
-  // Turned: the station follows once the dial stops moving.
+  // Nothing happens to the station until the panel closes (or its window does): then all that was
+  // changed, at once. Not to another station, started meanwhile.
+  const [opened] = useState(st)
+  const turnedTo = useRef({ dials, own, instrument, dj })
   useEffect(() => {
-    const same = sameDials(dials, st.spec.dials) && sameOwnDials(own, st.spec.own_dials)
-    if (same && (st.spec.instrument?.much ?? 1) === (instrument?.much ?? 1)) return
-    const t = setTimeout(() => void tuneStation({ dials, own_dials: turnedOwnDials(own), instrument }), 500)
-    return () => clearTimeout(t)
-  }, [dials, own, instrument, st.spec.dials, st.spec.own_dials, st.spec.instrument])
+    turnedTo.current = { dials, own, instrument, dj }
+  }, [dials, own, instrument, dj])
+  useEffect(() => {
+    let was = opened.spec
+    const tune = () => {
+      if (getPlayerState().station?.startedAt !== opened.startedAt) return
+      const now = turnedTo.current
+      const changes: Parameters<typeof tuneStation>[0] = {}
+      if (!sameDials(was.dials, now.dials)) changes.dials = now.dials
+      if (!sameOwnDials(was.own_dials, now.own)) changes.own_dials = turnedOwnDials(now.own)
+      if ((was.instrument?.much ?? 1) !== (now.instrument?.much ?? 1)) changes.instrument = now.instrument
+      if (was.dj !== now.dj) changes.dj = now.dj
+      if (!Object.keys(changes).length) return
+      was = { ...was, ...changes }
+      void tuneStation(changes)
+    }
+    window.addEventListener('pagehide', tune)
+    return () => {
+      window.removeEventListener('pagehide', tune)
+      tune()
+    }
+  }, [opened])
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
-  const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch && saved.dj === st.spec.dj)
+  const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch && saved.dj === dj)
   const hidden = useTunerHidden(libraryId)
   const shown = useDials(libraryId, dials).dials.filter((x) => !hidden.includes(x.name) || turned.has(x.name))
   const ownDials = useOwnDials(libraryId).filter((x) => !hidden.includes(x.slug) || turned.has(x.slug))
@@ -231,16 +252,16 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       >
         <DjList
           intro={`The DJ on ${st.name}. A new DJ replaces the last one’s tracks, and the radio’s stay. The energy arc chooses new ones.`}
-          choices={stationDjs(friends, st.spec.dj).map((dj) => ({
-            key: dj,
-            logo: <StationDjLogo dj={dj} className="size-8" />,
-            name: DJ_NAMES[dj],
-            about: DJ_ABOUT[dj],
+          choices={stationDjs(friends, st.spec.dj).map((x) => ({
+            key: x,
+            logo: <StationDjLogo dj={x} className="size-8" />,
+            name: DJ_NAMES[x],
+            about: DJ_ABOUT[x],
           }))}
-          current={st.spec.dj}
+          current={dj}
           disabled={!analysed}
-          onPick={(dj) => {
-            if (dj !== st.spec.dj) void tuneStation({ dj: dj as StationSpec['dj'] })
+          onPick={(picked) => {
+            setDj(picked as StationSpec['dj'])
             setPicking(false)
           }}
         />
@@ -257,25 +278,27 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
-        <p className="text-xs text-muted">Turn a dial, and the radio chooses new tracks after the next one.</p>
+        <p className="text-xs text-muted">
+          Turn the dials or change the DJ, and the tracks ahead change when you close this. The next track stays.
+        </p>
       </div>
       {!analysed && <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">{NO_ANALYSIS_ABOUT}</p>}
       <div className="flex items-center gap-3">
         <Tooltip content="Change the DJ">
           <button
             type="button"
-            aria-label={`DJ: ${DJ_NAMES[st.spec.dj]}. Change the DJ`}
+            aria-label={`DJ: ${DJ_NAMES[dj]}. Change the DJ`}
             aria-haspopup="menu"
             disabled={!analysed}
             onClick={() => setPicking(true)}
             className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2 text-text [--dj-bg:var(--color-surface-2)] enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <StationDjLogo dj={st.spec.dj} className="size-8" />
+            <StationDjLogo dj={dj} className="size-8" />
           </button>
         </Tooltip>
         <div className="min-w-0">
-          <p className="text-sm font-medium">{DJ_NAMES[st.spec.dj]}</p>
-          <p className="text-xs text-muted">{DJ_ABOUT[st.spec.dj]}</p>
+          <p className="text-sm font-medium">{DJ_NAMES[dj]}</p>
+          <p className="text-xs text-muted">{DJ_ABOUT[dj]}</p>
         </div>
       </div>
       {shown.map((x) => (
@@ -284,7 +307,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
           label={x.label}
           positions={x.positions}
           value={dials[x.name] ?? 0}
-          disabled={(st.spec.dj === 'arc' && analysed && x.name === 'energy') || (!analysed && x.name === 'heavy')}
+          disabled={(dj === 'arc' && analysed && x.name === 'energy') || (!analysed && x.name === 'heavy')}
           onChange={(v) => setDials({ ...dials, [x.name]: v })}
         />
       ))}
@@ -298,7 +321,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
           onChange={(v) => setOwn({ ...own, [x.slug]: v })}
         />
       ))}
-      {st.spec.dj === 'arc' && analysed && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
+      {dj === 'arc' && analysed && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
       {instrument && (
         <fieldset disabled={!analysed} className="space-y-1 disabled:opacity-50">
           <p className="text-sm font-medium">How much {instrument.name}</p>
@@ -315,7 +338,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
               setDials(saved.dials)
               setOwn(saved.own_dials ?? {})
               setInstrument(instrumentOf(saved.instrument))
-              if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
+              setDj(saved.dj)
             }}
           >
             Back to the radio’s
@@ -327,7 +350,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
             onClick={async () => {
               setSaving(true)
               try {
-                await updateStation(libraryId, saved.id, { ...saved, dj: st.spec.dj, dials, own_dials: turnedOwnDials(own), instrument })
+                await updateStation(libraryId, saved.id, { ...saved, dj, dials, own_dials: turnedOwnDials(own), instrument })
                 await qc.invalidateQueries({ queryKey: radioKeys.stations(libraryId) })
               } finally {
                 setSaving(false)

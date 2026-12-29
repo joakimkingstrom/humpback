@@ -9,8 +9,11 @@ let hidden: string[]
 let analysed: boolean | undefined
 let stations: Record<string, unknown>[]
 
+let startedAt: number
+
 vi.mock('../player/engine', () => ({
   usePlayer: () => ({ libraryId: 1, guestDj: null, station: { id: 4, name: 'Late', startedAt: 1, spec } }),
+  getPlayerState: () => ({ station: { startedAt } }),
   setGuestDj: vi.fn(),
   tuneStation: vi.fn(),
 }))
@@ -19,6 +22,8 @@ beforeEach(() => {
   hidden = []
   analysed = undefined
   stations = []
+  startedAt = 1
+  vi.mocked(tuneStation).mockClear()
   spec = { dj: 'bridge', dials: { energy: 0, heavy: 0, popularity: 0, crowd: 0, rating: 0 }, own_dials: {}, instrument: null }
   vi.stubGlobal(
     'fetch',
@@ -92,6 +97,50 @@ it('keeps the way back in place, greyed out with nothing to go back to', async (
   expect(back).toBeDisabled()
 })
 
+const turnEnergy = (to: string) => fireEvent.change(screen.getByRole('slider', { name: 'Energy' }), { target: { value: to } })
+
+it('changes nothing until it’s closed, then all of it at once', async () => {
+  await open()
+  vi.useFakeTimers()
+  turnEnergy('1')
+  turnEnergy('2')
+  fireEvent.change(screen.getByRole('slider', { name: 'Mood' }), { target: { value: '-1' } })
+  vi.advanceTimersByTime(5000)
+  vi.useRealTimers()
+  expect(tuneStation).not.toHaveBeenCalled()
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(tuneStation).toHaveBeenCalledExactlyOnceWith({
+    dials: { energy: 2, heavy: 0, popularity: 0, crowd: 0, rating: 0 },
+    own_dials: { happy: -1 },
+  })
+})
+
+it('changes nothing when what’s turned is turned back', async () => {
+  await open()
+  turnEnergy('1')
+  turnEnergy('0')
+  fireEvent.pointerDown(document.body)
+  expect(tuneStation).not.toHaveBeenCalled()
+})
+
+it('leaves another radio alone, started while it was open', async () => {
+  await open()
+  turnEnergy('1')
+  startedAt = 2
+  fireEvent.pointerDown(document.body)
+  expect(tuneStation).not.toHaveBeenCalled()
+})
+
+it('changes the radio once when its window closes', async () => {
+  await open()
+  turnEnergy('1')
+  fireEvent(window, new Event('pagehide'))
+  expect(tuneStation).toHaveBeenCalledOnce()
+  fireEvent.pointerDown(document.body)
+  expect(tuneStation).toHaveBeenCalledOnce()
+})
+
 it('is no taller than the room above its button, and scrolls past that', async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     top: 700,
@@ -158,9 +207,12 @@ it('a station with no DJ can have any of them while it plays', async () => {
   ])
   expect(screen.getByRole('menuitemradio', { name: /^No DJ/ })).toHaveAttribute('aria-checked', 'true')
   fireEvent.click(screen.getByRole('menuitemradio', { name: /^The Encore/ }))
-  expect(tuneStation).toHaveBeenCalledWith({ dj: 'twofer' })
-  // Then the dials again.
+  // Then the dials again, with the DJ chosen; the station changes once it's closed.
   expect(screen.getByRole('slider', { name: 'Energy' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'DJ: The Encore. Change the DJ' })).toBeInTheDocument()
+  expect(tuneStation).not.toHaveBeenCalled()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(tuneStation).toHaveBeenCalledExactlyOnceWith({ dj: 'twofer' })
 })
 
 it('shows the station’s DJ’s logo on the button: a radio for no DJ, the dial for the energy arc', () => {
