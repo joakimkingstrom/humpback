@@ -22,7 +22,9 @@ from humpback.db.models.base import utcnow
 from humpback.own_plays import Where, placed
 from humpback.server_stats import counting
 
-STREAMS_KEPT = 6  # the qualities of a player's last few tracks
+# The qualities of a player's last few tracks: the iPhone app may fetch twenty ahead of the one
+# playing, which has to be among them still.
+STREAMS_KEPT = 30
 SUBSONIC = "subsonic:"  # a Subsonic app's player: this and the app's name
 
 

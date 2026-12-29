@@ -86,14 +86,15 @@ it('takes a row away when a finger lets go moving right, though its pointer was 
   expect(row.style.transform).toBe('translateX(60px)') // (still in hand)
   fireEvent.touchMove(row, finger(190, 106))
   fireEvent.touchEnd(row, lift(190, 106))
+  // The tap that may follow at once isn't a click on it. (Before any waiting: it only counts as
+  // the swipe's for a moment.)
+  fireEvent.click(screen.getByRole('button', { name: 'Airbag' }))
+  expect(onClick).not.toHaveBeenCalled()
   // Out it slides, the gap closes, and then it's gone.
   expect(row.style.transform).toBe('translateX(320px)')
   expect(onAway).not.toHaveBeenCalled()
   await waitFor(() => expect(onAway).toHaveBeenCalledOnce())
   expect(screen.getByTestId('slot').style.height).toBe('0px')
-  // The tap that may follow isn't a click on it.
-  fireEvent.click(screen.getByRole('button', { name: 'Airbag' }))
-  expect(onClick).not.toHaveBeenCalled()
 })
 
 it('puts a row back when a finger stops or turns back before letting go, not for a wobble', () => {

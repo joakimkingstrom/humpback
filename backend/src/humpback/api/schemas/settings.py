@@ -309,6 +309,22 @@ class PlayerSettings(BaseModel):
         description="The same on mobile data (where the browser says so: Chrome on Android; "
         "elsewhere `quality` is used).",
     )
+    tracks_ahead: int = Field(
+        default=1,
+        ge=0,
+        le=20,
+        description="The iPhone app: how many of the queue's next tracks it downloads in "
+        "advance on Wi-Fi or a wire, so they play with no connection. 0: the next one loads "
+        "shortly before it starts. A radio keeps at least this many tracks ahead.",
+    )
+    tracks_ahead_mobile: int = Field(default=1, ge=0, le=20, description="The same on mobile data.")
+    speed_limit_mbps: int = Field(
+        default=0,
+        ge=0,
+        le=1000,
+        description="The iPhone app: the fastest it downloads tracks in advance, and albums and "
+        "playlists to keep, in megabits a second (0: no limit). The playing track isn't slowed.",
+    )
     loudness: bool = Field(
         default=False,
         description="Loudness levelling: each track played at the same loudness (the "
