@@ -22,9 +22,9 @@ import { formatDate } from '../format'
 
 type Lasts = Extract<NonNullable<Expiry>, 'never' | '30' | '7'>
 const LASTS: [Lasts, string][] = [
-  ['never', 'Always'],
-  ['30', '30 days'],
-  ['7', '7 days'],
+  ['never', 'Until it’s revoked'],
+  ['7', 'A week'],
+  ['30', 'A month'],
 ]
 
 /** The soniverse's link (as in the mockup): what it shows besides the map, how long it works;
@@ -106,18 +106,14 @@ export function ShareSoniverse({ libraryId, onClose }: { libraryId: number; onCl
         />
         <div className="flex items-center justify-between gap-3">
           <span>
-            <span className="font-medium">The link works</span>
-            <span className="block text-xs text-muted">
-              {live
-                ? live.expires_at
-                  ? `Until ${formatDate(live.expires_at)}.`
-                  : 'Until you stop sharing.'
-                : lasts === 'never'
-                  ? 'Until you stop sharing.'
-                  : `For ${lasts === '7' ? 'seven' : '30'} days from now.`}
-            </span>
+            <span className="font-medium">The link lasts</span>
+            {live && (
+              <span className="block text-xs text-muted">
+                {live.expires_at ? `Until ${formatDate(live.expires_at)}.` : 'Until it’s revoked.'}
+              </span>
+            )}
           </span>
-          {!live && <Segmented label="The link works" value={lasts} onChange={setLasts} options={LASTS} />}
+          {!live && <Segmented label="The link lasts" value={lasts} onChange={setLasts} options={LASTS} />}
         </div>
         {url && (
           <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-1 pl-3">

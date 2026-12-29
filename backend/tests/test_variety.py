@@ -50,8 +50,9 @@ def test_along_a_path_and_by_weight() -> None:
     assert len({tuple(p) for p in picks}) > 5  # (not the same points each time)
     assert along(path, 0, lambda _: 1.0, rng) == []
     assert draw([], lambda _: 1.0, rng) is None
-    # A hit leans rather than decides: a million listeners isn't a hundred times a thousand.
-    assert popularity_weight(1_000_000) / popularity_weight(1_000) < 40
+    # A hit leans rather than decides; nothing known is the middle.
+    assert popularity_weight(100) == pytest.approx(5 * popularity_weight(0))
+    assert popularity_weight(None) == popularity_weight(50)
 
 
 def test_not_by_the_artists_just_heard() -> None:

@@ -164,11 +164,19 @@ async def started(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> in
     return (await _row(db, djs, queue_id)).version
 
 
+def _dj_after(queue: OwnQueue, item_id: int) -> str | None:
+    """The DJ whose tracks go in after this item. The radio does the bridge itself as it picks,
+    but not between tracks it picked before the bridge was put on: those get theirs here."""
+    if queue.station and item_id in queue.station.get("unbridged", []):
+        return "bridge"
+    return playing_dj(queue)
+
+
 async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> None:
     """The DJ that plays along: its tracks go in right after one of yours (or the station's)
     that started, on the way to the next of yours."""
     queue = await _row(db, djs, queue_id)
-    dj = playing_dj(queue)
+    dj = _dj_after(queue, item_id)
     if dj is None or queue.marks.get(str(item_id)) in NOT_YOURS or item_id not in _ids(queue):
         return
     items = [(int(i), int(k)) for i, k in queue.items]
@@ -176,6 +184,10 @@ async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> N
     # The next of yours (or the station's): what the bridge leads to.
     yours = [(i, k) for i, k in items[at + 1 :] if queue.marks.get(str(i)) not in NOT_YOURS]
     next_id, next_key = yours[0] if yours else (None, None)
+    rules = None
+    if queue.station is not None:  # (it follows the station's rules, loosely)
+        spec = StationSpec.model_validate(queue.station["spec"])
+        rules = await radio.rules_for_djs(db, djs.conn, djs.user_id, spec)
     answer = await guest_dj.guest_songs(
         db,
         djs.client,
@@ -187,10 +199,11 @@ async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> N
         [k for _, k in items],
         bridge=djs.bridge,
         own=djs.own(db),
+        rules=rules,
     )
     queue = await _row(db, djs, queue_id, change=True)
     ids = _ids(queue)
-    if playing_dj(queue) != dj or item_id not in ids:  # (changed while it picked)
+    if _dj_after(queue, item_id) != dj or item_id not in ids:  # (changed while it picked)
         await db.rollback()
         return
     if answer.close and next_id is not None and next_id in ids:
@@ -246,10 +259,11 @@ async def top_up(db: AsyncSession, djs: Djs, queue_id: int, *, force: bool = Fal
 
 
 async def tune(db: AsyncSession, djs: Djs, queue_id: int, turned: StationTune) -> bool:
-    """Turn the playing station's dials, or change its DJ: the tracks it picked further ahead
-    go (the next one stays, already on its way; so do MOAR!'s and yours), and new ones come,
-    leaning the new way. A new DJ first takes out the last one's tracks still to come, and
-    starts with what's playing now. False: it isn't a station's queue."""
+    """Turn the playing station's dials: the tracks it picked further ahead go (the next one
+    stays, already on its way; so do MOAR!'s and yours), and new ones come, leaning the new way.
+    Or change its DJ: only the last one's tracks still to come go, and the new one starts with
+    what's playing now, among the tracks the station had picked. (But the energy arc is all in
+    what's picked: with it, new ones come too.) False: it isn't a station's queue."""
     async with _lock(djs, queue_id):
         queue = await _row(db, djs, queue_id, change=True)
         if queue.station is None:
@@ -261,27 +275,39 @@ async def tune(db: AsyncSession, djs: Djs, queue_id: int, turned: StationTune) -
         for name in ("dials", "own_dials", "dj"):  # (None: not changed; no instrument is None)
             if changes.get(name) is None:
                 changes.pop(name, None)
+        if turned.dials is not None:  # (an older app doesn't know every dial: those stay)
+            sent = {name: getattr(turned.dials, name) for name in turned.dials.model_fields_set}
+            changes["dials"] = spec.dials.model_copy(update=sent)
         spec = spec.model_copy(update=changes)
+        again = turned.model_fields_set != {"dj"} or (new_dj and spec.dj == "arc")
         after = _after_playing(queue)
         drop = [i for i, _ in after if new_dj and queue.marks.get(str(i)) in ("dj", "station-dj")]
-        drop += [i for i, _ in after[1:] if queue.marks.get(str(i)) in STATIONS and i not in drop]
+        if again:
+            theirs = [i for i, _ in after[1:] if queue.marks.get(str(i)) in STATIONS]
+            drop += [i for i in theirs if i not in drop]
         gone = {k for i, k in after if i in drop}
         if new_dj:
             queue.dj_done, queue.close = [], []
         own_queues.take_out(queue, drop)
+        playing = queue.selected_item_id
+        ahead = [i for i, _ in _after_playing(queue)]
+        unbridged = queue.station.get("unbridged", [])
+        if new_dj:
+            unbridged = [playing, *ahead] if spec.dj == "bridge" else []
         queue.station = {
             **queue.station,
             "spec": spec.model_dump(mode="json"),
             "played": [k for k in queue.station["played"] if k not in gone],
             "turned": int(queue.station.get("turned") or 0) + 1,
+            # (Not the last there is: the radio leads on from that one as it picks.)
+            "unbridged": [i for i in unbridged if i in [playing, *ahead][:-1]],
         }
-        playing = queue.selected_item_id
         if new_dj and playing is not None:
             queue.dj_done = [playing]
         await db.commit()
         if new_dj and playing is not None:
             await dj_after(db, djs, queue_id, playing)
-        await top_up(db, djs, queue_id, force=True)
+        await top_up(db, djs, queue_id, force=again)
     return True
 
 

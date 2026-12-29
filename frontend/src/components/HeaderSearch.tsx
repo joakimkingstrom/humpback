@@ -7,6 +7,7 @@ import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { fieldFrame, iconButton } from './looks'
 import { SwitchRow } from './Switch'
 import { useMe } from '../api/hooks'
+import { AddToMine } from '../myLibrary/AddToMine'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -46,6 +47,9 @@ function useDebounced(value: string, ms: number): string {
   return debounced
 }
 
+/** Whose it is: an artist's own name, or the first of what's under an album or a track. */
+const artistOf = (hit: Hit) => (hit.kind === 'artist' ? hit.title : (hit.subtitle?.split(' · ')[0] ?? hit.title))
+
 /** The search field and its results (a listbox under it): ↑ ↓ move, Enter opens the one
  * picked (the first when none is), Escape closes. */
 function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?: boolean; onDone?: () => void; className?: string }) {
@@ -63,9 +67,18 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
   const preferred = useMe().data?.preferences?.search_shared ?? false
   const [widened, setWidened] = useState<boolean | null>(null)
   const friendsToo = widened ?? preferred
-  const found = useLibrarySearch(active?.id ?? null, q, widenable ? friendsToo : undefined)
+  // With My library on: only what's in it, or all of the server's for as long as it's open.
+  const mine = active?.my_library_on === true
+  const [whole, setWhole] = useState(false)
+  const found = useLibrarySearch(active?.id ?? null, q, widenable ? friendsToo : undefined, mine && whole)
   const hits: Hit[] = found.data ? GROUPS.flatMap(([key, kind]) => found.data![key].map((h) => ({ ...h, kind }))) : []
   const shown = open && q.length > 0 && text.trim().length > 0
+
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setWhole(false)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -109,7 +122,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
         aria-activedescendant={shown && hits[at] ? `${id}-${at}` : undefined}
         aria-autocomplete="list"
         autoFocus={autoFocus}
-        placeholder="Search"
+        placeholder={mine ? 'Search my library' : 'Search'}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -129,7 +142,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
             {found.isPending ? (
               <p className="px-2 py-1.5 text-muted">Searching…</p>
             ) : hits.length === 0 ? (
-              <p className="px-2 py-1.5 text-muted">Nothing called that.</p>
+              <p className="px-2 py-1.5 text-muted">{mine && !whole ? 'Nothing called that in your library.' : 'Nothing called that.'}</p>
             ) : (
               GROUPS.map(([key, kind, label]) => {
                 const group = hits.filter((h) => h.kind === kind)
@@ -170,10 +183,17 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                               className="size-8 shrink-0"
                             />
                           )}
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1">
                             <span className="block truncate">{hit.title}</span>
-                            {hit.subtitle && <span className="block truncate text-xs text-muted">{hit.subtitle}</span>}
+                            {(hit.subtitle || hit.in_my_library === false) && (
+                              <span className="block truncate text-xs text-muted">
+                                {[hit.subtitle, hit.in_my_library === false && 'Not in my library'].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
                           </span>
+                          {active && hit.in_my_library === false && hit.artist_item_key != null && (
+                            <AddToMine libraryId={active.id} artist={hit.artist_item_key} name={artistOf(hit)} />
+                          )}
                         </div>
                       )
                     })}
@@ -182,6 +202,11 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
               })
             )}
           </div>
+          {mine && (
+            <div className="border-t border-border px-4 py-2.5 text-xs">
+              <SwitchRow label="The whole server" on={whole} onChange={setWhole} />
+            </div>
+          )}
           {widenable && (
             <div className="border-t border-border px-4 py-2.5 text-xs">
               <SwitchRow label="Friends’ libraries too" on={friendsToo} onChange={setWidened} />

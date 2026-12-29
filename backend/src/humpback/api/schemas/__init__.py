@@ -4,6 +4,8 @@
 # works wherever X lives.
 from humpback.api.schemas.accounts import *  # noqa: F403
 from humpback.api.schemas.artwork import *  # noqa: F403
+from humpback.api.schemas.backups import *  # noqa: F403
+from humpback.api.schemas.broadcasts import *  # noqa: F403
 from humpback.api.schemas.discover import *  # noqa: F403
 from humpback.api.schemas.federation import *  # noqa: F403
 from humpback.api.schemas.files import *  # noqa: F403
@@ -16,6 +18,7 @@ from humpback.api.schemas.liner import *  # noqa: F403
 from humpback.api.schemas.listening import *  # noqa: F403
 from humpback.api.schemas.live import *  # noqa: F403
 from humpback.api.schemas.metadata import *  # noqa: F403
+from humpback.api.schemas.my_library import *  # noqa: F403
 from humpback.api.schemas.player import *  # noqa: F403
 from humpback.api.schemas.playlists import *  # noqa: F403
 from humpback.api.schemas.plugins import *  # noqa: F403

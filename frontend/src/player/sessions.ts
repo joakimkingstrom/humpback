@@ -69,7 +69,7 @@ function stationOf(st: SavedSession['station']): StationSnapshot | null {
 
 /** What it was, in a word or two: "Radio", "An album"… */
 export function sessionKind(saved: Pick<SavedSession, 'source' | 'station'>): string {
-  if (saved.station) return 'A station'
+  if (saved.station) return 'A radio'
   switch (saved.source?.kind) {
     case 'album':
       return 'An album'

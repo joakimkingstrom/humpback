@@ -21,7 +21,8 @@ type Album = {
 /**
  * An album's cover that opens larger when clicked, in a card: its video cover when it has
  * one. Server owners can look for a better cover from there (the sources, now and new side
- * by side, Save), without leaving the album.
+ * by side, Save), without leaving the album. With no cover yet, a click goes straight to
+ * finding one (for the owner; for anyone else there's nothing to open).
  */
 export function AlbumCoverView({
   libraryId,
@@ -38,7 +39,8 @@ export function AlbumCoverView({
   const [finding, setFinding] = useState(false)
   const { active } = useActiveLibrary()
   const owner = active?.is_owner ?? false
-  if (!album.thumb && !album.video) return <>{children}</>
+  const some = Boolean(album.thumb || album.video)
+  if (!some && !owner) return <div className={className}>{children}</div>
   const close = () => {
     setOpen(false)
     setFinding(false)
@@ -47,9 +49,12 @@ export function AlbumCoverView({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`Show ${album.title} larger`}
-        className={`block cursor-zoom-in ${className}`}
+        onClick={() => {
+          setFinding(!some)
+          setOpen(true)
+        }}
+        aria-label={some ? `Show ${album.title} larger` : `Find a cover for ${album.title}`}
+        className={`block ${some ? 'cursor-zoom-in' : ''} ${className}`}
       >
         {children}
       </button>
@@ -68,7 +73,12 @@ export function AlbumCoverView({
           fill={finding}
         >
           {finding ? (
-            <FindCover libraryId={libraryId} albumKey={album.item_key} onBack={() => setFinding(false)} />
+            <FindCover
+              libraryId={libraryId}
+              albumKey={album.item_key}
+              back={some ? 'The cover' : 'The album'}
+              onBack={some ? () => setFinding(false) : close}
+            />
           ) : (
             <Large libraryId={libraryId} album={album} onFind={owner ? () => setFinding(true) : null} />
           )}
@@ -111,7 +121,7 @@ function Large({ libraryId, album, onFind }: { libraryId: number; album: Album; 
 }
 
 /** The album covers page's editor, for this album: back goes to the large cover. */
-function FindCover({ libraryId, albumKey, onBack }: { libraryId: number; albumKey: number; onBack: () => void }) {
+function FindCover({ libraryId, albumKey, back, onBack }: { libraryId: number; albumKey: number; back: string; onBack: () => void }) {
   const qc = useQueryClient()
   const cover = useAlbumCover(libraryId, albumKey)
   if (cover.isPending) return <Spinner />
@@ -121,7 +131,7 @@ function FindCover({ libraryId, albumKey, onBack }: { libraryId: number; albumKe
       <CoverEditor
         libraryId={libraryId}
         album={cover.data}
-        back="The cover"
+        back={back}
         onBack={onBack}
         // Filling the dialog: its preview sizes the two covers from the height it gets.
         className="flex-1"

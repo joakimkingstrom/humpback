@@ -28,6 +28,7 @@ import {
 import * as engine from './engine'
 import { nativeBridge } from './native'
 import { playerName } from './playerName'
+import { relayed } from './relay'
 
 /**
  * Playing on another of your players (remote control): choose one (the speaker button), and
@@ -71,6 +72,7 @@ export function controlling(): string | null {
 
 /** Control another of your players (null: this one again). */
 export function control(player: string | null) {
+  if (relayed('control', player)) return
   if (player === chosen) return
   chosen = player
   pressed = null
@@ -107,6 +109,16 @@ export function onNow(p: { title?: string | null; artist?: string | null; playin
 
 // --- what's shown ----------------------------------------------------------------------------
 
+/** In the mini window (player/mini.ts): what the window that plays shows, worked out there. */
+let given: engine.PlayerState | null = null
+
+/** Show this, with the controls for `player` (null: the window that plays). */
+export function showPlayer(state: engine.PlayerState, player: string | null) {
+  given = state
+  chosen = player
+  changed()
+}
+
 /** What the bar, Now Playing and the queue show: this player, or the one chosen. */
 export function useShownPlayer(): engine.PlayerState {
   const own = engine.usePlayer()
@@ -116,7 +128,7 @@ export function useShownPlayer(): engine.PlayerState {
   const queue = useQuery({
     queryKey: ['player', libraryId, 'remote-queue', other?.queue_id, other?.queue_version, other?.item_id],
     queryFn: () => fetchQueue(libraryId!, other!.queue_id!, other!.item_id ?? undefined, QUEUE_WINDOW),
-    enabled: libraryId !== null && other?.queue_id != null,
+    enabled: given === null && libraryId !== null && other?.queue_id != null,
     placeholderData: (before) => before,
     staleTime: Infinity,
   })
@@ -126,7 +138,8 @@ export function useShownPlayer(): engine.PlayerState {
     () => onRated((r) => qc.setQueriesData<Queue>({ queryKey: ['player', libraryId, 'remote-queue'] }, (q) => q && withRating(q, r))),
     [qc, libraryId],
   )
-  const now = useClock(other !== null)
+  const now = useClock(other !== null && given === null)
+  if (given) return given
   if (!other || libraryId === null) return own
   return shownState(own, other, libraryId, queue.data ?? null, now)
 }
@@ -205,6 +218,7 @@ export function shownState(own: engine.PlayerState, p: OtherPlayer, libraryId: n
 /** What's shown now, for what doesn't draw it (the keyboard shortcuts): the chosen player's
  * state without its queue, or this one's. */
 export function getShownPlayer(): engine.PlayerState {
+  if (given) return given
   const own = engine.getPlayerState()
   const p = controlled()
   const libraryId = lineLibrary()
@@ -256,7 +270,7 @@ export function failedNote(failed: string, name: string): string {
     case 'nothing loaded':
       return `Nothing’s loaded on ${name}. Move the music there instead.`
     case 'not allowed':
-      return `The station on ${name} doesn’t allow that`
+      return `The radio on ${name} doesn’t allow that`
     case 'not in the queue':
       return `That track isn’t in the queue on ${name} any more`
     default:
@@ -308,6 +322,7 @@ export function followChosen(): () => void {
 const shown = () => controlled()
 
 export function toggle() {
+  if (relayed('toggle')) return
   if (!shown()) return engine.toggle()
   const { status } = getShownPlayer()
   const busy = status === 'playing' || status === 'loading'
@@ -315,28 +330,33 @@ export function toggle() {
 }
 
 export function next(press?: Parameters<typeof engine.next>[0]) {
+  if (relayed('next', press)) return
   if (!shown()) return void engine.next(press)
   void tell({ command: 'next' })
 }
 
 export function previous() {
+  if (relayed('previous')) return
   if (!shown()) return void engine.previous()
   void tell({ command: 'previous' })
 }
 
 export function seek(seconds: number) {
+  if (relayed('seek', seconds)) return
   if (!shown()) return engine.seek(seconds)
   const to = Math.max(0, seconds)
   void tell({ command: 'seek', ms: Math.round(to * 1000) }, { position: to })
 }
 
 export function setVolume(volume: number) {
+  if (relayed('setVolume', volume)) return
   if (!shown()) return engine.setVolume(volume)
   const level = Math.max(0, Math.min(1, volume))
   void tell({ command: 'volume', level, muted: false }, { volume: level, muted: false })
 }
 
 export function toggleMute() {
+  if (relayed('toggleMute')) return
   const p = shown()
   if (!p) return engine.toggleMute()
   const muted = !(pressed?.muted ?? p.muted ?? false)
@@ -344,6 +364,7 @@ export function toggleMute() {
 }
 
 export function jumpTo(itemId: number) {
+  if (relayed('jumpTo', itemId)) return
   if (!shown()) return void engine.jumpTo(itemId)
   void tell({ command: 'jump', item_id: itemId })
 }
@@ -367,6 +388,7 @@ async function onTheirQueue(change: (libraryId: number, queueId: number) => Prom
 }
 
 export async function toggleShuffle(): Promise<void> {
+  if (relayed('toggleShuffle')) return
   const p = shown()
   if (!p) return engine.toggleShuffle()
   const libraryId = lineLibrary()
@@ -376,11 +398,13 @@ export async function toggleShuffle(): Promise<void> {
 }
 
 export async function moveQueueItem(itemId: number, after: number | null): Promise<void> {
+  if (relayed('moveQueueItem', itemId, after)) return
   if (!shown()) return engine.moveQueueItem(itemId, after)
   await onTheirQueue((lib, queueId) => moveInQueue(lib, queueId, itemId, after))
 }
 
 export async function removeWithUndo(itemId: number, items: QueueItem[] = []): Promise<void> {
+  if (relayed('removeWithUndo', itemId, items)) return
   const p = shown()
   if (!p) return engine.removeWithUndo(itemId)
   const libraryId = lineLibrary()
@@ -415,6 +439,7 @@ function placeOf(p: OtherPlayer, now = Date.now()): number {
 /** Move the music on another player here: this one carries on from its place, and it pauses,
  * then stops once this one plays. The controls are this player's again. */
 export async function moveMusicHere(p: OtherPlayer): Promise<void> {
+  if (relayed('moveMusicHere', p)) return
   const libraryId = lineLibrary()
   if (p.queue_id == null || p.item_id == null || libraryId === null) return
   control(null)
@@ -425,6 +450,7 @@ export async function moveMusicHere(p: OtherPlayer): Promise<void> {
  * playing if this was), this one pauses and then stops once that one plays, and the controls
  * here are that one's. */
 export async function moveMusicTo(p: OtherPlayer): Promise<void> {
+  if (relayed('moveMusicTo', p)) return
   const s = engine.getPlayerState()
   const item = engine.current()
   const libraryId = lineLibrary()
@@ -477,6 +503,7 @@ async function playThere(p: OtherPlayer, libraryId: number, make: () => Promise<
 
 /** Play something (as engine.start): songs, an album, a playlist, an artist. */
 export function start(libraryId: number, what: QueueSource, label: string | null = null): Promise<void> {
+  if (relayed('start', libraryId, what, label)) return Promise.resolve()
   const p = shown()
   if (!p) return engine.start(libraryId, what, label)
   return playThere(p, libraryId, async () => ({ queue: await createQueue(libraryId, what) }))
@@ -484,6 +511,7 @@ export function start(libraryId: number, what: QueueSource, label: string | null
 
 /** Start one of Humpback's stations (as engine.startStation). */
 export function startStation(libraryId: number, station: Parameters<typeof engine.startStation>[1]): Promise<void> {
+  if (relayed('startStation', libraryId, station)) return Promise.resolve()
   const p = shown()
   if (!p) return engine.startStation(libraryId, station)
   return playThere(p, libraryId, async () => ({ queue: await createQueue(libraryId, engine.stationSource(station)) }))
@@ -491,6 +519,7 @@ export function startStation(libraryId: number, station: Parameters<typeof engin
 
 /** An artist's, an album's or a track's radio (as engine.startItemRadio). */
 export function startItemRadio(libraryId: number, kind: 'artist' | 'album' | 'song', key: number, title: string): Promise<void> {
+  if (relayed('startItemRadio', libraryId, kind, key, title)) return Promise.resolve()
   if (!shown()) return engine.startItemRadio(libraryId, kind, key, title)
   return startStation(libraryId, engine.itemRadio(kind, key, title))
 }
@@ -498,6 +527,7 @@ export function startItemRadio(libraryId: number, kind: 'artist' | 'album' | 'so
 /** Tracks right after the playing one, or at the end of the queue (as engine.queueSongs); with
  * nothing loaded, they play. */
 export async function queueSongs(libraryId: number, itemKeys: number[], where: 'next' | 'end', label: string | null = null): Promise<void> {
+  if (relayed('queueSongs', libraryId, itemKeys, where, label)) return
   const p = shown()
   if (!p) return engine.queueSongs(libraryId, itemKeys, where, label)
   if (p.queue_id == null || p.item_id == null || lineLibrary() !== libraryId || !itemKeys.length) {
@@ -509,6 +539,7 @@ export async function queueSongs(libraryId: number, itemKeys: number[], where: '
 
 /** Carry on a saved session (as engine.resumeSession). */
 export function resumeSession(libraryId: number, s: engine.Resumable): Promise<void> {
+  if (relayed('resumeSession', libraryId, s)) return Promise.resolve()
   const p = shown()
   if (!p) return engine.resumeSession(libraryId, s)
   return playThere(p, libraryId, async () => {

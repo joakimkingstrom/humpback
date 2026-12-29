@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import BigInteger, ColumnElement, and_, cast, func, or_, select
+from sqlalchemy import BigInteger, ColumnElement, and_, any_, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import aliased
 
@@ -17,16 +17,62 @@ from humpback.db.models import (
     Artist,
     ItemTag,
     LibraryConnection,
+    MyLibraryArtist,
     SharedItem,
     Track,
     UserItemState,
 )
 
+# Shorter than this is almost always a skit, an intro, or talk, often rated low only so it
+# isn't played by mistake: never picked by a radio or a DJ, and its rating counts for nothing.
+# (Played on purpose, in an album or a playlist it was put in, it's a track like any other.)
+SHORT_MS = 90_000
+# The same in SQL, for a track `t`. (One whose length isn't known isn't short.)
+LONG_ENOUGH = f"coalesce(t.duration_ms NOT BETWEEN 1 AND {SHORT_MS - 1}, true)"
+
+
+def is_short(duration_ms: int | None) -> bool:
+    return duration_ms is not None and 0 < duration_ms < SHORT_MS
+
+
+def long_enough() -> ColumnElement[bool]:
+    return func.coalesce(~Track.duration_ms.between(1, SHORT_MS - 1), true())
+
+
+def in_my_library(
+    model: type[Artist] | type[Album] | type[Track], user_id: int, library_id: int
+) -> ColumnElement[bool]:
+    """The item is in the person's own part of the library (humpback.my_library): its artist
+    is, or for a split release, any of its artists."""
+    mine = select(MyLibraryArtist.artist_item_key).where(
+        MyLibraryArtist.user_id == user_id,
+        MyLibraryArtist.library_id == library_id,
+        MyLibraryArtist.beyond == 0,
+    )
+    if model is Artist:
+        return Artist.item_key.in_(mine)
+    if model is Track:
+        return Track.artist_item_key.in_(mine)
+    return or_(
+        Album.artist_item_key.in_(mine),
+        and_(
+            func.cardinality(Album.other_artist_keys) > 0,
+            mine.where(MyLibraryArtist.artist_item_key == any_(Album.other_artist_keys)).exists(),
+        ),
+    )
+
 
 def visible(
-    model: type[Artist] | type[Album] | type[Track], user_id: int, conn: LibraryConnection
+    model: type[Artist] | type[Album] | type[Track],
+    user_id: int,
+    conn: LibraryConnection,
+    *,
+    mine: bool = False,
 ) -> Any:
-    """Join condition: the item is in the user's libraries and their token can see it."""
+    """Join condition: the item is in the user's libraries and their token can see it.
+    `mine`: for lists, search, and games, which keep to the person's own part of the library
+    while that's what they see. (Left out where something is asked for by its key, and for
+    playlists and the history, which never change with it.)"""
     state = aliased(UserItemState)
     condition = and_(
         state.user_id == user_id,
@@ -46,6 +92,8 @@ def visible(
                 )
             ),
         )
+    if mine and conn.my_library_on:
+        where += (in_my_library(model, user_id, conn.library_id),)
     return state, condition, where
 
 

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** Whether the now-playing view is open (and where its cover came from, to grow from there). */
 /** What the panel from the right edge shows. */
-export type NowPlayingPanel = 'about' | 'lyrics' | 'queue'
+export type NowPlayingPanel = 'about' | 'lyrics' | 'queue' | 'broadcast'
 
 type View = { open: boolean; from: DOMRect | null; panel: NowPlayingPanel | null }
 
@@ -13,7 +13,7 @@ const set = (next: Partial<View>) => {
   listeners.forEach((l) => l())
 }
 
-/** Opens it, growing from `from`; else (a key: O) from the cover in the bar or the mini player,
+/** Opens it, growing from `from`; else (a key: O) from the cover in the bar,
  * as a click on it does. */
 export function openNowPlaying(from: Element | null = null) {
   const at = from ?? (typeof document === 'undefined' ? null : document.querySelector('[data-np-cover]'))

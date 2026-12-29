@@ -327,8 +327,8 @@ async def test_a_songs_other_versions(
 
     plex.router.route(host="api.secondhandsongs.com").mock(side_effect=shs)
     owner, _sid = await owner_with_own_library(app, more)
-    for key, popularity in ((3100, 5000), (3110, 400), (3120, 300)):
-        await change("tracks", key, popularity=popularity)
+    for key, score in ((3100, 100), (3110, 99), (3120, 98)):
+        await change("tracks", key, score=score)
     body = {"enabled": True, "musicbrainz": False, "song_versions": versions}
     saved = (await owner.put("/api/admin/cover-songs", json=body, headers=CSRF)).json()
     assert saved["song_versions"] is versions

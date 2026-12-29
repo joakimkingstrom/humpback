@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.models.base import Base
 
-__all__ = ["NowPlaying", "PlayerCommand", "ServerSample", "StreamUse"]
+__all__ = ["Backup", "NowPlaying", "PlayerCommand", "ServerSample", "StreamUse"]
 
 
 class ServerSample(Base):
@@ -62,7 +62,9 @@ class NowPlaying(Base):
     for the original}). For remote control (humpback.player.commands): its `volume` and
     `muted`, whether it can start sound without a click (`can_start`), the queue version it
     holds, what it is (`kind`: browser, desktop or phone) and when its line was last seen open
-    (`line_seen_at`; cleared as it closes). Gone a day after it last said anything."""
+    (`line_seen_at`; cleared as it closes). `fades`: for a broadcast's listeners, how the next
+    track will start (`handover`) and how this one was skipped to (`skipped`). Gone a day
+    after it last said anything."""
 
     __tablename__ = "now_playing"
 
@@ -92,6 +94,7 @@ class NowPlaying(Base):
     queue_version: Mapped[int | None] = mapped_column(Integer)
     kind: Mapped[str | None] = mapped_column(String(8))
     line_seen_at: Mapped[dt.datetime | None]
+    fades: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class PlayerCommand(Base):
@@ -120,3 +123,30 @@ class PlayerCommand(Base):
     done_at: Mapped[dt.datetime | None]
     followed_at: Mapped[dt.datetime | None]
     failed: Mapped[str | None] = mapped_column(String(40))
+
+
+class Backup(Base):
+    """A backup of the server (humpback.backup): one to download, or in a music folder
+    (`folder`, as the worker sees it). `covers`: with the large covers the music files hold.
+    `sonic`: with the sonic analysis's results. `scheduled`: made by the schedule, which keeps
+    the last few. While it's made: its `step` (database, files, sonic or check), and how far
+    that is (bytes)."""
+
+    __tablename__ = "backups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    folder: Mapped[str | None] = mapped_column(Text)
+    covers: Mapped[bool] = mapped_column(default=True, server_default="true")
+    sonic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    scheduled: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # queued | running | done | failed | deleting
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    step: Mapped[str | None] = mapped_column(String(16))
+    done: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    total: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    size: Mapped[int | None] = mapped_column(BigInteger)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    started_at: Mapped[dt.datetime | None]
+    finished_at: Mapped[dt.datetime | None]
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

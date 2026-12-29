@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 51
+API_LEVEL = 62
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -197,9 +197,45 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/s/{token}/cover"),
     ("get", "/api/s/{token}/tracks/{n}/stream"),
     ("post", "/api/s/{token}/listened"),
+    # Your broadcast (level 58): started, changed and stopped, and what listeners ask for.
+    ("get", f"{L}/broadcast"),
+    ("post", f"{L}/broadcast"),
+    ("patch", f"{L}/broadcast"),
+    ("delete", f"{L}/broadcast"),
+    ("post", f"{L}/broadcast/requests/{{request_id}}/add"),
+    ("delete", f"{L}/broadcast/requests/{{request_id}}"),
+    ("post", f"{L}/broadcast/requests/{{request_id}}/block"),
+    # And the tracks they've added themselves (level 61).
+    ("delete", f"{L}/broadcast/added/{{item_id}}"),
+    ("post", f"{L}/broadcast/added/{{item_id}}/block"),
+    # Someone's broadcast, listened to in the app: from the server it's on, as anyone with
+    # the link.
+    ("get", "/api/broadcast/{token}/line"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/stream"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/cover"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/levels"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/lyrics"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/about"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/artist"),
+    ("get", "/api/broadcast/{token}/search"),
+    ("get", "/api/broadcast/{token}/found/{key}/cover"),
+    ("post", "/api/broadcast/{token}/requests"),
+    ("put", "/api/broadcast/{token}/requests/{request_id}/vote"),
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),
+    # My library (level 52): the person's own part of the library, switched to and from
+    # (from: PUT …/shared), made by the wizard, and changed artist by artist.
+    ("put", f"{L}/shared"),
+    ("get", f"{L}/my-library"),
+    ("put", f"{L}/my-library"),
+    ("delete", f"{L}/my-library"),
+    ("put", f"{L}/my-library/on"),
+    ("put", f"{L}/my-library/radios"),
+    ("get", f"{L}/my-library/artists"),
+    ("put", f"{L}/my-library/artists/{{item_key}}"),
+    ("post", f"{L}/my-library/preview"),
+    ("post", f"{L}/my-library/examples"),
     # Games: the quiz (its kinds, a game, each answer, the scores) and Six degrees (whether it
     # can be played, a game, each click, undo, giving up, the scores).
     ("get", f"{L}/quiz/kinds"),

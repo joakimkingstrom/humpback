@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useScrollLock } from '../scrollLock'
 
 /** An image (or, with `video`, a video cover with the image as its poster). */
 export type LightboxImage = { src: string; alt: string; caption?: string; video?: string }
@@ -19,6 +20,7 @@ export function Lightbox({ images, index: start = 0, onClose }: { images: Lightb
   })
   const image = images[index]
 
+  useScrollLock()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current()
@@ -30,11 +32,8 @@ export function Lightbox({ images, index: start = 0, onClose }: { images: Lightb
       }
     }
     document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
       previous?.focus()
     }
   }, [images.length, previous])

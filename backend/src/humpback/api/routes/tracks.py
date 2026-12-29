@@ -423,7 +423,7 @@ async def _scope(
     joined; `skip`: leave out this column's own filter (its list of values is shown with
     every other filter, as in a spreadsheet)."""
     conn = await get_connection(db, user, library_id)
-    state, cond, where = visible(Track, user.id, conn)
+    state, cond, where = visible(Track, user.id, conn, mine=True)
     plays = plays_of(state)
 
     # Which tracks, in which order, is worked out from as little as it takes, for every track
@@ -714,7 +714,7 @@ async def _listing(
         "last_played": last_played,
         "rating": state.user_rating,
         "added": Track.added_at,
-        "popularity": Track.popularity,
+        "popularity": Track.score,
         "format": Track.file_format,
         "size": Track.file_size,
         "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
@@ -1023,7 +1023,9 @@ async def list_tracks(
                 last_played=last,
                 user_rating=user_rating,
                 added_at=track.added_at,
-                popularity=track.popularity,
+                popularity=track.listeners,
+                popularity_score=track.score,
+                listenbrainz_listeners=track.listenbrainz,
                 genres=(
                     genres.get(track.album_item_key or -1)
                     or genres.get(track.artist_item_key or -1)

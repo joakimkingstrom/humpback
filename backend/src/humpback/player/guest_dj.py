@@ -11,6 +11,9 @@
 - friends (The Plus One): one of a friend's tracks (from a library a paired server shares),
   what sounds alike first, else by the same artist or their circle.
 
+Of a song the library has more than once, never the copy on a compilation while there's one on
+the artist's own release (humpback.library.copies).
+
 The tracks come from the sonic analysis (nearest and the sonic path: ours, humpback.player.
 own_ears) and the library, only those
 the person can see; spread out (humpback.player.variety): what was heard lately less likely,
@@ -22,13 +25,14 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import my_library
 from humpback.api.schemas import GuestDj, RadioSong
 from humpback.db.models import (
     Album,
@@ -40,6 +44,8 @@ from humpback.db.models import (
     UserItemState,
 )
 from humpback.federation import shared
+from humpback.library.copies import lesser_copies
+from humpback.library.queries import long_enough
 from humpback.player import dj_log, no_sound
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import (
@@ -169,6 +175,16 @@ class DjAnswer:
     close: bool = False
 
 
+@dataclass(frozen=True)
+class Rules:
+    """What the radio a DJ plays along with goes by (humpback.player.radio.rules_for_djs)."""
+
+    leaves_out: Callable[[Track], bool]
+    # How well a track suits its dials, 0 to 1 (by its key); None: none is turned.
+    lean: Callable[[int], float] | None = None
+    popular: bool = False  # the popularity dial is one of them
+
+
 NAMES = {
     "bridge": "The Roadie",
     "stretch": "The Stagehand",
@@ -187,6 +203,8 @@ YEARS = 2
 SAMPLE = 200
 # How many of the nearest the Plus One looks through for a friend's track.
 FRIENDS_NEAREST = 200
+# How many of the nearest a DJ looks through on a radio with its dials turned.
+LEANING_NEAREST = 120
 # The artists who sound most like one, as many as the Groupie takes.
 NEIGHBOURS = 10
 
@@ -199,9 +217,9 @@ def _who() -> Any:
 async def _sample(
     db: AsyncSession, conn: LibraryConnection, user_id: int, *where: Any, years: bool = False
 ) -> list[Track]:
-    """Up to SAMPLE of the tracks the person can see that match, taken at random. `years`:
-    the album is joined, for a `where` on its year."""
-    query = select(Track).where(_seen(conn, user_id), *where)
+    """Up to SAMPLE of the tracks the person can see that match, none of them short, taken
+    at random. `years`: the album is joined, for a `where` on its year."""
+    query = select(Track).where(_seen(conn, user_id), long_enough(), *where)
     if years:
         query = query.join(
             Album,
@@ -209,6 +227,7 @@ async def _sample(
         )
     found = list(await db.scalars(query.order_by(func.random()).limit(SAMPLE)))
     slow = await shared.slow_tracks(db, conn.library_id)
+    slow = slow | await lesser_copies(db, conn, user_id, [t.item_key for t in found])
     return [t for t in found if t.item_key not in slow]
 
 
@@ -267,13 +286,15 @@ async def guest_songs(
     rng: random.Random | None = None,
     bridge: tuple[int, int] = (0, 5),
     own: OwnEars | None = None,
+    rules: Rules | None = None,
 ) -> DjAnswer:
     """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
-    the most and fewest the bridge puts in (the person's setting). In dev mode, why: in the
+    the most and fewest the bridge puts in (the person's setting). `rules`: the radio's it
+    plays along with, which it follows loosely. In dev mode, why: in the
     person's DJ log (humpback.player.dj_log)."""
     why: list[str] = []
     answer = await _guest_songs(
-        db, client, conn, user_id, dj, after, next_key, avoid, rng, bridge, own, why
+        db, client, conn, user_id, dj, after, next_key, avoid, rng, bridge, own, why, rules
     )
     if dj_log.on():
         names = await _names(db, conn.library_id, [after, *(s.item_key for s in answer.songs)])
@@ -310,6 +331,7 @@ async def _guest_songs(
     bridge: tuple[int, int] = (0, 5),
     own: OwnEars | None = None,
     why: list[str] | None = None,
+    rules: Rules | None = None,
 ) -> DjAnswer:
     """guest_songs, saying why in `why` as it goes."""
     why = why if why is not None else []
@@ -324,10 +346,24 @@ async def _guest_songs(
     track, year = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
-    same = (track.artist_item_key, track.title_norm)
+    same = (_artist(track), track.title_norm)
+    # Only from My library, and as far outside it as radios go, while that's what the person
+    # sees: but the Encore's, by the artist who's playing anyway.
+    keep = None if dj == "twofer" else await my_library.radio_artists(db, conn)
 
     def fresh(t: Track) -> bool:
-        return t.item_key not in skip and (t.artist_item_key, t.title_norm) != same
+        return (
+            t.item_key not in skip
+            and (_artist(t), t.title_norm) != same
+            and (keep is None or t.artist_item_key in keep)
+            and (rules is None or not rules.leaves_out(t))
+        )
+
+    leaning = rules.lean if rules is not None else None
+
+    def suits(t: Track) -> float:
+        """How well it goes with the radio's dials (1 when there's nothing to go by)."""
+        return leaning(t.item_key) if leaning is not None else 1.0
 
     # Spread: what was heard lately, and artists in the queue around this one (or this one's),
     # less likely; a hit leaning rather than deciding (popular=True).
@@ -338,12 +374,14 @@ async def _guest_songs(
     artists = {t.artist_item_key for t, _ in queued.values()} | {track.artist_item_key}
 
     def weight(t: Track) -> float:
-        w = lately.get(t.item_key, 1.0)
+        w = lately.get(t.item_key, 1.0) * suits(t)
         return w * SAME_ARTIST if t.artist_item_key in artists else w
 
     def known_well(t: Track) -> float:
         """For the artist's own: their better-known tracks more likely."""
-        return lately.get(t.item_key, 1.0) * popularity_weight(t.popularity)
+        w = lately.get(t.item_key, 1.0) * suits(t)
+        # (But as popular as the radio's dial asks for, when it's turned.)
+        return w if rules is not None and rules.popular else w * popularity_weight(t.place)
 
     # None by the artists of the last tracks heard (the one playing's too), while there are
     # others: but the Encore's, by the same artist by its nature.
@@ -364,15 +402,26 @@ async def _guest_songs(
 
     async def alike(keep: Any = None, count: int | None = None) -> list[Track]:
         """The tracks that sound like the one playing (and `keep` says yes to), closest
-        first."""
+        first. On a radio with its dials turned, one that doesn't suit them counts as that
+        much further away: it still comes up when it's by far the closest."""
+        if leaning is not None:
+            count = max(count or 0, LEANING_NEAREST)
         near = await nearest(after, own, count)
         near_now[:] = near
         found = await _tracks(db, conn, user_id, near)
-        return [
+        lesser = await lesser_copies(db, conn, user_id, near)
+        on = [
             found[k][0]
             for k in near
-            if k in found and fresh(found[k][0]) and (keep is None or keep(*found[k]))
+            if k in found
+            and k not in lesser
+            and fresh(found[k][0])
+            and (keep is None or keep(*found[k]))
         ]
+        if leaning is None:
+            return on
+        far = {t.item_key: (i + 1) / max(suits(t), 0.01) for i, t in enumerate(on)}
+        return sorted(on, key=lambda t: far[t.item_key])
 
     def one(t: Track | None, how: str = "") -> DjAnswer:
         if left_out:
@@ -397,9 +446,10 @@ async def _guest_songs(
 
         if on := spread(await alike(near_year), strict=True):
             return one(next(iter(closest(on, 1, weight, rng)), None), f"from {year} ± {YEARS}, ")
-        pool = await _sample(
-            db, conn, user_id, Album.year.between(year - YEARS, year + YEARS), years=True
-        )
+        around = [Album.year.between(year - YEARS, year + YEARS)]
+        if keep is not None:
+            around.append(Track.artist_item_key.in_(keep))
+        pool = await _sample(db, conn, user_id, *around, years=True)
         near_now.clear()
         return one(
             draw(spread([t for t in pool if fresh(t)]), weight, rng),
@@ -414,6 +464,8 @@ async def _guest_songs(
         )
     if dj == "groupie":
         circle = await wider_circle(db, conn.library_id, track.artist_item_key)
+        if keep is not None:
+            circle &= keep
         if not circle:
             why.append("the artist has no wider circle here")
             return DjAnswer([])
@@ -470,7 +522,8 @@ async def _guest_songs(
     found = await _tracks(db, conn, user_id, [*path, next_key])
     if recent and next_key in found:  # (nor by the artist it leads to)
         recent = [_artist(found[next_key][0]), *recent]
-    on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
+    lesser = await lesser_copies(db, conn, user_id, path)
+    on = [found[k][0] for k in path if k in found and k not in lesser and fresh(found[k][0])]
     if dj == "stretch":
         # One from the middle of the way (its middle third; all of a short one).
         third = len(on) // 3

@@ -75,9 +75,10 @@ async def told(
     queue_id: int | None = None,
     item_id: int | None = None,
     remote: Remote | None = None,
+    fades: dict[str, Any] | None = None,
 ) -> None:
-    """A player said what it's doing (its timeline), in which queue, and (for remote control)
-    its volume and the rest of `remote`."""
+    """A player said what it's doing (its timeline), in which queue, (for remote control)
+    its volume and the rest of `remote`, and (for a broadcast's listeners) its `fades`."""
     row = await db.get(NowPlaying, (user_id, player))
     values: dict[str, Any] = {
         "library_id": library_id,
@@ -88,6 +89,7 @@ async def told(
         "position_ms": max(0, position_ms),
         "duration_ms": duration_ms or None,
         "reported_at": utcnow(),
+        "fades": fades,
         **await _where(db, settings, row, library_id, where),
         **(remote.values() if remote else {}),
     }

@@ -34,6 +34,8 @@ from humpback.api.routes import (
     artist_art,
     artwork,
     auth,
+    backups,
+    broadcasts,
     cast,
     discover,
     duplicates,
@@ -60,6 +62,7 @@ from humpback.api.routes import (
     mixes,
     moar,
     music_requests,
+    my_library,
     new_music,
     news,
     notifications,
@@ -289,6 +292,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         renames,
         lyrics,
         mixes,
+        my_library,
         duplicates,
         scrobblers,
         album_covers,  # before artwork: /artwork/albums isn't an artist
@@ -330,6 +334,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)
+    app.include_router(broadcasts.router)
+    app.include_router(broadcasts.public_router)
     app.include_router(sharing.router)
     app.include_router(sharing.public_router)
     app.include_router(cast.router)
@@ -343,6 +349,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(metadata.serve)
     app.include_router(metadata.router)
     app.include_router(merges.router)
+    app.include_router(backups.router)
     app.include_router(plugins.router)
     app.include_router(plugins.in_use_router)
 

@@ -9,6 +9,7 @@ import { VideoCover } from '../../components/VideoCover'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useTrackPreviews } from '../../api/hooks'
 import { PlayButton } from '../../components/PlayButton'
+import { PopularityBar } from '../../components/PopularityBar'
 import { useMemo, useState } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../../components/AlbumFlow'
 import { ARTIST_VIEWS, type AlbumView as AlbumsShownAs } from '../../albumViews'
@@ -21,7 +22,7 @@ import { ColumnChart } from '../../components/charts'
 import { Artwork } from '../../components/library'
 import { RateStars } from '../../components/RateStars'
 import { Card } from '../../components/ui'
-import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../../format'
+import { formatCount, formatDate, formatDuration, formatList, formatRelative } from '../../format'
 import { COVER_PIXELS, type CoverSize } from '../../coverSize'
 import { CoverSizeSwitch } from '../../components/CoverSizeSwitch'
 import { ALBUM_GRIDS, RELEASE_HEADINGS, releaseGroups } from './shared'
@@ -115,9 +116,9 @@ export function TrackList({
               )}
               {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.item_key} cover={t.cover_of} />}
             </span>
-            <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
-              <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
-            </Tooltip>
+            <span className="hidden sm:inline-flex">
+              <PopularityBar value={t.popularity_place} among="artist" lastfm={t.popularity} listenbrainz={t.listenbrainz_listeners} />
+            </span>
             {showListens && (
               <Tooltip content="Your scrobbles of this track" className="w-10 justify-end">
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>

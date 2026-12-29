@@ -7,7 +7,7 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 8
+export const BRIDGE_VERSION = 10
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
@@ -22,6 +22,8 @@ export const BRIDGE_VERSION = 8
 //    playing; the `dj`, `play-item` and `now-playing` commands.
 // 8: public links opened in the app: the `shared` command (sent only once Play
 //    `handles(['shared'])`), and `openLink` for one that isn't in the library here.
+// 9: the mini window (`openMini`, `closeMini`), and in that window, its own `mini`.
+// 10: casting to a Chromecast, and on a Mac AirPlay (`cast`).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -120,6 +122,85 @@ export type NativeBridge = {
   accessSeen(): Promise<boolean>
   /** (8) Show a public link's own page, in a window of the app's. */
   openLink(link: string): void
+  /** (9) Open Play's mini window (its /mini page) for the page with this id, or show it. */
+  openMini(id: string): void
+  /** (9) Close it (Play, or the mini window itself). */
+  closeMini(): void
+  /** (9) In the mini window: the window itself (null in any other). */
+  mini: MiniWindow | null
+  /** (10) Casting from the app itself: Google's own library, which Play uses in Chrome, doesn't
+   * work here. */
+  cast: NativeCast
+}
+
+/** (10) A Chromecast on the network, as Play lists it. */
+export type CastTarget = { id: string; name: string; model: string | null; screen: boolean }
+
+/** (10) A track for it: `url` and `cover` are links it fetches itself. */
+export type CastTrack = {
+  url: string
+  contentType: string
+  cover: string | null
+  title: string
+  artist: string
+  album: string
+  itemKey: number
+}
+
+/** (10) What happens while casting. */
+export type CastEvent =
+  /** It's casting to this one (told again to a page that starts listening). */
+  | { kind: 'casting'; target: CastTarget }
+  /** Where it is: as it changes, and twice a second as it plays. */
+  | { kind: 'playing'; state: 'playing' | 'paused' | 'buffering'; time: number }
+  /** The track came to its end, or couldn't be played. */
+  | { kind: 'finished' }
+  | { kind: 'failed' }
+  /** Something from Humpback's own receiver (JSON). */
+  | { kind: 'message'; text: string }
+  /** It's over: stopped here (or this Mac chosen in AirPlay's picker), ended on the device (or
+   * taken over, or gone), or the line was lost. */
+  | { kind: 'over'; why: 'stopped' | 'ended' | 'lost' }
+
+/** (10) Casting. */
+export type NativeCast = {
+  /** Look for Chromecasts: the whole list each time it changes. Returns a function that stops
+   * looking. (macOS asks once whether the app may use the local network.) */
+  look(listener: (targets: CastTarget[]) => void): () => void
+  /** Cast to one that was found, with this receiver (its app id). Whether it worked (`unproven`:
+   * it couldn't prove it's a real Chromecast, so it was sent nothing). */
+  start(id: string, receiver: string): Promise<boolean | 'unproven'>
+  stop(): void
+  /** On a Mac: show Apple's AirPlay picker at this place in the page. A speaker or TV chosen there
+   * comes as `casting` (its id: `airplay`), and then goes as a Chromecast does. Whether it could
+   * be shown. */
+  pickAirPlay?(at: { x: number; y: number; width: number; height: number }): Promise<boolean>
+  /** Play a track on it, from `at` seconds. Whether it took it. */
+  load(track: CastTrack, at: number, autoplay: boolean): Promise<boolean>
+  play(): void
+  pause(): void
+  seek(seconds: number): void
+  volume(level: number, muted: boolean): void
+  /** Something for Humpback's own receiver (JSON). */
+  say(message: string): void
+  onEvent(listener: (event: CastEvent) => void): () => void
+}
+
+/** (9) How the mini window is: with the system's frame or without one, and over the other
+ * windows or not. */
+export type MiniLook = { frame: boolean; onTop: boolean }
+
+/** (9) What the mini window's page can do with its window. */
+export type MiniWindow = {
+  /** How it is, now and as it changes. Returns a function that stops listening. */
+  onLook(listener: (look: MiniLook) => void): () => void
+  /** Change it. (With or without a frame, it's another window with the same page.) */
+  setLook(change: Partial<MiniLook>): void
+  /** Whether the pointer is over the window: without a frame, the page itself hears nothing of a
+   * pointer over the parts the window's moved by. Returns a function that stops listening. */
+  onPointer(listener: (over: boolean) => void): () => void
+  /** Bring the app's window forward. */
+  showApp(): void
 }
 
 /** (4) What signing in from the browser comes to. */
@@ -144,4 +225,18 @@ export const CHANNEL = {
   awayPage: 'humpback:away-page',
   go: 'humpback:go',
   openLink: 'humpback:open-link',
+  miniOpen: 'humpback:mini-open',
+  miniClose: 'humpback:mini-close',
+  miniLook: 'humpback:mini-look',
+  miniLookNow: 'humpback:mini-look-now',
+  miniPointer: 'humpback:mini-pointer',
+  miniApp: 'humpback:mini-app',
+  castLook: 'humpback:cast-look',
+  castFound: 'humpback:cast-found',
+  castStart: 'humpback:cast-start',
+  castLoad: 'humpback:cast-load',
+  castDo: 'humpback:cast-do',
+  castAirPlay: 'humpback:cast-airplay',
+  castEvent: 'humpback:cast-event',
+  castNow: 'humpback:cast-now',
 } as const

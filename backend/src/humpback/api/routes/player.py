@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_collections, own_plays, own_queues
+from humpback import broadcasts, music_folders, own_collections, own_plays, own_queues
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -596,7 +596,7 @@ async def lyrics(
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
-    return _lyrics_out(
+    return lyrics_out(
         found.kind,
         found.lines,
         instrumental=found.instrumental,
@@ -686,7 +686,7 @@ async def search_lyrics(
         )
     await tag_lyrics.keep(db, row)
     await db.commit()
-    return _lyrics_out(
+    return lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
         credit=await _credit(db, row["source"]),
@@ -726,7 +726,7 @@ def _found_lyrics(
     return "none", []
 
 
-def _lyrics_out(
+def lyrics_out(
     kind: LyricsKind,
     lines: list[LyricLine],
     *,
@@ -789,7 +789,7 @@ async def create_queue(
     try:
         if body.kind == "station":
             if body.station is None:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which radio?")
             made = await queue_djs.start_station(
                 db, djs, body.station, body.item_keys, conn.server.machine_identifier
             )
@@ -1035,6 +1035,7 @@ async def timeline(
             queue_version=body.queue_version,
             kind=own_plays.kind_of(request.headers.get("user-agent")),
         ),
+        fades=body.model_dump(include={"handover", "skipped"}, exclude_none=True) or None,
     )
     if body.state == "playing":
         await commands.played(db, user.id, x_humpback_player)
@@ -1051,6 +1052,16 @@ async def timeline(
             )
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
+            await db.rollback()
+        # (Their broadcast's top request goes in when little is lined up.)
+        try:
+            cast = await broadcasts.of(db, user.id)
+            if cast is not None and cast.player == x_humpback_player:
+                added = await broadcasts.top_request(db, cast, conn.library_id, tell=False)
+                await db.commit()
+                version = added or version
+        except Exception:
+            log.exception("The top request couldn't be added to queue %s", body.queue_id)
             await db.rollback()
     return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
 
@@ -1210,13 +1221,14 @@ async def tune_station(
     background: BackgroundTasks,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """Turn the playing station's dials or change its DJ (only what's sent changes): the
-    tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
-    queue isn't a station's."""
+    """Turn the playing station's dials or change its DJ (only what's sent changes). Dials: the
+    tracks it picked after the next one go, and new ones come, leaning the new way. Just the
+    DJ: only the last DJ's tracks still to come go (all of them for the energy arc, which is in
+    what the station picks). 409: the queue isn't a station's."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):
-            raise HTTPException(status.HTTP_409_CONFLICT, "No station is playing this queue")
+            raise HTTPException(status.HTTP_409_CONFLICT, "No radio is playing this queue")
         _warm(background, user, conn)
         return await _playing(db, conn, client, queue_id, x_humpback_player)
     except LibraryError as exc:

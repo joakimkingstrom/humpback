@@ -896,7 +896,7 @@ function OnTuner({ libraryId, dial, name }: { libraryId: number; dial: string; n
         show.isError
           ? errorMessage(show.error)
           : on
-            ? 'On the DJ button while a station plays. Click to leave it off.'
+            ? 'On the DJ button while a radio plays. Click to leave it off.'
             : 'Not on the DJ button. Click to show it there.'
       }
     >
@@ -930,20 +930,21 @@ function TunerIcon() {
   )
 }
 
-/** The two dials with nothing to teach (they go by scrobbles and ratings): only whether
+/** The dials with nothing to teach (they go by listeners and ratings): only whether
  * they're on the DJ button. */
 function Untrained({ libraryId }: { libraryId: number }) {
   const hidden = useSonicStatus(libraryId).data?.tuner_hidden ?? []
   const show = useShowOnTuner(libraryId)
   return (
     <Card
-      title="Popularity and Your rating"
-      help="These two go by scrobbles and ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a station plays, unless the station has it turned."
+      title="Popularity, Crowd size, and Your rating"
+      help="These go by how many listeners tracks and artists have, and by your ratings, so there’s nothing to teach them. A dial that’s off isn’t on the DJ button while a radio plays, unless the radio has it turned."
     >
       <div className="space-y-3">
         {(
           [
             ['popularity', 'Popularity'],
+            ['crowd', 'Crowd size'],
             ['rating', 'Your rating'],
           ] as const
         ).map(([dial, name]) => (

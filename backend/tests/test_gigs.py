@@ -692,8 +692,8 @@ async def test_gig_filters_and_biggest_artists_first(app: FastAPI, plex: FakePle
 
     owner, _ = await owner_with_own_library(app)
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).where(Artist.item_key == 100).values(popularity=5000))
-        await db.execute(update(Artist).where(Artist.item_key == 101).values(popularity=3000))
+        await db.execute(update(Artist).where(Artist.item_key == 100).values(score=50))
+        await db.execute(update(Artist).where(Artist.item_key == 101).values(score=30))
         await db.commit()
     gigs = [
         ("2019-10-02", ["Support Act", "Portishead"], "Royal Albert Hall", "London", "GB"),

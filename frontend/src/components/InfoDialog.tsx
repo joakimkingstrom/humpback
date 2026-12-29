@@ -132,7 +132,7 @@ export function InfoDialog({ of, onClose }: { of: InfoOf; onClose: () => void })
         <div className="flex min-h-0 flex-1">
           <aside className="relative hidden w-[360px] shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-[radial-gradient(120%_80%_at_30%_0%,var(--color-surface-2),var(--color-surface)_70%)] pb-6 pl-7 pt-7 lg:flex">
             <Sleeve libraryId={libraryId} album={a} onOpen={openAlbum} />
-            <div className="grid gap-2.5 pr-7 text-sm">
+            <div className="grid grid-cols-1 gap-2.5 pr-7 text-sm">
               <div>
                 <h2 className="font-display text-xl font-semibold leading-tight">{name}</h2>
                 <Byline album={a} track={track} onArtist={toArtist} onAlbum={openAlbum} />
@@ -235,7 +235,11 @@ function Byline({
 function Facts({ album, track }: { album: Album; track: Album['tracks'][number] | null }) {
   const listens = track ? track.listens : album.your_listens.listens
   const last = track ? null : album.your_listens.last_at
-  const genres = album.tags.filter((t) => t.kind === 'genre' || t.kind === 'style').slice(0, 4)
+  // (Each once: a genre can be a style too.)
+  const genres = album.tags
+    .filter((t) => t.kind === 'genre' || t.kind === 'style')
+    .filter((t, i, all) => all.findIndex((o) => o.name.toLowerCase() === t.name.toLowerCase()) === i)
+    .slice(0, 4)
   return (
     <>
       <Stars rating={track ? track.user_rating : album.user_rating} />

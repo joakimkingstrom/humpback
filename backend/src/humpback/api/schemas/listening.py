@@ -105,6 +105,16 @@ class LastFmKeyOut(BaseModel):
     note: str | None = Field(
         default=None, description="On saving: something to know (it can't be used to import)."
     )
+    popularity: bool = Field(
+        description="Last.fm is asked how many listen to the library's tracks."
+    )
+    popularity_refused: bool = Field(
+        description="It didn't take the key when it was last asked for that (no Last.fm Pro)."
+    )
+
+
+class LastFmPopularityIn(BaseModel):
+    enabled: bool
 
 
 class LastFmKeyIn(BaseModel):

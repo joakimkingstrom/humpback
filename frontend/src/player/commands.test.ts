@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { OtherPlayer } from '../api/player'
-import { readEvents, retryAfter, withPlayer } from './commands'
+import { readEvents, withPlayer } from './commands'
+import { retryAfter } from './events'
 import { playerName } from './playerName'
 
 describe('the line from the server', () => {

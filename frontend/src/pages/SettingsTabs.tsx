@@ -539,7 +539,7 @@ export function Radios() {
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>
                 <span className="block font-medium">
-                  <Help text="Fewest for tracks that are a little apart, most for tracks far apart, on what’s playing and on stations. Tracks that already sound alike get none: the queue shows they’re already close enough.">
+                  <Help text="Fewest for tracks that are a little apart, most for tracks far apart, on what’s playing and on radios. Tracks that already sound alike get none: the queue shows they’re already close enough.">
                     Tracks added
                   </Help>
                 </span>
@@ -571,7 +571,7 @@ export function Radios() {
       />
       <div className={cardGrid}>
         <Card
-          help="Adds one more track next, similar to what’s playing (also available from its own menu in the bar). It’s an extra, so the station or DJ carries on as before and doesn’t continue from it."
+          help="Adds one more track next, similar to what’s playing (also available from its own menu in the bar). It’s an extra, so the radio or DJ carries on as before and doesn’t continue from it."
           title="MOAR!"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -700,22 +700,6 @@ export function PlayLayout() {
       }
       right={
         <>
-          <Card title="The mini player">
-            {row(
-              'Size',
-              'When you minimise the bar (the button at its right end).',
-              <Segmented
-                label="The mini player’s size"
-                value={settings.mini_size}
-                options={[
-                  ['s', 'Small'],
-                  ['m', 'Medium'],
-                  ['l', 'Large'],
-                ]}
-                onChange={(mini_size) => put({ mini_size })}
-              />,
-            )}
-          </Card>
           <WhoseSwitchCard />
           <LyricsIconsCard />
           <TrackPreviewsCard />

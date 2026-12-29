@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -18,8 +19,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback import my_library
 from humpback.db.models import LibraryConnection, MoarAdded, Track
-from humpback.library.queries import visible
+from humpback.library.copies import lesser_copies
+from humpback.library.queries import long_enough, visible
 from humpback.player.own_ears import OwnEars
 from humpback.plex.server import AnyClient
 from humpback.ratings import scale as rating_scale
@@ -71,13 +74,15 @@ async def forget(db: AsyncSession, user_id: int, library_id: int) -> None:
 
 
 def nearest_the_spot(
-    songs: list[tuple[int, int | None, float | None]],
+    songs: list[tuple[int, float | None, float | None]],
     at: float,
     scale: RatingScale | None = None,
+    places: Mapping[int, float] | None = None,
 ) -> list[int]:
-    """By the artist: each song's place from the deep cuts (0) to the favourites (1), its
-    popularity rank among them, with the person's rating (as they rate: `scale`) counting as
-    much where there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
+    """By the artist: each song's place from the deep cuts (0) to the favourites (1), as it
+    is among all the artist's (`places`, 0 to 100: humpback.sync.places), else its popularity
+    rank among these, with the person's rating (as they rate: `scale`) counting as much where
+    there is one; the few nearest `at`. Songs are (key, popularity, rating)."""
     scale = scale or RatingScale()
     if not songs:
         return []
@@ -86,6 +91,8 @@ def nearest_the_spot(
     place: dict[int, float] = {}
     for i, (key, _, rating) in enumerate(by_pop):
         rank = i / (n - 1) if n > 1 else 0.5
+        if places and key in places:
+            rank = places[key] / 100
         place[key] = (rank + scale.share(rating)) / 2 if rating is not None else rank
     return sorted(place, key=lambda k: (abs(place[k] - at), k))[:CLOSEST]
 
@@ -113,7 +120,8 @@ async def pick(
     found: Pick | None = None
     if mode == "alike":
         if own is not None:
-            found = await _alike_ours(db, own, song, left_out, rng)
+            keep = await my_library.radio_artists(db, conn)
+            found = await _alike_ours(db, conn, user_id, own, song, left_out, rng, keep)
     if found is None:
         found = await _by_artist(db, conn, user_id, song, left_out, at, rng)
     if found is not None:
@@ -148,23 +156,33 @@ async def _by_artist(
     state, cond, where = visible(Track, user_id, conn)
     rows = (
         await db.execute(
-            select(Track.item_key, Track.popularity, state.user_rating, Track.title_norm)
+            select(Track.item_key, Track.score, state.user_rating, Track.title_norm, Track.place)
             .join(state, cond)
             .where(
                 *where,
                 Track.artist_key == song.artist_key,
+                long_enough(),
                 Track.title_norm.not_in(titles),  # (nor another version of one of them)
                 Track.item_key.not_in(left_out) if left_out else Track.item_key.is_not(None),
             )
         )
     ).all()
-    # One of each song (versions of it count once: the most popular).
-    best: dict[str, tuple[int, int | None, float | None]] = {}
-    for key, popularity, rating, title in rows:
+    # One of each song (versions of it count once: the most popular, but not one on a
+    # compilation while there's another).
+    lesser = await lesser_copies(db, conn, user_id, [r.item_key for r in rows])
+    best: dict[str, tuple[int, float | None, float | None]] = {}
+    places: dict[int, float] = {}
+    for key, popularity, rating, title, place in rows:
+        if key in lesser:
+            continue
+        if place is not None:
+            places[key] = place
         have = best.get(title)
         if have is None or (popularity or 0) > (have[1] or 0):
             best[title] = (key, popularity, rating)
-    keys = nearest_the_spot(list(best.values()), at, await rating_scale.of_user(db, user_id))
+    keys = nearest_the_spot(
+        list(best.values()), at, await rating_scale.of_user(db, user_id), places
+    )
     if not keys:
         return None
     chosen = await db.get(Track, (conn.library_id, rng.choice(keys)))
@@ -183,13 +201,21 @@ async def _artist(db: AsyncSession, track: Track) -> str | None:
 
 
 async def _alike_ours(
-    db: AsyncSession, own: OwnEars, song: Track, left_out: set[int], rng: random.Random
+    db: AsyncSession,
+    conn: LibraryConnection,
+    user_id: int,
+    own: OwnEars,
+    song: Track,
+    left_out: set[int],
+    rng: random.Random,
+    keep: set[int] | None = None,
 ) -> Pick | None:
     """One that sounds like it by our own analysis: the closest few (one of each title),
-    never just the very closest."""
+    never just the very closest. `keep`: only by these artists (and the song's own)."""
     near = [key for key in await own.nearest(song.item_key) if key not in left_out]
     if not near:
         return None
+    lesser = await lesser_copies(db, conn, user_id, near)
     tracks = {
         t.item_key: t
         for t in await db.scalars(
@@ -200,7 +226,9 @@ async def _alike_ours(
     candidates: list[Track] = []
     for key in near:
         track = tracks.get(key)
-        if track is None or track.title_norm in titles:
+        if track is None or key in lesser or track.title_norm in titles:
+            continue
+        if keep is not None and track.artist_item_key not in keep | {song.artist_item_key}:
             continue
         titles.add(track.title_norm)
         candidates.append(track)

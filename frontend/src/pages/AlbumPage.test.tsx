@@ -400,3 +400,18 @@ it('lets the server’s owner find a better cover from there, and go back', asyn
   fireEvent.click(screen.getByRole('button', { name: '← The cover' }))
   expect(await screen.findByLabelText('Video cover of Hail to the Thief')).toBeInTheDocument()
 })
+
+it('keeps a missing cover the size of a cover, and lets the owner find one', async () => {
+  renderAlbum(201)
+  await screen.findByRole('heading', { name: 'The Bends' })
+  const letter = () => screen.getAllByText('T').find((el) => el.className.includes('aspect-square'))!
+  expect(letter().parentElement).toHaveClass('w-56')
+  expect(screen.queryByRole('button', { name: 'Find a cover for The Bends' })).not.toBeInTheDocument()
+  cleanup()
+  owner = true
+  renderAlbum(201)
+  const find = await screen.findByRole('button', { name: 'Find a cover for The Bends' })
+  expect(find).toHaveClass('w-56')
+  fireEvent.click(find)
+  expect(screen.getByRole('dialog', { name: 'The Bends' })).toBeInTheDocument()
+})

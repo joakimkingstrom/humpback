@@ -17,12 +17,12 @@ export function PlayRadiosPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold tracking-tight">Radios</h1>
-        <NewButton to="/play/radios/new" label="New station" />
+        <NewButton to="/play/radios/new" label="New radio" />
       </div>
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold">
           <Help text="Humpback’s own radio. Choose what it plays from, a DJ, what to leave out, and what it leans towards. Adjust the dials while it plays with the DJ button.">
-            Your stations
+            Your radios
           </Help>
         </h2>
         {/* (One way to make a station: the button at the top.) */}

@@ -120,12 +120,19 @@ CSP = "; ".join(
         "connect-src 'self' https://tiles.openfreemap.org",
         "worker-src 'self' blob:",
         "child-src blob:",
+        # The mini window (/mini) is a frame in the picture-in-picture window of the app's own page.
+        "frame-src 'self'",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",
         "object-src 'none'",
     ]
 )
+
+
+# The mini window's page: the app's own pages may show it in a frame, and nobody else's.
+MINI_PATH = "/mini"
+MINI_CSP = CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
 
 
 # Humpback's Chromecast receiver (/cast/receiver.html): Google's receiver library, and the
@@ -240,13 +247,15 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 headers.setdefault("X-Content-Type-Options", "nosniff")
                 headers.setdefault("Referrer-Policy", "same-origin")
-                headers.setdefault("X-Frame-Options", "DENY")
+                mini = scope["path"] == MINI_PATH
+                headers.setdefault("X-Frame-Options", "SAMEORIGIN" if mini else "DENY")
                 headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
                 if self.hsts:
                     headers.setdefault("Strict-Transport-Security", "max-age=31536000")
                 if headers.get("content-type", "").startswith("text/html"):
                     receiver = scope["path"] == RECEIVER_PATH
-                    headers.setdefault("Content-Security-Policy", RECEIVER_CSP if receiver else CSP)
+                    policy = RECEIVER_CSP if receiver else MINI_CSP if mini else CSP
+                    headers.setdefault("Content-Security-Policy", policy)
                 if scope["path"].startswith("/api/"):
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)

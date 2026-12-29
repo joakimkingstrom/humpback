@@ -198,7 +198,7 @@ async def reference(
         "last_played": last_played,
         "rating": state.user_rating,
         "added": Track.added_at,
-        "popularity": Track.popularity,
+        "popularity": Track.score,
         "format": OLD_FORMAT,
         "size": Track.file_size,
     }
@@ -441,7 +441,7 @@ async def build_library(db: AsyncSession, user_id: int, conn: LibraryConnection)
                 disc=dice.pick([None, 1, 1, 2]),
                 number=dice.pick([None, 1, 2, 3, 4, 5]),
                 duration_ms=dice.pick([None, 180_000, 200_000, 200_000, 421_000]),
-                popularity=dice.pick([None, 0, 10, 10, 5000]),
+                score=dice.pick([None, 0, 10, 10, 95.5]),
                 added_at=dice.pick(
                     [None, NOW, NOW - dt.timedelta(days=400), NOW + dt.timedelta(days=3650)]
                 ),

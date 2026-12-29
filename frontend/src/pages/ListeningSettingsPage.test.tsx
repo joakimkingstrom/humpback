@@ -152,6 +152,25 @@ describe('ListeningSettingsPage', () => {
     expect(within(input.closest('section')!).getByRole('button', { name: 'Import' })).toBeDisabled() // too short
   })
 
+  it('asks Last.fm how popular tracks are once it’s switched on', async () => {
+    const key = { configured: true, source: 'settings', scrobbling: true, note: null, popularity: false, popularity_refused: false }
+    const fetch = renderPage(
+      {
+        'GET /api/auth/me': { ...user, is_admin: true },
+        'GET /api/admin/lastfm': key,
+        'PUT /api/admin/lastfm/popularity': { ...key, popularity: true, popularity_refused: true },
+      },
+      <LastFmKeyCard />,
+    )
+    const button = await screen.findByRole('switch', { name: 'Popularity from Last.fm' })
+    expect(button).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(button)
+    await vi.waitFor(() => expect(button).toHaveAttribute('aria-checked', 'true'))
+    const [sent] = fetch.mock.calls.find(([r]) => r.method === 'PUT')!
+    expect(await sent.clone().json()).toEqual({ enabled: true })
+    expect(screen.getByText(/its popularity numbers were deleted/)).toBeInTheDocument()
+  })
+
   it('shows progress while an import runs', async () => {
     renderPage(
       {

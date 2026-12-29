@@ -199,6 +199,14 @@ class LibraryOut(BaseModel):
         description="With \"all\": one friend's library on its own (its pairing's id, as the "
         "shared libraries list gives it): only what that server has is seen.",
     )
+    my_library_made: bool = Field(
+        default=False, description="You've made a library of your own within this one."
+    )
+    my_library_on: bool = Field(
+        default=False,
+        description="It's what you see: lists, search, games, and radios keep to it. "
+        '`shared` is then never "all": libraries shared with you are left out of it.',
+    )
 
 
 class LibrarySharedIn(BaseModel):
@@ -347,7 +355,8 @@ class NotificationOut(BaseModel):
     title: str
     detail: str | None
     parts: list[NotificationPart] = Field(
-        description="What each of several shown as one says, the newest first; empty for one alone."
+        description="What each of several shown as one says, the newest first; empty for one "
+        "alone, and for new music, whose title and detail give the total."
     )
     link: str | None
     instance: bool = Field(description="About this Humpback (for admins), not just you.")

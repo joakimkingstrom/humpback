@@ -153,7 +153,7 @@ function Stars5({
       aria-valuemin={0}
       aria-valuemax={5}
       aria-valuenow={(value ?? 0) / 2}
-      aria-valuetext={value ? `${value / 2} out of 5 stars` : 'Not rated'}
+      aria-valuetext={value ? `${value / 2} out of 5 stars` : 'Unrated'}
       aria-disabled={disabled || undefined}
       onKeyDown={onKey}
       onMouseLeave={() => setHover(null)}

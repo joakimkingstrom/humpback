@@ -13,12 +13,14 @@ from humpback import sonic_artists
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
+    ItemTag,
     Library,
     LibraryConnection,
     SonicImport,
     SonicNeighbour,
     SonicScan,
     SoniversePoint,
+    Tag,
 )
 from tests.fakes import CSRF, FakePlex
 from tests.test_sonic_file import _folder, _read, results_file
@@ -88,8 +90,24 @@ async def test_sounds_like_on_a_library_of_our_own(
         await db.execute(delete(SoniversePoint))
         await db.commit()
         assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
+        # So does one placed before the genres came from the tags too.
+        await db.execute(update(SoniversePoint).values(genres=None))
+        await db.commit()
+        assert await sonic_artists.scan_due(db, data_dir) == {library_id: 6}
         assert await sonic_artists.scan_due(db, data_dir) == {}
         later = dt.datetime.now(dt.UTC) + dt.timedelta(days=2)
+        assert await sonic_artists.scan_due(db, data_dir, later) == {}
+        # A genre corrected in the tags: they move, a day after the last time.
+        at = SoniversePoint.artist_item_key == 101
+        assert "reggae" not in (await db.scalar(select(SoniversePoint.genres).where(at)) or [])
+        tag = Tag(library_id=library_id, kind="genre", name="Roots Reggae")
+        db.add(tag)
+        await db.flush()
+        db.add(ItemTag(library_id=library_id, item_key=101, tag_id=tag.id))
+        await db.commit()
+        assert await sonic_artists.scan_due(db, data_dir) == {}
+        assert await sonic_artists.scan_due(db, data_dir, later) == {library_id: 6}
+        assert "reggae" in (await db.scalar(select(SoniversePoint.genres).where(at)) or [])
         assert await sonic_artists.scan_due(db, data_dir, later) == {}
         await db.execute(update(SonicImport).values(imported_at=later))
         await db.commit()

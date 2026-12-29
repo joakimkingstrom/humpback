@@ -108,7 +108,7 @@ beforeEach(() => {
       case '/api/libraries/1/files/albums': {
         // More than the page shows: The Bends is beyond it (asked for by "Next 50 albums").
         const hiding = url.searchParams.get('skipped_within') !== '0'
-        const items = [album(200, 'OK Computer', { differs: 2, differing_fields: ['title', 'year'] })]
+        const items = [album(200, 'OK Computer', { differs: 2, differing_fields: ['title', 'year'], missing: 1 })]
         if (!(hiding && kidASkipped))
           items.push(
             album(201, 'Kid A', { skipped_at: kidASkipped && !hiding ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null }),
@@ -232,7 +232,8 @@ describe('Tag editing', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
-    expect(screen.getByText('2 differ from the library: title, year')).toBeInTheDocument()
+    expect(screen.getByText('2 files differ from the library: title, year')).toBeInTheDocument()
+    expect(screen.getByText('1 file missing tags')).toBeInTheDocument()
     expect(screen.getAllByText('No MusicBrainz ID')).toHaveLength(2)
     expect(screen.getByText(/3 files aren’t in the library/)).toBeInTheDocument()
 

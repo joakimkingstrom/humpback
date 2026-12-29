@@ -17,6 +17,7 @@ import { CastSettings } from '../components/CastSettings'
 import { CoverSongsCard } from '../components/CoverSongsCard'
 import { AboutSourcesCard } from '../components/AboutSourcesCard'
 import { CoverSourcesCard } from '../components/CoverSourcesCard'
+import { ListenBrainzTokenCard } from '../components/ListenBrainzTokenCard'
 import { LyricsSourcesCard } from '../components/LyricsSourcesCard'
 import { DataThistleCard } from '../components/DataThistleCard'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
@@ -79,6 +80,7 @@ import { AddFonts, ArtworkCard, FanartKeyCard, LibrarySettings, OfferedFonts } f
 import { Appearance, Fades, Playing, PlayLayout, Radios } from './SettingsTabs'
 import { SonicPart } from './SonicPage'
 import { TailscalePage } from './TailscalePage'
+import { BackupPage } from './BackupPage'
 import { useCoverSongsSettings } from '../api/coverSongs'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
@@ -90,7 +92,7 @@ const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
     tone: 'error',
     text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and shared secret).',
   },
-  failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again in a moment.' },
+  failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again.' },
   full: { tone: 'error', text: 'You already have the maximum number of scrobble services. Remove one to add Last.fm.' },
 }
 
@@ -278,6 +280,12 @@ function MusicServices() {
         },
         { id: 'acoustid', name: 'AcoustID', about: 'Identifying files by what they sound like.', card: <AcoustIdKeyCard /> },
         {
+          id: 'listenbrainz',
+          name: 'ListenBrainz',
+          about: 'How popular tracks are, where the library doesn’t know. It needs an account’s token.',
+          card: <ListenBrainzTokenCard />,
+        },
+        {
           id: 'secondhandsongs',
           name: 'SecondHandSongs',
           about: 'Which tracks are covers, and of whose tracks.',
@@ -350,6 +358,7 @@ const VIEWS: Record<string, () => ReactNode> = {
   ),
   'common/services/plugins': () => <PluginsPage />,
   'common/services/other': () => <OtherServices />,
+  'common/backup': () => <BackupPage />,
   'common/tailscale': () => <TailscalePage />,
   'explore/playlist-images/general': () => <PlaylistImagesPage />,
   'explore/playlist-images/services': () => <Columns left={<UnsplashKeyCard />} right={null} />,

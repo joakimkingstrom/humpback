@@ -373,9 +373,9 @@ class NetworkText(Base):
 
 
 class NetworkPopularity(Base):
-    """How popular a server of the open network with standing here says a recording is
-    (humpback.federation.popularity). Used only where several such servers say about the
-    same."""
+    """How popular a server of the open network with standing here says a recording is, by a
+    source (humpback.federation.popularity.SOURCES). Used only where several such servers say
+    about the same."""
 
     __tablename__ = "network_popularity"
 
@@ -383,6 +383,9 @@ class NetworkPopularity(Base):
     server: Mapped[str] = mapped_column(
         ForeignKey("open_servers.key_id", ondelete="CASCADE"), primary_key=True, index=True
     )
+    source: Mapped[str] = mapped_column(
+        String(16), primary_key=True, server_default="popularity"
+    )  # popularity | listenbrainz
     value: Mapped[int] = mapped_column(BigInteger)
     got_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
@@ -438,7 +441,7 @@ class NetworkFilled(Base):
     item_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     kind: Mapped[str] = mapped_column(
         String(16), primary_key=True
-    )  # similar | styles | moods | popularity
+    )  # similar | styles | moods | popularity | listenbrainz
     filled_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     # Who it's filled by: None, the open network's agreement; a paired server's
     # (humpback.federation.friends.giver), taken out with what that server gave.

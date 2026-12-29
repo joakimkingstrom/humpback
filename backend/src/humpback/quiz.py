@@ -110,7 +110,7 @@ class Familiar:
     """How well the player knows something: their scrobbles of it and its popularity."""
 
     scrobbles: int = 0
-    popularity: int = 0
+    popularity: float = 0  # (its score: humpback.sync.places)
 
 
 @dataclass(frozen=True)
@@ -257,7 +257,7 @@ def points(right: bool, ms: int) -> int:
 # --- how familiar ------------------------------------------------------------------------------
 
 
-def _percentiles(values: Sequence[int]) -> list[float]:
+def _percentiles(values: Sequence[float]) -> list[float]:
     """Each value's place among them, 0 (the least) to 1 (the most); ties share a place."""
     if not values:
         return []
@@ -265,8 +265,8 @@ def _percentiles(values: Sequence[int]) -> list[float]:
     n = len(ordered)
     if n == 1:
         return [1.0]
-    first: dict[int, int] = {}
-    last: dict[int, int] = {}
+    first: dict[float, int] = {}
+    last: dict[float, int] = {}
     for i, v in enumerate(ordered):
         first.setdefault(v, i)
         last[v] = i

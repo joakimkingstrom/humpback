@@ -17,7 +17,7 @@ vi.mock('../player/engine', () => ({
 beforeEach(() => {
   hidden = []
   analysed = undefined
-  spec = { dj: 'bridge', dials: { energy: 0, heavy: 0, popularity: 0, rating: 0 }, own_dials: {}, instrument: null }
+  spec = { dj: 'bridge', dials: { energy: 0, heavy: 0, popularity: 0, crowd: 0, rating: 0 }, own_dials: {}, instrument: null }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -48,7 +48,7 @@ async function open(waitFor = 'Mood') {
       <DjButton />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'The station’s DJ and dials' }))
+  fireEvent.click(screen.getByRole('button', { name: 'The radio’s DJ and dials' }))
   await screen.findByRole('slider', { name: waitFor })
 }
 
@@ -60,7 +60,7 @@ it('shows every dial in use', async () => {
 
 it('leaves off the dials the owner has, unless the station has them turned', async () => {
   hidden = ['popularity', 'rating', 'heavy']
-  spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, rating: 0 } }
+  spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, crowd: 0, rating: 0 } }
   await open()
   expect(screen.queryByRole('slider', { name: 'Popularity' })).not.toBeInTheDocument()
   expect(screen.queryByRole('slider', { name: 'Your rating' })).not.toBeInTheDocument()
@@ -89,7 +89,7 @@ it('is no taller than the room above its button, and scrolls past that', async (
     toJSON: () => ({}),
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
+  const box = screen.getByRole('dialog', { name: 'The radio’s DJ and dials' })
   expect(box.style.maxHeight).toBe('682px')
   expect(box.className).toContain('overflow-y-auto')
   vi.restoreAllMocks()
@@ -115,7 +115,7 @@ it('moves to stay above its button as it grows', async () => {
     return this.getAttribute('role') === 'dialog' ? rect(0, tall, 0, 360) : rect(700, 36, 400, 36)
   })
   await open()
-  const box = screen.getByRole('dialog', { name: 'The station’s DJ and dials' })
+  const box = screen.getByRole('dialog', { name: 'The radio’s DJ and dials' })
   expect(box.style.top).toBe('490px')
   tall = 500
   grown()
@@ -154,7 +154,7 @@ it('shows the station’s DJ’s logo on the button: a radio for no DJ, the dial
         <DjButton />
       </QueryClientProvider>,
     )
-    return screen.getByRole('button', { name: 'The station’s DJ and dials' })
+    return screen.getByRole('button', { name: 'The radio’s DJ and dials' })
   }
   spec = { ...spec, dj: 'groupie' }
   const withLogo = button().innerHTML
@@ -170,7 +170,7 @@ it('shows the station’s DJ’s logo on the button: a radio for no DJ, the dial
 
 it('greys out the DJ and the sound dials without the sound analysis, keeping what they’re set to', async () => {
   analysed = false
-  spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, rating: 0 }, own_dials: { happy: 2 } }
+  spec = { ...spec, dials: { energy: 0, heavy: 1, popularity: 0, crowd: 0, rating: 0 }, own_dials: { happy: 2 } }
   await open()
   expect(await screen.findByText(/need Humpback’s sound analysis, which isn’t ready yet/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'DJ: The Roadie. Change the DJ' })).toBeDisabled()

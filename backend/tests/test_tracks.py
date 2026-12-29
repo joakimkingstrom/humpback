@@ -61,6 +61,8 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "user_rating": 10.0,
         "added_at": None,
         "popularity": 1000,
+        "popularity_score": 60.0,
+        "listenbrainz_listeners": None,
         "genres": ["Rock"],
         "format": "flac",
         "size": android["size"],

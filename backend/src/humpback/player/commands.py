@@ -85,6 +85,11 @@ async def changed(db: AsyncSession, user_id: int) -> None:
     await _notify(db, user_id, None)
 
 
+async def wake(db: AsyncSession, user_id: int, player: str) -> None:
+    """One line of the person's looks again, once the transaction is committed."""
+    await _notify(db, user_id, player)
+
+
 async def rated(db: AsyncSession, user_id: int, item_key: int, rating: float | None) -> None:
     """The person rated a track (None: no rating now): each of their lines says so, once the
     transaction is committed."""

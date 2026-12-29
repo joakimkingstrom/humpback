@@ -12,10 +12,12 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
+from humpback import popularity_sources as sources
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import NetworkPopularity, OpenServer, Track
 from humpback.federation import open_network, popularity, signing, standing
+from humpback.sync.popularity import recompute_popularity
 from tests.fakes import CSRF, FakePlex
 from tests.test_federation import _public
 from tests.test_open_analysis import _stands
@@ -28,6 +30,7 @@ pytestmark = pytest.mark.db
 A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+KIND, LB = popularity.KIND, popularity.LISTENBRAINZ
 GONE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 
 
@@ -66,6 +69,16 @@ async def _numbers(sid: int) -> dict[str, int | None]:
         return {str(mbid): n for mbid, n in rows}
 
 
+async def _listenbrainz(sid: int) -> dict[str, int | None]:
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(
+            select(Track.mbid, Track.listenbrainz).where(
+                Track.library_id == sid, Track.mbid.in_([A, B, C])
+            )
+        )
+        return {str(mbid): n for mbid, n in rows}
+
+
 async def test_numbers_several_servers_say_alike_are_used(
     app: FastAPI,
     plex: FakePlex,
@@ -98,6 +111,8 @@ async def test_numbers_several_servers_say_alike_are_used(
     one.popular = {A: 1000, B: 50, C: 5, GONE: 9}
     two.popular = {A: 1200, B: 60, C: 5}
     three.popular = {A: 900, B: 90_000, C: 5}  # (B: far from the others)
+    # ListenBrainz's beside them: agreed on by themselves. (One doesn't say any.)
+    one.listenbrainz, two.listenbrainz, three.listenbrainz = {C: 30}, {C: 33}, {C: 31, B: 4}
     new.popular = {A: 1}  # no standing: not asked
     others = (one, two, three, new)
     nets = {o.address: f"10.{n}.0.0/16" for n, o in enumerate(others)}
@@ -113,17 +128,20 @@ async def test_numbers_several_servers_say_alike_are_used(
     for other in (one, two, three):
         await _stands(other)
 
-    assert await _takes(others, me) == 6  # (A and B of each; not C, not the one not here)
+    # (A and B of each; not C, not the one not here. And four of ListenBrainz's.)
+    assert await _takes(others, me) == 10
     assert new.popular_asked == [] and len(set(one.popular_asked)) == len(one.popular_asked)
     async with get_sessionmaker()() as db:
-        assert {r.mbid for r in await db.scalars(select(NetworkPopularity))} == {A, B}
+        kept = [(r.mbid, r.source) for r in await db.scalars(select(NetworkPopularity))]
+        assert set(kept) == {(A, KIND), (B, KIND), (B, LB), (C, LB)}
         # A is agreed on (the middle value); B isn't; C keeps its own.
-        assert await popularity.apply(db) == 1
+        assert await popularity.apply(db) == 2
         await db.commit()
         assert await popularity.apply(db) == 0
     assert await _numbers(sid) == {A: 1000, B: None, C: 777}
+    assert await _listenbrainz(sid) == {A: None, B: None, C: 31}
     seen = (await owner.get("/api/federation/said")).json()
-    assert seen["filled"]["popularity"] == 1
+    assert seen["filled"]["popularity"] == 2
 
     # Given is only this server's own number: C's, never the one the network filled.
     said_ = (await owner.get("/.well-known/humpback")).json()
@@ -143,10 +161,42 @@ async def test_numbers_several_servers_say_alike_are_used(
             popularity.PATH, content=body, headers={**headers, "content-type": "application/json"}
         )
 
-    given: list[Any] = []
-    for b in {popularity.bucket(A), popularity.bucket(C)}:
-        given += (await ask(b)).json()["items"]
-    assert given == [[C, 777]]
+    async def given() -> dict[str, list[Any]]:
+        out: dict[str, list[Any]] = {"items": [], "listenbrainz": []}
+        for b in {popularity.bucket(m) for m in (A, B, C)}:
+            for listed, numbers in (await ask(b)).json().items():
+                out[listed] += numbers
+        return out
+
+    assert await given() == {"items": [[C, 777]], "listenbrainz": []}
+
+    # What this server asks ListenBrainz itself is its own word, instead of the network's; what
+    # it asks Last.fm with its own key is never said.
+    async with get_sessionmaker()() as db:
+        track = (
+            await db.scalars(select(Track).where(Track.library_id == sid, Track.mbid == C))
+        ).one()
+        await db.execute(
+            text("UPDATE artists SET mbid = :m WHERE library_id = :s AND item_key = :k"),
+            {"m": GONE, "s": sid, "k": track.artist_item_key},
+        )
+        await db.execute(
+            text(
+                "UPDATE tracks t SET artist_key = a.name_key FROM artists a WHERE t.item_key = :t "
+                "AND a.item_key = t.artist_item_key AND a.library_id = t.library_id"
+            ),
+            {"t": track.item_key},
+        )
+        for source, n in (("listenbrainz", 40), ("lastfm", 5000)):
+            await sources.keep(db, GONE, {track.title_norm: n}, source)
+        await recompute_popularity(db, sid)
+        await db.commit()
+        await db.refresh(track)
+        assert (track.lastfm, track.listenbrainz) == (5000, 40)
+        assert await popularity.apply(db) == 0
+        await db.commit()
+    assert await _listenbrainz(sid) == {A: None, B: None, C: 40}
+    assert await given() == {"items": [[C, 777]], "listenbrainz": [[C, 40]]}
 
     # It's kept up as what's agreed changes; a stopped server's numbers go.
     async with get_sessionmaker()() as db:

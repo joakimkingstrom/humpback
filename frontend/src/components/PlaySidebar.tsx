@@ -248,7 +248,7 @@ function Sidebar({
   const radio = (st: RadioStation): Entry => ({
     id: `radio:${st.id}`,
     title: st.name,
-    subtitle: 'Your station',
+    subtitle: 'Your radio',
     pic: stationPicture(libraryId, st, 120),
     play: () => void startStation(libraryId, { id: st.id, name: st.name, spec: st, rules: st.rules }),
     open: () => navigate(`/play/radios/${st.id}`),
@@ -492,7 +492,7 @@ function Sidebar({
     },
     radios: {
       items: radioEntries.map((e) => row(e)),
-      add: { label: 'A new station', to: '/play/radios/new' },
+      add: { label: 'A new radio', to: '/play/radios/new' },
     },
     playlists: {
       items: playlistEntries.map((e) => row(e)),

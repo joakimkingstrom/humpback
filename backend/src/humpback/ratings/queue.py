@@ -12,7 +12,8 @@ or *all*. Orders:
 - *obscure* (the game's deep cuts): least popular first.
 
 Songs released several times (remasters, compilations) appear once, as the earliest
-release; a rating on any release counts as rated.
+release; a rating on any release counts as rated. Skits and the like (library.queries.SHORT_MS)
+aren't asked about: their ratings count for nothing.
 """
 
 from __future__ import annotations
@@ -26,12 +27,22 @@ from typing import Any, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from humpback.library.queries import LONG_ENOUGH
+from humpback.playlists.hits import SPREAD, audience
+
 Kind = Literal["track", "album", "artist"]
 Pool = Literal["listened", "unrated", "all"]
 Order = Literal["weighted", "plays", "popular", "known", "obscure"]
 
-# Weighted random: weight = (plays + 1)^ALPHA x (1 + ln(1 + popularity / 1000)).
+# How popular something is, for an order: by its score, and for a track first by its place
+# among its artist's (humpback.sync.places), so a hit by someone few know comes before an album
+# track by someone everybody does. (Albums and artists have no place: 100.)
+POPULAR = "coalesce(place, 100) * coalesce(score, 0)"
+
+# Weighted random: weight = (plays + 1)^ALPHA x (1 + place x LIKED x score squared), the place
+# and the score as shares of 100.
 ALPHA = 0.7
+LIKED = 8  # how many times likelier the most popular comes up
 # Interleaving: an artist's chance = (its best remaining metric + 1)^BETA.
 BETA = 0.6
 # Candidates fetched per page for the plays / popular orders.
@@ -49,24 +60,26 @@ _POOLS = {
 _ORDER_SQL = {
     "weighted": (
         "-ln(random() + 1e-12) / (power(plays + 1, :alpha) "
-        "* (1 + ln(1 + coalesce(popularity, 0) / 1000.0)))"
+        f"* (1 + coalesce(place, 100) / 100 * {LIKED} * power(coalesce(score, 0) / 100, 2)))"
     ),
-    "plays": "plays DESC, coalesce(popularity, 0) DESC, item_key",
-    "popular": "coalesce(popularity, 0) DESC, plays DESC, item_key",
-    # Weighted random (Efraimidis-Spirakis), weight sqrt(popularity): a hit five times as
-    # popular as the artist's fifth-best song is only about twice as likely.
-    "known": "-ln(random() + 1e-12) / sqrt(popularity)",
-    # Deep cuts (the game): least popular first, but only items with known popularity.
-    "obscure": "(coalesce(popularity, 0) = 0), popularity ASC NULLS LAST, item_key",
+    "plays": "plays DESC, coalesce(score, 0) DESC, item_key",
+    "popular": f"{POPULAR} DESC, plays DESC, item_key",
+    # Weighted random (Efraimidis-Spirakis), by the square root of its audience: a hit five times
+    # as popular as the artist's fifth-best song is only about twice as likely.
+    "known": f"-ln(random() + 1e-12) / power(10, score * {SPREAD / 2})",
+    # Deep cuts (the game): the least popular of each artist's first, but only items with known
+    # popularity.
+    "obscure": "(score IS NULL), place, score, item_key",
 }
 
 # One row per song (earliest release); rating and plays from the song's best release.
-_TRACKS = """
+_TRACKS = f"""
     SELECT * FROM (
         SELECT t.item_key, t.title, t.artist_item_key AS artist_key,
                coalesce(t.original_title, ar.title) AS subtitle,
                al.title AS album_title, t.album_item_key, al.thumb, al.year,
-               t.duration_ms, t.popularity, NULL::text AS summary,
+               t.duration_ms, coalesce(t.lastfm, t.popularity) AS popularity, t.score, t.place,
+               t.place_filled, t.listenbrainz, NULL::text AS summary,
                NULL::float AS critic_rating,
                max(s.user_rating) OVER song AS user_rating,
                max(greatest(s.view_count, s.listens)) OVER song AS plays,
@@ -77,15 +90,17 @@ _TRACKS = """
         LEFT JOIN albums al ON al.library_id = t.library_id AND al.item_key = t.album_item_key
         LEFT JOIN artists ar
           ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key
-        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections)
+        WHERE t.library_id = :library_id AND t.section_key = ANY(:sections) AND {LONG_ENOUGH}
         WINDOW song AS (PARTITION BY t.artist_item_key, t.title_norm)
     ) songs
     WHERE release = 1
-"""
+"""  # noqa: S608
 _ALBUMS = """
     SELECT al.item_key, al.title, al.artist_item_key AS artist_key,
            ar.title AS subtitle, NULL::text AS album_title, NULL::bigint AS album_item_key,
-           al.thumb, al.year, NULL::int AS duration_ms, al.popularity, al.summary,
+           al.thumb, al.year, NULL::int AS duration_ms, al.popularity, al.score,
+           NULL::real AS place, false AS place_filled, NULL::bigint AS listenbrainz,
+           al.summary,
            al.critic_rating, s.user_rating, greatest(s.view_count, s.listens) AS plays
     FROM albums al
     JOIN user_item_state s
@@ -96,7 +111,8 @@ _ALBUMS = """
 _ARTISTS = """
     SELECT ar.item_key, ar.title, ar.item_key AS artist_key, NULL::text AS subtitle,
            NULL::text AS album_title, NULL::bigint AS album_item_key, ar.thumb,
-           NULL::int AS year, NULL::int AS duration_ms, ar.popularity, ar.summary,
+           NULL::int AS year, NULL::int AS duration_ms, ar.popularity, ar.score,
+           NULL::real AS place, false AS place_filled, NULL::bigint AS listenbrainz, ar.summary,
            NULL::float AS critic_rating, s.user_rating,
            greatest(s.view_count, s.listens) AS plays
     FROM artists ar
@@ -124,6 +140,15 @@ _TAG_FILTER = """
 """
 
 
+# The person's own part of the library only (humpback.my_library).
+_MINE = """
+    AND artist_key IN (
+        SELECT y.artist_item_key FROM my_library_artists y
+        WHERE y.user_id = :user_id AND y.library_id = :library_id AND y.beyond = 0
+    )
+"""
+
+
 @dataclass
 class QueueItem:
     item_key: int
@@ -141,6 +166,11 @@ class QueueItem:
     critic_rating: float | None
     user_rating: float | None
     plays: int
+    # How popular, 0 to 100: among the library's, and a track among its artist's
+    # (humpback.sync.places); and its listeners on ListenBrainz.
+    popularity_score: float | None = None
+    popularity_place: float | None = None
+    listenbrainz_listeners: int | None = None
 
 
 def interleave(
@@ -182,9 +212,11 @@ async def build_queue(
     exclude: list[int],
     limit: int,
     tag_id: int | None = None,
+    mine: bool = False,
     rng: random.Random | None = None,
 ) -> list[QueueItem]:
-    """The next `limit` items to rate, leaving out `exclude` (already shown this session)."""
+    """The next `limit` items to rate, leaving out `exclude` (already shown this session).
+    `mine`: only those in the person's own part of the library."""
     rng = rng or random.Random()  # noqa: S311 - shuffling, not security
     fetch = limit if order == "weighted" else max(CANDIDATES, limit)
     base = _BASE[kind]
@@ -193,13 +225,13 @@ async def build_queue(
         # Ranked among all the artist's items, before the pool and what's been shown.
         base = (
             "SELECT b.*, row_number() OVER (PARTITION BY b.artist_key "  # noqa: S608
-            f"ORDER BY coalesce(b.popularity, 0) DESC, b.item_key) AS artist_rank FROM ({base}) b"
+            f"ORDER BY coalesce(b.score, 0) DESC, b.item_key) AS artist_rank FROM ({base}) b"
         )
-        known = "AND artist_rank <= :known_top AND popularity > 0 "
+        known = "AND artist_rank <= :known_top AND score IS NOT NULL "
     query = text(
         f"SELECT * FROM ({base}) items "  # noqa: S608 - constant SQL fragments
         f"WHERE {_POOLS[pool]} AND NOT (item_key = ANY(:exclude)) {known}"
-        f"{_TAG_FILTER if tag_id is not None else ''}"
+        f"{_TAG_FILTER if tag_id is not None else ''}{_MINE if mine else ''}"
         f"ORDER BY {_ORDER_SQL[order]} LIMIT :fetch"
     )
     rows = await db.execute(
@@ -232,6 +264,9 @@ async def build_queue(
             critic_rating=r.critic_rating,
             user_rating=r.user_rating,
             plays=int(r.plays or 0),
+            popularity_score=r.score,
+            popularity_place=None if r.place_filled else r.place,
+            listenbrainz_listeners=r.listenbrainz,
         )
         for r in rows.all()
     ]
@@ -243,5 +278,5 @@ async def build_queue(
         return interleave(items, lambda i: 0.0, limit, rng)  # every artist equally likely
     if order == "known":
         # Already in a random order; better-known artists come up a little more often.
-        return interleave(items, lambda i: float(i.popularity or 0) ** 0.5, limit, rng)
-    return interleave(items, lambda i: float(i.popularity or 0), limit, rng)
+        return interleave(items, lambda i: audience(i.popularity_score or 0) ** 0.5, limit, rng)
+    return interleave(items, lambda i: audience(i.popularity_score or 0), limit, rng)

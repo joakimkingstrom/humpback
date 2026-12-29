@@ -125,12 +125,72 @@ def test_a_station_leans_by_the_servers_own_dials() -> None:
         return got
 
     sunny = picked({"sunny": 2})
-    assert sunny[1] > sunny[3] > sunny[2]
+    assert sunny[1] > 550 > 50 > sunny[2] + sunny[3]
     gloomy = picked({"sunny": -2})
-    assert gloomy[2] > gloomy[3] > gloomy[1]
+    assert gloomy[2] > 550 > 50 > gloomy[1] + gloomy[3]
     for nothing in ({}, {"sunny": 0}, {"gone": 2}):
         even = picked(nothing)
         assert min(even.values()) > 150
+
+
+def _rated(key: int, rating: float | None) -> Song:
+    from humpback.ratings.scale import RatingScale
+
+    return Song(
+        item_key=key,
+        title=str(key),
+        artist_key=key,
+        artist=None,
+        album=None,
+        thumb=None,
+        duration_ms=None,
+        popularity=0,
+        rating=rating,
+        liking=RatingScale().lean(rating),
+    )
+
+
+def test_a_station_plays_rated_tracks_about_one_in_six() -> None:
+    """One in ten of the library is rated: a station plays them about one in six times, by
+    playing those the person likes more often, not those they don't."""
+    import random
+
+    songs = [_rated(k, None) for k in range(90)]
+    songs += [_rated(k, 8.0) for k in range(100, 109)] + [_rated(200, 2.0)]
+    rng = random.Random(3)  # noqa: S311
+    picks = [_choose(songs, Dials(), rng) for _ in range(6000)]
+    keys = [p.item_key for p in picks if p is not None]
+    assert 0.13 < sum(k >= 100 for k in keys) / len(keys) < 0.17
+    assert keys.count(200) / len(keys) < 0.02  # (disliked: as likely as before)
+
+
+def test_liked_tracks_are_raised_only_as_far_as_needed() -> None:
+    from humpback.player.radio import MOST_RAISED, raise_liked
+
+    # Enough rated already, or none the person likes: nothing changes.
+    many = [_rated(1, 8.0), _rated(2, 9.0), _rated(3, None)]
+    assert raise_liked(many, [1.0, 1.0, 1.0]) == [1.0, 1.0, 1.0]
+    disliked = [_rated(1, 2.0), *[_rated(k, None) for k in range(2, 30)]]
+    assert raise_liked(disliked, [1.0] * 29) == [1.0] * 29
+    # The only one there is doesn't come back all the time, nor one that's just been heard.
+    one = [_rated(1, 8.0), *[_rated(k, None) for k in range(2, 60)]]
+    assert raise_liked(one, [1.0] * 59)[0] == MOST_RAISED
+    assert raise_liked(one, [0.08] + [1.0] * 58)[0] == pytest.approx(0.08 * MOST_RAISED)
+    # Few of the last ones rated: it aims higher, but not without end. Many: no lower.
+    from humpback.player.radio import MOST_RATED, RATED, rated_share
+
+    assert rated_share([]) == RATED
+    assert RATED < rated_share([_rated(k, None) for k in range(10)]) <= MOST_RATED
+    assert rated_share([_rated(k, 8.0) for k in range(10)]) == RATED
+    both = [_rated(1, 8.0), _rated(2, 9.0), *[_rated(k, None) for k in range(3, 11)]]
+    assert raise_liked(both, [1.0] * 10) == [1.0] * 10
+    assert raise_liked(both, [1.0] * 10, MOST_RATED)[0] > 1
+    # Turned to the lower rated, the dial's what counts.
+    import random
+
+    rng = random.Random(5)  # noqa: S311
+    picks = [_choose(one, Dials(rating=-2), rng) for _ in range(3000)]
+    assert sum(p is not None and p.item_key == 1 for p in picks) / 3000 < 0.02
 
 
 @pytest.mark.db
@@ -161,6 +221,45 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     many = {**library, "own_dials": {f"d{i}": 1 for i in range(9)}}
     with pytest.raises(ValidationError):
         StationSpec.model_validate(many)
+
+
+@pytest.mark.db
+async def test_a_station_keeps_to_the_type_of_music(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Heaviness, energy and the server's own dials are a rule for the radio's own picks."""
+    from sqlalchemy import text
+
+    from humpback import sonic_file
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from humpback.playlists import builder
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    monkeypatch.setattr(builder, "ENOUGH_LEFT", 1)
+    owner, sid = await owner_with_own_library(app)
+    await _folder()
+    results_file(tmp_path / "sonic.db", ON_THE_WAY)
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+        await db.execute(
+            text(
+                "UPDATE track_analyses SET energy = 0,"
+                " heavy = CASE WHEN item_key IN (303, 304, 305) THEN 0.8 ELSE -0.8 END,"
+                " own = CASE WHEN item_key = 304 THEN CAST(:on AS jsonb)"
+                " ELSE CAST(:off AS jsonb) END WHERE library_id = :sid"
+            ),
+            {"sid": sid, "on": '{"electronic": 0.9}', "off": '{"electronic": -0.9}'},
+        )
+        await db.commit()
+    heavy = {"source": {"kind": "library"}, "dj": "none", "dials": {"heavy": 2}}
+    for _ in range(10):
+        # (Karma Police sounds most like Paranoid Android, but it's soft.)
+        picked = await pickers.station(owner, sid, heavy, history=[300], count=2)
+        assert {s["item_key"] for s in picked} <= {303, 304, 305}
+        synths = {**heavy, "own_dials": {"electronic": 1}}
+        (one,) = await pickers.station(owner, sid, synths, history=[300], count=1)
+        assert one["item_key"] == 304
 
 
 @pytest.mark.db
@@ -413,6 +512,6 @@ async def test_in_dev_mode_a_station_says_why_it_picked_each(
     got = await pickers.station(owner, sid, {"source": {"kind": "library"}, "dj": "arc"}, count=2)
     assert len(got) == 2
     lines = [line["text"] for line in (await owner.get("/api/dev/dj-log")).json()]
-    picks = [line for line in lines if line.startswith("Station: ")]
+    picks = [line for line in lines if line.startswith("Radio: ")]
     assert len(picks) == 2
     assert "to start, from" in picks[0] and "the energy arc at" in picks[0]

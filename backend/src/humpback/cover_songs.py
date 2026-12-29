@@ -345,7 +345,7 @@ _SONGS = """
                        OR greatest(s.view_count, s.listens) > 0) AS liked,
                sum(greatest(s.view_count, s.listens)) AS plays,
                max(coalesce(s.user_rating, 0)) AS rating,
-               max(t.popularity) AS popularity
+               max(t.score) AS popularity
         FROM tracks t
         LEFT JOIN artists ar
           ON ar.library_id = t.library_id AND ar.item_key = t.artist_item_key

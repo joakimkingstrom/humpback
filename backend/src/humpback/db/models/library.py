@@ -12,6 +12,7 @@ import datetime as dt
 from typing import Any
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Computed,
     Date,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -30,7 +32,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from humpback.db.fold import TITLE_KEY
-from humpback.db.models.base import Base
+from humpback.db.models.base import Base, TimestampMixin
 
 
 class LibrarySection(Base):
@@ -81,9 +83,12 @@ class _LibraryItem:
     art: Mapped[str | None] = mapped_column(Text)
     added_at: Mapped[dt.datetime | None]
     plex_updated_at: Mapped[dt.datetime | None]
-    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from
-    # their tracks, see humpback.sync.popularity.
+    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from their
+    # tracks, see humpback.sync.popularity. Shown; what's compared is the score.
     popularity: Mapped[int | None] = mapped_column(BigInteger)
+    # How popular it is among the library's, 0 to 100, by every source that counts who listens
+    # (humpback.sync.places). None: nobody's counted.
+    score: Mapped[float | None] = mapped_column(REAL)
     last_seen_at: Mapped[dt.datetime]
 
 
@@ -260,6 +265,15 @@ class Track(_LibraryItem, Base):
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
+    # How many listen to it on Last.fm, by its title, asked of Last.fm itself: used instead of
+    # `popularity`, and never passed on to other servers (humpback.popularity_lastfm).
+    lastfm: Mapped[int | None] = mapped_column(BigInteger)
+    # How many listen to it on ListenBrainz, by its title (humpback.popularity_sources).
+    listenbrainz: Mapped[int | None] = mapped_column(BigInteger)
+    # How popular it is for its artist, 0 to 100, and whether that's only its album's or
+    # artist's middle, as nobody's counted it (humpback.sync.places).
+    place: Mapped[float | None] = mapped_column(REAL)
+    place_filled: Mapped[bool] = mapped_column(server_default=false())
     file_path: Mapped[str | None] = mapped_column(Text)
     file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes
     # Worked out by Postgres whenever the row is written, so they're never out of date and
@@ -272,6 +286,11 @@ class Track(_LibraryItem, Base):
     live_title: Mapped[bool | None] = mapped_column(
         Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
     )
+
+    @property
+    def listeners(self) -> int | None:
+        """How many listen to it on Last.fm: by its own word, else as Plex or servers have it."""
+        return self.popularity if self.lastfm is None else self.lastfm
 
 
 class Tag(Base):
@@ -575,6 +594,8 @@ class SonicScan(Base):
     scanned_at: Mapped[dt.datetime]
     artists: Mapped[int] = mapped_column(default=0)
     links: Mapped[int] = mapped_column(default=0)
+    # The genre and style tags the soniverse was worked out from, as a hash (ours only).
+    tags: Mapped[str | None] = mapped_column(String(64))
 
 
 class SoniversePoint(Base):
@@ -598,6 +619,37 @@ class SoniversePoint(Base):
     # One of humpback.soniverse.GENRES' keys, and a Discogs style ("Doom Metal"), if any.
     genre: Mapped[str] = mapped_column(String(20))
     style: Mapped[str | None] = mapped_column(String(100))
+    # My library's genres (humpback.genres.Genre), the main one first; none until the next scan
+    # for one placed before they were kept.
+    genres: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class MyLibrary(TimestampMixin, Base):
+    """Someone's own part of a server's library: the rule for what's in it
+    (humpback.my_library.Rule), and how far radios may stray from it."""
+
+    __tablename__ = "my_libraries"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    rule: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # How many degrees outside it radios go (none: they keep to it).
+    radio_degrees: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class MyLibraryArtist(Base):
+    """An artist in someone's own library, as its rule comes out (humpback.my_library), or
+    one near enough for their radios."""
+
+    __tablename__ = "my_library_artists"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "library_id", "artist_item_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
+    artist_item_key: Mapped[int] = mapped_column(BigInteger)
+    # 0: in the library. More: only radios go there, this many degrees outside it.
+    beyond: Mapped[int] = mapped_column(SmallInteger, default=0)
 
 
 class TrackAnalysis(Base):

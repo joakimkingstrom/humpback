@@ -15,7 +15,7 @@ import {
 } from '../player/playingOn'
 import { openKaraoke, useKaraoke } from '../player/karaoke'
 import { usePlayMode } from '../player/mode'
-import { closeNowPlaying, openNowPlaying, useNowPlayingView } from '../player/nowPlaying'
+import { closeNowPlaying, openNowPlaying, setPanel, useNowPlayingView, type NowPlayingPanel } from '../player/nowPlaying'
 import { pageStep } from '../player/pageSteps'
 import { comboOf, shortcutFor, SONIVERSE_KEY, startsOne, useShortcuts, type ShortcutId } from '../player/shortcuts'
 import { getPanels, infoTab, pinQueue, showInfo, showQueue } from '../player/sidePanels'
@@ -57,6 +57,12 @@ export function Shortcuts() {
       const { navigate: go, play: inPlay, view: np, karaoke: ko } = now.current
       const p = getPlayerState()
       const playing = p.status !== 'idle'
+      // Over the page, the panels are now playing's own (karaoke, over that, has none).
+      const inNowPlaying = (panel: NowPlayingPanel) => {
+        if (!np.open && !ko) return false
+        if (!ko) setPanel(np.panel === panel ? null : panel)
+        return true
+      }
       switch (id) {
         case 'playPause':
           return playing && toggle()
@@ -79,12 +85,15 @@ export function Shortcuts() {
         case 'repeat':
           return playing && !controlling() && cycleRepeat()
         case 'queue': {
+          if (inNowPlaying('queue')) return
           const q = getPanels().queue
           return q.pinned ? showQueue(!q.shown) : pinQueue(true)
         }
+        case 'about':
         case 'lyrics': {
+          if (inNowPlaying(id)) return
           const i = getPanels().info
-          return i.shown && i.tab === 'lyrics' ? showInfo(false) : infoTab('lyrics')
+          return i.shown && i.tab === id ? showInfo(false) : infoTab(id)
         }
         case 'nowPlaying':
           return np.open ? closeNowPlaying() : playing && openNowPlaying()

@@ -42,7 +42,7 @@ export function ShortcutSettings() {
                     />
                   ) : (
                     <kbd className="rounded-md border border-border bg-surface-2 px-2 py-0.5 font-sans text-xs font-semibold">
-                      {showKeys(keys[s.id])}
+                      {keys[s.id] ? showKeys(keys[s.id]) : 'None'}
                     </kbd>
                   )}
                   <button

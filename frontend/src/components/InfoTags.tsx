@@ -289,7 +289,7 @@ function Field({
   cell,
   many,
   short = false,
-  of,
+  of: outOf,
   readOnly,
   onChoose,
 }: {
@@ -302,6 +302,8 @@ function Field({
   onChoose: (change: (c: TagChoices) => TagChoices) => void
 }) {
   const { field } = cell
+  // (Many files say it themselves, "6/20": not said twice.)
+  const of = cell.value.includes('/') ? undefined : outOf
   const keep = many ? 'Keep what the files have' : 'Keep what the file has'
   const placeholder =
     cell.typed === undefined && cell.taking && cell.offer === DIFFERS

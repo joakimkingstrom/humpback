@@ -41,6 +41,11 @@ class SharingSettings(BaseModel):
     """The admin's settings for public links."""
 
     enabled: bool = False
+    broadcasts: bool = Field(
+        default=False,
+        description="People may broadcast what they're playing: a public link others listen "
+        "along at (humpback.broadcasts).",
+    )
     address: str | None = Field(default=None, max_length=300, description="Offered first.")
     expiry: Expiry = Field(default="never", description="What a new link offers first.")
     bandwidth_mb: int | None = Field(

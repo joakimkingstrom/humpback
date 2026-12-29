@@ -102,7 +102,7 @@ const WIDGETS: Record<string, Widget> = {
   radios: {
     name: 'Your radios',
     size: 'l',
-    about: 'Your stations and library radios',
+    about: 'Your own radios and library radios',
     body: (id) => <Radios libraryId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
@@ -1219,7 +1219,7 @@ function Radios({ libraryId }: { libraryId: number }) {
   const mine = useRadioStations(libraryId)
   if (mine.isPending) return <Spinner />
   const ours = mine.data ?? []
-  if (!ours.length) return <Empty text="No radios yet. Create a station on the Radios page." />
+  if (!ours.length) return <Empty text="No radios yet. Create one on the Radios page." />
   return (
     <Strip>
       {ours.map((st) => (

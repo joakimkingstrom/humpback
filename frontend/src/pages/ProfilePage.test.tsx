@@ -136,12 +136,9 @@ describe('Profile', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
     cleanup()
-    // The mini player’s size is under Layout, with the lyrics icons and the track previews.
     show(<PlayLayout />)
-    fireEvent.click(within(await screen.findByRole('group', { name: 'The mini player’s size' })).getByRole('button', { name: 'Large' }))
-    await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
-    // And where artist pictures start.
-    fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
+    // Where artist pictures start is under Layout.
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_hero: 'whole' } }))
     // ...how big the logo on them is, and whether the round picture is left off: a card of their own.
     const header = screen.getByText('Artist header').closest('section, div')!

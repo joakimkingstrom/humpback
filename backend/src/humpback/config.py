@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     lastfm_shared_secret: SecretStr | None = None
     lastfm_api_url: str = "https://ws.audioscrobbler.com/2.0/"
     listenbrainz_api_url: str = "https://api.listenbrainz.org"
+    # Asking ListenBrainz how popular tracks are: any account's user token (or set on Settings →
+    # Services by an admin; that wins). People's own scrobbling has their own tokens.
+    listenbrainz_token: SecretStr | None = None
     librefm_api_url: str = "https://libre.fm/2.0/"
 
     # Artwork. fanart.tv key can also be set on Settings by an admin (that value wins).
@@ -112,6 +115,9 @@ class Settings(BaseSettings):
     # ffmpeg for previews, levels and transcoding: the images set it to their own (a build
     # with only what Humpback uses); else the development one or what PATH has.
     ffmpeg_path: str | None = None
+    # Where pg_dump and pg_restore are, for backups (as new as the database's version or
+    # newer). None: wherever PATH has them, as in the images.
+    pg_tools_dir: Path | None = None
     # Identifying music files by sound: Chromaprint's fpcalc (in the Docker image) and an
     # AcoustID application key (or set on Settings → Services by an admin; that wins).
     fpcalc_path: str = "fpcalc"

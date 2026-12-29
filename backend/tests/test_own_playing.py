@@ -136,13 +136,15 @@ async def test_a_track_plays_from_the_media_service(
 
     # How loud it is along the way, read from the file itself and kept.
     levels = f"/api/libraries/{mine}/player/tracks/{keys['Karma Police']}/levels"
+    readings = get_settings().data_dir / "levels"
+    before = set(readings.glob("*/*.json"))  # (other tests' in the same folder)
     measured = (await owner.get(levels)).json()
     loud = measured["levels"]
     assert len(loud) == 128 and all(-90 <= v <= 0 for v in loud)
     # And, from the same reading, how its intro and its ending go (for smooth fades).
     assert measured["start_ramp"] and measured["end_ramp"]
     assert measured["start_ramp"][0][1] == 0.25 and measured["end_ramp"][0][1] == 0.25
-    kept = list((get_settings().data_dir / "levels").glob("*/*.json"))
+    kept = [p for p in readings.glob("*/*.json") if p not in before]
     assert len(kept) == 1 and not list(kept[0].parent.glob("*.pcm"))
     # Dev mode only: read from the file again, whatever's kept (here, a reading changed by hand).
     again = f"{levels}/again"

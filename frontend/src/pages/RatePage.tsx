@@ -16,7 +16,8 @@ import { playSample, stopAudio, unlockAudio } from '../audio'
 import { fitted, ratingText, useRatingScale } from '../components/ratingScale'
 import { StarRating } from '../components/StarRating'
 import { Badge, Button, Card, Notice, PageTitle, Spinner, UndoIcon } from '../components/ui'
-import { formatCompact, formatCount, formatDuration } from '../format'
+import { PopularityBar } from '../components/PopularityBar'
+import { formatCount, formatDuration } from '../format'
 import { swipeResult } from '../swipe'
 import { useLibrary } from '../components/useLibrary'
 import { TvWindowButton } from '../components/TvWindowButton'
@@ -34,7 +35,7 @@ const KINDS: [RateKind, string][] = [
   ['artist', 'Artists'],
 ]
 const POOLS: [RatePool, string][] = [
-  ['listened', 'Listened to'],
+  ['listened', 'Scrobbled'],
   ['unrated', 'Unrated'],
   ['all', 'Everything'],
 ]
@@ -264,7 +265,7 @@ function Rater({ libraryId, game }: { libraryId: number; game: boolean }) {
             ]}
           />
           <Select
-            label="Which ones"
+            label={KINDS.find(([kind]) => kind === settings.kind)![1]}
             value={settings.pool}
             onChange={(pool) => update({ pool })}
             options={POOLS.map(([value, label]) => ({ value, label }))}
@@ -683,7 +684,25 @@ function SwipeView({
                 <Badge tone="accent">{scale.scale === 'thumbs' ? ratingText(value, scale) : `Rated ${ratingText(value, scale)}`}</Badge>
               )}
               {!guessing && <span>{formatCount(item.plays)} scrobbles</span>}
-              {!guessing && item.popularity !== null && <span>Popularity {formatCompact(item.popularity)}</span>}
+              {!guessing && (item.popularity_place ?? item.popularity_score) != null && (
+                <span className="flex items-center gap-2">
+                  Popularity
+                  <PopularityBar
+                    value={item.popularity_place ?? item.popularity_score}
+                    among={
+                      item.kind === 'artist'
+                        ? 'person'
+                        : item.kind === 'album'
+                          ? 'album'
+                          : item.popularity_place !== null
+                            ? 'artist'
+                            : 'track'
+                    }
+                    lastfm={item.popularity}
+                    listenbrainz={item.listenbrainz_listeners}
+                  />
+                </span>
+              )}
               {!game && (
                 <span className="ml-auto">
                   {/* Play keeps playing: every next card's track too, until stopped. */}

@@ -4,7 +4,7 @@ import { useSonicStatus } from './api/sonic'
 /** The DJ dials (the playlist builder's, and a radio station's): each from -2 to 2, 0 no lean. */
 
 export type DialValues = Required<Schemas['Dials']>
-export const NO_DIALS: DialValues = { popularity: 0, rating: 0, energy: 0, heavy: 0 }
+export const NO_DIALS: DialValues = { popularity: 0, crowd: 0, rating: 0, energy: 0, heavy: 0 }
 
 export type DialName = keyof DialValues
 export type DialInfo = { name: DialName; label: string; positions: [string, string, string, string, string] }
@@ -20,6 +20,8 @@ export const DIALS: DialInfo[] = [
     label: 'Popularity',
     positions: ['B-sides need love too', 'Crate digging', 'Any', 'Radio friendly', 'All the hits'],
   },
+  // (How well known the artist is, by the size of the gigs they'd play.)
+  { name: 'crowd', label: 'Crowd size', positions: ['Buskers', 'Will play for a pint', 'Any', 'Sells out the club', 'Arena rockers'] },
   { name: 'rating', label: 'Your rating', positions: ['Torture chamber', 'Second chances', 'Any', 'Old favourites', 'Simply the best'] },
 ]
 

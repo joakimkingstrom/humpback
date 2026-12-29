@@ -33,7 +33,7 @@ from sqlalchemy import Table, and_, bindparam, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import claims, cover_songs, own_library
+from humpback import claims, cover_songs, my_library, own_library
 from humpback.claims import (
     ALBUM_FIELDS,
     COUNTRY,
@@ -751,6 +751,8 @@ async def settle(db: AsyncSession, server: Library) -> dict[str, int]:
     suggestion was accepted). The counts are kept for the settings page."""
     counts = await apply(db, server) | await settle_lookups(db, server)
     counts[ORIGINAL_ARTISTS] = await apply_covers(db, server.id)
+    # (New artists may belong in someone's own part of the library, or gone ones leave it.)
+    await my_library.refresh_all(db, server.id)
     await put_instance_value(
         db, APPLIED_KEY, {"counts": counts, "at": dt.datetime.now(dt.UTC).isoformat()}
     )

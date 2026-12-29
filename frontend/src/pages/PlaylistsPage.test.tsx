@@ -307,7 +307,7 @@ describe('Playlists', () => {
             all_covers: false,
             whole_library: false,
             sound: null,
-            dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
+            dials: { popularity: 0, crowd: 0, rating: 0, energy: 0, heavy: 0 },
             own_dials: {},
             rules: {
               min_rating: null,
@@ -484,7 +484,7 @@ describe('Playlists', () => {
     expect(within(dials).getByText(/Energy goes by what each track sounds like/)).toBeInTheDocument()
     await vi.waitFor(async () =>
       expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
-        dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },
+        dials: { energy: 0, popularity: 0, crowd: 0, rating: 0, heavy: 2 },
       }),
     )
   })
@@ -533,7 +533,7 @@ describe('Playlists', () => {
     await vi.waitFor(async () =>
       expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         whole_library: true,
-        dials: { energy: 2, popularity: -1, rating: 0, heavy: 0 },
+        dials: { energy: 2, popularity: -1, crowd: 0, rating: 0, heavy: 0 },
       }),
     )
     // Only a shuffled pick leans.
