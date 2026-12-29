@@ -27,7 +27,9 @@ from humpback.player.own_ears import OwnEars
 from humpback.player.queues import queue_lock, songs_uri
 from humpback.plex.server import AnyClient
 
-AHEAD = 10  # the tracks a station keeps ahead of the one playing (the queue shows twelve)
+# The fewest tracks a station keeps ahead of the one playing (the queue shows twelve): more for
+# someone whose app downloads more in advance (`Djs.ahead`).
+AHEAD = 10
 KEEP = 500  # the most a station remembers having picked, and the items seen to as they started
 # Put in by a DJ or MOAR!: not one of yours (nor the station's), so no DJ plays along after it.
 NOT_YOURS = ("dj", "station-dj", "moar")
@@ -44,6 +46,7 @@ class Djs:
     user_id: int
     bridge: tuple[int, int]  # the fewest and most the bridge puts in (Settings → Play)
     data_dir: Path
+    ahead: int = AHEAD  # how many tracks a station keeps ahead of the one playing
 
     def own(self, db: AsyncSession) -> OwnEars:
         return OwnEars(db, self.data_dir, self.conn.library_id, self.user_id)
@@ -142,7 +145,7 @@ async def play_along(db: AsyncSession, djs: Djs, queue_id: int, dj: str | None) 
 
 async def started(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> int | None:
     """The player says item `item_id` is playing: the first time, the DJ's tracks go in after
-    it and a station keeps ten ahead. Returns the queue's version after (None: no queue)."""
+    it and a station is topped up. Returns the queue's version after (None: no queue)."""
     try:
         queue = await _row(db, djs, queue_id, change=True)
     except LibraryError:
@@ -214,14 +217,14 @@ async def dj_after(db: AsyncSession, djs: Djs, queue_id: int, item_id: int) -> N
 
 
 async def top_up(db: AsyncSession, djs: Djs, queue_id: int, *, force: bool = False) -> None:
-    """A station keeps ten tracks ahead of the one playing, going on from what it has picked
+    """A station keeps `djs.ahead` tracks ahead of the one playing, going on from what it has picked
     and what's in the queue (MOAR!'s and yours too), the last the track to go on from."""
     queue = await _row(db, djs, queue_id)
     station = queue.station
     if station is None:
         return
     ahead = len(_after_playing(queue))
-    if ahead >= AHEAD and not force:
+    if ahead >= djs.ahead and not force:
         return
     in_queue = [int(k) for _, k in queue.items]
     there = set(in_queue)
@@ -235,7 +238,7 @@ async def top_up(db: AsyncSession, djs: Djs, queue_id: int, *, force: bool = Fal
         djs.user_id,
         StationSpec.model_validate(station["spec"]),
         history,
-        max(1, AHEAD - ahead),
+        max(1, djs.ahead - ahead),
         max(0, elapsed),
         bridge=djs.bridge,
         own=djs.own(db),

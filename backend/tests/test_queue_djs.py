@@ -156,6 +156,30 @@ async def test_a_station_plays_on_from_the_server(
     ).status_code == 409
 
 
+async def test_a_station_keeps_as_many_ahead_as_the_app_downloads(
+    app: FastAPI,
+    plex: FakePlex,
+    picks: dict[str, Any],
+) -> None:
+    """Someone whose iPhone downloads twenty tracks in advance has twenty to download."""
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/player"
+    station = {"id": None, "name": "Night drive", "spec": {}}
+    for wifi, mobile, kept in ((20, 1, 20), (0, 20, 20), (5, 5, 10)):
+        saved = await owner.put(
+            "/api/auth/me/preferences",
+            json={"player": {"tracks_ahead": wifi, "tracks_ahead_mobile": mobile}},
+            headers=CSRF,
+        )
+        assert saved.status_code == 200, saved.text
+        made = await owner.post(
+            f"{base}/queues", json={"kind": "station", "station": station}, headers=HEAD
+        )
+        await _started(owner, base, made.json(), 0)
+        queue = await _queue(owner, base, made.json()["queue_id"])
+        assert queue["total"] == 1 + kept
+
+
 async def test_a_new_dj_leaves_the_stations_tracks(
     app: FastAPI,
     plex: FakePlex,
