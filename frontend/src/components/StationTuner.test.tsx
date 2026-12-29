@@ -7,6 +7,7 @@ import { DjButton } from './StationTuner'
 let spec: Record<string, unknown>
 let hidden: string[]
 let analysed: boolean | undefined
+let stations: Record<string, unknown>[]
 
 vi.mock('../player/engine', () => ({
   usePlayer: () => ({ libraryId: 1, guestDj: null, station: { id: 4, name: 'Late', startedAt: 1, spec } }),
@@ -17,6 +18,7 @@ vi.mock('../player/engine', () => ({
 beforeEach(() => {
   hidden = []
   analysed = undefined
+  stations = []
   spec = { dj: 'bridge', dials: { energy: 0, heavy: 0, popularity: 0, crowd: 0, rating: 0 }, own_dials: {}, instrument: null }
   vi.stubGlobal(
     'fetch',
@@ -31,7 +33,7 @@ beforeEach(() => {
           own_dials: [{ slug: 'happy', low: 'Sad', high: 'Happy', preset: true }],
           tuner_hidden: hidden,
         })
-      if (url.pathname === '/api/libraries/1/radio/stations') return json([])
+      if (url.pathname === '/api/libraries/1/radio/stations') return json(stations)
       return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404, headers: { 'content-type': 'application/json' } })
     }),
   )
@@ -74,6 +76,20 @@ it('leaves off the server’s own dials too', async () => {
   hidden = ['happy']
   await open('Heaviness')
   expect(screen.queryByRole('slider', { name: 'Mood' })).not.toBeInTheDocument()
+})
+
+it('keeps the way back in place, greyed out with nothing to go back to', async () => {
+  stations = [{ id: 4, name: 'Late', ...spec }]
+  await open()
+  const back = await screen.findByRole('button', { name: 'Back to the radio’s' })
+  expect(back).toBeDisabled()
+  const energy = screen.getByRole('slider', { name: 'Energy' })
+  fireEvent.change(energy, { target: { value: '1' } })
+  expect(back).toBeEnabled()
+  fireEvent.click(back)
+  expect(energy).toHaveValue('0')
+  expect(back).toBeInTheDocument()
+  expect(back).toBeDisabled()
 })
 
 it('is no taller than the room above its button, and scrolls past that', async () => {

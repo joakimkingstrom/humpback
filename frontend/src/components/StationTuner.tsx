@@ -307,20 +307,19 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
       )}
       {saved && (
         <div className="flex items-center justify-end gap-2">
-          {changed && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDials(saved.dials)
-                setOwn(saved.own_dials ?? {})
-                setInstrument(instrumentOf(saved.instrument))
-                if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
-              }}
-            >
-              Back to the radio’s
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!changed}
+            onClick={() => {
+              setDials(saved.dials)
+              setOwn(saved.own_dials ?? {})
+              setInstrument(instrumentOf(saved.instrument))
+              if (saved.dj !== st.spec.dj) void tuneStation({ dj: saved.dj })
+            }}
+          >
+            Back to the radio’s
+          </Button>
           <Button
             size="sm"
             disabled={!changed}
