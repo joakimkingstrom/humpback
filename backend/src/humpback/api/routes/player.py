@@ -1159,6 +1159,7 @@ def _djs(
         user_id=user.id,
         bridge=(prefs.bridge_min, prefs.bridge_max),
         data_dir=settings.data_dir,
+        ahead=max(queue_djs.AHEAD, prefs.tracks_ahead, prefs.tracks_ahead_mobile),
     )
 
 

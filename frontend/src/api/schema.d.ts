@@ -23406,6 +23406,24 @@ export interface components {
              */
             quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
+             * Tracks Ahead
+             * @description The iPhone app: how many of the queue's next tracks it downloads in advance on Wi-Fi or a wire, so they play with no connection. 0: the next one loads shortly before it starts. A radio keeps at least this many tracks ahead.
+             * @default 1
+             */
+            tracks_ahead: number;
+            /**
+             * Tracks Ahead Mobile
+             * @description The same on mobile data.
+             * @default 1
+             */
+            tracks_ahead_mobile: number;
+            /**
+             * Speed Limit Mbps
+             * @description The iPhone app: the fastest it downloads tracks in advance, and albums and playlists to keep, in megabits a second (0: no limit). The playing track isn't slowed.
+             * @default 0
+             */
+            speed_limit_mbps: number;
+            /**
              * Loudness
              * @description Loudness levelling: each track played at the same loudness (the analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
              * @default false
