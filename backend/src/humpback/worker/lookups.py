@@ -32,6 +32,7 @@ __all__ = [
     "find_artist_releases",
     "find_cover_colours",
     "find_cover_songs",
+    "find_cover_words",
     "find_discover_art",
     "find_lastfm_popularity",
     "find_popularity",
@@ -282,6 +283,20 @@ async def find_cover_colours(timestamp: int) -> None:
         done = await colour_covers(db, http, get_settings())
     if done:
         log.info("Worked out %d album covers' colours", done)
+
+
+@app.periodic(cron="*/5 * * * *", periodic_id="cover-words")
+@app.task(name="humpback.worker.find_cover_words", queue="maintenance", queueing_lock="cover-words")
+async def find_cover_words(timestamp: int) -> None:
+    """Every five minutes, with an analyser: what it found of the words on album covers, and
+    more covers for it to look at (humpback.cover_words, for the quiz)."""
+    from humpback import cover_words
+
+    async with get_sessionmaker()() as db:
+        done = await cover_words.read(db, get_settings())
+        await cover_words.ask(db, get_settings())
+    if done:
+        log.info("Looked for words on %d album covers", done)
 
 
 @app.task(

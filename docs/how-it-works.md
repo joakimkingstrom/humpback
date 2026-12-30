@@ -1140,7 +1140,7 @@ and without controls, while the game's own window is the remote. A Chromecast sh
   intro sends its view from `IntroOnTv` (in `RatePage.tsx`), so Rate's cards never go to a TV.
 - `components/TvGame.tsx` draws the games at TV size, always dark like the rest of the TV
   window, in the games' colours. Six degrees' 20 artists fit a 16:9 screen in four rows.
-- Sound still comes from the game's window (the quiz has none; Six degrees' and Guess the
+- Sound still comes from the game's window (the quiz's backwards intros; Six degrees' and Guess the
   intro's music).
 
 ## Taking turns (23 Dec)
@@ -1165,6 +1165,81 @@ with the TV window open) from one to the next.
   TV window shows the same (`TvParty` in the TV view), then who won.
 - The players' names are kept in the browser (`game-players`), so the next game starts with
   the same people.
+
+## The quiz's lyrics questions (30 Dec)
+
+They were too hard: one random line, from tracks a third of the way down the library or further.
+Now, whatever the level, they're only about hits (`quiz.hits`):
+
+- **Which tracks**: those among the library's most popular tenth, by artists among its most
+  popular tenth (100 at most). Easy reaches a quarter of the way into both, Medium half, and Hard
+  all of it, and each level takes over where the one before ends. Popularity decides; the player's
+  scrobbles only settle ties. A level goes on until it has 24 tracks, so a small library has some
+  too. A song on several albums counts once.
+- **How much is shown**: four lines in a row on Easy, two on Medium, one on Hard (`LINES`), never
+  over a gap, and never with the title in them. Fewer where a track has no such run.
+- **First lines**: up to half the tracks read for a game are from the level's biggest (5%, at least
+  12), and those are asked about by their very first line alone: "Which track starts with this
+  line?".
+- **Adaptive** uses the same three levels, one after the other, as how hard a question is.
+
+Lines come in `quote`, one per line of text.
+
+## The quiz's other kinds, both ways round, and hidden covers (30 Dec)
+
+- **Newer kinds are asked for.** `names` (a band by its members' first names, or the names by the
+  band), `life` (births and deaths, from `artist_days`), `released` (whose albums came out in these
+  years), `backwards` (a hit's intro, reversed), `tracklist` (which album a track is on, or which
+  track isn't on an album), `covers` (four covers to choose from), `originals` (who did a cover's
+  song first), `next_line` (the line after this one, hits only), `longest` (of four tracks), and
+  `history` (the player's own scrobbles) go only to apps that send them in `newer`
+  (starting a game, making a pack, and `GET .../quiz/kinds`): released iPhone apps can't decode a
+  kind they don't know. A kind added later goes in `quiz.NEWER` too. Offline packs never have
+  `backwards`.
+- **`history` is for playing alone** (`quiz.ALONE`): taking turns, the others couldn't know.
+- **Both ways round.** `BUILDERS` has `_either(way, reverse)` for most kinds (`REVERSED`, 40 per
+  cent): the kind stays the same, so older apps get these too. A way that can't be asked falls back
+  to the other.
+- **Wrong choices are proven wrong**, as everywhere in the quiz:
+  - `names`: a wrong band has at most half of the names among all its members, past ones too;
+    a wrong list of names has at most half of its names among the band's.
+  - `released`: an album that isn't in the library can't be ruled out, so the wrong artists are
+    those who started out after the first of the years. That's also why it isn't asked the other
+    way round.
+  - `number_one`, which charts: `topped` gives up (None) when a chart's list ends less than a year
+    after the track's run, has a gap near it, or has a number one that may be the same track spelled
+    or credited another way. It needs three charts, as two make too few choices.
+  - `tracklist`: only albums with no gap in their track numbers (at least five tracks), as a
+    missing track can't be ruled out. A title on any other of the artist's albums isn't a wrong
+    choice either.
+  - `next_line`: the wrong lines are from the same track, and none reads like the right one.
+  - `longest`: the right one is longer than the next by a clear margin.
+  - Wrong choices come from those about as popular as the right one (`_alike`).
+- **Covers** are hidden in one of six ways (`quiz.MASKS`, with how much by level), chosen by the
+  server and sent as `mask`; the app takes it away as time runs out (`CoverMask`). Pieces are square
+  numbers (9, 16, 25), so each piece is as wide as it's tall. Apps that don't know `mask` blur.
+  `covers` hides all four the same way.
+- **All but plain covers are left out** (`cover_colours.PLAIN`): when nine tenths of one is about
+  one colour, like Back in Black, there's nothing to know it by. The worker measures it with the
+  cover's colours (`album_colours.plain`).
+- **The words on covers are hidden**, as they'd give the answer away (`cover_words.py`). Only with
+  an analyser, which has what runs the model that finds them:
+  - The worker puts studio albums' covers, the most popular first, in `covers/` beside the
+    analyser's results, as plain pixels (its FFmpeg reads music only), at most 100 at a time. The
+    analyser makes that folder, so an older one is never asked.
+  - The analyser looks at them in a thread beside its other work, about half a second each
+    (`humpback_sonic/covers.py`). It leans towards hiding too much: its boxes go well beyond the
+    letters, and a picture that looks like writing is hidden too.
+  - The worker keeps the boxes by the picture (`cover_words`), not the album.
+  - `/own/covered/<sha1>` is the cover with those boxes black, drawn when it's asked for. It's a
+    picture path like any other, so casting and released apps show it too. `whole` is the cover to
+    show once answered.
+  - A cover more than 55 per cent hidden, or with little but one colour left, isn't asked about. One
+    that hasn't been looked at shows as it is.
+- **The backwards sound** is at `/api/quiz/{game}/questions/{n}/sound.m4a`, so its address doesn't
+  say which track it is. It's made from the track's preview clip the first time (its first 15
+  seconds after any silence) and kept beside it as `.back.m4a`. The web app fetches a game's sounds
+  ahead, and a question's clock starts when its sound does.
 
 ## Offline quiz packs (24 Dec)
 

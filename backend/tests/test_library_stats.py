@@ -232,6 +232,20 @@ def test_main_colours() -> None:
     assert main_colour(_cover(((10, 10, 10), 1))).brightness < 0.05
 
 
+def test_covers_of_one_colour() -> None:
+    from humpback.cover_colours import PLAIN, main_colour
+
+    def plain(data: bytes) -> bool:
+        share = main_colour(data).plain
+        assert share is not None
+        return share >= PLAIN
+
+    # Thin lettering on black; and a sleeve with a picture on a quarter of it.
+    assert plain(_cover(((8, 8, 8), 0.95), ((90, 90, 90), 0.05)))
+    assert not plain(_cover(((240, 240, 236), 0.75), ((230, 200, 40), 0.25)))
+    assert not plain(_cover(((200, 30, 30), 0.5), ((40, 80, 200), 0.5)))
+
+
 def test_cover_accents() -> None:
     from humpback.cover_colours import family, main_colour
 

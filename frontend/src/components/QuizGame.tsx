@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
+import { playClip, stopAudio, useAudio, type Preview } from '../audio'
+import { CoverMask } from './CoverMask'
 import { imageUrl } from '../api/library'
 import {
   MOVE_ON,
   MOVE_ON_KEY,
+  SQUARE,
   choiceStates,
   levelName,
+  questionSound,
   useAnswerQuiz,
   verdict,
   type ChoiceState,
+  type CoverMaskOf,
   type Quiz,
   type QuizAnswer,
   type QuizChoice,
@@ -23,7 +28,7 @@ import { useStoredChoice } from '../storedChoice'
 import { Tooltip } from './Tooltip'
 import { Handover, PartyOver } from './Turns'
 import { TvWindowButton } from './TvWindowButton'
-import { Button, Notice } from './ui'
+import { Button, Notice, Spinner } from './ui'
 
 /** Moving on by itself (a choice on the Games page): how long the answer shows first (ms). */
 const REVEAL_MS = 2200
@@ -71,7 +76,12 @@ export function QuizGame({
   const [ready, setReady] = useState(!players)
   const turn = turnOf(players, index)
   const scores = results.at(-1)?.scores ?? players?.map(() => 0) ?? []
-  const waiting = chosen === undefined && !over && ready
+  // A question with a sound waits for it: the clock starts as it does (or when it can't).
+  const [heard, setHeard] = useState<number | null>(null)
+  const sound = question.sound ? questionSound(quiz.id, index) : null
+  const loading = sound !== null && heard !== index && chosen === undefined && !over && ready
+  const waiting = chosen === undefined && !over && ready && !loading
+  const audio = useAudio()
   const remote = useGameOnTv()
   const states = choiceStates(question.choices.length, chosen, result)
   const said = result ? verdict(result, chosen, skipped) : null
@@ -91,6 +101,45 @@ export function QuizGame({
     over: over ? { score: doneScore, right: results.map((r) => r.correct) } : null,
     party: players && turn ? { players, scores, turn, ready } : null,
   })
+
+  const playSound = useCallback((url: string) => playClip(url, { url, start_ms: 0 } as Preview), [])
+  useEffect(() => {
+    if (!loading || !sound) return
+    let left = false
+    const go = () => {
+      if (left) return
+      const at = performance.now()
+      setShownAt(at)
+      setNow(at)
+      setHeard(index)
+    }
+    playSound(sound).then(go, go)
+    return () => {
+      left = true
+    }
+  }, [index, loading, playSound, sound])
+  // It stops once answered, and when the game's left.
+  useEffect(() => {
+    if (chosen !== undefined && sound) stopAudio()
+  }, [chosen, sound])
+  useEffect(() => stopAudio, [])
+  // The next ones are made ahead (the first time takes the server a few seconds).
+  useEffect(() => {
+    questions.forEach((q, i) => {
+      if (q.sound && i > index) void fetch(questionSound(quiz.id, i)).catch(() => undefined)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questions])
+
+  // Covers without their words hidden are fetched ahead, to be there as it's answered.
+  useEffect(() => {
+    const ahead = (path: string | null | undefined, size: number) => {
+      const url = imageUrl(libraryId, path, size)
+      if (url) new Image().src = url
+    }
+    ahead(question.whole, 600)
+    question.choices.forEach((c) => ahead(c.whole, 400))
+  }, [libraryId, question])
 
   // Taking turns: the next player has the screen, and the clock starts.
   const begin = useCallback(() => {
@@ -209,12 +258,16 @@ export function QuizGame({
 
   const elapsed = waiting ? (now - shownAt) / 1000 : 0
   const score = results.at(-1)?.score ?? 0
-  const picture = question.picture ? imageUrl(libraryId, question.picture, 600) : null
+  // (Once answered, the cover with its words too.)
+  const answered = chosen !== undefined
+  const picture = imageUrl(libraryId, (answered && question.whole) || question.picture, 600)
   // When any choice has a picture (or a flag), each has a place for one, so they all look alike.
   const pictured = question.choices.some((c) => c.photo || c.picture || c.country)
   const cover = question.kind === 'cover'
-  // A cover clears as the time runs down, and shows whole once answered.
-  const blur = cover && waiting ? COVER_BLUR * Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
+  // Four covers to choose from: the pictures are the choices (on the remote, their numbers).
+  const covers = question.kind === 'covers' && !remote
+  // A cover comes out as the time runs down, and shows whole once answered.
+  const hidden = (cover || covers) && waiting ? Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
   const skill = results.at(-1)?.skill ?? quiz.skill
   const mine = players ? scores[index % players.length] : score
   return (
@@ -247,32 +300,58 @@ export function QuizGame({
             <div className="flex flex-col items-center gap-4 text-center">
               {picture && (
                 <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
-                  <img
-                    src={picture}
-                    alt={cover ? 'An album cover' : ''}
-                    className="size-full object-cover"
-                    style={cover && blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
-                  />
+                  {cover ? (
+                    <CoverMask key={index} src={picture} mask={question.mask} left={hidden} blur={COVER_BLUR} />
+                  ) : (
+                    <img src={picture} alt="" className="size-full object-cover" />
+                  )}
                 </div>
               )}
               <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
-              {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
+              {question.quote && (
+                <blockquote className="max-w-lg whitespace-pre-line font-display text-xl italic text-muted">“{question.quote}”</blockquote>
+              )}
             </div>
           )}
-          <ul className="grid gap-3 sm:grid-cols-2">
+          {loading && (
+            <p className="flex items-center justify-center gap-2 text-sm text-muted">
+              <Spinner small /> Turning it round…
+            </p>
+          )}
+          {sound && waiting && audio.status !== 'playing' && audio.status !== 'loading' && (
+            <div className="flex justify-center">
+              <Button size="sm" onClick={() => void playSound(sound).catch(() => undefined)}>
+                {audio.status === 'error' ? 'Try the sound again' : 'Hear it again'}
+              </Button>
+            </div>
+          )}
+          <ul className={covers ? 'mx-auto grid max-w-md grid-cols-2 gap-3' : 'grid gap-3 sm:grid-cols-2'}>
             {question.choices.map((choice, i) => (
               <li key={i}>
-                <ChoiceButton
-                  libraryId={libraryId}
-                  question={question}
-                  choice={choice}
-                  number={i + 1}
-                  pictured={pictured && !remote}
-                  big={remote}
-                  state={states[i]}
-                  disabled={!waiting}
-                  onChoose={() => send(i)}
-                />
+                {covers ? (
+                  <CoverButton
+                    src={imageUrl(libraryId, (answered && choice.whole) || choice.picture, 400) ?? ''}
+                    mask={question.mask}
+                    left={hidden}
+                    label={choice.label}
+                    number={i + 1}
+                    state={states[i]}
+                    disabled={!waiting}
+                    onChoose={() => send(i)}
+                  />
+                ) : (
+                  <ChoiceButton
+                    libraryId={libraryId}
+                    question={question}
+                    choice={choice}
+                    number={i + 1}
+                    pictured={pictured && !remote}
+                    big={remote}
+                    state={states[i]}
+                    disabled={!waiting}
+                    onChoose={() => send(i)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -315,6 +394,45 @@ const STATE_LOOKS: Record<ChoiceState, string> = {
   other: 'border-border bg-surface opacity-60',
 }
 
+/** A choice that's a cover: the picture, hidden like the others, with its number. */
+function CoverButton({
+  src,
+  mask,
+  left,
+  label,
+  number,
+  state,
+  disabled,
+  onChoose,
+}: {
+  src: string
+  mask: CoverMaskOf | null | undefined
+  left: number
+  label: string
+  number: number
+  state: ChoiceState
+  disabled: boolean
+  onChoose: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onChoose}
+      disabled={disabled}
+      className={`relative block aspect-square w-full overflow-hidden rounded-2xl border-4 transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+    >
+      <CoverMask src={src} mask={mask} left={left} blur={COVER_BLUR} />
+      <span
+        className="absolute left-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-xs font-semibold text-white"
+        aria-hidden
+      >
+        {number}
+      </span>
+    </button>
+  )
+}
+
 function ChoiceButton({
   libraryId,
   question,
@@ -340,7 +458,7 @@ function ChoiceButton({
 }) {
   const picture = choice.photo ?? (choice.picture ? imageUrl(libraryId, choice.picture, 128) : null)
   const label = choice.country ? countryName(choice.country) : choice.label
-  const round = question.kind === 'members'
+  const round = !choice.country && !SQUARE.has(question.kind)
   return (
     <button
       type="button"
@@ -367,7 +485,9 @@ function ChoiceButton({
         </span>
       )}
       <span className="min-w-0">
-        <span className={`block truncate font-semibold ${big ? 'text-xl' : 'text-base'}`}>{label}</span>
+        <span className={`font-semibold ${choice.sub ? 'block truncate' : 'line-clamp-2 leading-snug'} ${big ? 'text-xl' : 'text-base'}`}>
+          {label}
+        </span>
         {choice.sub && <span className="block truncate text-sm text-muted">{choice.sub}</span>}
       </span>
     </button>

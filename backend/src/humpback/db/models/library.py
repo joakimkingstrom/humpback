@@ -439,8 +439,26 @@ class AlbumColour(Base):
     # Its liveliest colour (cover_colours.accent_colour), for the apps' colours from what's
     # playing; none for a cover without colour (black, grey, white).
     accent: Mapped[str | None] = mapped_column(String(7))
+    # How much of it is about one colour, 0-1 (cover_colours.plain_share): the quiz leaves out the
+    # all but plain ones.
+    plain: Mapped[float | None] = mapped_column(Float)
     # cover_colours.METHOD it was worked out with (older: worked out again).
     method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    checked_at: Mapped[dt.datetime]
+
+
+class CoverWords(Base):
+    """Where the words are on a cover (humpback.cover_words), for the quiz to hide them. By the
+    picture (a library picture's sha1), whichever albums have it. No boxes (null): it couldn't be
+    looked at; an empty list: no words on it."""
+
+    __tablename__ = "cover_words"
+
+    picture: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # [[left, top, right, bottom], ...]: 0 to 1 of its sides.
+    boxes: Mapped[list[list[float]] | None] = mapped_column(JSONB(none_as_null=True))
+    hidden: Mapped[float] = mapped_column(Float)  # 0-1: how much of it they hide
+    plain: Mapped[float] = mapped_column(Float)  # 0-1: how much of the rest is about one colour
     checked_at: Mapped[dt.datetime]
 
 
