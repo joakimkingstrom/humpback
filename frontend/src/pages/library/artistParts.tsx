@@ -113,7 +113,7 @@ export function TrackList({
               {(showAlbum || t.original_title) && (
                 <span className="block truncate text-xs text-muted">
                   <ArtistNames libraryId={libraryId} name={t.original_title} parts={t.artist_parts} />
-                  {(t.original_title || t.artist_parts?.length) && showAlbum && t.album_title && ' · '}
+                  {(t.original_title || !!t.artist_parts?.length) && showAlbum && t.album_title && ' · '}
                   {showAlbum && t.album_title}
                 </span>
               )}
