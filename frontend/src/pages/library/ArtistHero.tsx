@@ -3,6 +3,7 @@ import {
   HERO_LOGO,
   HERO_PART,
   HERO_REACH,
+  HERO_SHADE,
   heroFoot,
   heroBase,
   heroPosition,
@@ -95,7 +96,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
     <div
       ref={setBox}
       {...menu}
-      className={`relative mb-4 ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      className={`relative mb-6.5 ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
       style={{ ...menu.style, height: Math.max(height - room.top, 128) }}
     >
       <div
@@ -143,14 +144,15 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
           />
         )}
-        {/* (Below the picture mostly the page's own colour, so the text there reads as it does
-            anywhere else.) */}
+        {/* (Below the picture the page's own colour, more and more of it; and a little shade at the
+            very top.) */}
         <div
-          className="absolute inset-0 [--veil:50%] in-data-[theme=light]:[--veil:80%]"
+          className="absolute inset-0"
           style={{
-            background: `linear-gradient(to bottom, transparent ${height - 45}px, color-mix(in srgb, var(--color-bg) var(--veil), transparent) ${height + 60}px, var(--color-bg))`,
+            background: `linear-gradient(to bottom, transparent ${height - 45}px, color-mix(in srgb, var(--color-bg) 10%, transparent) ${height + 60}px, var(--color-bg))`,
           }}
         />
+        <div className="absolute inset-x-0 top-0 h-35 bg-gradient-to-b from-black/10 to-transparent" />
       </div>
       {!src && (
         <Tooltip content="Shuffle the picture" className={`absolute -top-12 ${owner ? 'right-11' : 'right-0'}`}>
@@ -218,25 +220,30 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
           </button>
         </Tooltip>
       )}
-      <div className="absolute inset-x-0 bottom-4 flex items-end justify-between gap-4">
-        {logo ? (
-          <TrimmedLogo
-            src={`${fanart}/logo${stamp}`}
-            alt={a.title}
-            onError={() => setLogo(false)}
-            className="min-w-0 object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-            maxWidth="60%"
-            // (As big as the person set in Settings → Play → Layout.)
-            maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
-          />
-        ) : (
-          // (Room above and below, taken back by the margins: truncate hides what's outside the
-          // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
-          <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
-            {a.title}
-          </span>
-        )}
-        <div className="flex shrink-0 items-center gap-2">
+      {/* (A container, so the logo's share of the width is of all of it, not of its own box.) */}
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 [container-type:inline-size]">
+        <div className="relative isolate flex min-w-0">
+          <span aria-hidden className={HERO_SHADE} />
+          {logo ? (
+            <TrimmedLogo
+              src={`${fanart}/logo${stamp}`}
+              alt={a.title}
+              onError={() => setLogo(false)}
+              className="min-w-0 object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+              maxWidth="60cqw"
+              // (As big as the person set in Settings → Play → Layout.)
+              maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
+            />
+          ) : (
+            // (Room above and below, taken back by the margins: truncate hides what's outside the
+            // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
+            <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+              {a.title}
+            </span>
+          )}
+        </div>
+        <div className="relative isolate flex shrink-0 items-center gap-2">
+          <span aria-hidden className={HERO_SHADE} />
           <Tooltip content="Shuffle">
             <button
               type="button"

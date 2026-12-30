@@ -44,7 +44,7 @@ export function heroPosition(pictureHeight: number, shownHeight: number, spot: n
 
 /** How tall an artist's logo may be in the header (px, at the header's full width), by the
  * size chosen in Settings. */
-export const HERO_LOGO = { small: 64, standard: 96, large: 144 } as const
+export const HERO_LOGO = { small: 64, standard: 80, large: 144 } as const
 
 /** A header's picture is never taller for its width than this (as the library's own are). */
 export const HERO_WIDE = 16 / 9
@@ -94,6 +94,10 @@ export function heroWindow(
   const top = spot === null ? slack * 0.3 : Math.min(Math.max(spot * height - kept / 2, 0), slack)
   return { left, top, width: wide, height: kept }
 }
+
+/** A soft shade round the name and the buttons on a header's picture, and nowhere else: put in
+ *  an `isolate relative` box round them. (Not over the whole foot: that made a dark band.) */
+export const HERO_SHADE = 'pointer-events-none absolute -inset-x-3 -top-3 bottom-0 -z-10 rounded-[2rem] bg-black/34 blur-[39px]'
 
 /** How far below an artist's picture its mirrored copy carries on behind the page, fading out
  *  (px). */

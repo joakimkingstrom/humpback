@@ -29,7 +29,7 @@ export function HeroPhoto({
   const placed = { height, objectPosition: position }
   return (
     <div className={`transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}>
-      <div className="absolute inset-0" style={fade(`calc(100% - ${HERO_REACH}px)`, '100%', true)}>
+      <div className="absolute inset-0 opacity-40" style={fade(`calc(100% - ${HERO_REACH}px)`, '100%', true)}>
         {/* (Blurred as one, so there's no line where the two meet; wider than the page, so its
             sides don't fade.) */}
         <div className="absolute -inset-x-[6%] top-0" style={{ filter: 'blur(50px) saturate(125%)' }}>

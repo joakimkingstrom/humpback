@@ -407,7 +407,7 @@ const POPULAR = 5
 
 /** In the real header (px): the room beside what's in it, and under it. */
 const INSET = 20
-const FOOT = 16
+const FOOT = 0
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(Math.max(v, low), high)
 
@@ -566,20 +566,27 @@ function HeaderPreview({
             className="pointer-events-none absolute flex items-end"
             style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(FOOT) }}
           >
-            {logo && gone.logo !== logo ? (
-              <img
-                key={logo}
-                src={logo}
-                alt={`${title}’s logo`}
-                onError={() => setGone((g) => ({ ...g, logo }))}
-                className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-                style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+            <div className="relative isolate flex min-w-0">
+              <span
+                aria-hidden
+                className="absolute -z-10 bg-black/34"
+                style={{ inset: `-${scaled(12)} -${scaled(12)} 0`, borderRadius: scaled(32), filter: `blur(${scaled(39)})` }}
               />
-            ) : (
-              <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
-                {title}
-              </span>
-            )}
+              {logo && gone.logo !== logo ? (
+                <img
+                  key={logo}
+                  src={logo}
+                  alt={`${title}’s logo`}
+                  onError={() => setGone((g) => ({ ...g, logo }))}
+                  className="min-w-0 max-w-[60cqw] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+                  style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+                />
+              ) : (
+                <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
+                  {title}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
