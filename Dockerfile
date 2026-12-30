@@ -52,7 +52,7 @@ RUN tar -xJf /src/ffmpeg-9.0.2.tar.xz -C /src && cd /src/ffmpeg-9.0.2 \
        --enable-parser=aac,flac,h264,mpegaudio,opus,png,vorbis \
        --enable-encoder=aac,alac,flac,libx264,pcm_s16le \
        --enable-muxer=flac,ipod,mp4,null,pcm_s16le \
-       --enable-filter=acopy,aformat,anull,aresample,asetpts,atrim,copy,format,fps,null,scale,setpts,silencedetect,trim \
+       --enable-filter=acopy,aformat,anull,areverse,aresample,asetpts,atrim,copy,format,fps,null,scale,setpts,silencedetect,trim \
        --enable-bsf=aac_adtstoasc,extract_extradata \
     && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg \
     && /opt/ffmpeg/bin/ffmpeg -hide_banner -version | head -1
