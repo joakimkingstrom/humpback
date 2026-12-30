@@ -131,6 +131,16 @@ export function QuizGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [questions])
 
+  // Covers without their words hidden are fetched ahead, to be there as it's answered.
+  useEffect(() => {
+    const ahead = (path: string | null | undefined, size: number) => {
+      const url = imageUrl(libraryId, path, size)
+      if (url) new Image().src = url
+    }
+    ahead(question.whole, 600)
+    question.choices.forEach((c) => ahead(c.whole, 400))
+  }, [libraryId, question])
+
   // Taking turns: the next player has the screen, and the clock starts.
   const begin = useCallback(() => {
     setReady(true)
@@ -248,7 +258,9 @@ export function QuizGame({
 
   const elapsed = waiting ? (now - shownAt) / 1000 : 0
   const score = results.at(-1)?.score ?? 0
-  const picture = question.picture ? imageUrl(libraryId, question.picture, 600) : null
+  // (Once answered, the cover with its words too.)
+  const answered = chosen !== undefined
+  const picture = imageUrl(libraryId, (answered && question.whole) || question.picture, 600)
   // When any choice has a picture (or a flag), each has a place for one, so they all look alike.
   const pictured = question.choices.some((c) => c.photo || c.picture || c.country)
   const cover = question.kind === 'cover'
@@ -318,7 +330,7 @@ export function QuizGame({
               <li key={i}>
                 {covers ? (
                   <CoverButton
-                    src={imageUrl(libraryId, choice.picture, 400) ?? ''}
+                    src={imageUrl(libraryId, (answered && choice.whole) || choice.picture, 400) ?? ''}
                     mask={question.mask}
                     left={hidden}
                     label={choice.label}

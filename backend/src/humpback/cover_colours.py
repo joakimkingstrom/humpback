@@ -120,11 +120,14 @@ def main_colour(image_bytes: bytes) -> Colour:
     )
 
 
-def plain_share(image: Image.Image) -> float:
+def plain_share(image: Image.Image, shown: np.ndarray | None = None) -> float:
     """How much of a cover is about one colour (0-1): its pixels near its middle one. An
-    all but plain cover (`PLAIN`) isn't one to recognise an album by, so the quiz leaves it out."""
+    all but plain cover (`PLAIN`) isn't one to recognise an album by, so the quiz leaves it out.
+    `shown` (THUMB by THUMB): only these pixels count."""
     small = image.resize((THUMB, THUMB), Image.Resampling.BOX).convert("LAB")
     pixels = np.asarray(small, np.float32).reshape(-1, 3)
+    if shown is not None:
+        pixels = pixels[shown.reshape(-1)]
     away = np.linalg.norm(pixels - np.median(pixels, axis=0), axis=1)
     return float((away < SAME_COLOUR).mean())
 

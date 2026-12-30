@@ -1222,6 +1222,20 @@ Lines come in `quote`, one per line of text.
 - **All but plain covers are left out** (`cover_colours.PLAIN`): when nine tenths of one is about
   one colour, like Back in Black, there's nothing to know it by. The worker measures it with the
   cover's colours (`album_colours.plain`).
+- **The words on covers are hidden**, as they'd give the answer away (`cover_words.py`). Only with
+  an analyser, which has what runs the model that finds them:
+  - The worker puts studio albums' covers, the most popular first, in `covers/` beside the
+    analyser's results, as plain pixels (its FFmpeg reads music only), at most 100 at a time. The
+    analyser makes that folder, so an older one is never asked.
+  - The analyser looks at them in a thread beside its other work, about half a second each
+    (`humpback_sonic/covers.py`). It leans towards hiding too much: its boxes go well beyond the
+    letters, and a picture that looks like writing is hidden too.
+  - The worker keeps the boxes by the picture (`cover_words`), not the album.
+  - `/own/covered/<sha1>` is the cover with those boxes black, drawn when it's asked for. It's a
+    picture path like any other, so casting and released apps show it too. `whole` is the cover to
+    show once answered.
+  - A cover more than 55 per cent hidden, or with little but one colour left, isn't asked about. One
+    that hasn't been looked at shows as it is.
 - **The backwards sound** is at `/api/quiz/{game}/questions/{n}/sound.m4a`, so its address doesn't
   say which track it is. It's made from the track's preview clip the first time (its first 15
   seconds after any silence) and kept beside it as `.back.m4a`. The web app fetches a game's sounds

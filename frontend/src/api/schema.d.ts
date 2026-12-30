@@ -24936,6 +24936,11 @@ export interface components {
              */
             picture?: string | null;
             /**
+             * Whole
+             * @description `covers`: the cover with its words, to show once answered.
+             */
+            whole?: string | null;
+            /**
              * Photo
              * @description A band member's photo, its address.
              */
@@ -25169,6 +25174,11 @@ export interface components {
              * @description The artist's picture or the album's cover (path). A cover question's is hidden at first (`mask`), and all there as the time runs out.
              */
             picture: string | null;
+            /**
+             * Whole
+             * @description A cover question's picture to show once answered: `picture` has the words on the cover hidden (none: it's the same one).
+             */
+            whole?: string | null;
             mask?: components["schemas"]["QuizMaskOut"] | null;
             /**
              * Sound
@@ -25313,6 +25323,11 @@ export interface components {
              * @description The artist's picture or the album's cover (path). A cover question's is hidden at first (`mask`), and all there as the time runs out.
              */
             picture: string | null;
+            /**
+             * Whole
+             * @description A cover question's picture to show once answered: `picture` has the words on the cover hidden (none: it's the same one).
+             */
+            whole?: string | null;
             mask?: components["schemas"]["QuizMaskOut"] | null;
             /**
              * Sound

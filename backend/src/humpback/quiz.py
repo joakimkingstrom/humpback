@@ -254,6 +254,18 @@ class AlbumFacts:
     artist: int
     year: int | None
     familiar: Familiar = Familiar()
+    # Its cover with the words on it hidden (a path too), when there are any and it's known where.
+    covered: str | None = None
+
+    @property
+    def asked(self) -> str | None:
+        """Its cover as a question about it shows it."""
+        return self.covered or self.thumb
+
+    @property
+    def whole(self) -> str | None:
+        """Its cover once that's answered (None: the same)."""
+        return self.thumb if self.covered else None
 
 
 @dataclass(frozen=True)
@@ -316,6 +328,7 @@ class Choice:
     label: str
     sub: str | None = None
     picture: str | None = None  # a library picture's path (thumb)
+    whole: str | None = None  # the picture once answered, when it isn't the same
     photo: str | None = None  # an address of its own (a band member's photo)
     country: str | None = None  # ISO code: shown with its flag
 
@@ -458,6 +471,7 @@ class Question:
     subject: str  # what it's about ("artist:12", "album:7"): not asked about twice in a game
     quote: str | None = None
     picture: str | None = None
+    whole: str | None = None  # the picture once answered, when it isn't the same
     hardness: float = 0.5  # 0 (the easiest) to 1: for the adaptive level
     mask: dict[str, Any] | None = None  # how the picture is hidden (see MASKS)
     sound: bool = False  # it has a sound to play (the subject's)
@@ -469,6 +483,7 @@ class Question:
             "prompt": self.prompt,
             "quote": self.quote,
             "picture": self.picture,
+            "whole": self.whole,
             "choices": [c.__dict__ for c in self.choices],
             "mask": self.mask,
             "sound": self.sound,
@@ -1654,7 +1669,8 @@ def cover_question(
         choices=choices,
         answer=answer,
         subject=f"album:{album.key}",
-        picture=album.thumb,
+        picture=album.asked,
+        whole=album.whole,
         mask=cover_mask(rng, hard),
     )
 
@@ -1683,13 +1699,16 @@ def which_cover_question(
             wrong.append(a)
     if len(wrong) < CHOICES - 1:
         return None
-    pictures = [album.thumb, *(a.thumb for a in wrong[: CHOICES - 1])]
-    rng.shuffle(pictures)
+    shown = [album, *wrong[: CHOICES - 1]]
+    rng.shuffle(shown)
     return Question(
         kind="covers",
         prompt=f"Which is the cover of {album.title} by {artist.title}?",
-        choices=[Choice(label=f"Cover {n}", picture=p) for n, p in enumerate(pictures, start=1)],
-        answer=pictures.index(album.thumb),
+        choices=[
+            Choice(label=f"Cover {n}", picture=a.asked, whole=a.whole)
+            for n, a in enumerate(shown, start=1)
+        ],
+        answer=shown.index(album),
         subject=f"album:{album.key}",
         mask=cover_mask(rng, hard),
     )

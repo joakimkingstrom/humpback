@@ -447,6 +447,21 @@ class AlbumColour(Base):
     checked_at: Mapped[dt.datetime]
 
 
+class CoverWords(Base):
+    """Where the words are on a cover (humpback.cover_words), for the quiz to hide them. By the
+    picture (a library picture's sha1), whichever albums have it. No boxes (null): it couldn't be
+    looked at; an empty list: no words on it."""
+
+    __tablename__ = "cover_words"
+
+    picture: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # [[left, top, right, bottom], ...]: 0 to 1 of its sides.
+    boxes: Mapped[list[list[float]] | None] = mapped_column(JSONB(none_as_null=True))
+    hidden: Mapped[float] = mapped_column(Float)  # 0-1: how much of it they hide
+    plain: Mapped[float] = mapped_column(Float)  # 0-1: how much of the rest is about one colour
+    checked_at: Mapped[dt.datetime]
+
+
 class AlbumCover(Base):
     """An album cover's size (measured by the worker, for Library → Edit →
     Album covers), and what's been done about it."""

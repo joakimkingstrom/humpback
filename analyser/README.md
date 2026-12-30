@@ -145,6 +145,8 @@ or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against know
 - **YAMNet** (sound events from Google's AudioSet), for talk at a track's start and end, in
   [Essentia's ONNX conversion](https://essentia.upf.edu/models.html#audio-event-recognition),
   Apache 2.0.
+- **PP-OCRv4's text detection** (PaddleOCR), for the words on album covers, as
+  [RapidOCR's ONNX export](https://huggingface.co/SWHL/RapidOCR), Apache 2.0.
 
 humpback-sonic's own code is under the GNU General Public License, version 3 or later. It
 doesn't use the Essentia library, PyTorch or TensorFlow: the models run in ONNX Runtime, and

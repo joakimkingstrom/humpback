@@ -12,10 +12,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import FileResponse
-from sqlalchemy import ColumnElement, Integer, and_, cast, delete, func, or_, select
+from sqlalchemy import ColumnElement, Integer, and_, cast, delete, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import previews, quiz
+from humpback import cover_words, previews, quiz
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import get_connection, playing_client
@@ -47,6 +47,7 @@ from humpback.db.models import (
     ArtistDay,
     ArtistYears,
     BandMembers,
+    CoverWords,
     LibraryConnection,
     Listen,
     MediaFile,
@@ -85,7 +86,7 @@ HISTORY_FROM = dt.datetime(2002, 1, 1, tzinfo=dt.UTC)
 # A track whose intro is played backwards is at least this long.
 SOUND_LEAST_MS = 90_000
 # What of a kept question its player sees.
-PUBLIC = ("kind", "prompt", "quote", "picture", "choices", "mask")
+PUBLIC = ("kind", "prompt", "quote", "picture", "whole", "choices", "mask")
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
 # Offline packs (the iPhone app): a game is kept unplayed this long, and a player keeps at most
@@ -234,6 +235,9 @@ async def load(
                 Album.year,
                 Album.score,
                 AlbumColour.plain,
+                CoverWords.picture.label("words_on"),
+                CoverWords.hidden,
+                CoverWords.plain.label("plain_left"),
             )
             .join(state, cond)
             .outerjoin(
@@ -241,6 +245,11 @@ async def load(
                 (AlbumColour.library_id == Album.library_id)
                 & (AlbumColour.item_key == Album.item_key)
                 & (AlbumColour.thumb == Album.thumb),
+            )
+            .outerjoin(
+                CoverWords,
+                (Album.thumb == literal(cover_words.OWN) + CoverWords.picture)
+                & (func.jsonb_array_length(CoverWords.boxes) > 0),
             )
             .where(
                 *where,
@@ -265,12 +274,16 @@ async def load(
             artist=al.artist_item_key,
             year=al.year,
             familiar=quiz.Familiar(plays, al.score or 0),
+            covered=cover_words.covered_path(al.words_on) if al.words_on else None,
         )
         if al.year is not None and len(years_of[al.artist_item_key, al.title_norm]) == 1:
             data.albums.append(facts)
-        # (A cover that's all but one colour is nothing to go by. Not looked at yet: it counts.)
+        # (A cover that's all but one colour is nothing to go by, nor one with its words hidden
+        # when that leaves too little of it. Not looked at yet: it counts, as it is.)
         if al.thumb:
-            (data.plain if (al.plain or 0) >= PLAIN else data.covers).append(facts)
+            bare = max(al.plain or 0, al.plain_left or 0) >= PLAIN
+            bare = bare or (al.hidden or 0) > cover_words.MOST_HIDDEN
+            (data.plain if bare else data.covers).append(facts)
 
     await _number_ones(db, user, data, by_artist)
 

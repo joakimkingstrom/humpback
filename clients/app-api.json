@@ -9875,6 +9875,16 @@
                 "type": "null"
               }
             ]
+          },
+          "whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10313,6 +10323,16 @@
           "sound": {
             "default": false,
             "type": "boolean"
+          },
+          "whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10529,6 +10549,16 @@
           "sound": {
             "default": false,
             "type": "boolean"
+          },
+          "whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

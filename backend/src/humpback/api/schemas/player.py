@@ -653,6 +653,9 @@ class QuizChoiceOut(BaseModel):
     )
     sub: str | None = Field(default=None, description="The artist, for a track.")
     picture: str | None = Field(default=None, description="A library picture's path.")
+    whole: str | None = Field(
+        default=None, description="`covers`: the cover with its words, to show once answered."
+    )
     photo: str | None = Field(default=None, description="A band member's photo, its address.")
     country: str | None = Field(default=None, description="An ISO country code.")
 
@@ -685,6 +688,11 @@ class QuizQuestionOut(BaseModel):
     picture: str | None = Field(
         description="The artist's picture or the album's cover (path). A cover question's is "
         "hidden at first (`mask`), and all there as the time runs out."
+    )
+    whole: str | None = Field(
+        default=None,
+        description="A cover question's picture to show once answered: `picture` has the words on "
+        "the cover hidden (none: it's the same one).",
     )
     mask: QuizMaskOut | None = None
     sound: bool = Field(

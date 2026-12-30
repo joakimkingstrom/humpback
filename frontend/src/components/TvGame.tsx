@@ -184,7 +184,9 @@ function Quiz({ view }: { view: TvQuiz }) {
       />
     )
   const q = view.question
-  const picture = pictureOf(view.libraryId, q.picture, 1200)
+  // (Once answered, the cover with its words too.)
+  const answered = view.choices.some((state) => state !== 'open')
+  const picture = pictureOf(view.libraryId, (answered && q.whole) || q.picture, 1200)
   const cover = q.kind === 'cover'
   // Four covers to choose from: big, side by side, in place of the choices' cards.
   const covers = q.kind === 'covers'
@@ -223,7 +225,7 @@ function Quiz({ view }: { view: TvQuiz }) {
               >
                 <CoverMask
                   key={view.number}
-                  src={pictureOf(view.libraryId, choice.picture, 600) ?? ''}
+                  src={pictureOf(view.libraryId, (answered && choice.whole) || choice.picture, 600) ?? ''}
                   mask={q.mask}
                   left={hidden}
                   blur={COVER_BLUR}
