@@ -19,7 +19,7 @@ export const ROUND_WAIT_MS = 5000
 export function picturesOf(view: TvGame): string[] {
   const paths =
     view.game === 'quiz'
-      ? [view.question.picture, ...view.question.choices.map((c) => c.picture)]
+      ? [view.question, ...view.question.choices].flatMap((shown) => [shown.picture, shown.whole])
       : view.game === 'intro'
         ? [view.thumb]
         : [view.round.start, view.round.goal, ...view.round.path, ...view.round.choices, ...(view.end?.way ?? [])].map((a) => a.thumb)

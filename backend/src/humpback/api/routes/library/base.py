@@ -25,7 +25,8 @@ IMAGE_PATH = re.compile(
     r"(?:/\d+)?$"
     # (a picture of a library of Humpback's own: humpback.library_client)
     # (p<n>/: one a paired server has, for what it shares: humpback.federation.shared)
-    r"|^/own/(?:p\d+/)?[0-9a-f]{40}$"
+    # (covered/: a cover with its words hidden: humpback.cover_words)
+    r"|^/own/(?:p\d+/|covered/)?[0-9a-f]{40}$"
 )
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)
 

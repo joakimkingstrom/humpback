@@ -33,6 +33,8 @@ from humpback.library_client import LibraryClient
 log = logging.getLogger(__name__)
 
 CLIP_SECONDS = 40
+# How much of it is played backwards in the quiz.
+BACKWARDS_SECONDS = 15
 # Quieter than this counts as silence (most masters' quiet passages are well above it).
 SILENCE_DB = -40
 SILENCE_MIN_SECONDS = 0.5
@@ -282,6 +284,55 @@ async def get_clip(
         )
         await db.commit()
         return Clip(path, silence)
+
+
+def _backwards(start_ms: int) -> Command:
+    """The first seconds of a clip's music, from the last to the first."""
+    start = start_ms / 1000
+
+    def command(exe: str, source: str, target: Path) -> list[str]:
+        cut = f"atrim={start}:{start + BACKWARDS_SECONDS},asetpts=PTS-STARTPTS,areverse"
+        fades = "afade=t=in:d=0.05"
+        coding = ["-c:a", "aac", "-b:a", "160k", "-ac", "2", "-map_metadata", "-1"]
+        return [
+            *(exe, "-hide_banner", "-nostats", "-loglevel", "error", "-i", source),
+            *("-map", "0:a:0", "-vn", "-af", f"{cut},{fades}", *coding),
+            *("-movflags", "+faststart", "-f", "mp4", "-y", str(target)),
+        ]
+
+    return command
+
+
+async def get_backwards(
+    db: AsyncSession, settings: Settings, client: LibraryClient, track: Track
+) -> Path:
+    """A track's intro played backwards (the quiz), made from its clip the first time."""
+    clip = await get_clip(db, settings, client, track)
+    target = clip.path.with_suffix(".back.m4a")
+    async with _locks.setdefault((track.library_id, track.item_key), asyncio.Lock()):
+        if await asyncio.to_thread(target.exists):
+            return target
+        partial = target.with_suffix(f".{os.getpid()}.part.m4a")
+        # (A clip that's silent all through starts at its start.)
+        start = clip.intro_ms if clip.intro_ms < (CLIP_SECONDS - BACKWARDS_SECONDS) * 1000 else 0
+        async with _semaphore:
+            proc = await asyncio.create_subprocess_exec(
+                *_backwards(start)(ffmpeg_exe(settings), str(clip.path), partial),
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                _, err = await asyncio.wait_for(proc.communicate(), FFMPEG_TIMEOUT)
+            except TimeoutError:
+                proc.kill()
+                raise PreviewError("Turning the track round took too long.") from None
+        if proc.returncode != 0 or not partial.exists():
+            partial.unlink(missing_ok=True)
+            log.warning("turning %s round failed: %s", track.item_key, err[-500:])
+            raise PreviewError("This track's file couldn't be read.")
+        partial.replace(target)
+        return target
 
 
 def trim_cache(settings: Settings, max_bytes: int = MAX_CACHE_BYTES) -> int:

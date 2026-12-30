@@ -1,3 +1,5 @@
+import { CoverMask } from './CoverMask'
+import { SQUARE } from '../api/quiz'
 import { useContext, useEffect, useState } from 'react'
 import type { ChoiceState, QuizChoice } from '../api/quiz'
 import { medal, ranked, winnerLine } from '../api/parties'
@@ -182,9 +184,13 @@ function Quiz({ view }: { view: TvQuiz }) {
       />
     )
   const q = view.question
-  const picture = pictureOf(view.libraryId, q.picture, 1200)
+  // (Once answered, the cover with its words too.)
+  const answered = view.choices.some((state) => state !== 'open')
+  const picture = pictureOf(view.libraryId, (answered && q.whole) || q.picture, 1200)
   const cover = q.kind === 'cover'
-  const blur = cover && view.clock ? COVER_BLUR * Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
+  // Four covers to choose from: big, side by side, in place of the choices' cards.
+  const covers = q.kind === 'covers'
+  const hidden = (cover || covers) && view.clock ? Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
   const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
   return (
     <>
@@ -193,30 +199,54 @@ function Quiz({ view }: { view: TvQuiz }) {
       <div className="flex min-h-0 flex-1 items-center gap-[4vw]">
         {picture && (
           <div className="aspect-square h-full max-h-[34vw] shrink-0 overflow-hidden rounded-[1.4vw] bg-white/5 shadow-[0_3vw_6vw_rgba(0,0,0,.55)]">
-            <img
-              src={picture}
-              alt={cover ? 'An album cover' : ''}
-              className="size-full object-cover"
-              style={blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
-            />
+            {cover ? (
+              <CoverMask key={view.number} src={picture} mask={q.mask} left={hidden} blur={COVER_BLUR} />
+            ) : (
+              <img src={picture} alt="" className="size-full object-cover" />
+            )}
           </div>
         )}
         <div className="min-w-0 flex-1 space-y-[1.5vw]">
           <h1 className="font-display text-[3.6vw] font-extrabold leading-[1.1] tracking-tight">{q.prompt}</h1>
-          {q.quote && <blockquote className="font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>}
+          {q.quote && (
+            <blockquote className="whitespace-pre-line font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>
+          )}
         </div>
       </div>
-      <ul className="grid grid-cols-2 gap-[1.4vw]">
+      <ul className={covers ? 'grid grid-cols-4 gap-[1.8vw]' : 'grid grid-cols-2 gap-[1.4vw]'}>
         {q.choices.map((choice, i) => (
           <li key={i}>
-            <QuizChoiceCard
-              libraryId={view.libraryId}
-              choice={choice}
-              number={i + 1}
-              pictured={pictured}
-              round={q.kind === 'members'}
-              state={view.choices[i]}
-            />
+            {covers ? (
+              <div
+                className={`relative aspect-square overflow-hidden rounded-[1.4vw] border-[0.4vw] transition-colors ${CHOICE_LOOKS[view.choices[i]]}`}
+                data-state={view.choices[i]}
+                aria-label={choice.label}
+                role="img"
+              >
+                <CoverMask
+                  key={view.number}
+                  src={pictureOf(view.libraryId, (answered && choice.whole) || choice.picture, 600) ?? ''}
+                  mask={q.mask}
+                  left={hidden}
+                  blur={COVER_BLUR}
+                />
+                <span
+                  className="absolute left-[0.8vw] top-[0.8vw] flex size-[3vw] items-center justify-center rounded-full bg-black/60 text-[1.6vw] font-semibold"
+                  aria-hidden
+                >
+                  {i + 1}
+                </span>
+              </div>
+            ) : (
+              <QuizChoiceCard
+                libraryId={view.libraryId}
+                choice={choice}
+                number={i + 1}
+                pictured={pictured}
+                round={!choice.country && !SQUARE.has(q.kind)}
+                state={view.choices[i]}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -268,7 +298,11 @@ function QuizChoiceCard({
         </span>
       )}
       <span className="min-w-0">
-        <span className="block truncate text-[2.2vw] font-semibold">{label}</span>
+        <span
+          className={`font-semibold ${choice.sub ? 'block truncate text-[2.2vw]' : label.length > 28 ? 'line-clamp-2 text-[1.8vw] leading-tight' : 'block truncate text-[2.2vw]'}`}
+        >
+          {label}
+        </span>
         {choice.sub && <span className="block truncate text-[1.5vw] text-[#f1efe9]/60">{choice.sub}</span>}
       </span>
     </div>

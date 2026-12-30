@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "63"
+    "version": "64"
   },
   "components": {
     "schemas": {
@@ -9875,6 +9875,16 @@
                 "type": "null"
               }
             ]
+          },
+          "whole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9905,6 +9915,15 @@
               "adaptive"
             ],
             "type": "string"
+          },
+          "newer": {
+            "default": [],
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           },
           "players": {
             "anyOf": [
@@ -9939,7 +9958,17 @@
               "country",
               "started",
               "cover",
-              "number_one"
+              "number_one",
+              "names",
+              "life",
+              "released",
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
           },
@@ -10024,6 +10053,36 @@
           "best_score",
           "last_score",
           "last_played_at"
+        ],
+        "type": "object"
+      },
+      "QuizMaskOut": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "order": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "way": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "way",
+          "amount",
+          "order",
+          "x",
+          "y"
         ],
         "type": "object"
       },
@@ -10136,6 +10195,15 @@
               "adaptive"
             ],
             "type": "string"
+          },
+          "newer": {
+            "default": [],
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           }
         },
         "type": "object"
@@ -10205,9 +10273,29 @@
               "country",
               "started",
               "cover",
-              "number_one"
+              "number_one",
+              "names",
+              "life",
+              "released",
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizMaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "picture": {
             "anyOf": [
@@ -10223,6 +10311,20 @@
             "type": "string"
           },
           "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sound": {
+            "default": false,
+            "type": "boolean"
+          },
+          "whole": {
             "anyOf": [
               {
                 "type": "string"
@@ -10397,9 +10499,29 @@
               "country",
               "started",
               "cover",
-              "number_one"
+              "number_one",
+              "names",
+              "life",
+              "released",
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizMaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "picture": {
             "anyOf": [
@@ -10415,6 +10537,20 @@
             "type": "string"
           },
           "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sound": {
+            "default": false,
+            "type": "boolean"
+          },
+          "whole": {
             "anyOf": [
               {
                 "type": "string"
@@ -22965,6 +23101,19 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "newer",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -24851,6 +25000,50 @@
         ]
       }
     },
+    "/api/quiz/{game_id}/questions/{question}/sound.m4a": {
+      "get": {
+        "operationId": "question_sound_api_quiz__game_id__questions__question__sound_m4a_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mp4": {}
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "quiz"
+        ]
+      }
+    },
     "/api/requests/me": {
       "get": {
         "operationId": "my_requests_api_requests_me_get",
@@ -25848,6 +26041,6 @@
       }
     }
   },
-  "x-humpback-api-level": 63,
+  "x-humpback-api-level": 64,
   "x-humpback-api-oldest": 48
 }

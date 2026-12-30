@@ -109,6 +109,68 @@ async def test_previews(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -
 
 
 @pytest.mark.db
+async def test_an_intro_backwards(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The quiz's: the music from the end to the start, at an address that names no track."""
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import QuizGame
+
+    # Five seconds of a tone, then three of silence.
+    source = tmp_path / "source.flac"
+    tone = "sine=frequency=440:sample_rate=44100:duration=5,apad=pad_dur=3"
+    subprocess.run(  # noqa: S603, ASYNC221 - test, fixed arguments
+        [full_ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", tone, str(source)], check=True
+    )
+    plex.library.part_files = {300: source.read_bytes()}
+    owner, sid = await owner_with_own_library(app)
+    me = (await owner.get("/api/auth/me")).json()["id"]
+    choices = [{"label": str(n)} for n in range(4)]
+    asked = {"kind": "backwards", "prompt": "?", "choices": choices, "answer": 0}
+    async with get_sessionmaker()() as db:
+        game = QuizGame(
+            user_id=me,
+            library_id=sid,
+            level="easy",
+            questions=[
+                {**asked, "subject": "sound:300", "sound": True},
+                {**asked, "subject": "album:200"},
+                {**asked, "subject": "sound:303", "sound": True},
+            ],
+        )
+        db.add(game)
+        await db.commit()
+        base = f"/api/quiz/{game.id}/questions"
+
+    resp = await owner.get(f"{base}/0/sound.m4a")
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "audio/mp4"
+    made = tmp_path / "back.m4a"
+    made.write_bytes(resp.content)
+    # Turned round, the silence comes first.
+    looked = subprocess.run(  # noqa: S603, ASYNC221 - test, fixed arguments
+        [
+            *(full_ffmpeg(), "-hide_banner", "-i", str(made)),
+            *("-af", "silencedetect=n=-50dB:d=0.1", "-f", "null", "-"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stderr
+    assert looked.count("silence_start: ") == 1, looked
+    assert float(looked.split("silence_start: ")[1].split()[0]) < 0.1, looked
+    assert 2.8 < float(looked.split("silence_end: ")[1].split()[0]) < 3.2, looked
+
+    requests = plex.library.part_requests
+    assert (await owner.get(f"{base}/0/sound.m4a")).status_code == 200
+    assert plex.library.part_requests == requests  # kept
+
+    assert (await owner.get(f"{base}/1/sound.m4a")).status_code == 404  # it has none
+    assert (await owner.get(f"{base}/2/sound.m4a")).status_code == 502  # no file for it
+    assert (await owner.get(f"{base}/3/sound.m4a")).status_code == 404
+    friend = await signed_in(app, "friend", admin=owner)
+    assert (await friend.get(f"{base}/0/sound.m4a")).status_code == 404  # someone else's game
+
+
+@pytest.mark.db
 async def test_guess_the_intro(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]) -> None:
     lib = plex.library
     lib.part_files = {300: songs["starts_soon"], 301: songs["silent_intro"]}
