@@ -59,8 +59,10 @@ router = APIRouter(prefix="/api/libraries/{library_id}/quiz", tags=["quiz"])
 games_router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 
 VARIOUS = {"various artists", "various", "va"}
-# Lyrics read for a game: the level's tracks to ask about, and others for wrong choices.
+# Lyrics read for a game: the level's tracks to ask about, and others for wrong choices (the same
+# artists', so many by each; and anyone's).
 LYRIC_SUBJECTS = 40
+LYRIC_SAME = 6
 LYRIC_OTHERS = 120
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
@@ -105,7 +107,7 @@ async def load(
     rng: random.Random,
 ) -> quiz.QuizData:
     """What the quiz can ask about in this library. `level`: read the lyrics for a game at
-    that level (adaptive: spread over all of them; None: only count them)."""
+    that level (adaptive: every level's; None: only count them)."""
     library_id = conn.library_id
     data = quiz.QuizData()
 
@@ -256,24 +258,41 @@ async def load(
     def familiar(t: Any) -> quiz.Familiar:
         return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.score or 0)
 
-    if level == "adaptive":
-        # Evenly from the most familiar to the least, so there's some at every level.
-        hardness = quiz.unfamiliarity(lyric_tracks, familiar)
-        ranked = sorted(range(len(lyric_tracks)), key=lambda i: hardness[i])
-        every = max(1, len(ranked) // LYRIC_SUBJECTS)
-        picked = set(ranked[rng.randrange(every) :: every][:LYRIC_SUBJECTS])
-        levelled = [lyric_tracks[i] for i in sorted(picked, key=lambda i: hardness[i])]
-        rest = [t for i, t in enumerate(lyric_tracks) if i not in picked]
-    else:
-        levelled, rest = quiz.by_level(lyric_tracks, familiar, level)
-        rng.shuffle(levelled)
-    subjects = levelled[:LYRIC_SUBJECTS]
+    # Only hits are asked about, whatever the level: some by their first line (the biggest).
+    levels = quiz.hits(
+        lyric_tracks,
+        familiar,
+        lambda t: (t.artist_item_key, quiz.folded(t.title)),
+        {key: artist.familiar for key, artist in data.artists.items()},
+    )
+    asked: list[quiz.Fixed] = list(levels) if level == "adaptive" else [level]
+    each = LYRIC_SUBJECTS // len(asked)
+    subjects: list[Any] = []
+    opening: set[int] = set()
+    hardness: dict[int, float] = {}
+    for one in asked:
+        known = levels[one]
+        first = quiz.openings(known)
+        starts = rng.sample(first, min(len(first), each // 2))
+        opening |= {t.item_key for t in starts}
+        more = [t for t in known if t.item_key not in opening]
+        subjects += starts + rng.sample(more, min(len(more), each - each // 2))
+        low = list(levels).index(one)
+        hardness |= {t.item_key: (low + i / len(known)) / len(levels) for i, t in enumerate(known)}
     # Wrong choices: the same artists' other tracks first, then any.
+    keys = {t.item_key for t in subjects}
     artists_asked = {t.artist_item_key for t in subjects}
-    same = [t for t in lyric_tracks if t.artist_item_key in artists_asked and t not in subjects]
-    others = [t for t in rest + levelled[LYRIC_SUBJECTS:] if t.artist_item_key not in artists_asked]
-    rng.shuffle(others)
-    chosen = {t.media_file_id: t for t in subjects + same[:LYRIC_OTHERS] + others[:LYRIC_OTHERS]}
+    rest = [t for t in lyric_tracks if t.item_key not in keys]
+    rng.shuffle(rest)
+    same: dict[int, list[Any]] = defaultdict(list)
+    others: list[Any] = []
+    for t in rest:
+        if t.artist_item_key not in artists_asked:
+            others.append(t)
+        elif len(same[t.artist_item_key]) < LYRIC_SAME:
+            same[t.artist_item_key].append(t)
+    wrong = [t for theirs in same.values() for t in theirs] + others[:LYRIC_OTHERS]
+    chosen = {t.media_file_id: t for t in subjects + wrong}
     thumbs = dict(
         (
             await db.execute(
@@ -305,9 +324,11 @@ async def load(
                     thumb=thumbs.get(t.item_key),
                     lyrics=lyrics,
                     familiar=familiar(t),
+                    opening=t.item_key in opening,
+                    hardness=hardness.get(t.item_key),
                 )
             )
-    data.lyric_subjects = {t.item_key for t in subjects}
+    data.lyric_subjects = keys
     return data
 
 

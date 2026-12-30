@@ -10,16 +10,18 @@ The questions are made from `QuizData`, loaded by the route (`api.routes.quiz`):
 reads nothing itself, so it's tested on plain data. Difficulty comes from how familiar each
 subject is: the player's scrobbles of it and its popularity, as percentiles. A fixed level
 asks about its third of them; the adaptive level picks each next question by how the player
-is doing, from a bank of questions spread over all of them."""
+is doing, from a bank of questions spread over all of them. Lyrics are the exception: only
+well-known tracks by well-known artists are asked about, at every level (`hits`)."""
 
 from __future__ import annotations
 
 import calendar
 import datetime as dt
+import math
 import random
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -103,6 +105,20 @@ def tier(hardness: float) -> Fixed:
 
 # A lyric line asked about: this many words.
 LINE_WORDS = (4, 14)
+# How many lines are shown, by level: this many, or (where a track has no such run) at least so.
+LINES: dict[Fixed, tuple[int, int]] = {"easy": (4, 2), "medium": (2, 1), "hard": (1, 1)}
+# Lyrics are only asked about for hits: the library's most popular artists (this share of them,
+# and never more than so many), and this share of its tracks. Each level reaches so far into
+# both, and takes over where the one before ends.
+TOP_SHARE = 0.1
+TOP_ARTISTS = 100
+REACH: dict[Fixed, float] = {"easy": 0.25, "medium": 0.5, "hard": 1.0}
+# A level goes on until it has this many tracks (a third of them all, in a small library).
+HITS_LEAST = 24
+# A track's first line is often its best known: it's asked about for this share of a level's
+# tracks, the most popular (at least so many of them, but never more than half).
+OPENING_SHARE = 0.05
+OPENINGS_LEAST = 12
 
 
 @dataclass(frozen=True)
@@ -166,6 +182,8 @@ class TrackFacts:
     thumb: str | None
     lyrics: str  # plain text, one line each
     familiar: Familiar = Familiar()
+    opening: bool = False  # ask about its first line, if that's one to ask about
+    hardness: float | None = None  # its place among the hits (None: by how familiar it is)
 
 
 @dataclass
@@ -318,6 +336,50 @@ def unfamiliarity[T](items: Sequence[T], familiar: Callable[[T], Familiar]) -> l
     return out
 
 
+def hits[T](
+    tracks: Sequence[T],
+    familiar: Callable[[T], Familiar],
+    song: Callable[[T], tuple[int, str]],
+    artists: Mapping[int, Familiar],
+) -> dict[Fixed, list[T]]:
+    """The tracks whose lyrics each level asks about, the best known first. How well known one
+    is comes from its popularity and its artist's, whichever is the lesser: a hit by an artist
+    few know is no easier than an obscure track by a famous one. The player's scrobbles only
+    decide between equals. `song`: a track's artist and title (a song that's on several
+    albums counts once)."""
+
+    def known(f: Familiar) -> tuple[float, int]:
+        return -f.popularity, -f.scrobbles
+
+    top = max(1.0, min(TOP_ARTISTS, TOP_SHARE * len(artists)))
+    artist_place = {
+        key: place / top
+        for place, key in enumerate(sorted(artists, key=lambda k: known(artists[k])), start=1)
+    }
+    # How far down each is, 1 being as far as the hardest level reaches.
+    down: dict[tuple[int, str], tuple[float, T]] = {}
+    share = max(1.0, TOP_SHARE * len(tracks))
+    for place, track in enumerate(sorted(tracks, key=lambda t: known(familiar(t))), start=1):
+        by = song(track)
+        if by[0] in artist_place:
+            down.setdefault(by, (max(artist_place[by[0]], place / share), track))
+    ranked = sorted(down.values(), key=lambda d: d[0])
+    least = min(HITS_LEAST, math.ceil(len(ranked) / 3))
+    out: dict[Fixed, list[T]] = {}
+    start = 0
+    for level, reach in REACH.items():
+        end = max(start + least, sum(1 for far, _ in ranked if far <= reach))
+        out[level] = [track for _, track in ranked[start:end]]
+        start = min(end, len(ranked))
+    return out
+
+
+def openings[T](level: Sequence[T]) -> Sequence[T]:
+    """The tracks of a level (the best known first) whose first line can be asked about."""
+    n = max(OPENINGS_LEAST, math.ceil(OPENING_SHARE * len(level)))
+    return level[: min(n, math.ceil(len(level) / 2))]
+
+
 # --- the questions ---------------------------------------------------------------------------
 
 
@@ -453,38 +515,74 @@ def folded(text: str) -> str:
     return " ".join(_NOT_WORDS.sub(" ", text.casefold()).split())
 
 
-def lyric_lines(track: TrackFacts) -> list[str]:
-    """The track's lines worth asking about: long enough to tell apart, not too long to read,
-    and without the track's title in them (that would give it away)."""
+def _gives_away(track: TrackFacts, line: str) -> bool:
+    """A line that has the track's title in it, or isn't sung ("[Chorus]")."""
     title = folded(track.title)
+    return line.startswith(("[", "(")) or bool(title and title in folded(line))
+
+
+def _words(line: str) -> int:
+    return len(folded(line).split())
+
+
+def lyric_lines(track: TrackFacts, count: int = 1) -> list[str]:
+    """The track's lines worth asking about, `count` in a row at a time: long enough to tell
+    apart, not too long to read, all different, and without the track's title in them (that
+    would give it away)."""
+    lines = [line.strip() for line in track.lyrics.splitlines()]
+    low, high = LINE_WORDS
     out: list[str] = []
-    for line in track.lyrics.splitlines():
-        line = line.strip()
-        words = len(folded(line).split())
-        if not (LINE_WORDS[0] <= words <= LINE_WORDS[1]):
+    for start in range(len(lines) - count + 1):
+        run = lines[start : start + count]
+        words = [_words(line) for line in run]
+        # (A short line is fine among others, but not all of them short; and none is empty.)
+        if min(words) < 1 or max(words) > high or sum(words) < low * min(count, 2):
             continue
-        if line.startswith(("[", "(")) or (title and title in folded(line)):
+        if any(_gives_away(track, line) for line in run) or len({*map(folded, run)}) < count:
             continue
-        if line not in out:
-            out.append(line)
+        if (text := "\n".join(run)) not in out:
+            out.append(text)
     return out
+
+
+def opening_line(track: TrackFacts, artist: str | None) -> str | None:
+    """The very first line, if it's one to ask about (some files start with a credit)."""
+    first = next((line for x in track.lyrics.splitlines() if (line := x.strip())), "")
+    if not (LINE_WORDS[0] <= _words(first) <= LINE_WORDS[1]) or _gives_away(track, first):
+        return None
+    if ":" in first or (artist and folded(artist) and folded(artist) in folded(first)):
+        return None
+    return first
 
 
 def lyrics_question(
     data: QuizData, track: TrackFacts, rng: random.Random, hard: float
 ) -> Question | None:
-    """ "Which track has this line?": the track, and three whose lyrics are known and don't
-    have it (the same artist's first, so the artist doesn't give it away)."""
-    lines = lyric_lines(track)
-    if not lines:
-        return None
-    line = rng.choice(lines)
-    wanted = folded(line)
+    """ "Which track has these lines?": more of them the easier it is, or a well-known track's
+    first line. The choices are the track, and three whose lyrics are known and have none of
+    the lines (the same artist's first, so the artist doesn't give it away)."""
+    by = data.artists.get(track.artist)
+    quote = opening_line(track, by.title if by else None) if track.opening else None
+    prompt = "Which track starts with this line?"
+    if quote is None:
+        most, least = LINES[tier(hard)]
+        runs: list[str] = []
+        for count in range(most, least - 1, -1):
+            if runs := lyric_lines(track, count):
+                break
+        if not runs:
+            return None
+        quote = rng.choice(runs)
+        prompt = "Which track has these lines?" if "\n" in quote else "Which track has this line?"
+    wanted = [folded(line) for line in quote.splitlines()]
     title = folded(track.title)
+
+    def has_none(t: TrackFacts) -> bool:
+        lyrics = folded(t.lyrics)
+        return not any(line in lyrics for line in wanted)
+
     others = [
-        t
-        for t in data.tracks
-        if t.key != track.key and folded(t.title) != title and wanted not in folded(t.lyrics)
+        t for t in data.tracks if t.key != track.key and folded(t.title) != title and has_none(t)
     ]
     same = [t for t in others if t.artist == track.artist]
     rest = [t for t in others if t.artist != track.artist]
@@ -509,8 +607,8 @@ def lyrics_question(
     choices, answer = _shuffled(choice(track), [choice(t) for t in wrong], rng)
     return Question(
         kind="lyrics",
-        prompt="Which track has this line?",
-        quote=line,
+        prompt=prompt,
+        quote=quote,
         choices=choices,
         answer=answer,
         subject=f"track:{track.key}",
@@ -782,6 +880,11 @@ def make_bank(data: QuizData, rng: random.Random | None = None) -> list[Question
     for kind in data.ready():
         subjects = _all_subjects(data, kind)
         hardness = unfamiliarity(subjects, lambda s: s.familiar)
+        if kind == "lyrics":
+            hardness = [
+                h if t.hardness is None else t.hardness
+                for t, h in zip(subjects, hardness, strict=True)
+            ]
         ranked = sorted(range(len(subjects)), key=lambda i: hardness[i])
         # BANK_EACH slices from the most familiar to the least: a question from each.
         slices = min(BANK_EACH, len(ranked))

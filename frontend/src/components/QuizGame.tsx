@@ -256,7 +256,7 @@ export function QuizGame({
                 </div>
               )}
               <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
-              {question.quote && <blockquote className="max-w-lg font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
+              {question.quote && <blockquote className="max-w-lg whitespace-pre-line font-display text-xl italic text-muted">“{question.quote}”</blockquote>}
             </div>
           )}
           <ul className="grid gap-3 sm:grid-cols-2">

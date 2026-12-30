@@ -77,7 +77,7 @@ def test_a_lyrics_question_proves_its_wrong_choices() -> None:
         ],
     )
     for seed in range(30):
-        q = quiz.lyrics_question(data, data.tracks[0], seeded(seed), "easy")
+        q = quiz.lyrics_question(data, data.tracks[0], seeded(seed), quiz.HARDNESS["hard"])
         assert q is not None
         assert q.choices[q.answer].label == "Karma Police"
         assert q.quote in {"This is what you get", "When you mess with us"}
@@ -86,6 +86,113 @@ def test_a_lyrics_question_proves_its_wrong_choices() -> None:
             assert "Live Karma" not in labels
         # The artist's own tracks first: Lucky's always there.
         assert "Lucky" in labels
+
+
+def _known(n: int) -> TrackFacts:
+    return TrackFacts(n, f"Song {n}", n % 200, None, "", Familiar(popularity=n))
+
+
+def _hits(tracks: list[TrackFacts], artists: dict[int, Familiar]) -> dict[quiz.Fixed, list[int]]:
+    found = quiz.hits(tracks, lambda t: t.familiar, lambda t: (t.artist, t.title), artists)
+    return {level: [t.key for t in level_tracks] for level, level_tracks in found.items()}
+
+
+def test_lyrics_are_only_asked_about_for_hits() -> None:
+    # 2,000 artists, the first 200 the best known, with 20,000 tracks between them.
+    artists = {n: Familiar(popularity=5000 - n) for n in range(2000)}
+    levels = _hits([_known(n) for n in range(20_000)], artists)
+    reach = {"easy": (25, 19_500), "medium": (50, 19_000), "hard": (100, 18_000)}
+    for level, keys in levels.items():
+        artist, track = reach[level]
+        assert len(keys) >= quiz.HITS_LEAST
+        assert all(k % 200 < artist and k >= track for k in keys)
+    # Each takes over where the one before ends.
+    assert not set(levels["easy"]) & set(levels["medium"])
+    assert not set(levels["medium"]) & set(levels["hard"])
+    assert not any(k % 200 < 25 and k >= 19_500 for k in levels["medium"] + levels["hard"])
+
+
+def test_the_hits_of_a_small_library() -> None:
+    # Too few for a tenth to be anything to ask about: a third each, the best known first.
+    artists = {n: Familiar(popularity=9 - n) for n in range(3)}
+    tracks = [
+        TrackFacts(n, f"Song {n}", n % 3, None, "", Familiar(popularity=100 - n)) for n in range(9)
+    ]
+    levels = _hits(tracks, artists)
+    assert sorted(k for keys in levels.values() for k in keys) == list(range(9))
+    assert {len(keys) for keys in levels.values()} == {3}
+    assert levels["easy"][0] == 0
+    # Without anyone's counts, what the player plays decides.
+    plays = [TrackFacts(n, f"Song {n}", 0, None, "", Familiar(scrobbles=n)) for n in range(6)]
+    assert _hits(plays, {0: Familiar()})["easy"] == [5, 4]
+    # A song on two albums is one song.
+    twice = [*plays, TrackFacts(9, "Song 5", 0, None, "", Familiar(scrobbles=1))]
+    assert 9 not in {k for keys in _hits(twice, {0: Familiar()}).values() for k in keys}
+    assert _hits([], {}) == {"easy": [], "medium": [], "hard": []}
+
+
+SUNG = """[Verse 1]
+Six in the morning and the kettle's on
+The cat has stolen my chair
+Oh no
+The window's open and the rain comes in
+
+Slow Kettle, sing to me
+Nobody's hurrying anywhere
+"""
+
+
+def _sung(opening: bool = False) -> QuizData:
+    others = [
+        TrackFacts(n, f"Other {n}", 1, None, f"Something else entirely {n}") for n in range(2, 6)
+    ]
+    asked = TrackFacts(1, "Slow Kettle", 1, None, SUNG.partition("\n")[2], opening=opening)
+    return QuizData(artists={1: ArtistFacts(1, "Mumbling Feet", None)}, tracks=[asked, *others])
+
+
+def test_easier_levels_show_more_lines() -> None:
+    data = _sung()
+    for level, lines in {"easy": 4, "medium": 2, "hard": 1}.items():
+        for seed in range(20):
+            q = quiz.lyrics_question(data, data.tracks[0], seeded(seed), quiz.HARDNESS[level])
+            assert q is not None and q.quote is not None
+            assert len(q.quote.splitlines()) == lines
+            assert "Slow Kettle" not in q.quote and "" not in q.quote.splitlines()
+            assert q.prompt == (
+                "Which track has this line?" if lines == 1 else "Which track has these lines?"
+            )
+    # Never a run over an empty line, a heading, the title, or the same line twice.
+    track = TrackFacts(1, "Slow Kettle", 1, None, SUNG)
+    assert quiz.lyric_lines(track, 4) == ["\n".join(SUNG.splitlines()[1:5])]
+    again = TrackFacts(1, "Hey", 1, None, "Round and round we go\nRound and round we go")
+    assert quiz.lyric_lines(again, 2) == []
+
+
+def test_a_known_first_line_is_asked_about_by_itself() -> None:
+    data = _sung(opening=True)
+    for level in quiz.HARDNESS.values():
+        q = quiz.lyrics_question(data, data.tracks[0], seeded(1), level)
+        assert q is not None
+        assert q.prompt == "Which track starts with this line?"
+        assert q.quote == "Six in the morning and the kettle's on"
+    # Not a heading, a credit, or a line with the title or the artist in it.
+    for first in (
+        "[Verse 1]",
+        "Words by: someone or other",
+        "Here's Slow Kettle for you",
+        "We are the Mumbling Feet tonight",
+        "Oh no",
+    ):
+        track = TrackFacts(1, "Slow Kettle", 1, None, f"{first}\nThe cat has stolen my chair")
+        assert quiz.opening_line(track, "Mumbling Feet") is None
+
+
+def test_a_wrong_choice_has_none_of_the_lines() -> None:
+    data = _sung()
+    data.tracks.append(TrackFacts(9, "Cover", 1, None, "The cat has stolen my chair\nLa la"))
+    for seed in range(20):
+        q = quiz.lyrics_question(data, data.tracks[0], seeded(seed), quiz.HARDNESS["easy"])
+        assert q is not None and "Cover" not in {c.label for c in q.choices}
 
 
 def test_lines_with_the_title_in_them_are_not_asked() -> None:

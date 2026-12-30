@@ -1166,6 +1166,25 @@ with the TV window open) from one to the next.
 - The players' names are kept in the browser (`game-players`), so the next game starts with
   the same people.
 
+## The quiz's lyrics questions (30 Dec)
+
+They were too hard: one random line, from tracks a third of the way down the library or further.
+Now, whatever the level, they're only about hits (`quiz.hits`):
+
+- **Which tracks**: those among the library's most popular tenth, by artists among its most
+  popular tenth (100 at most). Easy reaches a quarter of the way into both, Medium half, and Hard
+  all of it, and each level takes over where the one before ends. Popularity decides; the player's
+  scrobbles only settle ties. A level goes on until it has 24 tracks, so a small library has some
+  too. A song on several albums counts once.
+- **How much is shown**: four lines in a row on Easy, two on Medium, one on Hard (`LINES`), never
+  over a gap, and never with the title in them. Fewer where a track has no such run.
+- **First lines**: up to half the tracks read for a game are from the level's biggest (5%, at least
+  12), and those are asked about by their very first line alone: "Which track starts with this
+  line?".
+- **Adaptive** uses the same three levels, one after the other, as how hard a question is.
+
+Lines come in `quote`, one per line of text.
+
 ## Offline quiz packs (24 Dec)
 
 The iPhone app keeps games of the quiz ready, to play with no connection, and sends them back

@@ -203,7 +203,7 @@ function Quiz({ view }: { view: TvQuiz }) {
         )}
         <div className="min-w-0 flex-1 space-y-[1.5vw]">
           <h1 className="font-display text-[3.6vw] font-extrabold leading-[1.1] tracking-tight">{q.prompt}</h1>
-          {q.quote && <blockquote className="font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>}
+          {q.quote && <blockquote className="whitespace-pre-line font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>}
         </div>
       </div>
       <ul className="grid grid-cols-2 gap-[1.4vw]">
