@@ -3,6 +3,7 @@ web app, and play queues kept here instead of by Plex."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import time
 from pathlib import Path
@@ -504,6 +505,76 @@ async def test_plays_and_ratings_are_kept_here(
     assert (await _scanned(owner))["tracks"] == 5
     assert (await _keys(sid))["Glory Box"] == keys["Glory Box"]
     assert await state("Glory Box") == (10.0, 2, 0)
+
+
+@pytest.mark.db
+async def test_plays_with_no_connection_are_told_later(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/libraries/{mine}/player"
+    phone = {**HEAD, "User-Agent": "HumpbackiOS/0.5 (iPhone; iOS 27.3)"}
+    now = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    flight = now - dt.timedelta(hours=5)
+
+    async def tell(*plays: tuple[int, dt.datetime]) -> None:
+        told = await owner.post(
+            f"{base}/plays",
+            json={"plays": [{"item_key": k, "started_at": at.isoformat()} for k, at in plays]},
+            headers=phone,
+        )
+        assert told.status_code == 204, told.text
+
+    async def listens() -> list[tuple[Any, ...]]:
+        rows = await _rows("SELECT track_name, listened_at, client FROM listens ORDER BY id")
+        return [tuple(row) for row in rows]
+
+    # In the history from when they started, by the player that told them. A track that isn't
+    # in the library is passed over, and a clock that's ahead gives now at the latest.
+    glory, mysterons = keys["Glory Box"], keys["Mysterons"]
+    plays = [
+        (mysterons, flight + dt.timedelta(minutes=1)),
+        (glory, flight),
+        (999_999_999, flight),
+    ]
+    await tell(*plays)
+    app_name = "Humpback iOS v. 0.5"
+    heard = [
+        ("Glory Box", flight, app_name),
+        ("Mysterons", flight + dt.timedelta(minutes=1), app_name),
+    ]
+    assert await listens() == heard
+
+    # Told again (the answer was lost), a moment off or not: there already.
+    await tell(*plays)
+    await tell((glory, flight + dt.timedelta(seconds=9)))
+    assert await listens() == heard
+
+    # They were last played then, not when it was told; and a play since then stays the last.
+    async def last(key: int) -> tuple[Any, ...]:
+        async with get_sessionmaker()() as db:
+            row = await db.execute(
+                select(UserItemState.view_count, UserItemState.last_viewed_at).where(
+                    UserItemState.library_id == sid, UserItemState.item_key == key
+                )
+            )
+            return tuple(row.one())
+
+    assert await last(glory) == (1, flight)
+    before = flight - dt.timedelta(days=1)
+    await tell((glory, before))
+    assert await last(glory) == (2, flight)
+    await tell((glory, now + dt.timedelta(days=2)))
+    assert (await listens())[-1][1] < now + dt.timedelta(minutes=5)
+
+    # With history off, nothing's kept.
+    counted = len(await listens())
+    await owner.put("/api/auth/me/preferences", json={"player": {"history": False}}, headers=CSRF)
+    await tell((mysterons, before))
+    assert len(await listens()) == counted
 
 
 @pytest.mark.db
