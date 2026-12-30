@@ -117,5 +117,21 @@ export function fade(from: string, to: string, out: boolean): CSSProperties {
   return { maskImage: `linear-gradient(to bottom, ${stops.join(', ')})` }
 }
 
+/** The mirrored copy fading out below the picture, down to nothing: whatever is behind the page
+ *  (its colour, the cover's colours, or covers) shows through, so there's no line where it ends.
+ *  A tenth fainter over the first 60 px, then evenly less, on top of the eased fade. */
+export const heroReach: CSSProperties = (() => {
+  const steps = 16
+  const settles = 60
+  const stops = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps
+    const y = t * HERO_REACH
+    const eased = 1 - t * t * (3 - 2 * t)
+    const less = y < settles ? (0.1 * y) / settles : 0.1 + (0.9 * (y - settles)) / (HERO_REACH - settles)
+    return `rgb(0 0 0 / ${(eased * (1 - less)).toFixed(3)}) calc(100% - ${Math.round(HERO_REACH - y)}px)`
+  })
+  return { maskImage: `linear-gradient(to bottom, ${stops.join(', ')})` }
+})()
+
 /** The foot of a header's picture fading into what's behind it. */
 export const heroFoot = fade(`${FOOT_FADE * 100}%`, '100%', true)
