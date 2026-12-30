@@ -1,7 +1,10 @@
+import type { CSSProperties } from 'react'
+
 /** How tall an artist's picture is at the top of their page in Play (px), by the window's
- * width: as `h-[clamp(12rem,30vw,21rem)]`. */
+ * width. (From the top of the page, behind the link back, and its foot fades away: so taller
+ * than what's seen clearly.) */
 export function heroBase(windowWidth: number, rem = 16): number {
-  return Math.min(21 * rem, Math.max(12 * rem, windowWidth * 0.3))
+  return Math.min(27 * rem, Math.max(18 * rem, windowWidth * 0.32))
 }
 
 /** The middle size: this much taller than the usual one. */
@@ -88,3 +91,24 @@ export function heroWindow(
   const top = spot === null ? slack * 0.3 : Math.min(Math.max(spot * height - kept / 2, 0), slack)
   return { left, top, width: wide, height: kept }
 }
+
+/** How far below an artist's picture its mirrored copy carries on behind the page, fading out
+ *  (px). (These are the iPhone app's own: HeaderLook in its PageParts.swift.) */
+export const HERO_REACH = 170
+/** Where the picture's foot starts blurring, and where it starts fading (of its height). */
+export const FOOT_BLUR = 0.65
+const FOOT_FADE = 0.8
+
+/** A mask from clear to solid (or `out`, solid to clear) between two heights, eased so there's
+ *  no line where it starts. */
+export function fade(from: string, to: string, out: boolean): CSSProperties {
+  const stops = Array.from({ length: 9 }, (_, i) => {
+    const t = i / 8
+    const eased = t * t * (3 - 2 * t)
+    return `rgb(0 0 0 / ${(out ? 1 - eased : eased).toFixed(3)}) calc(${from} + (${to} - ${from}) * ${t})`
+  })
+  return { maskImage: `linear-gradient(to bottom, ${stops.join(', ')})` }
+}
+
+/** The foot of a header's picture fading into what's behind it. */
+export const heroFoot = fade(`${FOOT_FADE * 100}%`, '100%', true)

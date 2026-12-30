@@ -266,7 +266,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
     // (Play: the page is the window's width, but never wider than the bio's three columns
     // with the widgets beside them.)
     <div className={play ? 'mx-auto max-w-[165rem]' : undefined}>
-      <BackLink to="/library/artists" label="Library" />
+      <BackLink to="/library/artists" label="Library" over={play && heroPicture(a) !== null} />
       <ArtistSteps libraryId={libraryId} artistKey={artistKey} />
       {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
       {play && <ArtistHero key={`${a.item_key}:${JSON.stringify(a.fanart ?? null)}`} libraryId={libraryId} artist={a} />}

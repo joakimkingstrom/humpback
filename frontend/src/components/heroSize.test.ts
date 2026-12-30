@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from './heroSize'
 
-it('is as tall as the page’s header was, by the window', () => {
-  expect(heroBase(500)).toBe(192)
-  expect(heroBase(1000)).toBe(300)
-  expect(heroBase(2000)).toBe(336)
+it('is taller in a wider window, within limits', () => {
+  expect(heroBase(500)).toBe(288)
+  expect(heroBase(1000)).toBe(320)
+  expect(heroBase(2000)).toBe(432)
 })
 
 it('offers the sizes the picture allows', () => {
