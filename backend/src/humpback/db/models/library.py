@@ -439,6 +439,9 @@ class AlbumColour(Base):
     # Its liveliest colour (cover_colours.accent_colour), for the apps' colours from what's
     # playing; none for a cover without colour (black, grey, white).
     accent: Mapped[str | None] = mapped_column(String(7))
+    # How much of it is about one colour, 0-1 (cover_colours.plain_share): the quiz leaves out the
+    # all but plain ones.
+    plain: Mapped[float | None] = mapped_column(Float)
     # cover_colours.METHOD it was worked out with (older: worked out again).
     method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     checked_at: Mapped[dt.datetime]

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import cast
 
 import httpx
+import numpy as np
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -34,7 +35,8 @@ AT_ONCE = 6
 # 2: clusters added up by family, colourfulness as chroma (white covers with dark text
 # were black, cream ones red); and how light the whole cover is.
 # 3: the accent too.
-METHOD = 3
+# 4: how much of it is one colour too.
+METHOD = 4
 CLUSTERS = 8
 # Chroma (0-1) from which a cluster is clearly colourful, and how big a share of the
 # biggest neutral family it needs to win over it.
@@ -50,6 +52,7 @@ class Colour:
     lightness: float  # 0-1
     brightness: float = 0.5  # 0-1: how light the whole cover is (relative luminance)
     accent: str | None = None  # its liveliest colour (`accent_colour`)
+    plain: float | None = None  # 0-1: how much of the cover is one colour (`plain_share`)
 
 
 @dataclass(frozen=True)
@@ -76,7 +79,8 @@ def main_colour(image_bytes: bytes) -> Colour:
     wins (a red logo on a black sleeve stays black; half orange, half grey reads as orange).
     The colour is the family's biggest cluster."""
     with Image.open(io.BytesIO(image_bytes)) as opened:
-        image = opened.convert("RGB").resize((32, 32))
+        whole = opened.convert("RGB")
+    image = whole.resize((32, 32))
     accent = accent_colour(image)
     quantized = image.quantize(colors=CLUSTERS, method=Image.Quantize.MEDIANCUT)
     palette = quantized.getpalette() or []
@@ -112,7 +116,17 @@ def main_colour(image_bytes: bytes) -> Colour:
         round(main.lightness, 3),
         round(brightness, 3),
         accent,
+        round(plain_share(whole), 3),
     )
+
+
+def plain_share(image: Image.Image) -> float:
+    """How much of a cover is about one colour (0-1): its pixels near its middle one. An
+    all but plain cover (`PLAIN`) isn't one to recognise an album by, so the quiz leaves it out."""
+    small = image.resize((THUMB, THUMB), Image.Resampling.BOX).convert("LAB")
+    pixels = np.asarray(small, np.float32).reshape(-1, 3)
+    away = np.linalg.norm(pixels - np.median(pixels, axis=0), axis=1)
+    return float((away < SAME_COLOUR).mean())
 
 
 # The accent: hues in twelve buckets of 30 degrees; a pixel counts by how saturated it is
@@ -122,6 +136,12 @@ ACCENT_SATURATION = 0.25
 ACCENT_DARKEST = 0.12
 ACCENT_LIGHTEST = 0.92
 ACCENT_LEAST = 2.0
+
+# How far from a cover's usual colour a pixel can be and still count as that colour (in LAB, 0-255
+# a channel), and the share of them from which a cover is all but plain: nothing much to
+# recognise it by (Back in Black is 0.92, The Velvet Underground & Nico's banana 0.75).
+SAME_COLOUR = 12.0
+PLAIN = 0.9
 
 
 def accent_colour(image: Image.Image) -> str | None:
@@ -275,6 +295,7 @@ async def colour_covers(
                 "lightness": c.lightness if c else None,
                 "brightness": c.brightness if c else None,
                 "accent": c.accent if c else None,
+                "plain": c.plain if c else None,
                 "method": METHOD,
                 "checked_at": now,
             }
@@ -295,6 +316,7 @@ async def colour_covers(
                             "lightness",
                             "brightness",
                             "accent",
+                            "plain",
                             "method",
                             "checked_at",
                         )
