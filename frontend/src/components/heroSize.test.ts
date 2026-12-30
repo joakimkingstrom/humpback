@@ -32,7 +32,7 @@ it('starts at the size chosen, or the nearest the picture allows', () => {
 
 it('shows the part chosen, and grows from it both ways until an edge', () => {
   // A picture 1,000 tall in a header 300 tall: 700 to spare.
-  expect(heroPosition(1000, 300, null)).toBe(30) // (nothing chosen: nearer the top, as ever)
+  expect(heroPosition(1000, 300, null)).toBe(52) // (nothing chosen: about the middle)
   // The middle of what shows is half way down: 350 to 650.
   expect(heroPosition(1000, 300, 0.5)).toBeCloseTo((350 / 700) * 100)
   // Half as tall again, from the same spot: 275 to 725, equally up and down.

@@ -407,7 +407,7 @@ const POPULAR = 5
 
 /** In the real header (px): the room beside what's in it, and under it. */
 const INSET = 20
-const FOOT = 12
+const FOOT = 16
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(Math.max(v, low), high)
 
@@ -562,7 +562,6 @@ function HeaderPreview({
               />
             </div>
           )}
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 to-transparent to-75%" />
           <div
             className="pointer-events-none absolute flex items-end"
             style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(FOOT) }}

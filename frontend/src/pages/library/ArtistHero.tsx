@@ -1,5 +1,15 @@
 import { menuProps } from '../../player/quickMenu'
-import { HERO_LOGO, HERO_REACH, heroFoot, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../../components/heroSize'
+import {
+  HERO_LOGO,
+  HERO_PART,
+  HERO_REACH,
+  heroFoot,
+  heroBase,
+  heroPosition,
+  heroSizeOf,
+  heroStart,
+  heroSteps,
+} from '../../components/heroSize'
 import { start as startPlaying } from '../../player/playingOn'
 import { usePlayerSettings, useSetPreferences } from '../../api/hooks'
 import { useLayoutEffect, useEffect, useMemo, useState } from 'react'
@@ -85,7 +95,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
     <div
       ref={setBox}
       {...menu}
-      className={`relative mb-10 ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      className={`relative mb-4 ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
       style={{ ...menu.style, height: Math.max(height - room.top, 128) }}
     >
       <div
@@ -122,7 +132,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             position={
               natural && room.width && a.fanart?.spot != null
                 ? `50% ${heroPosition((room.width * natural.h) / natural.w, height, a.fanart.spot)}%`
-                : '50% 30%'
+                : `50% ${HERO_PART}%`
             }
             shown={shown}
             moving={chosen !== null}
@@ -133,12 +143,12 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
           />
         )}
-        {/* (A little darker where the logo and the buttons are; and below them mostly the page's own
-            colour, so the text there reads as it does anywhere else.) */}
+        {/* (Below the picture mostly the page's own colour, so the text there reads as it does
+            anywhere else.) */}
         <div
           className="absolute inset-0 [--veil:50%] in-data-[theme=light]:[--veil:80%]"
           style={{
-            background: `linear-gradient(to bottom, transparent ${height * 0.4}px, rgb(0 0 0 / 0.4) ${height - 45}px, color-mix(in srgb, var(--color-bg) var(--veil), transparent) ${height + 25}px, var(--color-bg))`,
+            background: `linear-gradient(to bottom, transparent ${height - 45}px, color-mix(in srgb, var(--color-bg) var(--veil), transparent) ${height + 60}px, var(--color-bg))`,
           }}
         />
       </div>
@@ -208,7 +218,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
           </button>
         </Tooltip>
       )}
-      <div className="absolute inset-x-0 bottom-3 flex items-end justify-between gap-4">
+      <div className="absolute inset-x-0 bottom-4 flex items-end justify-between gap-4">
         {logo ? (
           <TrimmedLogo
             src={`${fanart}/logo${stamp}`}
@@ -232,7 +242,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
               type="button"
               aria-label={`Shuffle ${a.title}`}
               onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.item_key, shuffle: true }, a.title)}
-              className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
+              className={`${round} size-11 bg-black/35 text-white backdrop-blur`}
             >
               <svg
                 viewBox="0 0 24 24"

@@ -32,7 +32,7 @@ export function HeroPhoto({
       <div className="absolute inset-0" style={fade(`calc(100% - ${HERO_REACH}px)`, '100%', true)}>
         {/* (Blurred as one, so there's no line where the two meet; wider than the page, so its
             sides don't fade.) */}
-        <div className="absolute -inset-x-[6%] top-0" style={{ filter: 'blur(50px)' }}>
+        <div className="absolute -inset-x-[6%] top-0" style={{ filter: 'blur(50px) saturate(125%)' }}>
           <img src={src} alt="" className={picture} style={placed} />
           <img src={src} alt="" className={`${picture} -scale-y-100`} style={placed} />
         </div>

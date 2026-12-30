@@ -24,18 +24,21 @@ export function heroSteps(width: number, base: number, natural: { w: number; h: 
   return [base, Math.round(base * LARGER), whole]
 }
 
+/** Which part of a picture shows when the owner chose none (per cent). */
+export const HERO_PART = 52
+
 /**
  * How far down the room left over a header's picture is shown (per cent, as CSS's
  * `object-position` has it), for a picture `pictureHeight` tall at the header's width, in a
  * header `shownHeight` tall. `spot` is which part the owner chose: how far down the picture
  * the middle of the header's usual size is (0 to 1). A taller header grows from the same
  * spot, equally up and down, and past an edge of the picture only the other way. With no
- * spot: nearer the top than the middle, as it always was.
+ * spot: about the middle.
  */
 export function heroPosition(pictureHeight: number, shownHeight: number, spot: number | null | undefined): number {
   const slack = pictureHeight - shownHeight
   if (slack <= 0) return 50
-  if (spot === null || spot === undefined) return 30
+  if (spot === null || spot === undefined) return HERO_PART
   return (Math.min(Math.max(spot * pictureHeight - shownHeight / 2, 0), slack) / slack) * 100
 }
 
@@ -93,8 +96,8 @@ export function heroWindow(
 }
 
 /** How far below an artist's picture its mirrored copy carries on behind the page, fading out
- *  (px). (These are the iPhone app's own: HeaderLook in its PageParts.swift.) */
-export const HERO_REACH = 170
+ *  (px). */
+export const HERO_REACH = 445
 /** Where the picture's foot starts blurring, and where it starts fading (of its height). */
 export const FOOT_BLUR = 0.65
 const FOOT_FADE = 0.8
