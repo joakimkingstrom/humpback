@@ -144,14 +144,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
             onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
           />
         )}
-        {/* (Below the picture the page's own colour, more and more of it; and a little shade at the
-            very top.) */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `linear-gradient(to bottom, transparent ${height - 45}px, color-mix(in srgb, var(--color-bg) 10%, transparent) ${height + 60}px, var(--color-bg))`,
-          }}
-        />
+        {/* (A little shade at the very top.) */}
         <div className="absolute inset-x-0 top-0 h-35 bg-gradient-to-b from-black/10 to-transparent" />
       </div>
       {!src && (
