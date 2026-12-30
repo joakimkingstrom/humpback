@@ -22,15 +22,19 @@ on:
 
 permissions:
   contents: read
+  packages: read # (the tests' database: ci-postgres.yml)
 
 jobs:
   backend:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Docker Hub's official image, from Amazon's copy of it: Docker Hub refuses anonymous
-        # pulls from GitHub's shared runners once they've had their share.
-        image: public.ecr.aws/docker/library/postgres:18-alpine
+        # Docker Hub's official image, from our own copy of it (ci-postgres.yml): Docker Hub and
+        # Amazon refuse GitHub's shared runners once they've had their share.
+        image: ghcr.io/joakimkingstrom/humpback-ci-postgres:18-alpine
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
         env:
           POSTGRES_USER: humpback
           POSTGRES_PASSWORD: humpback
@@ -128,9 +132,12 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     services:
       postgres:
-        # Docker Hub's official image, from Amazon's copy of it: Docker Hub refuses anonymous
-        # pulls from GitHub's shared runners once they've had their share.
-        image: public.ecr.aws/docker/library/postgres:18-alpine
+        # Docker Hub's official image, from our own copy of it (ci-postgres.yml): Docker Hub and
+        # Amazon refuse GitHub's shared runners once they've had their share.
+        image: ghcr.io/joakimkingstrom/humpback-ci-postgres:18-alpine
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
         env:
           POSTGRES_USER: humpback
           POSTGRES_PASSWORD: humpback

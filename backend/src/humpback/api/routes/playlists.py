@@ -16,6 +16,7 @@ from humpback import music_folders, tidal
 from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
 from humpback.api.routes.libraries import get_connection, writing_client
+from humpback.api.routes.library.parts import credited
 from humpback.api.schemas import (
     MusicFolderPick,
     OtherPlaylistOut,
@@ -236,6 +237,9 @@ async def preview(
     conn = await get_connection(db, user, library_id)
     songs, matched = await select_songs(db, conn, definition, random.Random())  # noqa: S311
     summary = summarise(songs)
+    by = await credited(
+        db, user.id, conn, {(s.artist, s.artist_key) for s in songs[:PREVIEW_SONGS]}
+    )
     return PlaylistPreviewOut(
         matched=matched,
         count=summary["count"],
@@ -247,6 +251,7 @@ async def preview(
                 item_key=s.item_key,
                 title=s.title,
                 artist=s.artist,
+                artist_parts=by.get((s.artist, s.artist_key), []),
                 artist_key=s.artist_key,
                 album=s.album,
                 thumb=s.thumb,
@@ -437,6 +442,9 @@ async def playlist_songs(
         )
         for t, artist, album, thumb, rating in rows
     }
+    by = await credited(db, user.id, conn, {(s.artist, s.artist_key) for s in found.values()})
+    for song in found.values():
+        song.artist_parts = by.get((song.artist, song.artist_key), [])
     return PlaylistSongsOut(songs=[found[k] for k in keys if k in found], built=True)
 
 

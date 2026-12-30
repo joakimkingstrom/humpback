@@ -19,7 +19,17 @@ import { isPluginTab, usePicturePlugins, type PluginTab } from '../api/plugins'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useMe, useOwnLibrary, usePlayerSettings } from '../api/hooks'
 import { useHeaderLogoAsSource, useRoundLogoForHeader } from '../api/sameLogo'
-import { HERO_LOGO, heroBase, heroMostZoom, heroPosition, heroStart, heroSteps, heroWindow, type HeroSize } from '../components/heroSize'
+import {
+  HERO_LOGO,
+  heroBase,
+  heroFoot,
+  heroMostZoom,
+  heroPosition,
+  heroStart,
+  heroSteps,
+  heroWindow,
+  type HeroSize,
+} from '../components/heroSize'
 import { FilePicker } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { LockIcon, PickAgainIcon } from '../components/LockIcon'
@@ -395,15 +405,16 @@ function Choices({
 /** How many of the most popular are listed first (and "random popular" picks from). */
 const POPULAR = 5
 
-/** In the real header (px): the room around what's in it. */
+/** In the real header (px): the room beside what's in it, and under it. */
 const INSET = 20
+const FOOT = 0
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(Math.max(v, low), high)
 
 /**
  * The header as it will look, in small: the picture at the header's shape (as wide as the
- * page is now, as tall as the size chosen makes it), the logo over it where it will sit
- * (else the name). The size starts at the one the person has set; changing it here is
+ * page is now, as tall as the size chosen makes it), its foot fading into a blur as it does
+ * there, and the logo over it where it will sit (else the name). The size starts at the one the person has set; changing it here is
  * only for looking. The picture is dragged to choose which part shows (up and down; and
  * sideways once zoomed in), and zoomed into as far as it's big enough for; the sliders
  * under it do the same. The part is chosen for the usual size: taller sizes grow from it.
@@ -450,6 +461,17 @@ function HeaderPreview({
   const movable = Boolean(seen && cut && whole > base + 8)
   // (Of the preview's own width: everything in it is as much smaller as the preview is.)
   const scaled = (px: number) => `${((px / page) * 100).toFixed(3)}cqw`
+  const placed = {
+    className: seen && cut ? 'absolute max-w-none' : 'absolute inset-0 size-full object-cover',
+    style:
+      seen && cut
+        ? {
+            width: `${(seen.w / cut.width) * 100}%`,
+            left: `${(-cut.left / cut.width) * 100}%`,
+            top: `${((-band(height) / cut.width) * 100).toFixed(3)}cqw`,
+          }
+        : undefined,
+  }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -522,48 +544,49 @@ function HeaderPreview({
           onPointerUp={() => setDrag(null)}
           onPointerCancel={() => setDrag(null)}
         >
+          {seen && <img src={seen.src} alt="" draggable={false} {...placed} className={`${placed.className} blur-md`} />}
           {there && (
-            <img
-              key={src}
-              src={src}
-              alt={`${title}’s header picture`}
-              draggable={false}
-              onLoad={(e) => {
-                const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-                if (w && h) setNatural({ src, w, h })
-              }}
-              onError={() => setGone((g) => ({ ...g, picture: src }))}
-              className={seen && cut ? 'absolute max-w-none' : 'absolute inset-0 size-full object-cover'}
-              style={
-                seen && cut
-                  ? {
-                      width: `${(seen.w / cut.width) * 100}%`,
-                      left: `${(-cut.left / cut.width) * 100}%`,
-                      top: `${((-band(height) / cut.width) * 100).toFixed(3)}cqw`,
-                    }
-                  : undefined
-              }
-            />
+            <div className="absolute inset-0" style={heroFoot}>
+              <img
+                key={src}
+                src={src}
+                alt={`${title}’s header picture`}
+                draggable={false}
+                onLoad={(e) => {
+                  const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+                  if (w && h) setNatural({ src, w, h })
+                }}
+                onError={() => setGone((g) => ({ ...g, picture: src }))}
+                className={placed.className}
+                style={placed.style}
+              />
+            </div>
           )}
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
           <div
             className="pointer-events-none absolute flex items-end"
-            style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(INSET) }}
+            style={{ left: scaled(INSET), right: scaled(INSET), bottom: scaled(FOOT) }}
           >
-            {logo && gone.logo !== logo ? (
-              <img
-                key={logo}
-                src={logo}
-                alt={`${title}’s logo`}
-                onError={() => setGone((g) => ({ ...g, logo }))}
-                className="min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-                style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+            <div className="relative isolate flex min-w-0">
+              <span
+                aria-hidden
+                className="absolute -z-10 bg-black/34"
+                style={{ inset: `-${scaled(12)} -${scaled(12)} 0`, borderRadius: scaled(32), filter: `blur(${scaled(39)})` }}
               />
-            ) : (
-              <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
-                {title}
-              </span>
-            )}
+              {logo && gone.logo !== logo ? (
+                <img
+                  key={logo}
+                  src={logo}
+                  alt={`${title}’s logo`}
+                  onError={() => setGone((g) => ({ ...g, logo }))}
+                  className="min-w-0 max-w-[60cqw] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+                  style={{ maxHeight: scaled(HERO_LOGO[player.artist_logo ?? 'standard']) }}
+                />
+              ) : (
+                <span className="min-w-0 truncate font-display font-bold text-white" style={{ fontSize: scaled(36) }}>
+                  {title}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>

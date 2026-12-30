@@ -35,7 +35,7 @@ from humpback.api.deps import (
 )
 from humpback.api.routes import shared_libraries, tracks
 from humpback.api.routes.libraries import get_connection, playing_client
-from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
+from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows, credited
 from humpback.api.routes.player_remote import command_out, player_name
 from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
@@ -184,6 +184,9 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    by = await credited(
+        db, conn.user_id, conn, {(i.artist, i.artist_item_key) for i in queue.items}
+    )
     talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
@@ -201,6 +204,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "artist_parts": by.get((i.artist, i.artist_item_key), []),
                     "music_from": talk.get(i.item_key, (None, None))[0],
                     "music_until": talk.get(i.item_key, (None, None))[1],
                 }

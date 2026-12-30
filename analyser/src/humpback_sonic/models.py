@@ -9,6 +9,8 @@ rather than silently giving different numbers.
 - CLAP (laion/clap-htsat-unfused), as exported to ONNX by Xenova on Hugging Face: Apache 2.0.
 - YAMNet (AudioSet's sound events, for talk at a track's edges), as Essentia converted it:
   Apache 2.0.
+- PP-OCRv4's text detection (PaddleOCR, for the words on album covers), as exported to ONNX by
+  RapidOCR: Apache 2.0.
 """
 
 from __future__ import annotations
@@ -103,6 +105,14 @@ TEXT_FILES = (
         f"{_CLAP}/tokenizer.json",
         "dc239041d98de27ffc3975473a1a23e3db4c937b23c138c38bbc66588bd247e5",
     ),
+)
+
+# Only for the words on album covers (humpback_sonic.covers).
+WRITING_FILE = File(
+    "pp-ocrv4-det.onnx",
+    "https://huggingface.co/SWHL/RapidOCR/resolve/1cfba2e90fc938db55889873735088de210cc173"
+    "/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx",
+    "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
 )
 
 # The classifiers, as (the value's name, the file's stem, which of its two outputs is meant).
@@ -306,3 +316,24 @@ class Words:
         vectors = np.stack(out)
         unit: Floats = (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).astype(np.float32)
         return unit
+
+
+class Writing:
+    """Finds writing in pictures: how likely each pixel is to be the middle of some."""
+
+    # What it was trained with (ImageNet's), blue first.
+    MIDDLE = np.array([0.485, 0.456, 0.406], np.float32)
+    SPREAD = np.array([0.229, 0.224, 0.225], np.float32)
+
+    def __init__(self, folder: Path | None = None, *, threads: int = 1):
+        where = models_dir(folder)
+        fetch((WRITING_FILE,), where)
+        self._net = _session(where / WRITING_FILE.name, threads)
+        self._input = self._net.get_inputs()[0].name
+
+    def find(self, pixels: Floats) -> Floats:
+        """`pixels`: (height, width, 3), red first, 0 to 255; sides that are multiples of 32."""
+        x = (pixels[:, :, ::-1] / 255 - self.MIDDLE) / self.SPREAD
+        out = self._net.run(None, {self._input: x.astype(np.float32).transpose(2, 0, 1)[None]})[0]
+        likely: Floats = np.asarray(out, np.float32)[0, 0]
+        return likely

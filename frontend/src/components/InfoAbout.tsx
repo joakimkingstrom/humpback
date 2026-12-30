@@ -1,3 +1,4 @@
+import { ArtistNames } from './ArtistNames'
 import { AlbumArtistButtons } from './AlbumArtists'
 import type { ReactNode } from 'react'
 import type { Schemas } from '../api/client'
@@ -157,7 +158,7 @@ function TrackAbout({
                   {artist}
                 </button>
               ) : (
-                artist
+                <ArtistNames libraryId={null} name={artist} parts={track.artist_parts} onOpen={onArtist} className={link} />
               ),
             ],
             [

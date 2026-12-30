@@ -3801,7 +3801,8 @@ export interface paths {
         };
         /**
          * Quiz Kinds
-         * @description Each kind of question: what there is to ask about, and what it needs first.
+         * @description Each kind of question: what there is to ask about, and what it needs first. `newer`: as
+         *     for a game, the newer kinds the app can show; others are left out.
          */
         get: operations["quiz_kinds_api_libraries__library_id__quiz_kinds_get"];
         put?: never;
@@ -10118,6 +10119,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quiz/{game_id}/questions/{question}/sound.m4a": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Question Sound
+         * @description A question's sound (AAC): a track's intro, backwards. The first time it's asked for
+         *     takes a few seconds, so ask before the question shows. Its address doesn't say which
+         *     track it is.
+         */
+        get: operations["question_sound_api_quiz__game_id__questions__question__sound_m4a_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quiz/{game_id}/answers": {
         parameters: {
             query?: never;
@@ -13537,6 +13560,11 @@ export interface components {
              * @description Newest first.
              */
             albums: components["schemas"]["AppearsOnAlbum"][];
+            /**
+             * Featured
+             * @description Others' songs they're a guest on, each song once, the most popular first.
+             */
+            featured?: components["schemas"]["TrackOut"][];
         };
         /** AppearsOnSong */
         AppearsOnSong: {
@@ -13544,6 +13572,12 @@ export interface components {
             item_key: number;
             /** Title */
             title: string;
+            /**
+             * Guest
+             * @description They're a guest on somebody else's song, so it's in `featured` too.
+             * @default false
+             */
+            guest: boolean;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -15747,6 +15781,19 @@ export interface components {
             role: string;
             /** Names */
             names: string[];
+        };
+        /**
+         * CreditPart
+         * @description A piece of the text that says who a track is by.
+         */
+        CreditPart: {
+            /** Text */
+            text: string;
+            /**
+             * Item Key
+             * @description The artist whose name it is, in the library; None: plain text.
+             */
+            item_key: number | null;
         };
         /** DataThistleOut */
         DataThistleOut: {
@@ -23863,6 +23910,11 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /** Artist Key */
             artist_key: number | null;
             /** Album */
@@ -24665,6 +24717,11 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key: to open any of them.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /** Album */
             album: string | null;
             /**
@@ -24897,7 +24954,10 @@ export interface components {
         };
         /** QuizChoiceOut */
         QuizChoiceOut: {
-            /** Label */
+            /**
+             * Label
+             * @description What it says. `covers`: only its number, as the picture is the choice.
+             */
             label: string;
             /**
              * Sub
@@ -24909,6 +24969,11 @@ export interface components {
              * @description A library picture's path.
              */
             picture?: string | null;
+            /**
+             * Whole
+             * @description `covers`: the cover with its words, to show once answered.
+             */
+            whole?: string | null;
             /**
              * Photo
              * @description A band member's photo, its address.
@@ -24938,6 +25003,12 @@ export interface components {
              * @enum {string}
              */
             level: "easy" | "medium" | "hard" | "adaptive";
+            /**
+             * Newer
+             * @description The newer kinds of question the app can show: names, life, released, backwards, tracklist, covers, originals, next_line, longest, history. Others are left out. (An app that doesn't say isn't asked any of them.) history is only asked of one player, never of several taking turns.
+             * @default []
+             */
+            newer: string[];
         };
         /** QuizKindOut */
         QuizKindOut: {
@@ -24945,7 +25016,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /**
              * Have
              * @description What there is to ask about: bands, albums, tracks...
@@ -24987,6 +25058,38 @@ export interface components {
             last_score: number | null;
             /** Last Played At */
             last_played_at: string | null;
+        };
+        /**
+         * QuizMaskOut
+         * @description How a cover question's picture (`covers`: each choice's) is hidden at first. It all comes
+         *     back as time runs out.
+         */
+        QuizMaskOut: {
+            /**
+             * Way
+             * @description tiles: in pieces that have changed places. squares: under squares lifted one by one. zoom: from close up. dots: in big dots that get finer. hole: through a round hole that grows. blur, or one the app doesn't know: blurred.
+             */
+            way: string;
+            /**
+             * Amount
+             * @description tiles, squares: how many a side. zoom: how many times. dots: how many across at first. hole: its radius at first, per cent of the cover's side.
+             */
+            amount: number;
+            /**
+             * Order
+             * @description tiles: piece n (left to right, top to bottom) starts at place order[n]. squares: the order they're lifted in.
+             */
+            order: number[];
+            /**
+             * X
+             * @description zoom, hole: round which point, 0 (left) to 1.
+             */
+            x: number;
+            /**
+             * Y
+             * @description zoom, hole: 0 (top) to 1.
+             */
+            y: number;
         };
         /** QuizOut */
         QuizOut: {
@@ -25053,6 +25156,12 @@ export interface components {
              */
             level: "easy" | "medium" | "hard" | "adaptive";
             /**
+             * Newer
+             * @description The newer kinds of question the app can show: names, life, released, backwards, tracklist, covers, originals, next_line, longest, history. Others are left out. (An app that doesn't say isn't asked any of them.) history is only asked of one player, never of several taking turns.
+             * @default []
+             */
+            newer: string[];
+            /**
              * Games
              * @description How many games to make.
              * @default 3
@@ -25086,19 +25195,31 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /** Prompt */
             prompt: string;
             /**
              * Quote
-             * @description A lyric line, for 'Which track has this line?'.
+             * @description Lyrics: one to four lines, a line of text each.
              */
             quote: string | null;
             /**
              * Picture
-             * @description The artist's picture or the album's cover (path). A cover question's is shown blurred, clearing as the time runs out.
+             * @description The artist's picture or the album's cover (path). A cover question's is hidden at first (`mask`), and all there as the time runs out.
              */
             picture: string | null;
+            /**
+             * Whole
+             * @description A cover question's picture to show once answered: `picture` has the words on the cover hidden (none: it's the same one).
+             */
+            whole?: string | null;
+            mask?: components["schemas"]["QuizMaskOut"] | null;
+            /**
+             * Sound
+             * @description It has a sound to play: /api/quiz/{game}/questions/{number, from 0}/sound.m4a.
+             * @default false
+             */
+            sound: boolean;
             /** Choices */
             choices: components["schemas"]["QuizChoiceOut"][];
             /**
@@ -25223,19 +25344,31 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /** Prompt */
             prompt: string;
             /**
              * Quote
-             * @description A lyric line, for 'Which track has this line?'.
+             * @description Lyrics: one to four lines, a line of text each.
              */
             quote: string | null;
             /**
              * Picture
-             * @description The artist's picture or the album's cover (path). A cover question's is shown blurred, clearing as the time runs out.
+             * @description The artist's picture or the album's cover (path). A cover question's is hidden at first (`mask`), and all there as the time runs out.
              */
             picture: string | null;
+            /**
+             * Whole
+             * @description A cover question's picture to show once answered: `picture` has the words on the cover hidden (none: it's the same one).
+             */
+            whole?: string | null;
+            mask?: components["schemas"]["QuizMaskOut"] | null;
+            /**
+             * Sound
+             * @description It has a sound to play: /api/quiz/{game}/questions/{number, from 0}/sound.m4a.
+             * @default false
+             */
+            sound: boolean;
             /** Choices */
             choices: components["schemas"]["QuizChoiceOut"][];
         };
@@ -30096,6 +30229,11 @@ export interface components {
              */
             artist_item_key?: number | null;
             /**
+             * Artist Parts
+             * @description Its own artist (original_title) in pieces, each artist in the library with their key. Empty: it has none of its own.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
+            /**
              * Listens
              * @description Your listens of this song (all sources).
              * @default 0
@@ -30152,6 +30290,11 @@ export interface components {
              * @description The track's own artist, else its album's.
              */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /**
              * Album Artist
              * @description The album's artist.
@@ -37643,7 +37786,9 @@ export interface operations {
     };
     quiz_kinds_api_libraries__library_id__quiz_kinds_get: {
         parameters: {
-            query?: never;
+            query?: {
+                newer?: string[];
+            };
             header?: never;
             path: {
                 library_id: number;
@@ -48721,6 +48866,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuizPlayedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_sound_api_quiz__game_id__questions__question__sound_m4a_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+                question: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mp4": unknown;
                 };
             };
             /** @description Validation Error */

@@ -1,3 +1,4 @@
+import { ArtistNames } from '../components/ArtistNames'
 import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
@@ -879,17 +880,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{s.title}</p>
                   <p className="truncate text-xs text-muted">
-                    {s.artist_key ? (
-                      <Link
-                        to={`/library/artists/${s.artist_key}`}
-                        className="hover:text-text hover:underline"
-                        {...menuProps({ kind: 'artist', libraryId, key: s.artist_key, title: s.artist ?? 'Artist' })}
-                      >
-                        {s.artist}
-                      </Link>
-                    ) : (
-                      s.artist
-                    )}
+                    <ArtistNames libraryId={libraryId} name={s.artist} itemKey={s.artist_key} parts={s.artist_parts} />
                     {s.album && (
                       <>
                         {' · '}
