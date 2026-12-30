@@ -5,7 +5,18 @@ import { api, unwrap, type Schemas } from './client'
 export type Service = Schemas['ServiceOut']
 /** The outside services an admin can switch off with their keys kept (Settings → Services). */
 export type ServiceId =
-  'fanart' | 'tidal' | 'spotify' | 'setlistfm' | 'ticketmaster' | 'jambase' | 'datathistle' | 'unsplash' | 'acoustid' | 'lastfm' | 'lrclib'
+  | 'fanart'
+  | 'tidal'
+  | 'spotify'
+  | 'setlistfm'
+  | 'ticketmaster'
+  | 'jambase'
+  | 'datathistle'
+  | 'unsplash'
+  | 'acoustid'
+  | 'lastfm'
+  | 'lrclib'
+  | 'listenbrainz'
 
 const KEY = ['admin', 'services'] as const
 

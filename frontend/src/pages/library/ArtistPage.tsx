@@ -33,14 +33,15 @@ import { TagHistory } from '../../components/TagEditor'
 import { TagChips } from '../../components/TagChip'
 import { Card, Notice, Spinner } from '../../components/ui'
 import { pillClass } from '../../components/looks'
-import { formatCompact, formatCount, formatYearsActive } from '../../format'
+import { formatCount, formatYearsActive } from '../../format'
 import { countryFlag, countryName } from '../../places'
 import { InfoNote } from '../../components/InfoNote'
 import { useCoverSize } from '../../coverSize'
 import { useStoredChoice } from '../../storedChoice'
 import { AboutCredit } from '../../components/AboutCredit'
 import { aboutText } from '../../aboutText'
-import { TrackList, PastGigs, Summary, BackLink, YourListens, Releases, AppearsOn } from './artistParts'
+import { PopularityBar } from '../../components/PopularityBar'
+import { TrackList, PastGigs, Summary, BackLink, YourListens, Releases, AppearsOn, FeaturedOn } from './artistParts'
 import { heroPicture } from './shared'
 import { ArtistHero } from './ArtistHero'
 import { ArtistSteps } from './PageSteps'
@@ -177,10 +178,11 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
           <Tooltip content="The library’s count or the scrobbles in your history, whichever is higher">
             <span>{formatCount(a.plays)} scrobbles</span>
           </Tooltip>
-          {a.popularity !== null && (
-            <Tooltip content="Sum of the Last.fm listeners of the artist’s top tracks">
-              <span>Popularity {formatCompact(a.popularity)}</span>
-            </Tooltip>
+          {a.popularity_score != null && (
+            <span className="flex items-center gap-2">
+              Popularity
+              <PopularityBar value={a.popularity_score} among="person" lastfm={a.popularity} />
+            </span>
           )}
           {play && place && <span className="ml-auto">{place}</span>}
         </div>
@@ -215,6 +217,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         </Card>
       )}
       {releases}
+      <FeaturedOn libraryId={libraryId} artistKey={artistKey} />
       <AppearsOn libraryId={libraryId} artistKey={artistKey} size={size} />
     </>
   )
@@ -264,7 +267,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
     // (Play: the page is the window's width, but never wider than the bio's three columns
     // with the widgets beside them.)
     <div className={play ? 'mx-auto max-w-[165rem]' : undefined}>
-      <BackLink to="/library/artists" label="Library" />
+      <BackLink to="/library/artists" label="Library" over={play && heroPicture(a) !== null} />
       <ArtistSteps libraryId={libraryId} artistKey={artistKey} />
       {/* (Made afresh when the owner changes its picture or logo: it starts from what there is.) */}
       {play && <ArtistHero key={`${a.item_key}:${JSON.stringify(a.fanart ?? null)}`} libraryId={libraryId} artist={a} />}

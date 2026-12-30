@@ -22,6 +22,7 @@ const gloryBox = {
   item_key: 304,
   title: 'Glory Box',
   original_title: null,
+  artist_parts: [], // (as the server sends it, for the artist's own tracks)
   disc: 1,
   number: 11,
   duration_ms: 300_000,
@@ -148,12 +149,14 @@ const artist = (key: number, title: string) => ({
 let chose: unknown[] = []
 let original: number | null = null
 let owner = false
+let guest = false // (featured on tracks by others)
 let picture: string | null = null
 
 beforeEach(() => {
   chose = []
   original = null
   owner = false
+  guest = false
   picture = null
   localStorage.removeItem('artist-cover-size')
   vi.stubGlobal(
@@ -196,9 +199,22 @@ beforeEach(() => {
                 { item_key: 4001, title: 'Lucky' },
                 { item_key: 4005, title: 'Airbag' },
                 { item_key: 4009, title: 'Creep' },
+                { item_key: 4010, title: 'A Guest Spot', guest: true },
               ],
             },
           ],
+          // (Eleven, and ten show at first.)
+          featured: Array.from({ length: guest ? 11 : 0 }, (_, i) => ({
+            ...gloryBox,
+            item_key: 5000 + i,
+            title: `Guest spot ${i + 1}`,
+            original_title: 'Portishead feat. Radiohead',
+            artist_parts: [
+              { text: 'Portishead', item_key: 99 },
+              { text: ' feat. ', item_key: null },
+              { text: 'Radiohead', item_key: 100 },
+            ],
+          })),
         })
       if (url.pathname.startsWith('/api/libraries/1/library/tracks/303/original')) {
         if ((input as Request).method === 'PUT') {
@@ -306,6 +322,11 @@ function renderArtist(key = 100) {
 }
 
 describe('Artist page', () => {
+  it('shows just the album under a track of their own', async () => {
+    renderArtist(99)
+    expect((await screen.findByText('Dummy')).textContent).toBe('Dummy')
+  })
+
   it('shows the albums small, medium or large, and remembers it', async () => {
     renderArtist()
     const cover = async () => (await screen.findByRole('link', { name: /OK Computer/ })).querySelector('img')!.getAttribute('src')
@@ -344,6 +365,22 @@ describe('Artist page', () => {
     expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
     expect(within(card).getByRole('link', { name: 'Various Artists' })).toHaveAttribute('href', '/library/artists/104')
     expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
+  })
+
+  it('lists the tracks by others they are featured on, each artist a link', async () => {
+    guest = true
+    renderArtist()
+    const card = (await screen.findByRole('heading', { name: 'Featured on' })).closest('section')!
+    expect(within(card).getAllByRole('listitem')).toHaveLength(10)
+    const first = within(card).getByRole('button', { name: 'Guest spot 1' }).closest('li')!
+    expect(first).toHaveTextContent('Portishead feat. Radiohead · Dummy')
+    expect(within(first).getByRole('link', { name: 'Portishead' })).toHaveAttribute('href', '/library/artists/99')
+    expect(within(first).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/library/artists/100')
+    fireEvent.click(within(card).getByRole('button', { name: 'Show all 11' }))
+    expect(within(card).getAllByRole('listitem')).toHaveLength(11)
+    // Appears on keeps to the tracks of their own.
+    const appears = screen.getByRole('heading', { name: 'Appears on' }).closest('section')!
+    expect(within(appears).queryByText(/A Guest Spot/)).toBeNull()
   })
 
   it('says whose track a cover is, artist first, linking to them in the library', async () => {
@@ -483,8 +520,8 @@ describe('Artist page', () => {
       return base(input)
     })
     renderArtist(99)
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600',
     )
   })
@@ -527,8 +564,8 @@ describe('Artist page', () => {
       return base(input)
     })
     renderArtist(99)
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/library/artists/99/fanart/background',
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
@@ -568,8 +605,8 @@ describe('Artist page', () => {
     // Play: in the header, which shows the chosen picture, not the library's.
     localStorage.setItem('humpback-play-mode', '1')
     renderArtist()
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/library/artists/100/fanart/background',
     )
     expect(await screen.findByRole('button', { name: /^Choose Portishead’s header/ })).toBeInTheDocument()

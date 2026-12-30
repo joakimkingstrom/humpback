@@ -30,6 +30,7 @@ from humpback.api.routes.library.parts import (
     _zone,
     about_for,
     album_videos,
+    with_credits,
 )
 from humpback.api.routes.library.versions import _is_compilation, _song_sources
 from humpback.api.schemas import (
@@ -89,7 +90,7 @@ def _album_order(
         "added": (Album.added_at, True, []),
         "rating": (state.user_rating, True, by_title),
         "plays": (plays_of(state), True, by_title),
-        "popularity": (Album.popularity, True, by_title),
+        "popularity": (Album.score, True, by_title),
     }
     first, most_first, then = orders[sort]
     return [first_key(first, most_first, reverse), *then]
@@ -403,6 +404,7 @@ async def get_album(
     )
     tracks = [_track_out(t, r, p, album) for t, r, p in track_rows]
     await _with_covers(db, user.id, conn, tracks)
+    await with_credits(db, user.id, conn, tracks)
     live = found[0].release_type == "Live"
     compilation = not live and _is_compilation(found[0].release_type, artist)
     sources, unmatched = (

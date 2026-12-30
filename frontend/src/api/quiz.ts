@@ -8,6 +8,13 @@ export type Quiz = Schemas['QuizOut']
 export type QuizQuestion = Schemas['QuizQuestionOut']
 export type QuizChoice = Schemas['QuizChoiceOut']
 export type QuizAnswer = Schemas['QuizAnswerOut']
+export type CoverMaskOf = Schemas['QuizMaskOut']
+
+/** The newer kinds of question this app can show (the server asks them only of apps that say so). */
+const NEWER = ['names', 'life', 'released', 'backwards', 'tracklist', 'covers', 'originals', 'next_line', 'longest', 'history']
+
+/** Kinds whose choices' pictures are albums' covers (the others' are people: round). */
+export const SQUARE = new Set<QuizKind>(['album_year', 'cover', 'covers', 'lyrics', 'tracklist'])
 export type QuizLeaderboardRow = Schemas['QuizLeaderboardRow']
 
 export const LEVELS: [QuizLevel, string][] = [
@@ -36,6 +43,23 @@ export function choiceStates(count: number, chosen: number | null | undefined, r
   )
 }
 
+/** A cover in pieces: where each is once `done` of them have gone home, each changing places
+ * with the one that was there. `order`: where each starts. */
+export function placesAt(order: number[], done: number): number[] {
+  const places = [...order]
+  for (let home = 0; home < done; home++) {
+    const there = places.indexOf(home)
+    places[there] = places[home]
+    places[home] = home
+  }
+  return places
+}
+
+/** A question's sound (a track's intro, backwards), by its place in the game. */
+export function questionSound(game: number, question: number): string {
+  return `/api/quiz/${game}/questions/${question}/sound.m4a`
+}
+
 /** What an answer was, in a word or two. */
 export function verdict(
   result: QuizAnswer,
@@ -51,7 +75,8 @@ export function verdict(
 export function useQuizKinds(libraryId: number) {
   return useQuery({
     queryKey: ['quiz', libraryId, 'kinds'],
-    queryFn: () => unwrap(api.GET('/api/libraries/{library_id}/quiz/kinds', { params: { path: { library_id: libraryId } } })),
+    queryFn: () =>
+      unwrap(api.GET('/api/libraries/{library_id}/quiz/kinds', { params: { path: { library_id: libraryId }, query: { newer: NEWER } } })),
     staleTime: 5 * 60_000,
   })
 }
@@ -63,7 +88,10 @@ export function useStartQuiz(libraryId: number) {
   return useMutation({
     mutationFn: ({ level, turns = null }: { level: QuizLevel; turns?: Turns | null }) =>
       unwrap(
-        api.POST('/api/libraries/{library_id}/quiz', { params: { path: { library_id: libraryId } }, body: { level, ...(turns ?? {}) } }),
+        api.POST('/api/libraries/{library_id}/quiz', {
+          params: { path: { library_id: libraryId } },
+          body: { level, newer: NEWER, ...(turns ?? {}) },
+        }),
       ),
   })
 }

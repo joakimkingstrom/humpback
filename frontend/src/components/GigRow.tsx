@@ -363,7 +363,7 @@ function PencilIcon() {
   )
 }
 
-function BinIcon() {
+export function BinIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
       <path

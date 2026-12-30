@@ -26,6 +26,7 @@ const item = {
   start_ramp: [],
   end_ramp: [],
   added_by: 'you' as const,
+  requested: false,
 }
 
 beforeEach(() => {
@@ -85,15 +86,7 @@ it('stays in Play with nothing playing, with Play on there to reach your other p
   expect(screen.getByLabelText('Nothing playing')).toHaveTextContent('Nothing playing')
   expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
   expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
-  // The mini player, as chosen, stays with nothing playing: Play on and back to the bar in it.
-  fireEvent.click(screen.getByRole('button', { name: 'Mini player' }))
-  expect(localStorage.getItem('humpback-mini-player')).toBe('1')
-  expect(screen.getByLabelText('Nothing playing')).toHaveStyle({ width: '104px', height: '104px' })
-  expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
-  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
-  fireEvent.click(screen.getByRole('button', { name: 'Back to the bar' }))
-  expect(localStorage.getItem('humpback-mini-player')).toBe('0')
-  expect(screen.getByRole('button', { name: 'Mini player' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mini window' })).toBeInTheDocument()
   unmount()
   // (Elsewhere, nothing until something plays.)
   render(bar('/library/artists'))

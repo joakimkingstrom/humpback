@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GRID, SIDE, isColour, points, readCover, seedOf, tone } from './backdrop'
+import { GRID, SIDE, hexToRgb, isColour, points, readCover, seedOf, tone } from './backdrop'
 
 type Rgb = [number, number, number]
 
@@ -50,6 +50,29 @@ describe('the glow behind Dark and Light', () => {
     expect(at[GRID * GRID - 1].rgb[0]).toBeGreaterThan(at[GRID * GRID - 1].rgb[2])
     const plain = points(readCover(halves(GREY, GREY)), 'cover', 'dark', '#0b1c2c', 100, 'a')
     expect(plain.every((p) => p.rgb.join() === '11,28,44')).toBe(true)
+  })
+
+  it('fills the background with the scattered colours, some stronger than others', () => {
+    const cover = readCover(halves(BLUE, RED))
+    for (const [theme, base] of [
+      ['dark', '#0b1c2c'],
+      ['light', '#eaf4f4'],
+    ] as const) {
+      const all = points(cover, 'random', theme, base, 100, 'cover-1').map((p) => p.rgb)
+      const plain = hexToRgb(base)
+      // Each at least 60% of the way from the background to its colour: none is left plain.
+      const ends = cover.palette.map((c) => tone(c, theme))
+      for (const rgb of all) {
+        const shares = ends.map((end) => (rgb[0] - plain[0]) / (end[0] - plain[0]))
+        const fits = ends.some(
+          (end, i) => rgb.every((v, k) => Math.abs(plain[k] + (end[k] - plain[k]) * shares[i] - v) < 0.01) && shares[i] >= 0.6,
+        )
+        expect(fits).toBe(true)
+      }
+      expect(new Set(all.map((rgb) => rgb.join())).size).toBeGreaterThan(8)
+    }
+    const none = points(cover, 'random', 'dark', '#0b1c2c', 0, 'cover-1')
+    expect(none.every((p) => p.rgb.join() === '11,28,44')).toBe(true)
   })
 
   it('scatters them the same way each time for a cover, and differently for another', () => {

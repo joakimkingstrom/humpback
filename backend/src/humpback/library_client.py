@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from PIL import Image
 
-from humpback import media, own_playlists, own_plays, own_queues
+from humpback import cover_words, media, own_playlists, own_plays, own_queues
 from humpback.config import Settings
 from humpback.db import get_sessionmaker
 from humpback.errors import LibraryError
@@ -128,13 +128,28 @@ class LibraryClient:
         """The picture at about `size` pixels: the small copy when that's enough; at the
         largest size asked for anywhere (FULL and up), the kept copy as it is, however large
         the admin has them kept; in between, the kept copy made smaller, so a page of covers
-        isn't a page of full-size pictures."""
+        isn't a page of full-size pictures. A covered cover is drawn from it."""
+        if found := cover_words.COVERED.match(path):
+            return await self._covered(found[1], size), "image/jpeg"
         path = await self._ours(path)
         file = self._picture(path, size)
         data = await asyncio.to_thread(file.read_bytes)
         if THUMB_PX < size < FULL or (size < FULL and POSTER.match(path)):
             data = await asyncio.to_thread(prepare, data, size)
         return data, "image/jpeg"
+
+    async def _covered(self, digest: str, size: int) -> bytes:
+        """A cover with its words hidden (never with them showing: none, when it isn't known
+        where they are)."""
+        async with get_sessionmaker()() as db:
+            boxes = await cover_words.covered(db, digest)
+        if boxes is None:
+            raise LibraryError("No such picture", 404)
+        file = self._picture(thumb(digest), max(size, THUMB_PX + 1))
+        data = await asyncio.to_thread(file.read_bytes)
+        return await asyncio.to_thread(
+            lambda: cover_words.hide(prepare(data, min(size, FULL)), boxes)
+        )
 
     async def image(self, path: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:
         return await asyncio.to_thread(self._picture(await self._ours(path), FULL).read_bytes)

@@ -1,8 +1,20 @@
 import { menuProps } from '../../player/quickMenu'
-import { HERO_LOGO, heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from '../../components/heroSize'
+import {
+  HERO_LOGO,
+  HERO_PART,
+  HERO_REACH,
+  HERO_SHADE,
+  heroFoot,
+  heroBase,
+  heroPosition,
+  heroSizeOf,
+  heroStart,
+  heroSteps,
+} from '../../components/heroSize'
 import { start as startPlaying } from '../../player/playingOn'
 import { usePlayerSettings, useSetPreferences } from '../../api/hooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useState } from 'react'
+import { HeroPhoto } from '../../components/HeroPhoto'
 import { ArtistHeaderButton } from '../ArtistLogosPage'
 import { Tooltip } from '../../components/Tooltip'
 import { TrimmedLogo } from '../../components/TrimmedLogo'
@@ -17,7 +29,8 @@ const HERO_SIZING = {
 }
 
 /** Play mode's artist header: the artist's picture (else fanart.tv's background), the
- * logo (else the name), and play and shuffle. Nothing to show: no header. */
+ * logo (else the name), and play and shuffle. The picture is as wide as the page and starts at
+ * its top, behind the link back. Nothing to show: no header. */
 export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist: HeroArtist }) {
   const fanart = `/api/libraries/${libraryId}/library/artists/${a.item_key}/fanart`
   // (In the pictures' addresses: it changes when the owner chooses another, so that one shows.)
@@ -39,10 +52,24 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
   // (An element in state: it's there only once there's a picture.)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
-  const [room, setRoom] = useState({ width: 0, window: window.innerWidth })
-  useEffect(() => {
-    if (!box || typeof ResizeObserver === 'undefined') return
-    const seen = new ResizeObserver(() => setRoom({ width: box.clientWidth, window: window.innerWidth }))
+  // The page's width, and where this is in it: the picture reaches out to its sides and its top.
+  const [room, setRoom] = useState({ width: 0, left: 0, top: 0, window: window.innerWidth })
+  useLayoutEffect(() => {
+    const page = box?.closest('main')
+    if (!box || !page) return
+    const measure = () => {
+      // (By offsets, which leave out the page's own movement as it comes in.)
+      let [left, top] = [-page.offsetLeft, -page.offsetTop]
+      for (let at: HTMLElement | null = box; at && at !== page.offsetParent; at = at.offsetParent as HTMLElement | null) {
+        left += at.offsetLeft
+        top += at.offsetTop
+      }
+      setRoom({ width: page.clientWidth, left, top, window: window.innerWidth })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const seen = new ResizeObserver(measure)
+    seen.observe(page)
     seen.observe(box)
     return () => seen.disconnect()
   }, [box])
@@ -63,34 +90,65 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
   const src = background === 'fanart' ? `${fanart}/background${stamp}` : background === 'plex' ? imageUrl(libraryId, a.art, 1600) : null
   if (!src && covers.length === 0) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
+  const height = steps[at]
   const menu = menuProps({ kind: 'artist', libraryId, key: a.item_key, title: a.title })
   return (
     <div
       ref={setBox}
       {...menu}
-      className={`pop-card relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
-      style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
+      className={`relative mb-6.5 ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      style={{ ...menu.style, height: Math.max(height - room.top, 128) }}
     >
+      <div
+        aria-hidden
+        data-testid="hero-picture"
+        className="pointer-events-none absolute -z-[4] overflow-hidden"
+        // (2 px more: the closed panels' own edges, beside the page.)
+        style={{ left: -room.left, top: -room.top, width: room.width ? room.width + 2 : '100%', height: height + HERO_REACH }}
+      >
+        {!src && (
+          <div
+            data-testid="hero-collage"
+            className="absolute inset-x-0 top-0 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] content-center overflow-hidden"
+            style={{ height, ...heroFoot }}
+          >
+            {covers.map((cover, at) => (
+              <img
+                key={`${at}:${cover}`}
+                src={imageUrl(libraryId, cover, 256) ?? undefined}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="aspect-square w-full bg-surface-2 object-cover"
+              />
+            ))}
+          </div>
+        )}
+        {src && (
+          <HeroPhoto
+            key={src}
+            src={src}
+            height={height}
+            // (The part the owner chose to show; a taller header grows from it both ways.)
+            position={
+              natural && room.width && a.fanart?.spot != null
+                ? `50% ${heroPosition((room.width * natural.h) / natural.w, height, a.fanart.spot)}%`
+                : `50% ${HERO_PART}%`
+            }
+            shown={shown}
+            moving={chosen !== null}
+            onLoad={(size) => {
+              setShown(true)
+              if (size.w && size.h) setNatural(size)
+            }}
+            onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
+          />
+        )}
+        {/* (A little shade at the very top.) */}
+        <div className="absolute inset-x-0 top-0 h-35 bg-gradient-to-b from-black/10 to-transparent" />
+      </div>
       {!src && (
-        <div
-          data-testid="hero-collage"
-          aria-hidden
-          className="absolute inset-0 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] content-center overflow-hidden"
-        >
-          {covers.map((cover, at) => (
-            <img
-              key={`${at}:${cover}`}
-              src={imageUrl(libraryId, cover, 256) ?? undefined}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="aspect-square w-full bg-surface-2 object-cover"
-            />
-          ))}
-        </div>
-      )}
-      {!src && (
-        <Tooltip content="Shuffle the picture" className={`absolute top-3 ${owner ? 'right-14' : 'right-3'}`}>
+        <Tooltip content="Shuffle the picture" className={`absolute -top-12 ${owner ? 'right-11' : 'right-0'}`}>
           <button
             type="button"
             aria-label="Shuffle the picture"
@@ -117,29 +175,8 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
           </button>
         </Tooltip>
       )}
-      {src && (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          onLoad={(e) => {
-            setShown(true)
-            const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-            if (w && h) setNatural({ w, h })
-          }}
-          onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
-          className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
-          // (The part the owner chose to show; a taller header grows from it both ways.)
-          style={
-            natural && room.width && a.fanart?.spot != null
-              ? { objectPosition: `50% ${heroPosition((room.width * natural.h) / natural.w, steps[at], a.fanart.spot)}%` }
-              : undefined
-          }
-        />
-      )}
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
       {owner && (
-        <span className={`absolute top-3 ${sizing ? 'right-14' : 'right-3'}`}>
+        <span className={`absolute -top-12 ${sizing ? 'right-11' : 'right-0'}`}>
           <ArtistHeaderButton
             libraryId={libraryId}
             artist={a.item_key}
@@ -150,7 +187,7 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
         </span>
       )}
       {sizing && (
-        <Tooltip content={HERO_SIZING[sizing].label} className="absolute right-3 top-3">
+        <Tooltip content={HERO_SIZING[sizing].label} className="absolute -top-12 right-0">
           <button
             type="button"
             aria-label={HERO_SIZING[sizing].label}
@@ -176,31 +213,36 @@ export function ArtistHero({ libraryId, artist: a }: { libraryId: number; artist
           </button>
         </Tooltip>
       )}
-      <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
-        {logo ? (
-          <TrimmedLogo
-            src={`${fanart}/logo${stamp}`}
-            alt={a.title}
-            onError={() => setLogo(false)}
-            className="min-w-0 object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
-            maxWidth="60%"
-            // (As big as the person set in Settings → Play → Layout.)
-            maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
-          />
-        ) : (
-          // (Room above and below, taken back by the margins: truncate hides what's outside the
-          // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
-          <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
-            {a.title}
-          </span>
-        )}
-        <div className="flex shrink-0 items-center gap-2">
+      {/* (A container, so the logo's share of the width is of all of it, not of its own box.) */}
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 [container-type:inline-size]">
+        <div className="relative isolate flex min-w-0">
+          <span aria-hidden className={HERO_SHADE} />
+          {logo ? (
+            <TrimmedLogo
+              src={`${fanart}/logo${stamp}`}
+              alt={a.title}
+              onError={() => setLogo(false)}
+              className="min-w-0 object-contain object-left-bottom drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+              maxWidth="60cqw"
+              // (As big as the person set in Settings → Play → Layout.)
+              maxHeight={HERO_LOGO[playerSettings.artist_logo ?? 'standard']}
+            />
+          ) : (
+            // (Room above and below, taken back by the margins: truncate hides what's outside the
+            // line, and in many of the fonts people can choose a g's tail or an Å's ring is.)
+            <span className="-my-[0.3em] min-w-0 truncate py-[0.3em] font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+              {a.title}
+            </span>
+          )}
+        </div>
+        <div className="relative isolate flex shrink-0 items-center gap-2">
+          <span aria-hidden className={HERO_SHADE} />
           <Tooltip content="Shuffle">
             <button
               type="button"
               aria-label={`Shuffle ${a.title}`}
               onClick={() => void startPlaying(libraryId, { kind: 'artist', key: a.item_key, shuffle: true }, a.title)}
-              className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
+              className={`${round} size-11 bg-black/35 text-white backdrop-blur`}
             >
               <svg
                 viewBox="0 0 24 24"

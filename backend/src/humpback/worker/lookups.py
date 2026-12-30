@@ -26,11 +26,16 @@ __all__ = [
     "enqueue_band_members",
     "enqueue_cover_sizes",
     "enqueue_discover_art",
+    "enqueue_lastfm_popularity",
+    "enqueue_popularity_lookup",
     "find_artist_countries",
     "find_artist_releases",
     "find_cover_colours",
     "find_cover_songs",
+    "find_cover_words",
     "find_discover_art",
+    "find_lastfm_popularity",
+    "find_popularity",
     "look_up_about",
     "look_up_active_years",
     "look_up_band_members",
@@ -78,6 +83,64 @@ async def find_artist_releases(timestamp: int) -> None:
         log.info("Read %d artists' releases from MusicBrainz", done)
     if saved:
         log.info("Saved the covers of %d releases", saved)
+
+
+@app.periodic(cron="40 * * * *", periodic_id="popularity")
+@app.task(
+    name="humpback.worker.find_popularity",
+    queue="maintenance",
+    queueing_lock="popularity",
+    lock="popularity",
+)
+async def find_popularity(timestamp: int | None = None) -> None:
+    """Hourly (and when a token is set): how many listen to the library artists' songs, on
+    ListenBrainz, to go with Last.fm's numbers (see humpback.popularity_sources). A
+    few hundred artists an hour; those with something new out weekly, the rest every 60 days."""
+    from humpback import popularity_sources
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient() as http,
+    ):
+        asked, changed = await popularity_sources.look_up(db, http, get_settings())
+    if asked or changed:
+        log.info("Asked ListenBrainz how popular %d artists are: %d tracks changed", asked, changed)
+
+
+async def enqueue_popularity_lookup() -> None:
+    try:
+        await find_popularity.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
+@app.periodic(cron="15 * * * *", periodic_id="lastfm-popularity")
+@app.task(
+    name="humpback.worker.find_lastfm_popularity",
+    queue="maintenance",
+    queueing_lock="lastfm-popularity",
+    lock="popularity",
+)
+async def find_lastfm_popularity(timestamp: int | None = None) -> None:
+    """Hourly (and when it's switched on or off, or the key changes): how many listen to the
+    library's tracks, asked of Last.fm with the server's own key; or, when that's off, those
+    numbers deleted (see humpback.popularity_lastfm)."""
+    from humpback import popularity_lastfm
+
+    async with (
+        get_sessionmaker()() as db,
+        httpx.AsyncClient() as http,
+    ):
+        asked = await popularity_lastfm.look_up(db, http, get_settings())
+    if asked:
+        log.info("Asked Last.fm how popular %d artists are", asked)
+
+
+async def enqueue_lastfm_popularity() -> None:
+    try:
+        await find_lastfm_popularity.defer_async()
+    except AlreadyEnqueued:
+        pass
 
 
 @app.periodic(cron="5 * * * *", periodic_id="discover-art")
@@ -220,6 +283,20 @@ async def find_cover_colours(timestamp: int) -> None:
         done = await colour_covers(db, http, get_settings())
     if done:
         log.info("Worked out %d album covers' colours", done)
+
+
+@app.periodic(cron="*/5 * * * *", periodic_id="cover-words")
+@app.task(name="humpback.worker.find_cover_words", queue="maintenance", queueing_lock="cover-words")
+async def find_cover_words(timestamp: int) -> None:
+    """Every five minutes, with an analyser: what it found of the words on album covers, and
+    more covers for it to look at (humpback.cover_words, for the quiz)."""
+    from humpback import cover_words
+
+    async with get_sessionmaker()() as db:
+        done = await cover_words.read(db, get_settings())
+        await cover_words.ask(db, get_settings())
+    if done:
+        log.info("Looked for words on %d album covers", done)
 
 
 @app.task(

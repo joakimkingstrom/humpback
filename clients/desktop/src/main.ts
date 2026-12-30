@@ -27,7 +27,7 @@ import { autoUpdater } from 'electron-updater'
 import { rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
+import { CHANNEL, type CastEvent, type CastTarget, type Command, type History, type NowPlaying } from './bridge'
 import { CLEAR_AFTER, NO_NOTICES, nowPlayingFrom, noticeStep, ratedNotice, titleFor, type Notice } from './notices'
 import { awayFromServer, checkServer, onServer, opensOutside, serverAddress, SignInTrip } from './server'
 import { isAccessPage, startBrowserSignIn, type BrowserSignIn } from './browserSignIn'
@@ -35,6 +35,12 @@ import { recordKey } from './keys'
 import { linkFrom, publicLink, sharedLink, type SharedLink } from './links'
 import { deviceHeader, deviceName } from './device'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe, type Handled } from './navigation'
+import { AirPlay, type AirPlayNative } from './cast/airplay'
+import { isReceiver, level, placeAsked, seconds, trackAsked } from './cast/asked'
+import { look, type CastDevice } from './cast/find'
+import { NotGenuine } from './cast/genuine'
+import { CastSession } from './cast/session'
+import { isOver, lookChange, MINI_LEAST, miniAddress } from './miniWindow'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
@@ -68,6 +74,9 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 let settings: Settings
 let win: BrowserWindow | null = null
 let settingsWin: BrowserWindow | null = null
+/** The mini window (miniWindow.ts), and the page it follows. */
+let miniWin: BrowserWindow | null = null
+let miniId: string | null = null
 /** The shortcut listening for its keys in the settings window (its keys go to it, not to the
  * shortcuts, until it has them). */
 let recording: Action | null = null
@@ -144,8 +153,15 @@ app.on('activate', show)
 app.on('before-quit', () => {
   quitting = true
   rememberBounds()
+  rememberMini()
 })
-app.on('will-quit', () => {
+app.on('will-quit', (e) => {
+  // (The TV stops too: it's told before the app goes.)
+  if (casting) {
+    e.preventDefault()
+    void stopCasting().then(() => app.quit())
+    return
+  }
   globalShortcut.unregisterAll()
   // (Nothing left behind in the notification centre.)
   for (const note of showing) note.close()
@@ -215,6 +231,12 @@ function createWindow() {
       e.preventDefault()
       win?.hide()
     }
+  })
+  // (Gone, so is what the mini window follows.)
+  win.on('closed', () => {
+    miniWin?.close()
+    lookForCasts(false)
+    void stopCasting()
   })
   followHistory(win)
   win.webContents.on('did-fail-load', (_e, code, description, _url, mainFrame) => {
@@ -449,12 +471,14 @@ const SHARED_WAIT = 8000
 let linkWin: BrowserWindow | null = null
 
 /** Opens a public link: Play looks for it in the library here, once it's loaded; when it can't
- * (no server yet, not signed in, an older Play), the link's own page shows. */
+ * (no server yet, not signed in, an older Play), the link's own page shows. A broadcast's page
+ * shows at once. */
 function openShared(shared: SharedLink) {
   clearTimeout(sharedTimer)
   sharedWaiting = null
-  if (handled.has('shared') && send({ kind: 'shared', ...shared })) return
-  if (app.isReady() && !settings.server) return showLink(shared.link)
+  const { link, token, live } = shared
+  if (app.isReady() && (live || !settings.server)) return showLink(link)
+  if (!live && handled.has('shared') && send({ kind: 'shared', link, token })) return
   sharedWaiting = shared
   // (Before the app's ready there's nothing to wait for yet: it's opened again once it is.)
   if (!app.isReady()) return
@@ -791,6 +815,7 @@ function menuItem(line: Line): MenuItemConstructorOptions {
 }
 
 function changeServer() {
+  miniWin?.close()
   show()
   showConnect(null)
 }
@@ -937,6 +962,218 @@ function onUpdate() {
     autoUpdater.quitAndInstall()
   } else if (update.kind === 'download') void shell.openExternal(update.page)
 }
+
+// --- the mini window (src/miniWindow.ts) -------------------------------------------------------
+
+/** Open it for the page with this id, or show it if it's open for that page already. */
+function openMini(id: string) {
+  const address = miniAddress(settings.server, id)
+  if (!address) return
+  if (miniWin && miniId === id) return miniWin.show()
+  miniWin?.destroy()
+  miniId = id
+  makeMini(address)
+}
+
+function makeMini(address: string, instead?: BrowserWindow) {
+  const { frame, onTop, ...bounds } = onScreen(
+    settings.mini,
+    screen.getAllDisplays().map((d) => d.workArea),
+  )
+  const made = new BrowserWindow({
+    ...bounds,
+    useContentSize: true,
+    minWidth: MINI_LEAST,
+    minHeight: MINI_LEAST,
+    title: 'Now playing',
+    backgroundColor: '#0b1c2c',
+    show: false,
+    frame,
+    alwaysOnTop: onTop,
+    // (Without a frame, a double-click on its background would fill the screen with it.)
+    maximizable: frame,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    icon: MAC ? undefined : ICON,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      additionalArguments: [`--humpback-app=${app.getVersion()}`, '--humpback-mini'],
+    },
+  })
+  miniWin = made
+  if (!MAC) made.removeMenu()
+  made.once('ready-to-show', () => {
+    made.show()
+    instead?.destroy()
+  })
+  // Without a frame, its page can't tell when the pointer's over it: it's told.
+  let over = false
+  const pointer = frame
+    ? undefined
+    : setInterval(() => {
+        if (made.isDestroyed() || !made.isVisible()) return
+        const at = isOver(screen.getCursorScreenPoint(), made.getBounds())
+        if (at !== over) made.webContents.send(CHANNEL.miniPointer, (over = at))
+      }, 150)
+  made.on('close', rememberMini)
+  made.on('closed', () => {
+    clearInterval(pointer)
+    instead?.destroy()
+    if (miniWin === made) miniWin = miniId = null
+  })
+  void made.loadURL(address).catch(() => undefined)
+}
+
+/** Its place on the screen, and the size of what's in it (the frame comes and goes). */
+function rememberMini() {
+  if (!miniWin || miniWin.isDestroyed()) return
+  const { x, y } = miniWin.getNormalBounds()
+  if (!miniWin.isMaximized()) {
+    const { width, height } = miniWin.getContentBounds()
+    settings.mini = { ...settings.mini, x, y, width, height }
+  }
+  save()
+}
+
+const fromMini = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  Boolean(miniWin && settings.server && e.sender === miniWin.webContents && onServer(e.senderFrame?.url ?? '', settings.server))
+const miniLook = () => ({ frame: settings.mini.frame, onTop: settings.mini.onTop })
+
+ipcMain.on(CHANNEL.miniOpen, (e, id: unknown) => {
+  if (fromServer(e) && typeof id === 'string') openMini(id)
+})
+ipcMain.on(CHANNEL.miniClose, (e) => {
+  if (fromServer(e) || fromMini(e)) miniWin?.close()
+})
+ipcMain.handle(CHANNEL.miniLookNow, (e) => (fromMini(e) ? miniLook() : null))
+ipcMain.on(CHANNEL.miniLook, (e, sent: unknown) => {
+  if (!miniWin || !fromMini(e)) return
+  const before = settings.mini.frame
+  rememberMini()
+  settings.mini = { ...settings.mini, ...lookChange(sent) }
+  save()
+  miniWin.setAlwaysOnTop(settings.mini.onTop)
+  const address = miniAddress(settings.server, miniId)
+  // (A window has a frame or not from the start: another one takes its place.)
+  if (settings.mini.frame !== before && address) makeMini(address, miniWin)
+  else miniWin.webContents.send(CHANNEL.miniLook, miniLook())
+})
+ipcMain.on(CHANNEL.miniApp, (e) => {
+  if (fromMini(e)) show()
+})
+
+// --- casting (src/cast) --------------------------------------------------------------------------
+
+/** The Chromecasts found, and the one in use (or AirPlay). (Looked for only while Play shows its list: macOS
+ * asks whether the app may use the local network the first time.) */
+let castFound: CastDevice[] = []
+let stopLooking: (() => void) | null = null
+let casting: CastSession | AirPlay | null = null
+
+const castTarget = ({ id, name, model, screen }: CastTarget): CastTarget => ({ id, name, model, screen })
+const tellCast = (event: CastEvent) => win?.webContents.send(CHANNEL.castEvent, event)
+
+function lookForCasts(on: boolean) {
+  stopLooking?.()
+  stopLooking = on
+    ? look((devices) => {
+        castFound = devices
+        win?.webContents.send(CHANNEL.castFound, devices.map(castTarget))
+      })
+    : null
+}
+
+/** Stop casting, if it is: done once the Chromecast has been told (or doesn't take it). */
+async function stopCasting() {
+  const session = casting
+  casting = null
+  if (session) await Promise.race([session.stop(), new Promise((done) => setTimeout(done, 500))])
+}
+
+ipcMain.on(CHANNEL.castLook, (e, on: unknown) => {
+  if (fromServer(e)) lookForCasts(on === true)
+})
+ipcMain.handle(CHANNEL.castStart, async (e, id: unknown, receiver: unknown) => {
+  const device = castFound.find((d) => d.id === id)
+  if (!fromServer(e) || !device || !isReceiver(receiver)) return false
+  const before = casting
+  await stopCasting()
+  const session: CastSession = new CastSession(device, (event) => {
+    if (casting !== session) return
+    if (event.kind === 'over') casting = null
+    tellCast(event)
+  })
+  try {
+    await session.start(receiver)
+  } catch (e) {
+    // (What it was casting to before has stopped by now.)
+    if (before && !casting) tellCast({ kind: 'over', why: 'ended' })
+    return e instanceof NotGenuine ? 'unproven' : false
+  }
+  await stopCasting() // (Another that was started meanwhile.)
+  casting = session
+  tellCast({ kind: 'casting', target: castTarget(device) })
+  return true
+})
+ipcMain.handle(CHANNEL.castNow, (e): CastEvent | null =>
+  fromServer(e) && casting?.device ? { kind: 'casting', target: castTarget(casting.device) } : null,
+)
+
+/** AirPlay (on a Mac), once it's first asked for: undefined till then, null if it can't be had. */
+let airPlay: AirPlay | null | undefined
+function airPlayHere(): AirPlay | null {
+  if (airPlay !== undefined) return airPlay
+  airPlay = null
+  if (!MAC) return null
+  try {
+    const module = { exports: {} as AirPlayNative }
+    // (From the sources, it's where native/build.sh puts it.)
+    process.dlopen(module, join(app.isPackaged ? process.resourcesPath : join(__dirname, '..', 'native', 'build'), 'airplay.node'))
+    const made = new AirPlay(module.exports, (event) => {
+      if (event.kind === 'casting') {
+        if (casting !== made) void stopCasting()
+        casting = made
+      } else if (casting !== made) return
+      if (event.kind === 'over') casting = null
+      tellCast(event)
+    })
+    airPlay = made
+  } catch (e) {
+    console.error(`AirPlay: airplay.node didn't load: ${String(e)}`)
+  }
+  return airPlay
+}
+ipcMain.handle(CHANNEL.castAirPlay, (e, at: unknown) => {
+  const place = placeAsked(at, win?.webContents.getZoomFactor() ?? 1)
+  const air = airPlayHere()
+  if (!fromServer(e) || !win || !place || !air) return false
+  air.pick(win.getNativeWindowHandle(), place)
+  return true
+})
+ipcMain.handle(CHANNEL.castLoad, async (e, sent: unknown, at: unknown, autoplay: unknown) => {
+  const track = trackAsked(sent)
+  if (!fromServer(e) || !casting || !track) return false
+  return casting.load(track, seconds(at), autoplay === true).then(
+    () => true,
+    () => false,
+  )
+})
+ipcMain.on(CHANNEL.castDo, (e, what: unknown, a: unknown, b: unknown) => {
+  if (!fromServer(e) || !casting) return
+  if (what === 'play') casting.play()
+  else if (what === 'pause') casting.pause()
+  else if (what === 'seek') casting.seek(seconds(a))
+  else if (what === 'volume') casting.volume(level(a), b === true)
+  else if (what === 'say' && typeof a === 'string') casting.say(a)
+  else if (what === 'stop') {
+    const session = casting
+    void session.stop()
+  }
+})
 
 // --- the settings window --------------------------------------------------------------------
 

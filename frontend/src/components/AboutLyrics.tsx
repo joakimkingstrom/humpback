@@ -19,8 +19,10 @@ import { pillClass } from './looks'
 import { TrackSound } from './TrackSound'
 import { AboutCredit } from './AboutCredit'
 import { SourceRatings } from './SourceRatings'
-import { aboutText } from '../aboutText'
+import { aboutText, formedIn } from '../aboutText'
 import { heroPosition } from './heroSize'
+import { Facts, Members } from './AboutParts'
+import { LyricLines } from './LyricLines'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
@@ -66,11 +68,8 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
   const a = artist.key ? artist.data : undefined
   const al = item.album_item_key ? album.data : undefined
   const band = members.data?.status === 'done' ? members.data.members : []
-  // Formed: when the first of them joined (MusicBrainz).
-  const formed = band
-    .map((m) => Number(m.begin?.slice(0, 4)))
-    .filter((y) => y > 0)
-    .sort((x, y) => x - y)[0]
+  const formed = formedIn(band)
+
   const genres = (a?.tags ?? [])
     .filter((t) => t.kind === 'genre')
     .slice(0, 2)
@@ -104,39 +103,10 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
           ) : (
             <p className="text-muted">Nothing written about this artist yet.</p>
           )}
-          {facts.length > 0 && (
-            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-              {facts.map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{k}</dt>
-                  <dd className="font-medium">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <Facts facts={facts} />
         </section>
       )}
-      {band.length > 0 && (
-        <section className="relative">
-          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Members</h4>
-          <ul className="space-y-1.5">
-            {band.slice(0, 8).map((m) => (
-              <li key={m.mbid} className={`flex items-center gap-2.5 ${m.current ? '' : 'opacity-60'}`}>
-                <Initials name={m.name} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{m.name}</span>
-                  {m.instruments.length > 0 && (
-                    <span className="block truncate text-xs text-muted">{m.instruments.slice(0, 3).join(', ')}</span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-muted tabular-nums">
-                  {m.begin?.slice(0, 4) ?? ''}–{m.end?.slice(0, 4) ?? ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Members band={band} />
       {al && (
         <section className="relative">
           <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">The album</h4>
@@ -300,25 +270,6 @@ function ArtistHead({
   )
 }
 
-function Initials({ name }: { name: string }) {
-  const letters = name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
-  return (
-    <span
-      aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-      style={{ background: `hsl(${hue} 35% 38%)` }}
-    >
-      {letters}
-    </span>
-  )
-}
-
 /** No lyrics in the track's files: a button to look them up on LRCLIB. What's found shows
  * straight away, and stays with the track. */
 function useSearchLyrics(libraryId: number, itemKey: number) {
@@ -383,19 +334,7 @@ function SearchIcon() {
  * as they're sung when the file has them; a click on a line goes there. */
 export function LyricsView({ libraryId, item, player }: { libraryId: number; item: QueueItem; player: PlayerState }) {
   const lyrics = useLyrics(libraryId, item.item_key)
-  const box = useRef<HTMLOListElement>(null)
-  const ms = player.position * 1000
   const lines = lyrics.data?.lines ?? []
-  const timed = lyrics.data?.kind === 'word' || lyrics.data?.kind === 'synced'
-  let now = -1
-  if (timed) for (let i = 0; i < lines.length; i++) if ((lines[i].time_ms ?? 0) <= ms) now = i
-  useEffect(() => {
-    // The panel's list scrolls (not the page: scrollIntoView would shift the whole view).
-    const el = box.current?.children[now] as HTMLElement | undefined
-    const scroller = box.current?.parentElement
-    if (now < 0 || !el || !scroller) return
-    scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
-  }, [now])
   if (lyrics.isPending) return <p className="text-muted">Searching for lyrics…</p>
   if (!lines.length)
     return lyrics.data?.instrumental ? (
@@ -405,30 +344,5 @@ export function LyricsView({ libraryId, item, player }: { libraryId: number; ite
     ) : (
       <FindLyrics key={item.item_key} libraryId={libraryId} itemKey={item.item_key} />
     )
-  return (
-    <>
-      <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
-        {lines.map((line, i) => (
-          <li key={i}>
-            <button
-              type="button"
-              disabled={!timed}
-              onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
-              className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
-            >
-              {line.words.length && i === now
-                ? line.words.map((w, j) => (
-                    <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
-                      {w.text}{' '}
-                    </span>
-                  ))
-                : line.text || '♪'}
-            </button>
-          </li>
-        ))}
-      </ol>
-      {/* (Found by a plugin: who to thank, at the end, as the source asks.) */}
-      {lyrics.data?.credit && <p className="-mt-[28vh] pb-6 text-sm text-muted">{lyrics.data.credit}</p>}
-    </>
-  )
+  return <LyricLines lyrics={lyrics.data!} ms={player.position * 1000} onSeek={seek} />
 }

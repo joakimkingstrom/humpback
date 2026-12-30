@@ -1,5 +1,6 @@
 """What paired servers say about what no source can be asked about: the similar artists,
-styles and moods of artists and albums, and how popular recordings are. On the open
+styles and moods of artists and albums, and how popular recordings are (by Last.fm, as it
+came with the library, and by ListenBrainz: humpback.federation.popularity). On the open
 network these go by agreement (humpback.federation.said and .popularity); between paired
 servers it's one server's word, taken because an admin chose to.
 
@@ -61,9 +62,9 @@ log = logging.getLogger(__name__)
 SIGNS = b"humpback-said:"  # what a pack's signature is over, before the pack
 SUMMARY_PATH = "/federation/said/summary"
 PACK_PATH = "/federation/said"
-POPULARITY = popularity.KIND
+NUMBERS = tuple(popularity.SOURCES)  # the kinds that are a number, not names
 KEY = re.compile(
-    r"^(similar|styles|moods|popularity)/"
+    r"^(similar|styles|moods|popularity|listenbrainz)/"
     r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
 )
 PAGE = 1000  # keys to a pack
@@ -86,24 +87,17 @@ async def mine(db: AsyncSession, own: Library) -> dict[str, Any]:
     """This server's own word, by key: its artists' and albums' similar artists, styles and
     moods, and its tracks' popularity, where none of it was filled from elsewhere."""
     out: dict[str, Any] = dict(await said.mine(db, own))
-    for mbid, number in await db.execute(
-        select(Track.mbid, func.max(Track.popularity))
-        .where(
-            Track.library_id == own.id,
-            Track.mbid.is_not(None),
-            Track.popularity.is_not(None),
-            Track.item_key.not_in(popularity._filled(own)),
-        )
-        .group_by(Track.mbid)
-    ):
-        out[f"{POPULARITY}/{mbid}"] = int(number or 0)
+    for source in NUMBERS:
+        for mbid, number in await db.execute(popularity.numbers(own, source)):
+            out[f"{source}/{mbid}"] = int(number or 0)
     return out
 
 
 async def wanted(db: AsyncSession, own: Library) -> set[str]:
     """The keys this library has a use for: what said.wanted and popularity want."""
     out = set(await said.wanted(db, own))
-    out |= {f"{POPULARITY}/{mbid}" for mbid in await db.scalars(popularity._wanted(own))}
+    for source in NUMBERS:
+        out |= {f"{source}/{mbid}" for mbid in await db.scalars(popularity.wanted(own, source))}
     return out
 
 
@@ -154,7 +148,7 @@ class _PackIn(friends.PackIn):
 def read(key: str, value: Any) -> Any:
     """A paired server's word for a key, read strictly: a number of listeners, or plain
     short names, each once. None when it's neither."""
-    if key.startswith(f"{POPULARITY}/"):
+    if key.split("/", 1)[0] in NUMBERS:
         ok = isinstance(value, int) and not isinstance(value, bool)
         return value if ok and 0 <= value <= popularity.MOST else None
     if not isinstance(value, list):
@@ -282,7 +276,7 @@ async def by_friends(db: AsyncSession) -> dict[str, tuple[Any, str]]:
     out: dict[str, tuple[Any, str]] = {}
     for key, says in by_key.items():
         first = friends.giver(says[0][0])
-        if key.startswith(f"{POPULARITY}/"):
+        if key.split("/", 1)[0] in NUMBERS:
             numbers = [v for _, v in says if isinstance(v, int) and not isinstance(v, bool)]
             if numbers:
                 out[key] = (round(statistics.median(numbers)), first)
@@ -348,11 +342,11 @@ async def forget(db: AsyncSession, peer_id: int) -> int:
                         ItemTag.tag_id.in_(tags),
                     )
                 )
-            elif kind == POPULARITY:
+            elif kind in NUMBERS:
                 await db.execute(
                     update(Track)
                     .where(Track.library_id == own.id, Track.item_key.in_(part))
-                    .values(popularity=None)
+                    .values({popularity.SOURCES[kind][1].key: None})
                     .execution_options(synchronize_session=None)
                 )
     await db.execute(
@@ -360,7 +354,7 @@ async def forget(db: AsyncSession, peer_id: int) -> int:
             NetworkFilled.library_id == own.id, NetworkFilled.given_by == by
         )
     )
-    if POPULARITY in by_kind:
+    if any(kind in by_kind for kind in NUMBERS):
         await recompute_popularity(db, own.id)
     await db.flush()
     return len(rows)

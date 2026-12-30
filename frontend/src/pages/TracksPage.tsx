@@ -1,3 +1,4 @@
+import { ArtistNames } from '../components/ArtistNames'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
@@ -28,7 +29,8 @@ import { Tooltip } from '../components/Tooltip'
 import { CheckBox, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useLibrary } from '../components/useLibrary'
-import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
+import { PopularityBar } from '../components/PopularityBar'
+import { describeCover, formatBytes, formatCount, formatDuration, formatRelative } from '../format'
 import { countryName } from '../places'
 import { start, usePlayingKey } from '../player/playingOn'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
@@ -94,7 +96,11 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 200,
     sort: 'artist',
     filter: 'artist',
-    cell: (r, libraryId) => artistCell(r, r.artist, libraryId),
+    cell: (r, libraryId) => (
+      <span className="truncate">
+        <ArtistNames libraryId={libraryId} name={r.artist} itemKey={r.artist_item_key} parts={r.artist_parts} className="hover:underline" />
+      </span>
+    ),
   },
   // (Whose album it's on: not the guests, nor the other artists on a split or a compilation.)
   album_artist: {
@@ -163,8 +169,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 104,
     sort: 'popularity',
     most: true,
-    right: true,
-    cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash),
+    cell: (r) => <PopularityBar value={r.popularity_score} among="track" lastfm={r.popularity} listenbrainz={r.listenbrainz_listeners} />,
   },
   genre: {
     label: 'Genre',

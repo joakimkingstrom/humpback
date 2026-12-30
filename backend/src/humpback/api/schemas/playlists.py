@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from humpback.api.schemas.library import CreditPart
 from humpback.playlists.definition import Definition
 from humpback.playlists.images import PlaylistArt
 
@@ -49,6 +50,10 @@ class PlaylistSong(BaseModel):
     item_key: int
     title: str
     artist: str | None
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="`artist` in pieces, each artist in the library with their key.",
+    )
     artist_key: int | None
     album: str | None
     thumb: str | None

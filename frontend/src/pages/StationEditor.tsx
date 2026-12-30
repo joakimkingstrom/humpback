@@ -189,7 +189,10 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
               <Without libraryId={libraryId} value={d.without ?? []} onChange={(without) => put({ without })} />
             </fieldset>
           </Field>
-          <Field title="Dials" about="What the radio leans towards. You can also adjust them while it plays.">
+          <Field
+            title="Dials"
+            about="The dials for the type of music, such as Energy and Heaviness, decide what the radio plays. Popularity, Crowd size, and Your rating make some tracks more likely. You can also adjust them while it plays."
+          >
             <div className={dialGrid(dials.length + ownDials.length)}>
               {dials.map((x) => (
                 <Dial

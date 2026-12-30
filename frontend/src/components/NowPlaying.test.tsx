@@ -59,6 +59,8 @@ beforeEach(() => {
       if (url.includes('/library/artists/'))
         return json({ item_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
       if (url.includes('/auth/me')) return json({ preferences: {} })
+      // (No libraries, so no other players to carry on from: see CarryOn.test.)
+      if (url === '/api/libraries') return json([])
       return json({
         queue_id: 77,
         version: 1,

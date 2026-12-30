@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 53
+API_LEVEL = 66
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -74,6 +74,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/queues/{{queue_id}}/shuffle"),
     ("delete", f"{L}/player/queues/{{queue_id}}/items/{{item_id}}"),
     ("post", f"{L}/player/timeline"),
+    # Plays with no connection, told later (level 66).
+    ("post", f"{L}/player/plays"),
     # Carrying on from another player (the browser): where it is, in which queue.
     ("get", f"{L}/player/elsewhere"),
     # Taking over from another player, and being taken over: told to pause, then to stop.
@@ -197,6 +199,30 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", "/api/s/{token}/cover"),
     ("get", "/api/s/{token}/tracks/{n}/stream"),
     ("post", "/api/s/{token}/listened"),
+    # Your broadcast (level 58): started, changed and stopped, and what listeners ask for.
+    ("get", f"{L}/broadcast"),
+    ("post", f"{L}/broadcast"),
+    ("patch", f"{L}/broadcast"),
+    ("delete", f"{L}/broadcast"),
+    ("post", f"{L}/broadcast/requests/{{request_id}}/add"),
+    ("delete", f"{L}/broadcast/requests/{{request_id}}"),
+    ("post", f"{L}/broadcast/requests/{{request_id}}/block"),
+    # And the tracks they've added themselves (level 61).
+    ("delete", f"{L}/broadcast/added/{{item_id}}"),
+    ("post", f"{L}/broadcast/added/{{item_id}}/block"),
+    # Someone's broadcast, listened to in the app: from the server it's on, as anyone with
+    # the link.
+    ("get", "/api/broadcast/{token}/line"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/stream"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/cover"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/levels"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/lyrics"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/about"),
+    ("get", "/api/broadcast/{token}/tracks/{item}/artist"),
+    ("get", "/api/broadcast/{token}/search"),
+    ("get", "/api/broadcast/{token}/found/{key}/cover"),
+    ("post", "/api/broadcast/{token}/requests"),
+    ("put", "/api/broadcast/{token}/requests/{request_id}/vote"),
     # The soniverse: the map, and the chosen artists' tracks to play.
     ("get", f"{L}/soniverse"),
     ("post", f"{L}/soniverse/tracks"),
@@ -217,6 +243,7 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/quiz/kinds"),
     ("post", f"{L}/quiz"),
     ("post", "/api/quiz/{game_id}/answers"),
+    ("get", "/api/quiz/{game_id}/questions/{question}/sound.m4a"),
     ("get", "/api/quiz/leaderboard"),
     # Offline quiz packs: games with their answers to play offline, and each one played.
     ("post", f"{L}/quiz/packs"),

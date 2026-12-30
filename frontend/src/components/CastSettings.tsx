@@ -39,7 +39,7 @@ export function CastSettings() {
   const showing: Receiver = typed !== null && !ownId ? 'own' : chosen
   return (
     <Card
-      help="In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while playing: Humpback’s shows the cover, what’s playing, and karaoke and sing-along when they’re open."
+      help="In Chrome and the desktop app, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while playing: Humpback’s shows the cover, what’s playing, and karaoke and sing-along when they’re open."
       title="Casting"
     >
       <div className="space-y-4 text-sm">

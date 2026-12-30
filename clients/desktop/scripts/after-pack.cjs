@@ -1,6 +1,6 @@
-// electron-builder's afterPack: on a Mac, the widget (macos-widget/) and widgets.node (native/)
-// go into the app before electron-builder signs it. electron-builder signs widgets.node with the
-// rest, but leaves Contents/PlugIns alone, so the widget is signed here: with the same identity,
+// electron-builder's afterPack: on a Mac, the widget (macos-widget/), widgets.node and airplay.node (native/)
+// go into the app before electron-builder signs it. electron-builder signs the .node files with
+// the rest, but leaves Contents/PlugIns alone, so the widget is signed here: with the same identity,
 // its own entitlements (the sandbox and the shared folder), the hardened runtime, and a timestamp,
 // as notarising wants. Without an identity (an unsigned build), it's signed ad hoc.
 const { execFileSync } = require('node:child_process')
@@ -34,7 +34,8 @@ exports.default = async function afterPack(context) {
   mkdirSync(plugins, { recursive: true })
   rmSync(appex, { recursive: true, force: true })
   cpSync(join(root, 'macos-widget', 'build', 'HumpbackWidget.appex'), appex, { recursive: true, verbatimSymlinks: true })
-  cpSync(join(root, 'native', 'build', 'widgets.node'), join(app, 'Contents', 'Resources', 'widgets.node'))
+  for (const module of ['widgets.node', 'airplay.node'])
+    cpSync(join(root, 'native', 'build', module), join(app, 'Contents', 'Resources', module))
 
   const signer = await identity(context)
   const entitlements = join(root, 'macos-widget', 'HumpbackWidget.entitlements')

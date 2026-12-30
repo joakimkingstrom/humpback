@@ -56,6 +56,24 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
   country: { name: 'Where artists are from', one: 'country', more: 'countries' },
   started: { name: 'Years active', one: 'artist with their years active', more: 'artists with their years active' },
   cover: { name: 'Album covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  names: { name: 'First names', one: 'well-known band with its members listed', more: 'well-known bands with their members listed' },
+  life: { name: 'Births and deaths', one: 'well-known musician with a birthday', more: 'well-known musicians with a birthday' },
+  released: {
+    name: 'Whose albums',
+    one: 'well-known artist with albums from three years',
+    more: 'well-known artists with albums from three years',
+  },
+  tracklist: {
+    name: 'Tracks on albums',
+    one: 'well-known artist’s album with every track',
+    more: 'well-known artists’ albums with every track',
+  },
+  covers: { name: 'Four covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  originals: { name: 'Cover versions', one: 'cover whose original artist is known', more: 'covers whose original artist is known' },
+  next_line: { name: 'The next line', one: 'track with lyrics', more: 'tracks with lyrics' },
+  longest: { name: 'The longest track', one: 'popular track', more: 'popular tracks' },
+  history: { name: 'Your scrobbles (alone)', one: 'question about your scrobbles', more: 'questions about your scrobbles' },
+  backwards: { name: 'Played backwards', one: 'popular track', more: 'popular tracks' },
   number_one: {
     name: 'Number ones',
     one: 'chart number one',
@@ -91,7 +109,10 @@ function Games({ libraryId }: { libraryId: number }) {
   const degreesTurns = turnsFrom(players, Number(degreesEach))
   // Taking turns with names that won't do: not until they're put right.
   const held = players.on && !quizTurns
-  const play = () => start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  const play = () => {
+    unlockAudio() // (some questions have a sound)
+    start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  }
   const playDegrees = () => startDegrees.mutate({ level: degreesLevel, turns: degreesTurns }, { onSuccess: setDegrees })
 
   if (degrees)
@@ -152,8 +173,8 @@ function Games({ libraryId }: { libraryId: number }) {
                 Start the quiz
               </Button>
               <SwitchRow
-                label="Move on by itself"
-                help="After each answer, the next question comes up by itself after two seconds, instead of when you choose Next."
+                label="Next question automatically"
+                help="The next question comes up two seconds after each answer."
                 on={moveOn === 'on'}
                 onChange={(on) => setMoveOn(on ? 'on' : 'off')}
                 className="text-sm"

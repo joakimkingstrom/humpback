@@ -33,6 +33,19 @@ class RateItemOut(BaseModel):
     year: int | None
     duration_ms: int | None
     popularity: int | None
+    popularity_score: float | None = Field(
+        default=None,
+        description="How popular it is among the library's, 0 to 100 (a rank, by every source that "
+        "counts who listens). None: nobody's counted.",
+    )
+    popularity_place: float | None = Field(
+        default=None,
+        description="How popular it is among its artist's tracks, 0 to 100 (their biggest), "
+        "however well known they are. None: nobody's counted, or it's under 90 seconds.",
+    )
+    listenbrainz_listeners: int | None = Field(
+        default=None, description="How many listen to it on ListenBrainz."
+    )
     summary: str | None = Field(description="Album review or artist biography.")
     critic_rating: float | None
     user_rating: float | None = Field(description="0-10; for songs, of any release.")

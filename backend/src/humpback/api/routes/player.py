@@ -24,7 +24,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from humpback import music_folders, own_collections, own_plays, own_queues
+from humpback import broadcasts, music_folders, own_collections, own_plays, own_queues
 from humpback.api.deps import (
     CipherDep,
     DbDep,
@@ -35,7 +35,7 @@ from humpback.api.deps import (
 )
 from humpback.api.routes import shared_libraries, tracks
 from humpback.api.routes.libraries import get_connection, playing_client
-from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
+from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows, credited
 from humpback.api.routes.player_remote import command_out, player_name
 from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
@@ -47,6 +47,7 @@ from humpback.api.schemas import (
     DescribeIn,
     ElsewhereOut,
     HubItemOut,
+    LatePlaysIn,
     LevelsOut,
     LyricLineOut,
     LyricsOut,
@@ -85,6 +86,7 @@ from humpback.db.models import (
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
+from humpback.history.duplicates import mark_duplicates
 from humpback.levels import Measured
 from humpback.library.queries import by_artist, visible
 from humpback.library_client import LibraryClient
@@ -184,6 +186,9 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
             for key, by, c in found
         }
     friends = await _friends_of(db, conn.library_id, {i.item_key for i in queue.items})
+    by = await credited(
+        db, conn.user_id, conn, {(i.artist, i.artist_item_key) for i in queue.items}
+    )
     talk = await _talk_of(db, conn.library_id, {i.item_key: i.duration_ms for i in queue.items})
     return QueueOut(
         queue_id=queue.queue_id,
@@ -201,6 +206,7 @@ async def _queue_out(db: AsyncSession, conn: LibraryConnection, queue: Queue) ->
                     "year": years.get(i.album_item_key or 0),
                     "cover_of": covers.get(i.item_key),
                     "friend": friends.get(i.item_key),
+                    "artist_parts": by.get((i.artist, i.artist_item_key), []),
                     "music_from": talk.get(i.item_key, (None, None))[0],
                     "music_until": talk.get(i.item_key, (None, None))[1],
                 }
@@ -596,7 +602,7 @@ async def lyrics(
     conn, _ = await _client(db, user, library_id, settings, http, cipher)
     await visible_track(db, user, conn, item_key)
     found = await track_lyrics(db, conn.library_id, item_key)
-    return _lyrics_out(
+    return lyrics_out(
         found.kind,
         found.lines,
         instrumental=found.instrumental,
@@ -686,7 +692,7 @@ async def search_lyrics(
         )
     await tag_lyrics.keep(db, row)
     await db.commit()
-    return _lyrics_out(
+    return lyrics_out(
         *_found_lyrics(row["lyricsfile"], row["word_synced"], row["synced"], row["plain"]),
         instrumental=row["status"] == "instrumental",
         credit=await _credit(db, row["source"]),
@@ -726,7 +732,7 @@ def _found_lyrics(
     return "none", []
 
 
-def _lyrics_out(
+def lyrics_out(
     kind: LyricsKind,
     lines: list[LyricLine],
     *,
@@ -789,7 +795,7 @@ async def create_queue(
     try:
         if body.kind == "station":
             if body.station is None:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which radio?")
             made = await queue_djs.start_station(
                 db, djs, body.station, body.item_keys, conn.server.machine_identifier
             )
@@ -1035,6 +1041,7 @@ async def timeline(
             queue_version=body.queue_version,
             kind=own_plays.kind_of(request.headers.get("user-agent")),
         ),
+        fades=body.model_dump(include={"handover", "skipped"}, exclude_none=True) or None,
     )
     if body.state == "playing":
         await commands.played(db, user.id, x_humpback_player)
@@ -1052,7 +1059,63 @@ async def timeline(
         except Exception:  # (the music plays on without the DJ's tracks)
             log.exception("The DJs couldn't see to queue %s", body.queue_id)
             await db.rollback()
+        # (Their broadcast's top request goes in when little is lined up.)
+        try:
+            cast = await broadcasts.of(db, user.id)
+            if cast is not None and cast.player == x_humpback_player:
+                added = await broadcasts.top_request(db, cast, conn.library_id, tell=False)
+                await db.commit()
+                version = added or version
+        except Exception:
+            log.exception("The top request couldn't be added to queue %s", body.queue_id)
+            await db.rollback()
     return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
+
+
+@router.post("/plays", status_code=status.HTTP_204_NO_CONTENT)
+async def late_plays(
+    library_id: int,
+    body: LatePlaysIn,
+    db: DbDep,
+    user: UserDep,
+    request: Request,
+) -> None:
+    """Plays with no connection, told once there is one: in the history from when they
+    started, and scrobbled. One that's there already is left as it is, so they can be sent
+    again when the answer was lost. A track that's gone (or hidden) is passed over, and with
+    history off (the player's settings) all of them are."""
+    conn = await get_connection(db, user, library_id)
+    if not _prefs(user).history:
+        return
+    state, cond, where = visible(Track, user.id, conn)
+    rows = await db.execute(
+        select(Track.item_key, Track.duration_ms)
+        .join(state, cond)
+        .where(*where, Track.item_key.in_({p.item_key for p in body.plays}))
+    )
+    lengths = {key: ms for key, ms in rows.all()}
+    # (Not where: the address is where it's told from, which may be somewhere else by now.)
+    heard_at = {"client": player_name(request)}
+    now = dt.datetime.now(dt.UTC)
+    first: dt.datetime | None = None
+    for play in sorted(body.plays, key=lambda p: p.started_at):
+        key, at = play.item_key, min(play.started_at, now)  # (a phone's clock can be ahead)
+        if key not in lengths or await own_plays.counted_already(
+            db, conn.library_id, user.id, key, at, lengths[key]
+        ):
+            continue
+        ref = f"late:{key}:{int(at.timestamp())}"
+        if await own_plays.heard(db, conn.library_id, user.id, key, at, ref, heard_at):
+            first = first or at
+    await db.commit()
+    if first is None:
+        return
+    await mark_duplicates(db, user.id, first)
+    await db.commit()
+    from humpback.worker import enqueue_listen_counts, enqueue_listenbrainz
+
+    await enqueue_listenbrainz([user.id])
+    await enqueue_listen_counts([user.id])
 
 
 @router.get("/elsewhere", response_model=list[ElsewhereOut])
@@ -1148,6 +1211,7 @@ def _djs(
         user_id=user.id,
         bridge=(prefs.bridge_min, prefs.bridge_max),
         data_dir=settings.data_dir,
+        ahead=max(queue_djs.AHEAD, prefs.tracks_ahead, prefs.tracks_ahead_mobile),
     )
 
 
@@ -1210,9 +1274,10 @@ async def tune_station(
     background: BackgroundTasks,
     x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
-    """Turn the playing station's dials or change its DJ (only what's sent changes): the
-    tracks it picked after the next one go, and new ones come, leaning the new way. 409: the
-    queue isn't a station's."""
+    """Turn the playing station's dials or change its DJ (only what's sent changes). Dials: the
+    tracks it picked after the next one go, and new ones come, leaning the new way. Just the
+    DJ: only the last DJ's tracks still to come go (all of them for the energy arc, which is in
+    what the station picks). 409: the queue isn't a station's."""
     conn, client = await _client(db, user, library_id, settings, http, cipher)
     try:
         if not await queue_djs.tune(db, _djs(conn, client, user, settings), queue_id, body):

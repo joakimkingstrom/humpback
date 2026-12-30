@@ -1,3 +1,4 @@
+import { ArtistNames } from './ArtistNames'
 import { AlbumArtistButtons } from './AlbumArtists'
 import type { ReactNode } from 'react'
 import type { Schemas } from '../api/client'
@@ -67,11 +68,12 @@ export function Rows({ rows }: { rows: [string, ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false)
   if (!shown.length) return null
   return (
-    <dl className="grid grid-cols-[minmax(96px,max-content)_1fr] gap-x-4 gap-y-1.5">
+    // (What's said starts at the same place in every section, and long labels wrap.)
+    <dl className="grid grid-cols-[min(10rem,40%)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
       {shown.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-muted">{k}</dt>
-          <dd className="min-w-0 break-words">{v}</dd>
+          <dt className="break-words text-muted">{k}</dt>
+          <dd className="break-words">{v}</dd>
         </div>
       ))}
     </dl>
@@ -146,51 +148,47 @@ function TrackAbout({
   const fromMb = Boolean(theirs && (theirs.credits.length || theirs.played_by.length))
   return (
     <>
-      <div className="grid gap-x-7 md:grid-cols-2">
-        <Section title="Credits">
-          <Rows
-            rows={[
-              [
-                'Artist',
-                artist && onArtist && !track.original_title ? (
-                  <button type="button" onClick={() => onArtist()} className={link}>
-                    {artist}
+      <Section title="Credits">
+        <Rows
+          rows={[
+            [
+              'Artist',
+              artist && onArtist && !track.original_title ? (
+                <button type="button" onClick={() => onArtist()} className={link}>
+                  {artist}
+                </button>
+              ) : (
+                <ArtistNames libraryId={null} name={artist} parts={track.artist_parts} onOpen={onArtist} className={link} />
+              ),
+            ],
+            [
+              'Album',
+              <>
+                {onAlbum ? (
+                  <button type="button" onClick={onAlbum} className={link}>
+                    {album.title}
                   </button>
                 ) : (
-                  artist
-                ),
-              ],
-              [
-                'Album',
-                <>
-                  {onAlbum ? (
-                    <button type="button" onClick={onAlbum} className={link}>
-                      {album.title}
-                    </button>
-                  ) : (
-                    album.title
-                  )}
-                  {album.year ? ` (${album.year})` : ''}
-                </>,
-              ],
-              [
-                'Track',
-                track.number
-                  ? `${track.number} of ${onDisc}${discs > 1 || track.disc ? `, disc ${track.disc ?? 1} of ${discs}` : ''}`
-                  : null,
-              ],
-              ...credits.map((c): [string, ReactNode] => [c.role, c.names.join(', ')]),
-              ['Recorded at', theirs?.recorded_at.join('; ')],
-            ]}
-          />
-          <MbStatus mb={mb} />
+                  album.title
+                )}
+                {album.year ? ` (${album.year})` : ''}
+              </>,
+            ],
+            [
+              'Track',
+              track.number ? `${track.number} of ${onDisc}${discs > 1 || track.disc ? `, disc ${track.disc ?? 1} of ${discs}` : ''}` : null,
+            ],
+            ...credits.map((c): [string, ReactNode] => [c.role, c.names.join(', ')]),
+            ['Recorded at', theirs?.recorded_at.join('; ')],
+          ]}
+        />
+        <MbStatus mb={mb} />
+      </Section>
+      {theirs && theirs.played_by.length > 0 && (
+        <Section title="Played by">
+          <Rows rows={theirs.played_by.map((c): [string, ReactNode] => [c.role, c.names.join(', ')])} />
         </Section>
-        {theirs && theirs.played_by.length > 0 && (
-          <Section title="Played by">
-            <Rows rows={theirs.played_by.map((c): [string, ReactNode] => [c.role, c.names.join(', ')])} />
-          </Section>
-        )}
-      </div>
+      )}
       <Section title="Release details">
         <Rows
           rows={[
@@ -252,58 +250,56 @@ function AlbumAbout({
   const keys = sound?.keys ?? []
   return (
     <>
-      <div className="grid gap-x-7 md:grid-cols-[1.35fr_1fr]">
-        <Section title="Release details">
-          <Rows
-            rows={[
-              [
-                'Artist',
-                album.artist_title && onArtist ? <AlbumArtistButtons album={album} onArtist={onArtist} className={link} /> : albumBy(album),
-              ],
-              ['Released', released(album, liner)],
-              ['Label', [release?.label, release?.catalog_number].filter(Boolean).join(' · ')],
-              [
-                'Type',
-                [album.release_type, `${album.tracks.length} ${album.tracks.length === 1 ? 'track' : 'tracks'}`, formatDuration(length)]
-                  .filter(Boolean)
-                  .join(', '),
-              ],
-              ...produced.map((c): [string, ReactNode] => [c.role, c.names.join(', ')]),
-              ['Barcode', release?.barcode],
-            ]}
-          />
-          <MbStatus mb={mb} />
+      <Section title="Release details">
+        <Rows
+          rows={[
+            [
+              'Artist',
+              album.artist_title && onArtist ? <AlbumArtistButtons album={album} onArtist={onArtist} className={link} /> : albumBy(album),
+            ],
+            ['Released', released(album, liner)],
+            ['Label', [release?.label, release?.catalog_number].filter(Boolean).join(' · ')],
+            [
+              'Type',
+              [album.release_type, `${album.tracks.length} ${album.tracks.length === 1 ? 'track' : 'tracks'}`, formatDuration(length)]
+                .filter(Boolean)
+                .join(', '),
+            ],
+            ...produced.map((c): [string, ReactNode] => [c.role, c.names.join(', ')]),
+            ['Barcode', release?.barcode],
+          ]}
+        />
+        <MbStatus mb={mb} />
+      </Section>
+      {sound && (keys.length > 0 || sound.tempo_low !== null || sound.styles.length > 0) && (
+        <Section title="Sound analysis">
+          <dl className="grid gap-2">
+            {keys.length > 0 && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{keys.length > 1 ? 'Keys' : 'Key'}</dt>
+                <dd className="font-medium">{keys.length > 1 ? `Mostly ${keys.join(', ')}` : keys[0]}</dd>
+              </div>
+            )}
+            {sound.tempo_low !== null && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tempo</dt>
+                <dd className="font-medium">
+                  {sound.tempo_low === sound.tempo_high ? sound.tempo_low : `${sound.tempo_low}–${sound.tempo_high}`} BPM
+                </dd>
+              </div>
+            )}
+            {sound.styles.length > 0 && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sounds like</dt>
+                <dd className="font-medium">{sound.styles.join(', ')}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="mt-2 text-xs text-muted">
+            Across its {formatCountInText(sound.tracks)} analysed {sound.tracks === 1 ? 'track' : 'tracks'}, from Humpback’s own analysis.
+          </p>
         </Section>
-        {sound && (keys.length > 0 || sound.tempo_low !== null || sound.styles.length > 0) && (
-          <Section title="Sound analysis">
-            <dl className="grid gap-2">
-              {keys.length > 0 && (
-                <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{keys.length > 1 ? 'Keys' : 'Key'}</dt>
-                  <dd className="font-medium">{keys.length > 1 ? `Mostly ${keys.join(', ')}` : keys[0]}</dd>
-                </div>
-              )}
-              {sound.tempo_low !== null && (
-                <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tempo</dt>
-                  <dd className="font-medium">
-                    {sound.tempo_low === sound.tempo_high ? sound.tempo_low : `${sound.tempo_low}–${sound.tempo_high}`} BPM
-                  </dd>
-                </div>
-              )}
-              {sound.styles.length > 0 && (
-                <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sounds like</dt>
-                  <dd className="font-medium">{sound.styles.join(', ')}</dd>
-                </div>
-              )}
-            </dl>
-            <p className="mt-2 text-xs text-muted">
-              Across its {formatCountInText(sound.tracks)} analysed {sound.tracks === 1 ? 'track' : 'tracks'}, from Humpback’s own analysis.
-            </p>
-          </Section>
-        )}
-      </div>
+      )}
       <Section title="Track list">
         <ol className="grid">
           {album.tracks.map((t) => {

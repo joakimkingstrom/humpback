@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from humpback_sonic import __version__, benchmark, instruments, models, usage
+from humpback_sonic import __version__, benchmark, covers, instruments, models, usage
 from humpback_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from humpback_sonic.asked import ASKED_FILE
 from humpback_sonic.asked import learn as learn_asked
@@ -359,6 +359,8 @@ def _watch(args: argparse.Namespace) -> int:
     args.limit, args.retry_failed, args.only_news = None, False, False
     # (What it uses, for Humpback's Server stats: beside the results.)
     usage.keep_writing(_db(args, Path(args.folder)).parent)
+    # (And where the words are on the album covers it asks about.)
+    covers.keep_looking(_db(args, Path(args.folder)).parent, _models(args), lambda: _on(args))
     args.rounds, args.more = True, False
     waiting = False
     try:

@@ -5,9 +5,16 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
-from humpback.api.schemas.library import CoverOf, TracksIn
+from humpback.api.schemas.library import CoverOf, CreditPart, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
 
 
@@ -34,6 +41,11 @@ class QueueItemOut(BaseModel):
     )
     title: str
     artist: str | None
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="`artist` in pieces, each artist in the library with their key: to open "
+        "any of them.",
+    )
     album: str | None
     year: int | None = Field(default=None, description="Its album's year.")
     album_item_key: int | None
@@ -77,6 +89,7 @@ class QueueItemOut(BaseModel):
         default="you",
         description="Who put it in: you, the station, a DJ (a station's bridge too) or MOAR!.",
     )
+    requested: bool = Field(default=False, description="A listener of your broadcast asked for it.")
 
 
 # Who put a track in the queue.
@@ -269,6 +282,34 @@ class QueueMove(BaseModel):
     after_item_id: int | None = Field(description="None: to the start.")
 
 
+A_DAY_MS = 86_400_000
+FadeMs = Annotated[int, Field(ge=0, le=600_000)]
+
+
+class Handover(BaseModel):
+    """How the playing track gives way to the next, as the player means to do it: said ahead,
+    so those who listen along can do the same at the same place."""
+
+    item_id: int = Field(description="The next track's place in the queue.")
+    at_ms: int = Field(ge=0, le=A_DAY_MS, description="Where in the playing one the next starts.")
+    from_ms: int = Field(default=0, ge=0, le=A_DAY_MS, description="Where the next starts from.")
+    out_after_ms: FadeMs | None = Field(
+        default=None,
+        description="How long after the next starts the playing one begins to fade out. None: "
+        "it plays to its end.",
+    )
+    out_ms: FadeMs = Field(default=0, description="How long it takes to fade out.")
+    in_after_ms: FadeMs = Field(default=0, description="How long the next is silent at first.")
+    in_ms: FadeMs = Field(default=0, description="How long the next takes to come in.")
+
+
+class SkipFade(BaseModel):
+    """The fade of a skip to the playing track: the one before out, and this one in."""
+
+    out_ms: FadeMs
+    in_ms: FadeMs
+
+
 class TimelineIn(BaseModel):
     """What the player is doing (for counting the play)."""
 
@@ -286,6 +327,26 @@ class TimelineIn(BaseModel):
         description="Whether it can start sound without a click (a browser tab nobody has "
         "clicked can't). The apps always can.",
     )
+    handover: Handover | None = Field(
+        default=None, description="How the next track will start. None: not known (yet)."
+    )
+    skipped: SkipFade | None = Field(
+        default=None, description="Skipped to with a fade: how long it took."
+    )
+
+
+class LatePlay(BaseModel):
+    """A play the server didn't hear of as it happened."""
+
+    item_key: int
+    started_at: AwareDatetime
+
+
+class LatePlaysIn(BaseModel):
+    """Plays with no connection, for the history: each one the player counted itself (half
+    the track heard, or four minutes of it, by a track of 30 seconds or more)."""
+
+    plays: list[LatePlay] = Field(min_length=1, max_length=500)
 
 
 class ElsewhereOut(BaseModel):
@@ -544,7 +605,35 @@ class GameStatsOut(BaseModel):
 
 QuizLevel = Literal["easy", "medium", "hard", "adaptive"]
 SixDegreesLevel = Literal["easy", "medium", "hard"]
-QuizKind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
+QuizKind = Literal[
+    "members",
+    "album_year",
+    "lyrics",
+    "country",
+    "started",
+    "cover",
+    "number_one",
+    "names",
+    "life",
+    "released",
+    "backwards",
+    "tracklist",
+    "covers",
+    "originals",
+    "next_line",
+    "longest",
+    "history",
+]
+QuizNewer = Annotated[
+    list[Annotated[str, Field(max_length=20)]],
+    Field(
+        max_length=20,
+        description="The newer kinds of question the app can show: names, life, released, "
+        "backwards, tracklist, covers, originals, next_line, longest, history. Others are left "
+        "out. (An app that doesn't say isn't asked any of them.) history is only asked of one "
+        "player, never of several taking turns.",
+    ),
+]
 
 
 class QuizKindOut(BaseModel):
@@ -581,23 +670,61 @@ class TurnsIn(BaseModel):
 
 class QuizIn(TurnsIn):
     level: QuizLevel = "medium"
+    newer: QuizNewer = []
 
 
 class QuizChoiceOut(BaseModel):
-    label: str
+    label: str = Field(
+        description="What it says. `covers`: only its number, as the picture is the choice."
+    )
     sub: str | None = Field(default=None, description="The artist, for a track.")
     picture: str | None = Field(default=None, description="A library picture's path.")
+    whole: str | None = Field(
+        default=None, description="`covers`: the cover with its words, to show once answered."
+    )
     photo: str | None = Field(default=None, description="A band member's photo, its address.")
     country: str | None = Field(default=None, description="An ISO country code.")
+
+
+class QuizMaskOut(BaseModel):
+    """How a cover question's picture (`covers`: each choice's) is hidden at first. It all comes
+    back as time runs out."""
+
+    way: str = Field(
+        description="tiles: in pieces that have changed places. squares: under squares lifted "
+        "one by one. zoom: from close up. dots: in big dots that get finer. hole: through a "
+        "round hole that grows. blur, or one the app doesn't know: blurred."
+    )
+    amount: float = Field(
+        description="tiles, squares: how many a side. zoom: how many times. dots: how many "
+        "across at first. hole: its radius at first, per cent of the cover's side."
+    )
+    order: list[int] = Field(
+        description="tiles: piece n (left to right, top to bottom) starts at place order[n]. "
+        "squares: the order they're lifted in."
+    )
+    x: float = Field(description="zoom, hole: round which point, 0 (left) to 1.")
+    y: float = Field(description="zoom, hole: 0 (top) to 1.")
 
 
 class QuizQuestionOut(BaseModel):
     kind: QuizKind
     prompt: str
-    quote: str | None = Field(description="A lyric line, for 'Which track has this line?'.")
+    quote: str | None = Field(description="Lyrics: one to four lines, a line of text each.")
     picture: str | None = Field(
         description="The artist's picture or the album's cover (path). A cover question's is "
-        "shown blurred, clearing as the time runs out."
+        "hidden at first (`mask`), and all there as the time runs out."
+    )
+    whole: str | None = Field(
+        default=None,
+        description="A cover question's picture to show once answered: `picture` has the words on "
+        "the cover hidden (none: it's the same one).",
+    )
+    mask: QuizMaskOut | None = None
+    sound: bool = Field(
+        default=False,
+        description="It has a sound to play: "
+        "/api/quiz/{game}/questions/{number, from 0}/sound.m4a.",
     )
     choices: list[QuizChoiceOut]
 
@@ -644,6 +771,7 @@ class QuizAnswerOut(BaseModel):
 
 class QuizPackIn(BaseModel):
     level: QuizLevel = "medium"
+    newer: QuizNewer = []
     games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
 
 

@@ -1,11 +1,12 @@
 import { ServiceSwitch } from './ServiceSwitch'
 import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useLastFmKey, useSetLastFmKey } from '../api/listens'
+import { useLastFmKey, useSetLastFmKey, useSetLastFmPopularity } from '../api/listens'
 import { useCardEdit } from './cardEditing'
 import { Button, Card, EditFields, Notice, Spinner } from './ui'
 import { fieldFrame } from './looks'
 import { ServiceUse } from './ServiceUse'
+import { SwitchRow } from './Switch'
 
 const HEX32 = /^[0-9A-Fa-f]{32}$/
 const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
@@ -18,6 +19,7 @@ const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 export function LastFmKeyCard() {
   const key = useLastFmKey(true)
   const save = useSetLastFmKey()
+  const popularity = useSetLastFmPopularity()
   const id = useId()
   const edit = useCardEdit()
   const [apiKey, setApiKey] = useState('')
@@ -39,7 +41,7 @@ export function LastFmKeyCard() {
             last.fm/api/account/create
           </a>{' '}
           (the callback URL can be left empty); it shows the API key and the shared secret. Scrobbling works with any key; from 1 December
-          2026, importing only works with a key whose owner has Last.fm Pro.
+          2026, importing and popularity only work with a key whose owner has Last.fm Pro.
         </p>
         {key.isPending ? (
           <Spinner small />
@@ -62,6 +64,31 @@ export function LastFmKeyCard() {
               </li>
             )}
           </ul>
+        )}
+        {(key.data?.configured || key.data?.popularity) && (
+          <div className="space-y-2">
+            <SwitchRow
+              label="Popularity from Last.fm"
+              help={
+                <>
+                  How many people listen to each track, asked about your artists by name, once a month. The numbers are used on this server
+                  only and never shared with other servers. They’re deleted if you turn this off.
+                </>
+              }
+              on={key.data.popularity}
+              disabled={popularity.isPending}
+              onChange={(on) => popularity.mutate(on)}
+            />
+            {popularity.isError ? (
+              <Notice tone="error">{errorMessage(popularity.error)}</Notice>
+            ) : (
+              key.data.popularity_refused && (
+                <Notice tone="error">
+                  Last.fm didn’t accept the key, so its popularity numbers were deleted. Check that the key’s owner still has Last.fm Pro.
+                </Notice>
+              )
+            )}
+          </div>
         )}
         <EditFields>
           <form

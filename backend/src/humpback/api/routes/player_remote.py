@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import own_plays
+from humpback import broadcasts, own_plays
 from humpback.api.deps import DbDep, SettingsDep, UserDep
 from humpback.api.routes.libraries import get_connection
 from humpback.api.schemas.player import (
@@ -192,6 +192,7 @@ async def take_over(
     if body.player == x_humpback_player:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That's this player.")
     await commands.take_over(db, user.id, x_humpback_player, body.player, player_name(request))
+    await broadcasts.follow(db, user.id, body.player, x_humpback_player)
     await db.commit()
 
 
@@ -232,6 +233,7 @@ async def player_command_done(
                 can_start=t.can_start,
                 queue_version=t.queue_version,
             ),
+            fades=t.model_dump(include={"handover", "skipped"}, exclude_none=True) or None,
         )
         await commands.changed(db, user.id)
     await db.commit()

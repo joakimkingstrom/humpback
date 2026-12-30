@@ -1,12 +1,21 @@
 """How popular tracks are, shared over the open network by agreement.
 
-A track's popularity (a count of listeners, as a library got it from wherever it came
-from: Plex has Last.fm's) is in no file, and no source can be asked without a key. So
-servers say the number they have for a recording, and one is used here only where servers
-with standing on several unrelated networks (humpback.federation.standing.AGREE) say
-about the same. It's a number that moves, and servers got theirs at different times, so
-"the same" has a margin: within a factor of MARGIN of the middle value. The middle of
-those is what's used, so one server can't pull it anywhere.
+A track's popularity is in no file, and no source can be asked without a key. So servers say
+the numbers they have for a recording, and one is used here only where servers with standing
+on several unrelated networks (humpback.federation.standing.AGREE) say about the same. It's a
+number that moves, and servers got theirs at different times, so "the same" has a margin:
+within a factor of MARGIN of the middle value. The middle of those is what's used, so one
+server can't pull it anywhere.
+
+Two numbers, never mixed, as they can't be compared (SOURCES):
+
+- `popularity`: a count of listeners as a library got it from wherever it came from (Plex has
+  Last.fm's).
+- `listenbrainz`: ListenBrainz's, which are free to pass on (CC0), from servers that asked it
+  with a token of their own (humpback.popularity_sources).
+
+What a server asked Last.fm for with its own key is neither, and is never said, by itself or
+as part of anything else: Last.fm's terms don't allow it (humpback.popularity_lastfm).
 
 It goes by the same two switches as similar artists, styles and moods
 (humpback.federation.said): what no source can be asked about. Only tracks with no
@@ -30,6 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import bindparam, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from humpback import own_library
 from humpback.config import Settings
@@ -43,6 +53,13 @@ log = logging.getLogger(__name__)
 
 PATH = "/federation/open/popularity"
 KIND = "popularity"
+LISTENBRAINZ = "listenbrainz"
+# Each source's name here (as `network_filled.kind`, and in the keys between paired servers),
+# where an answer lists its numbers, and the tracks' column for them.
+SOURCES: dict[str, tuple[str, InstrumentedAttribute[int | None]]] = {
+    KIND: ("items", Track.popularity),
+    LISTENBRAINZ: ("listenbrainz", Track.listenbrainz),
+}
 MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 LISTED = 5000  # recordings in an answer
 MOST_A_KEY = 8  # servers whose number for one recording is kept
@@ -56,21 +73,39 @@ def bucket(mbid: str) -> int:
     return hashlib.sha256(mbid.encode()).digest()[0]
 
 
-def _filled(own: Library) -> Any:
-    """Our tracks whose number is the network's."""
+def _filled(own: Library, source: str) -> Any:
+    """Our tracks whose number by a source isn't this server's own: the network's, or a paired
+    server's."""
     return select(NetworkFilled.item_key).where(
-        NetworkFilled.library_id == own.id, NetworkFilled.kind == KIND
+        NetworkFilled.library_id == own.id, NetworkFilled.kind == source
     )
 
 
-def _wanted(own: Library) -> Any:
-    """The recordings this library has a use for: its tracks with no number of their own."""
+def numbers(own: Library, source: str) -> Any:
+    """Recording and number, for what this server has of its own by a source."""
+    column = SOURCES[source][1]
+    return (
+        select(Track.mbid, func.max(column))
+        .where(
+            Track.library_id == own.id,
+            Track.mbid.is_not(None),
+            column.is_not(None),
+            Track.item_key.not_in(_filled(own, source)),
+        )
+        .group_by(Track.mbid)
+    )
+
+
+def wanted(own: Library, source: str) -> Any:
+    """The recordings this library has a use for: its tracks with no number of their own by a
+    source."""
+    column = SOURCES[source][1]
     return (
         select(Track.mbid)
         .where(
             Track.library_id == own.id,
             Track.mbid.is_not(None),
-            Track.popularity.is_(None) | Track.item_key.in_(_filled(own)),
+            column.is_(None) | Track.item_key.in_(_filled(own, source)),
         )
         .distinct()
     )
@@ -121,20 +156,12 @@ async def give(
     ):
         raise open_network.Busy(places.again_in(at))
     in_bucket = func.get_byte(func.sha256(func.convert_to(Track.mbid, "UTF8")), 0)
-    rows = await db.execute(
-        select(Track.mbid, func.max(Track.popularity))
-        .where(
-            Track.library_id == own.id,
-            Track.mbid.is_not(None),
-            Track.popularity.is_not(None),
-            Track.item_key.not_in(_filled(own)),
-            in_bucket == asks.bucket,
+    out: dict[str, Any] = {}
+    for source, (listed, _) in SOURCES.items():
+        rows = await db.execute(
+            numbers(own, source).where(in_bucket == asks.bucket).order_by(Track.mbid).limit(LISTED)
         )
-        .group_by(Track.mbid)
-        .order_by(Track.mbid)
-        .limit(LISTED)
-    )
-    out = {"items": [[mbid, int(n or 0)] for mbid, n in rows]}
+        out[listed] = [[mbid, int(n or 0)] for mbid, n in rows]
     await open_network.spend(db, len(json.dumps(out)))
     return out
 
@@ -145,6 +172,8 @@ async def give(
 class _Given(BaseModel):
     model_config = ConfigDict(extra="ignore")
     items: list[tuple[str, int]] = Field(max_length=LISTED)
+    # (Not said by servers from before it was shared.)
+    listenbrainz: list[tuple[str, int]] = Field(default=[], max_length=LISTED)
 
 
 async def take(
@@ -168,8 +197,11 @@ async def take(
     own = await own_library.find(db)
     if own is None:
         return 0
-    want = {str(mbid) for mbid in await db.scalars(_wanted(own)) if MBID.match(str(mbid))}
-    if not want:
+    want = {
+        source: {str(m) for m in await db.scalars(wanted(own, source)) if MBID.match(str(m))}
+        for source in SOURCES
+    }
+    if not any(want.values()):
         return 0
     asked: dict[str, Any] = dict(server.asked or {})
     again = now - dt.timedelta(days=AGAIN_DAYS)
@@ -182,8 +214,9 @@ async def take(
             return True
 
     counts: dict[int, int] = {}
-    for mbid in want:
-        counts[bucket(mbid)] = counts.get(bucket(mbid), 0) + 1
+    for mbids in want.values():
+        for mbid in mbids:
+            counts[bucket(mbid)] = counts.get(bucket(mbid), 0) + 1
     open_ = [b for b in counts if due(b)]
     if not open_:
         return 0
@@ -210,18 +243,21 @@ async def take(
     except ValidationError:
         return 0
     full = {
-        str(mbid)
-        for (mbid,) in await db.execute(
-            select(NetworkPopularity.mbid)
+        (str(mbid), source)
+        for mbid, source in await db.execute(
+            select(NetworkPopularity.mbid, NetworkPopularity.source)
             .where(NetworkPopularity.server != server.key_id)
-            .group_by(NetworkPopularity.mbid)
+            .group_by(NetworkPopularity.mbid, NetworkPopularity.source)
             .having(func.count() >= MOST_A_KEY)
         )
     }
-    values: dict[str, int] = {}
-    for mbid, n in given.items:
-        if mbid in want and mbid not in full and bucket(mbid) == which and 0 < n <= MOST:
-            values[mbid] = n
+    values: dict[tuple[str, str], int] = {}
+    for source, said_ in ((KIND, given.items), (LISTENBRAINZ, given.listenbrainz)):
+        for mbid, n in said_:
+            if mbid not in want[source] or (mbid, source) in full:
+                continue
+            if bucket(mbid) == which and 0 < n <= MOST:
+                values[mbid, source] = n
     # What it said in this bucket before is replaced by what it says now.
     in_bucket = func.get_byte(func.sha256(func.convert_to(NetworkPopularity.mbid, "UTF8")), 0)
     await db.execute(
@@ -230,8 +266,8 @@ async def take(
         )
     )
     rows = [
-        {"mbid": mbid, "server": server.key_id, "value": n, "got_at": now}
-        for mbid, n in values.items()
+        {"mbid": mbid, "server": server.key_id, "source": source, "value": n, "got_at": now}
+        for (mbid, source), n in values.items()
     ]
     for start in range(0, len(rows), 2000):
         await db.execute(insert(NetworkPopularity).values(rows[start : start + 2000]))
@@ -256,8 +292,11 @@ def middle(by_network: dict[str, list[int]]) -> int | None:
     return round(statistics.median(near))
 
 
-async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, int]:
-    """Recording → the number servers with standing on unrelated networks agree on."""
+async def agreed(
+    db: AsyncSession, now: dt.datetime | None = None, source: str = KIND
+) -> dict[str, int]:
+    """Recording → the number by a source that servers with standing on unrelated networks
+    agree on."""
     now = now or utcnow()
     servers = {
         s.key_id: s
@@ -270,7 +309,7 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
     by_mbid: dict[str, dict[str, list[int]]] = {}
     for mbid, server, value in await db.execute(
         select(NetworkPopularity.mbid, NetworkPopularity.server, NetworkPopularity.value).where(
-            NetworkPopularity.server.in_(list(servers))
+            NetworkPopularity.server.in_(list(servers)), NetworkPopularity.source == source
         )
     ):
         net = nets.get(server)
@@ -285,9 +324,9 @@ async def agreed(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, 
 
 
 async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
-    """Give our tracks with no number of their own what paired servers say
+    """Give our tracks with no number of their own by a source what paired servers say
     (humpback.federation.friends_words), else the agreed one, and keep up those filled
-    before; the albums' and artists' follow from their tracks. Returns how many tracks
+    before; the albums' and artists' follow from their tracks. Returns how many numbers
     changed. The caller commits."""
     from humpback.federation import friends_words
 
@@ -295,30 +334,45 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
     if own is None:
         return 0
     network = (await said.switches(db))["take"] and await open_network.is_on(db)
-    found: dict[str, tuple[int, str | None]] = {
-        mbid: (number, None) for mbid, number in (await agreed(db, now) if network else {}).items()
-    }
-    prefix = f"{KIND}/"
-    found |= {
-        key.removeprefix(prefix): (value, by)
-        for key, (value, by) in (await friends_words.by_friends(db)).items()
-        if key.startswith(prefix)
-    }
-    if not found:
-        return 0
+    friends_say = await friends_words.by_friends(db)
+    changed = 0
+    for source in SOURCES:
+        found: dict[str, tuple[int, str | None]] = {}
+        if network:
+            found = {m: (n, None) for m, n in (await agreed(db, now, source)).items()}
+        prefix = f"{source}/"
+        found |= {
+            key.removeprefix(prefix): (value, by)
+            for key, (value, by) in friends_say.items()
+            if key.startswith(prefix)
+        }
+        if found:
+            changed += await _fill(db, own, source, found)
+    if changed:
+        await recompute_popularity(db, own.id)
+    await db.flush()
+    return changed
+
+
+async def _fill(
+    db: AsyncSession, own: Library, source: str, found: dict[str, tuple[int, str | None]]
+) -> int:
+    """Put a source's numbers (recording → the number, and which paired server's it is) on the
+    tracks with none of their own, marked as filled. Returns how many changed."""
+    column = SOURCES[source][1]
     changes: list[dict[str, int]] = []
     marks: list[dict[str, Any]] = []
     for key, mbid, has in await db.execute(
-        select(Track.item_key, Track.mbid, Track.popularity).where(
+        select(Track.item_key, Track.mbid, column).where(
             Track.library_id == own.id,
             Track.mbid.is_not(None),
-            Track.popularity.is_(None) | Track.item_key.in_(_filled(own)),
+            column.is_(None) | Track.item_key.in_(_filled(own, source)),
         )
     ):
         if str(mbid) not in found:
             continue
         value, by = found[str(mbid)]
-        marks.append({"library_id": own.id, "item_key": key, "kind": KIND, "given_by": by})
+        marks.append({"library_id": own.id, "item_key": key, "kind": source, "given_by": by})
         if has != value:
             changes.append({"key": key, "value": value})
     for start in range(0, len(marks), 5000):
@@ -334,11 +388,9 @@ async def apply(db: AsyncSession, now: dt.datetime | None = None) -> int:
         await conn.execute(
             update(Track.__table__)  # type: ignore[arg-type]
             .where(Track.library_id == own.id, Track.item_key == bindparam("key"))
-            .values(popularity=bindparam("value")),
+            .values({column.key: bindparam("value")}),
             changes,
         )
-        await recompute_popularity(db, own.id)
-    await db.flush()
     return len(changes)
 
 
@@ -347,12 +399,26 @@ async def tidy(db: AsyncSession) -> None:
     own = await own_library.find(db)
     if own is None:
         return
-    await db.execute(delete(NetworkPopularity).where(NetworkPopularity.mbid.not_in(_wanted(own))))
+    for source in SOURCES:
+        await db.execute(
+            delete(NetworkPopularity).where(
+                NetworkPopularity.source == source,
+                NetworkPopularity.mbid.not_in(wanted(own, source)),
+            )
+        )
 
 
 async def filled(db: AsyncSession) -> int:
-    """How many tracks here go by the network's number (for the card)."""
+    """How many tracks here go by a number of the network's (for the card), or a paired
+    server's."""
     own = await own_library.find(db)
     if own is None:
         return 0
-    return await db.scalar(select(func.count()).select_from(_filled(own).subquery())) or 0
+    return (
+        await db.scalar(
+            select(func.count(func.distinct(NetworkFilled.item_key))).where(
+                NetworkFilled.library_id == own.id, NetworkFilled.kind.in_(list(SOURCES))
+            )
+        )
+        or 0
+    )

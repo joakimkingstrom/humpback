@@ -21,6 +21,11 @@ class ArtistSummary(BaseModel):
     title: str
     thumb: str | None
     popularity: int | None
+    popularity_score: float | None = Field(
+        default=None,
+        description="How popular it is among the library's, 0 to 100 (a rank, by every source that "
+        "counts who listens). None: nobody's counted.",
+    )
     user_rating: float | None
     plays: int
     album_count: int
@@ -149,6 +154,10 @@ class TagAlbum(AlbumSummary):
 class AppearsOnSong(BaseModel):
     item_key: int
     title: str
+    guest: bool = Field(
+        default=False,
+        description="They're a guest on somebody else's song, so it's in `featured` too.",
+    )
 
 
 class AppearsOnAlbum(TagAlbum):
@@ -159,6 +168,10 @@ class AppearsOnAlbum(TagAlbum):
 
 class AppearsOnOut(BaseModel):
     albums: list[AppearsOnAlbum] = Field(description="Newest first.")
+    featured: list[TrackOut] = Field(
+        default_factory=list,
+        description="Others' songs they're a guest on, each song once, the most popular first.",
+    )
 
 
 class AlbumIndexEntry(BaseModel):
@@ -215,6 +228,15 @@ class CoverOf(BaseModel):
     )
 
 
+class CreditPart(BaseModel):
+    """A piece of the text that says who a track is by."""
+
+    text: str
+    item_key: int | None = Field(
+        description="The artist whose name it is, in the library; None: plain text."
+    )
+
+
 class TrackOut(BaseModel):
     item_key: int
     title: str
@@ -223,6 +245,14 @@ class TrackOut(BaseModel):
     number: int | None
     duration_ms: int | None
     popularity: int | None
+    popularity_place: float | None = Field(
+        default=None,
+        description="How popular it is among its artist's tracks, 0 to 100 (their biggest), "
+        "however well known they are. None: nobody's counted, or it's under 90 seconds.",
+    )
+    listenbrainz_listeners: int | None = Field(
+        default=None, description="How many listen to it on ListenBrainz."
+    )
     user_rating: float | None
     plays: int
     album_item_key: int | None
@@ -230,6 +260,11 @@ class TrackOut(BaseModel):
     album_thumb: str | None
     artist_item_key: int | None = Field(
         default=None, description="The album's artist, for the track's menu."
+    )
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="Its own artist (original_title) in pieces, each artist in the library "
+        "with their key. Empty: it has none of its own.",
     )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
@@ -254,6 +289,10 @@ class TrackRow(BaseModel):
     item_key: int
     title: str
     artist: str | None = Field(description="The track's own artist, else its album's.")
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="`artist` in pieces, each artist in the library with their key.",
+    )
     album_artist: str | None = Field(default=None, description="The album's artist.")
     artist_item_key: int | None = Field(description="The album's artist.")
     album_title: str | None
@@ -272,6 +311,14 @@ class TrackRow(BaseModel):
     added_at: dt.datetime | None
     popularity: int | None = Field(
         description="Popularity: a count of listeners (Last.fm's, where it came over from Plex)."
+    )
+    popularity_score: float | None = Field(
+        default=None,
+        description="How popular it is among the library's, 0 to 100 (a rank, by every source that "
+        "counts who listens). None: nobody's counted.",
+    )
+    listenbrainz_listeners: int | None = Field(
+        default=None, description="How many listen to it on ListenBrainz."
     )
     genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
     format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
@@ -523,7 +570,7 @@ class SonicStatusOut(BaseModel):
     # builder's dials: `own_dials` in a playlist's definition).
     own_dials: list[SonicOwnDialNameOut] = []
     # The dials the owner left out of the DJ button's: "energy", "heavy", "popularity",
-    # "rating", or one of the server's own by its slug.
+    # "crowd", "rating", or one of the server's own by its slug.
     tuner_hidden: list[str] = []
     # The words the owner gave dials' ends, by dial as above (only those changed).
     dial_words: dict[str, DialWordsOut] = {}

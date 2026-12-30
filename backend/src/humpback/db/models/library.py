@@ -12,6 +12,7 @@ import datetime as dt
 from typing import Any
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     Computed,
     Date,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -81,9 +83,12 @@ class _LibraryItem:
     art: Mapped[str | None] = mapped_column(Text)
     added_at: Mapped[dt.datetime | None]
     plex_updated_at: Mapped[dt.datetime | None]
-    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from
-    # their tracks, see humpback.sync.popularity.
+    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from their
+    # tracks, see humpback.sync.popularity. Shown; what's compared is the score.
     popularity: Mapped[int | None] = mapped_column(BigInteger)
+    # How popular it is among the library's, 0 to 100, by every source that counts who listens
+    # (humpback.sync.places). None: nobody's counted.
+    score: Mapped[float | None] = mapped_column(REAL)
     last_seen_at: Mapped[dt.datetime]
 
 
@@ -260,6 +265,15 @@ class Track(_LibraryItem, Base):
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)
+    # How many listen to it on Last.fm, by its title, asked of Last.fm itself: used instead of
+    # `popularity`, and never passed on to other servers (humpback.popularity_lastfm).
+    lastfm: Mapped[int | None] = mapped_column(BigInteger)
+    # How many listen to it on ListenBrainz, by its title (humpback.popularity_sources).
+    listenbrainz: Mapped[int | None] = mapped_column(BigInteger)
+    # How popular it is for its artist, 0 to 100, and whether that's only its album's or
+    # artist's middle, as nobody's counted it (humpback.sync.places).
+    place: Mapped[float | None] = mapped_column(REAL)
+    place_filled: Mapped[bool] = mapped_column(server_default=false())
     file_path: Mapped[str | None] = mapped_column(Text)
     file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes
     # Worked out by Postgres whenever the row is written, so they're never out of date and
@@ -272,6 +286,11 @@ class Track(_LibraryItem, Base):
     live_title: Mapped[bool | None] = mapped_column(
         Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
     )
+
+    @property
+    def listeners(self) -> int | None:
+        """How many listen to it on Last.fm: by its own word, else as Plex or servers have it."""
+        return self.popularity if self.lastfm is None else self.lastfm
 
 
 class Tag(Base):
@@ -420,8 +439,26 @@ class AlbumColour(Base):
     # Its liveliest colour (cover_colours.accent_colour), for the apps' colours from what's
     # playing; none for a cover without colour (black, grey, white).
     accent: Mapped[str | None] = mapped_column(String(7))
+    # How much of it is about one colour, 0-1 (cover_colours.plain_share): the quiz leaves out the
+    # all but plain ones.
+    plain: Mapped[float | None] = mapped_column(Float)
     # cover_colours.METHOD it was worked out with (older: worked out again).
     method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    checked_at: Mapped[dt.datetime]
+
+
+class CoverWords(Base):
+    """Where the words are on a cover (humpback.cover_words), for the quiz to hide them. By the
+    picture (a library picture's sha1), whichever albums have it. No boxes (null): it couldn't be
+    looked at; an empty list: no words on it."""
+
+    __tablename__ = "cover_words"
+
+    picture: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # [[left, top, right, bottom], ...]: 0 to 1 of its sides.
+    boxes: Mapped[list[list[float]] | None] = mapped_column(JSONB(none_as_null=True))
+    hidden: Mapped[float] = mapped_column(Float)  # 0-1: how much of it they hide
+    plain: Mapped[float] = mapped_column(Float)  # 0-1: how much of the rest is about one colour
     checked_at: Mapped[dt.datetime]
 
 

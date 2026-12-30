@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Query, status
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, Text, and_, func, or_, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.api.deps import DbDep
@@ -21,12 +21,14 @@ from humpback.api.schemas import (
     AlbumLyricsOut,
     AlbumSummary,
     CoverOf,
+    CreditPart,
     ItemListensOut,
     SongListens,
     TagOut,
     TrackOut,
     YearListens,
 )
+from humpback.appears_on import possible, split, undotted
 from humpback.cover_songs import settled
 from humpback.db.models import (
     AboutText,
@@ -276,7 +278,9 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         disc=track.disc,
         number=track.number,
         duration_ms=track.duration_ms,
-        popularity=track.popularity,
+        popularity=track.listeners,
+        popularity_place=None if track.place_filled else track.place,
+        listenbrainz_listeners=track.listenbrainz,
         user_rating=rating,
         plays=plays,
         album_item_key=track.album_item_key,
@@ -297,7 +301,7 @@ async def _top_tracks(
             func.row_number()
             .over(
                 partition_by=Track.title_norm,
-                order_by=(Track.popularity.desc().nulls_last(), Track.item_key),
+                order_by=(Track.score.desc().nulls_last(), Track.item_key),
             )
             .label("rn"),
         )
@@ -315,7 +319,7 @@ async def _top_tracks(
             and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
         )
         .where(Track.library_id == conn.library_id)
-        .order_by(Track.popularity.desc().nulls_last(), Track.title)
+        .order_by(Track.score.desc().nulls_last(), Track.title)
         .limit(limit)
     )
     return [_track_out(t, r, p, a) for t, r, p, a in rows.all()]
@@ -450,6 +454,67 @@ def _cover_of(by: str | None, cover: SongCover | None, original: _Original | Non
         original_album_item_key=original.album_item_key if original else None,
         original_versions=original.versions if original else 0,
     )
+
+
+# What a track says it's by, and its album's artist.
+Credit = tuple[str | None, int | None]
+
+
+async def credited(
+    db: AsyncSession, user_id: int, conn: LibraryConnection, credits: Iterable[Credit]
+) -> dict[Credit, list[CreditPart]]:
+    """What tracks say they're by, in pieces: each artist in the library with their key
+    (humpback.appears_on.split). Where none of the names is one, the whole of it goes to the
+    album's artist."""
+    asked = {c for c in credits if c[0]}
+    names: dict[str, set[str]] = {text: possible(text) for text, _ in asked if text}
+    if not names:
+        return {}
+    state, cond, where = visible(Artist, user_id, conn)
+    found: dict[str, list[int]] = {}
+
+    async def look(name: ColumnElement[Any], wanted: set[str]) -> None:
+        rows = await db.execute(
+            select(name, Artist.item_key)
+            .join(state, cond)
+            .where(*where, name.in_(wanted))
+            .order_by(Artist.item_key)
+        )
+        for key, artist in rows.all():
+            found.setdefault(key, []).append(artist)
+
+    await look(type_coerce(Artist.name_key, Text), {n for some in names.values() for n in some})
+    # (With a full stop more or less, "Dr Dre": every name is read for it, so only for what
+    # isn't an artist as it is.)
+    left = [n for text, n in names.items() if normalise_artist(text) not in found]
+    loose = {undotted(n) for some in left for n in some if n not in found} - {""}
+    if loose:
+        await look(func.replace(Artist.name_key, ".", ""), loose - set(found))
+    out: dict[Credit, list[CreditPart]] = {}
+    for text, album_artist in asked:
+        if not text:
+            continue
+        # (Two artists of one name: the album's, if it's one of them.)
+        artists = {
+            name: album_artist if album_artist in keys else keys[0] for name, keys in found.items()
+        }
+        parts = split(text, artists)
+        if all(key is None for _, key in parts):
+            parts = [(text, album_artist)]
+        out[text, album_artist] = [CreditPart(text=t, item_key=k) for t, k in parts]
+    return out
+
+
+async def with_credits(
+    db: AsyncSession, user_id: int, conn: LibraryConnection, tracks: list[TrackOut]
+) -> list[TrackOut]:
+    """Marks the tracks with an artist of their own with who that is, in pieces."""
+    found = await credited(
+        db, user_id, conn, {(t.original_title, t.artist_item_key) for t in tracks}
+    )
+    for track in tracks:
+        track.artist_parts = found.get((track.original_title, track.artist_item_key), [])
+    return tracks
 
 
 async def _with_covers(

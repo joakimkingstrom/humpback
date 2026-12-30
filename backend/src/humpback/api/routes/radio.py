@@ -138,7 +138,7 @@ async def _station(db: AsyncSession, conn: LibraryConnection, station_id: int) -
         )
     )
     if found is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such station")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such radio")
     return found
 
 

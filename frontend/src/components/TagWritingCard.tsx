@@ -4,16 +4,15 @@ import { errorMessage } from '../api/client'
 import { useSetTagWriting, useTagWriting, useWriteNow, type TagWriting } from '../api/files'
 import { formatCount, formatRelative } from '../format'
 import { fieldLabel } from '../tags'
+import { here } from '../timeZone'
 import { Dialog } from './Dialog'
 import { Segmented } from './Segmented'
-import { Select } from './Select'
+import { SchedulePicker } from './SchedulePicker'
 import { Button, Card, Notice, Spinner } from './ui'
 
 type When = TagWriting['when']
 type Mode = 'off' | 'fill' | 'overwrite'
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))
 const MODES: Record<Mode, string> = { off: 'Off', fill: 'Fill empty', overwrite: 'Overwrite' }
 /** The chosen album covers, embedded in the files: a picture, not a tag. */
 const PICTURE = 'picture'
@@ -30,9 +29,6 @@ const tips = (field: string): Record<Mode, string> =>
         fill: 'Written into files whose tag is empty',
         overwrite: 'Written into every file, over what its tag says',
       }
-/** This browser's time zone: the schedule's hour is in it. */
-const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-
 const HISTORY = (
   <Link to="/library/edit/tags/history" className="underline">
     the history
@@ -104,35 +100,7 @@ export function TagWritingCard({ libraryId }: { libraryId: number }) {
           {set.isPending && <Spinner small />}
         </div>
         {w.when === 'schedule' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select<'day' | 'week'>
-              size="sm"
-              label="How often"
-              value={w.every}
-              options={[
-                { value: 'day', label: 'Every day' },
-                { value: 'week', label: 'Every week' },
-              ]}
-              onChange={(every) => set.mutate({ every, tz: here() })}
-            />
-            {w.every === 'week' && (
-              <Select
-                size="sm"
-                label="On"
-                value={String(w.weekday)}
-                options={WEEKDAYS.map((d, i) => ({ value: String(i), label: `on ${d}` }))}
-                onChange={(d) => set.mutate({ weekday: Number(d), tz: here() })}
-              />
-            )}
-            <Select
-              size="sm"
-              label="At"
-              value={String(w.hour)}
-              options={HOURS.map((h) => ({ ...h, label: `at ${h.label}` }))}
-              onChange={(h) => set.mutate({ hour: Number(h), tz: here() })}
-            />
-            <span className="text-xs text-muted">({w.tz.replace(/_/g, ' ')} time)</span>
-          </div>
+          <SchedulePicker every={w.every} weekday={w.weekday} hour={w.hour} tz={w.tz} onChange={(change) => set.mutate(change)} />
         )}
 
         <ul className="divide-y divide-border">

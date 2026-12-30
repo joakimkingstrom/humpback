@@ -8,7 +8,7 @@ import logging
 
 from sqlalchemy import update
 
-from humpback import release_covers, sharing
+from humpback import broadcasts, release_covers, sharing
 from humpback.artwork.packs import remove_old_files
 from humpback.artwork.service import remove_old_uploads
 from humpback.auth.sessions import delete_expired_sessions
@@ -133,6 +133,7 @@ async def cleanup_sessions(timestamp: int) -> None:
             .values(status="error", error="Interrupted (the worker stopped). Build it again.")
         )
         await sharing.forget_old_starts(db)
+        await broadcasts.clear_away(db)
         await db.commit()
     remove_old_uploads(get_settings(), dt.timedelta(days=1))
     trim_preview_cache(get_settings())

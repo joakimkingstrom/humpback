@@ -65,6 +65,7 @@ const { ReleasesPage } = pages(() => import('./pages/ReleasesPage'), 'ReleasesPa
 const { RewindPage } = pages(() => import('./pages/RewindPage'), 'RewindPage')
 const { ScoresPage } = pages(() => import('./pages/ScoresPage'), 'ScoresPage')
 const { TastePage } = pages(() => import('./pages/TastePage'), 'TastePage')
+const { BroadcastPage } = pages(() => import('./pages/BroadcastPage'), 'BroadcastPage')
 const { SharePage } = pages(() => import('./pages/SharePage'), 'SharePage')
 const { MixTapeMakerPage } = pages(() => import('./pages/MixTapeMaker'), 'MixTapeMakerPage')
 const { StationEditorPage } = pages(() => import('./pages/StationEditor'), 'StationEditorPage')
@@ -74,6 +75,7 @@ const { DiscoverPage } = pages(() => import('./pages/DiscoverPage'), 'DiscoverPa
 const { TagEditingPage } = pages(() => import('./pages/TagEditingPage'), 'TagEditingPage')
 const { TagPage } = pages(() => import('./pages/TagPage'), 'TagPage')
 const { TvPage } = pages(() => import('./pages/TvPage'), 'TvPage')
+const { MiniPage } = pages(() => import('./pages/MiniPage'), 'MiniPage')
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -89,6 +91,8 @@ const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // A public link's page: outside the app, without logging in.
   { path: '/s/:token', element: <SharePage /> },
+  // A broadcast's page: what someone's playing right now, without logging in.
+  { path: '/live/:token', element: <BroadcastPage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
   // An invite or reset link: a new account, or a new password.
   { path: '/invite/:token', element: <InvitePage /> },
@@ -98,6 +102,8 @@ const router = createBrowserRouter([
   { path: '/app-sign-in', element: <AppSignInPage /> },
   // The TV window: what the player in another window plays, big, for a TV.
   { path: '/tv', element: <TvPage /> },
+  // The mini window: just Now playing, for the player in the window that opened it.
+  { path: '/mini', element: <MiniPage /> },
   {
     element: <Layout />,
     children: [
@@ -198,8 +204,9 @@ registerServiceWorker()
 // (The equaliser keeps one per output, where the output's name is known.)
 followOutput()
 loadTheRest()
-// (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
-connectNative(queryClient, (path) => void router.navigate(path))
+// (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing. Not in
+// the mini window, which only shows what the window that plays does.)
+if (window.location.pathname !== '/mini') connectNative(queryClient, (path) => void router.navigate(path))
 
 function Waiting() {
   return (

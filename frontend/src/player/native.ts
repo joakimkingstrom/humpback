@@ -108,6 +108,56 @@ type NativeBridge = {
   /** (8) Show a public link that isn't in the library here: its own page, in a window of the
    * app's. */
   openLink?(link: string): void
+  /** (9) Open the mini window for the page with this id, and close it. */
+  openMini?(id: string): void
+  closeMini?(): void
+  /** (9) In the mini window: the window itself. */
+  mini?: AppMiniWindow | null
+  /** (10) Casting to a Chromecast, by the app itself. */
+  cast?: AppCast
+}
+
+/** (10) A Chromecast the desktop app found. */
+export type CastTarget = { id: string; name: string; model: string | null; screen: boolean }
+
+/** (10) What happens while the desktop app casts (clients/desktop/src/bridge.ts). */
+export type AppCastEvent =
+  | { kind: 'casting'; target: CastTarget }
+  | { kind: 'playing'; state: 'playing' | 'paused' | 'buffering'; time: number }
+  | { kind: 'finished' }
+  | { kind: 'failed' }
+  | { kind: 'message'; text: string }
+  | { kind: 'over'; why: 'stopped' | 'ended' | 'lost' }
+
+export type AppCast = {
+  look(listener: (targets: CastTarget[]) => void): () => void
+  start(id: string, receiver: string): Promise<boolean | 'unproven'>
+  stop(): void
+  /** On a Mac: Apple's AirPlay picker, at this place in the page. */
+  pickAirPlay?(at: { x: number; y: number; width: number; height: number }): Promise<boolean>
+  load(
+    track: { url: string; contentType: string; cover: string | null; title: string; artist: string; album: string; itemKey: number },
+    at: number,
+    autoplay: boolean,
+  ): Promise<boolean>
+  play(): void
+  pause(): void
+  seek(seconds: number): void
+  volume(level: number, muted: boolean): void
+  say(message: string): void
+  onEvent(listener: (event: AppCastEvent) => void): () => void
+}
+
+/** (9) The mini window in the desktop app: with the system's frame or without one, and over the
+ * other windows or not. */
+export type MiniLook = { frame: boolean; onTop: boolean }
+export type AppMiniWindow = {
+  onLook(listener: (look: MiniLook) => void): () => void
+  setLook(change: Partial<MiniLook>): void
+  /** Whether the pointer's over the window (without a frame, the page doesn't hear of one over
+   * the parts the window's moved by). */
+  onPointer(listener: (over: boolean) => void): () => void
+  showApp(): void
 }
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */

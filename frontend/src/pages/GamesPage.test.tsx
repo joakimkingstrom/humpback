@@ -38,6 +38,7 @@ const QUIZ = {
   ],
 }
 const ANSWERS = [1, 1]
+const NEWER = ['names', 'life', 'released', 'backwards', 'tracklist', 'covers', 'originals', 'next_line', 'longest', 'history']
 const NUMBER_ONE = {
   kind: 'number_one',
   prompt: 'Which track was number one on the UK singles chart on 4 July 1976?',
@@ -108,6 +109,9 @@ beforeEach(() => {
   board = []
   steps = []
   degreesBoard = []
+  // (jsdom plays nothing.)
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -253,6 +257,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -277,7 +282,7 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Hard' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
-  await waitFor(() => expect(started).toEqual([{ level: 'hard' }]))
+  await waitFor(() => expect(started).toEqual([{ level: 'hard', newer: NEWER }]))
   expect(localStorage.getItem('quiz-level')).toContain('hard')
 
   // The first question: right.
@@ -305,6 +310,47 @@ it('plays a game of the quiz at the level chosen, and shows the score', async ()
   expect(within(scores).getByText('50% of 2')).toBeTruthy()
 })
 
+it('waits for a question’s sound before its clock starts, and stops it once answered', async () => {
+  let play: () => void = () => undefined
+  const played = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+    return this.src.endsWith('/sound.m4a') ? new Promise((go) => (play = go)) : Promise.resolve()
+  })
+  const paused = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+  const { QuizGame } = await import('../components/QuizGame')
+  const backwards = {
+    kind: 'backwards',
+    prompt: 'Which track is this, played backwards?',
+    quote: null,
+    picture: null,
+    sound: true,
+    choices: ['One', 'Two', 'Three', 'Four'].map((label) => ({ label })),
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <QuizGame
+          libraryId={1}
+          quiz={{ ...QUIZ, questions: [backwards, QUIZ.questions[1]] } as never}
+          onAgain={() => undefined}
+          onClose={() => undefined}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText(/Turning it round/)).toBeTruthy()
+  await waitFor(() =>
+    expect(played.mock.contexts.some((el) => (el as HTMLMediaElement).src.endsWith('/api/quiz/7/questions/0/sound.m4a'))).toBe(true),
+  )
+  expect(screen.getByRole('button', { name: /Two/ })).toHaveProperty('disabled', true)
+  play()
+  await waitFor(() => expect(screen.getByRole('button', { name: /Two/ })).toHaveProperty('disabled', false))
+  expect(screen.queryByText(/Turning it round/)).toBeNull()
+  paused.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: /Two/ }))
+  expect(await screen.findByText('Right: 190 points')).toBeTruthy()
+  expect(paused).toHaveBeenCalled()
+})
+
 it('plays an adaptive game: a question at a time, the cover clearing, and the level', async () => {
   const { GamesPage } = await import('./GamesPage')
   render(
@@ -316,7 +362,7 @@ it('plays an adaptive game: a question at a time, the cover clearing, and the le
   )
   fireEvent.click((await screen.findAllByRole('button', { name: 'Adaptive' }))[0])
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
-  await waitFor(() => expect(started).toEqual([{ level: 'adaptive' }]))
+  await waitFor(() => expect(started).toEqual([{ level: 'adaptive', newer: NEWER }]))
 
   const first = await screen.findByRole('region', { name: 'Question 1 of 2' })
   expect(within(first).getByText(/Level 40/)).toBeTruthy()
@@ -366,7 +412,7 @@ it('skips a question: the answer shows, and the next waits for Next unless it mo
 
   // Moving on by itself, chosen on the Games page.
   fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }))
-  fireEvent.click(await screen.findByRole('switch', { name: 'Move on by itself' }))
+  fireEvent.click(await screen.findByRole('switch', { name: 'Next question automatically' }))
   expect(localStorage.getItem('quiz-move-on')).toBe('on')
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
   fireEvent.click(within(await screen.findByRole('region', { name: 'Question 1 of 2' })).getByRole('button', { name: /Beth Gibbons/ }))
@@ -500,7 +546,7 @@ it('takes turns at the quiz: each player has their own question, Ready starts it
   fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Alex' } })
   fireEvent.click(within(screen.getByRole('group', { name: 'Questions each' })).getByRole('button', { name: '3' }))
   fireEvent.click(screen.getByRole('button', { name: 'Start the quiz' }))
-  await waitFor(() => expect(started).toEqual([{ level: 'medium', players: ['Sam', 'Alex'], each: 3 }]))
+  await waitFor(() => expect(started).toEqual([{ level: 'medium', newer: NEWER, players: ['Sam', 'Alex'], each: 3 }]))
   expect(JSON.parse(localStorage.getItem('game-players')!)).toEqual({ on: true, names: ['Sam', 'Alex'] })
 
   // Sam first: the question waits for Ready.

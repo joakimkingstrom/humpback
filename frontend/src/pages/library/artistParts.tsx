@@ -1,3 +1,4 @@
+import { ArtistNames } from '../../components/ArtistNames'
 import { useArtistPastGigs } from '../../api/gigs'
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../../player/quickMenu'
@@ -9,6 +10,7 @@ import { VideoCover } from '../../components/VideoCover'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useTrackPreviews } from '../../api/hooks'
 import { PlayButton } from '../../components/PlayButton'
+import { PopularityBar } from '../../components/PopularityBar'
 import { useMemo, useState } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../../components/AlbumFlow'
 import { ARTIST_VIEWS, type AlbumView as AlbumsShownAs } from '../../albumViews'
@@ -21,7 +23,7 @@ import { ColumnChart } from '../../components/charts'
 import { Artwork } from '../../components/library'
 import { RateStars } from '../../components/RateStars'
 import { Card } from '../../components/ui'
-import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../../format'
+import { formatCount, formatDate, formatDuration, formatList, formatRelative } from '../../format'
 import { COVER_PIXELS, type CoverSize } from '../../coverSize'
 import { CoverSizeSwitch } from '../../components/CoverSizeSwitch'
 import { ALBUM_GRIDS, RELEASE_HEADINGS, releaseGroups } from './shared'
@@ -49,7 +51,7 @@ export function TrackList({
     libraryId,
     key: t.item_key,
     title: t.title,
-    artist: t.original_title,
+    artist: t.original_title ?? (t.artist_parts?.map((p) => p.text).join('') || null),
     album: t.album_title,
     albumKey: t.album_item_key,
     artistKey: t.artist_item_key,
@@ -110,14 +112,16 @@ export function TrackList({
               </span>
               {(showAlbum || t.original_title) && (
                 <span className="block truncate text-xs text-muted">
-                  {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
+                  <ArtistNames libraryId={libraryId} name={t.original_title} parts={t.artist_parts} />
+                  {(t.original_title || !!t.artist_parts?.length) && showAlbum && t.album_title && ' · '}
+                  {showAlbum && t.album_title}
                 </span>
               )}
               {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.item_key} cover={t.cover_of} />}
             </span>
-            <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
-              <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
-            </Tooltip>
+            <span className="hidden sm:inline-flex">
+              <PopularityBar value={t.popularity_place} among="artist" lastfm={t.popularity} listenbrainz={t.listenbrainz_listeners} />
+            </span>
             {showListens && (
               <Tooltip content="Your scrobbles of this track" className="w-10 justify-end">
                 <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
@@ -252,9 +256,13 @@ export function Summary({ text }: { text: string | null }) {
 /** A text this long (characters) is set in columns. */
 const COLUMNS_FROM = 600
 
-export function BackLink({ to, label }: { to: string; label: string }) {
+/** `over`: it's on a picture, so it's on glass of its own to be read there. */
+export function BackLink({ to, label, over = false }: { to: string; label: string; over?: boolean }) {
   return (
-    <Link to={to} className="mb-4 inline-block text-sm text-muted hover:text-text">
+    <Link
+      to={to}
+      className={`mb-4 inline-block text-sm ${over ? 'glass -my-1 rounded-full px-3 py-1 text-text hover:text-accent' : 'text-muted hover:text-text'}`}
+    >
       ← {label}
     </Link>
   )
@@ -408,14 +416,38 @@ export function Releases({
   )
 }
 
-/** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
+/** How many of the tracks they're featured on show at first. */
+const FEATURED = 10
+
+/** Tracks by others that the artist is a guest on, the most popular first. */
+export function FeaturedOn({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const featured = useArtistAppearsOn(libraryId, artistKey).data?.featured ?? []
+  const [all, setAll] = useState(false)
+  if (featured.length === 0) return null
+  return (
+    <Card title="Featured on">
+      <TrackList libraryId={libraryId} tracks={all ? featured : featured.slice(0, FEATURED)} showAlbum />
+      {featured.length > FEATURED && (
+        <button type="button" onClick={() => setAll(!all)} className="mt-3 text-sm text-accent hover:underline">
+          {all ? 'Show fewer' : `Show all ${formatCount(featured.length)}`}
+        </button>
+      )}
+    </Card>
+  )
+}
+
+/** Others' albums with tracks of the artist's own (compilations), and which those are. Tracks
+ * they're a guest on are in "Featured on". */
 export function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKey: number; size: CoverSize }) {
   const appears = useArtistAppearsOn(libraryId, artistKey)
-  if (!appears.data || appears.data.albums.length === 0) return null
+  const albums = (appears.data?.albums ?? [])
+    .map((al) => ({ ...al, songs: al.songs.filter((s) => !s.guest) }))
+    .filter((al) => al.songs.length > 0)
+  if (albums.length === 0) return null
   return (
     <Card title="Appears on">
       <ul className={ALBUM_GRIDS[size]}>
-        {appears.data.albums.map((al) => {
+        {albums.map((al) => {
           const songs = al.songs.map((s) => s.title)
           return (
             <li key={al.item_key}>

@@ -1,9 +1,11 @@
+import { ArtistNames } from './ArtistNames'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { cycleRepeat, radioLike, type PlayerState, setItemRating } from '../player/engine'
+import { useOffer } from '../player/carryOn'
 import {
   jumpTo,
   nameOf,
@@ -36,6 +38,8 @@ import { About, LyricsView, useLyrics } from './AboutLyrics'
 import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
+import { BroadcastButton, BroadcastDialog, BroadcastPanel } from './Broadcast'
+import { useBroadcast, useCanBroadcast } from '../api/broadcasts'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
 import { TvWindowButton } from './TvWindowButton'
@@ -71,7 +75,7 @@ export function NowPlaying() {
   }, [item, view.open])
   if (!shown || !item || player.libraryId === null) return null
   return (
-    <View
+    <NowPlayingScreen
       player={player}
       item={item}
       libraryId={player.libraryId}
@@ -83,7 +87,7 @@ export function NowPlaying() {
   )
 }
 
-function View({
+export function NowPlayingScreen({
   player,
   item,
   libraryId,
@@ -91,6 +95,7 @@ function View({
   from,
   panel,
   onGone,
+  mini = false,
 }: {
   player: PlayerState
   item: QueueItem
@@ -99,15 +104,22 @@ function View({
   from: DOMRect | null
   panel: NowPlayingPanel | null
   onGone: () => void
+  /** The mini window at its largest (pages/MiniPage.tsx): there from the start, and without what
+   * only the window that plays can do. */
+  mini?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const coverBox = useRef<HTMLDivElement>(null)
   const settings = usePlayerSettings()
   const save = useSetPreferences()
   const remote = useControlled() !== null
+  const offer = useOffer()
+  const canBroadcast = useCanBroadcast()
+  const onAir = Boolean(useBroadcast(libraryId, canBroadcast).data)
+  const [starting, setStarting] = useState(false)
   // (No movement for those who'd rather not, or where the browser can't animate.)
   const still =
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
+    mini || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
   const art = imageUrl(libraryId, item.thumb, 1200)
 
   // In: slides up while the bar's cover grows into the big one. Out: the other way round.
@@ -197,7 +209,7 @@ function View({
       ref={root}
       role="dialog"
       aria-label="Now playing"
-      aria-modal="true"
+      aria-modal={!mini}
       className="np-full fixed inset-0 z-40 overflow-hidden text-text"
       onPointerDown={(e) => {
         // A swipe in from the right edge (a finger, or the mouse) opens About and lyrics; on
@@ -228,21 +240,29 @@ function View({
       >
         <Tucked>
           {/* (Karaoke, casting and the TV window are this player's: not while controlling another.) */}
-          {!remote && <KaraokeButton libraryId={libraryId} item={item} />}
-          <PlayingOnButton round />
+          {!remote && !mini && <KaraokeButton libraryId={libraryId} item={item} />}
+          {/* (Not from the mini window: it plays nothing itself.) */}
+          <PlayingOnButton round offer={mini ? null : offer} />
           <VolumeButton player={player} />
           <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
             <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
           </RoundButton>
-          {!remote && <CastButton round />}
-          <RoundButton label="Full screen" onClick={fullscreen}>
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </RoundButton>
-          {!remote && <TvWindowButton />}
+          {!remote && !mini && <CastButton round />}
+          {canBroadcast && !onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
+          {!mini && (
+            <RoundButton label="Full screen" onClick={fullscreen}>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </RoundButton>
+          )}
+          {!remote && !mini && <TvWindowButton />}
         </Tucked>
-        <RoundButton label="Close now playing" onClick={closeNowPlaying}>
-          <path d="m6 9 6 6 6-6" />
-        </RoundButton>
+        {/* (On air, it stays in sight.) */}
+        {canBroadcast && onAir && <BroadcastButton libraryId={libraryId} onStart={() => setStarting(true)} />}
+        {!mini && (
+          <RoundButton label="Close now playing" onClick={closeNowPlaying}>
+            <path d="m6 9 6 6 6-6" />
+          </RoundButton>
+        )}
       </div>
 
       {/* The cover and the track, centred in the room the panel leaves (not in the whole
@@ -292,7 +312,18 @@ function View({
           </button>
         </Tooltip>
       </div>
-      {shownTab && <Panel libraryId={libraryId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
+      {shownTab && (
+        <Panel
+          libraryId={libraryId}
+          item={item}
+          player={player}
+          tab={panel ?? shownTab}
+          open={panel !== null}
+          onBroadcast={canBroadcast ? () => setStarting(true) : null}
+          saving={!mini}
+        />
+      )}
+      {starting && <BroadcastDialog libraryId={libraryId} onClose={() => setStarting(false)} />}
     </div>
   )
 }
@@ -484,8 +515,7 @@ function VolumeButton({ player }: { player: PlayerState }) {
 
 /**
  * The corner's controls, tucked into one button until it's clicked: then they move out of it,
- * to its left, one after the other (and back into it on the next click), as the play bar grows
- * out of the mini player. The screen is the cover and the track until they're wanted.
+ * to its left, one after the other (and back into it on the next click). The screen is the cover and the track until they're wanted.
  */
 function Tucked({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -817,18 +847,15 @@ function Info({
   const navigate = useNavigate()
   const settings = usePlayerSettings()
   const other = useControlled()
-  const lyrics = useLyrics(libraryId, item.item_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
     closeNowPlaying()
     navigate(to)
   }
-  const label = formatLabel(item)
-  const lyricKind = lyrics.data?.kind
   return (
     <div className="space-y-6">
       <div className="min-w-0">
-        {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
+        <PlayingFrom player={player} className="mb-2" />
         <h2
           className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
           {...menuProps({
@@ -847,19 +874,13 @@ function Info({
           {item.title}
         </h2>
         <p className="mt-2 truncate text-lg text-muted">
-          {item.artist_item_key ? (
-            <button
-              type="button"
-              onClick={() => go(`/library/artists/${item.artist_item_key}`)}
-              data-click="open"
-              className="hover:text-text hover:underline"
-              {...menuProps({ kind: 'artist', libraryId, key: item.artist_item_key, title: item.artist ?? 'Artist' })}
-            >
-              {item.artist}
-            </button>
-          ) : (
-            item.artist
-          )}
+          <ArtistNames
+            libraryId={libraryId}
+            name={item.artist}
+            itemKey={item.artist_item_key}
+            parts={item.artist_parts}
+            onOpen={(key) => go(`/library/artists/${key}`)}
+          />
           {item.album && (
             <>
               {' · '}
@@ -897,20 +918,7 @@ function Info({
             onRated={(r) => setItemRating(item.item_key, r)}
           />
           <span className="flex-1" />
-          {(lyricKind === 'word' || lyricKind === 'synced') && (
-            <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
-              <button
-                type="button"
-                onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
-                data-grade={lyricKind === 'word' ? 'best' : 'good'}
-                className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
-              >
-                {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
-              </button>
-            </Tooltip>
-          )}
-          <FriendBadge item={item} big />
-          {label && <FormatBadge item={item} big />}
+          <TrackPills libraryId={libraryId} item={item} panel={panel} />
         </div>
         {item.cover_of?.artist && (
           <div className="mt-2 flex min-w-0">
@@ -990,6 +998,35 @@ function Info({
   )
 }
 
+/** "Playing from OK Computer": the album, the playlist, or the radio it came from. */
+export function PlayingFrom({ player, className = '' }: { player: PlayerState; className?: string }) {
+  if (!player.label) return null
+  return <p className={`${className} text-xs font-semibold uppercase tracking-wider text-muted`}>Playing from {player.label}</p>
+}
+
+/** Beside the stars: its lyrics (a click shows them), whose library it's from, and its format. */
+export function TrackPills({ libraryId, item, panel }: { libraryId: number; item: QueueItem; panel: NowPlayingPanel | null }) {
+  const lyricKind = useLyrics(libraryId, item.item_key).data?.kind
+  return (
+    <>
+      {(lyricKind === 'word' || lyricKind === 'synced') && (
+        <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
+          <button
+            type="button"
+            onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
+            data-grade={lyricKind === 'word' ? 'best' : 'good'}
+            className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
+          >
+            {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
+          </button>
+        </Tooltip>
+      )}
+      <FriendBadge item={item} big />
+      {formatLabel(item) && <FormatBadge item={item} big />}
+    </>
+  )
+}
+
 /** The track info at a scale (it grows and shrinks with the cover): drawn at its own size and
  * scaled, in a box as big as it looks, so the row lays out around what's seen. (A transform,
  * not zoom: its menus and the progress line measure where things are on screen.) */
@@ -1030,7 +1067,7 @@ export function InfoScaled({ scale, box, children }: { scale: number; box: RefOb
  * when it's there (its album, else its artist), else to the original on its source. Linking in
  * the library, a small info icon beside it still goes to the source (SecondHandSongs asks to be
  * linked to). */
-function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
+export function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
@@ -1170,7 +1207,7 @@ function clock(seconds: number): string {
 
 /** The song's progress: press or drag anywhere on it; arrow keys. Drawn as the song's curve
  * (its loudness along it, mirrored) when it's been measured, else a line. */
-function Progress({ player }: { player: PlayerState }) {
+export function Progress({ player }: { player: PlayerState }) {
   // A station that can't be skipped can't be jumped ahead in either: the curve only shows.
   const locked = Boolean(player.station && !player.station.rules.skip)
   const line = useRef<HTMLDivElement>(null)
@@ -1288,6 +1325,7 @@ const TABS: { value: NowPlayingPanel; label: string }[] = [
   { value: 'lyrics', label: 'Lyrics' },
   { value: 'queue', label: 'Queue' },
 ]
+const WITH_BROADCAST: typeof TABS = [...TABS, { value: 'broadcast', label: 'Broadcast' }]
 
 function Panel({
   libraryId,
@@ -1295,12 +1333,18 @@ function Panel({
   player,
   tab,
   open,
+  onBroadcast,
+  saving,
 }: {
   libraryId: number
   item: QueueItem
   player: PlayerState
   tab: NowPlayingPanel
   open: boolean
+  /** Start a broadcast (null: they're not allowed, and there's no tab). */
+  onBroadcast: (() => void) | null
+  /** Whether the queue has Save this session. */
+  saving: boolean
 }) {
   const pw = useWidth('np')
   return (
@@ -1313,15 +1357,17 @@ function Panel({
     >
       {open && <Sizer which="np" label="The panel’s width" />}
       <FlagArea>
-        <PanelTabs tabs={TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
+        <PanelTabs tabs={onBroadcast ? WITH_BROADCAST : TABS} value={tab} onChange={setPanel} className="p-3 pr-12" />
         <div className={`relative min-h-0 flex-1 overflow-y-auto pb-6 ${tab === 'queue' ? 'px-2' : 'px-5'}`}>
           {tab === 'about' ? (
             <About libraryId={libraryId} item={item} />
           ) : tab === 'lyrics' ? (
             <LyricsView libraryId={libraryId} item={item} player={player} />
+          ) : tab === 'broadcast' && onBroadcast ? (
+            <BroadcastPanel libraryId={libraryId} onStart={onBroadcast} />
           ) : (
             // (The tab names it: no heading, and no pinning beside the page from here.)
-            <QueueList player={player} pinned heading={false} />
+            <QueueList player={player} pinned heading={false} saving={saving} />
           )}
         </div>
       </FlagArea>

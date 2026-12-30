@@ -700,22 +700,6 @@ export function PlayLayout() {
       }
       right={
         <>
-          <Card title="The mini player">
-            {row(
-              'Size',
-              'When you minimise the bar (the button at its right end).',
-              <Segmented
-                label="The mini player’s size"
-                value={settings.mini_size}
-                options={[
-                  ['s', 'Small'],
-                  ['m', 'Medium'],
-                  ['l', 'Large'],
-                ]}
-                onChange={(mini_size) => put({ mini_size })}
-              />,
-            )}
-          </Card>
           <WhoseSwitchCard />
           <LyricsIconsCard />
           <TrackPreviewsCard />

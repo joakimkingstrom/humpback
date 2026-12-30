@@ -30,21 +30,24 @@ for the next few songs (its dials can change at any time, and the next picks fol
 
 from __future__ import annotations
 
+import math
 import random
 import time
+from operator import itemgetter
 from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders, my_library, sonic_instruments
-from humpback.api.schemas import RadioSong, StationSpec
+from humpback.api.schemas import RadioSong, StationSource, StationSpec
 from humpback.db import get_sessionmaker
 from humpback.db.models import LibraryConnection, Playlist
 from humpback.federation import shared
 from humpback.library.queries import is_short
 from humpback.player import dj_log, no_sound
 from humpback.player.guest_dj import (
+    Rules,
     bridge_length,
     nearest,
     sonic_path,
@@ -52,11 +55,45 @@ from humpback.player.guest_dj import (
 from humpback.player.mixing import Mix, follows, mixes
 from humpback.player.own_ears import OwnEars
 from humpback.player.variety import along, artist_gap, heard_lately, spaced
-from humpback.playlists.builder import Song, add_sound, matching_songs, weights
+from humpback.playlists.builder import (
+    LEAN,
+    Song,
+    add_sound,
+    keeping,
+    matching_songs,
+    suiting,
+    that_can_say,
+    weights,
+)
 from humpback.playlists.definition import Definition, Dials
+from humpback.playlists.hits import add_places
 from humpback.plex.server import AnyClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
+# How much of what a station plays is rated, at least, where there's enough to choose from:
+# about one in six or seven. Those the person likes are made likelier until it is (never more
+# than MOST_RAISED times, so the few there are don't come back all the time).
+RATED = 0.15
+MOST_RAISED = 5.0
+# Ratings can come in clumps (whole albums, a favourite artist's), so among many tracks there
+# are none: when fewer than that of the last LOOK_BACK were rated, it aims higher, up to MOST_RATED.
+LOOK_BACK = 20
+MOST_RATED = 0.4
+# How many of the tracks that sound most like the last there are to choose from, and how far
+# it looks among them for a few the person likes, when the nearest hold fewer than that.
+CLOSE = 40
+WIDER = 120
+FEW_LIKED = 3
+# With a dial turned, the same for tracks that suit it, and further: what sounds alike is about
+# as heavy, so few of the nearest are heavier (nor is one in ten of them a hit). When hardly any
+# suit even so, it looks in the whole radio more often.
+WIDER_FOR_DIALS = 300
+FEW_SUITING = 8
+ENOUGH_SUITING = 3
+# How much of the dials' lean a DJ goes by (its power: 0 none, 1 all of it): it follows the
+# radio it plays along with, but may stray for a track that's just right.
+LOOSELY = 0.5
+WITHOUT_IT = 0.3  # how likely a DJ's track is without the radio's instrument, against one with
 # An artist doesn't come back within this many songs, when there's a choice: more in a library
 # with many artists (humpback.player.variety.artist_gap).
 ARTIST_GAP = 5
@@ -120,6 +157,7 @@ async def _make(
         db, user_id=user_id, library_id=library_id, sections=sections, d=d, short=True
     )
     await add_sound(db, library_id, songs, own=True)
+    await add_places(db, user_id, library_id, songs)
     found = await mixes(db, library_id, [s.item_key for s in songs])
     _pools.pop(key, None)  # (to the end: the newest go last)
     _pools[key] = (time.monotonic(), songs, found)
@@ -177,6 +215,34 @@ async def _left_out(
     return artists, tagged, away
 
 
+def _liked(s: Song) -> bool:
+    """Rated, and over the middle as the person rates."""
+    return s.liking is not None and s.liking > 0
+
+
+def rated_share(played: list[Song]) -> float:
+    """How much of the next picks should be rated, by how many of the last ones were."""
+    last = played[-LOOK_BACK:]
+    if not last:
+        return RATED
+    behind = RATED * len(last) - sum(s.rating is not None for s in last)
+    # (Made up for over the next few, not all at once.)
+    return max(RATED, min(MOST_RATED, RATED + behind / 10))
+
+
+def raise_liked(songs: list[Song], lean: list[float], share: float = RATED) -> list[float]:
+    """How likely each is, with those the person likes made likelier when rated tracks come up
+    less often than `share`. The rest keep their places among each other, as do the liked."""
+    liked = sum(w for w, s in zip(lean, songs, strict=True) if _liked(s))
+    rated = sum(w for w, s in zip(lean, songs, strict=True) if s.rating is not None)
+    unrated = sum(lean) - rated
+    if not liked or rated >= share * (rated + unrated):
+        return lean
+    wanted = share / (1 - share) * unrated - (rated - liked)
+    raised = min(MOST_RAISED, wanted / liked)
+    return [w * raised if _liked(s) else w for w, s in zip(lean, songs, strict=True)]
+
+
 def _choose(
     songs: list[Song],
     dials: Dials,
@@ -185,10 +251,11 @@ def _choose(
     after: Mix | None = None,
     mix: dict[int, Mix] | None = None,
     own: dict[str, int] | None = None,
+    share: float = RATED,
 ) -> Song | None:
     """One of them, as the dials lean (`own`: the server's own that are turned, by slug),
-    what was heard lately less likely, and what follows
-    `after` well by key and tempo likelier."""
+    what was heard lately less likely, what follows `after` well by key and tempo likelier,
+    and `share` of them rated, if it can be."""
     if not songs:
         return None
     lean = weights(songs, dials, own)
@@ -196,6 +263,8 @@ def _choose(
         lean = [w * follows(after, mix.get(s.item_key)) for w, s in zip(lean, songs, strict=True)]
     if lately:
         lean = [w * lately.get(s.item_key, 1.0) for w, s in zip(lean, songs, strict=True)]
+    if dials.rating >= 0:  # (turned to the lower rated: that's what's asked for)
+        lean = raise_liked(songs, lean, share)
     return rng.choices(songs, weights=lean, k=1)[0]
 
 
@@ -218,7 +287,7 @@ async def next_songs(
     why: list[str] = []  # (in dev mode, each pick's reason: humpback.player.dj_log)
     if not await no_sound.analysed(db, conn.library_id):
         spec = no_sound.without_sound(spec)
-        why.append("Station: no sound analysis, so no DJ and no sound dials")
+        why.append("Radio: no sound analysis, so no DJ and no sound dials")
     songs, mix = await _pool(db, conn, user_id, spec)
     more: dict[int, float] = {}
     if spec.instrument:
@@ -258,7 +327,7 @@ async def next_songs(
     by_key = {s.item_key: s for s in allowed}
     if dj_log.on() and len(allowed) < len(songs):
         why.append(
-            f"Station: {len(allowed)} of {len(songs)} tracks to choose from, after what's left out"
+            f"Radio: {len(allowed)} of {len(songs)} tracks to choose from, after what's left out"
         )
     played = list(history)
     taken = set(played)
@@ -293,12 +362,24 @@ async def next_songs(
             return True
         return False
 
-    turned = {slug: turn for slug, turn in spec.own_dials.items() if turn}
+    base, turned = that_can_say(allowed, spec.dials, spec.own_dials)
+    arc = any(s.energy is not None for s in allowed)
+    kept: dict[tuple[int, int], set[int]] = {}
+
+    def of_the_type(dials: Dials) -> set[int]:
+        """The tracks the dials for the type of music let play (worked out once a turn: the
+        energy arc turns its own), of those not played yet."""
+        turn = (dials.energy, dials.heavy)
+        if turn not in kept:
+            left = [s for s in allowed if fresh(s, set())]
+            kept[turn] = {s.item_key for s in keeping(left, dials, turned)}
+        return kept[turn]
+
     picks = 0
     while picks < count:
-        dials = spec.dials
+        dials = base
         lean = ""
-        if spec.dj == "arc":
+        if spec.dj == "arc" and arc:
             at = elapsed_s + len(out) * SONG_S
             dials = dials.model_copy(update={"energy": arc_energy(at)})
             lean = f", the energy arc at {arc_energy(at)} ({at // 60} minutes in)"
@@ -306,35 +387,60 @@ async def next_songs(
         recent = set(latest)
         prev = played[-1] if played else None
         last = mix.get(prev) if prev is not None else None
+        share = rated_share([by_key[k] for k in played if k in by_key])
+        strict = of_the_type(dials)
         pick: Song | None = None
         near_keys: list[int] = []
         how = ""
         if prev is None:
             seeds = [s for s in _seeds(spec, allowed) if fresh(s, set())]
-            pick = _choose(seeds, dials, rng, lately, own=turned)
+            # (What it starts from is asked for, even when none of it is of the type.)
+            seeds = [s for s in seeds if s.item_key in strict] or seeds
+            pick = _choose(seeds, dials, rng, lately, own=turned, share=share)
             how = f"to start, from {len(seeds)} seeds"
         else:
-            near_keys = await nearest(prev, own)
-            near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
-            if near and rng.random() < NEAR:
-                pick = _choose(near, dials, rng, lately, last, mix, own=turned)
+            leans = bool(turned) or dials.model_copy(update={"rating": 0}).any()
+            wide = await nearest(prev, own, WIDER_FOR_DIALS if leans else WIDER)
+            open_to = [k in strict and fresh(by_key[k], recent) for k in wide]
+            near_keys = [k for k, ok in zip(wide[:CLOSE], open_to, strict=False) if ok]
+            further = [k for k, ok in zip(wide[CLOSE:], open_to[CLOSE:], strict=True) if ok]
+            # (And from a little further out: a few that suit the dials, and a few the person
+            # likes.)
+            close_by = NEAR
+            if leans:
+                have = sum(suiting([by_key[k] for k in near_keys], dials, turned))
+                fits = suiting([by_key[k] for k in further], dials, turned)
+                found = [k for k, ok in zip(further, fits, strict=True) if ok]
+                found = found[: max(0, FEW_SUITING - have)]
+                near_keys += found
+                close_by *= min(1.0, (have + len(found)) / ENOUGH_SUITING)
+            if dials.rating >= 0:
+                have = sum(_liked(by_key[k]) for k in near_keys)
+                likes = [k for k in further if _liked(by_key[k]) and k not in near_keys]
+                near_keys += likes[: max(0, FEW_LIKED - have)]
+            near = [by_key[k] for k in near_keys]
+            if near and rng.random() < close_by:
+                pick = _choose(near, dials, rng, lately, last, mix, own=turned, share=share)
                 if pick is not None:
                     how = (
                         f"{dj_log.rank_in(pick.item_key, near_keys)} that sound like the last "
                         f"({len(near)} of them to choose from)"
                     )
         if pick is None and spec.source.refs:  # (back to the chosen artists)
-            pool = [s for s in _seeds(spec, allowed) if fresh(s, recent)]
-            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
+            pool = [s for s in _seeds(spec, allowed) if s.item_key in strict and fresh(s, recent)]
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
             how = how or f"back to the chosen artists, {len(pool)} tracks"
         if pick is None:
-            pool = [s for s in allowed if fresh(s, recent)] or [
-                s for s in allowed if fresh(s, set())
-            ]
-            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
-            how = how or f"from the whole station, {len(pool)} tracks"
+            typed = [s for s in allowed if s.item_key in strict]
+            pool = (
+                [s for s in typed if fresh(s, recent)]
+                or [s for s in typed if fresh(s, set())]
+                or [s for s in allowed if fresh(s, set())]
+            )
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned, share=share)
+            how = how or f"from the whole radio, {len(pool)} tracks"
         if pick is None:
-            why.append("Station: nothing left to play")
+            why.append("Radio: nothing left to play")
             break  # (nothing left to play)
         far = pick.item_key not in near_keys
         if prev is not None and spec.dj == "bridge" and far:
@@ -343,23 +449,86 @@ async def next_songs(
             n = bridge_length(len(on), *bridge)
             # (Nor by the artist it leads to, nor those just played, while there are others.)
             on, _ = spaced(on, lambda s: s.artist_key, [pick.artist_key, *latest])
-            bridged = along(on, n, heard, rng)
+            lean_on = weights(on, dials.model_copy(update={"rating": 0}), turned)
+            choices = [(s, heard(s) * w**LOOSELY) for s, w in zip(on, lean_on, strict=True)]
+            bridged = [s for s, _ in along(choices, n, itemgetter(1), rng)]
             for song in bridged:
                 extra(song)
             if dj_log.on():
                 lead = ", ".join(dj_log.named(b.artist, b.title) for b in bridged) or "none"
                 why.append(
                     f"The Roadie, before {dj_log.named(pick.artist, pick.title)}: {lead} "
-                    f"(a sonic path of {len(path)}, {len(on)} on the station; "
+                    f"(a sonic path of {len(path)}, {len(on)} on the radio; "
                     f"the setting {bridge[0]} to {bridge[1]})"
                 )
         if dj_log.on():
-            why.append(f"Station: {dj_log.named(pick.artist, pick.title)} ({how}{lean})")
+            why.append(f"Radio: {dj_log.named(pick.artist, pick.title)} ({how}{lean})")
         take(pick)
         picks += 1
     for line in why:
         dj_log.note(user_id, line)
     return out
+
+
+async def rules_for_djs(
+    db: AsyncSession, conn: LibraryConnection, user_id: int, spec: StationSpec
+) -> Rules:
+    """What a DJ that plays along with a station goes by: what's left out stays out, and it
+    leans the way the dials are turned (and to the instrument), loosely."""
+    artists, tagged, away = await _left_out(db, conn, spec)
+    out = set(away)
+    for out_of in spec.without:
+        has = await _having(db, conn.library_id, out_of.name)
+        too_much = sonic_instruments.MUCH[out_of.much]
+        out |= {key for key, much in has.items() if much >= too_much}
+    by_key: dict[int, Song] = {}
+    dials, turned = spec.dials, spec.own_dials
+    if any(turned.values()) or dials.any():
+        # (Any of the library's: a DJ isn't kept to the radio's playlist.)
+        whole = spec.model_copy(update={"source": StationSource(kind="library")})
+        songs, _ = await _pool(db, conn, user_id, whole)
+        dials, turned = that_can_say(songs, dials, turned)
+        if turned or dials.any():
+            by_key = {s.item_key: s for s in songs}
+    having: set[int] | None = None
+    if spec.instrument:
+        has = await _having(db, conn.library_id, spec.instrument.name)
+        least = sonic_instruments.MUCH[spec.instrument.much]
+        having = {key for key, much in has.items() if much >= least}
+    # (A favourite with the rating dial turned, or a well-known artist's hit, is over 1.)
+    most = math.exp(LEAN * abs(dials.rating))
+
+    # (One that isn't among them, such as another version of one that is.)
+    unknown = Song(
+        item_key=0,
+        title="",
+        artist_key=None,
+        artist=None,
+        album=None,
+        thumb=None,
+        duration_ms=None,
+        popularity=0,
+        rating=None,
+        liking=0.0,
+    )
+
+    def leaning(key: int) -> float:
+        w = 1.0 if having is None or key in having else WITHOUT_IT
+        if by_key:
+            song = by_key.get(key, unknown)
+            w *= min(1.0, weights([song], dials, turned)[0] / most) ** LOOSELY
+        return w
+
+    return Rules(
+        leaves_out=lambda t: (
+            t.item_key in out
+            or t.artist_item_key in artists
+            or t.artist_item_key in tagged
+            or t.album_item_key in tagged
+        ),
+        lean=leaning if by_key or having is not None else None,
+        popular=bool(dials.popularity),
+    )
 
 
 def _asked_for(spec: StationSpec, songs: list[Song]) -> set[int]:

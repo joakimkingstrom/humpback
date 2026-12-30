@@ -2,6 +2,7 @@
 Everything is here too, so `from humpback.worker import x` works wherever x lives, and
 importing this registers every task with the app (humpback.worker.base)."""
 
+from humpback.worker.backups import *  # noqa: F403
 from humpback.worker.base import *  # noqa: F403
 from humpback.worker.files import *  # noqa: F403
 from humpback.worker.history import *  # noqa: F403

@@ -77,6 +77,26 @@ async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None
 
 
 @pytest.mark.db
+async def test_the_small_scans_say_what_they_do(app: FastAPI, plex: FakePlex) -> None:
+    """The scans of the folders that changed (humpback.tags.look) have a name of their own."""
+    from humpback.tags.look import KIND
+
+    owner, _ = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        library_id = await db.scalar(
+            select(LibraryConnection.library_id).where(LibraryConnection.is_owner)
+        )
+        small = FileScan(library_id=library_id, kind=KIND, status="succeeded", params={})
+        db.add(small)
+        await db.commit()
+        small_id = small.id
+
+    jobs = (await owner.get("/api/jobs")).json()
+    (found,) = [j for j in jobs["finished"] if (j["kind"], j["id"]) == ("files", small_id)]
+    assert found["what"] == "Reading new and changed folders"
+
+
+@pytest.mark.db
 async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex: FakePlex) -> None:
     """A restart cuts a job off: its own record says "running" (or, once asked to stop,
     "stopping") for ever unless something closes it. Jobs a worker still runs are left alone,

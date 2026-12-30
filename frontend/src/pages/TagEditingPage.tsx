@@ -450,10 +450,10 @@ function AlbumRow({
   const [unskipping, setUnskipping] = useState(false)
   const badges: string[] = []
   if (a.errors) badges.push(`${formatCount(a.errors)} unreadable`)
-  if (a.missing) badges.push(`${formatCount(a.missing)} missing tags`)
+  if (a.missing) badges.push(`${formatCount(a.missing)} ${a.missing === 1 ? 'file' : 'files'} missing tags`)
   if (a.differs)
     badges.push(
-      `${a.differs === a.files ? 'Differs' : `${formatCount(a.differs)} differ`} from the library: ${a.differing_fields.map((f) => FIELD_NAMES[f] ?? f).join(', ')}`,
+      `${a.differs === a.files ? 'Differs' : a.differs === 1 ? '1 file differs' : `${formatCount(a.differs)} files differ`} from the library: ${a.differing_fields.map((f) => FIELD_NAMES[f] ?? f).join(', ')}`,
     )
   if (a.no_mbid) badges.push(a.no_mbid === a.files ? 'No MusicBrainz ID' : `${formatCount(a.no_mbid)} without MusicBrainz ID`)
   return (

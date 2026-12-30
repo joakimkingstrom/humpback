@@ -113,3 +113,48 @@ it('steps to the previous or next artist or album with , and ., as the page’s 
   expect(screen.getByTestId('where')).toHaveTextContent('/library/artists/7')
   setPageSteps(null)
 })
+
+it('shows the queue, About and the lyrics beside the page, or in now playing while that’s open', async () => {
+  const { closeNowPlaying, openNowPlaying, setPanel, useNowPlayingView } = await import('../player/nowPlaying')
+  const { getPanels } = await import('../player/sidePanels')
+  const Panel = () => <p data-testid="panel">{useNowPlayingView().panel ?? 'none'}</p>
+  await show(<Panel />)
+  const press = (key: string) => fireEvent.keyDown(window, { key })
+  const panel = () => screen.getByTestId('panel').textContent
+
+  press('i')
+  expect(getPanels().info).toMatchObject({ shown: true, tab: 'about' })
+  press('l')
+  expect(getPanels().info).toMatchObject({ shown: true, tab: 'lyrics' })
+  press('l')
+  expect(getPanels().info.shown).toBe(false)
+  press('q')
+  expect(getPanels().queue.shown).toBe(true)
+  press('q')
+  expect(panel()).toBe('none') // (now playing’s own: left alone)
+
+  act(() => openNowPlaying())
+  const page = getPanels()
+  for (const [key, shown] of [
+    ['i', 'about'],
+    ['l', 'lyrics'],
+    ['q', 'queue'],
+    ['q', 'none'],
+  ]) {
+    press(key)
+    expect(panel()).toBe(shown)
+  }
+  expect(getPanels()).toBe(page) // (the page’s own: left alone)
+  act(() => {
+    setPanel(null)
+    closeNowPlaying()
+  })
+})
+
+it('leaves a key the person gave to something else', async () => {
+  const { keysOf, shortcutFor } = await import('../player/shortcuts')
+  const keys = keysOf({ home: 'I' })
+  expect(shortcutFor(keys, 'I')).toBe('home')
+  expect(keys.about).toBe('')
+  expect(keysOf({}).about).toBe('I')
+})

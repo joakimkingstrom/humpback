@@ -254,7 +254,7 @@ class FileScan(Base):
     library_id: Mapped[int] = mapped_column(ForeignKey("libraries.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(
         String(8), default="scan", server_default="scan"
-    )  # | identify | rename | lyrics | dupes
+    )  # | quick | identify | rename | lyrics | dupes
     # A scan of one music folder (None: of them all, or of a Plex server's one).
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("music_folders.id", ondelete="SET NULL")

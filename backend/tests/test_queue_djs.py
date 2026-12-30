@@ -156,6 +156,88 @@ async def test_a_station_plays_on_from_the_server(
     ).status_code == 409
 
 
+async def test_a_station_keeps_as_many_ahead_as_the_app_downloads(
+    app: FastAPI,
+    plex: FakePlex,
+    picks: dict[str, Any],
+) -> None:
+    """Someone whose iPhone downloads twenty tracks in advance has twenty to download."""
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/player"
+    station = {"id": None, "name": "Night drive", "spec": {}}
+    for wifi, mobile, kept in ((20, 1, 20), (0, 20, 20), (5, 5, 10)):
+        saved = await owner.put(
+            "/api/auth/me/preferences",
+            json={"player": {"tracks_ahead": wifi, "tracks_ahead_mobile": mobile}},
+            headers=CSRF,
+        )
+        assert saved.status_code == 200, saved.text
+        made = await owner.post(
+            f"{base}/queues", json={"kind": "station", "station": station}, headers=HEAD
+        )
+        await _started(owner, base, made.json(), 0)
+        queue = await _queue(owner, base, made.json()["queue_id"])
+        assert queue["total"] == 1 + kept
+
+
+async def test_a_new_dj_leaves_the_stations_tracks(
+    app: FastAPI,
+    plex: FakePlex,
+    picks: dict[str, Any],
+) -> None:
+    """A radio's DJ changed: the last one's tracks go, and what the radio picked stays."""
+    owner, sid = await owner_with_own_library(app)
+    base = f"/api/libraries/{sid}/player"
+    station = {"id": None, "name": "Night drive", "spec": {"dj": "freeze"}}
+    made = await owner.post(
+        f"{base}/queues", json={"kind": "station", "station": station}, headers=HEAD
+    )
+    picks["dj"] = {300: [305]}
+    await _started(owner, base, made.json(), 0)
+    queue = await _queue(owner, base, made.json()["queue_id"])
+    assert [i["item_key"] for i in queue["items"]][:2] == [300, 305]
+    url = f"{base}/queues/{queue['queue_id']}/station"
+
+    def stations(q: dict[str, Any]) -> list[int]:
+        return [i["item_id"] for i in q["items"] if i["added_by"] == "station"]
+
+    async def change(**turned: Any) -> dict[str, Any]:
+        got = await owner.post(url, json=turned, headers=HEAD)
+        assert got.status_code == 200, got.text
+        return await _queue(owner, base, queue["queue_id"])
+
+    kept, asked = stations(queue), len(picks["station"])
+    picks["dj"] = {300: [304]}
+    queue = await change(dj="twofer")
+    assert stations(queue) == kept
+    assert [i["item_key"] for i in queue["items"]][:2] == [300, 304]
+    assert _by(queue).count("dj") == 1 and picks["asked"][-1][0] == "twofer"
+
+    # None: just the radio's tracks (and one more at the end, to keep ten ahead).
+    queue = await change(dj="none")
+    assert stations(queue)[:-1] == kept and set(_by(queue)) == {"station"}
+    assert picks["station"][-1][2] == 1
+    kept, said, asked = stations(queue), len(picks["asked"]), len(picks["station"])
+
+    # The bridge leads between the tracks picked before it, as each starts.
+    queue = await change(dj="bridge")
+    assert stations(queue) == kept and picks["asked"][-1][0] == "bridge"
+    assert len(picks["asked"]) == said + 1
+    after = picks["asked"][-1][1:]
+    assert after == (300, queue["items"][2]["item_key"])
+    assert len(picks["station"]) == asked  # (nothing picked again)
+    await _started(owner, base, queue, 2)
+    assert picks["asked"][-1][0] == "bridge" and len(picks["asked"]) == said + 2
+
+    # The energy arc is in what's picked: new ones come, after the next one.
+    queue = await _queue(owner, base, queue["queue_id"])
+    before = stations(queue)[3:]
+    queue = await change(dj="arc")
+    assert len(picks["station"]) > asked
+    assert stations(queue)[:2] == kept[:2] and not set(stations(queue)) & set(before)
+    assert len(picks["asked"]) == said + 2
+
+
 async def test_a_new_dj_is_a_new_version(
     app: FastAPI,
     plex: FakePlex,

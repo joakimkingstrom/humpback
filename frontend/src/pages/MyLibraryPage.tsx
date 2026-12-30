@@ -516,7 +516,7 @@ function WhatsIn({
       <div className="space-y-3 text-sm">
         {rule.way === 'everything' ? (
           <p className="text-muted">
-            {`Everything on the server${out ? `, except ${formatCount(out)} ${out === 1 ? 'artist' : 'artists'}` : ''}. New artists join by themselves${rule.everything.left_out_alike.length ? ', unless they sound a lot like someone you left out that way' : ''}.`}
+            {`Everything on the server${out ? `, except ${formatCount(out)} ${out === 1 ? 'artist' : 'artists'}` : ''}. New artists join automatically${rule.everything.left_out_alike.length ? ', unless they sound a lot like someone you left out that way' : ''}.`}
           </p>
         ) : isBuilt(rule) ? (
           <>

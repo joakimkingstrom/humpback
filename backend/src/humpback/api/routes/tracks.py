@@ -36,6 +36,7 @@ from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.auth import load_preferences
 from humpback.api.routes.libraries import get_connection
 from humpback.api.routes.library.albums import index_entries
+from humpback.api.routes.library.parts import credited
 from humpback.api.schemas import (
     AlbumIndexEntry,
     TrackCover,
@@ -714,7 +715,7 @@ async def _listing(
         "last_played": last_played,
         "rating": state.user_rating,
         "added": Track.added_at,
-        "popularity": Track.popularity,
+        "popularity": Track.score,
         "format": Track.file_format,
         "size": Track.file_size,
         "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
@@ -1002,6 +1003,9 @@ async def list_tracks(
             )
         )
 
+    # Who each is by, name by name.
+    by = await credited(db, user.id, conn, {(r[2], r[0].artist_item_key) for r in rows})
+
     items = []
     for track, album, artist_name, album_artist, n, last, user_rating in rows:
         items.append(
@@ -1009,6 +1013,7 @@ async def list_tracks(
                 item_key=track.item_key,
                 title=track.title,
                 artist=artist_name,
+                artist_parts=by.get((artist_name, track.artist_item_key), []),
                 album_artist=album_artist,
                 artist_item_key=track.artist_item_key,
                 album_title=album.title if album else None,
@@ -1023,7 +1028,9 @@ async def list_tracks(
                 last_played=last,
                 user_rating=user_rating,
                 added_at=track.added_at,
-                popularity=track.popularity,
+                popularity=track.listeners,
+                popularity_score=track.score,
+                listenbrainz_listeners=track.listenbrainz,
                 genres=(
                     genres.get(track.album_item_key or -1)
                     or genres.get(track.artist_item_key or -1)

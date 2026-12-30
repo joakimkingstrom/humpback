@@ -4,6 +4,8 @@ import type { OtherPlayer } from '../api/player'
 import { usePlayer } from '../player/engine'
 import { useOtherPlayers } from '../player/commands'
 import { control, moveMusicHere, moveMusicTo, nameOf, onNow, thisKind, thisName, useControlled } from '../player/playingOn'
+import type { Offer } from '../player/carryOn'
+import { CarryOn } from './CarryOn'
 import { usePopover } from './popover'
 import { Tooltip } from './Tooltip'
 import { roundButton } from './looks'
@@ -71,25 +73,40 @@ function MoveIcon() {
   )
 }
 
-/** This player, in the list: "This browser", or "This computer" in the desktop app. */
-
 /**
  * "Playing on": the speaker button (in the bar and Now Playing) and the list of your players
  * that are open, this one first. Choosing another makes the controls here its remote; its row's
  * arrow moves the music there. Controlling another, the button says which.
+ *
+ * With something to carry on with here (`offer`), it takes the accent colour and has it first in
+ * its list. `spread` (nothing's in the bar): it's beside the button instead, in one frame.
  */
-export function PlayingOnButton({ round = false }: { round?: boolean }) {
+export function PlayingOnButton({
+  round = false,
+  offer = null,
+  spread = false,
+}: {
+  round?: boolean
+  offer?: Offer | null
+  spread?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const other = useControlled()
   const name = other ? nameOf(other) : null
-  const tip = name ? `Playing on ${name}: choose another player` : 'Play on another of your players'
+  const beside = offer !== null && spread
+  const lit = Boolean(other) || open || (offer !== null && !beside)
+  const tip = name
+    ? `Playing on ${name}: choose another player`
+    : offer && !beside
+      ? `Carry on from ${offer.name}, or play on another of your players`
+      : 'Play on another of your players'
   const look = round
-    ? `${roundButton} ${other || open ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted'}`
+    ? `${roundButton} ${lit ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted'}`
     : `flex h-9 items-center justify-center gap-1.5 rounded-full transition-colors hover:bg-surface-2 ${
-        other ? 'px-2.5 text-accent' : `w-9 ${open ? 'text-accent' : 'text-muted hover:text-text'}`
+        other ? 'px-2.5 text-accent' : `w-9 shrink-0 ${lit ? 'text-accent' : 'text-muted hover:text-text'}`
       }`
-  return (
+  const speaker = (
     <>
       <Tooltip content={tip}>
         <button
@@ -104,12 +121,27 @@ export function PlayingOnButton({ round = false }: { round?: boolean }) {
           {other && !round && <span className="max-w-48 truncate text-xs font-semibold">Playing on {name}</span>}
         </button>
       </Tooltip>
-      {open && <PlayersList anchor={button} onClose={() => setOpen(false)} />}
+      {open && <PlayersList anchor={button} offer={beside ? null : offer} onClose={() => setOpen(false)} />}
     </>
+  )
+  if (!beside) return speaker
+  return (
+    <div className="flex min-w-0 items-center gap-1 rounded-xl border border-border bg-surface-2/60 p-1.5">
+      {speaker}
+      <CarryOn offer={offer} />
+    </div>
   )
 }
 
-function PlayersList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+function PlayersList({
+  anchor,
+  offer,
+  onClose,
+}: {
+  anchor: React.RefObject<HTMLButtonElement | null>
+  offer: Offer | null
+  onClose: () => void
+}) {
   const box = usePopover(anchor, onClose)
   const own = usePlayer()
   const others = useOtherPlayers().filter((p) => p.there)
@@ -127,6 +159,11 @@ function PlayersList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEl
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 max-h-[70vh] w-[340px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
     >
+      {offer && (
+        <div className="mb-1 flex border-b border-border p-2 pr-0 pb-3">
+          <CarryOn offer={offer} wide onDone={onClose} />
+        </div>
+      )}
       <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Playing on</p>
       <div className="flex items-center gap-1">
         <button

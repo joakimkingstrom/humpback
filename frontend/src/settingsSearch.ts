@@ -45,7 +45,7 @@ export const TABS: Tab[] = [
                 slug: 'tuning',
                 label: 'Tuning',
                 who: 'admin',
-                keywords: 'popularity Last.fm listeners top tracks top artists preview ranking',
+                keywords: 'popularity Last.fm ListenBrainz listeners top tracks top artists preview ranking',
               },
               {
                 slug: 'tools',
@@ -142,7 +142,7 @@ export const TABS: Tab[] = [
                 about:
                   'What the library is looked up with: releases and artists, identifying files by their sound, finding which tracks are covers, and lyrics.',
                 keywords:
-                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics',
+                  'MusicBrainz contact email User-Agent AcoustID fingerprint Chromaprint fpcalc identify SecondHandSongs cover tracks originals LRCLIB lyrics ListenBrainz popularity',
               },
               {
                 slug: 'artwork',
@@ -179,6 +179,12 @@ export const TABS: Tab[] = [
                   'music news feeds RSS Last.fm API key shared secret Lidarr download monitor where this server is public IP address home network map location ipify VPN',
               },
             ],
+          },
+          {
+            slug: 'backup',
+            label: 'Backup',
+            who: 'admin',
+            keywords: 'back up backups restore download copy database export safe schedule every day week sonic analysis',
           },
           {
             slug: 'tailscale',
@@ -277,10 +283,14 @@ export const TABS: Tab[] = [
             slug: 'layout',
             label: 'Layout',
             keywords:
-              'sidebar mini player size cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
+              'sidebar cover side track list flip play mode now playing lyrics icons track previews play button sorting artists ignore articles the sort order',
           },
           { slug: 'casting', label: 'Casting', keywords: 'cast chromecast airplay tv receiver' },
-          { slug: 'links', label: 'Public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+          {
+            slug: 'links',
+            label: 'Public links',
+            keywords: 'share sharing broadcast listen along on air public links bandwidth expiry mix tape cd',
+          },
           {
             slug: 'shortcuts',
             label: 'Keyboard shortcuts',
