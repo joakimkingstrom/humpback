@@ -253,9 +253,13 @@ export function Summary({ text }: { text: string | null }) {
 /** A text this long (characters) is set in columns. */
 const COLUMNS_FROM = 600
 
-export function BackLink({ to, label }: { to: string; label: string }) {
+/** `over`: it's on a picture, so it's on glass of its own to be read there. */
+export function BackLink({ to, label, over = false }: { to: string; label: string; over?: boolean }) {
   return (
-    <Link to={to} className="mb-4 inline-block text-sm text-muted hover:text-text">
+    <Link
+      to={to}
+      className={`mb-4 inline-block text-sm ${over ? 'glass -my-1 rounded-full px-3 py-1 text-text hover:text-accent' : 'text-muted hover:text-text'}`}
+    >
       ← {label}
     </Link>
   )

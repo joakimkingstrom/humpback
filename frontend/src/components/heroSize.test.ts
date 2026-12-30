@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { heroBase, heroPosition, heroSizeOf, heroStart, heroSteps } from './heroSize'
 
-it('is as tall as the page’s header was, by the window', () => {
-  expect(heroBase(500)).toBe(192)
-  expect(heroBase(1000)).toBe(300)
-  expect(heroBase(2000)).toBe(336)
+it('is taller in a wider window, within limits', () => {
+  expect(heroBase(500)).toBe(288)
+  expect(heroBase(1000)).toBe(320)
+  expect(heroBase(2000)).toBe(432)
 })
 
 it('offers the sizes the picture allows', () => {
@@ -32,7 +32,7 @@ it('starts at the size chosen, or the nearest the picture allows', () => {
 
 it('shows the part chosen, and grows from it both ways until an edge', () => {
   // A picture 1,000 tall in a header 300 tall: 700 to spare.
-  expect(heroPosition(1000, 300, null)).toBe(30) // (nothing chosen: nearer the top, as ever)
+  expect(heroPosition(1000, 300, null)).toBe(52) // (nothing chosen: about the middle)
   // The middle of what shows is half way down: 350 to 650.
   expect(heroPosition(1000, 300, 0.5)).toBeCloseTo((350 / 700) * 100)
   // Half as tall again, from the same spot: 275 to 725, equally up and down.
