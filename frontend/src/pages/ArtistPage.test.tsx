@@ -514,8 +514,8 @@ describe('Artist page', () => {
       return base(input)
     })
     renderArtist(99)
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600',
     )
   })
@@ -558,8 +558,8 @@ describe('Artist page', () => {
       return base(input)
     })
     renderArtist(99)
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/library/artists/99/fanart/background',
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
@@ -599,8 +599,8 @@ describe('Artist page', () => {
     // Play: in the header, which shows the chosen picture, not the library's.
     localStorage.setItem('humpback-play-mode', '1')
     renderArtist()
-    const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+    await screen.findByText('Portishead', { selector: 'span' })
+    expect(screen.getByTestId('hero-picture').querySelector('img')!.getAttribute('src')).toBe(
       '/api/libraries/1/library/artists/100/fanart/background',
     )
     expect(await screen.findByRole('button', { name: /^Choose Portishead’s header/ })).toBeInTheDocument()
