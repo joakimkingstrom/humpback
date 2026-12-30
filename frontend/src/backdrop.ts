@@ -157,11 +157,25 @@ export function seeded(seed: number): () => number {
   }
 }
 
+/** How strong scattered's faintest colours are, of the strength chosen. */
+const WEAKEST = 0.6
+
 export type Point = { x: number; y: number; rgb: Rgb; phase: number }
 
+/** `count` of these colours, each as often as the others, in a random order. */
+function shuffled(colours: Rgb[], count: number, rng: () => number): Rgb[] {
+  const out = Array.from({ length: count }, (_, i) => colours[i % colours.length])
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
 /** The 4×4 points of the glow, row by row from the top left (x and y from 0 to 1): the
- * theme's background where the cover has no colour. The four inner ones are nudged a little,
- * the same way each time for a cover. */
+ * theme's background where the cover has no colour. Scattered, every point is one of the
+ * cover's colours, each as often as the others, some stronger than others. The four
+ * inner ones are nudged a little, the same way each time for a cover. */
 export function points(
   cover: CoverColours | null,
   style: BackdropStyle,
@@ -172,21 +186,19 @@ export function points(
 ): Point[] {
   const rng = seeded(seedOf(key))
   const bg = hexToRgb(base)
-  const toned = (rgb: Rgb | null) => (rgb ? mixRgb(bg, tone(rgb, theme), clamp(strength, 0, 100) / 100) : bg)
+  const scattered = style === 'random'
+  const amount = clamp(strength, 0, 100) / 100
+  const toned = (rgb: Rgb | null, share = 1) => (rgb ? mixRgb(bg, tone(rgb, theme), amount * share) : bg)
+  const palette = cover?.palette ?? []
+  const dealt = scattered && palette.length ? shuffled(palette, GRID * GRID, rng) : null
   const out: Point[] = []
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
       const inner = row > 0 && row < GRID - 1 && col > 0 && col < GRID - 1
       const nudge = () => (inner ? (rng() * 2 - 1) * 0.1 : 0)
-      let rgb: Rgb | null = null
-      if (cover?.palette.length) {
-        if (style === 'random') {
-          const pick = rng()
-          const which = Math.floor(rng() * cover.palette.length)
-          rgb = pick < 0.5 ? cover.palette[which] : null
-        } else rgb = cover.grid[row * GRID + col]
-      }
-      out.push({ x: col / (GRID - 1) + nudge(), y: row / (GRID - 1) + nudge(), rgb: toned(rgb), phase: rng() * Math.PI * 2 })
+      const at = row * GRID + col
+      const rgb = dealt ? toned(dealt[at], WEAKEST + (1 - WEAKEST) * rng()) : toned(cover && palette.length ? cover.grid[at] : null)
+      out.push({ x: col / (GRID - 1) + nudge(), y: row / (GRID - 1) + nudge(), rgb, phase: rng() * Math.PI * 2 })
     }
   }
   return out
