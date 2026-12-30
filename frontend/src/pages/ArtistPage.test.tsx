@@ -22,6 +22,7 @@ const gloryBox = {
   item_key: 304,
   title: 'Glory Box',
   original_title: null,
+  artist_parts: [], // (as the server sends it, for the artist's own tracks)
   disc: 1,
   number: 11,
   duration_ms: 300_000,
@@ -321,6 +322,11 @@ function renderArtist(key = 100) {
 }
 
 describe('Artist page', () => {
+  it('shows just the album under a track of their own', async () => {
+    renderArtist(99)
+    expect((await screen.findByText('Dummy')).textContent).toBe('Dummy')
+  })
+
   it('shows the albums small, medium or large, and remembers it', async () => {
     renderArtist()
     const cover = async () => (await screen.findByRole('link', { name: /OK Computer/ })).querySelector('img')!.getAttribute('src')
