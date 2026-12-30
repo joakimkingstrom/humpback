@@ -164,8 +164,11 @@ async def _listen(
     started: dt.datetime,
     ref: str,
     heard_at: dict[str, Any] | None = None,
+    *,
+    late: bool = False,
 ) -> bool:
-    """The play in the history, and on the track, its album and its artist."""
+    """The play in the history, and on the track, its album and its artist. `late`: told
+    afterwards, so they were last played then, not now (unless they've been played since)."""
     row = (
         await db.execute(
             select(Track, Album, Artist)
@@ -218,7 +221,8 @@ async def _listen(
         user_id,
         [key, track.album_item_key, track.artist_item_key],
         view_count=UserItemState.view_count + 1,
-        last_viewed_at=utcnow(),
+        # (GREATEST passes over a null: never played before.)
+        last_viewed_at=func.greatest(UserItemState.last_viewed_at, started) if late else utcnow(),
     )
     return True
 
@@ -235,7 +239,35 @@ async def heard(
     """A play told whole, by an app that keeps count itself (the Subsonic API's scrobble):
     in the history and on the track, as one the player here reported is. `heard_at`: where
     (`placed`)."""
-    return await _listen(db, library_id, user_id, key, started, ref, heard_at)
+    return await _listen(db, library_id, user_id, key, started, ref, heard_at, late=True)
+
+
+async def counted_already(
+    db: AsyncSession,
+    library_id: int,
+    user_id: int,
+    key: int,
+    started: dt.datetime,
+    duration_ms: int | None,
+) -> bool:
+    """Whether a play of the track that started about then is in the history: the same one,
+    told twice (the answer to the first was lost, say). A track counts once it's half heard,
+    so another play of it can't have started sooner than that after this one."""
+    apart = min(COUNTS_AFTER_MS, max(MIN_LENGTH_MS, duration_ms or 0) // 2)
+    near = dt.timedelta(milliseconds=apart)
+    found = await db.scalar(
+        select(Listen.id)
+        .where(
+            Listen.user_id == user_id,
+            Listen.library_id == library_id,
+            Listen.item_key == key,
+            Listen.source == SOURCE,
+            Listen.listened_at > started - near,
+            Listen.listened_at < started + near,
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 _PLACE = ("client", "address", "network", "location", "country_code", "continent_code")

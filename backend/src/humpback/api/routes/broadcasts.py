@@ -576,10 +576,13 @@ async def broadcast_line(
                             return
                         if listener is None:
                             listener = await broadcasts.let_in(s, cast_id, back, visitor)
-                            await s.commit()
+                            # (Before it's saved: a line that closes while saving gives its
+                            # place back too.)
                             touched = utcnow()
                             if listener is not None:
                                 _here[listener] += 1
+                            await s.commit()
+                            if listener is not None:
                                 said.append(f'event: hello\ndata: {{"listener": "{listener}"}}\n\n')
                             elif not full:
                                 full = True
@@ -612,10 +615,12 @@ async def broadcast_line(
                     if time.monotonic() >= still_at:
                         still_at = time.monotonic() + STILL_HERE_S
                         if listener is not None:
-                            async with sessions() as s:
-                                there = await broadcasts.still_here(s, listener)
-                                await s.commit()
+                            # (Noted before it's saved: a line that closes while saving would
+                            # take that for another line's, and keep the place.)
                             touched = utcnow()
+                            async with sessions() as s:
+                                there = await broadcasts.still_here(s, listener, touched)
+                                await s.commit()
                             if not there:  # (their place went: the page asks for another)
                                 return
                         yield ": still here\n\n"

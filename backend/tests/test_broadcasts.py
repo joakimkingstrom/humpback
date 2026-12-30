@@ -299,6 +299,32 @@ async def test_a_dropped_line_keeps_its_place(
         assert (await new.hears("hello"))["listener"] != "made-up"
 
 
+async def test_a_line_that_closes_while_its_seen_gives_its_place_back(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    _hub: None,
+) -> None:
+    monkeypatch.setattr("humpback.api.routes.broadcasts.STILL_HERE_S", 0.1)
+    _, _, _, token = await _on_air(app, plex, folder, most=1)
+    real, saved = broadcasts.still_here, asyncio.Event()
+
+    async def slow(db: Any, *args: Any) -> bool:
+        there = await real(db, *args)
+        await db.commit()
+        saved.set()
+        await asyncio.sleep(30)  # (Saved, but the line hasn't heard so yet.)
+        return there
+
+    monkeypatch.setattr(broadcasts, "still_here", slow)
+    async with Line(token) as line:
+        await line.hears("hello")
+        await asyncio.wait_for(saved.wait(), 10)
+    async with get_sessionmaker()() as db:
+        assert (await db.scalars(select(BroadcastListener))).all() == []
+
+
 async def test_a_line_closed_by_the_server_keeps_its_place(
     app: FastAPI,
     plex: FakePlex,

@@ -3258,6 +3258,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/player/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Late Plays
+         * @description Plays with no connection, told once there is one: in the history from when they
+         *     started, and scrobbled. One that's there already is left as it is, so they can be sent
+         *     again when the answer was lost. A track that's gone (or hidden) is passed over, and with
+         *     history off (the player's settings) all of them are.
+         */
+        post: operations["late_plays_api_libraries__library_id__player_plays_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/player/elsewhere": {
         parameters: {
             query?: never;
@@ -18224,6 +18247,28 @@ export interface components {
              * @description An admin has set the Last.fm API key and its secret.
              */
             available: boolean;
+        };
+        /**
+         * LatePlay
+         * @description A play the server didn't hear of as it happened.
+         */
+        LatePlay: {
+            /** Item Key */
+            item_key: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /**
+         * LatePlaysIn
+         * @description Plays with no connection, for the history: each one the player counted itself (half
+         *     the track heard, or four minutes of it, by a track of 30 seconds or more).
+         */
+        LatePlaysIn: {
+            /** Plays */
+            plays: components["schemas"]["LatePlay"][];
         };
         /** LatestReleaseOut */
         LatestReleaseOut: {
@@ -36788,6 +36833,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimelineOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    late_plays_api_libraries__library_id__player_plays_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LatePlaysIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
