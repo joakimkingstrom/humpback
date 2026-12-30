@@ -281,6 +281,194 @@ def test_years_and_countries_the_other_way_round() -> None:
             assert places.count("US") == 1 and places[q.answer] == "US"
 
 
+def test_who_plays_what() -> None:
+    assert quiz.instruments_of(["drums (drum set)", "lead vocals"]) == {"drums"}
+    assert quiz.instruments_of(["electric bass guitar"]) == {"bass"}
+    assert quiz.instruments_of(["drum machine", "background vocals"]) == set()
+    names = ("Ann Ek", "Bo Ny", "Cy Oz", "Di Pu", "Ed Qu")
+    band = dataclasses.replace(
+        _band_now(1, "Steel Blimp", names[:4], names[4]),
+        plays={
+            "1-Ann Ek": ("lead vocals",),
+            "1-Bo Ny": ("guitar",),
+            "1-Cy Oz": ("bass guitar", "keyboard"),
+            "1-Di Pu": ("drums (drum set)",),
+            "1-Ed Qu": ("electric guitar",),
+        },
+    )
+    data = QuizData(artists={1: band})
+    seen = set()
+    for seed in range(60):
+        q = quiz.plays_question(data, band, seeded(seed), 0.5)
+        assert q is not None
+        seen.add((q.prompt, q.choices[q.answer].label))
+        if "keyboards" in q.prompt:  # a singer may play them too
+            assert "Ann Ek" not in {c.label for c in q.choices}
+    # (Two have played the guitar: who does isn't asked.)
+    assert seen == {
+        ("Who plays the drums in Steel Blimp?", "Di Pu"),
+        ("Who plays the bass in Steel Blimp?", "Cy Oz"),
+        ("Who plays the keyboards in Steel Blimp?", "Cy Oz"),
+    }
+    # Someone not known to play anything isn't a wrong choice.
+    few = dataclasses.replace(band, plays={k: v for k, v in band.plays.items() if "Bo" not in k})
+    few = dataclasses.replace(few, plays={k: v for k, v in few.plays.items() if "Ed" not in k})
+    assert quiz.plays_question(data, few, seeded(1), 0.5) is None
+
+
+def test_who_has_been_in_both() -> None:
+    both = ("p1", "Pat Both", None)
+    one = ArtistFacts(1, "First", None, members=(both, ("a", "Al", None), ("b", "Bo", None)))
+    # "Al" is in the other's list too, under another ID: perhaps the same person.
+    other = ArtistFacts(
+        2, "Second", None, members=(both, ("x", "Al", None), ("c", "Cy", None), ("d", "Di", None))
+    )
+    data = QuizData(artists={1: one, 2: other})
+    for seed in range(20):
+        q = quiz.both_bands_question(data, one, seeded(seed), 0.5)
+        assert q is not None and q.prompt == "Who has been in both First and Second?"
+        assert q.choices[q.answer].label == "Pat Both"
+        assert {c.label for c in q.choices} == {"Pat Both", "Bo", "Cy", "Di"}
+
+
+def test_which_came_out_first() -> None:
+    artists = {n: ArtistFacts(n, f"Act {n}", None) for n in range(20)}
+    albums = [AlbumFacts(n, f"Album {n}", None, n, 1970 + n // 2) for n in range(20)]
+    data = QuizData(artists=artists, albums=albums)
+    for seed in range(20):
+        for hard in quiz.HARDNESS.values():
+            q = quiz.first_album_question(data, albums[4], seeded(seed), hard)
+            assert q is not None
+            years = [next(a.year for a in albums if a.title == c.label) for c in q.choices]
+            assert min(y for y in years if y) == years[q.answer] == 1972
+            assert years.count(1972) == 1
+    assert quiz.first_album_question(data, albums[-1], seeded(1), 0.5) is None
+
+
+def _discography() -> QuizData:
+    artist = ArtistFacts(1, "Act", None)
+    lists = {
+        10: ("Red", ["Alpha", "Beta", "Red Song", "Gamma", "Delta"]),
+        11: ("Blue", ["Epsilon", "Zeta", "Alpha (Live)", "Eta", "Theta"]),
+        12: ("Green", ["Iota", "Kappa", "Lambda", "Mu", "Nu"]),
+        13: ("Black", ["Xi", "Omicron", "Pi", "Rho", "Sigma"]),
+        14: ("White", ["Tau", "Upsilon", "Phi", "Chi", "Psi"]),
+        15: ("Red (Deluxe)", ["Alpha", "Beta", "Red Song", "Gamma", "Delta", "Bonus"]),
+    }
+    return QuizData(
+        artists={1: artist},
+        covers=[AlbumFacts(k, title, f"/thumb/{k}", 1, None) for k, (title, _) in lists.items()],
+        tracklists={
+            k: tuple((t, quiz.folded(t.replace("(Live)", ""))) for t in tracks)
+            for k, (_, tracks) in lists.items()
+        },
+    )
+
+
+def test_which_album_a_track_is_on() -> None:
+    data = _discography()
+    red = data.covers[0]
+    for seed in range(60):
+        q = quiz.album_of_track_question(data, red, seeded(seed), 0.5)
+        assert q is not None and q.choices[q.answer].label == "Red"
+        labels = {c.label for c in q.choices}
+        assert "Red Song" not in q.prompt  # it says so itself
+        assert "Red (Deluxe)" not in labels
+        assert "Alpha" not in q.prompt or "Blue" not in labels  # it's there too, live
+        q = quiz.not_on_album_question(data, red, seeded(seed), 0.5)
+        assert q is not None and q.prompt == "Which of these isn't on Red by Act?"
+        assert q.choices[q.answer].label not in {"Bonus", "Alpha (Live)"}
+        on = {t for t, _ in data.tracklists[10]}
+        assert [c.label in on for c in q.choices].count(False) == 1
+
+
+def test_which_is_the_cover() -> None:
+    data = _discography()
+    for seed in range(20):
+        q = quiz.which_cover_question(data, data.covers[0], seeded(seed), 0.9)
+        assert q is not None and q.prompt == "Which is the cover of Red by Act?"
+        assert [c.label for c in q.choices] == ["Cover 1", "Cover 2", "Cover 3", "Cover 4"]
+        assert q.choices[q.answer].picture == "/thumb/10"
+        assert "/thumb/15" not in {c.picture for c in q.choices}
+        assert q.mask is not None and q.picture is None
+
+
+def test_whose_song_a_cover_is() -> None:
+    songs = [quiz.OriginalFacts(n, f"Song {n}", f"Player {n}", f"Writer{n} Wye") for n in range(8)]
+    data = QuizData(originals=songs)
+    for seed in range(20):
+        q = quiz.original_question(data, songs[2], seeded(seed), 0.5)
+        assert q is not None
+        assert q.prompt == "Song 2 by Player 2 is a cover. Whose song is it?"
+        assert q.choices[q.answer].label == "Writer2 Wye"
+        assert len({c.label for c in q.choices}) == 4
+    # Two covers of it that don't agree: not asked.
+    data.originals.append(quiz.OriginalFacts(99, "Song 2 (Live)", "Else", "Another"))
+    assert quiz.original_question(data, songs[2], seeded(1), 0.5) is None
+
+
+def test_what_comes_next() -> None:
+    lyrics = "\n".join(
+        [
+            "I walked along the river",
+            "And never saw the sea",
+            "The mountains called my name out",
+            "",
+            "I walked along the river",
+            "The mountains called my name out",
+            "A lantern in the window",
+            "Was all they left for me",
+            "The winter came so early",
+        ]
+    )
+    track = TrackFacts(1, "Tune", 1, None, lyrics)
+    data = QuizData(artists={1: ArtistFacts(1, "Act", None)}, tracks=[track])
+    lines = [x for x in lyrics.splitlines() if x]
+    for seed in range(60):
+        q = quiz.next_line_question(data, track, seeded(seed), 0.5)
+        assert q is not None and q.prompt == "What comes next in Tune by Act?"
+        follow = {b for a, b in itertools.pairwise(lines) if a == q.quote}
+        assert [c.label in follow for c in q.choices].count(True) == 1
+        assert q.choices[q.answer].label in follow
+        assert q.quote != "The mountains called my name out" or "lantern" in str(q.choices)
+
+
+def test_which_is_the_longest() -> None:
+    artists = {n: ArtistFacts(n, f"Act {n}", None) for n in range(12)}
+    sounds = [
+        quiz.SoundFacts(n, f"Hit {n}", n, "easy", ms=(120 + n * 30) * 1000) for n in range(12)
+    ]
+    data = QuizData(artists=artists, sounds=sounds)
+    for level, hard in quiz.HARDNESS.items():
+        for seed in range(20):
+            q = quiz.longest_question(data, sounds[-1], seeded(seed), hard)
+            assert q is not None and q.choices[q.answer].label == "Hit 11"
+            for i, c in enumerate(q.choices):
+                if i != q.answer:
+                    ms = next(s.ms for s in sounds if s.title == c.label)
+                    assert ms <= sounds[-1].ms - quiz.LONGER[level] * 1000
+    assert quiz.longest_question(data, sounds[1], seeded(1), 0.1) is None
+
+
+def test_the_players_own_scrobbles() -> None:
+    counts = [100, 90, 60, 50, 30, 20, 10, 9, 8]
+    most = tuple(quiz.Scrobbled(quiz.Choice(f"A{n}"), n) for n in counts)
+    asked = quiz.HistoryFacts("artists:2020", "Who did you scrobble most in 2020?", most, 0)
+    for level, hard in quiz.HARDNESS.items():
+        for seed in range(20):
+            q = quiz.history_question(QuizData(), asked, seeded(seed), hard)
+            assert q is not None and q.choices[q.answer].label == "A100"
+            wrong = [int(c.label[1:]) for i, c in enumerate(q.choices) if i != q.answer]
+            assert max(wrong) * quiz.MORE[level] <= 100
+    days = tuple(quiz.Scrobbled(quiz.Choice(f"D{n}"), n) for n in (0, 20, 60, 300, 800, 900, 1000))
+    first = quiz.HistoryFacts("first", "Who did you scrobble first?", days, 0, first=True)
+    for level, hard in quiz.HARDNESS.items():
+        q = quiz.history_question(QuizData(), first, seeded(3), hard)
+        assert q is not None and q.choices[q.answer].label == "D0"
+        wrong = [int(c.label[1:]) for i, c in enumerate(q.choices) if i != q.answer]
+        assert min(wrong) >= quiz.BEFORE[level]
+
+
 def test_births_and_deaths() -> None:
     people = {
         n: ArtistFacts(n, f"Singer {n}", f"/thumb/{n}", born=dt.date(1940 + n, 3, n), group=False)
@@ -362,6 +550,7 @@ def test_only_apps_that_know_them_get_the_newer_kinds() -> None:
     assert "life" in QuizData(artists=people).ready()
     older = tuple(k for k in quiz.KINDS if k not in quiz.NEWER)
     assert QuizData(artists=people, kinds=older).ready() == []
+    assert set(quiz.ALONE) <= set(quiz.NEWER)
 
 
 def test_a_wrong_choice_has_none_of_the_lines() -> None:
@@ -897,6 +1086,9 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                     year = await db.scalar(
                         text("SELECT year FROM albums WHERE item_key = :k"), {"k": int(key)}
                     )
+                    if q["prompt"].startswith("Which of these"):
+                        assert right["label"] != str(year)
+                        continue
                     if q["prompt"].startswith("Which album"):
                         assert q["prompt"] == f"Which album came out in {year}?"
                     else:
@@ -993,6 +1185,98 @@ async def _number_ones_asked(prompt: str) -> set[tuple[str, str | None]]:
     first = dt.datetime.strptime(first_text, "%B %Y").date()
     after = quiz._add_months(dt.datetime.strptime(last_text, "%B %Y").date(), 1)
     return {(r.artist, None) for r in rows if r.ends and r.starts < after and r.ends > first}
+
+
+@pytest.mark.db
+async def test_the_newer_kinds_from_a_library(app: FastAPI) -> None:
+    """What's loaded for them, and that your own scrobbles are only asked about when alone."""
+    more = _more()
+    # Band 0 gets four whole albums, and one with a track missing; and covers of others' songs.
+    key = 3150
+    for album in range(5):
+        for n in range(1, 7):
+            if album == 4 and n == 3:
+                continue
+            key += 1
+            more[key] = {
+                "title": f"Tune {album}-{n}",
+                "artist": "Band 0",
+                "albumartist": "Band 0",
+                "album": f"Record {album}",
+                "date": str(1990 + album),
+                "track": n,
+                "disc": 1,
+                "genre": ["Rock"],
+            }
+    names = BANDS | ALBUMS | {f"Record {n}": 2150 + n for n in range(5)}
+    owner, sid = await owner_with_own_library(app, more, names)
+    await _facts(sid)
+    async with get_sessionmaker()() as db:
+        me = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
+        await db.execute(
+            text(
+                "UPDATE tracks SET cover_of = 'Writer ' || item_key"
+                " WHERE item_key BETWEEN 3100 AND 3120"
+            )
+        )
+        for band in range(8):
+            for n in range((band + 1) * 8):
+                await db.execute(
+                    text(
+                        "INSERT INTO listens (user_id, listened_at, source, artist_name,"
+                        " track_name, artist_key, track_key) SELECT :me, :at, 'lastfm', a.title,"
+                        " 'Song', a.name_key, 'song' FROM artists a WHERE a.title = :band"
+                    ),
+                    {
+                        "me": me,
+                        "at": dt.datetime(2015, 1 + band, 1, tzinfo=dt.UTC) + dt.timedelta(hours=n),
+                        "band": f"Band {band}",
+                    },
+                )
+        await db.commit()
+    wanted = ["tracklist", "covers", "originals", "next_line", "longest", "history"]
+    url = f"/api/libraries/{sid}/quiz"
+    query = "&".join(f"newer={k}" for k in wanted)
+    kinds = {k["kind"]: k["have"] for k in (await owner.get(f"{url}/kinds?{query}")).json()}
+    assert kinds["tracklist"] == 4  # not the one with a gap
+    assert kinds["originals"] == 16
+    assert kinds["covers"] == kinds["cover"] and kinds["next_line"] == kinds["lyrics"]
+    assert kinds["history"] >= 4
+
+    async def asked(**body: object) -> list[dict[str, object]]:
+        out: list[dict[str, object]] = []
+        for _ in range(3):
+            body = {"level": "hard", "newer": wanted} | body
+            resp = await owner.post(url, json=body, headers=CSRF)
+            assert resp.status_code == 201, resp.text
+            out += resp.json()["questions"]
+        return out
+
+    alone = await asked()
+    assert {"tracklist", "covers", "originals", "history"} <= {q["kind"] for q in alone}
+    prompts = {q["prompt"] for q in alone if q["kind"] == "history"}
+    assert prompts <= {
+        "Who did you scrobble most in 2015?",
+        "Who have you scrobbled most?",
+        "Who did you scrobble first?",
+        "Which track did you scrobble most in 2015?",
+    }
+    turns = await asked(players=["Sam", "Alex"], each=5)
+    assert "history" not in {q["kind"] for q in turns}
+
+    # A cover that's all but one colour isn't asked about by it, but its tracks still are.
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "INSERT INTO album_colours (library_id, item_key, thumb, plain, checked_at)"
+                " SELECT library_id, item_key, thumb, 0.95, now() FROM albums"
+                " WHERE title LIKE 'Record %' AND thumb IS NOT NULL"
+            )
+        )
+        await db.commit()
+    after = {k["kind"]: k["have"] for k in (await owner.get(f"{url}/kinds?{query}")).json()}
+    assert after["tracklist"] == 4
+    assert after["cover"] == after["covers"] == kinds["cover"] - 5
 
 
 @pytest.mark.db

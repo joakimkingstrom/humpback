@@ -24920,7 +24920,10 @@ export interface components {
         };
         /** QuizChoiceOut */
         QuizChoiceOut: {
-            /** Label */
+            /**
+             * Label
+             * @description What it says. `covers`: only its number, as the picture is the choice.
+             */
             label: string;
             /**
              * Sub
@@ -24963,7 +24966,7 @@ export interface components {
             level: "easy" | "medium" | "hard" | "adaptive";
             /**
              * Newer
-             * @description The newer kinds of question the app can show: names, life, released, backwards. Others are left out. (An app that doesn't say isn't asked any of them.)
+             * @description The newer kinds of question the app can show: names, life, released, backwards, tracklist, covers, originals, next_line, longest, history. Others are left out. (An app that doesn't say isn't asked any of them.) history is only asked of one player, never of several taking turns.
              * @default []
              */
             newer: string[];
@@ -24974,7 +24977,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /**
              * Have
              * @description What there is to ask about: bands, albums, tracks...
@@ -25019,7 +25022,8 @@ export interface components {
         };
         /**
          * QuizMaskOut
-         * @description How a cover question's picture is hidden at first. It all comes back as time runs out.
+         * @description How a cover question's picture (`covers`: each choice's) is hidden at first. It all comes
+         *     back as time runs out.
          */
         QuizMaskOut: {
             /**
@@ -25114,7 +25118,7 @@ export interface components {
             level: "easy" | "medium" | "hard" | "adaptive";
             /**
              * Newer
-             * @description The newer kinds of question the app can show: names, life, released, backwards. Others are left out. (An app that doesn't say isn't asked any of them.)
+             * @description The newer kinds of question the app can show: names, life, released, backwards, tracklist, covers, originals, next_line, longest, history. Others are left out. (An app that doesn't say isn't asked any of them.) history is only asked of one player, never of several taking turns.
              * @default []
              */
             newer: string[];
@@ -25152,7 +25156,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /** Prompt */
             prompt: string;
             /**
@@ -25296,7 +25300,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards";
+            kind: "members" | "album_year" | "lyrics" | "country" | "started" | "cover" | "number_one" | "names" | "life" | "released" | "backwards" | "tracklist" | "covers" | "originals" | "next_line" | "longest" | "history";
             /** Prompt */
             prompt: string;
             /**

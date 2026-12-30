@@ -38,7 +38,7 @@ const QUIZ = {
   ],
 }
 const ANSWERS = [1, 1]
-const NEWER = ['names', 'life', 'released', 'backwards']
+const NEWER = ['names', 'life', 'released', 'backwards', 'tracklist', 'covers', 'originals', 'next_line', 'longest', 'history']
 const NUMBER_ONE = {
   kind: 'number_one',
   prompt: 'Which track was number one on the UK singles chart on 4 July 1976?',

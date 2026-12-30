@@ -63,6 +63,16 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
     one: 'well-known artist with albums from three years',
     more: 'well-known artists with albums from three years',
   },
+  tracklist: {
+    name: 'Tracks on albums',
+    one: 'well-known artist’s album with every track',
+    more: 'well-known artists’ albums with every track',
+  },
+  covers: { name: 'Four covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  originals: { name: 'Cover versions', one: 'cover whose original artist is known', more: 'covers whose original artist is known' },
+  next_line: { name: 'The next line', one: 'track with lyrics', more: 'tracks with lyrics' },
+  longest: { name: 'The longest track', one: 'popular track', more: 'popular tracks' },
+  history: { name: 'Your scrobbles (alone)', one: 'question about your scrobbles', more: 'questions about your scrobbles' },
   backwards: { name: 'Played backwards', one: 'popular track', more: 'popular tracks' },
   number_one: {
     name: 'Number ones',

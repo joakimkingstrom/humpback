@@ -1,4 +1,5 @@
 import { CoverMask } from './CoverMask'
+import { SQUARE } from '../api/quiz'
 import { useContext, useEffect, useState } from 'react'
 import type { ChoiceState, QuizChoice } from '../api/quiz'
 import { medal, ranked, winnerLine } from '../api/parties'
@@ -185,7 +186,9 @@ function Quiz({ view }: { view: TvQuiz }) {
   const q = view.question
   const picture = pictureOf(view.libraryId, q.picture, 1200)
   const cover = q.kind === 'cover'
-  const hidden = cover && view.clock ? Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
+  // Four covers to choose from: big, side by side, in place of the choices' cards.
+  const covers = q.kind === 'covers'
+  const hidden = (cover || covers) && view.clock ? Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
   const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
   return (
     <>
@@ -208,17 +211,40 @@ function Quiz({ view }: { view: TvQuiz }) {
           )}
         </div>
       </div>
-      <ul className="grid grid-cols-2 gap-[1.4vw]">
+      <ul className={covers ? 'grid grid-cols-4 gap-[1.8vw]' : 'grid grid-cols-2 gap-[1.4vw]'}>
         {q.choices.map((choice, i) => (
           <li key={i}>
-            <QuizChoiceCard
-              libraryId={view.libraryId}
-              choice={choice}
-              number={i + 1}
-              pictured={pictured}
-              round={!choice.country && !['album_year', 'cover', 'lyrics'].includes(q.kind)}
-              state={view.choices[i]}
-            />
+            {covers ? (
+              <div
+                className={`relative aspect-square overflow-hidden rounded-[1.4vw] border-[0.4vw] transition-colors ${CHOICE_LOOKS[view.choices[i]]}`}
+                data-state={view.choices[i]}
+                aria-label={choice.label}
+                role="img"
+              >
+                <CoverMask
+                  key={view.number}
+                  src={pictureOf(view.libraryId, choice.picture, 600) ?? ''}
+                  mask={q.mask}
+                  left={hidden}
+                  blur={COVER_BLUR}
+                />
+                <span
+                  className="absolute left-[0.8vw] top-[0.8vw] flex size-[3vw] items-center justify-center rounded-full bg-black/60 text-[1.6vw] font-semibold"
+                  aria-hidden
+                >
+                  {i + 1}
+                </span>
+              </div>
+            ) : (
+              <QuizChoiceCard
+                libraryId={view.libraryId}
+                choice={choice}
+                number={i + 1}
+                pictured={pictured}
+                round={!choice.country && !SQUARE.has(q.kind)}
+                state={view.choices[i]}
+              />
+            )}
           </li>
         ))}
       </ul>

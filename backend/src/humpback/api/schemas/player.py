@@ -591,13 +591,21 @@ QuizKind = Literal[
     "life",
     "released",
     "backwards",
+    "tracklist",
+    "covers",
+    "originals",
+    "next_line",
+    "longest",
+    "history",
 ]
 QuizNewer = Annotated[
     list[Annotated[str, Field(max_length=20)]],
     Field(
         max_length=20,
         description="The newer kinds of question the app can show: names, life, released, "
-        "backwards. Others are left out. (An app that doesn't say isn't asked any of them.)",
+        "backwards, tracklist, covers, originals, next_line, longest, history. Others are left "
+        "out. (An app that doesn't say isn't asked any of them.) history is only asked of one "
+        "player, never of several taking turns.",
     ),
 ]
 
@@ -640,7 +648,9 @@ class QuizIn(TurnsIn):
 
 
 class QuizChoiceOut(BaseModel):
-    label: str
+    label: str = Field(
+        description="What it says. `covers`: only its number, as the picture is the choice."
+    )
     sub: str | None = Field(default=None, description="The artist, for a track.")
     picture: str | None = Field(default=None, description="A library picture's path.")
     photo: str | None = Field(default=None, description="A band member's photo, its address.")
@@ -648,7 +658,8 @@ class QuizChoiceOut(BaseModel):
 
 
 class QuizMaskOut(BaseModel):
-    """How a cover question's picture is hidden at first. It all comes back as time runs out."""
+    """How a cover question's picture (`covers`: each choice's) is hidden at first. It all comes
+    back as time runs out."""
 
     way: str = Field(
         description="tiles: in pieces that have changed places. squares: under squares lifted "

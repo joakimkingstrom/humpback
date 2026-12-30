@@ -9952,7 +9952,13 @@
               "names",
               "life",
               "released",
-              "backwards"
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
           },
@@ -10261,7 +10267,13 @@
               "names",
               "life",
               "released",
-              "backwards"
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
           },
@@ -10471,7 +10483,13 @@
               "names",
               "life",
               "released",
-              "backwards"
+              "backwards",
+              "tracklist",
+              "covers",
+              "originals",
+              "next_line",
+              "longest",
+              "history"
             ],
             "type": "string"
           },

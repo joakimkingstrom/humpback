@@ -6,12 +6,14 @@ import { imageUrl } from '../api/library'
 import {
   MOVE_ON,
   MOVE_ON_KEY,
+  SQUARE,
   choiceStates,
   levelName,
   questionSound,
   useAnswerQuiz,
   verdict,
   type ChoiceState,
+  type CoverMaskOf,
   type Quiz,
   type QuizAnswer,
   type QuizChoice,
@@ -250,8 +252,10 @@ export function QuizGame({
   // When any choice has a picture (or a flag), each has a place for one, so they all look alike.
   const pictured = question.choices.some((c) => c.photo || c.picture || c.country)
   const cover = question.kind === 'cover'
+  // Four covers to choose from: the pictures are the choices (on the remote, their numbers).
+  const covers = question.kind === 'covers' && !remote
   // A cover comes out as the time runs down, and shows whole once answered.
-  const hidden = cover && waiting ? Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
+  const hidden = (cover || covers) && waiting ? Math.max(0, 1 - elapsed / (quiz.seconds * CLEAR_BY)) : 0
   const skill = results.at(-1)?.skill ?? quiz.skill
   const mine = players ? scores[index % players.length] : score
   return (
@@ -309,20 +313,33 @@ export function QuizGame({
               </Button>
             </div>
           )}
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className={covers ? 'mx-auto grid max-w-md grid-cols-2 gap-3' : 'grid gap-3 sm:grid-cols-2'}>
             {question.choices.map((choice, i) => (
               <li key={i}>
-                <ChoiceButton
-                  libraryId={libraryId}
-                  question={question}
-                  choice={choice}
-                  number={i + 1}
-                  pictured={pictured && !remote}
-                  big={remote}
-                  state={states[i]}
-                  disabled={!waiting}
-                  onChoose={() => send(i)}
-                />
+                {covers ? (
+                  <CoverButton
+                    src={imageUrl(libraryId, choice.picture, 400) ?? ''}
+                    mask={question.mask}
+                    left={hidden}
+                    label={choice.label}
+                    number={i + 1}
+                    state={states[i]}
+                    disabled={!waiting}
+                    onChoose={() => send(i)}
+                  />
+                ) : (
+                  <ChoiceButton
+                    libraryId={libraryId}
+                    question={question}
+                    choice={choice}
+                    number={i + 1}
+                    pictured={pictured && !remote}
+                    big={remote}
+                    state={states[i]}
+                    disabled={!waiting}
+                    onChoose={() => send(i)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -365,6 +382,45 @@ const STATE_LOOKS: Record<ChoiceState, string> = {
   other: 'border-border bg-surface opacity-60',
 }
 
+/** A choice that's a cover: the picture, hidden like the others, with its number. */
+function CoverButton({
+  src,
+  mask,
+  left,
+  label,
+  number,
+  state,
+  disabled,
+  onChoose,
+}: {
+  src: string
+  mask: CoverMaskOf | null | undefined
+  left: number
+  label: string
+  number: number
+  state: ChoiceState
+  disabled: boolean
+  onChoose: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onChoose}
+      disabled={disabled}
+      className={`relative block aspect-square w-full overflow-hidden rounded-2xl border-4 transition-colors disabled:cursor-default ${STATE_LOOKS[state]}`}
+    >
+      <CoverMask src={src} mask={mask} left={left} blur={COVER_BLUR} />
+      <span
+        className="absolute left-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-xs font-semibold text-white"
+        aria-hidden
+      >
+        {number}
+      </span>
+    </button>
+  )
+}
+
 function ChoiceButton({
   libraryId,
   question,
@@ -390,7 +446,7 @@ function ChoiceButton({
 }) {
   const picture = choice.photo ?? (choice.picture ? imageUrl(libraryId, choice.picture, 128) : null)
   const label = choice.country ? countryName(choice.country) : choice.label
-  const round = !choice.country && !['album_year', 'cover', 'lyrics'].includes(question.kind)
+  const round = !choice.country && !SQUARE.has(question.kind)
   return (
     <button
       type="button"

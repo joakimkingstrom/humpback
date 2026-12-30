@@ -1189,10 +1189,14 @@ Lines come in `quote`, one per line of text.
 
 - **Newer kinds are asked for.** `names` (a band by its members' first names, or the names by the
   band), `life` (births and deaths, from `artist_days`), `released` (whose albums came out in these
-  years), and `backwards` (a hit's intro, reversed) go only to apps that send them in `newer`
+  years), `backwards` (a hit's intro, reversed), `tracklist` (which album a track is on, or which
+  track isn't on an album), `covers` (four covers to choose from), `originals` (who did a cover's
+  song first), `next_line` (the line after this one, hits only), `longest` (of four tracks), and
+  `history` (the player's own scrobbles) go only to apps that send them in `newer`
   (starting a game, making a pack, and `GET .../quiz/kinds`): released iPhone apps can't decode a
   kind they don't know. A kind added later goes in `quiz.NEWER` too. Offline packs never have
   `backwards`.
+- **`history` is for playing alone** (`quiz.ALONE`): taking turns, the others couldn't know.
 - **Both ways round.** `BUILDERS` has `_either(way, reverse)` for most kinds (`REVERSED`, 40 per
   cent): the kind stays the same, so older apps get these too. A way that can't be asked falls back
   to the other.
@@ -1205,10 +1209,19 @@ Lines come in `quote`, one per line of text.
   - `number_one`, which charts: `topped` gives up (None) when a chart's list ends less than a year
     after the track's run, has a gap near it, or has a number one that may be the same track spelled
     or credited another way. It needs three charts, as two make too few choices.
+  - `tracklist`: only albums with no gap in their track numbers (at least five tracks), as a
+    missing track can't be ruled out. A title on any other of the artist's albums isn't a wrong
+    choice either.
+  - `next_line`: the wrong lines are from the same track, and none reads like the right one.
+  - `longest`: the right one is longer than the next by a clear margin.
   - Wrong choices come from those about as popular as the right one (`_alike`).
 - **Covers** are hidden in one of six ways (`quiz.MASKS`, with how much by level), chosen by the
   server and sent as `mask`; the app takes it away as time runs out (`CoverMask`). Pieces are square
   numbers (9, 16, 25), so each piece is as wide as it's tall. Apps that don't know `mask` blur.
+  `covers` hides all four the same way.
+- **All but plain covers are left out** (`cover_colours.PLAIN`): when nine tenths of one is about
+  one colour, like Back in Black, there's nothing to know it by. The worker measures it with the
+  cover's colours (`album_colours.plain`).
 - **The backwards sound** is at `/api/quiz/{game}/questions/{n}/sound.m4a`, so its address doesn't
   say which track it is. It's made from the track's preview clip the first time (its first 15
   seconds after any silence) and kept beside it as `.back.m4a`. The web app fetches a game's sounds

@@ -11,7 +11,10 @@ export type QuizAnswer = Schemas['QuizAnswerOut']
 export type CoverMaskOf = Schemas['QuizMaskOut']
 
 /** The newer kinds of question this app can show (the server asks them only of apps that say so). */
-const NEWER = ['names', 'life', 'released', 'backwards']
+const NEWER = ['names', 'life', 'released', 'backwards', 'tracklist', 'covers', 'originals', 'next_line', 'longest', 'history']
+
+/** Kinds whose choices' pictures are albums' covers (the others' are people: round). */
+export const SQUARE = new Set<QuizKind>(['album_year', 'cover', 'covers', 'lyrics', 'tracklist'])
 export type QuizLeaderboardRow = Schemas['QuizLeaderboardRow']
 
 export const LEVELS: [QuizLevel, string][] = [
