@@ -5,7 +5,14 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from humpback.api.schemas.library import CoverOf, CreditPart, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
@@ -326,6 +333,20 @@ class TimelineIn(BaseModel):
     skipped: SkipFade | None = Field(
         default=None, description="Skipped to with a fade: how long it took."
     )
+
+
+class LatePlay(BaseModel):
+    """A play the server didn't hear of as it happened."""
+
+    item_key: int
+    started_at: AwareDatetime
+
+
+class LatePlaysIn(BaseModel):
+    """Plays with no connection, for the history: each one the player counted itself (half
+    the track heard, or four minutes of it, by a track of 30 seconds or more)."""
+
+    plays: list[LatePlay] = Field(min_length=1, max_length=500)
 
 
 class ElsewhereOut(BaseModel):

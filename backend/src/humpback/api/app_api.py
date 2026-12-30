@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 65
+API_LEVEL = 66
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -74,6 +74,8 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("post", f"{L}/player/queues/{{queue_id}}/shuffle"),
     ("delete", f"{L}/player/queues/{{queue_id}}/items/{{item_id}}"),
     ("post", f"{L}/player/timeline"),
+    # Plays with no connection, told later (level 66).
+    ("post", f"{L}/player/plays"),
     # Carrying on from another player (the browser): where it is, in which queue.
     ("get", f"{L}/player/elsewhere"),
     # Taking over from another player, and being taken over: told to pause, then to stop.

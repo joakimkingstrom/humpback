@@ -47,6 +47,7 @@ from humpback.api.schemas import (
     DescribeIn,
     ElsewhereOut,
     HubItemOut,
+    LatePlaysIn,
     LevelsOut,
     LyricLineOut,
     LyricsOut,
@@ -85,6 +86,7 @@ from humpback.db.models import (
 )
 from humpback.errors import LibraryError
 from humpback.federation import shared
+from humpback.history.duplicates import mark_duplicates
 from humpback.levels import Measured
 from humpback.library.queries import by_artist, visible
 from humpback.library_client import LibraryClient
@@ -1068,6 +1070,52 @@ async def timeline(
             log.exception("The top request couldn't be added to queue %s", body.queue_id)
             await db.rollback()
     return TimelineOut(queue_version=version, commands=[command_out(c) for c in told])
+
+
+@router.post("/plays", status_code=status.HTTP_204_NO_CONTENT)
+async def late_plays(
+    library_id: int,
+    body: LatePlaysIn,
+    db: DbDep,
+    user: UserDep,
+    request: Request,
+) -> None:
+    """Plays with no connection, told once there is one: in the history from when they
+    started, and scrobbled. One that's there already is left as it is, so they can be sent
+    again when the answer was lost. A track that's gone (or hidden) is passed over, and with
+    history off (the player's settings) all of them are."""
+    conn = await get_connection(db, user, library_id)
+    if not _prefs(user).history:
+        return
+    state, cond, where = visible(Track, user.id, conn)
+    rows = await db.execute(
+        select(Track.item_key, Track.duration_ms)
+        .join(state, cond)
+        .where(*where, Track.item_key.in_({p.item_key for p in body.plays}))
+    )
+    lengths = {key: ms for key, ms in rows.all()}
+    # (Not where: the address is where it's told from, which may be somewhere else by now.)
+    heard_at = {"client": player_name(request)}
+    now = dt.datetime.now(dt.UTC)
+    first: dt.datetime | None = None
+    for play in sorted(body.plays, key=lambda p: p.started_at):
+        key, at = play.item_key, min(play.started_at, now)  # (a phone's clock can be ahead)
+        if key not in lengths or await own_plays.counted_already(
+            db, conn.library_id, user.id, key, at, lengths[key]
+        ):
+            continue
+        ref = f"late:{key}:{int(at.timestamp())}"
+        if await own_plays.heard(db, conn.library_id, user.id, key, at, ref, heard_at):
+            first = first or at
+    await db.commit()
+    if first is None:
+        return
+    await mark_duplicates(db, user.id, first)
+    await db.commit()
+    from humpback.worker import enqueue_listen_counts, enqueue_listenbrainz
+
+    await enqueue_listenbrainz([user.id])
+    await enqueue_listen_counts([user.id])
 
 
 @router.get("/elsewhere", response_model=list[ElsewhereOut])

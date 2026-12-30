@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "65"
+    "version": "66"
   },
   "components": {
     "schemas": {
@@ -4247,6 +4247,38 @@
           "songs",
           "artist_keys",
           "album_key"
+        ],
+        "type": "object"
+      },
+      "LatePlay": {
+        "properties": {
+          "item_key": {
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_key",
+          "started_at"
+        ],
+        "type": "object"
+      },
+      "LatePlaysIn": {
+        "properties": {
+          "plays": {
+            "items": {
+              "$ref": "#/components/schemas/LatePlay"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "plays"
         ],
         "type": "object"
       },
@@ -21432,6 +21464,49 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/player/plays": {
+      "post": {
+        "operationId": "late_plays_api_libraries__library_id__player_plays_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LatePlaysIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "player"
+        ]
+      }
+    },
     "/api/libraries/{library_id}/player/queues": {
       "post": {
         "operationId": "create_queue_api_libraries__library_id__player_queues_post",
@@ -26097,6 +26172,6 @@
       }
     }
   },
-  "x-humpback-api-level": 65,
+  "x-humpback-api-level": 66,
   "x-humpback-api-oldest": 48
 }
