@@ -172,12 +172,12 @@ async def let_in(
     return listener
 
 
-async def still_here(db: AsyncSession, listener: str) -> bool:
-    """Seen just now (False: they've no place any more)."""
+async def still_here(db: AsyncSession, listener: str, now: dt.datetime | None = None) -> bool:
+    """Seen just now, or at `now` (False: they've no place any more)."""
     seen = await db.scalar(
         update(BroadcastListener)
         .where(BroadcastListener.id == listener)
-        .values(seen_at=utcnow())
+        .values(seen_at=now or utcnow())
         .returning(BroadcastListener.id)
     )
     return seen is not None
