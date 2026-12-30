@@ -1,3 +1,4 @@
+import { ArtistNames } from './ArtistNames'
 import {
   useEffect,
   useId,
@@ -311,19 +312,7 @@ function SongText({ item, libraryId }: { item: QueueItem; libraryId: number | nu
           {item.title}
         </div>
         <div className="truncate text-xs text-muted">
-          {item.artist_item_key ? (
-            <Link
-              to={`/library/artists/${item.artist_item_key}`}
-              className={link}
-              {...(libraryId !== null
-                ? menuProps({ kind: 'artist', libraryId, key: item.artist_item_key, title: item.artist ?? 'Artist' })
-                : {})}
-            >
-              {item.artist}
-            </Link>
-          ) : (
-            item.artist
-          )}
+          <ArtistNames libraryId={libraryId} name={item.artist} itemKey={item.artist_item_key} parts={item.artist_parts} className={link} />
         </div>
         {item.album && (
           <div className="truncate text-xs text-muted">

@@ -1,3 +1,4 @@
+import { ArtistNames } from './ArtistNames'
 import { AlbumArtistButtons } from './AlbumArtists'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -218,7 +219,12 @@ function Byline({
   const link = 'rounded-sm underline decoration-border underline-offset-2 hover:decoration-accent'
   return (
     <p className="truncate text-sm text-muted">
-      {artist && (onArtist && !track?.original_title ? <AlbumArtistButtons album={album} onArtist={onArtist} className={link} /> : artist)}
+      {artist &&
+        (onArtist && !track?.original_title ? (
+          <AlbumArtistButtons album={album} onArtist={onArtist} className={link} />
+        ) : (
+          <ArtistNames libraryId={null} name={artist} parts={track?.artist_parts} onOpen={onArtist} className={link} />
+        ))}
       {artist && ' · '}
       {track && onAlbum ? (
         <button type="button" onClick={onAlbum} className={link}>

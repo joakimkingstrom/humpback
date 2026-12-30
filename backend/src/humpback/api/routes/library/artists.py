@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import active_years, band_members, musicbrainz
 from humpback.api.deps import DbDep, SettingsDep, UserDep
@@ -25,6 +26,7 @@ from humpback.api.routes.library.base import (
     router,
 )
 from humpback.api.routes.library.parts import (
+    Credit,
     TzQuery,
     _albums,
     _albums_with_lyrics,
@@ -34,12 +36,15 @@ from humpback.api.routes.library.parts import (
     _tags_for,
     _title_norms,
     _top_tracks,
+    _track_out,
     _with_covers,
     _with_listens,
     _with_lyrics,
     _with_seen_live,
     _zone,
     about_for,
+    credited,
+    with_credits,
 )
 from humpback.api.schemas import (
     ActivePeriodOut,
@@ -59,9 +64,10 @@ from humpback.api.schemas import (
     BandMembersOut,
     CoveredSong,
     SimilarArtistOut,
+    TrackOut,
     YearsActiveOut,
 )
-from humpback.appears_on import credits
+from humpback.appears_on import credits, leads
 from humpback.artist_countries import ArtistKey, artist_country, countries_for
 from humpback.countries import NAMES as COUNTRY_NAMES
 from humpback.cover_songs import settled
@@ -78,6 +84,7 @@ from humpback.db.models import (
     SongCover,
     SonicNeighbour,
     Track,
+    User,
 )
 from humpback.history import stats
 from humpback.library.queries import (
@@ -340,9 +347,12 @@ async def get_artist_appears_on(
         if k
     )
     songs: dict[int, list[Any]] = {}
+    guest: set[int] = set()
     for row in rows:
         if credits(key, row.artist_key, row.original_title, row.title, known):
             songs.setdefault(row.album_item_key, []).append(row)
+            if not leads(key, row.artist_key, row.original_title, known):
+                guest.add(row.item_key)
     if not songs:
         return AppearsOnOut(albums=[])
     summaries = {
@@ -367,7 +377,7 @@ async def get_artist_appears_on(
             artist_item_key=artist_key,
             artist_title=artist_title,
             songs=[
-                AppearsOnSong(item_key=r.item_key, title=r.title)
+                AppearsOnSong(item_key=r.item_key, title=r.title, guest=r.item_key in guest)
                 for r in sorted(songs[album_key], key=lambda r: (r.disc or 1, r.number or 0))
             ],
         )
@@ -375,7 +385,49 @@ async def get_artist_appears_on(
         if album_key in summaries
     ]
     albums.sort(key=lambda a: (-(a.year or 0), a.title.lower()))
-    return AppearsOnOut(albums=albums)
+    return AppearsOnOut(albums=albums, featured=await _featured(db, user, conn, guest))
+
+
+async def _featured(
+    db: AsyncSession, user: User, conn: LibraryConnection, keys: set[int]
+) -> list[TrackOut]:
+    """These tracks, by others with the artist as a guest: each song once (its most popular
+    release), the most popular first."""
+    if not keys:
+        return []
+    state, cond, where = visible(Track, user.id, conn)
+    rows = (
+        await db.execute(
+            select(Track, state.user_rating, plays_of(state), Album, Artist.title)
+            .join(state, cond)
+            .outerjoin(
+                Album,
+                and_(Album.library_id == Track.library_id, Album.item_key == Track.album_item_key),
+            )
+            .outerjoin(
+                Artist,
+                and_(
+                    Artist.library_id == Track.library_id,
+                    Artist.item_key == Track.artist_item_key,
+                ),
+            )
+            .where(*where, Track.item_key.in_(keys))
+            .order_by(Track.score.desc().nulls_last(), Track.title, Track.item_key)
+        )
+    ).all()
+    once: dict[tuple[str | None, str | None], TrackOut] = {}
+    by: dict[int, Credit] = {}
+    for track, rating, plays, album, artist in rows:
+        shown = _track_out(track, rating, plays, album)
+        if once.setdefault((track.artist_key, track.title_norm), shown) is shown:
+            # (A guest named in the title only: the album's artist is who it's by.)
+            by[track.item_key] = (track.original_title or artist, track.artist_item_key)
+    tracks = list(once.values())
+    found = await credited(db, user.id, conn, by.values())
+    for shown in tracks:
+        shown.artist_parts = found.get(by[shown.item_key], [])
+    await _with_covers(db, user.id, conn, tracks)
+    return await _with_lyrics(db, user, conn.library_id, tracks)
 
 
 @router.get("/library/artists/{item_key}/covers", response_model=ArtistCoversOut)
@@ -704,6 +756,7 @@ async def get_artist(
     top_tracks = await _top_tracks(db, user.id, conn, item_key)
     titles = await _title_norms(db, conn.library_id, [t.item_key for t in top_tracks])
     await _with_covers(db, user.id, conn, top_tracks)
+    await with_credits(db, user.id, conn, top_tracks)
     summary = artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
     # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).

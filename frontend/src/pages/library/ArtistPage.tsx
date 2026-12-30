@@ -41,7 +41,7 @@ import { useStoredChoice } from '../../storedChoice'
 import { AboutCredit } from '../../components/AboutCredit'
 import { aboutText } from '../../aboutText'
 import { PopularityBar } from '../../components/PopularityBar'
-import { TrackList, PastGigs, Summary, BackLink, YourListens, Releases, AppearsOn } from './artistParts'
+import { TrackList, PastGigs, Summary, BackLink, YourListens, Releases, AppearsOn, FeaturedOn } from './artistParts'
 import { heroPicture } from './shared'
 import { ArtistHero } from './ArtistHero'
 import { ArtistSteps } from './PageSteps'
@@ -217,6 +217,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         </Card>
       )}
       {releases}
+      <FeaturedOn libraryId={libraryId} artistKey={artistKey} />
       <AppearsOn libraryId={libraryId} artistKey={artistKey} size={size} />
     </>
   )

@@ -1,3 +1,4 @@
+import { ArtistNames } from '../../components/ArtistNames'
 import { useArtistPastGigs } from '../../api/gigs'
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../../player/quickMenu'
@@ -50,7 +51,7 @@ export function TrackList({
     libraryId,
     key: t.item_key,
     title: t.title,
-    artist: t.original_title,
+    artist: t.original_title ?? (t.artist_parts?.map((p) => p.text).join('') || null),
     album: t.album_title,
     albumKey: t.album_item_key,
     artistKey: t.artist_item_key,
@@ -111,7 +112,9 @@ export function TrackList({
               </span>
               {(showAlbum || t.original_title) && (
                 <span className="block truncate text-xs text-muted">
-                  {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
+                  <ArtistNames libraryId={libraryId} name={t.original_title} parts={t.artist_parts} />
+                  {(t.original_title || t.artist_parts?.length) && showAlbum && t.album_title && ' · '}
+                  {showAlbum && t.album_title}
                 </span>
               )}
               {t.cover_of && <CoverOf libraryId={libraryId} trackKey={t.item_key} cover={t.cover_of} />}
@@ -413,14 +416,38 @@ export function Releases({
   )
 }
 
-/** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
+/** How many of the tracks they're featured on show at first. */
+const FEATURED = 10
+
+/** Tracks by others that the artist is a guest on, the most popular first. */
+export function FeaturedOn({ libraryId, artistKey }: { libraryId: number; artistKey: number }) {
+  const featured = useArtistAppearsOn(libraryId, artistKey).data?.featured ?? []
+  const [all, setAll] = useState(false)
+  if (featured.length === 0) return null
+  return (
+    <Card title="Featured on">
+      <TrackList libraryId={libraryId} tracks={all ? featured : featured.slice(0, FEATURED)} showAlbum />
+      {featured.length > FEATURED && (
+        <button type="button" onClick={() => setAll(!all)} className="mt-3 text-sm text-accent hover:underline">
+          {all ? 'Show fewer' : `Show all ${formatCount(featured.length)}`}
+        </button>
+      )}
+    </Card>
+  )
+}
+
+/** Others' albums with tracks of the artist's own (compilations), and which those are. Tracks
+ * they're a guest on are in "Featured on". */
 export function AppearsOn({ libraryId, artistKey, size }: { libraryId: number; artistKey: number; size: CoverSize }) {
   const appears = useArtistAppearsOn(libraryId, artistKey)
-  if (!appears.data || appears.data.albums.length === 0) return null
+  const albums = (appears.data?.albums ?? [])
+    .map((al) => ({ ...al, songs: al.songs.filter((s) => !s.guest) }))
+    .filter((al) => al.songs.length > 0)
+  if (albums.length === 0) return null
   return (
     <Card title="Appears on">
       <ul className={ALBUM_GRIDS[size]}>
-        {appears.data.albums.map((al) => {
+        {albums.map((al) => {
           const songs = al.songs.map((s) => s.title)
           return (
             <li key={al.item_key}>

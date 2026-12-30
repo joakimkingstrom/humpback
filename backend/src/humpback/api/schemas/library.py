@@ -154,6 +154,10 @@ class TagAlbum(AlbumSummary):
 class AppearsOnSong(BaseModel):
     item_key: int
     title: str
+    guest: bool = Field(
+        default=False,
+        description="They're a guest on somebody else's song, so it's in `featured` too.",
+    )
 
 
 class AppearsOnAlbum(TagAlbum):
@@ -164,6 +168,10 @@ class AppearsOnAlbum(TagAlbum):
 
 class AppearsOnOut(BaseModel):
     albums: list[AppearsOnAlbum] = Field(description="Newest first.")
+    featured: list[TrackOut] = Field(
+        default_factory=list,
+        description="Others' songs they're a guest on, each song once, the most popular first.",
+    )
 
 
 class AlbumIndexEntry(BaseModel):
@@ -220,6 +228,15 @@ class CoverOf(BaseModel):
     )
 
 
+class CreditPart(BaseModel):
+    """A piece of the text that says who a track is by."""
+
+    text: str
+    item_key: int | None = Field(
+        description="The artist whose name it is, in the library; None: plain text."
+    )
+
+
 class TrackOut(BaseModel):
     item_key: int
     title: str
@@ -244,6 +261,11 @@ class TrackOut(BaseModel):
     artist_item_key: int | None = Field(
         default=None, description="The album's artist, for the track's menu."
     )
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="Its own artist (original_title) in pieces, each artist in the library "
+        "with their key. Empty: it has none of its own.",
+    )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
     cover_of: CoverOf | None = Field(
@@ -267,6 +289,10 @@ class TrackRow(BaseModel):
     item_key: int
     title: str
     artist: str | None = Field(description="The track's own artist, else its album's.")
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="`artist` in pieces, each artist in the library with their key.",
+    )
     album_artist: str | None = Field(default=None, description="The album's artist.")
     artist_item_key: int | None = Field(description="The album's artist.")
     album_title: str | None
