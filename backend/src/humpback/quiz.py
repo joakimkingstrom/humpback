@@ -7,7 +7,8 @@ and don't have the line. Nothing is asked that missing data could make wrong ("t
 "the first…", "just two…").
 
 The questions are made from `QuizData`, loaded by the route (`api.routes.quiz`): this module
-reads nothing itself, so it's tested on plain data. Difficulty comes from how familiar each
+reads nothing itself, so it's tested on plain data. Most kinds are asked both ways round (`_ways`):
+who has been in a band, and which band someone has been in. Difficulty comes from how familiar each
 subject is: the player's scrobbles of it and its popularity, as percentiles. A fixed level
 asks about its third of them; the adaptive level picks each next question by how the player
 is doing, from a bank of questions spread over all of them. Lyrics are the exception: only
@@ -25,9 +26,23 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from humpback.countries import NAMES as COUNTRY_NAMES
+
 Fixed = Literal["easy", "medium", "hard"]
 Level = Literal["easy", "medium", "hard", "adaptive"]
-Kind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
+Kind = Literal[
+    "members",
+    "album_year",
+    "lyrics",
+    "country",
+    "started",
+    "cover",
+    "number_one",
+    "names",
+    "life",
+    "released",
+    "backwards",
+]
 KINDS: tuple[Kind, ...] = (
     "members",
     "album_year",
@@ -36,7 +51,13 @@ KINDS: tuple[Kind, ...] = (
     "started",
     "cover",
     "number_one",
+    "names",
+    "life",
+    "released",
+    "backwards",
 )
+# Kinds that came later: only for apps that say they know them, as the others can't show them.
+NEWER: tuple[Kind, ...] = ("names", "life", "released", "backwards")
 
 QUESTIONS = 10
 CHOICES = 4
@@ -53,6 +74,10 @@ NEEDS: dict[Kind, int] = {
     "country": 4,  # countries among the artists
     "started": 4,  # artists with their years active
     "cover": 8,  # albums with a cover
+    "names": 4,  # well-known bands with their members' names
+    "life": 4,  # well-known musicians with a birthday
+    "released": 4,  # well-known artists with albums from several years
+    "backwards": 8,  # hits with a file to play
     "number_one": 12,  # chart number ones (Play's Today in music reads the charts)
 }
 # How much the player's scrobbles count beside popularity in how familiar something is.
@@ -70,18 +95,50 @@ COVER_FORMS: dict[Fixed, dict[str, float]] = {
     "medium": {"artist": 0.25, "album": 0.6, "same_artist": 0.15},
     "hard": {"album": 0.5, "same_artist": 0.5},
 }
+# How a cover is hidden at first, and how much, by level; it all comes back as time runs out.
+# In pieces that have changed places (so many a side), under squares lifted one by one (so many
+# a side), from close up (so many times), in big dots (so many across), or through a hole (its
+# radius, per cent of the cover's side). "blur" is the clients' own.
+MASKS: dict[str, dict[Fixed, float]] = {
+    "blur": {"easy": 1, "medium": 1, "hard": 1},
+    "tiles": {"easy": 3, "medium": 4, "hard": 5},
+    "squares": {"easy": 3, "medium": 4, "hard": 5},
+    "zoom": {"easy": 3, "medium": 5, "hard": 8},
+    "dots": {"easy": 10, "medium": 7, "hard": 5},
+    "hole": {"easy": 22, "medium": 16, "hard": 11},
+}
+# Births and deaths: which question, by level (at random, these often).
+LIFE_FORMS: dict[Fixed, dict[str, float]] = {
+    "easy": {"born": 0.4, "died": 0.4, "who": 0.2},
+    "medium": {"born": 0.35, "died": 0.35, "who": 0.3},
+    "hard": {"born": 0.25, "died": 0.25, "who": 0.5},
+}
+# A band's first names: so many of them.
+FIRST_NAMES = (3, 5)
+# An artist's albums' years: so many of them.
+ALBUM_YEARS = (3, 4)
 # Number ones: wrong choices this many years from the right one, by level (any, if too few).
 NUMBER_ONE_YEARS: dict[Fixed, tuple[int, int]] = {
     "easy": (8, 99),
     "medium": (3, 12),
     "hard": (0, 3),
 }
+# How often a question is asked the other way round.
+REVERSED = 0.4
+# Wrong choices are about as well known as the right one: from the nearest so many.
+ALIKE = 24
+# Which charts a track topped: a chart's list must go on this long after it did, and a gap in
+# the list has to be this far from it.
+CHART_ROOM = dt.timedelta(days=365)
+# Countries that take a "the".
+WITH_THE = {"AE", "BS", "DO", "GB", "GM", "MV", "NL", "PH", "US"}
 # The charts as questions name them.
 CHART_NAMES = {
     "billboard": "the Billboard Hot 100",
     "uk": "the UK singles chart",
     "se": "Sverigetopplistan",
 }
+CHART_SHORT = {"billboard": "Billboard", "uk": "the UK", "se": "Sweden"}
 
 # The adaptive level: where a player starts (0 to 1), and how it moves. A wrong answer takes
 # it down ADAPTIVE_DOWN; a right one up a quarter of that, so it settles where four in five
@@ -119,6 +176,8 @@ HITS_LEAST = 24
 # tracks, the most popular (at least so many of them, but never more than half).
 OPENING_SHARE = 0.05
 OPENINGS_LEAST = 12
+# Well-known artists to ask about: at least this many, however few a tenth is.
+STARS_LEAST = 24
 
 
 @dataclass(frozen=True)
@@ -142,6 +201,10 @@ class ArtistFacts:
     # A band (MusicBrainz: a group, orchestra, or choir), True; one person, False; None: not
     # known. It only changes how questions about them are worded.
     group: bool | None = None
+    # The names of the members it has now (empty: it's split up, or it isn't known).
+    now: tuple[str, ...] = ()
+    born: dt.date | None = None  # one person's
+    died: dt.date | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +249,17 @@ class TrackFacts:
     hardness: float | None = None  # its place among the hits (None: by how familiar it is)
 
 
+@dataclass(frozen=True)
+class SoundFacts:
+    """A track with a file to play, among its level's hits."""
+
+    key: int
+    title: str
+    artist: int
+    level: Fixed
+    familiar: Familiar = Familiar()
+
+
 @dataclass
 class QuizData:
     artists: dict[int, ArtistFacts] = field(default_factory=dict)
@@ -193,6 +267,8 @@ class QuizData:
     covers: list[AlbumFacts] = field(default_factory=list)  # studio albums with a cover
     tracks: list[TrackFacts] = field(default_factory=list)
     number_ones: list[NumberOneFacts] = field(default_factory=list)
+    sounds: list[SoundFacts] = field(default_factory=list)  # hits, the best known first
+    kinds: tuple[Kind, ...] = KINDS  # the ones the player's app can show
     this_year: int = field(default_factory=lambda: dt.datetime.now(dt.UTC).year)
     # Lyrics: a big library has too many to read for each game, so `tracks` can be some of
     # them: `lyrics_count` is then how many there are, and `lyric_subjects` the ones to ask
@@ -209,6 +285,34 @@ class QuizData:
     def with_start(self) -> list[ArtistFacts]:
         return [a for a in self.artists.values() if a.started]
 
+    def stars(self, able: Callable[[ArtistFacts], bool]) -> list[ArtistFacts]:
+        """The well-known artists there's something to ask about: those among the library's
+        most popular (as for lyrics, `hits`), or its first few when that's hardly any."""
+        ranked = sorted(
+            self.artists.values(), key=lambda a: (-a.familiar.popularity, -a.familiar.scrobbles)
+        )
+        top = min(TOP_ARTISTS, TOP_SHARE * len(ranked))
+        found = [(place, a) for place, a in enumerate(ranked, start=1) if able(a)]
+        return [a for i, (place, a) in enumerate(found) if place <= top or i < STARS_LEAST]
+
+    def named_bands(self) -> list[ArtistFacts]:
+        return self.stars(lambda a: bool(first_names(a)))
+
+    def lives(self) -> list[ArtistFacts]:
+        return self.stars(lambda a: a.born is not None and a.group is not True)
+
+    def years_of(self) -> dict[int, list[int]]:
+        """The years of each artist's studio albums, in order."""
+        years: dict[int, set[int]] = {}
+        for album in self.albums:
+            if album.year is not None:
+                years.setdefault(album.artist, set()).add(album.year)
+        return {artist: sorted(theirs) for artist, theirs in years.items()}
+
+    def releasing(self) -> list[ArtistFacts]:
+        years = self.years_of()
+        return self.stars(lambda a: len(years.get(a.key, ())) >= ALBUM_YEARS[0])
+
     def have(self, kind: Kind) -> int:
         """How much there is to ask this kind of question about (see NEEDS)."""
         if kind == "members":
@@ -223,6 +327,14 @@ class QuizData:
             return len(self.covers)
         if kind == "number_one":
             return len(self.charted())
+        if kind == "names":
+            return len(self.named_bands())
+        if kind == "life":
+            return len(self.lives())
+        if kind == "released":
+            return len(self.releasing())
+        if kind == "backwards":
+            return len(self.sounds)
         return len(self.with_start())
 
     def charted(self) -> list[NumberOneFacts]:
@@ -230,7 +342,7 @@ class QuizData:
         return [n for n in self.number_ones if n.asked]
 
     def ready(self) -> list[Kind]:
-        return [k for k in KINDS if self.have(k) >= NEEDS[k]]
+        return [k for k in self.kinds if self.have(k) >= NEEDS[k]]
 
 
 @dataclass(frozen=True)
@@ -252,6 +364,8 @@ class Question:
     quote: str | None = None
     picture: str | None = None
     hardness: float = 0.5  # 0 (the easiest) to 1: for the adaptive level
+    mask: dict[str, Any] | None = None  # how the picture is hidden (see MASKS)
+    sound: bool = False  # it has a sound to play (the subject's)
 
     def public(self) -> dict[str, Any]:
         """What the player sees: everything but the answer."""
@@ -261,6 +375,8 @@ class Question:
             "quote": self.quote,
             "picture": self.picture,
             "choices": [c.__dict__ for c in self.choices],
+            "mask": self.mask,
+            "sound": self.sound,
         }
 
 
@@ -399,6 +515,70 @@ def _shuffled(right: Choice, wrong: list[Choice], rng: random.Random) -> tuple[l
     return choices, choices.index(right)
 
 
+def _alike[T: (ArtistFacts, AlbumFacts)](
+    pool: list[T], to: Familiar, rng: random.Random
+) -> list[T]:
+    """The pool's most like something in how popular they are, in any order: a well-known name
+    among three nobody's heard of would give itself away."""
+    near = sorted(pool, key=lambda x: abs(x.familiar.popularity - to.popularity))[:ALIKE]
+    rng.shuffle(near)
+    return near
+
+
+def _which_artist(
+    kind: Kind,
+    prompt: str,
+    artist: ArtistFacts,
+    others: list[ArtistFacts],
+    rng: random.Random,
+    subject: str | None = None,
+) -> Question | None:
+    """A question whose answer is the artist: with three others, each proven wrong already."""
+    wrong: list[ArtistFacts] = []
+    for a in _alike(others, artist.familiar, rng):
+        if all(not _same_artist(a.title, x.title) for x in [artist, *wrong]):
+            wrong.append(a)
+    if len(wrong) < CHOICES - 1:
+        return None
+    choices, answer = _shuffled(
+        Choice(label=artist.title, picture=artist.thumb),
+        [Choice(label=a.title, picture=a.thumb) for a in wrong[: CHOICES - 1]],
+        rng,
+    )
+    return Question(
+        kind=kind,
+        prompt=prompt,
+        choices=choices,
+        answer=answer,
+        subject=subject or f"artist:{artist.key}",
+    )
+
+
+def member_of_question(
+    data: QuizData, band: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Which band has X been a member of?": the band, and three whose lists of members don't
+    have them (by MusicBrainz ID or by name). Not someone the band is named after."""
+    title = set(folded(band.title).split())
+    members = [m for m in band.members if folded(m[1]) and not set(folded(m[1]).split()) & title]
+    if not members:
+        return None
+    mbid, name, _ = rng.choice(members)
+
+    def has(other: ArtistFacts) -> bool:
+        return any(m[0] == mbid or folded(m[1]) == folded(name) for m in other.members)
+
+    # (Nor one with their name in its own: it's likely theirs, whatever its list says.)
+    others = [
+        b
+        for b in data.bands()
+        if b.key != band.key
+        and not has(b)
+        and not set(folded(name).split()) & {*folded(b.title).split()}
+    ]
+    return _which_artist("members", f"Which band has {name} been a member of?", band, others, rng)
+
+
 def members_question(
     data: QuizData, band: ArtistFacts, rng: random.Random, hard: float
 ) -> Question | None:
@@ -440,6 +620,232 @@ def members_question(
     )
 
 
+def first_names(band: ArtistFacts) -> tuple[str, ...]:
+    """What a band's members are called, those it has now (else all of them): none when there
+    are too few to go by, or one of them is in the band's own name."""
+    names = band.now if len(band.now) >= FIRST_NAMES[0] else tuple(m[1] for m in band.members)
+    firsts = tuple(n.split()[0] for n in names if n.strip())
+    title = set(folded(band.title).split())
+    if len(firsts) < FIRST_NAMES[0] or any(set(folded(n).split()) & title for n in names):
+        return ()
+    return firsts
+
+
+def _listed(names: Sequence[str]) -> str:
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
+def names_question(
+    data: QuizData, band: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Which band's members are called James, Kirk, Robert, and Lars?": the band, and three
+    whose listed members, past ones too, have at most half of those names between them."""
+    firsts = list(first_names(band))
+    if not firsts:
+        return None
+    if len(firsts) > FIRST_NAMES[1]:
+        firsts = [firsts[i] for i in sorted(rng.sample(range(len(firsts)), FIRST_NAMES[1]))]
+    asked = {folded(n) for n in firsts}
+
+    def shares(other: ArtistFacts) -> int:
+        return len(asked & {folded(m[1].split()[0]) for m in other.members if m[1].strip()})
+
+    others = [
+        b
+        for b in data.named_bands()
+        if b.key != band.key
+        and not _same_artist(b.title, band.title)
+        and shares(b) * 2 <= len(asked)
+    ]
+    if len(others) < CHOICES - 1:
+        return None
+    choices, answer = _shuffled(
+        Choice(label=band.title, picture=band.thumb),
+        [Choice(label=b.title, picture=b.thumb) for b in rng.sample(others, CHOICES - 1)],
+        rng,
+    )
+    now = len(band.now) >= FIRST_NAMES[0]
+    return Question(
+        kind="names",
+        prompt=f"Which band's members are called {_listed(firsts)}?"
+        if now
+        else f"Which band had members called {_listed(firsts)}?",
+        choices=choices,
+        answer=answer,
+        subject=f"names:{band.key}",
+    )
+
+
+def called_question(
+    data: QuizData, band: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "What are the members of Metallica called?": their first names, and those of three other
+    bands. At most half of a wrong choice's names are any member's, past ones too."""
+    firsts = list(first_names(band))
+    if not firsts:
+        return None
+    theirs = {folded(m[1].split()[0]) for m in band.members if m[1].strip()}
+    theirs |= {folded(n) for n in firsts}
+    count = min(len(firsts), FIRST_NAMES[1])
+
+    def some(names: Sequence[str]) -> list[str]:
+        few = min(len(names), count)
+        return [names[i] for i in sorted(rng.sample(range(len(names)), few))]
+
+    wrong: list[list[str]] = []
+    others = _alike([b for b in data.named_bands() if b.key != band.key], band.familiar, rng)
+    # (As many names as the right one has, where there are: the length mustn't tell.)
+    others.sort(key=lambda b: len(first_names(b)) < count)
+    for b in others:
+        names = some(first_names(b))
+        asked = {folded(n) for n in names}
+        if len(asked & theirs) * 2 <= len(asked) and all(
+            asked != {folded(n) for n in w} for w in wrong
+        ):
+            wrong.append(names)
+        if len(wrong) == CHOICES - 1:
+            break
+    if len(wrong) < CHOICES - 1:
+        return None
+    choices, answer = _shuffled(
+        Choice(label=_listed(some(firsts))), [Choice(label=_listed(w)) for w in wrong], rng
+    )
+    now = len(band.now) >= FIRST_NAMES[0]
+    return Question(
+        kind="names",
+        prompt=f"What {'are' if now else 'were'} the members of {band.title} called?",
+        choices=choices,
+        answer=answer,
+        subject=f"names:{band.key}",
+        picture=band.thumb,
+    )
+
+
+def life_question(
+    data: QuizData, person: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """When a well-known musician was born or died, or who was born on a day (the wrong
+    choices' birthdays are known, and other days)."""
+    if person.born is None:
+        return None
+    forms = dict(LIFE_FORMS[tier(hard)])
+    if person.died is None:
+        del forms["died"]
+    others = [
+        p
+        for p in data.lives()
+        if p.born and p.born != person.born and not _same_artist(p.title, person.title)
+    ]
+    if len(others) < CHOICES - 1:
+        del forms["who"]
+    form = rng.choices(list(forms), weights=list(forms.values()))[0]
+    if form == "who":
+        choices, answer = _shuffled(
+            Choice(label=person.title, picture=person.thumb),
+            [Choice(label=p.title, picture=p.thumb) for p in rng.sample(others, CHOICES - 1)],
+            rng,
+        )
+        prompt = f"Who was born on {_date(person.born)}?"
+    else:
+        day = person.died if form == "died" and person.died else person.born
+        years, answer = _years(day.year, hard, rng, data.this_year)
+        choices = [Choice(label=str(y)) for y in years]
+        prompt = (
+            f"When did {person.title} die?"
+            if form == "died"
+            else (f"When was {person.title} born?")
+        )
+    return Question(
+        kind="life",
+        prompt=prompt,
+        choices=choices,
+        answer=answer,
+        subject=f"life:{person.key}",
+        picture=None if form == "who" else person.thumb,
+    )
+
+
+def released_question(
+    data: QuizData, artist: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Who released albums in 1970, 1971, 1973, and 1975?": the artist, and three who hadn't
+    started out by the first of those years. (An album that isn't in the library can't be ruled
+    out, so having none from a year here proves nothing.) The nearer their start, the harder."""
+    all_years = data.years_of()
+    years = all_years.get(artist.key, [])
+    if len(years) < ALBUM_YEARS[0]:
+        return None
+    count = min(len(years), ALBUM_YEARS[1])
+    start = rng.randrange(len(years) - count + 1)
+    asked = years[start : start + count]
+    others = [
+        a
+        for a in data.artists.values()
+        if a.started is not None
+        and a.started > asked[0]
+        and a.key != artist.key
+        and min(all_years.get(a.key, [a.started])) > asked[0]
+        and not _same_artist(a.title, artist.title)
+    ]
+    if len(others) < CHOICES - 1:
+        return None
+    # From the nearest to the furthest: a third of them for each level.
+    others.sort(key=lambda a: a.started or 0)
+    third = max(CHOICES - 1, math.ceil(len(others) / 3))
+    from_ = {"hard": 0, "medium": third, "easy": len(others) - third}[tier(hard)]
+    near = others[min(from_, len(others) - third) :][:third]
+    choices, answer = _shuffled(
+        Choice(label=artist.title, picture=artist.thumb),
+        [
+            Choice(label=a.title, picture=a.thumb)
+            for a in _alike(near, artist.familiar, rng)[: CHOICES - 1]
+        ],
+        rng,
+    )
+    return Question(
+        kind="released",
+        prompt=f"Who released albums in {_listed([str(y) for y in asked])}?",
+        choices=choices,
+        answer=answer,
+        subject=f"released:{artist.key}",
+    )
+
+
+def backwards_question(
+    data: QuizData, track: SoundFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """A hit's intro, played backwards: which track it is, of four hits by different artists."""
+    by = {track.artist}
+    titles = {folded(track.title)}
+    wrong: list[SoundFacts] = []
+    others = [s for s in data.sounds if s.key != track.key]
+    rng.shuffle(others)
+    others.sort(key=lambda s: s.level != track.level)
+    for s in others:
+        if s.artist in by or folded(s.title) in titles or s.artist not in data.artists:
+            continue
+        by.add(s.artist)
+        titles.add(folded(s.title))
+        wrong.append(s)
+        if len(wrong) == CHOICES - 1:
+            break
+    if len(wrong) < CHOICES - 1 or track.artist not in data.artists:
+        return None
+
+    def choice(s: SoundFacts) -> Choice:
+        return Choice(label=s.title, sub=data.artists[s.artist].title)
+
+    choices, answer = _shuffled(choice(track), [choice(s) for s in wrong], rng)
+    return Question(
+        kind="backwards",
+        prompt="Which track is this, played backwards?",
+        choices=choices,
+        answer=answer,
+        subject=f"sound:{track.key}",
+        sound=True,
+    )
+
+
 def album_year_question(
     data: QuizData, album: AlbumFacts, rng: random.Random, hard: float
 ) -> Question | None:
@@ -456,6 +862,51 @@ def album_year_question(
         subject=f"album:{album.key}",
         picture=album.thumb,
     )
+
+
+def _years_apart[T](pool: list[T], year: Callable[[T], int], asked: int, hard: float) -> list[T]:
+    """Those the level's number of years from the one asked about, or any other year when
+    that's too few to choose from."""
+    low, high = YEAR_STEPS[tier(hard)]
+    other = [x for x in pool if year(x) != asked]
+    near = [x for x in other if low <= abs(year(x) - asked) <= high * 2]
+    return near if len(near) >= CHOICES * 2 else other
+
+
+def album_of_year_question(
+    data: QuizData, album: AlbumFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Which album came out in 1991?": the album, and three from other years."""
+    assert album.year is not None
+    pool = [a for a in data.albums if a.artist in data.artists]
+    others = _years_apart(pool, lambda a: a.year or 0, album.year, hard)
+    wrong: list[AlbumFacts] = []
+    for a in _alike(others, album.familiar, rng):
+        if all(not _same_title(a.title, x.title) for x in [album, *wrong]):
+            wrong.append(a)
+    if len(wrong) < CHOICES - 1 or album.artist not in data.artists:
+        return None
+
+    def choice(a: AlbumFacts) -> Choice:
+        return Choice(label=a.title, sub=data.artists[a.artist].title, picture=a.thumb)
+
+    choices, answer = _shuffled(choice(album), [choice(a) for a in wrong[: CHOICES - 1]], rng)
+    return Question(
+        kind="album_year",
+        prompt=f"Which album came out in {album.year}?",
+        choices=choices,
+        answer=answer,
+        subject=f"album:{album.key}",
+    )
+
+
+def started_in_question(
+    data: QuizData, artist: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Who started out in 1981?": the artist, and three who started in other years."""
+    assert artist.started is not None
+    others = _years_apart(data.with_start(), lambda a: a.started or 0, artist.started, hard)
+    return _which_artist("started", f"Who started out in {artist.started}?", artist, others, rng)
 
 
 def started_question(
@@ -505,6 +956,18 @@ def country_question(
         subject=f"artist:{artist.key}",
         picture=artist.thumb,
     )
+
+
+def from_country_question(
+    data: QuizData, artist: ArtistFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "Which of these is from Sweden?": the artist, and three known to be from elsewhere."""
+    name = COUNTRY_NAMES.get(artist.country or "")
+    if name is None:
+        return None
+    others = [a for a in data.with_country() if a.country != artist.country]
+    the = "the " if artist.country in WITH_THE else ""
+    return _which_artist("country", f"Which of these is from {the}{name}?", artist, others, rng)
 
 
 _NOT_WORDS = re.compile(r"[^\w\s]")
@@ -626,11 +1089,33 @@ def _same_artist(a: str, b: str) -> bool:
     return fa == fb or fa in fb or fb in fa
 
 
+def cover_mask(rng: random.Random, hard: float) -> dict[str, Any]:
+    """How a cover is hidden, one of the ways at random. `order`: the pieces' places (piece n
+    starts where order[n] belongs, never at home), or the order squares are lifted in."""
+    way = rng.choice(list(MASKS))
+    amount = MASKS[way][tier(hard)]
+    order: list[int] = []
+    if way in ("tiles", "squares"):
+        order = list(range(int(amount) ** 2))
+        rng.shuffle(order)
+        if way == "tiles":
+            # (One step along a random round: every piece moves.)
+            along = dict(zip(order, order[1:] + order[:1], strict=True))
+            order = [along[i] for i in range(len(order))]
+    return {
+        "way": way,
+        "amount": amount,
+        "order": order,
+        "x": round(rng.uniform(0.25, 0.75), 3),
+        "y": round(rng.uniform(0.25, 0.75), 3),
+    }
+
+
 def cover_question(
     data: QuizData, album: AlbumFacts, rng: random.Random, hard: float
 ) -> Question | None:
-    """An album's cover, blurred at first: whose album it is, which album (by different
-    artists), or which of the artist's albums (by level, at random). The wrong choices are
+    """An album's cover, hidden at first (`cover_mask`): whose album it is, which album (by
+    different artists), or which of the artist's albums (by level, at random). The wrong choices are
     other albums in the library, not by this artist (or by them but with another title)."""
     artist = data.artists.get(album.artist)
     if artist is None or not album.thumb:
@@ -708,6 +1193,7 @@ def cover_question(
         answer=answer,
         subject=f"album:{album.key}",
         picture=album.thumb,
+        mask=cover_mask(rng, hard),
     )
 
 
@@ -797,6 +1283,98 @@ def number_one_question(
     )
 
 
+_BRACKETED = re.compile(r"\([^)]*\)|\[[^]]*\]")
+
+
+def _song_title(title: str) -> str:
+    return folded(_BRACKETED.sub(" ", title)) or folded(title)
+
+
+def _is_song(a: NumberOneFacts, b: NumberOneFacts) -> bool:
+    """Surely the same track: its title, and one of its artists."""
+    return _song_title(a.title) == _song_title(b.title) and bool(a.names & b.names)
+
+
+def _may_be_song(a: NumberOneFacts, b: NumberOneFacts) -> bool:
+    """Perhaps the same track, spelled or credited another way (each chart has its own): too
+    alike to say that it isn't."""
+    ta, tb = _song_title(a.title), _song_title(b.title)
+    return _same_title(ta, tb) or bool(a.names & b.names and set(ta.split()) & set(tb.split()))
+
+
+def number_one_when_question(
+    data: QuizData, no1: NumberOneFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "When was X number one on the UK singles chart?": the year it got there, and three in
+    which it wasn't there at any time (nor may have been: a gap in the list)."""
+    chart = CHART_NAMES.get(no1.chart, no1.chart)
+    years, answer = _years(no1.starts.year, hard, rng, data.this_year)
+    for n in data.number_ones:
+        if n.chart != no1.chart or not (not n.asked or _may_be_song(no1, n)):
+            continue
+        if any(n.starts.year <= y <= n.ends.year for y in years if y != no1.starts.year):
+            return None
+    return Question(
+        kind="number_one",
+        prompt=f"When was {no1.title} by {no1.artist} number one on {chart}?",
+        choices=[Choice(label=str(y)) for y in years],
+        answer=answer,
+        subject=f"no1:{no1.chart}:{no1.starts.isoformat()}",
+    )
+
+
+def topped(data: QuizData, no1: NumberOneFacts) -> frozenset[str] | None:
+    """The charts a track has been number one on, or None when that isn't sure for each: it's
+    too recent, close to a gap in a chart's list, or like a number one it may be."""
+    on = {no1.chart}
+    for chart in {n.chart for n in data.number_ones} - on:
+        runs = [n for n in data.number_ones if n.chart == chart]
+        if any(_is_song(no1, n) for n in runs):
+            on.add(chart)
+            continue
+        last = max(runs, key=lambda n: n.starts)
+        if last.starts < no1.ends + CHART_ROOM or any(_may_be_song(no1, n) for n in runs):
+            return None
+        for n in runs:
+            gap = not n.asked and n is not last
+            if gap and n.starts < no1.ends + CHART_ROOM and n.ends > no1.starts - CHART_ROOM:
+                return None
+    return frozenset(on)
+
+
+def number_one_where_question(
+    data: QuizData, no1: NumberOneFacts, rng: random.Random, hard: float
+) -> Question | None:
+    """ "On which charts has X been number one on?": one of the player's charts, two, or all of
+    them. Only with three charts (two make too few choices)."""
+    charts = [c for c in CHART_NAMES if any(n.chart == c for n in data.number_ones)]
+    if len(charts) < 3 or no1.chart not in charts or (on := topped(data, no1)) is None:
+        return None
+
+    def label(some: frozenset[str]) -> str:
+        names = [CHART_NAMES[c] for c in charts if c in some]
+        text = f"Only {names[0]}" if len(names) == 1 else " and ".join(names)
+        if len(names) == len(charts):
+            return f"All three: {_listed([CHART_SHORT[c] for c in charts])}"
+        return text[0].upper() + text[1:]
+
+    every = [
+        frozenset(c for i, c in enumerate(charts) if bits >> i & 1)
+        for bits in range(1, 1 << len(charts))
+    ]
+    wrong = rng.sample([e for e in every if e != on], CHOICES - 1)
+    choices, answer = _shuffled(
+        Choice(label=label(on)), [Choice(label=label(w)) for w in wrong], rng
+    )
+    return Question(
+        kind="number_one",
+        prompt=f"On which charts has {no1.title} by {no1.artist} been number one?",
+        choices=choices,
+        answer=answer,
+        subject=f"no1:{no1.chart}:{no1.starts.isoformat()}",
+    )
+
+
 def _all_subjects(data: QuizData, kind: Kind) -> list[Any]:
     """Everything a kind of question can be about (lyrics: the tracks chosen to ask about)."""
     if kind == "members":
@@ -813,6 +1391,14 @@ def _all_subjects(data: QuizData, kind: Kind) -> list[Any]:
         return data.covers
     if kind == "number_one":
         return data.charted()
+    if kind == "names":
+        return data.named_bands()
+    if kind == "life":
+        return data.lives()
+    if kind == "released":
+        return data.releasing()
+    if kind == "backwards":
+        return data.sounds
     return data.with_start()
 
 
@@ -821,17 +1407,52 @@ def _subjects(data: QuizData, kind: Kind, level: Fixed) -> tuple[list[Any], list
     if kind == "lyrics" and data.lyric_subjects is not None:
         chosen = [t for t in data.tracks if t.key in data.lyric_subjects]
         return chosen, [t for t in data.tracks if t.key not in data.lyric_subjects]
+    if kind == "backwards":
+        return [s for s in data.sounds if s.level == level], [
+            s for s in data.sounds if s.level != level
+        ]
     return by_level(_all_subjects(data, kind), lambda s: s.familiar, level)
 
 
-BUILDERS: dict[Kind, Callable[[QuizData, Any, random.Random, float], Question | None]] = {
-    "members": members_question,
-    "album_year": album_year_question,
+type Builder = Callable[[QuizData, Any, random.Random, float], Question | None]
+
+
+def _ways(*ways: tuple[Builder, float]) -> Builder:
+    """One of several ways to ask about something, at random (this often each); another when
+    that one can't be asked."""
+
+    def build(data: QuizData, subject: Any, rng: random.Random, hard: float) -> Question | None:
+        left = dict(ways)
+        while left:
+            way = rng.choices(list(left), weights=list(left.values()))[0]
+            if (question := way(data, subject, rng, hard)) is not None:
+                return question
+            del left[way]
+        return None
+
+    return build
+
+
+def _either(way: Builder, reverse: Builder) -> Builder:
+    return _ways((way, 1 - REVERSED), (reverse, REVERSED))
+
+
+BUILDERS: dict[Kind, Builder] = {
+    "members": _either(members_question, member_of_question),
+    "album_year": _either(album_year_question, album_of_year_question),
     "lyrics": lyrics_question,
-    "country": country_question,
-    "started": started_question,
+    "country": _either(country_question, from_country_question),
+    "started": _either(started_question, started_in_question),
     "cover": cover_question,
-    "number_one": number_one_question,
+    "number_one": _ways(
+        (number_one_question, 0.5),
+        (number_one_when_question, 0.3),
+        (number_one_where_question, 0.2),
+    ),
+    "names": _either(names_question, called_question),
+    "life": life_question,
+    "released": released_question,
+    "backwards": backwards_question,
 }
 
 

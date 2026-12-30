@@ -7,16 +7,19 @@ from __future__ import annotations
 import datetime as dt
 import random
 from collections import defaultdict
-from typing import Any
+from collections.abc import Collection
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import quiz
-from humpback.api.deps import DbDep, UserDep
+from humpback import previews, quiz
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from humpback.api.ratelimit import rate_limit
-from humpback.api.routes.libraries import get_connection
+from humpback.api.routes.libraries import get_connection, playing_client
+from humpback.api.routes.previews import visible_track
 from humpback.api.schemas import (
     Preferences,
     QuizAnswerIn,
@@ -39,6 +42,7 @@ from humpback.artist_countries import ArtistKey, countries_for
 from humpback.db.models import (
     Album,
     Artist,
+    ArtistDay,
     ArtistYears,
     BandMembers,
     LibraryConnection,
@@ -64,6 +68,10 @@ VARIOUS = {"various artists", "various", "va"}
 LYRIC_SUBJECTS = 40
 LYRIC_SAME = 6
 LYRIC_OTHERS = 120
+# A track whose intro is played backwards is at least this long.
+SOUND_LEAST_MS = 90_000
+# What of a kept question its player sees.
+PUBLIC = ("kind", "prompt", "quote", "picture", "choices", "mask")
 # A game not finished in this long is let go (it never counts).
 UNFINISHED = dt.timedelta(days=1)
 # Offline packs (the iPhone app): a game is kept unplayed this long, and a player keeps at most
@@ -105,11 +113,13 @@ async def load(
     conn: LibraryConnection,
     level: QuizLevel | None,
     rng: random.Random,
+    newer: Collection[str] = (),
 ) -> quiz.QuizData:
     """What the quiz can ask about in this library. `level`: read the lyrics for a game at
-    that level (adaptive: every level's; None: only count them)."""
+    that level (adaptive: every level's; None: only count them). `newer`: which of the newer
+    kinds (quiz.NEWER) the player's app can show."""
     library_id = conn.library_id
-    data = quiz.QuizData()
+    data = quiz.QuizData(kinds=tuple(k for k in quiz.KINDS if k not in quiz.NEWER or k in newer))
 
     # Artists, how familiar each is, and their facts.
     state, cond, where = visible(Artist, user.id, conn, mine=True)
@@ -139,6 +149,8 @@ async def load(
     members: dict[str, tuple[tuple[str, str, str | None], ...]] = {}
     started: dict[str, int] = {}
     group: dict[str, bool] = {}
+    now: dict[str, tuple[str, ...]] = {}
+    days: dict[tuple[str, str], dt.date] = {}
     for start in range(0, len(mbids), 5000):
         chunk = mbids[start : start + 5000]
         for band in await db.scalars(select(BandMembers).where(BandMembers.mbid.in_(chunk))):
@@ -158,9 +170,19 @@ async def load(
             )
             if listed:
                 members[band.mbid] = listed
+                now[band.mbid] = tuple(
+                    str(m["name"]) for m in band.members if m.get("current") and m.get("name")
+                )
         for years in await db.scalars(select(ArtistYears).where(ArtistYears.mbid.in_(chunk))):
             if years.periods and years.periods[0] and years.periods[0][0]:
                 started[years.mbid] = int(years.periods[0][0])
+        if "life" in newer:
+            for day in await db.scalars(
+                select(ArtistDay).where(
+                    ArtistDay.mbid.in_(chunk), ArtistDay.kind.in_(("born", "died"))
+                )
+            ):
+                days[day.mbid, day.kind] = day.day
     for a in artists:
         data.artists[a.item_key] = quiz.ArtistFacts(
             key=a.item_key,
@@ -171,6 +193,9 @@ async def load(
             started=started.get(a.mbid) if a.mbid else None,
             members=members.get(a.mbid, ()) if a.mbid else (),
             group=group.get(a.mbid) if a.mbid else None,
+            now=now.get(a.mbid, ()) if a.mbid else (),
+            born=days.get((a.mbid, "born")) if a.mbid else None,
+            died=days.get((a.mbid, "died")) if a.mbid else None,
         )
     name_keys = {a.item_key: a.name_key for a in artists}
 
@@ -220,6 +245,10 @@ async def load(
 
     await _number_ones(db, user, data, by_artist)
 
+    by_track = await _scrobbles(db, user.id, Listen.artist_key, Listen.track_key)
+    if "backwards" in newer:
+        await _sounds(db, user, conn, data, by_track)
+
     # Tracks with lyrics: all of them counted, some of them read.
     state, cond, where = visible(Track, user.id, conn, mine=True)
     has_text = func.coalesce(
@@ -253,7 +282,6 @@ async def load(
     data.lyrics_count = len(lyric_tracks)
     if level is None or data.lyrics_count < quiz.NEEDS["lyrics"]:
         return data
-    by_track = await _scrobbles(db, user.id, Listen.artist_key, Listen.track_key)
 
     def familiar(t: Any) -> quiz.Familiar:
         return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.score or 0)
@@ -332,6 +360,46 @@ async def load(
     return data
 
 
+async def _sounds(
+    db: AsyncSession,
+    user: User,
+    conn: LibraryConnection,
+    data: quiz.QuizData,
+    by_track: dict[Any, int],
+) -> None:
+    """The hits whose intro can be played backwards: long enough, with a file."""
+    state, cond, where = visible(Track, user.id, conn, mine=True)
+    tracks = (
+        await db.execute(
+            select(
+                Track.item_key,
+                Track.title,
+                Track.artist_item_key,
+                Track.artist_key,
+                Track.title_norm,
+                Track.score,
+            )
+            .join(state, cond)
+            .where(*where, Track.part_key.is_not(None), Track.duration_ms >= SOUND_LEAST_MS)
+        )
+    ).all()
+
+    def familiar(t: Any) -> quiz.Familiar:
+        return quiz.Familiar(by_track.get((t.artist_key, t.title_norm), 0), t.score or 0)
+
+    levels = quiz.hits(
+        [t for t in tracks if t.artist_item_key in data.artists],
+        familiar,
+        lambda t: (t.artist_item_key, quiz.folded(t.title)),
+        {key: artist.familiar for key, artist in data.artists.items()},
+    )
+    data.sounds = [
+        quiz.SoundFacts(t.item_key, t.title, t.artist_item_key, level, familiar(t))
+        for level, known in levels.items()
+        for t in known
+    ]
+
+
 async def _number_ones(
     db: AsyncSession, user: User, data: quiz.QuizData, by_artist: dict[Any, int]
 ) -> None:
@@ -378,11 +446,17 @@ async def _number_ones(
 
 
 @router.get("/kinds", response_model=list[QuizKindOut])
-async def quiz_kinds(library_id: int, db: DbDep, user: UserDep) -> list[QuizKindOut]:
-    """Each kind of question: what there is to ask about, and what it needs first."""
+async def quiz_kinds(
+    library_id: int,
+    db: DbDep,
+    user: UserDep,
+    newer: Annotated[list[str], Query(max_length=20)] = [],  # noqa: B006 - never changed
+) -> list[QuizKindOut]:
+    """Each kind of question: what there is to ask about, and what it needs first. `newer`: as
+    for a game, the newer kinds the app can show; others are left out."""
     conn = await get_connection(db, user, library_id)
-    data = await load(db, user, conn, None, random.Random())  # noqa: S311 - a game
-    return [QuizKindOut(kind=k, have=data.have(k), need=quiz.NEEDS[k]) for k in quiz.KINDS]
+    data = await load(db, user, conn, None, random.Random(), newer)  # noqa: S311 - a game
+    return [QuizKindOut(kind=k, have=data.have(k), need=quiz.NEEDS[k]) for k in data.kinds]
 
 
 @router.post(
@@ -398,7 +472,7 @@ async def start_quiz(library_id: int, body: QuizIn, db: DbDep, user: UserDep) ->
     (an adaptive one starts everyone at the same level, and follows each on their own)."""
     conn = await get_connection(db, user, library_id)
     rng = random.Random()  # noqa: S311 - a game, not a secret
-    data = await load(db, user, conn, body.level, rng)
+    data = await load(db, user, conn, body.level, rng, body.newer)
     each = (body.each or EACH) if body.players else None
     count = len(body.players) * each if body.players and each else quiz.QUESTIONS
     bank: list[dict[str, Any]] | None = None
@@ -488,7 +562,7 @@ async def make_pack(library_id: int, body: QuizPackIn, db: DbDep, user: UserDep)
     so making more lets the oldest go."""
     conn = await get_connection(db, user, library_id)
     rng = random.Random()  # noqa: S311 - a game, not a secret
-    data = await load(db, user, conn, body.level, rng)
+    data = await load(db, user, conn, body.level, rng, set(body.newer) - {"backwards"})
     made: list[list[dict[str, Any]]] = []
     for _ in range(body.games):
         if body.level == "adaptive":
@@ -574,10 +648,7 @@ async def make_pack(library_id: int, body: QuizPackIn, db: DbDep, user: UserDep)
 def _packed(stored: dict[str, Any]) -> QuizPackQuestionOut:
     """A kept question as a pack has it: with its answer, and how hard it is."""
     return QuizPackQuestionOut.model_validate(
-        {
-            k: stored[k]
-            for k in ("kind", "prompt", "quote", "picture", "choices", "answer", "hardness")
-        }
+        {k: stored.get(k) for k in (*PUBLIC, "answer", "hardness")}
     )
 
 
@@ -664,7 +735,45 @@ def _stored(q: quiz.Question) -> dict[str, Any]:
 def _public(stored: dict[str, Any]) -> QuizQuestionOut:
     """A kept question as the player sees it: without the answer."""
     return QuizQuestionOut.model_validate(
-        {k: stored[k] for k in ("kind", "prompt", "quote", "picture", "choices")}
+        {k: stored.get(k) for k in PUBLIC} | {"sound": bool(stored.get("sound"))}
+    )
+
+
+@games_router.get(
+    "/{game_id}/questions/{question}/sound.m4a",
+    response_class=FileResponse,
+    responses={200: {"content": {"audio/mp4": {}}}},
+)
+async def question_sound(
+    game_id: int,
+    question: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> FileResponse:
+    """A question's sound (AAC): a track's intro, backwards. The first time it's asked for
+    takes a few seconds, so ask before the question shows. Its address doesn't say which
+    track it is."""
+    game = await db.get(QuizGame, game_id)
+    if game is None or game.user_id != user.id or not 0 <= question < len(game.questions):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such question")
+    if game.library_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The library is gone.")
+    asked = game.questions[question]
+    if not asked.get("sound"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This question has no sound.")
+    conn = await get_connection(db, user, game.library_id)
+    track = await visible_track(db, user, conn, int(asked["subject"].partition(":")[2]))
+    try:
+        path = await previews.get_backwards(
+            db, settings, playing_client(conn, cipher, settings, http), track
+        )
+    except previews.PreviewError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return FileResponse(
+        path, media_type="audio/mp4", headers={"Cache-Control": "private, max-age=3600"}
     )
 
 

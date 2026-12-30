@@ -579,7 +579,27 @@ class GameStatsOut(BaseModel):
 
 QuizLevel = Literal["easy", "medium", "hard", "adaptive"]
 SixDegreesLevel = Literal["easy", "medium", "hard"]
-QuizKind = Literal["members", "album_year", "lyrics", "country", "started", "cover", "number_one"]
+QuizKind = Literal[
+    "members",
+    "album_year",
+    "lyrics",
+    "country",
+    "started",
+    "cover",
+    "number_one",
+    "names",
+    "life",
+    "released",
+    "backwards",
+]
+QuizNewer = Annotated[
+    list[Annotated[str, Field(max_length=20)]],
+    Field(
+        max_length=20,
+        description="The newer kinds of question the app can show: names, life, released, "
+        "backwards. Others are left out. (An app that doesn't say isn't asked any of them.)",
+    ),
+]
 
 
 class QuizKindOut(BaseModel):
@@ -616,6 +636,7 @@ class TurnsIn(BaseModel):
 
 class QuizIn(TurnsIn):
     level: QuizLevel = "medium"
+    newer: QuizNewer = []
 
 
 class QuizChoiceOut(BaseModel):
@@ -626,13 +647,39 @@ class QuizChoiceOut(BaseModel):
     country: str | None = Field(default=None, description="An ISO country code.")
 
 
+class QuizMaskOut(BaseModel):
+    """How a cover question's picture is hidden at first. It all comes back as time runs out."""
+
+    way: str = Field(
+        description="tiles: in pieces that have changed places. squares: under squares lifted "
+        "one by one. zoom: from close up. dots: in big dots that get finer. hole: through a "
+        "round hole that grows. blur, or one the app doesn't know: blurred."
+    )
+    amount: float = Field(
+        description="tiles, squares: how many a side. zoom: how many times. dots: how many "
+        "across at first. hole: its radius at first, per cent of the cover's side."
+    )
+    order: list[int] = Field(
+        description="tiles: piece n (left to right, top to bottom) starts at place order[n]. "
+        "squares: the order they're lifted in."
+    )
+    x: float = Field(description="zoom, hole: round which point, 0 (left) to 1.")
+    y: float = Field(description="zoom, hole: 0 (top) to 1.")
+
+
 class QuizQuestionOut(BaseModel):
     kind: QuizKind
     prompt: str
-    quote: str | None = Field(description="A lyric line, for 'Which track has this line?'.")
+    quote: str | None = Field(description="Lyrics: one to four lines, a line of text each.")
     picture: str | None = Field(
         description="The artist's picture or the album's cover (path). A cover question's is "
-        "shown blurred, clearing as the time runs out."
+        "hidden at first (`mask`), and all there as the time runs out."
+    )
+    mask: QuizMaskOut | None = None
+    sound: bool = Field(
+        default=False,
+        description="It has a sound to play: "
+        "/api/quiz/{game}/questions/{number, from 0}/sound.m4a.",
     )
     choices: list[QuizChoiceOut]
 
@@ -679,6 +726,7 @@ class QuizAnswerOut(BaseModel):
 
 class QuizPackIn(BaseModel):
     level: QuizLevel = "medium"
+    newer: QuizNewer = []
     games: int = Field(default=3, ge=1, le=10, description="How many games to make.")
 
 

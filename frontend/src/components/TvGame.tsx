@@ -1,3 +1,4 @@
+import { CoverMask } from './CoverMask'
 import { useContext, useEffect, useState } from 'react'
 import type { ChoiceState, QuizChoice } from '../api/quiz'
 import { medal, ranked, winnerLine } from '../api/parties'
@@ -184,7 +185,7 @@ function Quiz({ view }: { view: TvQuiz }) {
   const q = view.question
   const picture = pictureOf(view.libraryId, q.picture, 1200)
   const cover = q.kind === 'cover'
-  const blur = cover && view.clock ? COVER_BLUR * Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
+  const hidden = cover && view.clock ? Math.max(0, 1 - elapsed / (view.clock.seconds * 0.9)) : 0
   const pictured = q.choices.some((c) => c.photo || c.picture || c.country)
   return (
     <>
@@ -193,17 +194,18 @@ function Quiz({ view }: { view: TvQuiz }) {
       <div className="flex min-h-0 flex-1 items-center gap-[4vw]">
         {picture && (
           <div className="aspect-square h-full max-h-[34vw] shrink-0 overflow-hidden rounded-[1.4vw] bg-white/5 shadow-[0_3vw_6vw_rgba(0,0,0,.55)]">
-            <img
-              src={picture}
-              alt={cover ? 'An album cover' : ''}
-              className="size-full object-cover"
-              style={blur > 0 ? { filter: `blur(${blur.toFixed(1)}px)`, transform: 'scale(1.1)' } : undefined}
-            />
+            {cover ? (
+              <CoverMask key={view.number} src={picture} mask={q.mask} left={hidden} blur={COVER_BLUR} />
+            ) : (
+              <img src={picture} alt="" className="size-full object-cover" />
+            )}
           </div>
         )}
         <div className="min-w-0 flex-1 space-y-[1.5vw]">
           <h1 className="font-display text-[3.6vw] font-extrabold leading-[1.1] tracking-tight">{q.prompt}</h1>
-          {q.quote && <blockquote className="whitespace-pre-line font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>}
+          {q.quote && (
+            <blockquote className="whitespace-pre-line font-display text-[2.4vw] italic text-[#f1efe9]/75">“{q.quote}”</blockquote>
+          )}
         </div>
       </div>
       <ul className="grid grid-cols-2 gap-[1.4vw]">
@@ -214,7 +216,7 @@ function Quiz({ view }: { view: TvQuiz }) {
               choice={choice}
               number={i + 1}
               pictured={pictured}
-              round={q.kind === 'members'}
+              round={!choice.country && !['album_year', 'cover', 'lyrics'].includes(q.kind)}
               state={view.choices[i]}
             />
           </li>
@@ -268,7 +270,11 @@ function QuizChoiceCard({
         </span>
       )}
       <span className="min-w-0">
-        <span className="block truncate text-[2.2vw] font-semibold">{label}</span>
+        <span
+          className={`font-semibold ${choice.sub ? 'block truncate text-[2.2vw]' : label.length > 28 ? 'line-clamp-2 text-[1.8vw] leading-tight' : 'block truncate text-[2.2vw]'}`}
+        >
+          {label}
+        </span>
         {choice.sub && <span className="block truncate text-[1.5vw] text-[#f1efe9]/60">{choice.sub}</span>}
       </span>
     </div>

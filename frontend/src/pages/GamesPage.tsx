@@ -56,6 +56,14 @@ const KINDS: Record<QuizKind, { name: string; one: string; more: string; from?: 
   country: { name: 'Where artists are from', one: 'country', more: 'countries' },
   started: { name: 'Years active', one: 'artist with their years active', more: 'artists with their years active' },
   cover: { name: 'Album covers', one: 'studio album with a cover', more: 'studio albums with a cover' },
+  names: { name: 'First names', one: 'well-known band with its members listed', more: 'well-known bands with their members listed' },
+  life: { name: 'Births and deaths', one: 'well-known musician with a birthday', more: 'well-known musicians with a birthday' },
+  released: {
+    name: 'Whose albums',
+    one: 'well-known artist with albums from three years',
+    more: 'well-known artists with albums from three years',
+  },
+  backwards: { name: 'Played backwards', one: 'popular track', more: 'popular tracks' },
   number_one: {
     name: 'Number ones',
     one: 'chart number one',
@@ -91,7 +99,10 @@ function Games({ libraryId }: { libraryId: number }) {
   const degreesTurns = turnsFrom(players, Number(degreesEach))
   // Taking turns with names that won't do: not until they're put right.
   const held = players.on && !quizTurns
-  const play = () => start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  const play = () => {
+    unlockAudio() // (some questions have a sound)
+    start.mutate({ level, turns: quizTurns }, { onSuccess: setGame })
+  }
   const playDegrees = () => startDegrees.mutate({ level: degreesLevel, turns: degreesTurns }, { onSuccess: setDegrees })
 
   if (degrees)

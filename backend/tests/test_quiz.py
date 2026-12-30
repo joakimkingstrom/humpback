@@ -3,6 +3,7 @@ ten questions answered one at a time with the answers kept on the server."""
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import itertools
 import random
@@ -185,6 +186,182 @@ def test_a_known_first_line_is_asked_about_by_itself() -> None:
     ):
         track = TrackFacts(1, "Slow Kettle", 1, None, f"{first}\nThe cat has stolen my chair")
         assert quiz.opening_line(track, "Mumbling Feet") is None
+
+
+def _band_now(key: int, title: str, now: tuple[str, ...], *before: str) -> ArtistFacts:
+    everyone = tuple((f"{key}-{n}", n, None) for n in (*now, *before))
+    return ArtistFacts(key, title, f"/thumb/{key}", members=everyone, now=now)
+
+
+def test_a_bands_first_names() -> None:
+    asked = _band_now(1, "Steel Blimp", ("Ann Ek", "Bo Ny", "Cy Oz", "Di Pu"), "Old Hand")
+    # Shares three of the four names, one of them a past member's: it could be right.
+    near = _band_now(2, "Near Miss", ("Ann Abe", "Bo Beck", "Zed Zoo"), "Cy Cole")
+    others = [_band_now(k, f"Band {k}", ("Eve A", "Flo B", "Ann C")) for k in range(3, 6)]
+    data = QuizData(artists={a.key: a for a in (asked, near, *others)})
+    for seed in range(20):
+        q = quiz.names_question(data, asked, seeded(seed), 0.1)
+        assert q is not None and q.picture is None
+        assert q.prompt == "Which band's members are called Ann, Bo, Cy, and Di?"
+        assert q.choices[q.answer].label == "Steel Blimp"
+        assert "Near Miss" not in {c.label for c in q.choices}
+    # One that's split up goes by everyone; its own name mustn't have one of theirs in it.
+    apart = _band_now(9, "Gone", (), "Ann Ek", "Bo Ny", "Cy Oz")
+    data.artists[9] = apart
+    q = quiz.names_question(data, apart, seeded(1), 0.1)
+    assert q is not None and q.prompt.startswith("Which band had members called Ann, Bo, and Cy")
+    assert quiz.first_names(_band_now(9, "Ann's Army", ("Ann Ek", "Bo Ny", "Cy Oz"))) == ()
+    assert quiz.first_names(_band_now(9, "Duo", ("Ann Ek", "Bo Ny"))) == ()
+
+
+def test_what_a_bands_members_are_called() -> None:
+    asked = _band_now(1, "Steel Blimp", ("Ann Ek", "Bo Ny", "Cy Oz", "Di Pu"), "Eve Old")
+    # Two of three are in the band, one of them once: it could pass for right.
+    near = _band_now(2, "Near Miss", ("Ann Abe", "Eve Beck", "Zed Zoo"))
+    others = [
+        _band_now(k, f"Band {k}", (f"Fay{k} A", "Flo B", "Ann C", "Gus D")) for k in (3, 4, 5)
+    ]
+    data = QuizData(artists={a.key: a for a in (asked, near, *others)})
+    for seed in range(20):
+        q = quiz.called_question(data, asked, seeded(seed), 0.1)
+        assert q is not None and q.kind == "names"
+        assert q.prompt == "What are the members of Steel Blimp called?"
+        assert q.choices[q.answer].label == "Ann, Bo, Cy, and Di"
+        assert "Ann, Eve, and Zed" not in {c.label for c in q.choices}
+
+
+def test_which_band_someone_has_been_in() -> None:
+    bands = [_band_now(k, f"Band {k}", (f"Pat P{k}", f"Kim K{k}")) for k in range(1, 6)]
+    # The same name in another band's list (another person or not), or in its title.
+    bands[1] = _band_now(2, "Band 2", ("Pat P1", "Kim K2"))
+    bands.append(_band_now(6, "The Pat Trio", ("Lee 6", "Kim 6")))
+    data = QuizData(artists={b.key: b for b in bands})
+    people = set()
+    for seed in range(40):
+        q = quiz.member_of_question(data, bands[0], seeded(seed), 0.5)
+        if q is None:
+            people.add("Pat P1")
+            continue
+        people.add(q.prompt.removeprefix("Which band has ").split(" been")[0])
+        assert q.choices[q.answer].label == "Band 1"
+        assert "Pat P1" not in q.prompt or "Band 2" not in {c.label for c in q.choices}
+        assert "Pat" not in q.prompt or "The Pat Trio" not in {c.label for c in q.choices}
+    assert people == {"Pat P1", "Kim K1"}
+    # Nobody the band is named after.
+    named = _band_now(9, "The Kim Kay Band", ("Kim Kay", "Joe Doe"))
+    made = [quiz.member_of_question(data, named, seeded(s), 0.5) for s in range(10)]
+    assert all(q is not None and "Joe Doe" in q.prompt for q in made)
+
+
+def test_years_and_countries_the_other_way_round() -> None:
+    codes = ("SE", "US", "GB", "NO")
+    artists = {
+        n: ArtistFacts(n, f"Act {n}", None, country=codes[n % 4], started=1960 + n % 8)
+        for n in range(24)
+    }
+    albums = [AlbumFacts(n + 100, f"Album {n}", None, n, 1990 + n % 6) for n in range(24)]
+    data = QuizData(artists=artists, albums=albums)
+    for seed in range(30):
+        for hard in quiz.HARDNESS.values():
+            q = quiz.album_of_year_question(data, albums[7], seeded(seed), hard)
+            assert q is not None and q.prompt == "Which album came out in 1991?"
+            years = [next(a.year for a in albums if a.title == c.label) for c in q.choices]
+            assert years.count(1991) == 1 and years[q.answer] == 1991
+            q = quiz.started_in_question(data, artists[3], seeded(seed), hard)
+            assert q is not None and q.prompt == "Who started out in 1963?"
+            starts = [
+                next(a.started for a in artists.values() if a.title == c.label) for c in q.choices
+            ]
+            assert starts.count(1963) == 1 and starts[q.answer] == 1963
+            q = quiz.from_country_question(data, artists[1], seeded(seed), hard)
+            assert q is not None and q.prompt == "Which of these is from the United States?"
+            places = [
+                next(a.country for a in artists.values() if a.title == c.label) for c in q.choices
+            ]
+            assert places.count("US") == 1 and places[q.answer] == "US"
+
+
+def test_births_and_deaths() -> None:
+    people = {
+        n: ArtistFacts(n, f"Singer {n}", f"/thumb/{n}", born=dt.date(1940 + n, 3, n), group=False)
+        for n in range(1, 7)
+    }
+    people[1] = dataclasses.replace(people[1], died=dt.date(1980, 12, 8))
+    data = QuizData(artists=people, this_year=2026)
+    seen = set()
+    for seed in range(60):
+        q = quiz.life_question(data, people[1], seeded(seed), 0.5)
+        assert q is not None
+        right = q.choices[q.answer].label
+        seen.add((q.prompt, right))
+        assert (q.picture is None) == q.prompt.startswith("Who")
+    assert seen == {
+        ("When was Singer 1 born?", "1941"),
+        ("When did Singer 1 die?", "1980"),
+        ("Who was born on 1 March 1941?", "Singer 1"),
+    }
+    # Someone alive isn't asked about that way, and a band has no birthday.
+    prompts = {quiz.life_question(data, people[2], seeded(s), 0.5).prompt for s in range(40)}  # type: ignore[union-attr]
+    assert not any("die" in p for p in prompts)
+    people[7] = ArtistFacts(7, "A band", None, born=dt.date(1950, 1, 1), group=True)
+    assert 7 not in {a.key for a in data.lives()}
+
+
+def test_whose_albums_came_out_in_these_years() -> None:
+    artists = {
+        n: ArtistFacts(n, f"Act {n}", None, started=1960 + n * 3, familiar=Familiar(popularity=-n))
+        for n in range(1, 12)
+    }
+    # Has started, by the look of it, but it isn't known when: never a wrong choice.
+    artists[20] = ArtistFacts(20, "Unknown", None, familiar=Familiar(popularity=-20))
+    albums = [AlbumFacts(100 + y, f"{y}", None, 2, y) for y in (1970, 1971, 1973, 1975)]
+    # Known to have started later, but with an older album here: one of the two is wrong.
+    albums.append(AlbumFacts(300, "Early", None, 9, 1965))
+    data = QuizData(artists=artists, albums=albums)
+    assert [a.key for a in data.releasing()] == [2]
+    for seed in range(40):
+        for hard in quiz.HARDNESS.values():
+            q = quiz.released_question(data, artists[2], seeded(seed), hard)
+            assert q is not None
+            assert q.prompt == "Who released albums in 1970, 1971, 1973, and 1975?"
+            assert q.choices[q.answer].label == "Act 2"
+            for c in q.choices:
+                if c.label != "Act 2":
+                    other = next(a for a in artists.values() if a.title == c.label)
+                    assert other.started is not None and other.started > 1970 and other.key != 9
+
+
+def test_a_backwards_question_does_not_say_which_track() -> None:
+    artists = {n: ArtistFacts(n, f"Act {n}", None) for n in range(6)}
+    sounds = [quiz.SoundFacts(n + 50, f"Hit {n}", n % 6, "easy") for n in range(12)]
+    data = QuizData(artists=artists, sounds=sounds)
+    q = quiz.backwards_question(data, sounds[0], seeded(2), 0.1)
+    assert q is not None and q.sound and q.picture is None
+    assert q.choices[q.answer].label == "Hit 0"
+    assert len({c.sub for c in q.choices}) == 4  # four different artists
+    assert "50" not in str(q.public())
+
+
+def test_covers_are_hidden_in_different_ways() -> None:
+    ways = set()
+    for seed in range(80):
+        for level, hard in quiz.HARDNESS.items():
+            mask = quiz.cover_mask(seeded(seed), hard)
+            ways.add(mask["way"])
+            assert mask["amount"] == quiz.MASKS[mask["way"]][level]
+            pieces = {"easy": 9, "medium": 16, "hard": 25}[level]
+            if mask["way"] in ("tiles", "squares"):
+                assert sorted(mask["order"]) == list(range(pieces))
+            if mask["way"] == "tiles":
+                assert all(place != n for n, place in enumerate(mask["order"]))
+    assert ways == set(quiz.MASKS)
+
+
+def test_only_apps_that_know_them_get_the_newer_kinds() -> None:
+    people = {n: ArtistFacts(n, f"S {n}", None, born=dt.date(1950, 1, n)) for n in range(1, 9)}
+    assert "life" in QuizData(artists=people).ready()
+    older = tuple(k for k in quiz.KINDS if k not in quiz.NEWER)
+    assert QuizData(artists=people, kinds=older).ready() == []
 
 
 def test_a_wrong_choice_has_none_of_the_lines() -> None:
@@ -384,6 +561,89 @@ def test_number_one_questions_are_proven() -> None:
             assert right.label in had
             assert all(c.label not in had for i, c in enumerate(q.choices) if i != q.answer)
     assert asked == {"Which track was number one", "Who had a number one"}
+
+
+def test_when_it_was_number_one() -> None:
+    data = _charts()
+    data.this_year = 2026
+    # Back at the top years later, and a gap in the list that may hide anything.
+    back = dataclasses.replace(
+        data.number_ones[4], starts=dt.date(1983, 2, 7), ends=dt.date(1983, 3, 7)
+    )
+    gap = dataclasses.replace(
+        data.number_ones[30], starts=dt.date(1987, 1, 5), ends=dt.date(1989, 1, 2), asked=False
+    )
+    data.number_ones += [back, gap]
+    made = 0
+    for seed in range(200):
+        for hard in quiz.HARDNESS.values():
+            q = quiz.number_one_when_question(data, data.number_ones[4], seeded(seed), hard)
+            if q is None:
+                continue
+            made += 1
+            assert q.prompt == "When was Hit 4 by Act 4 number one on the Billboard Hot 100?"
+            assert q.choices[q.answer].label == "1975"
+            wrong = {int(c.label) for i, c in enumerate(q.choices) if i != q.answer}
+            assert not wrong & {1983, 1987, 1988, 1989}
+    assert made > 100
+
+
+def _run(chart: str, year: int, title: str, artist: str, asked: bool = True) -> NumberOneFacts:
+    starts = dt.date(year, 5, 1)
+    return NumberOneFacts(
+        chart, starts, starts + dt.timedelta(weeks=3), title, artist,
+        frozenset(quiz.folded(a) for a in artist.split(" & ")), asked=asked,
+    )  # fmt: skip
+
+
+def test_which_charts_it_topped() -> None:
+    runs = [
+        _run("billboard", 1980, "Only Here", "One"),
+        _run("billboard", 1982, "Both Sides (Theme)", "Two & Three"),
+        _run("uk", 1983, "Both Sides", "Two"),
+        _run("billboard", 1984, "Everywhere", "Four"),
+        _run("uk", 1984, "Everywhere", "Four"),
+        _run("se", 1985, "Everywhere!", "Four"),
+        # Likely the same, but it can't be told: another title by them with a word of it...
+        _run("billboard", 1986, "Theme from Summer", "Five"),
+        _run("uk", 1986, "Summer Theme", "Five"),
+        # ... or the same title by someone the other chart credits otherwise.
+        _run("billboard", 1987, "Alone", "Six"),
+        _run("se", 1987, "Alone", "The Sixes"),
+        *(_run(c, 2020, f"Last {c}", f"Last {c}", False) for c in ("billboard", "uk", "se")),
+        _run("billboard", 2019, "Too Recent", "Seven"),
+    ]
+    data = QuizData(number_ones=runs)
+    assert quiz.topped(data, runs[0]) == {"billboard"}
+    assert quiz.topped(data, runs[1]) == {"billboard", "uk"}
+    assert quiz.topped(data, runs[3]) == {"billboard", "uk", "se"}
+    assert quiz.topped(data, runs[6]) is None
+    assert quiz.topped(data, runs[8]) is None
+    assert quiz.topped(data, runs[-1]) is None
+    labels = {
+        0: "Only the Billboard Hot 100",
+        1: "The Billboard Hot 100 and the UK singles chart",
+        3: "All three: Billboard, the UK, and Sweden",
+    }
+    for n, label in labels.items():
+        for seed in range(20):
+            q = quiz.number_one_where_question(data, runs[n], seeded(seed), 0.5)
+            assert q is not None and q.choices[q.answer].label == label
+            assert len({c.label for c in q.choices}) == 4
+    # A gap in a chart's list about then: it may have been in it.
+    gap = NumberOneFacts(
+        "se",
+        dt.date(1979, 1, 1),
+        dt.date(1981, 1, 1),
+        "Old",
+        "Old",
+        frozenset({"old"}),
+        asked=False,
+    )
+    assert quiz.topped(QuizData(number_ones=[*runs, gap]), runs[0]) is None
+    # Two charts make too few choices.
+    two = QuizData(number_ones=[r for r in runs if r.chart != "se"])
+    assert quiz.number_one_where_question(two, runs[0], seeded(1), 0.5) is None
 
 
 def test_a_number_one_not_asked_about_still_counts() -> None:
@@ -637,17 +897,30 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                     year = await db.scalar(
                         text("SELECT year FROM albums WHERE item_key = :k"), {"k": int(key)}
                     )
-                    assert right["label"] == str(year)
+                    if q["prompt"].startswith("Which album"):
+                        assert q["prompt"] == f"Which album came out in {year}?"
+                    else:
+                        assert right["label"] == str(year)
                 elif q["kind"] == "started":
                     i = int(key) - 1100
-                    assert right["label"] == str(1975 + i * 3)
+                    if q["prompt"].startswith("Who"):
+                        assert q["prompt"] == f"Who started out in {1975 + i * 3}?"
+                    else:
+                        assert right["label"] == str(1975 + i * 3)
                 elif q["kind"] == "country":
                     i = int(key) - 1100
+                    if q["prompt"].startswith("Which of these"):
+                        places = ["the United Kingdom", "the United States", "Sweden", "Norway"]
+                        assert q["prompt"] == f"Which of these is from {places[i % 4]}?"
+                        continue
                     if int(key) in BANDS.values():
                         assert q["prompt"].startswith("Where are "), q["prompt"]
                     assert right["country"] == ["GB", "US", "SE", "NO"][i % 4]
                 elif q["kind"] == "members":
                     i = int(key) - 1100
+                    if q["prompt"].startswith("Which band"):
+                        assert q["prompt"].startswith(f"Which band has Player {i}-")
+                        continue
                     assert right["label"].startswith(f"Player {i}-")
                     for c in q["choices"]:
                         if c is not right:
@@ -672,6 +945,9 @@ async def test_quiz_questions_follow_the_rule(app: FastAPI) -> None:
                     else:
                         assert right["label"] == album
                 elif q["kind"] == "number_one":
+                    if q["prompt"].startswith("When"):
+                        assert right["label"] == q["subject"].split(":")[2][:4]
+                        continue
                     asked = await _number_ones_asked(q["prompt"])
                     assert (right["label"], right["sub"]) in asked
                     for c in q["choices"]:

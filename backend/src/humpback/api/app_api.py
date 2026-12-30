@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 63
+API_LEVEL = 64
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"
@@ -241,6 +241,7 @@ OPERATIONS: tuple[tuple[str, str], ...] = (
     ("get", f"{L}/quiz/kinds"),
     ("post", f"{L}/quiz"),
     ("post", "/api/quiz/{game_id}/answers"),
+    ("get", "/api/quiz/{game_id}/questions/{question}/sound.m4a"),
     ("get", "/api/quiz/leaderboard"),
     # Offline quiz packs: games with their answers to play offline, and each one played.
     ("post", f"{L}/quiz/packs"),

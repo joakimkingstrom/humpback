@@ -1140,7 +1140,7 @@ and without controls, while the game's own window is the remote. A Chromecast sh
   intro sends its view from `IntroOnTv` (in `RatePage.tsx`), so Rate's cards never go to a TV.
 - `components/TvGame.tsx` draws the games at TV size, always dark like the rest of the TV
   window, in the games' colours. Six degrees' 20 artists fit a 16:9 screen in four rows.
-- Sound still comes from the game's window (the quiz has none; Six degrees' and Guess the
+- Sound still comes from the game's window (the quiz's backwards intros; Six degrees' and Guess the
   intro's music).
 
 ## Taking turns (23 Dec)
@@ -1184,6 +1184,35 @@ Now, whatever the level, they're only about hits (`quiz.hits`):
 - **Adaptive** uses the same three levels, one after the other, as how hard a question is.
 
 Lines come in `quote`, one per line of text.
+
+## The quiz's other kinds, both ways round, and hidden covers (30 Dec)
+
+- **Newer kinds are asked for.** `names` (a band by its members' first names, or the names by the
+  band), `life` (births and deaths, from `artist_days`), `released` (whose albums came out in these
+  years), and `backwards` (a hit's intro, reversed) go only to apps that send them in `newer`
+  (starting a game, making a pack, and `GET .../quiz/kinds`): released iPhone apps can't decode a
+  kind they don't know. A kind added later goes in `quiz.NEWER` too. Offline packs never have
+  `backwards`.
+- **Both ways round.** `BUILDERS` has `_either(way, reverse)` for most kinds (`REVERSED`, 40 per
+  cent): the kind stays the same, so older apps get these too. A way that can't be asked falls back
+  to the other.
+- **Wrong choices are proven wrong**, as everywhere in the quiz:
+  - `names`: a wrong band has at most half of the names among all its members, past ones too;
+    a wrong list of names has at most half of its names among the band's.
+  - `released`: an album that isn't in the library can't be ruled out, so the wrong artists are
+    those who started out after the first of the years. That's also why it isn't asked the other
+    way round.
+  - `number_one`, which charts: `topped` gives up (None) when a chart's list ends less than a year
+    after the track's run, has a gap near it, or has a number one that may be the same track spelled
+    or credited another way. It needs three charts, as two make too few choices.
+  - Wrong choices come from those about as popular as the right one (`_alike`).
+- **Covers** are hidden in one of six ways (`quiz.MASKS`, with how much by level), chosen by the
+  server and sent as `mask`; the app takes it away as time runs out (`CoverMask`). Pieces are square
+  numbers (9, 16, 25), so each piece is as wide as it's tall. Apps that don't know `mask` blur.
+- **The backwards sound** is at `/api/quiz/{game}/questions/{n}/sound.m4a`, so its address doesn't
+  say which track it is. It's made from the track's preview clip the first time (its first 15
+  seconds after any silence) and kept beside it as `.back.m4a`. The web app fetches a game's sounds
+  ahead, and a question's clock starts when its sound does.
 
 ## Offline quiz packs (24 Dec)
 
