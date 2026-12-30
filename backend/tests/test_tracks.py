@@ -48,6 +48,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "artist": "Radiohead",
         "album_artist": "Radiohead",
         "artist_item_key": 100,
+        "artist_parts": [{"text": "Radiohead", "item_key": 100}],
         "album_title": "OK Computer",
         "album_item_key": 200,
         "album_thumb": android["album_thumb"],

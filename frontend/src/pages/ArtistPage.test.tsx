@@ -148,12 +148,14 @@ const artist = (key: number, title: string) => ({
 let chose: unknown[] = []
 let original: number | null = null
 let owner = false
+let guest = false // (featured on tracks by others)
 let picture: string | null = null
 
 beforeEach(() => {
   chose = []
   original = null
   owner = false
+  guest = false
   picture = null
   localStorage.removeItem('artist-cover-size')
   vi.stubGlobal(
@@ -196,9 +198,22 @@ beforeEach(() => {
                 { item_key: 4001, title: 'Lucky' },
                 { item_key: 4005, title: 'Airbag' },
                 { item_key: 4009, title: 'Creep' },
+                { item_key: 4010, title: 'A Guest Spot', guest: true },
               ],
             },
           ],
+          // (Eleven, and ten show at first.)
+          featured: Array.from({ length: guest ? 11 : 0 }, (_, i) => ({
+            ...gloryBox,
+            item_key: 5000 + i,
+            title: `Guest spot ${i + 1}`,
+            original_title: 'Portishead feat. Radiohead',
+            artist_parts: [
+              { text: 'Portishead', item_key: 99 },
+              { text: ' feat. ', item_key: null },
+              { text: 'Radiohead', item_key: 100 },
+            ],
+          })),
         })
       if (url.pathname.startsWith('/api/libraries/1/library/tracks/303/original')) {
         if ((input as Request).method === 'PUT') {
@@ -344,6 +359,22 @@ describe('Artist page', () => {
     expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
     expect(within(card).getByRole('link', { name: 'Various Artists' })).toHaveAttribute('href', '/library/artists/104')
     expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
+  })
+
+  it('lists the tracks by others they are featured on, each artist a link', async () => {
+    guest = true
+    renderArtist()
+    const card = (await screen.findByRole('heading', { name: 'Featured on' })).closest('section')!
+    expect(within(card).getAllByRole('listitem')).toHaveLength(10)
+    const first = within(card).getByRole('button', { name: 'Guest spot 1' }).closest('li')!
+    expect(first).toHaveTextContent('Portishead feat. Radiohead · Dummy')
+    expect(within(first).getByRole('link', { name: 'Portishead' })).toHaveAttribute('href', '/library/artists/99')
+    expect(within(first).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/library/artists/100')
+    fireEvent.click(within(card).getByRole('button', { name: 'Show all 11' }))
+    expect(within(card).getAllByRole('listitem')).toHaveLength(11)
+    // Appears on keeps to the tracks of their own.
+    const appears = screen.getByRole('heading', { name: 'Appears on' }).closest('section')!
+    expect(within(appears).queryByText(/A Guest Spot/)).toBeNull()
   })
 
   it('says whose track a cover is, artist first, linking to them in the library', async () => {

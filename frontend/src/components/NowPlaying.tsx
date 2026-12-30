@@ -1,3 +1,4 @@
+import { ArtistNames } from './ArtistNames'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
@@ -873,19 +874,13 @@ function Info({
           {item.title}
         </h2>
         <p className="mt-2 truncate text-lg text-muted">
-          {item.artist_item_key ? (
-            <button
-              type="button"
-              onClick={() => go(`/library/artists/${item.artist_item_key}`)}
-              data-click="open"
-              className="hover:text-text hover:underline"
-              {...menuProps({ kind: 'artist', libraryId, key: item.artist_item_key, title: item.artist ?? 'Artist' })}
-            >
-              {item.artist}
-            </button>
-          ) : (
-            item.artist
-          )}
+          <ArtistNames
+            libraryId={libraryId}
+            name={item.artist}
+            itemKey={item.artist_item_key}
+            parts={item.artist_parts}
+            onOpen={(key) => go(`/library/artists/${key}`)}
+          />
           {item.album && (
             <>
               {' · '}

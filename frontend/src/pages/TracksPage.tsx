@@ -1,3 +1,4 @@
+import { ArtistNames } from '../components/ArtistNames'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
@@ -95,7 +96,11 @@ const COLUMNS: Record<ColumnId, Column> = {
     width: 200,
     sort: 'artist',
     filter: 'artist',
-    cell: (r, libraryId) => artistCell(r, r.artist, libraryId),
+    cell: (r, libraryId) => (
+      <span className="truncate">
+        <ArtistNames libraryId={libraryId} name={r.artist} itemKey={r.artist_item_key} parts={r.artist_parts} className="hover:underline" />
+      </span>
+    ),
   },
   // (Whose album it's on: not the guests, nor the other artists on a split or a compilation.)
   album_artist: {

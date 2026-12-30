@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "64"
+    "version": "65"
   },
   "components": {
     "schemas": {
@@ -777,6 +777,12 @@
               "$ref": "#/components/schemas/AppearsOnAlbum"
             },
             "type": "array"
+          },
+          "featured": {
+            "items": {
+              "$ref": "#/components/schemas/TrackOut"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -786,6 +792,10 @@
       },
       "AppearsOnSong": {
         "properties": {
+          "guest": {
+            "default": false,
+            "type": "boolean"
+          },
           "item_key": {
             "type": "integer"
           },
@@ -2615,6 +2625,28 @@
         "required": [
           "role",
           "names"
+        ],
+        "type": "object"
+      },
+      "CreditPart": {
+        "properties": {
+          "item_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "item_key"
         ],
         "type": "object"
       },
@@ -8512,6 +8544,12 @@
               }
             ]
           },
+          "artist_parts": {
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
+          },
           "duration_ms": {
             "anyOf": [
               {
@@ -9317,6 +9355,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artist_parts": {
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
           },
           "bit_depth": {
             "anyOf": [
@@ -15136,6 +15180,12 @@
               }
             ]
           },
+          "artist_parts": {
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
+          },
           "cover_of": {
             "anyOf": [
               {
@@ -15349,6 +15399,12 @@
                 "type": "null"
               }
             ]
+          },
+          "artist_parts": {
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
           },
           "country": {
             "anyOf": [
@@ -26041,6 +26097,6 @@
       }
     }
   },
-  "x-humpback-api-level": 64,
+  "x-humpback-api-level": 65,
   "x-humpback-api-oldest": 48
 }

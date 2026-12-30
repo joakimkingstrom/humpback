@@ -13560,6 +13560,11 @@ export interface components {
              * @description Newest first.
              */
             albums: components["schemas"]["AppearsOnAlbum"][];
+            /**
+             * Featured
+             * @description Others' songs they're a guest on, each song once, the most popular first.
+             */
+            featured?: components["schemas"]["TrackOut"][];
         };
         /** AppearsOnSong */
         AppearsOnSong: {
@@ -13567,6 +13572,12 @@ export interface components {
             item_key: number;
             /** Title */
             title: string;
+            /**
+             * Guest
+             * @description They're a guest on somebody else's song, so it's in `featured` too.
+             * @default false
+             */
+            guest: boolean;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -15770,6 +15781,19 @@ export interface components {
             role: string;
             /** Names */
             names: string[];
+        };
+        /**
+         * CreditPart
+         * @description A piece of the text that says who a track is by.
+         */
+        CreditPart: {
+            /** Text */
+            text: string;
+            /**
+             * Item Key
+             * @description The artist whose name it is, in the library; None: plain text.
+             */
+            item_key: number | null;
         };
         /** DataThistleOut */
         DataThistleOut: {
@@ -23886,6 +23910,11 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /** Artist Key */
             artist_key: number | null;
             /** Album */
@@ -24688,6 +24717,11 @@ export interface components {
             title: string;
             /** Artist */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key: to open any of them.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /** Album */
             album: string | null;
             /**
@@ -30195,6 +30229,11 @@ export interface components {
              */
             artist_item_key?: number | null;
             /**
+             * Artist Parts
+             * @description Its own artist (original_title) in pieces, each artist in the library with their key. Empty: it has none of its own.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
+            /**
              * Listens
              * @description Your listens of this song (all sources).
              * @default 0
@@ -30251,6 +30290,11 @@ export interface components {
              * @description The track's own artist, else its album's.
              */
             artist: string | null;
+            /**
+             * Artist Parts
+             * @description `artist` in pieces, each artist in the library with their key.
+             */
+            artist_parts?: components["schemas"]["CreditPart"][];
             /**
              * Album Artist
              * @description The album's artist.

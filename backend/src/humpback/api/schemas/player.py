@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
-from humpback.api.schemas.library import CoverOf, TracksIn
+from humpback.api.schemas.library import CoverOf, CreditPart, TracksIn
 from humpback.playlists.definition import Dial, Dials, Instrument
 
 
@@ -34,6 +34,11 @@ class QueueItemOut(BaseModel):
     )
     title: str
     artist: str | None
+    artist_parts: list[CreditPart] = Field(
+        default_factory=list,
+        description="`artist` in pieces, each artist in the library with their key: to open "
+        "any of them.",
+    )
     album: str | None
     year: int | None = Field(default=None, description="Its album's year.")
     album_item_key: int | None
