@@ -63,7 +63,7 @@ export function recordKey(press: KeyPress, mac: boolean): Recorded {
   const key = keyPart(press.code)
   const strong = press.meta || press.control || press.alt
   if (press.code === 'Escape' && !strong && !press.shift) return { cancel: true }
-  if (!key) return { problem: 'That key can’t be a shortcut. Try a letter, a number, an arrow or F1–F24.' }
+  if (!key) return { problem: 'That key can’t be a shortcut. Try a letter, a number, an arrow, or F1–F24.' }
   // (A key on its own, or with only Shift, would be taken from every app: typing it anywhere
   // would play or pause. The function keys are the exception.)
   if (!strong && !/^F\d+$/.test(key)) return { problem: mac ? 'Hold ⌘, ⌥ or ⌃ with the key.' : 'Hold Ctrl or Alt with the key.' }

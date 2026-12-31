@@ -842,7 +842,7 @@ function ManyCard({
       ? `${A[ways[0].a].name} to ${A[ways[0].b].name} and ${ways.length - 1} more`
       : ids.length === 2
         ? `${A[ids[0]].name} and ${A[ids[1]].name}`
-        : `${A[ids[0]].name}, ${A[ids[1]].name} and ${ids.length - 2} more`
+        : `${A[ids[0]].name}, ${A[ids[1]].name}, and ${ids.length - 2} more`
   const keys = all.map((j) => A[j].key)
   const label = suggested.length > 60 ? `${suggested.slice(0, 57)}…` : suggested
 

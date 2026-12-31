@@ -144,7 +144,7 @@ it('imports, can be put away while the pictures come, and picks up where it was'
   fireEvent.click(await screen.findByRole('button', { name: 'Import from Home' }))
   expect(
     await screen.findByText(
-      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, similar artists for 3 artists and styles, moods, a release type, a biography, or a review for 7 albums and artists came over/,
+      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, similar artists for 3 artists, and styles, moods, a release type, a biography, or a review for 7 albums and artists came over/,
     ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')

@@ -177,7 +177,7 @@ function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
       From{' '}
       {sources.map((s, i) => (
         <span key={s}>
-          {i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+          {i > 0 && (i < sources.length - 1 ? ', ' : i > 1 ? ', and ' : ' and ')}
           {SOURCES[s]}
         </span>
       ))}
