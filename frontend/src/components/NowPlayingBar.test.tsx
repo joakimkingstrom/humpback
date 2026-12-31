@@ -85,7 +85,7 @@ it('stays in Play with nothing playing, with Play on there to reach your other p
   const { unmount } = render(bar('/play'))
   expect(screen.getByLabelText('Nothing playing')).toHaveTextContent('Nothing playing')
   expect(screen.getByRole('button', { name: 'Playing on' })).toBeInTheDocument()
-  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('48px')
   expect(screen.getByRole('button', { name: 'Mini window' })).toBeInTheDocument()
   unmount()
   // (Elsewhere, nothing until something plays.)
