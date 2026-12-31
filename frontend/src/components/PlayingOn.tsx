@@ -164,7 +164,7 @@ function PlayersList({
           <CarryOn offer={offer} wide onDone={onClose} />
         </div>
       )}
-      <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Playing on</p>
+      <p className="px-2 pb-1 pt-1 text-[13px] font-semibold text-muted">Playing on</p>
       <div className="flex items-center gap-1">
         <button
           type="button"

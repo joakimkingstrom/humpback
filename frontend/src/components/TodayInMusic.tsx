@@ -28,7 +28,7 @@ const SAID: Record<LibraryItem['kind'], string> = {
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1 mt-3 px-1.5 text-xs font-semibold uppercase tracking-wide text-muted first:mt-0">{children}</h3>
+  return <h3 className="mb-1 mt-3 px-1.5 text-[13px] font-semibold text-muted first:mt-0">{children}</h3>
 }
 
 /** The year, at the left (`again`: the same as the line above's, so left blank). */
@@ -391,7 +391,7 @@ export function TodayMore({ libraryId }: { libraryId: number }) {
               <World key={`${x.kind}-${x.year}-${x.text}`} item={x} column>
                 {x.kind === 'film' ? (
                   <>
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Film</span>
+                    <span className="block text-xs font-semibold text-muted">Film</span>
                     <span className="block truncate font-medium">{x.text}</span>
                   </>
                 ) : (

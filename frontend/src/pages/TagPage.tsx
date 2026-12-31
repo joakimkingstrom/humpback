@@ -47,7 +47,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
       </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{kind}</p>
+          <p className="text-[13px] font-semibold text-muted">{kind}</p>
           <h1 className="text-3xl font-bold tracking-tight">{t.name}</h1>
           <p className="mt-1 text-sm text-muted">
             {plural(t.artist_count, 'artist', 'artists')} · {plural(t.album_count, 'album', 'albums')}
@@ -68,7 +68,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
 
       {t.related.length > 0 && (
         <section className="mb-6" aria-labelledby="related-tags">
-          <h2 id="related-tags" className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+          <h2 id="related-tags" className="mb-2 text-[13px] font-semibold text-muted">
             Often found with
           </h2>
           <div className="flex flex-wrap gap-1.5">

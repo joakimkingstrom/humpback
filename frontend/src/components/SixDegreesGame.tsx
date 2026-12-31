@@ -190,7 +190,7 @@ export function SixDegreesGame({
     const reached = ends.filter((e) => e.outcome === 'reached').length
     return (
       <section aria-label="Your score" className="mx-auto max-w-xl space-y-6 text-center">
-        <p className="text-sm uppercase tracking-wider text-muted">Six degrees</p>
+        <p className="text-sm text-muted">Six degrees</p>
         <p className="font-display text-6xl font-bold tabular-nums">{formatCount(score)}</p>
         <p className="text-lg">
           {reached} of {game.rounds} reached
@@ -344,7 +344,7 @@ function End({ libraryId, artist, label }: { libraryId: number; artist: SixDegre
   const picture = artistPicture(libraryId, artist, 256)
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center sm:max-w-56">
-      <span className="text-xs uppercase tracking-wider text-muted">{label}</span>
+      <span className="text-[13px] text-muted">{label}</span>
       <span className="pop-art flex size-20 items-center justify-center overflow-hidden rounded-full bg-surface-2 shadow-lg sm:size-28">
         {picture ? (
           <img src={picture} alt="" className="size-full object-cover" />
@@ -441,7 +441,7 @@ function RoundEnd({ end, path, last, onNext }: { end: SixDegreesEnd; path: SixDe
       )}
       {!same && (
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-wider text-muted">The shortest way: {end.shortest} steps</p>
+          <p className="text-[13px] text-muted">The shortest way: {end.shortest} steps</p>
           <Trail path={end.way} />
         </div>
       )}

@@ -12,7 +12,7 @@ import { Spinner } from './ui'
 type Album = Schemas['AlbumDetail']
 type Track = Album['tracks'][number]
 
-const heading = 'mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted'
+const heading = 'mb-2 text-xs font-semibold text-muted'
 
 /**
  * The Info tab: what the liner notes would say (credits, who played what, the release), the
@@ -276,13 +276,13 @@ function AlbumAbout({
           <dl className="grid gap-2">
             {keys.length > 0 && (
               <div>
-                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{keys.length > 1 ? 'Keys' : 'Key'}</dt>
+                <dt className="text-xs font-semibold text-muted">{keys.length > 1 ? 'Keys' : 'Key'}</dt>
                 <dd className="font-medium">{keys.length > 1 ? `Mostly ${keys.join(', ')}` : keys[0]}</dd>
               </div>
             )}
             {sound.tempo_low !== null && (
               <div>
-                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tempo</dt>
+                <dt className="text-xs font-semibold text-muted">Tempo</dt>
                 <dd className="font-medium">
                   {sound.tempo_low === sound.tempo_high ? sound.tempo_low : `${sound.tempo_low}–${sound.tempo_high}`} BPM
                 </dd>
@@ -290,7 +290,7 @@ function AlbumAbout({
             )}
             {sound.styles.length > 0 && (
               <div>
-                <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sounds like</dt>
+                <dt className="text-xs font-semibold text-muted">Sounds like</dt>
                 <dd className="font-medium">{sound.styles.join(', ')}</dd>
               </div>
             )}

@@ -1442,7 +1442,7 @@ function ResultGroup({ title, children }: { title: string; children: ReactNode[]
   if (children.length === 0) return null
   return (
     <div>
-      <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{title}</h3>
+      <h3 className="px-2 pb-1 text-xs font-semibold text-muted">{title}</h3>
       <ul>{children}</ul>
     </div>
   )
@@ -1715,7 +1715,7 @@ function Suggestions({
 function SuggestionRow({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{title}</h3>
+      <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{title}</h3>
       <ul className="flex flex-wrap gap-1.5">{children}</ul>
     </div>
   )

@@ -294,7 +294,7 @@ export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; arti
       <div className="space-y-4 text-sm">
         {covers.length > 0 && (
           <section>
-            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+            <h3 className="mb-1.5 text-[13px] font-semibold text-muted">
               {title} ({formatCount(covers.length)})
             </h3>
             <ul className="space-y-1.5" aria-label={title}>
@@ -318,9 +318,7 @@ export function ArtistCovers({ libraryId, artistKey }: { libraryId: number; arti
         )}
         {covered.length > 0 && (
           <section>
-            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-              Covered by others ({formatCount(covered.length)})
-            </h3>
+            <h3 className="mb-1.5 text-[13px] font-semibold text-muted">Covered by others ({formatCount(covered.length)})</h3>
             <ul className="space-y-1.5" aria-label="Covered by others">
               {(all ? covered : covered.slice(0, SHOWN)).map((c) => (
                 <li key={c.item_key} className="min-w-0">
