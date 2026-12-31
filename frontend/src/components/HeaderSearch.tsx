@@ -149,7 +149,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                 if (group.length === 0) return null
                 return (
                   <div key={key} role="group" aria-label={label}>
-                    <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+                    <p className="px-2 pb-1 pt-2 text-[13px] font-semibold text-muted">{label}</p>
                     {group.map((hit) => {
                       const i = hits.indexOf(hit)
                       const menu = active ? menuProps(targetOf(hit, active.id)) : null
@@ -218,21 +218,27 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
   )
 }
 
-/** The header's library search: a field on wide screens; on phones an icon that opens a
+/** The header's library search: a field on wide screens; on narrower ones and phones an icon that opens a
  * full-width field. */
 export function HeaderSearch() {
   const [phoneOpen, setPhoneOpen] = useState(false)
   return (
     <>
-      <SearchField className="hidden w-48 md:block lg:w-auto lg:min-w-56 lg:max-w-96 lg:flex-1" />
-      <button type="button" aria-label="Search" title="Search" onClick={() => setPhoneOpen(true)} className={`${iconButton} md:hidden`}>
+      <SearchField className="hidden min-w-28 max-w-96 flex-1 min-[1120px]:block" />
+      <button
+        type="button"
+        aria-label="Search"
+        title="Search"
+        onClick={() => setPhoneOpen(true)}
+        className={`${iconButton} min-[1120px]:hidden`}
+      >
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="6.5" />
           <path d="M16 16l4.5 4.5" />
         </svg>
       </button>
       {phoneOpen && (
-        <div className="fixed inset-x-0 top-0 z-30 flex items-start gap-2 border-b border-border bg-bg p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:hidden">
+        <div className="fixed inset-x-0 top-0 z-30 flex items-start gap-2 border-b border-border bg-bg p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] min-[1120px]:hidden">
           <SearchField autoFocus onDone={() => setPhoneOpen(false)} className="flex-1" />
           <button type="button" onClick={() => setPhoneOpen(false)} className="rounded-lg px-2 py-1.5 text-sm text-muted hover:text-text">
             Close

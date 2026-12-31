@@ -15,7 +15,7 @@ import { useServeMiniWindow } from '../player/miniHooks'
 import { MiniWindowFeed } from './MiniWindow'
 import { glows } from '../theme'
 import { useAppLook } from '../appLook'
-import { usePhone, useReducedMotion, useRoomForBackgrounds } from '../motion'
+import { usePhone, useReducedMotion, useRoomForBackgrounds, useTightHeader } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeBackdrop } from './ThemeBackdrop'
 import { ThemeMenu } from './ThemeMenu'
@@ -93,6 +93,9 @@ const NAV: NavItem[] = [
   { to: '/settings', label: 'Settings' },
 ]
 
+/** Every page of a nav in one menu, for a window too narrow for them side by side. */
+const inOneMenu = (nav: (NavItem | NavGroup)[]): NavGroup[] => [{ label: 'Menu', items: nav.flatMap((x) => ('items' in x ? x.items : x)) }]
+
 /** The flipper waves once (on clicking the logo), unless the user prefers less motion. */
 function waveFin(link: HTMLElement) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
@@ -156,7 +159,7 @@ function ModeSwitch({ play }: { play: boolean }) {
     })
   }
   return (
-    <Tooltip content={on ? 'Back to Explore: the rest of the app' : 'Play: the player'}>
+    <Tooltip content={on ? 'Back to Explore: the rest of the app' : 'Play: the player'} className="shrink-0">
       <button
         type="button"
         role="switch"
@@ -183,6 +186,7 @@ export function Layout() {
   const navigate = useNavigate()
   const play = usePlayMode()
   const phone = usePhone()
+  const tight = useTightHeader()
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   // The part of the app you're in: the header's pages (and Play's own, under /play).
@@ -334,7 +338,7 @@ export function Layout() {
     return <Navigate to="/library/rate" replace />
   }
 
-  const nav = play ? PLAY_NAV : NAV
+  const nav = tight ? inOneMenu(play ? PLAY_NAV : NAV) : play ? PLAY_NAV : NAV
 
   // On a phone, Rate and Guess the intro take the whole screen (no header or tab bar); they
   // have their own close button.
@@ -414,36 +418,39 @@ export function Layout() {
             {/* (The demo has no one to be, nor to sign out.) */}
             {import.meta.env.MODE !== 'demo' && (
               <>
-                <NavLink to="/settings/you/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
-                  <Avatar url={me.thumb_url} name={me.username} />
-                </NavLink>
-                <button
-                  type="button"
-                  aria-label="Sign out"
-                  title="Sign out"
-                  className={iconButton}
-                  onClick={() => {
-                    // (The music ends first: signed out, it would play on without your sound settings.)
-                    stop()
-                    stopCasting()
-                    logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="size-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
+                <Tooltip content="Your profile">
+                  <NavLink to="/settings/you/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
+                    <Avatar url={me.thumb_url} name={me.username} />
+                  </NavLink>
+                </Tooltip>
+                <Tooltip content="Sign out">
+                  <button
+                    type="button"
+                    aria-label="Sign out"
+                    className={iconButton}
+                    onClick={() => {
+                      // (The music ends first: signed out, it would play on without your sound settings.)
+                      stop()
+                      stopCasting()
+                      logout.mutate(undefined, { onSuccess: () => navigate('/login?local') })
+                    }}
                   >
-                    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
-                    <path d="M10 17l-5-5 5-5" />
-                    <path d="M5 12h11" />
-                  </svg>
-                </button>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+                      <path d="M10 17l-5-5 5-5" />
+                      <path d="M5 12h11" />
+                    </svg>
+                  </button>
+                </Tooltip>
               </>
             )}
           </div>

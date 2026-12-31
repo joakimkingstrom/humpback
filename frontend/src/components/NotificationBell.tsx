@@ -1,3 +1,4 @@
+import { Tooltip } from './Tooltip'
 import { useEffect, useId, useRef, useState } from 'react'
 import { iconButton } from './looks'
 import { Link } from 'react-router'
@@ -93,42 +94,44 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div ref={root} className={POPOVER_ROOT}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls={panel}
-        aria-label={`Notifications${unread ? `: ${unread} new` : ''}${running ? ' (a job is running)' : ''}`}
-        className={`relative ${iconButton}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+      <Tooltip content={open ? null : 'Notifications'}>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls={panel}
+          aria-label={`Notifications${unread ? `: ${unread} new` : ''}${running ? ' (a job is running)' : ''}`}
+          className={`relative ${iconButton}`}
         >
-          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-        {(running || away) && unread === 0 && (
-          <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />
-        )}
-        {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums">
-            {unread > 9 ? '9+' : unread}
-          </span>
-        )}
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          {(running || away) && unread === 0 && (
+            <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />
+          )}
+          {unread > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums">
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
+        </button>
+      </Tooltip>
       {open && (
         <div
           id={panel}
           className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-xl`}
         >
-          <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
+          <p className="px-2 pb-1 pt-1 text-[13px] font-semibold text-muted">Notifications</p>
           {notifications.isPending ? (
             <Spinner small />
           ) : items.length === 0 && !job.job && !lyrics.job && !away ? (

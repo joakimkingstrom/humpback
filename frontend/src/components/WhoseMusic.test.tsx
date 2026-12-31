@@ -62,7 +62,7 @@ it('has this server’s, and a way to a library of your own, until there’s mor
   serve('none')
   fireEvent.click(await screen.findByRole('button', { name: 'Whose music' }))
   expect(screen.getAllByRole('menuitemradio').map((x) => x.textContent)).toEqual(['This server'])
-  expect(screen.getByRole('menuitem', { name: 'Make a library of my own' })).toHaveAttribute('href', '/library/mine')
+  expect(screen.getByRole('menuitem', { name: 'Create a library of my own' })).toHaveAttribute('href', '/library/mine')
 })
 
 it('goes between My library and the server', async () => {
@@ -71,7 +71,7 @@ it('goes between My library and the server', async () => {
   expect(choice).toHaveTextContent('My library')
   fireEvent.click(choice)
   expect(screen.getAllByRole('menuitemradio').map((x) => x.textContent)).toEqual(['My library', 'This server'])
-  expect(screen.queryByRole('menuitem', { name: 'Make a library of my own' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Create a library of my own' })).toBeNull()
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'This server' }))
   await waitFor(() => expect(asked).toEqual([{ on: false }]))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Whose music' })).toHaveTextContent('This server'))
