@@ -55,16 +55,33 @@ RELEASE_KINDS = ("format", "subformat")
 
 
 async def _tags_for(db: DbDep, library_id: int, item_key: int) -> list[TagOut]:
-    """Genres, moods, styles and countries (release formats are shown as a type instead)."""
+    """Genres, moods, styles and countries (release formats are shown as a type instead), each
+    kind's most typical first: the ones on most of the artist's albums."""
+    artist = (
+        select(Album.artist_item_key)
+        .where(Album.library_id == library_id, Album.item_key == item_key)
+        .scalar_subquery()
+    )
+    theirs = select(Album.item_key).where(
+        Album.library_id == library_id,
+        Album.artist_item_key == func.coalesce(artist, item_key),
+    )
+    uses = (
+        select(ItemTag.tag_id, func.count().label("n"))
+        .where(ItemTag.library_id == library_id, ItemTag.item_key.in_(theirs))
+        .group_by(ItemTag.tag_id)
+        .subquery()
+    )
     rows = await db.execute(
         select(Tag.id, Tag.kind, Tag.name)
         .join(ItemTag, ItemTag.tag_id == Tag.id)
+        .outerjoin(uses, uses.c.tag_id == Tag.id)
         .where(
             ItemTag.library_id == library_id,
             ItemTag.item_key == item_key,
             Tag.kind.not_in(RELEASE_KINDS),
         )
-        .order_by(Tag.kind, Tag.name)
+        .order_by(Tag.kind, uses.c.n.desc().nulls_last(), Tag.name)
     )
     return [TagOut(id=i, kind=k, name=n) for i, k, n in rows.all()]
 
