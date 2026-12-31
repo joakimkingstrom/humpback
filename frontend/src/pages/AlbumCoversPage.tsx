@@ -635,7 +635,7 @@ function bestText(out: BestOutcome): string {
   const found = from ? `${from}, ${size(out.width, out.height)}` : ''
   if (out.outcome === 'applied') return `Saved the best match (${found}).`
   if (out.outcome === 'already') return `The current cover is already as large as the best match (${found}).`
-  return `No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive is ${BEST_RULE}.`
+  return `No match found: nothing on Deezer, iTunes, Tidal, or the Cover Art Archive is ${BEST_RULE}.`
 }
 
 /** The best match for every album listed, in the background (a few seconds an album). */
@@ -914,7 +914,7 @@ function CoverUpload({ libraryId, onUploaded }: { libraryId: number; onUploaded:
       <FilePicker
         accept="image/png,image/jpeg,image/webp,image/gif"
         label="An image file"
-        hint="PNG, JPEG, WebP or GIF, up to 15 MB."
+        hint="PNG, JPEG, WebP, or GIF, up to 15 MB."
         onFile={(file) => upload.mutate(file, { onSuccess: (r) => onUploaded(r.upload_id) })}
       />
       {upload.isPending && <Spinner small />}

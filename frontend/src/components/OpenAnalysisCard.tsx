@@ -59,7 +59,7 @@ export function OpenAnalysisCard({ className = '' }: { className?: string }) {
       help={
         offered
           ? 'Analysing a library takes days, or weeks on a slow machine. Servers that have done it share results for recordings others have too. Sounds like, radios, the dials, and levelling then work long before your own analyser gets there.'
-          : `Servers that have analysed their music give what they worked out to servers on slow machines, which would take weeks to analyse theirs. This machine analyses quickly enough on its own${speed ? ` (${speed})` : ''}, so it only gives.`
+          : `Servers that have analysed their music share what they worked out with servers on slow machines, which would take weeks to analyse theirs. This machine analyses quickly enough on its own${speed ? ` (${speed})` : ''}, so it only shares.`
       }
       className={className}
     >

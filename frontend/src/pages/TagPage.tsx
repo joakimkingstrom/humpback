@@ -126,7 +126,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
           </Card>
         )}
         {t.artist_count === 0 && t.album_count === 0 && (
-          <p className="text-sm text-muted">Nothing in your libraries has this tag {kind.toLowerCase()}.</p>
+          <p className="text-sm text-muted">Nothing in your libraries has this {kind.toLowerCase()}.</p>
         )}
       </div>
     </>

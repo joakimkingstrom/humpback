@@ -190,7 +190,7 @@ const WIDGETS: Record<string, Widget> = {
     name: 'Births and deaths',
     size: 'm',
     fills: true,
-    about: 'Your artists born, formed, split up or died on this day, newest first',
+    about: 'Your artists born, formed, split up, or died on this day, newest first',
     body: (id) => <TodayPeople libraryId={id} />,
   },
   todaynumberones: {
@@ -326,7 +326,7 @@ export function PlayHomePage() {
       {resetting && (
         <Dialog title="Reset Home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
-            <p>Your widgets are restored to the default set, order and sizes.</p>
+            <p>Your widgets are restored to the default set, order, and sizes.</p>
             <div className="flex gap-2">
               <Button
                 onClick={() => {

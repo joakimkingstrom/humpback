@@ -127,7 +127,7 @@ function usePlexImport(onBrought?: () => void) {
       <div key="bring" className="space-y-4 text-sm">
         <p className="text-muted">
           Choose what to import from {server.name} into the music folder&rsquo;s library. Tracks are matched by their files, or by artist,
-          album and title. Nothing is taken away on either side, so it can be done again.
+          album and title. Nothing is removed on either side, so you can import again.
         </p>
         {library.isPending ? (
           <Spinner small />
@@ -143,7 +143,7 @@ function usePlexImport(onBrought?: () => void) {
           <>
             <FolderRead own={own} reading={reading} />
             <fieldset className="space-y-2">
-              <legend className="mb-2 font-medium">What comes over</legend>
+              <legend className="mb-2 font-medium">What to import</legend>
               {PARTS.map((p) => (
                 <label key={p.id} className="flex items-start gap-2">
                   <input type="checkbox" className="mt-0.5" checked={parts.has(p.id)} onChange={() => togglePart(p.id)} />
@@ -188,7 +188,7 @@ function usePlexImport(onBrought?: () => void) {
         {came.matched < came.tracks && <Unpaired libraryId={came.library_id} serverName={came.server_name} />}
         {!asked(came, 'pictures') ? null : came.pictures > 0 || came.pictures_fetched > 0 ? (
           came.pictures_done ? (
-            <p className="text-muted">The pictures of {count(came.pictures_fetched, 'artist')} came over too.</p>
+            <p className="text-muted">The pictures of {count(came.pictures_fetched, 'artist')} were imported too.</p>
           ) : (
             <div className="flex items-center gap-3 text-muted">
               <Spinner small />
@@ -201,9 +201,7 @@ function usePlexImport(onBrought?: () => void) {
         ) : (
           <p className="text-muted">There were no artist pictures left to import.</p>
         )}
-        <p className="text-muted">
-          That&rsquo;s all of it. It can be done again whenever there&rsquo;s more in Plex to import, from Settings → Library → Tools.
-        </p>
+        <p className="text-muted">The import is done. Whenever there&rsquo;s more in Plex, import again from Settings → Library → Tools.</p>
       </div>
     ) : null,
   ]
@@ -339,7 +337,7 @@ function brought(came: Came): string {
       asked(came, 'playlists') && count(came.playlists, 'playlist'),
       asked(came, 'similar') && `similar artists for ${count(came.similar ?? 0, 'artist')}`,
       asked(came, 'about') &&
-        `styles, moods, a release type, a biography or a review for ${count(came.about ?? 0, 'album or artist', 'albums and artists')}`,
+        `styles, moods, a release type, a biography, or a review for ${count(came.about ?? 0, 'album or artist', 'albums and artists')}`,
       asked(came, 'about') && (came.popular ?? 0) > 0 && `popularity for ${count(came.popular ?? 0, 'track', 'tracks')}`,
     ].filter((t): t is string => Boolean(t)),
   )
@@ -417,7 +415,7 @@ function Unpaired({ libraryId, serverName }: { libraryId: number; serverName: st
   return (
     <div className="space-y-2">
       <p className="text-muted">
-        {count(total, 'track')} of {serverName}’s {total === 1 ? 'is' : 'are'} no matching track here, by file or by name, so nothing
+        {count(total, 'track')} of {serverName}’s {total === 1 ? 'has' : 'have'} no matching track here, by file or by name, so nothing
         imported {total === 1 ? 'it' : 'them'}.
       </p>
       <ul aria-label="Tracks that aren’t here" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">

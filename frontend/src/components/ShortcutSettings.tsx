@@ -88,7 +88,7 @@ export function ShortcutSettings() {
       ))}
       {Object.keys(changed).length > 0 && (
         <button type="button" onClick={() => reset()} className="text-sm text-accent hover:underline">
-          All as they came
+          Restore the defaults
         </button>
       )}
     </div>

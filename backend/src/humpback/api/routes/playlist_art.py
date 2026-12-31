@@ -82,7 +82,7 @@ async def _check_font(db: DbDep, style: ArtStyle) -> None:
     if style.font not in offered:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "That font isn't offered here (Settings → Text logo fonts).",
+            "That font isn't offered here (Settings → Fonts → Installed).",
         )
 
 

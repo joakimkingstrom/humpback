@@ -265,9 +265,9 @@ def health(found: Status, *, serve: bool, funnel: bool) -> tuple[str, str]:
     """How it's doing, for Home → Status and admins' notifications: a state (ok, warning,
     error) and what to say."""
     if found.state == "Stopped":
-        return "off", "Disconnected (Settings → Admin → Tailscale connects it again)"
+        return "off", "Disconnected (Settings → Tailscale connects it again)"
     if found.state == "NeedsLogin":
-        return "warning", "Needs signing in (Settings → Admin → Tailscale)"
+        return "warning", "Needs signing in (Settings → Tailscale)"
     if found.state == "NeedsMachineAuth":
         return "warning", "Waiting for approval in the tailnet's admin console"
     if found.state != "Running":

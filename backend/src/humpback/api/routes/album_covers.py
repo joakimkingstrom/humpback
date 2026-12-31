@@ -81,7 +81,7 @@ def _columns(low: int = LOW) -> tuple[Any, Any, Any]:
 
 def _check_low(low_px: int) -> None:
     if low_px not in LOW_RESOLUTIONS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "low_px is 600, 1000 or 1500.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "low_px is 600, 1000, or 1500.")
 
 
 def _shown(show: str, q: str | None, state: Any, kept: Any) -> list[Any]:

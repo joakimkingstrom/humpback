@@ -599,7 +599,7 @@ async def drop_own_dial(library_id: int, slug: str, db: DbDep, user: UserDep) ->
         found = await sonic_own.remove(db, conn.library_id, slug)
     except sonic_own.Preset:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Every library has this dial: it can't be taken away"
+            status.HTTP_409_CONFLICT, "Every library has this dial: it can't be removed"
         ) from None
     if not found:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")

@@ -270,7 +270,7 @@ async def check(
     manifest = store.manifest_of(row)
     key = store.key_of(row, settings)
     if manifest.key is not None and key is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Give it its {manifest.key.label} first.")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Enter its {manifest.key.label} first.")
     plugin = store.Active(row, manifest, key)
     if manifest.kind == "album_rating" or (
         manifest.kind in ("text", "picture") and manifest.ask.by == "album"

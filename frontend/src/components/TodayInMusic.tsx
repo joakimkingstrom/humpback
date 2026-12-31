@@ -322,7 +322,7 @@ export function TodayPeople({ libraryId }: { libraryId: number }) {
     <Today
       libraryId={libraryId}
       has={(t) => people(t).length > 0}
-      nothing="None of your artists were born, formed, split up or died on this day."
+      nothing="None of your artists were born, formed, split up, or died on this day."
       from={['wikidata', 'musicbrainz']}
     >
       {(t) =>

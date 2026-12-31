@@ -371,7 +371,7 @@ it('takes a paired server’s figures and library shape, shown while figures go 
   expect(give).toHaveAttribute('aria-checked', 'true')
   // Given to it, so the figures and the map show, with the switches that decide what goes.
   expect(await screen.findByText('This server and its paired servers')).toBeInTheDocument()
-  expect(await screen.findByText(/Gaps show once 3 paired servers have given their library’s shape: 1 so far/)).toBeInTheDocument()
+  expect(await screen.findByText(/Gaps show once 3 paired servers have shared their library’s shape: 1 so far/)).toBeInTheDocument()
   fireEvent.click(take)
   expect(await screen.findByText('both in use here · 40 checked, 1 wrong')).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'PUT /api/federation/pairings/7/exchange/figures')?.body).toEqual({ take: true, give: null })
@@ -415,7 +415,7 @@ it('says how taking from a paired server is doing, also while it’s closed', as
   const at = new Date().toISOString()
   const said = { ...analysis, kind: 'said' as const }
   const cases: [object[], string][] = [
-    [[analysis], 'Takes nothing from it'],
+    [[analysis], 'Requests nothing from it'],
     [[{ ...analysis, take: true }], 'Starts copying within the hour'],
     [
       [
@@ -427,9 +427,9 @@ it('says how taking from a paired server is doing, also while it’s closed', as
     [[{ ...analysis, take: true, looked_at: at, to_ask: 0 }], 'Up to date: all that’s useful here is copied'],
     [
       [{ ...said, take: true, looked_at: at, to_ask: 5, problem: 'It didn’t answer.' }],
-      'Couldn’t take its similar artists, styles and moods: It didn’t answer.',
+      'Couldn’t copy its similar artists, styles, and moods: It didn’t answer.',
     ],
-    [[{ ...analysis, take: true, stopped_at: at }], 'Stopped taking its analysis: too much wasn’t right'],
+    [[{ ...analysis, take: true, stopped_at: at }], 'Stopped requesting its analysis: too many answers were wrong'],
   ]
   for (const [exchange, said_] of cases) {
     serve(true, true, { ...away, exchange }, false)

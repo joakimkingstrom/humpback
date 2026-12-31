@@ -1325,16 +1325,16 @@ function Filters({
           type="search"
           value={typed}
           onChange={(e) => onType(e.target.value)}
-          placeholder="Search tracks, artists or albums"
-          aria-label="Search tracks, artists or albums"
+          placeholder="Search tracks, artists, or albums"
+          aria-label="Search tracks, artists, or albums"
           className={`w-full ${fieldFrame} px-3 py-1.5 text-sm sm:w-72`}
         />
         <Select
           size="sm"
-          label="Genre, style or mood"
+          label="Genre, style, or mood"
           value={0}
           options={[
-            { value: 0, label: 'Genre, style or mood' },
+            { value: 0, label: 'Genre, style, or mood' },
             ...known.filter((t) => !tags.includes(t.id)).map((t) => ({ value: t.id, label: t.name, group: t.group })),
           ]}
           onChange={(id) => id && setTags([...tags, id])}

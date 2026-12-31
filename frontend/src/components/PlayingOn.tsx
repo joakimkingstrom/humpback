@@ -240,7 +240,7 @@ function PlayersList({
       })}
       {!others.length && (
         <p className="px-2 py-2 text-sm text-muted">
-          No other players are open. Open Humpback in another browser, the desktop app or the iPhone app to play there.
+          No other players are open. Open Humpback in another browser, the desktop app, or the iPhone app to play there.
         </p>
       )}
     </div>,

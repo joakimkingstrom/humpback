@@ -17,7 +17,7 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
  * An artist's Tags tab (the server's owner): only the fields about the artist, in the files of
  * their albums. A field shows what most of the files say; typing changes those files and the
  * ones without it, and leaves a file that says something else (a guest on a track) as it is.
- * Written on Save, as an edit that can be undone in Edit → Tags → Changes.
+ * Written on Save, as an edit that can be undone in Edit → Tags → History.
  */
 export function ArtistTags({
   libraryId,
@@ -145,7 +145,7 @@ export function ArtistTags({
           <Button variant="ghost" disabled={!changes || edit.isPending} onClick={() => setTyped(new Map())}>
             Cancel
           </Button>
-          <Tooltip content="Saving writes the tags to the files. Every change can be undone in Edit → Tags → Changes.">
+          <Tooltip content="Saving writes the tags to the files. Every change can be undone in Edit → Tags → History.">
             <Button variant="primary" busy={edit.isPending} disabled={!changes || !canWrite || writes.length === 0} onClick={save}>
               Save
             </Button>

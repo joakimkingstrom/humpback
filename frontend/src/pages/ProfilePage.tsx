@@ -271,7 +271,7 @@ export function LyricsIconsCard() {
         }
       >
         A small icon on tracks (plain, synced, word-synced, or no lyrics) and albums (all, some, or none of their tracks), based on the
-        music files. Needs the music folder to be scanned (Settings → Common → Library → Scans).
+        music files. Needs the music folder to be scanned (Settings → Library → Folders).
       </Toggle>
     </Card>
   )

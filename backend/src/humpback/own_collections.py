@@ -81,7 +81,7 @@ async def create(
     summary: str | None = None,
 ) -> Collection:
     if kind not in KINDS:
-        raise LibraryError("A collection is of albums, artists or tracks", 400)
+        raise LibraryError("A collection is of albums, artists, or tracks", 400)
     title = title.strip()[:200]
     if not title:
         raise LibraryError("A collection needs a name", 400)

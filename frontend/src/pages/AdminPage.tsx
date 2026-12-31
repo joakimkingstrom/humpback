@@ -22,7 +22,7 @@ export function UsersCard({ selfId }: { selfId: number }) {
       {reset.isError && <Notice tone="error">{errorMessage(reset.error)}</Notice>}
       {reset.data?.token && (
         <LinkToCopy token={reset.data.token}>
-          A link that sets {reset.data.username}s password. It works once, for a day, and is only shown now: send it to them.
+          A link that sets {reset.data.username}’s password. It works once, for a day, and is only shown now: send it to them.
         </LinkToCopy>
       )}
       {users.isPending && <Spinner small />}
@@ -87,7 +87,7 @@ export function UsersCard({ selfId }: { selfId: number }) {
                 <span className="flex items-center gap-2 font-medium">
                   <span className="truncate">{name}</span>
                   <Help
-                    text={`Signs in at ${g.server}, a paired server. Your library is shared with them there (Settings → Common → humpback.network → Sharing).`}
+                    text={`Signs in at ${g.server}, a paired server. Your library is shared with them there (Settings → humpback.network → Sharing).`}
                   >
                     <Badge>Shared library</Badge>
                   </Help>

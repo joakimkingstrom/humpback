@@ -370,7 +370,7 @@ const EXCHANGED: Record<
     }),
   },
   said: {
-    row: 'Similar artists, styles and moods',
+    row: 'Similar artists, styles, and moods',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'artist' : 'artists'}`,
     take: (name) => `Request ${name}’s similar artists, styles, and moods`,
     takeHelp: (name) =>
@@ -385,7 +385,7 @@ const EXCHANGED: Record<
     }),
   },
   texts: {
-    row: 'Biographies, reviews and ratings',
+    row: 'Biographies, reviews, and ratings',
     amount: (n) => `${formatCount(n)} ${n === 1 ? 'item' : 'items'}`,
     take: (name) => `Request ${name}’s biographies, reviews, and ratings`,
     takeHelp: (name) =>
@@ -439,7 +439,7 @@ const EXCHANGED: Record<
       `${name}’s counts and library shape, as on humpback.network. They’re added to your figures and compared with your library on the map of gaps, under General, even if this server isn’t on humpback.network. Never what the library holds, and requesting reveals nothing about yours.`,
     give: 'Share your figures and library shape',
     giveHelp:
-      'Shares your server’s counts and library shape, as made for humpback.network: only what’s allowed under General (Be counted, Share this library’s shape). Never what the library holds.',
+      'Shares your server’s counts and library shape, as made for humpback.network: only what’s allowed under General (Share stats, Share your library’s shape). Never what the library holds.',
     held: (n) => (n >= 2 ? 'both in use here' : n === 1 ? 'one of the two in use here' : 'not in use yet'),
     checked: 'checked',
     out: (name) => ({
@@ -484,8 +484,8 @@ const EXCHANGED: Record<
 /** Each kind in a few words, for how a pairing is doing. */
 const KIND_NAME: Record<Exchanged['kind'], string> = {
   analysis: 'analysis',
-  said: 'similar artists, styles and moods',
-  texts: 'biographies, reviews and ratings',
+  said: 'similar artists, styles, and moods',
+  texts: 'biographies, reviews, and ratings',
   dials: 'dials',
   gigs: 'gigs',
   figures: 'figures',
@@ -499,11 +499,14 @@ function pairingStatus(peer: Peer): { text: string; tone: 'ok' | 'busy' | 'warn'
   const kinds = peer.exchange ?? []
   const stopped = kinds.filter((kind) => kind.take && kind.stopped_at)
   if (stopped.length > 0)
-    return { text: `Stopped taking its ${stopped.map((kind) => KIND_NAME[kind.kind]).join(', ')}: too much wasn’t right`, tone: 'error' }
+    return {
+      text: `Stopped requesting its ${stopped.map((kind) => KIND_NAME[kind.kind]).join(', ')}: too many answers were wrong`,
+      tone: 'error',
+    }
   const taking = kinds.filter((kind) => kind.take && !kind.stopped_at)
-  if (taking.length === 0) return { text: 'Takes nothing from it', tone: 'quiet' }
+  if (taking.length === 0) return { text: 'Requests nothing from it', tone: 'quiet' }
   const failing = taking.find((kind) => kind.problem)
-  if (failing) return { text: `Couldn’t take its ${KIND_NAME[failing.kind]}: ${failing.problem}`, tone: 'warn' }
+  if (failing) return { text: `Couldn’t copy its ${KIND_NAME[failing.kind]}: ${failing.problem}`, tone: 'warn' }
   const left = taking.reduce((sum, kind) => sum + (kind.to_ask ?? 0), 0)
   if (left > 0) return { text: 'Copying data…', tone: 'busy', help: `${formatCount(left)} still to request` }
   if (taking.some((kind) => !kind.looked_at)) return { text: 'Starts copying within the hour', tone: 'busy' }
@@ -572,7 +575,7 @@ function Exchanges({ peer, canShare }: { peer: Peer; canShare: boolean }) {
     else
       ask({
         title: `Stop requesting from ${peer.name}?`,
-        body: 'What it gave is taken out, kind by kind: your own server, or other servers, fill it in again.',
+        body: 'Everything it shared is removed. Your own server, or other servers, can fill it in again.',
         yes: 'Stop requesting',
         danger: true,
         then: change,

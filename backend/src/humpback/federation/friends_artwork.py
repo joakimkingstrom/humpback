@@ -372,12 +372,12 @@ async def fetch(http: httpx.AsyncClient, me: OurKey, peer: Peer, digest: str) ->
             follow_redirects=False,
         ) as got:
             if got.status_code != 200:
-                raise PairingError(f"{peer.name} didn't give that cover.")
+                raise PairingError(f"{peer.name} didn't send that cover.")
             data = b""
             async for chunk in got.aiter_bytes():
                 data += chunk
                 if len(data) > MOST_BYTES:
-                    raise PairingError(f"{peer.name} gave a cover that's too big.")
+                    raise PairingError(f"{peer.name} sent a cover that's too big.")
     except httpx.HTTPError as exc:
         raise PairingError(f"{peer.name} couldn't be reached.") from exc
     return data
@@ -518,7 +518,7 @@ async def ref_bytes(
         raise PairingError("Not a paired server's cover.")
     peer_id, picture_id = int(found[1]), found[2]
     if peer_id not in await friends.taking(db, KIND):
-        raise PairingError("Album covers aren't taken from that server any more.")
+        raise PairingError("Album covers aren't requested from that server any more.")
     given = await db.scalar(
         select(FriendCover.mbid)
         .where(FriendCover.peer_id == peer_id, FriendCover.picture == picture_id)
@@ -526,7 +526,7 @@ async def ref_bytes(
     )
     peer = await db.get(Peer, peer_id)
     if given is None or peer is None:
-        raise PairingError("That server doesn't give that cover any more.")
+        raise PairingError("That server doesn't share that cover any more.")
     return await fetch(http, await keys.ours(db, cipher), peer, picture_id)
 
 

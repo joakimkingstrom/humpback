@@ -46,7 +46,7 @@ export function YourListening({ libraryId }: { libraryId: number | null }) {
         <p className="text-sm text-muted">
           No scrobbles yet. What you play shows up here, and you can import your scrobble history on{' '}
           <Link to="/settings/you/data/scrobbles" className="text-accent hover:underline">
-            Settings → Import &amp; Export → History
+            Settings → Import &amp; Export → Scrobbles
           </Link>
           .
         </p>

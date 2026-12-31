@@ -106,7 +106,7 @@ async def test_a_plex_library_isnt_played(app: FastAPI, plex: FakePlex) -> None:
     base = f"/api/libraries/{sid}/player"
     queue = await owner.post(f"{base}/queues", json={"kind": "album", "key": 200}, headers=HEAD)
     assert queue.status_code == 409, queue.text
-    assert "bring it over" in queue.json()["detail"]
+    assert "import it into" in queue.json()["detail"]
     stream = await owner.get(f"{base}/tracks/300/stream", params={"player": PLAYER})
     assert stream.status_code == 409
     assert (await owner.get(f"{base}/tracks/300/lyrics")).status_code == 409

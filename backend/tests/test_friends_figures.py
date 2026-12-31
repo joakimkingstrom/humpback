@@ -104,7 +104,7 @@ async def test_a_paired_servers_figures_are_added_up(
     given["census"] = _counts(Other("Sly"), _ids(1, 5))
     await _taken()
     kind = _kind((await owner.get(URL)).json()["peers"][0], FIGURES)
-    assert kind["problem"] == "Away gave figures it hadn't signed."
+    assert kind["problem"] == "Away sent figures it hadn't signed."
     assert await seen() == (2, 1, 1, 1)
 
     # Not taken any more: only this server's own.

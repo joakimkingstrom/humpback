@@ -335,7 +335,7 @@ function Rater({ libraryId, game }: { libraryId: number; game: boolean }) {
               {settings.pool === 'listened' ? ', or import your listening history on ' : '.'}
               {settings.pool === 'listened' && (
                 <Link to="/settings/you/data/scrobbles" className="text-accent underline">
-                  Settings → Import &amp; Export → History
+                  Settings → Import &amp; Export → Scrobbles
                 </Link>
               )}
             </p>

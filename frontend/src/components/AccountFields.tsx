@@ -41,6 +41,6 @@ export function AccountField({
 }
 
 export const PASSWORD_HINT = `At least ${MIN_PASSWORD} characters. A few words in a row are easy to remember and hard to guess.`
-export const NAME_HINT = 'Letters, digits, dots, dashes or underscores.'
+export const NAME_HINT = 'Letters, digits, dots, dashes, or underscores.'
 /** Whether a name is one the server takes (2 to 32 of the characters above). */
 export const validName = (name: string) => /^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(name)

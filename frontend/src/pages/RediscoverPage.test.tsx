@@ -86,7 +86,7 @@ it('lists tracks whose ratings and scrobbles disagree, with a playlist for the f
 
   const disliked = screen.getByRole('heading', { name: 'Played a lot, rated low' }).closest('section')!
   expect(within(disliked).getByText('Rated 2 stars or less, but played 5 times or more.')).toBeInTheDocument()
-  expect(within(disliked).getByText('None. You rate what you play a lot highly.')).toBeInTheDocument()
+  expect(within(disliked).getByText('None. The tracks you play a lot all have high ratings.')).toBeInTheDocument()
 
   // Hiding a song; hidden ones can be listed, and shown again.
   fireEvent.click(within(forgotten).getByRole('button', { name: 'Hide Glory Box' }))
