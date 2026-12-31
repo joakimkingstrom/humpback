@@ -523,7 +523,7 @@ function Sidebar({
               aria-expanded={!shut}
               aria-label={ui.rail ? title : undefined}
               onClick={() => setUi({ ...ui, shut: { ...ui.shut, [s.id]: !shut } })}
-              className={`flex h-7 w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${add && !ui.rail ? 'pr-7' : ''} ${GLIDE} transition-[padding] group-data-[narrow]/sb:pl-[var(--sb-rail-arrow)]`}
+              className={`flex h-7 w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-muted hover:text-text ${add && !ui.rail ? 'pr-7' : ''} ${GLIDE} transition-[padding] group-data-[narrow]/sb:pl-[var(--sb-rail-arrow)]`}
             >
               <Icon d="m6 9 6 6 6-6" className={`size-3.5 shrink-0 transition-transform ${shut ? '-rotate-90' : ''}`} />
               {!ui.rail && <span className={`truncate ${FADE}`}>{title}</span>}
@@ -579,7 +579,7 @@ function SidebarEditor({
   const counts = [{ value: 0, label: 'All' }, ...[3, 5, 10, 20].map((n) => ({ value: n, label: String(n) }))]
   return (
     <div role="group" aria-label="Edit the sidebar" className="mb-2 rounded-xl border border-border bg-surface p-2 text-sm">
-      <p className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">The sidebar</p>
+      <p className="px-1 pb-1.5 text-xs font-semibold text-muted">The sidebar</p>
       <ul className="grid gap-1">
         {list.map((s, i) => (
           <li key={s.id} className="flex items-center gap-1.5">
@@ -753,7 +753,7 @@ function Item({
         className={
           rail
             ? 'flex h-[var(--sb-row,56px)] items-center justify-center'
-            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? '' : 'bg-bg'}`
+            : `pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 hover:pr-10 has-[:focus-visible]:pr-10 group-data-[narrow]/sb:!pr-1.5 ${dx === 0 ? '' : 'bg-bg'}`
         }
         style={swipe.rowStyle}
         // (Its own pointer handlers swipe it: only the right click here. Not while it's
@@ -808,7 +808,8 @@ function Item({
                 <Bars moving={player.status === 'playing'} />
               </span>
             )}
-            <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
+            {/* (Over the row's end, which makes room for it: a name has the whole row otherwise.) */}
+            <span className="absolute right-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
               <MoreButton target={e.menu} className="size-7" />
             </span>
           </>

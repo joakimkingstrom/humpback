@@ -483,6 +483,26 @@ it('shows where each track’s artist is from', async () => {
   }
 })
 
+it('widens the columns still as narrow as they once started, and leaves chosen widths alone', async () => {
+  prefs = {
+    tracks_view: {
+      sort: 'artist',
+      desc: false,
+      then: [],
+      columns: [
+        { id: 'title', width: 300 },
+        { id: 'year', width: 72 },
+        { id: 'length', width: 80 },
+        { id: 'plays', width: 88 },
+      ],
+    },
+  }
+  const table = await show()
+  await within(table).findByText('Angel')
+  fireEvent.click(within(table).getByRole('button', { name: 'Scrobbles' }))
+  await waitFor(() => expect(savedView().columns.map((c) => c.width)).toEqual([300, 88, 80, 112]))
+})
+
 it('shows whose album each track is on beside who it’s by', async () => {
   rows[0] = { ...rows[0], artist: 'Aerial Ruin', album_artist: 'Panopticon' } as (typeof rows)[0]
   try {

@@ -136,9 +136,9 @@ const COLUMNS: Record<ColumnId, Column> = {
         <span className="truncate">{r.album_title ?? ''}</span>
       ),
   },
-  year: { label: 'Year', width: 72, sort: 'year', right: true, filter: 'year', cell: (r) => r.year ?? dash },
-  length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
-  plays: { label: 'Scrobbles', width: 88, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
+  year: { label: 'Year', width: 88, sort: 'year', right: true, filter: 'year', cell: (r) => r.year ?? dash },
+  length: { label: 'Length', width: 92, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
+  plays: { label: 'Scrobbles', width: 112, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
   recent: {
     label: 'Last 30 days',
     width: 108,
@@ -252,10 +252,16 @@ const DEFAULT_VIEW: TracksView = {
   then: [],
 }
 
+/** Widths these columns started with before, too narrow for their names: a saved view that has
+ * one still has it because nobody changed it, so it gets today's. */
+const TOO_NARROW: Partial<Record<ColumnId, number>> = { year: 72, length: 76, plays: 88 }
+
 /** A saved view, without what's no longer a column (and the title always there). */
 function cleaned(view: TracksView | null | undefined): TracksView {
   if (!view) return DEFAULT_VIEW
-  const columns = view.columns.filter((c, i, all) => c.id in COLUMNS && all.findIndex((x) => x.id === c.id) === i)
+  const columns = view.columns
+    .filter((c, i, all) => c.id in COLUMNS && all.findIndex((x) => x.id === c.id) === i)
+    .map((c) => (c.width === TOO_NARROW[c.id] ? { ...c, width: COLUMNS[c.id].width } : c))
   if (!columns.some((c) => c.id === 'title')) columns.unshift({ id: 'title', width: COLUMNS.title.width })
   const sortable = (key: string) => Object.values(COLUMNS).some((c) => c.sort === key)
   const sort = sortable(view.sort) ? view.sort : 'artist'
@@ -819,7 +825,7 @@ function Header({
     <div
       ref={row}
       role="row"
-      className="sticky -top-px z-10 grid border-b border-border bg-bg pt-px text-[11px] font-semibold uppercase tracking-wider text-muted [background-image:linear-gradient(color-mix(in_srgb,var(--color-surface)_40%,transparent),color-mix(in_srgb,var(--color-surface)_40%,transparent))]"
+      className="sticky -top-px z-10 grid border-b border-border bg-bg pt-px text-xs font-semibold text-muted [background-image:linear-gradient(color-mix(in_srgb,var(--color-surface)_40%,transparent),color-mix(in_srgb,var(--color-surface)_40%,transparent))]"
       style={{ gridTemplateColumns: template, height: HEAD + 1 }}
     >
       <span role="columnheader" className="flex items-center justify-end pr-3">
@@ -849,7 +855,7 @@ function Header({
                 type="button"
                 onClick={(e) => sortBy(col, e.shiftKey)}
                 aria-label={at > 0 ? `${col.label}, sorted ${ordinal(at + 1)}, ${desc ? 'descending' : 'ascending'}` : undefined}
-                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${at >= 0 ? 'text-text' : ''}`}
+                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 hover:text-text ${col.right ? 'justify-end' : ''} ${at >= 0 ? 'text-text' : ''}`}
               >
                 <span className="truncate">{col.label}</span>
                 {at >= 0 && (
