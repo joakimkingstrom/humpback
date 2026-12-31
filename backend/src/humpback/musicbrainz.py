@@ -70,9 +70,7 @@ class NoContact(MusicBrainzError):
     """No contact is set, so nothing is sent to MusicBrainz."""
 
 
-NO_CONTACT = (
-    "MusicBrainz needs a contact first: an admin adds one on Settings → Services → MusicBrainz."
-)
+NO_CONTACT = "MusicBrainz needs a contact first: an admin adds one on Settings → Services → Music."
 
 
 def clear_cache() -> None:

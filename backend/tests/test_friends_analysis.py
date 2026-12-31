@@ -316,7 +316,7 @@ async def test_a_paired_servers_analysis_is_taken_checked_and_taken_out(
         await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
     state = await _state(peer)
     assert state.stopped_at is not None and (state.checked, state.mismatches) == (1, 1)
-    assert state.problem is not None and "taken out" in state.problem
+    assert state.problem is not None and "removed" in state.problem
     assert await _given(sid) == {}
     assert keys["Mysterons"] not in await _rows(sid)
     summaries = giver.summaries
@@ -382,7 +382,7 @@ async def test_a_pack_it_didnt_sign_is_refused(
     assert len(giver.asked) == 1
     assert await _rows(sid) == {}
     kind = _kind((await owner.get(URL)).json()["peers"][0])
-    assert kind["problem"] == "Away gave analysis it hadn't signed."
+    assert kind["problem"] == "Away sent analysis it hadn't signed."
 
     # One that analyses another way than this server isn't asked at all.
     giver.sign_with = away.private

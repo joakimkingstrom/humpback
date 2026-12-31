@@ -232,7 +232,7 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['LibraryOut'
             ) : now?.scan_status === 'failed' ? (
               <Notice tone="error">The folder couldn&rsquo;t be scanned: {now.scan_error ?? 'unknown error'}</Notice>
             ) : now?.scanned_at ? (
-              <p className="text-sm text-muted">Scan {formatRelative(now.scanned_at)}.</p>
+              <p className="text-sm text-muted">Scanned {formatRelative(now.scanned_at)}.</p>
             ) : null}
             {now && now.tracks > 0 && (
               <CountTiles

@@ -159,7 +159,7 @@ async def accept(
         .returning(PeerInvite.id)
     )
     if used.first() is None:
-        raise PairingError("That link has been used, taken away, or is more than a week old.")
+        raise PairingError("That link has been used, removed, or is more than a week old.")
     return await _keep(db, name, where, public, invited=True)
 
 

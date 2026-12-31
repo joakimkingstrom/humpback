@@ -34,7 +34,7 @@ export function PasswordCard() {
           {has ? `You can sign in as ${me.username} with your password.` : `Set a password to sign in as ${me.username}.`}
         </p>
         {has && (
-          <AccountField label="Your password now" type="password" value={current} onChange={setCurrent} autoComplete="current-password" />
+          <AccountField label="Current password" type="password" value={current} onChange={setCurrent} autoComplete="current-password" />
         )}
         <AccountField
           label={has ? 'New password' : 'Password'}

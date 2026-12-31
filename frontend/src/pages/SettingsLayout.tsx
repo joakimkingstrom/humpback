@@ -326,7 +326,7 @@ const VIEWS: Record<string, () => ReactNode> = {
       what="to find artist logos and album covers"
       fixed={<CoverSourcesCard />}
       sources={[
-        { id: 'fanart', name: 'fanart.tv', about: 'Artist logos, pictures and album covers, by MusicBrainz ID.', card: <FanartKeyCard /> },
+        { id: 'fanart', name: 'fanart.tv', about: 'Artist logos, pictures, and album covers, by MusicBrainz ID.', card: <FanartKeyCard /> },
         { id: 'tidal', name: 'Tidal', about: 'Album covers from Tidal’s catalogue.', card: <TidalCard /> },
       ]}
     />

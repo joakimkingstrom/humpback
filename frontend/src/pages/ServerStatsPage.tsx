@@ -876,7 +876,7 @@ function Containers({ stats }: { stats: ServerStats }) {
                     [
                       'Bandwidth used',
                       formatBytes(cloudflare.through_today),
-                      'Everything through cloudflared’s tunnel since midnight, both ways: music, pages and pictures.',
+                      'Everything through cloudflared’s tunnel since midnight, both ways: music, pages, and pictures.',
                     ] as [string, string, string],
                   ]
                 : []),

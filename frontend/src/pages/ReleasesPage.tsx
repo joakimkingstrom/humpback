@@ -565,7 +565,7 @@ function MissingReleases({ libraryId, kinds, includeHidden }: { libraryId: numbe
       {coverage && coverage.checked < coverage.with_mbid && (
         <Notice>
           Still reading releases from MusicBrainz: {formatCount(coverage.checked)} of {formatCount(coverage.with_mbid)} artists so far. A
-          few hundred are scanned per hour.
+          few hundred are looked up per hour.
         </Notice>
       )}
       {found.isPending ? (

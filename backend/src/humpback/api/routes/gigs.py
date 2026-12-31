@@ -516,7 +516,7 @@ async def setlistfm_search(
     artist, city = _clean(artist), _clean(city)
     if not (artist or year or city):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Search by an artist, a year or a town."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Search by an artist, a year, or a town."
         )
     key = await _setlistfm_key(db, settings)
     try:

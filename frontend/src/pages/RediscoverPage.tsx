@@ -143,7 +143,7 @@ function Lists({ libraryId }: { libraryId: number }) {
           title="Played a lot, rated low"
           intro={`Rated ${stars(r.disliked_below)} or less, but played ${r.played_a_lot} times or more.`}
           list={r.disliked}
-          empty="None. You rate what you play a lot highly."
+          empty="None. The tracks you play a lot all have high ratings."
           libraryId={libraryId}
         />
       </div>

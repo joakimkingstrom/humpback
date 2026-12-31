@@ -337,4 +337,4 @@ async def test_a_pack_it_didnt_sign_is_refused(
     assert len(friend.asked) == 1
     assert await _numbers(sid) == {A: None, B: 777}
     kind = _kind((await owner.get(URL)).json()["peers"][0])
-    assert kind["problem"] == "Away gave a pack it hadn't signed."
+    assert kind["problem"] == "Away sent a pack it hadn't signed."

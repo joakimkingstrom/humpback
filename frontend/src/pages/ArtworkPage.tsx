@@ -229,7 +229,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
           </Link>
           , and the text logo fonts in{' '}
           <Link to="/settings/explore/fonts/installed" className="underline hover:text-text">
-            Settings → Text logo fonts
+            Settings → Fonts → Installed
           </Link>
           .
         </p>

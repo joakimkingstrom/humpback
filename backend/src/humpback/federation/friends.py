@@ -205,8 +205,8 @@ def found_wrong(row: PeerExchange, evidence: dict[str, Any], now: dt.datetime) -
         row.stopped_at = now
         wrong = WRONG.get(row.kind, "things checked were wrong")
         row.problem = (
-            f"{row.mismatches} of the {row.checked} {wrong}. What it gave is taken out, and "
-            "nothing more is taken from it."
+            f"{row.mismatches} of the {row.checked} {wrong}. What it shared is removed, and "
+            "nothing more is requested from it."
         )
         row.summary = row.summary_version = None
         row.asked = {}
@@ -322,7 +322,7 @@ async def fetch_summary(
     """A paired server's summary of a kind, fetched again when it has changed (kept on
     `row`). Whether it had. Raises PairingError when it can't be read."""
     query = f"known={row.summary_version}" if row.summary_version and row.summary else ""
-    unreadable = PairingError(f"{peer.name} gave a summary that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent a summary that can't be read.")
     try:
         got = SummaryIn.model_validate(await metadata._ask(http, me, peer, path, query=query))
         bits = base64.b64decode(got.bits, validate=True)
@@ -358,7 +358,7 @@ class PackIn(BaseModel):
 def read_pack[Pack: PackIn](peer: Peer, answer: Any, signs: bytes, model: type[Pack]) -> Pack:
     """A pack as a paired server gave it, once the signature is the server's own (over
     `signs` and the text) and it reads as `model`. Raises PairingError otherwise."""
-    unreadable = PairingError(f"{peer.name} gave a pack that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent a pack that can't be read.")
     if not isinstance(answer, dict):
         raise unreadable
     body, signature = answer.get("pack"), answer.get("signature")
@@ -368,7 +368,7 @@ def read_pack[Pack: PackIn](peer: Peer, answer: Any, signs: bytes, model: type[P
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
         public.verify(signing.unb64(signature), signs + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave a pack it hadn't signed.") from exc
+        raise PairingError(f"{peer.name} sent a pack it hadn't signed.") from exc
     try:
         read_ = model.model_validate_json(body)
     except ValidationError as exc:

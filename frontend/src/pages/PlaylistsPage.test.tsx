@@ -529,7 +529,7 @@ describe('Playlists', () => {
     expect(within(dials).getByText('Techno Viking', { selector: '.text-accent' })).toBeInTheDocument()
     // Nothing’s been taught: no Heaviness dial, and Energy goes by Plex’s words.
     expect(within(dials).queryByRole('slider', { name: 'Heaviness' })).toBeNull()
-    expect(within(dials).getByText(/Energy comes from the moods, styles and genres/)).toBeInTheDocument()
+    expect(within(dials).getByText(/Energy comes from the moods, styles, and genres/)).toBeInTheDocument()
     await vi.waitFor(async () =>
       expect((await posted('/api/libraries/1/playlists/preview')).at(-1)).toMatchObject({
         whole_library: true,

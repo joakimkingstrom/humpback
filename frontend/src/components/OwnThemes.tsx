@@ -109,7 +109,7 @@ export function OwnThemes() {
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-          <Help text="A theme is a small file of settings: corners, lines, shadows, outlines and colours. It’s checked before it’s used.">
+          <Help text="A theme is a small file of settings: corners, lines, shadows, outlines, and colours. It’s checked before it’s used.">
             Your own styles
           </Help>
         </p>

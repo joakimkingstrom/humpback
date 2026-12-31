@@ -340,7 +340,7 @@ function ReleaseMatch({
               </Button>
             </div>
           ) : (
-            <Notice>Turn on Allow changing files (Settings → Library → Scans) to write these.</Notice>
+            <Notice>Turn on Allow changing files (Settings → Library → Folders) to write these.</Notice>
           )}
           {apply.isError && <Notice tone="error">{errorMessage(apply.error)}</Notice>}
         </div>

@@ -33,7 +33,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: '[aria-label="Change what\'s here"]',
         title: 'Make it yours',
-        body: 'The pencil adds widgets, and moves, sizes and hides them.',
+        body: 'The pencil adds widgets, and moves, sizes, and hides them.',
       },
       {
         target: 'main [data-widget] li',
@@ -43,7 +43,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'aside[aria-label="Sidebar"]',
         title: 'The sidebar',
-        body: 'What you’ve pinned, what you’ve played lately, your radios and your playlists. Its pencil chooses what it shows.',
+        body: 'What you’ve pinned, what you’ve played lately, your radios, and your playlists. Its pencil chooses what it shows.',
       },
       {
         target: 'aside section[aria-label="Your radios"]',
@@ -68,12 +68,12 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'header input, header [aria-label="Search"]',
         title: 'Search',
-        body: 'Find any artist, album, track or playlist. Press / to jump here from anywhere.',
+        body: 'Find any artist, album, track, or playlist. Press / to jump here from anywhere.',
       },
       {
         target: '[data-tour="mode"]',
         title: 'Explore',
-        body: 'The rest of Humpback: your library’s details, your stats and history, gigs, and tools to tidy up tags, lyrics and artwork.',
+        body: 'The rest of Humpback: your library’s details, your stats and history, gigs, and tools to tidy up tags, lyrics, and artwork.',
       },
     ],
   },
@@ -89,7 +89,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'nav[aria-label="Main"] a[href="/library"]',
         title: 'Library',
-        body: 'Your artists, albums, tracks and playlists, with their tags, lyrics and artwork to tidy up, and stats about it all.',
+        body: 'Your artists, albums, tracks, and playlists, with their tags, lyrics, and artwork to tidy up, and stats about it all.',
       },
       {
         target: 'nav[aria-label="Main"] a[href="/history"]',
@@ -104,7 +104,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'nav[aria-label="Main"] a[href="/settings"]',
         title: 'Settings',
-        body: 'Your server and library, the player, scrobbling and other services, and what Humpback looks like.',
+        body: 'Your server and library, the player, scrobbling, and other services, and what Humpback looks like.',
       },
       {
         target: 'header [aria-label^="Notifications"]',
@@ -114,12 +114,12 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'header input, header [aria-label="Search"]',
         title: 'Search',
-        body: 'Find any artist, album, track or playlist. Press / to jump here from anywhere.',
+        body: 'Find any artist, album, track, or playlist. Press / to jump here from anywhere.',
       },
       {
         target: '[data-tour="mode"]',
         title: 'Play',
-        body: 'The player: your music with radios and DJs, smooth fades, lyrics and karaoke.',
+        body: 'The player: your music with radios and DJs, smooth fades, lyrics, and karaoke.',
       },
     ],
   },

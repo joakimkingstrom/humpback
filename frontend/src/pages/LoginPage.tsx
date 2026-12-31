@@ -40,7 +40,7 @@ export function LoginShell({ children }: { children: React.ReactNode }) {
         <div className="mb-2 flex justify-center">
           <Wordmark size="text-3xl" />
         </div>
-        <p className="mb-8 text-sm text-muted">Play, rate, tidy and curate your music library.</p>
+        <p className="mb-8 text-sm text-muted">Play, rate, tidy, and curate your music library.</p>
         {children}
       </div>
     </div>

@@ -198,7 +198,7 @@ function ArtworkBody({
           {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         </div>
       ) : (
-        <p className="text-xs text-muted">Turn on Allow changing files (Settings → Library → Scans) to embed or save covers.</p>
+        <p className="text-xs text-muted">Turn on Allow changing files (Settings → Library → Folders) to embed or save covers.</p>
       )}
     </div>
   )

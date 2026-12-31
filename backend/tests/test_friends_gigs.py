@@ -100,7 +100,7 @@ async def test_a_paired_servers_gigs_are_shown(app: FastAPI, plex: FakePlex) -> 
     record["now"] = _record(Other("Sly"), [_gig(11, "Portishead")])
     await _taken()
     kind = _kind((await owner.get(URL)).json()["peers"][0], GIGS)
-    assert kind["problem"] == "Away gave gigs it hadn't signed."
+    assert kind["problem"] == "Away sent gigs it hadn't signed."
     assert await shown() == [("Radiohead at Debaser", "network")]
 
     # Not taken any more: its gigs aren't shown.

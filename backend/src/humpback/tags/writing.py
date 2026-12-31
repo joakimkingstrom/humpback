@@ -327,7 +327,7 @@ async def _tell(db: AsyncSession, repeats: Repeats) -> None:
         "Some tags don't stay written",
         f"{count} {'tag' if count == 1 else 'tags'} in {files} "
         f"{'file' if files == 1 else 'files'} read differently after Humpback wrote them, or "
-        f"couldn't be written. So they aren't written by themselves again. The first is in "
+        f"couldn't be written. So they aren't written automatically again. The first is in "
         f"{path} ({_NAMES.get(name, name)}). Write now (Settings → humpback.network → "
         "Metadata) tries them again.",
         "/settings/common/network/metadata",

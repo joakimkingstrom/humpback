@@ -94,7 +94,7 @@ def connection_client(
         raise HTTPException(status.HTTP_409_CONFLICT, "Reconnect this server") from exc
 
 
-NOT_PLAYED = "A Plex library isn't played from here: bring it over to a music folder first"
+NOT_PLAYED = "A Plex library isn't played from here: import it into a music folder first"
 
 
 def playing_client(

@@ -33,7 +33,7 @@ export function Sizer({ which, label, edge = 'left' }: { which: Which; label: st
   }
   return (
     <Tooltip
-      content="Drag to resize (double-click: as it was)"
+      content="Drag to resize (double-click to reset)"
       className={`absolute inset-y-0 z-10 ${edge === 'left' ? 'left-0' : 'right-0'}`}
     >
       <div

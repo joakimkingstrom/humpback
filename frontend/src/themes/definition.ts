@@ -50,7 +50,7 @@ const text =
     else if (v.length < min || v.length > max) problems.push(`${at} should be ${min ? `${min} to ` : 'at most '}${max} characters`)
     else if (!pattern.test(v))
       problems.push(
-        `${at} isn’t allowed: ${pattern === HEX ? 'a colour is #rrggbb' : pattern === ID ? 'lower-case letters, digits and dashes' : 'no control characters'}`,
+        `${at} isn’t allowed: ${pattern === HEX ? 'a colour is #rrggbb' : pattern === ID ? 'lower-case letters, digits, and dashes' : 'no control characters'}`,
       )
   }
 const object =
