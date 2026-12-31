@@ -74,7 +74,7 @@ export function InvitePage() {
           busy={busy}
           disabled={password.length < MIN_PASSWORD || (!resetting && !validName(name))}
         >
-          {resetting ? 'Set password and sign in' : 'Make my account'}
+          {resetting ? 'Set password and sign in' : 'Create my account'}
         </Button>
       </form>
     </LoginShell>

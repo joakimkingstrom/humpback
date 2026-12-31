@@ -227,7 +227,7 @@ describe('Sharing the soniverse', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Share your soniverse' }))
     expect(await screen.findByRole('dialog', { name: /Share your soniverse/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('switch', { name: 'Show how many tracks each artist has' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Make a link' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a link' }))
     expect(await screen.findByRole('textbox', { name: 'The link' })).toHaveValue('https://music.example.com/s/tok')
     const made = asked.find((a) => a.method === 'POST' && a.path === '/api/libraries/1/shares')
     expect(made?.body).toEqual({ kind: 'soniverse', item_key: 0, expiry: 'never', soniverse: { names: true, tracks: true } })

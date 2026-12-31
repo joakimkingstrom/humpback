@@ -258,7 +258,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
       </table>
       {rows.other.length > 0 && (
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Other tags</h3>
+          <h3 className="mb-1 text-[13px] font-semibold text-muted">Other tags</h3>
           <table className="w-full text-sm">
             <tbody>{rows.other.map(row)}</tbody>
           </table>
@@ -332,7 +332,7 @@ export function TagTable({ libraryId, files, canWrite }: { libraryId: number; fi
       </div>
 
       <div>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
+        <h3 className="mb-1 text-[13px] font-semibold text-muted">
           Files{' '}
           <span className="font-normal normal-case tracking-normal">(click to edit some of them; Ctrl or ⌘ and Shift to choose more)</span>
         </h3>

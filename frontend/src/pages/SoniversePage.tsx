@@ -985,7 +985,7 @@ function ManyCard({
             disabled={busy}
             className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-50"
           >
-            Make the playlist
+            Create the playlist
           </button>
           <button
             type="button"
@@ -997,7 +997,7 @@ function ManyCard({
         </form>
       ) : (
         <div className="mt-3 flex gap-1.5">
-          <CardButton tip="Make a playlist of these artists" onClick={() => setMaking(suggested.slice(0, 200))}>
+          <CardButton tip="Create a playlist of these artists" onClick={() => setMaking(suggested.slice(0, 200))}>
             <svg className="size-4" {...iconProps}>
               <path d="M4 6h11M4 11h11M4 16h7M18 13v8M14 17h8" />
             </svg>

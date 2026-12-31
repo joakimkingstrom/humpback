@@ -19,7 +19,7 @@ const more = 'text-sm text-accent hover:underline'
 function Tile({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
     <div className={`${statTile} p-3`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+      <p className="text-[13px] font-semibold text-muted">{label}</p>
       <p className="font-display text-2xl font-bold tabular-nums">{value}</p>
       {note && <p className="text-xs text-muted">{note}</p>}
     </div>

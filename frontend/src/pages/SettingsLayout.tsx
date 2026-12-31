@@ -413,7 +413,7 @@ function Sidebar({ groups, at, all }: { groups: Group[]; at: string; all: boolea
   const within = (s: Section) => at === s.to || at.startsWith(`${s.to}/`)
   return groups.map((g) => (
     <div key={g.name} className="mb-5">
-      {g.name && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>}
+      {g.name && <p className="mb-1 px-3 text-xs font-semibold text-muted">{g.name}</p>}
       {g.sections.map((s) => (
         <div key={s.to}>
           <NavLink

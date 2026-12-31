@@ -284,7 +284,7 @@ function TourRun({ id }: { id: TourId }) {
         className="absolute rounded-2xl border border-border glass bg-surface p-4 shadow-2xl outline-none transition-[top,left] duration-300 ease-out motion-reduce:transition-none"
         style={spot}
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent">{tour.name}</p>
+        <p className="text-[13px] font-semibold text-accent">{tour.name}</p>
         <h2 id={titleId} className="mt-1 font-display text-lg font-bold tracking-tight">
           {step.title}
         </h2>

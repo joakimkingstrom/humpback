@@ -19,6 +19,7 @@ from humpback.api.schemas import (
     SoniverseTracksIn,
     SoniverseTracksOut,
 )
+from humpback.artist_countries import VARIOUS
 from humpback.db.models import (
     Artist,
     Library,
@@ -81,7 +82,8 @@ async def soniverse_of(
             )
         ).all()
     )
-    theirs = {key for key in counts if key in names}
+    # (Various Artists is what compilations go under, not somebody to place by their sound.)
+    theirs = {k for k in counts if k in names and names[k].strip().casefold() not in VARIOUS}
     points = (
         (
             await db.execute(

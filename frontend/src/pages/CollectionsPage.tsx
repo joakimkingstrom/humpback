@@ -147,7 +147,7 @@ function NewCollection({ libraryId }: { libraryId: number }) {
       />
       <Segmented label="Of" value={kind} options={KINDS} onChange={setKind} />
       <Button type="submit" variant="primary" disabled={!title.trim()} busy={make.isPending}>
-        Make it
+        Create collection
       </Button>
       {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
     </form>
@@ -385,7 +385,7 @@ export function CollectionPage() {
       <div className="flex flex-wrap items-end gap-5" {...menuProps(targetOf(libraryId, c))}>
         <Picture libraryId={libraryId} c={c} className="size-40 shrink-0 rounded-xl shadow-lg" />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Collection · {counted(c)}</p>
+          <p className="text-[13px] font-semibold text-muted">Collection · {counted(c)}</p>
           {renaming ? (
             <Rename libraryId={libraryId} c={c} onDone={() => setRenaming(false)} />
           ) : (

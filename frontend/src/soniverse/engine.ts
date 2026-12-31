@@ -101,6 +101,7 @@ export class SoniverseMap {
   private cam3: Cam3 = { yaw: 0.5, ...structuredClone(HOME3) }
   private cam2: Cam2 = { x: 0, y: 0, s: 200 }
   private fit2 = 200
+  private home3 = HOME3.dist
   private cloudR = 1.6
   private refs = { p3: 1, p2: 1 }
   private anim: Anim | null = null
@@ -217,7 +218,8 @@ export class SoniverseMap {
 
   resetView(animate = true) {
     if (this.view === '3d') {
-      const to = { yaw: this.cam3.yaw, ...structuredClone(HOME3) }
+      this.home3 = this.fit3()
+      const to = { yaw: this.cam3.yaw, ...structuredClone(HOME3), dist: this.home3 }
       if (animate) this.flyCam(to)
       else Object.assign(this.cam3, to)
     } else {
@@ -235,6 +237,15 @@ export class SoniverseMap {
       else Object.assign(this.cam2, to)
     }
     this.dirty = true
+  }
+
+  /** How far away to start in 3D: near enough for the map to fill the view, whatever its shape.
+   * The few artists furthest out don't count, or everybody else would be small. */
+  private fit3(): number {
+    if (this.artists.length < 20) return HOME3.dist
+    const out = this.artists.map((a) => Math.hypot(...a.p3)).sort((a, b) => a - b)
+    const reach = out[Math.floor((out.length - 1) * 0.8)]
+    return clamp(reach * 2.1, 1.4, HOME3.dist)
   }
 
   private flyCam(to: Partial<Cam3> | Partial<Cam2>) {
@@ -1101,11 +1112,11 @@ export class SoniverseMap {
         [sx[i] - w / 2, sy[i] - r - 6],
         [sx[i] - w / 2, sy[i] + r + 6],
       ]
-      let spot = spots.find(([x, y]) => fits(x - 2, y - 8, w + 4, 16))
+      let spot = spots.find(([x, y]) => fits(x - 6, y - 10, w + 12, 20))
       if (!spot && force) spot = spots[0]
       if (!spot) return false
       const [x, y] = spot
-      if (keep) boxes.push([x - 2, y - 8, w + 4, 16])
+      if (keep) boxes.push([x - 6, y - 10, w + 12, 20])
       const al = (force ? 1 : clamp(fade[i] * 1.1, 0.35, 1)) * mul
       ctx.strokeStyle = paper
       ctx.globalAlpha = al * 0.85
@@ -1119,7 +1130,7 @@ export class SoniverseMap {
     ctx.font = `500 12px ${font}`
     for (const i of forced) placeName(i, i === this.sel || i === this.hov || ends.includes(i))
     // Genres when zoomed out, styles when in.
-    const zoomedOut = this.view === '3d' ? this.cam3.dist > 2.4 : this.cam2.s < this.fit2 * 2.2
+    const zoomedOut = this.view === '3d' ? this.cam3.dist > this.home3 * 0.67 : this.cam2.s < this.fit2 * 2.2
     const groups = new Map<string, { x: number; y: number; n: number; a: number; gi: number; style: string | null }>()
     for (const i of order) {
       const a = A[i]
@@ -1133,6 +1144,7 @@ export class SoniverseMap {
       g.a += fade[i]
       groups.set(k, g)
     }
+    const said = new Set<string>()
     for (const g of [...groups.values()].sort((a, b) => b.n - a.n)) {
       if (g.n < (zoomedOut ? 4 : 8)) continue
       const text = zoomedOut ? this.genres[g.gi].name : (g.style ?? '')
@@ -1140,7 +1152,9 @@ export class SoniverseMap {
       const w = ctx.measureText(text).width
       const x = g.x / g.n - w / 2
       const y = g.y / g.n
-      if (!fits(x - 4, y - 11, w + 8, 22)) continue
+      // (A style can be in two genres: said once, where most of it is.)
+      if (said.has(text) || !fits(x - 4, y - 11, w + 8, 22)) continue
+      said.add(text)
       boxes.push([x - 4, y - 11, w + 8, 22])
       const al =
         (zoomedOut ? 0.7 : 0.62) *
@@ -1158,7 +1172,7 @@ export class SoniverseMap {
     const ldt = Math.min(64, now - this.lastLabels)
     this.lastLabels = now
     const turningNow = this.view === '3d' && this.turning && !this.anim && !this.dragging && now > this.pauseTurn
-    const wanted = !this.names || this.nameless ? 0 : turningNow ? 22 : this.view === '3d' ? 55 : 70
+    const wanted = !this.names || this.nameless ? 0 : turningNow ? 22 : this.view === '3d' ? 40 : 60
     const forcedSet = new Set(forced)
     const cand = order.filter(
       (i) => sx[i] > 0 && sx[i] < W && sy[i] > 0 && sy[i] < H && dim(i) === 1 && !forcedSet.has(i) && (this.view === '2d' || sr[i] > 1.6),

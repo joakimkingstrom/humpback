@@ -572,7 +572,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
             disabled={busy || !name.trim()}
             className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50"
           >
-            Make it
+            Create
           </button>
         </form>
       ) : (
@@ -718,7 +718,7 @@ function CollectTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 
             disabled={busy || !name.trim()}
             className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50"
           >
-            Make it
+            Create
           </button>
         </form>
       ) : (

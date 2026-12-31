@@ -409,7 +409,7 @@ function AboutIt({ token, item }: { token: string; item: number }) {
     ...(a.country ? [['From', countryName(a.country)] as [string, string]] : []),
     ...(genres.length ? [[genres.length > 1 ? 'Genres' : 'Genre', genres.join(', ')] as [string, string]] : []),
   ]
-  const label = 'mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted'
+  const label = 'mb-2 text-xs font-semibold text-muted'
   return (
     <div className="space-y-6 text-sm leading-relaxed">
       {a.artist && (
@@ -422,7 +422,7 @@ function AboutIt({ token, item }: { token: string; item: number }) {
               className="-mx-5 -mt-1 mb-4 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
             />
           )}
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
+          <p className="text-xs font-semibold text-accent">About the artist</p>
           <h2 className="mb-2 font-display text-2xl font-bold">{a.artist}</h2>
           <Written about={a.artist_text} none="Nothing written about this artist yet." />
           <Facts facts={facts} />

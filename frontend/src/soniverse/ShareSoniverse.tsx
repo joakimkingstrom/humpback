@@ -178,7 +178,7 @@ export function ShareSoniverse({ libraryId, onClose }: { libraryId: number; onCl
                 Cancel
               </Button>
               <Button variant="primary" busy={busy} disabled={links.isPending} onClick={() => void make()}>
-                Make a link
+                Create a link
               </Button>
             </>
           )}

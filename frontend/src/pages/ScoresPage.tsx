@@ -48,7 +48,7 @@ export function ScoresPage() {
           {/* A table on wider screens, cards on phones. */}
           <div className="hidden overflow-hidden rounded-2xl border border-border bg-surface md:block">
             <table className="w-full text-sm">
-              <thead className="border-b border-border text-left text-xs uppercase tracking-wider text-muted">
+              <thead className="border-b border-border text-left text-[13px] text-muted">
                 <tr>
                   <th className="w-12 px-4 py-3 font-semibold">#</th>
                   <th className="px-4 py-3 font-semibold">Player</th>

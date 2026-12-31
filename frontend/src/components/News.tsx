@@ -290,7 +290,7 @@ export function NewsAdminCard() {
       }
     >
       <div className={`text-sm ${enabled ? '' : 'pointer-events-none opacity-50'}`}>
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Everyone&rsquo;s feeds</p>
+        <p className="mb-1 text-[13px] font-semibold text-muted">Everyone&rsquo;s feeds</p>
         <ul className="divide-y divide-border" aria-label="Everyone’s feeds">
           {feeds.map((f) => (
             <FeedLine key={f.suggested ?? f.id} feed={f}>

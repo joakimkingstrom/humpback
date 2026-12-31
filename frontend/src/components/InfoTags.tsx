@@ -178,7 +178,7 @@ export function InfoTags({
             {mb && <Match libraryId={libraryId} mb={mb} onAnother={() => setPicking(true)} />}
             {TAG_GROUPS.map((g) => (
               <section key={g.name} aria-label={g.name} className="mb-4">
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</h3>
+                <h3 className="mb-1.5 text-xs font-semibold text-muted">{g.name}</h3>
                 {g.rows.map((row) =>
                   Array.isArray(row) ? (
                     <div key={row.join()} className="grid gap-x-2 py-1 sm:grid-cols-[8.5rem_1fr]">

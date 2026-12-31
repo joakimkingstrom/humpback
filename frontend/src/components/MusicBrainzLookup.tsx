@@ -151,7 +151,7 @@ function SoundsLike({ libraryId, albumKey, onPick }: { libraryId: number; albumK
   if (suggested.data?.length)
     return (
       <section className="space-y-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Sounds like</h3>
+        <h3 className="text-[13px] font-semibold text-muted">Sounds like</h3>
         <ul className="space-y-1" aria-label="Releases these files sound like">
           {suggested.data.map((r) => (
             <ReleaseRow key={r.id} libraryId={libraryId} release={r} badge={`${r.score}% of your files`} onPick={onPick} />

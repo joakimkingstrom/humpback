@@ -226,7 +226,7 @@ export function QuizGame({
     const right = results.filter((r) => r.correct).length
     return (
       <section aria-label="Your score" className="mx-auto max-w-xl space-y-6 text-center">
-        <p className="text-sm uppercase tracking-wider text-muted">The quiz · {levelName(quiz.level)}</p>
+        <p className="text-sm text-muted">The quiz · {levelName(quiz.level)}</p>
         <p className="font-display text-6xl font-bold tabular-nums">{formatCount(score)}</p>
         <p className="text-lg">
           {right} of {quiz.count} right
@@ -271,7 +271,10 @@ export function QuizGame({
   const skill = results.at(-1)?.skill ?? quiz.skill
   const mine = players ? scores[index % players.length] : score
   return (
-    <section aria-label={`Question ${index + 1} of ${quiz.count}`} className="mx-auto max-w-2xl space-y-5">
+    <section
+      aria-label={`Question ${index + 1} of ${quiz.count}`}
+      className="mx-auto flex min-h-[min(44rem,calc(100dvh-13rem))] max-w-2xl flex-col gap-5"
+    >
       <div className="flex items-center justify-between gap-3 text-sm text-muted">
         <span className="tabular-nums">
           Question {index + 1} of {quiz.count}
@@ -297,7 +300,7 @@ export function QuizGame({
           {remote ? (
             <p className="text-center text-sm text-muted">The question is on the TV.</p>
           ) : (
-            <div className="flex flex-col items-center gap-4 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
               {picture && (
                 <div className={`pop-art max-w-full overflow-hidden rounded-2xl bg-surface-2 shadow-lg ${PICTURE_SIZE}`}>
                   {cover ? (
@@ -307,7 +310,7 @@ export function QuizGame({
                   )}
                 </div>
               )}
-              <h2 className="font-display text-2xl font-bold">{question.prompt}</h2>
+              <h2 className="text-balance font-display text-2xl font-bold">{question.prompt}</h2>
               {question.quote && (
                 <blockquote className="max-w-lg whitespace-pre-line font-display text-xl italic text-muted">“{question.quote}”</blockquote>
               )}

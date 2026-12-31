@@ -182,7 +182,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
                 >
                   <div className="flex h-full flex-col p-5 text-left">
                     <div className="mb-3 border-b border-border pb-3">
-                      <span className="block truncate text-xs font-semibold uppercase tracking-wider text-muted">{share.artist}</span>
+                      <span className="block truncate text-[13px] font-semibold text-muted">{share.artist}</span>
                       <b className="block truncate font-display text-lg">{share.title}</b>
                     </div>
                     <ol className="min-h-0 flex-1 overflow-y-auto">
@@ -208,7 +208,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
           </div>
           <div className="w-full max-w-md space-y-6">
             <div className="min-w-0">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{album ? 'An album' : 'A track'}</p>
+              <p className="mb-2 text-[13px] font-semibold text-muted">{album ? 'An album' : 'A track'}</p>
               <h1 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">
                 {album ? song?.title : share.title}
               </h1>

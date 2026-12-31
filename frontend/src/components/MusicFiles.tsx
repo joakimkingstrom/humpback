@@ -181,7 +181,7 @@ export function AlbumFiles({ libraryId, albumKey }: { libraryId: number; albumKe
         ) : (
           <div className="-mx-5 overflow-x-auto px-5">
             <table className="w-full min-w-[40rem] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wider text-muted">
+              <thead className="text-left text-[13px] text-muted">
                 <tr>
                   {COLUMNS.map(([key, label]) => (
                     <th key={key} className="px-2 pb-2 font-semibold">
