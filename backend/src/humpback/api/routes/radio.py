@@ -65,6 +65,14 @@ READY_MADE: list[tuple[str, str, int, StationSpec, StationRules]] = [
         StationRules(),
     ),
 ]
+# Each one's colours (in the look new pictures get), so they're told apart at a glance. Its own
+# colours, or another look, chosen in the radio's editor go before these.
+READY_COLOURS = {
+    "library": ["#4fd1c5", "#1f7a8c", "#0b2238"],
+    "real": ["#ff7a59", "#b3263f", "#2a0d1e"],
+    "rediscover": ["#f4c152", "#a8641a", "#2e1a0c"],
+    "unheard": ["#b9a2f8", "#5a3fb0", "#160f36"],
+}
 # (Given out before ready_made_given was kept.)
 FIRST_READY_MADE = ["library", "real", "rediscover"]
 # Not heard in 10 years is listed only with this many songs for it; counted every so often.
@@ -84,6 +92,12 @@ async def _unheard_count(db: AsyncSession, conn: LibraryConnection, user_id: int
     return len(keys)
 
 
+def _colours(s: RadioStation) -> list[str] | None:
+    if s.picture_colours or s.picture_preset:
+        return s.picture_colours
+    return READY_COLOURS.get(s.ready_made or "")
+
+
 def _out(s: RadioStation) -> RadioStationOut:
     spec = StationSpec.model_validate(s.spec)
     return RadioStationOut(
@@ -91,7 +105,7 @@ def _out(s: RadioStation) -> RadioStationOut:
         name=s.name,
         picture=s.picture,
         picture_preset=s.picture_preset,
-        picture_colours=s.picture_colours,
+        picture_colours=_colours(s),
         rules=StationRules.model_validate(s.rules),
         ready_made=s.ready_made,
         **spec.model_dump(),
@@ -258,8 +272,8 @@ async def station_picture(
     if preset is None or preset.library_id != conn.library_id:
         preset = await images.default_preset(db, conn.library_id)
     style = ArtStyle.model_validate(preset.style)
-    if station.picture_colours:
-        style = style.model_copy(update={"colors": station.picture_colours})
+    if colours := _colours(station):
+        style = style.model_copy(update={"colors": colours})
     key = hashlib.sha256(
         json.dumps([style.model_dump(mode="json"), station.name, station.picture, size]).encode()
     ).hexdigest()[:32]
