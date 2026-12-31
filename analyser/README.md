@@ -3,8 +3,8 @@
 Sonic analysis for a music library: what each track *sounds* like, worked out from the audio
 and kept in one open SQLite file that any program can read.
 
-It's part of [Humpback](https://github.com/joakimkingstrom/humpback) but doesn't need
-it: no server, no account, no GPU. Point it at a folder of music.
+It's part of [Humpback](https://github.com/joakimkingstrom/humpback), but works without it. It needs
+no server, account, or GPU, only a folder of music.
 
 ```sh
 uv tool install ./analyser          # or: pip install ./analyser
@@ -34,12 +34,12 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
 
 - **It only reads your music.** Nothing is written into the files or beside them; the results
   go in one file (by default `.sonic/sonic.db` in the music folder; `--db` puts it elsewhere).
-- **Results belong to the audio, not the file name.** Rename, move or retag a file and it's
+- **Results belong to the audio, not the file name.** Rename, move, or retag a file and it's
   recognised again without being analysed again. Two copies of the same audio share one
   record. (A file that isn't FLAC is recognised when it's retagged where it is; renamed and
   retagged at once, it's analysed again.)
 - **Run it again whenever you like.** Only new and changed files are analysed. It can be
-  stopped at any moment and carries on from where it was.
+  stopped at any moment, and carries on from where it was.
 - **One track per core** (`--jobs`, half the cores by default), at low priority. Each
   takes about a gigabyte of memory while it's on a long track. So fewer run at once when
   there isn't that much to spare, and if the machine runs out anyway and stops one, the
@@ -55,14 +55,14 @@ How much of each track is heard is yours to choose (`--level`):
 
 | Level | What's heard | What you get | Time |
 |---|---|---|---|
-| `quick` | The whole track is skimmed; its loudest half-minute goes through the models | Where the sound starts and ends, the loudness, and a first idea of what the track sounds like: the numbers for comparing, styles, moods. Key, tempo and the rest from that half-minute alone | About a quarter |
+| `quick` | The whole track is skimmed; its loudest half-minute goes through the models | Where the sound starts and ends, the loudness, and a first idea of what the track sounds like: the numbers for comparing, styles, and moods. Key, tempo, and the rest from that half-minute alone | About a quarter |
 | `good` | The whole track, with every other ten seconds described | Everything, with half the detail along the track | About four fifths |
 | `thorough` (the default) | Everything | Everything, every ten seconds | 1 |
 
 Measured on 59 tracks averaging just under four minutes. Against `thorough`, a track's
 "sounds alike" numbers at `good` are the same to three decimals. At `quick` they're 0.99
 alike (0.93 at worst), with three in five of a track's five nearest neighbours the same:
-a first idea, not the last word. Starts, ends and fades come out the same as at any level,
+enough for a first idea. Starts, ends, and fades come out the same as at any level,
 and the loudness within a third of a dB. The key is where `quick` is weakest: it came out
 the same for two tracks in three.
 
@@ -70,7 +70,7 @@ Numbers from different levels can be compared, so a library can be partly one an
 another. A track is analysed again when a better level is asked for, never for a lower one.
 
 `--quick-first` does everything at `quick` before anything at the level asked for: the whole
-library is usable in a quarter of the time, and gets better behind your back. As a service the
+library is usable in a quarter of the time, and improves in the background. As a service the
 better level is done 500 tracks at a time, with a look for new music (at `quick`) in between,
 so a new album never waits for the second round to finish.
 
@@ -108,7 +108,7 @@ on the list follow in the folder's order. It's read at every look too.
 
 A `words.json` beside them asks for words to be worked out: `{"dial": {"a name": "heavy
 music", ...}}`. Their numbers (the same 512 as the sound's, so the two can be compared) are
-kept in the results file's `words` table under the kind `dial`, by those names, and taken out
+kept in the results file's `words` table under the kind `dial`, by those names, and removed
 when they're no longer asked for. Humpback asks this way for the words at the two ends of
 its dials. (Needs the words model: not with `--no-words`.)
 
@@ -148,13 +148,13 @@ or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against know
 - **PP-OCRv4's text detection** (PaddleOCR), for the words on album covers, as
   [RapidOCR's ONNX export](https://huggingface.co/SWHL/RapidOCR), Apache 2.0.
 
-humpback-sonic's own code is under the GNU General Public License, version 3 or later. It
-doesn't use the Essentia library, PyTorch or TensorFlow: the models run in ONNX Runtime, and
+humpback-sonic's own code is under the GNU Affero General Public License, version 3 or later, like
+the rest of Humpback. It doesn't use the Essentia library, PyTorch, or TensorFlow: the models run in ONNX Runtime, and
 the spectrograms they need are computed here, checked against the originals.
 
 ### How good it is
 
-Honestly: the measurements are solid, and loudness agrees with FFmpeg's EBU R128 meter to
+The measurements are solid: loudness agrees with FFmpeg's EBU R128 meter to
 within 0.1 LU. The styles and moods are what the models say, and are usually sensible. The
 key and tempo are simple estimates that are sometimes wrong: the tempo by a factor of two,
 the key by a related key. Treat the 0-to-1 values as leanings, not facts.

@@ -1,3 +1,3 @@
 # Humpback backend
 
-FastAPI app, background worker and database migrations. See the repository README.
+The FastAPI app, the background worker, and the database migrations. See the repository README.
