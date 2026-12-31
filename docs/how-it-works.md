@@ -1,7 +1,7 @@
 # How it works
 
 Notes on how Humpback's features behave and why, gathered while building them (dates mark
-when something changed). For using Humpback, see the [wiki](https://github.com/joakimkingstrom/humpback/wiki);
+when something changed). To use Humpback, see the [documentation](https://gethumpback.app);
 for how it's put together, [architecture.md](architecture.md); for what might come next, [ideas.md](ideas.md).
 
 ## Groundwork

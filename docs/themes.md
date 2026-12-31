@@ -1,14 +1,14 @@
 # Themes
 
-A theme changes what Humpback looks like: its corners, lines, shadows, outlines and colours. It sits
+A theme changes what Humpback looks like: its corners, lines, shadows, outlines, and colours. It sits
 beside light and dark, so a theme can look right in both. The app comes with two: **Soft** (its
-own look) and **Pop** (bold borders and solid shadows, like plekstender.com). Anyone can make
+own look) and **Pop** (bold borders and solid shadows). Anyone can make
 another one, and upload it in **Settings → You → Appearance**.
 
-A theme is a small JSON file of settings. It holds no CSS, HTML or script: the app writes the
+A theme is a small JSON file of settings. It holds no CSS, HTML, or script: the app writes the
 CSS itself from the settings, so a theme can only choose from what's described here. The app
 checks every file before it shows it, and the server checks it again before it keeps it.
-Anything it doesn't recognise is turned down, with the reasons.
+Anything it doesn't recognise is refused, with the reasons.
 
 ## A start
 
@@ -37,7 +37,7 @@ like, give it an `id` and `name` of its own, and upload it. Here is a whole them
 }
 ```
 
-Only `format`, `id` and `name` are needed. Anything left out stays as Soft has it, so a theme can
+Only `format`, `id`, and `name` are needed. Anything left out stays as Soft has it, so a theme can
 be as small as one setting.
 
 More examples are in [frontend/src/themes/examples/good](../frontend/src/themes/examples/good).
@@ -53,18 +53,18 @@ Pop's own file is [frontend/src/themes/pop.json](../frontend/src/themes/pop.json
 | `description` | A line about it, shown under its name.                                                                 | Up to 140 characters                      |
 | `author`      | Who made it.                                                                                           | Up to 60 characters                       |
 | `corners`     | The corners of cards, in pixels. Smaller things follow: buttons and fields a pixel or two less.        | 0–24 (Soft has about 12)                  |
-| `pills`       | Pills: tags, genre filters and the like.                                                               | `"square"` or `"round"`                   |
-| `lines`       | The frames: under the header, beside the sidebars, above the player bar, round cards, menus and dialogs. | `width` 1–4 pixels, `colour`            |
-| `outlines`    | The smaller things: fields, dropdowns, pills, toggles, checkboxes and small pictures.                  | `width` 1–3 pixels, `colour`              |
+| `pills`       | Pills: tags, genre filters, and so on.                                                               | `"square"` or `"round"`                   |
+| `lines`       | The frames: under the header, beside the sidebars, above the player bar, round cards, menus, and dialogs. | `width` 1–4 pixels, `colour`            |
+| `outlines`    | The smaller things: fields, dropdowns, pills, toggles, checkboxes, and small pictures.                  | `width` 1–3 pixels, `colour`              |
 | `shadows`     | Solid shadows (no blur), down and to the right, on cards and what floats.                              | `offset` 1–12 pixels, `colour`            |
 | `lift`        | How far a hovered tile or card moves up and to the left, in pixels. Not with reduced motion.            | 0–8                                       |
 | `buttons`     | The main buttons (play, MOAR!): framed with a solid shadow they sink into when pressed, or just framed. | `"solid"` or `"outlined"`                |
 | `toggles`     | Segment toggles (like Light, Dark, System): one frame, the chosen one filled.                          | `"filled"`                                |
 | `pictures`    | An outline round album covers and artist pictures, in pixels (not the stage's or the crate's sleeves). | 0–4                                       |
 | `headings`    | The page headings' `weight` and `tracking` (letter spacing, in em).                                     | `weight` 400–900 in 100s, `tracking` −0.08 to 0.08 |
-| `colours`     | The app's own colours, for `dark`, `light` or both (see below).                                        |                                           |
+| `colours`     | The app's own colours, for `dark`, `light`, or both (see below).                                        |                                           |
 
-A `colour` is one of the app's own: `"text"`, `"muted"`, `"border"` or `"accent"` (the accent each
+A `colour` is one of the app's own: `"text"`, `"muted"`, `"border"`, or `"accent"` (the accent each
 person picks). Left out, it's `"text"`. Using the app's colours keeps a theme right in light and
 dark, and with each person's accent.
 
@@ -82,12 +82,12 @@ Under `colours`, `dark` and `light` each take all six of the app's colours, as `
 | `muted`     | Quieter text.               |
 
 The accent stays each person's own. The text has to be easy to read: `text` needs a contrast of
-at least 4.5 on `bg`, `surface` and `surface_2`, and `muted` at least 3 on `bg` (WCAG's contrast
+at least 4.5 on `bg`, `surface`, and `surface_2`, and `muted` at least 3 on `bg` (WCAG's contrast
 ratio). A theme that leaves out `light` or `dark` keeps the app's colours there.
 
-## What's turned down
+## What's refused
 
-A theme file is turned down, with the reasons, when:
+A theme file is refused, with the reasons, when:
 
 - it's bigger than 16 KB, or isn't JSON;
 - it has a setting that isn't described here (spelling counts);
@@ -114,9 +114,9 @@ of these; the app's tests and the server's both check them.
   from the file.
 - The rules hang on classes in the markup: `pop-card`, `pop-header`, `pop-bar`, `side-panel`,
   `pop-btn`, `pop-outline`, `pop-field`, `pop-seg`, `pop-art`, `pop-thin`, `pop-pick`, `pop-row`, `pop-tabs`, `pop-shape`,
-  `tile-lift` and others. A new part of the app takes a theme by having the right class.
+  `tile-lift`, and others. A new part of the app takes a theme by having the right class.
 - Most controls get theirs from the shared parts, so they all change together: `Button`, `Chip`,
-  `Badge`, `Segmented` and `Select` (in `components/`), and, for a link or field made by hand,
+  `Badge`, `Segmented`, and `Select` (in `components/`), and, for a link or field made by hand,
   the looks in [frontend/src/components/looks.ts](../frontend/src/components/looks.ts)
   (`buttonClass`, `fieldClass`, `iconButton`, `pillClass`, `roundButton`, `statTile`). A new control uses one of them
   rather than copying its classes.

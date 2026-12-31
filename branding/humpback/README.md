@@ -4,10 +4,9 @@ Humpback's branding. The app's copies are in `frontend/public/brand/` (icons; `n
 
 ![Overview](preview.png)
 
-
 A humpback's broad front flipper, with knobs along its leading edge and a highlight stroke, rising out of three brush-stroke waves. The outlines are deliberately slightly irregular so it reads as drawn rather than constructed. The wordmark is "humpback" in Faculty Glyphic.
 
-Every file is plain filled shapes: no fonts, strokes, gradients or effects, so it renders the same in browsers, design tools and print.
+Every file is plain filled shapes: no fonts, strokes, gradients, or effects, so it looks the same in browsers, design tools, and print.
 
 ## Licence
 
@@ -20,22 +19,22 @@ The name and the artwork here are under [their own terms](../LICENSE.md), not th
 | `generate.py` | Regenerates everything below. |
 | `fonts/` | Faculty Glyphic and its licence (OFL), used to outline the wordmark. |
 | `svg/humpback-mark.svg` | Full-colour mark, transparent background. Best on dark backgrounds. |
-| `svg/humpback-mark-navy.svg` | One-colour mark for light backgrounds, print, stamps (the highlight is cut out of the fin). |
+| `svg/humpback-mark-navy.svg` | One-colour mark for light backgrounds, print, and stamps (the highlight is cut out of the fin). |
 | `svg/humpback-mark-white.svg` | One-colour mark for dark or photo backgrounds. |
 | `svg/humpback-mark-coral.svg` | One-colour mark in coral. |
 | `svg/humpback-lockup.svg` | Mark + wordmark for light backgrounds. |
 | `svg/humpback-lockup-on-dark.svg` | Mark + wordmark on navy (background included). |
 | `svg/humpback-lockup-navy.svg`, `-white.svg` | One-colour lockups. |
 | `svg/humpback-wordmark-navy.svg`, `-white.svg`, `-foam.svg` | Wordmark on its own. |
-| `svg/humpback-app-icon.svg` | 1024 × 1024 square app icon (iOS, Android and macOS apply their own corner masks). |
+| `svg/humpback-app-icon.svg` | 1024 × 1024 square app icon (iOS, Android, and macOS apply their own corner masks). |
 | `svg/humpback-app-icon-rounded.svg` | Pre-rounded icon for places that don't mask (web app manifest, docs, social). |
 | `svg/humpback-app-icon-light.svg` | Light variant of the icon. |
-| `svg/favicon.svg`, `favicon.ico` | Browser favicon (the .ico holds 16, 32 and 48 px). |
+| `svg/favicon.svg`, `favicon.ico` | Browser favicon (the .ico holds 16, 32, and 48 px). |
 | `png/` | PNG exports of all of the above (180 = apple-touch-icon, 192/512 = web manifest). |
 | `loaders.py` | Regenerates the animated loaders below from the same shapes. |
-| `loaders/humpback-loader*.svg` | **Tail loader** (5 s loop): a tail fin rises out of the waves, hangs while drops fall from its tips, then slowly sinks. For everyday loading. Full colour, navy and white. |
+| `loaders/humpback-loader*.svg` | **Tail loader** (5 s loop): a tail fin rises out of the waves, hangs while drops fall from its tips, then slowly sinks. For everyday loading. Full colour, navy, and white. |
 | `loaders/humpback-loader-dive*.svg` | **Dive loader** (8 s loop): the logo's flipper dives, the tail comes up and dives, and the flipper rises again. For splash and empty screens, where it's on screen long enough to play through. |
-| `loaders/humpback-loader-swim*.svg` | **Swim loader** (6 s loop): the logo's flipper swims forward, turns round, swims back past its start, turns again and settles where it began. Full colour, navy and white. |
+| `loaders/humpback-loader-swim*.svg` | **Swim loader** (6 s loop): the logo's flipper swims forward, turns round, swims back past its start, turns again, and settles where it began. Full colour, navy, and white. |
 | `lockup_fill.py` | Regenerates the filling logo below. |
 | `loaders/humpback-lockup-fill*.svg` | **Filling logo** (9 s loop): the logo with "humpback" filling with water in three goes, sloshing at each stop, then draining. `-on-dark` for dark backgrounds, the other for light. |
 | `loaders/humpback-lockup-fill-*-transparent-800.webp`, `.png` | The filling logo on a transparent background, as animated WebP and animated PNG (soft edges; GIF can't do that). |
@@ -65,7 +64,7 @@ The name and the artwork here are under [their own terms](../LICENSE.md), not th
 
 ## Loaders
 
-The animated SVGs are CSS keyframes inside the SVG. So they play when used as an `<img>` or inlined, and stand still when the viewer has reduce motion turned on: the tail loader shows the tail up, and the dive loader shows the logo. The waves are the logo's, 15% larger and centred.
+The animated SVGs use CSS keyframes inside the SVG, so they play as an `<img>` or inlined, and stand still when the viewer has reduce motion turned on: the tail loader shows the tail up, and the dive loader shows the logo. The waves are the logo's, 15% larger and centred.
 
 ## Regenerating
 

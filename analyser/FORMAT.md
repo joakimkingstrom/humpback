@@ -1,7 +1,7 @@
 # The results file
 
 One SQLite database (format **2**). Read it with anything that reads SQLite; humpback-sonic only
-ever adds to this layout within a format number, so a reader can ignore tables, measures and
+ever adds to this layout within a format number, so a reader can ignore tables, measures, and
 vector kinds it doesn't know.
 
 ```sql
@@ -18,9 +18,9 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 ### `meta`
 `key`, `value`. `format` is this layout's number; `made_by` is `humpback-sonic`. `revision` goes
 up when results already in the file change without the track being analysed again (a style's
-name put right, a measure dropped, new measures added to tracks analysed before): if you keep
-a copy of the results, read them again when it changes. `tidied` says which of those put-rights
-have been done.
+name corrected, a measure dropped, or new measures added to tracks analysed before): if you keep
+a copy of the results, read them again when it changes. `tidied` says which of those corrections
+have been made.
 
 ### `tracks`: one row per piece of audio
 
@@ -32,9 +32,9 @@ have been done.
 | `recording_mbid`, `track_mbid`, `release_mbid`, `acoustid` | From the file's tags, when it has them. |
 | `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; humpback-sonic analyses older ones again. |
 | `analysed_at` | UTC, ISO 8601. |
-| `level` | How much of the track was heard: `quick` (the whole track skimmed for its start, end and loudness; its loudest half-minute for the rest), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
+| `level` | How much of the track was heard: `quick` (the whole track skimmed for its start, end, and loudness; its loudest half-minute for the rest), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
 
-**`audio_id`** doesn't change when a file is renamed, moved or retagged:
+**`audio_id`** doesn't change when a file is renamed, moved, or retagged:
 
 - `flac-md5:<32 hex>`: for FLAC, the MD5 of the decoded audio that the file carries in its own
   header. The same for any FLAC of the same audio, however it's compressed.
@@ -83,7 +83,7 @@ they are.
 
 A measure that couldn't be worked out (silence, a very short track) is simply absent. At the
 `quick` level the measures are of the stretch that was heard, so they're close rather than
-exact, and `start_s`, `end_s` and `fade_out_s` are absent.
+exact, and `start_s`, `end_s`, and `fade_out_s` are absent.
 
 ### `styles`: the ten likeliest styles
 `audio_id`, `style` (Discogs's `Genre---Style`, e.g. `Rock---Doom Metal`), `score` (0–1). One
