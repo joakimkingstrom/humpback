@@ -1534,3 +1534,12 @@ Settings → Backup (`backup.py`, `restore.py`, `worker/backups.py`, `GET`/`POST
 - **`tidy_backups`** (every five minutes) deletes old downloads, and closes what a stopped worker left.
 - **The tools:** the worker's image has its own static pg_dump and pg_restore (a stage of the Dockerfile), of the same major version as compose's `db`. Raise both together: pg_dump refuses a newer server. CI's docker jobs run `tests/test_backup.py` with the image's; elsewhere `PG_TOOLS_DIR` or `PATH` has to have some as new as the test database, or the test that uses them is skipped.
 - **`humpback restore FILE`** reads the whole file first, and refuses one that's damaged, from a newer version, or (without `--other-key`) from a server with another key. It won't run while anything else is connected to the database. The old schema is renamed, the backup restored beside it and migrated, and only then is the old one dropped; if anything fails, it's put back. The data folder's files are written last, over those with the same names.
+
+## Small fixes to how the web app looks (31 Dec)
+
+- **Tags on a page** (`components/TagChip.tsx`): six to start with (four genres or styles, two moods), the rest behind "n more". They come most typical first: `_tags_for` puts those on most of the artist's albums first. A style with a genre's name is said once.
+- **The header** (`components/Layout.tsx`): from 1280 px everything is in it; under that the library switch loses its name, under 1120 px the search is an icon, and under 1040 px the pages are one menu (`useTightHeader`). Under 768 px it's the phone's.
+- **The ready-made radios** each have colours of their own (`READY_COLOURS` in `api/routes/radio.py`), until the radio gets colours or a look of its own.
+- **The soniverse** leaves out Various Artists, and opens at a distance that suits where most artists are (`fit3` in `soniverse/engine.ts`).
+- **"Hide round picture"** is on unless somebody has saved their player settings with it off.
+- **Rewind** looks up first plays with an array of keys, not a subquery: Postgres read every play once per key for people it had no statistics on (15 seconds, now a few milliseconds).
