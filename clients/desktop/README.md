@@ -1,12 +1,12 @@
 # Humpback for desktop
 
-Your server's Play in an app of its own, for macOS, Windows and Linux. The app adds what a browser tab can't:
+Your server's Play in an app of its own, for macOS, Windows, and Linux. The app adds what a browser tab can't:
 
 - **Shortcuts that work from anywhere**, even when the app isn't in front. Ctrl+Alt (⌘⌥ on a Mac) with:
   - M: MOAR!
   - 1–5: rate the track playing (a notification says so, with Undo)
 
-  Play or pause, next and previous have no shortcut at first: the system's media keys do them, through Play. You can give them keys in the settings.
+  Play or pause, next, and previous have no shortcut at first: the system's media keys do them, through Play. You can give them keys in the settings.
 
 - **Notifications** when a track starts (with its cover), and, if you turn it on, when the music's paused. They clear themselves after a while.
 - **The tray** (the menu bar on a Mac), showing what's playing, with the controls and stars.
@@ -30,9 +30,9 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 
 ## How it fits together
 
-- `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
+- `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts, and notifications, and keeps the settings.
 - `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.humpback.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
-- `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
+- `src/navigation.ts`: back, forward, and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/browserSignIn.ts`: signing in from your browser. The app keeps a secret, opens your server's `/app-sign-in` page with its hash, and listens on 127.0.0.1 for the code the browser brings back; Play swaps the two for a session (the bridge's version 4).
 - `src/titleBar.ts`: the window's own title bar. Play draws it as its header once it has said it handles it (the bridge's version 3); on Windows and Linux, the window's buttons take the page's colours.
 - `src/miniWindow.ts`: the mini window, Play's `/mini` page in a window of its own (the bridge's version 9). It starts without the system's frame and stays over the other windows; both can be changed from the buttons that show with the pointer over it.
@@ -55,9 +55,9 @@ Kept in `settings.json` in the app's data folder:
 | Windows | `%APPDATA%\Humpback`                     |
 | Linux   | `~/.config/Humpback`                     |
 
-They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, the shortcuts, the notifications, keeping playing and updates. Each change counts at once.
+They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, the shortcuts, the notifications, keeping playing, and updates. Changes apply at once.
 
-- **Shortcuts:** click one, then press the keys. Escape cancels. Keys another shortcut had move to this one (the window says so), and a shortcut another app already has is marked: it won't work until one of them gives the keys up. A key needs ⌘, ⌥ or ⌃ with it (Ctrl or Alt elsewhere), so it isn't taken from every app; F1–F24 can be on their own.
+- **Shortcuts:** click one, then press the keys. Escape cancels. Keys another shortcut had move to this one (the window says so), and a shortcut another app already has is marked: it won't work until one of them stops using the keys. A key needs ⌘, ⌥ or ⌃ with it (Ctrl or Alt elsewhere), so it isn't taken from every app; F1–F24 can be on their own.
 - In the file, each shortcut is an [Electron accelerator](https://www.electronjs.org/docs/latest/api/accelerator), or `null` for none.
 
 ## Working on it
@@ -87,9 +87,9 @@ On a Mac, `npm run dist` also builds the widget and `widgets.node`, which needs 
 
 The app looks for a new version shortly after it starts, then every six hours. It finds its newest release itself, from GitHub's list of the repository's releases. electron-updater's own GitHub lookup only reads the latest release, which is always the server's. The new version downloads in the background and is installed when the app quits. The tray and the menu offer **Restart to update** once it's ready.
 
-- **Update by itself** in the settings turns the looking off; **Check for updates…** (in the menu, and in the settings) looks now.
+- **Update by itself** in the settings turns this off; **Check for updates…** (in the menu, and in the settings) looks now.
 - A copy that can't update itself shows **Download Humpback …** instead, linking to the release's page. That's an unsigned Mac app (macOS only installs signed updates), or a run from source.
-- Each release carries what the app updates from: `latest.yml` (Windows), `latest-mac.yml`, `latest-linux.yml` and `latest-linux-arm64.yml`, and the blockmaps that let it fetch only what changed.
+- Each release carries what the app updates from: `latest.yml` (Windows), `latest-mac.yml`, `latest-linux.yml`, and `latest-linux-arm64.yml`, and the blockmaps that let it fetch only what changed.
 
 ### Signing
 

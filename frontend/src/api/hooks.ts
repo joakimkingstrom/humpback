@@ -463,7 +463,7 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   sidebar: true,
   artist_hero: 'standard',
   artist_logo: 'standard',
-  hide_artist_picture: false,
+  hide_artist_picture: true,
   autoplay: true,
   history: true,
   autoplay_albums: 'next',

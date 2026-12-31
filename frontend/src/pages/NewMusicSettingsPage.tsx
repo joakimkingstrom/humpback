@@ -41,7 +41,7 @@ export function NewMusicCard({ libraryId }: { libraryId: number }) {
             hint="fanart.tv’s most liked logo, as the artist’s image."
             checked={choice.logos}
             onChange={(logos) => set({ logos })}
-            problem={!now.fanart_ready ? 'Needs fanart.tv. An admin can add its key in Settings → Library → Tuning.' : null}
+            problem={!now.fanart_ready ? 'Needs fanart.tv. An admin can add its key in Settings → Services → Artwork.' : null}
           />
           <Choice
             label="Best covers for new albums"

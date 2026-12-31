@@ -83,7 +83,7 @@ export function MergeDialog({
     return (
       <Dialog
         title="Which one should be used?"
-        subtitle={`The other ${what}’s ${kind === 'artist' ? 'albums' : 'tracks'} become part of it. It keeps its name, its picture and its details.`}
+        subtitle={`The other ${what}’s ${kind === 'artist' ? 'albums' : 'tracks'} become part of it. It keeps its name, its picture, and its details.`}
         onClose={onClose}
       >
         <div className="space-y-3 text-sm">
@@ -103,7 +103,7 @@ export function MergeDialog({
               </li>
             ))}
           </ul>
-          <p className="text-muted">Your music files aren’t changed, and a merge can be taken back in Settings → Library → Merges.</p>
+          <p className="text-muted">Your music files aren’t changed, and you can undo a merge in Settings → Library → Merges.</p>
           {merge.isError && <Notice tone="error">{errorMessage(merge.error)}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setOther(null)}>

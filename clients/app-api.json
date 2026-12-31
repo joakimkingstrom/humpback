@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Humpback: the iPhone app's routes",
-    "version": "66"
+    "version": "68"
   },
   "components": {
     "schemas": {
@@ -1181,6 +1181,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ArtistFanartOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "const": "hif",
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6818,6 +6829,17 @@
               }
             ]
           },
+          "flag": {
+            "anyOf": [
+              {
+                "const": "hif",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "genres": {
             "items": {
               "type": "string"
@@ -8048,7 +8070,7 @@
             "type": "integer"
           },
           "hide_artist_picture": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "history": {
@@ -15472,6 +15494,17 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "const": "hif",
+                "type": "string"
               },
               {
                 "type": "null"
@@ -26172,6 +26205,6 @@
       }
     }
   },
-  "x-humpback-api-level": 66,
+  "x-humpback-api-level": 68,
   "x-humpback-api-oldest": 48
 }

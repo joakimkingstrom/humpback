@@ -332,7 +332,7 @@ function Genres({ artists, rule, onRule }: { artists: LibraryArtist[]; rule: Rul
   }, [artists])
   return (
     <>
-      <Title text="Pick as many as you want. You can go into detail later.">What do you like?</Title>
+      <Title text="Choose as many as you want. You can go into detail later.">What do you like?</Title>
       <div role="group" aria-label="Genres" className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
         {GENRES.filter((g) => counts.get(g.key)).map((g) => {
           const on = rule.chosen.genres.includes(g.key)

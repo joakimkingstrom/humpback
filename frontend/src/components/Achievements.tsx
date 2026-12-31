@@ -49,7 +49,7 @@ function AchievementCard({ a, number, total }: { a: Achievement; number: number;
             </span>
           </span>
         </div>
-        <p className="mt-1.5 border-b border-border pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</p>
+        <p className="mt-1.5 border-b border-border pb-1 text-[11px] font-semibold text-muted">{label}</p>
         <p className="mt-1.5 min-h-0 flex-1 overflow-hidden text-xs italic leading-snug">{a.message}</p>
         <p className="mt-1 text-xs font-semibold leading-snug">✓ {a.hint}</p>
         <footer className="mt-1 flex justify-between text-[10px] text-muted tabular-nums">

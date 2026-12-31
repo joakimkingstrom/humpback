@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 
 from humpback import take_in
+from humpback.artist_flags import FLAGS
 from humpback.db import get_sessionmaker
 from humpback.db.models import ArtistArea, LibraryConnection, MediaFile, TrackAnalysis, User
 from humpback.tags.read import LYRICS_READER
@@ -74,6 +75,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "tempo": None,
         "sounds_like": [],
         "country": "GB",  # (the library's country tag: "United Kingdom")
+        "flag": None,
     }
     assert android["last_played"] is not None
     # (An album with no genres: its artist's.)
@@ -513,6 +515,25 @@ async def test_where_each_tracks_artist_is_from(app: FastAPI, plex: FakePlex) ->
                 text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"}
             )
             await db.commit()
+
+
+async def test_an_artists_own_flag(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text("UPDATE artists SET mbid = :m WHERE item_key = 101"), {"m": next(iter(FLAGS))}
+        )
+        await db.commit()
+    page = await owner.get(f"/api/libraries/{sid}/library/tracks", params={"versions": "all"})
+    flags = {t["title"]: t["flag"] for t in page.json()["items"]}
+    assert flags.pop("Glory Box") == "hif"
+    assert flags and set(flags.values()) == {None}
+    # On the artist's page too; nobody else's.
+    artists = f"/api/libraries/{sid}/library/artists"
+    assert (await owner.get(f"{artists}/101")).json()["flag"] == "hif"
+    others = {t["artist_item_key"] for t in page.json()["items"]} - {101}
+    for key in others:
+        assert (await owner.get(f"{artists}/{key}")).json()["flag"] is None
 
 
 async def test_what_tracks_sound_like_as_columns_and_filters(app: FastAPI, plex: FakePlex) -> None:

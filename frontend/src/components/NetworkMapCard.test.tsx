@@ -85,7 +85,7 @@ it('stops giving the library’s shape when asked', async () => {
 
 it('compares with paired servers while this one isn’t on the network', async () => {
   serve({ servers: 2, paired: 2, waiting: 0, gaps: [] }, false, true)
-  expect(await screen.findByText(/Gaps show once 3 paired servers have given their library’s shape: 2 so far\./)).toBeTruthy()
+  expect(await screen.findByText(/Gaps show once 3 paired servers have shared their library’s shape: 2 so far\./)).toBeTruthy()
   cleanup()
   serve({ servers: 3, paired: 3, waiting: 0 }, false, true)
   expect(await screen.findByText('Bossa Nova · Samba')).toBeTruthy()

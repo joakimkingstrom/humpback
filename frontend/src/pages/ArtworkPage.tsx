@@ -229,7 +229,7 @@ function ArtworkEditor({ libraryId, isAdmin }: { libraryId: number; isAdmin: boo
           </Link>
           , and the text logo fonts in{' '}
           <Link to="/settings/explore/fonts/installed" className="underline hover:text-text">
-            Settings → Text logo fonts
+            Settings → Fonts → Installed
           </Link>
           .
         </p>
@@ -794,7 +794,7 @@ function BulkLogos({
     return (
       <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
         <p>
-          {latest.kind === 'text' ? 'Making text logos…' : 'Applying fanart.tv logos…'}{' '}
+          {latest.kind === 'text' ? 'Creating text logos…' : 'Applying fanart.tv logos…'}{' '}
           <span className="text-muted tabular-nums">
             {done} / {total || '?'}
           </span>

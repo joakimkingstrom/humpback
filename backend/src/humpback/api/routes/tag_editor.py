@@ -157,7 +157,7 @@ async def _chosen(
     if body.file_ids:
         conditions.append(MediaFile.id.in_(body.file_ids))
     if not conditions:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a folder, albums or files.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a folder, albums, or files.")
     files = list(
         await db.scalars(
             select(MediaFile)

@@ -164,7 +164,7 @@ function PlayersList({
           <CarryOn offer={offer} wide onDone={onClose} />
         </div>
       )}
-      <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Playing on</p>
+      <p className="px-2 pb-1 pt-1 text-[13px] font-semibold text-muted">Playing on</p>
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -240,7 +240,7 @@ function PlayersList({
       })}
       {!others.length && (
         <p className="px-2 py-2 text-sm text-muted">
-          No other players are open. Open Humpback in another browser, the desktop app or the iPhone app to play there.
+          No other players are open. Open Humpback in another browser, the desktop app, or the iPhone app to play there.
         </p>
       )}
     </div>,

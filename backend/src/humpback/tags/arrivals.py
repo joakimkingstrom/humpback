@@ -235,8 +235,8 @@ async def tell(db: AsyncSession, library_id: int) -> None:
             db,
             "arrivals",
             f"New arrivals to check ({count})",
-            f"{count} {'album' if count == 1 else 'albums'} of new arrivals weren't tagged by "
-            "themselves. Edit → Tags says why, and has a link to each.",
+            f"{count} {'album' if count == 1 else 'albums'} of new arrivals weren't tagged "
+            "automatically. Edit → Tags says why, and has a link to each.",
             "/library/edit/tags",
             level="warning",
         )

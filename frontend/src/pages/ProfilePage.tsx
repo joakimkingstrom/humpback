@@ -142,7 +142,7 @@ export function ProfilePage() {
         <div className="grid grid-cols-3 gap-3">
           {numbers.map(([label, value, to]) => (
             <Link key={label} to={to} className="rounded-xl border border-border bg-surface p-4 hover:border-accent/50">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+              <p className="text-[13px] font-semibold text-muted">{label}</p>
               <p className="font-display text-2xl font-bold tabular-nums sm:text-3xl">{formatCount(value)}</p>
             </Link>
           ))}
@@ -271,7 +271,7 @@ export function LyricsIconsCard() {
         }
       >
         A small icon on tracks (plain, synced, word-synced, or no lyrics) and albums (all, some, or none of their tracks), based on the
-        music files. Needs the music folder to be scanned (Settings → Common → Library → Scans).
+        music files. Needs the music folder to be scanned (Settings → Library → Folders).
       </Toggle>
     </Card>
   )

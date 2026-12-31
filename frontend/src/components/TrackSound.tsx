@@ -41,12 +41,12 @@ export function TrackSound({ libraryId, itemKey, title = 'The sound' }: { librar
   if (facts.length === 0 && instruments.length === 0 && !dev) return null
   return (
     <section aria-label={title} className="relative">
-      <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{title}</h4>
+      <h4 className="mb-2 text-xs font-semibold text-muted">{title}</h4>
       {facts.length > 0 && (
         <dl className="flex flex-wrap gap-x-6 gap-y-2">
           {facts.map(([k, v]) => (
             <div key={k}>
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{k}</dt>
+              <dt className="text-xs font-semibold text-muted">{k}</dt>
               <dd className="font-medium">{v}</dd>
             </div>
           ))}

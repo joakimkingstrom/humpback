@@ -69,7 +69,7 @@ it('lists the collections and makes a new one of the kind chosen', async () => {
   expect(screen.getByText('2 albums')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('A new collection’s name'), { target: { value: 'Bands' } })
   fireEvent.click(screen.getByRole('button', { name: 'Artists' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Make it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create collection' }))
   await waitFor(() => expect(calls.some((c) => c.call === 'POST /api/libraries/1/collections')).toBe(true))
   expect(calls.find((c) => c.call === 'POST /api/libraries/1/collections')!.body).toEqual({ title: 'Bands', kind: 'artist', item_keys: [] })
 })

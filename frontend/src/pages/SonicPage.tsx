@@ -387,7 +387,7 @@ function StartOver({
               question === undefined
                 ? 'All your “which sounds more like it?” answers are removed, for every set of numbers.'
                 : `All your “${question.toLowerCase()}” answers are removed, along with the dial.`,
-            yes: 'Throw them away',
+            yes: 'Remove the answers',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
           })
@@ -1304,7 +1304,7 @@ function HearRounds({ libraryId, instrument }: { libraryId: number; instrument: 
               ask({
                 title: 'Start over?',
                 body: `All your answers about ${instrument} are removed.`,
-                yes: 'Throw them away',
+                yes: 'Remove the answers',
                 danger: true,
                 then: () =>
                   startOver.mutate(undefined, {

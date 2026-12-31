@@ -440,9 +440,9 @@ async def close_edit(db: AsyncSession, job: FileScan, set_id: int) -> bool:
 
 STOP_MESSAGES = {
     "stop": "Stopped. What it found is kept, and what it wrote stays written.",
-    "cancel": "Cancelled: the lyrics it found were thrown away.",
-    "undo": "Cancelled: the lyrics it found were thrown away, and the ones it wrote are being "
-    "taken out again.",
+    "cancel": "Cancelled: the lyrics it found were discarded.",
+    "undo": "Cancelled: the lyrics it found were discarded, and the ones it wrote are being "
+    "removed again.",
 }
 
 

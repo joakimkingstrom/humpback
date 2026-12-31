@@ -193,7 +193,7 @@ function Better({
       {releases.data.some((r) => !r.profile_takes) && (
         <p className="text-muted">
           Lidarr’s quality profile ranks some of these lower than {worst ?? 'the files'}. Choose one anyway, and Humpback has Lidarr put it
-          in place once it’s downloaded. Lidarr then stops watching the album, so it doesn’t swap it back.
+          in place once it’s downloaded. Lidarr then stops watching the album, so your choice isn’t swapped back.
         </p>
       )}
       {grab.isError && <Notice tone="error">{errorMessage(grab.error)}</Notice>}

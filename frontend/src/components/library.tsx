@@ -5,7 +5,7 @@ import { imageUrl, useStartSync, useSyncStatus } from '../api/library'
 import { errorMessage } from '../api/client'
 import { formatCount, formatRelative } from '../format'
 import { statTile } from './looks'
-import { liked, useRatingScale } from './ratingScale'
+import { EMPTY_STAR, liked, useRatingScale } from './ratingScale'
 import { Thumb } from './StarRating'
 import { Button, Notice, Spinner } from './ui'
 
@@ -80,7 +80,7 @@ export function Stars({ rating, className = '' }: { rating: number | null | unde
             <defs>
               <linearGradient id={`star-${i}-${fill}`}>
                 <stop offset={`${fill * 100}%`} stopColor="currentColor" />
-                <stop offset={`${fill * 100}%`} stopColor="currentColor" stopOpacity="0.2" />
+                <stop offset={`${fill * 100}%`} stopColor="currentColor" stopOpacity={EMPTY_STAR} />
               </linearGradient>
             </defs>
             <path fill={`url(#star-${i}-${fill})`} d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" />

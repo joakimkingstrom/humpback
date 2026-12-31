@@ -91,6 +91,6 @@ it('adds up its own figures and its paired servers’ while it isn’t on the ne
   expect(screen.getByText('of 3 known, 2 paired')).toBeInTheDocument()
   expect(await helpOf('This server and its paired servers')).toMatch(/paired servers/)
   expect(screen.queryByText('This server’s part')).not.toBeInTheDocument()
-  expect(await helpOf('Share stats')).toMatch(/^The paired servers this one gives figures to are sent its counts/)
+  expect(await helpOf('Share stats')).toMatch(/^The paired servers this one shares figures with are sent its counts/)
   expect(calls.some((c) => c.call === 'GET /api/federation/census')).toBe(true)
 })

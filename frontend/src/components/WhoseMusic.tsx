@@ -147,7 +147,8 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
       className={`inline-flex ${navOutlinePill(open)}`}
     >
       <WhoseIcon value={chosen.value} colour={whoseColour(chosen.value, settings.whose_colours)} />
-      {names && <span>{chosen.label}</span>}
+      {/* (Its name only where the header has room for it and the search.) */}
+      {names && <span className="max-xl:hidden">{chosen.label}</span>}
       <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden>
         <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
       </svg>
@@ -155,7 +156,7 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
   )
   return (
     // (Set apart from the pages before it: it isn't one of them.)
-    <div ref={box} className={`relative ${compact ? '' : 'ml-4'}`}>
+    <div ref={box} className={`relative ${compact ? '' : 'ml-1 xl:ml-4'}`}>
       {names ? button : <Tooltip content={chosen.label}>{button}</Tooltip>}
       {open && (
         // (pt-1.5, as the other menus have it.)
@@ -164,7 +165,7 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
             {whose.options.map((o, i) => (
               <div key={o.value}>
                 {o.group && whose.options[i - 1]?.group !== o.group && (
-                  <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{o.group}</p>
+                  <p className="px-3 pb-0.5 pt-1.5 text-xs font-semibold text-muted">{o.group}</p>
                 )}
                 <button
                   type="button"
@@ -205,7 +206,7 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
                 <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden>
                   <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
                 </svg>
-                Make a library of my own
+                Create a library of my own
               </Link>
             )}
           </div>
@@ -281,7 +282,7 @@ export function WhoseSwitchCard() {
           <Switch on={settings.whose_names ?? true} onChange={(whose_names) => put({ whose_names })} label="Names beside the icons" />
         </div>
         <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+          <p className="text-[13px] font-semibold text-muted">
             <Help text="My library and This server always use the text colour.">Icon colours</Help>
           </p>
           {colourRow('all', 'Everything', themeHex('--color-text', '#eaf4f4'))}

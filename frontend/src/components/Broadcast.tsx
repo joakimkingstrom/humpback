@@ -44,7 +44,7 @@ const SHOW_HELP = 'Listeners see the next tracks in your queue. Without it, only
 const MOST_HELP = 'Each listener uses some of the server’s upload.'
 
 const AUTO_HELP =
-  'When fewer than two tracks are lined up, the request with the most votes goes in the queue. Tracks a radio or a DJ picked don’t count.'
+  'When fewer than two tracks are lined up, the request with the most votes goes in the queue. Tracks a radio or a DJ chose don’t count.'
 const OPEN_HELP = 'Closed, listeners see that you aren’t taking requests.'
 const OPEN_ADD_HELP = 'Closed, listeners see that you aren’t taking tracks.'
 
@@ -224,9 +224,9 @@ export function BroadcastDialog({ libraryId, onClose }: { libraryId: number; onC
         <QualityPick value={body.quality} onChange={(quality) => setBody({ ...body, quality })} />
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
           <span className="font-medium">
-            <Help text={MOST_HELP}>Listeners at once, at most</Help>
+            <Help text={MOST_HELP}>Most listeners at once</Help>
           </span>
-          <Select label="Listeners at once, at most" value={body.most} options={MOST} onChange={(most) => setBody({ ...body, most })} />
+          <Select label="Most listeners at once" value={body.most} options={MOST} onChange={(most) => setBody({ ...body, most })} />
           <span className="font-medium">The link lasts</span>
           <Segmented
             label="The link lasts"
@@ -423,10 +423,10 @@ function Mine({ libraryId, cast }: { libraryId: number; cast: Broadcast }) {
       <QualityPick value={cast.quality} onChange={(quality) => void run(() => changeBroadcast(libraryId, { quality }))} />
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">
-          <Help text={MOST_HELP}>Listeners at once, at most</Help>
+          <Help text={MOST_HELP}>Most listeners at once</Help>
         </span>
         <Select
-          label="Listeners at once, at most"
+          label="Most listeners at once"
           value={cast.most}
           options={MOST.some((m) => m.value === cast.most) ? MOST : [{ value: cast.most, label: String(cast.most) }, ...MOST]}
           onChange={(most) => void run(() => changeBroadcast(libraryId, { most }))}

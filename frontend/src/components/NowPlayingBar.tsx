@@ -60,6 +60,9 @@ import { Tooltip } from './Tooltip'
 import { barGlass } from './looks'
 
 const BAR_HEIGHT = 76
+/** With nothing playing: only room for a line of text and Play on (what there is to carry on
+ * with needs the whole bar). */
+const IDLE_HEIGHT = 48
 
 /**
  * The now-playing bar, at the foot of every page while something is playing or paused (as
@@ -81,15 +84,15 @@ export function NowPlayingBar() {
   const offer = useOffer()
   const idle = !playing && (inPlay || controlling || offer !== null)
   // What's fixed at the foot of the page (the background's button) moves up above the bar.
-  const barShown = playing || idle
+  const height = playing || offer ? BAR_HEIGHT : idle ? IDLE_HEIGHT : 0
   useEffect(() => {
-    document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
+    document.documentElement.style.setProperty('--np-bottom', `${height}px`)
     return () => document.documentElement.style.setProperty('--np-bottom', '0px')
-  }, [barShown])
+  }, [height])
   if (idle) {
     return (
       <>
-        <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
+        <div className="shrink-0 max-md:hidden" style={{ height }} aria-hidden />
         <IdleBar error={player.error} offer={offer} />
       </>
     )
@@ -118,11 +121,15 @@ export function NowPlayingBar() {
  * and the mini window. */
 function IdleBar({ error, offer }: { error: string | null; offer: Offer | null }) {
   return (
-    <section aria-label="Nothing playing" className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden" style={{ height: BAR_HEIGHT }}>
+    <section
+      aria-label="Nothing playing"
+      className="np-in fixed inset-x-0 bottom-0 z-30 max-md:hidden"
+      style={{ height: offer ? BAR_HEIGHT : IDLE_HEIGHT }}
+    >
       <div className={`pop-bar ${barGlass} absolute inset-0 border-t border-border pb-[env(safe-area-inset-bottom)]`}>
-        <div className="flex h-[76px] items-center gap-3 pl-2.5 pr-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-            <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-6" />
+        <div className={`flex ${offer ? 'h-[76px]' : 'h-12'} items-center gap-3 pl-2.5 pr-4`}>
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
+            <Icon d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" className="size-4" />
           </div>
           <p className="shrink-0 text-sm text-muted">Nothing playing</p>
           <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
@@ -505,7 +512,7 @@ function SignalPathPanel({
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+        <h2 className="text-xs font-semibold text-muted">Signal path</h2>
         {onBetterCopy && <BetterCopyButton onClick={onBetterCopy} />}
       </div>
       <ol className="relative space-y-3">

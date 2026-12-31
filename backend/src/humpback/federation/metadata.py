@@ -772,14 +772,14 @@ async def _ask(
     try:
         return got.json()
     except ValueError as exc:
-        raise PairingError(f"{peer.name} gave an answer that can't be read.") from exc
+        raise PairingError(f"{peer.name} sent an answer that can't be read.") from exc
 
 
 def _read_pack(peer: Peer, answer: Any, asked: set[str]) -> tuple[str, str, list[_ClaimIn]]:
     """A pack as a paired server gave it: its text, its signature and its claims, once the
     signature is the server's own and everything in it is what was asked for and reads as it
     should. Raises PairingError otherwise."""
-    unreadable = PairingError(f"{peer.name} gave metadata that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent metadata that can't be read.")
     if not isinstance(answer, dict):
         raise unreadable
     body, signature = answer.get("pack"), answer.get("signature")
@@ -789,7 +789,7 @@ def _read_pack(peer: Peer, answer: Any, asked: set[str]) -> tuple[str, str, list
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
         public.verify(signing.unb64(signature), SIGNS + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave metadata it hadn't signed.") from exc
+        raise PairingError(f"{peer.name} sent metadata it hadn't signed.") from exc
     try:
         read = _PackIn.model_validate_json(body)
     except ValidationError as exc:
@@ -897,9 +897,9 @@ async def _summary(
             return
         bits = base64.b64decode(got.bits, validate=True)
     except (ValidationError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave a summary that can't be read.") from exc
+        raise PairingError(f"{peer.name} sent a summary that can't be read.") from exc
     if not bits or len(bits) > MOST_SUMMARY:
-        raise PairingError(f"{peer.name} gave a summary that can't be read.")
+        raise PairingError(f"{peer.name} sent a summary that can't be read.")
     row.summary, row.summary_hashes, row.summary_version = bits, got.hashes, got.version
 
 
@@ -920,7 +920,7 @@ async def _keep(
 ) -> int:
     """Keep a pack's claims as the paired server's (with who made the pack, when it wasn't
     that server). How many. Raises PairingError when one can't be read."""
-    unreadable = PairingError(f"{peer.name} gave metadata that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent metadata that can't be read.")
     rows = []
     for claim in given:
         try:
@@ -1061,7 +1061,7 @@ async def stop(db: AsyncSession, row: PeerMetadata) -> None:
     row.kept_at = None
     row.problem = (
         f"{row.mismatches} of the {row.checked} answers checked weren't what MusicBrainz says. "
-        "Nothing more is taken from this server."
+        "Nothing more is requested from this server."
     )
     row.summary = row.summary_version = None
 

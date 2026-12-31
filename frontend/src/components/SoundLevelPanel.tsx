@@ -287,7 +287,7 @@ function OutputMeter() {
   return (
     <section aria-label="Output" className="mb-4">
       <h3 className="mb-1.5 flex items-baseline justify-between gap-2 text-xs text-muted">
-        <Help text="What goes out now, live: after the fades, levelling, equaliser and limiter, against full scale (0 dB is the loudest a file can be). The bar is the level (RMS); the line is the peak, held a moment.">
+        <Help text="What goes out now, live: after the fades, levelling, equaliser, and limiter, against full scale (0 dB is the loudest a file can be). The bar is the level (RMS); the line is the peak, held a moment.">
           Output
         </Help>
         <span className="tabular-nums">

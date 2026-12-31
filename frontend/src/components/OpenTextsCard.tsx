@@ -20,7 +20,7 @@ export function OpenTextsCard({ className = '' }: { className?: string }) {
   const now = found.data
   return (
     <Card
-      title="Biographies, reviews and ratings"
+      title="Biographies, reviews, and ratings"
       help={`Servers share the texts they looked up themselves on Wikipedia, Last.fm, Discogs, and CritiqueBrainz. A text is used here only when trusted servers on ${formatCount(now.needed)} unrelated networks share the same text from the same page revision. A few each hour are checked against the sources. Album ratings work the same way, used when the servers’ ratings are close.`}
       className={className}
     >

@@ -158,7 +158,7 @@ export function OfferedFonts() {
           <div className="gap-6 sm:columns-2 lg:columns-3">
             {fonts.data.map((g) => (
               <div key={g.name} className="mb-5 break-inside-avoid">
-                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                <h4 className="mb-1.5 text-[13px] font-semibold text-muted">
                   {g.name} <span className="font-normal">({g.fonts.length})</span>
                 </h4>
                 <ul className="space-y-1">

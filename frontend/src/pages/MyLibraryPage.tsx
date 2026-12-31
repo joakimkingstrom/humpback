@@ -139,7 +139,7 @@ function Start({ libraryId, onWizard, onWay }: { libraryId: number; onWizard: ()
         {way(
           'Build it from what I like',
           analysed
-            ? 'Pick genres and artists, listen to examples, and get the rest by what it sounds like.'
+            ? 'Choose genres and artists, listen to examples, and get the rest by what it sounds like.'
             : 'This needs the sonic analysis, which hasn’t got to your music yet.',
           onWizard,
           <Dots lit={(x, y) => Math.hypot(x - 70, y - 45) < 34 || Math.hypot(x - 170, y - 55) < 26} />,
@@ -516,7 +516,7 @@ function WhatsIn({
       <div className="space-y-3 text-sm">
         {rule.way === 'everything' ? (
           <p className="text-muted">
-            {`Everything on the server${out ? `, except ${formatCount(out)} ${out === 1 ? 'artist' : 'artists'}` : ''}. New artists join automatically${rule.everything.left_out_alike.length ? ', unless they sound a lot like someone you left out that way' : ''}.`}
+            {`Everything on the server${out ? `, except ${formatCount(out)} ${out === 1 ? 'artist' : 'artists'}` : ''}. New artists join automatically${rule.everything.left_out_alike.length ? ', unless they sound a lot like an artist you left out together with similar ones' : ''}.`}
           </p>
         ) : isBuilt(rule) ? (
           <>

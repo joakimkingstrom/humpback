@@ -56,6 +56,9 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     assert first[1]["rules"] == {"queue": "next", "skip": False, "back": False}
     assert first[2]["source"]["kind"] == "rediscover"
 
+    # Each in colours of its own, to be told apart at a glance.
+    assert len({tuple(s["picture_colours"]) for s in first}) == 3
+
     # Deleted, a ready-made one stays gone.
     assert (await owner.delete(f"{url}/{first[1]['id']}", headers=CSRF)).status_code == 204
     assert len((await owner.get(url)).json()) == 2

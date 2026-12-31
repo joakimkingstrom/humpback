@@ -24,6 +24,12 @@ export function useRoomForBackgrounds(): boolean {
   return useMedia('(min-width: 768px)')
 }
 
+/** Whether the window is wider than a phone's, but too narrow for the header's pages side by
+ * side with its buttons. */
+export function useTightHeader(): boolean {
+  return useMedia('(min-width: 768px) and (max-width: 1039px)')
+}
+
 /** Whether the window is a phone's (under Tailwind's md). */
 export function usePhone(): boolean {
   return useMedia('(max-width: 767px)')

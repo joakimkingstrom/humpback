@@ -184,7 +184,7 @@ export function Select<T extends string | number>({
             return (
               <li key={String(option.value)} role="presentation">
                 {heading && (
-                  <div role="presentation" className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  <div role="presentation" className="px-2 pb-1 pt-2 text-xs font-semibold text-muted">
                     {heading}
                   </div>
                 )}

@@ -116,9 +116,9 @@ export function patternSvg(kind: PatternKind, base: string, a: string, b: string
 export function rewindBackground(index: number, key: string, colour: string, nextColour: string): Pattern {
   const kind = KINDS[index % KINDS.length]
   // Darkened, so the white text on top stays readable whatever the covers' colours.
-  const base = mix(colour, '#000000', 0.62)
-  const a = mix(colour, '#000000', 0.46)
-  const b = mix(nextColour, '#000000', 0.4)
+  const base = mix(colour, '#000000', 0.52)
+  const a = mix(colour, '#000000', 0.34)
+  const b = mix(nextColour, '#000000', 0.28)
   const { svg, tile } = patternSvg(kind, base, a, b, key)
   return {
     backgroundColor: base,

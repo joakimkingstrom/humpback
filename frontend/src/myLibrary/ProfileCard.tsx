@@ -20,7 +20,7 @@ export function MyLibraryCard() {
         <p className="text-sm text-muted">
           Choose which of the server’s artists are yours, and your lists, search, and radios keep to them.{' '}
           <Link to="/library/mine" className="text-accent hover:underline">
-            Make a library of my own
+            Create a library of my own
           </Link>
         </p>
       )}

@@ -91,7 +91,7 @@ function ArtworkBody({
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap gap-6">
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">In the folder</h3>
+          <h3 className="text-[13px] font-semibold text-muted">In the folder</h3>
           <div className="flex flex-wrap gap-3">
             {art.folder_images.length ? (
               art.folder_images.map((i) => (
@@ -109,7 +109,7 @@ function ArtworkBody({
           </div>
         </section>
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">In the tracks</h3>
+          <h3 className="text-[13px] font-semibold text-muted">In the tracks</h3>
           <div className="flex flex-wrap gap-3">
             {art.covers.map((c) => (
               <Picture
@@ -198,7 +198,7 @@ function ArtworkBody({
           {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         </div>
       ) : (
-        <p className="text-xs text-muted">Turn on Allow changing files (Settings → Library → Scans) to embed or save covers.</p>
+        <p className="text-xs text-muted">Turn on Allow changing files (Settings → Library → Folders) to embed or save covers.</p>
       )}
     </div>
   )

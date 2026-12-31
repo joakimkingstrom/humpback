@@ -35,3 +35,6 @@ export function ratingText(rating: number, { scale }: RatingScale): string {
   if (scale === 'thumbs') return liked(rating) ? 'Liked' : 'Disliked'
   return `${starsText(rating)} ★`
 }
+
+/** How strong an empty star is: seen, but not taken for a filled one. */
+export const EMPTY_STAR = 0.38

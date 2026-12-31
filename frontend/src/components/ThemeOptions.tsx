@@ -49,12 +49,12 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
   return (
     <div className="space-y-4 text-sm">
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Theme</p>
+        <p className="text-[13px] font-semibold text-muted">Theme</p>
         <ThemeToggle choice={choice} onChoose={choose} />
       </div>
       <Background glowing={glows(name)} />
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Style</p>
+        <p className="text-[13px] font-semibold text-muted">Style</p>
         {/* (A few side by side; more, the person's own themes say, in a list.) */}
         {styles.length <= 3 ? (
           <Segmented
@@ -157,8 +157,8 @@ function Background({ glowing }: { glowing: boolean }) {
   const speed = prefs?.backdrop_speed ?? (covers ? background.speed : 'normal')
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-        <Help text="Dark and Light glow with the colours of the cover playing: darker ones in Dark, paler ones in Light. A cover with only black, grey and white keeps the theme’s own background, as does stopping. Black and White are plain, unless covers are behind them.">
+      <p className="text-[13px] font-semibold text-muted">
+        <Help text="Dark and Light glow with the colours of the cover playing: darker ones in Dark, paler ones in Light. A cover with only black, grey, and white keeps the theme’s own background, as does stopping. Black and White are plain, unless covers are behind them.">
           Background
         </Help>
       </p>

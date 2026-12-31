@@ -20,6 +20,23 @@ it('draws a country’s flag (not an emoji), beside a name and across a panel’
   expect((flag.parentElement as HTMLElement).style.bottom).toBe('76px')
 })
 
+it('draws an artist’s own flag in place of their country’s, known or not', async () => {
+  const { container } = render(
+    <>
+      <FlagIcon code="SE" own="hif" />
+      <FlagIcon own="hif" />
+      <FlagArea>
+        <FlagBackdrop code="SE" own="hif" />
+      </FlagArea>
+    </>,
+  )
+  const own = screen.getByRole('img', { name: 'Hammarby IF' }).getAttribute('src')
+  expect(own).toMatch(/hif|svg/)
+  expect(screen.getByRole('img', { name: 'From Sweden' }).getAttribute('src')).toBe(own)
+  expect((await screen.findByTestId('flag-backdrop')).style.backgroundImage).toContain(own)
+  expect(container.querySelectorAll('img')).toHaveLength(2)
+})
+
 it('draws nothing for a country it has no flag for', () => {
   const { container } = render(
     <>

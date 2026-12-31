@@ -198,7 +198,7 @@ class PlayerSettings(BaseModel):
         description="Play mode: how big an artist's logo is in the header of their page.",
     )
     hide_artist_picture: bool = Field(
-        default=False,
+        default=True,
         description="Play mode: leave the artist's round picture off their page when its "
         "header has a picture (with their logo or their name on it).",
     )

@@ -46,7 +46,7 @@ afterEach(() => {
 it('says how many texts came from other servers and how many must give the same', async () => {
   serve()
   expect(await screen.findByText(/12 texts here are from other servers/)).toBeTruthy()
-  expect(await helpOf('Biographies, reviews and ratings')).toMatch(/servers on 3 unrelated networks/)
+  expect(await helpOf('Biographies, reviews, and ratings')).toMatch(/servers on 3 unrelated networks/)
   expect(screen.getByText(/texts for 310 of the 900 artists and albums/)).toBeTruthy()
   expect(screen.getByText('2,400 so far')).toBeTruthy()
 })

@@ -249,7 +249,7 @@ async def test_a_paired_servers_texts_and_ratings_come_first_and_are_checked(
         row = await db.get(PeerExchange, (peer, TEXTS))
         assert row is not None and row.evidence[0]["key"] == f"wikipedia:{RECORD}"
 
-    # Too much of it wrong: nothing more is taken from it, and what it gave is taken out.
+    # Too much of it wrong: nothing more is requested from it, and what it gave is taken out.
     now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         assert await friends_texts.judge(db, by, "wikipedia:x", "a", "b", now) is None
@@ -259,7 +259,7 @@ async def test_a_paired_servers_texts_and_ratings_come_first_and_are_checked(
     assert kind["stopped_at"] is not None and kind["held"] == 0
     assert kind["problem"] == (
         "3 of the 4 texts held up against the source weren't what the source has. What it "
-        "gave is taken out, and nothing more is taken from it."
+        "shared is removed, and nothing more is requested from it."
     )
     assert await _rated() == {"critiquebrainz": (7.9, False, None)}
     await _taken()

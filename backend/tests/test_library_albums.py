@@ -6,7 +6,10 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album, ItemTag, Tag
 from tests.fakes import FakePlex
 from tests.own import owner_with_own_library
 
@@ -72,6 +75,26 @@ async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
     # Paged.
     page = await albums(offset=2, limit=1)
     assert ([a["title"] for a in page["items"]], page["total"]) == (["OK Computer OKNOTOK"], 4)
+
+
+async def test_an_artists_most_typical_tags_come_first(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_own_library(app)
+    async with get_sessionmaker()() as db:
+        library_id = await db.scalar(select(Album.library_id).where(Album.item_key == 200))
+        assert library_id
+        # Zeuhl on both of Radiohead's albums, Ambient on the artist alone.
+        for name, items in (("Zeuhl", (100, 200, 201)), ("Ambient", (100,))):
+            tag = Tag(library_id=library_id, kind="genre", name=name)
+            db.add(tag)
+            await db.flush()
+            db.add_all(ItemTag(library_id=library_id, item_key=i, tag_id=tag.id) for i in items)
+        await db.commit()
+    base = f"/api/libraries/{sid}/library"
+    for page in ("artists/100", "albums/200"):
+        tags = (await owner.get(f"{base}/{page}")).json()["tags"]
+        genres = [t["name"] for t in tags if t["kind"] == "genre"]
+        assert genres[0] == "Zeuhl" and "Rock" in genres
+        assert "Ambient" not in genres or genres[-1] == "Ambient"
 
 
 async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:

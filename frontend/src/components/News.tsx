@@ -13,7 +13,7 @@ import {
   useSwitchNews,
   useSwitchSuggested,
 } from '../api/news'
-import { formatRelative } from '../format'
+import { formatList, formatRelative } from '../format'
 import { Removable } from './Removable'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
@@ -102,10 +102,10 @@ export function NewsList({ libraryId, artists = false }: { libraryId: number; ar
             </a>
             {s.artists.length > 0 && (
               <span className="absolute right-1 top-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-                <Tooltip content={`No more news about ${listed(s.artists.map((a) => a.name))}`}>
+                <Tooltip content={`No more news about ${formatList(s.artists.map((a) => a.name))}`}>
                   <button
                     type="button"
-                    aria-label={`No more news about ${listed(s.artists.map((a) => a.name))}`}
+                    aria-label={`No more news about ${formatList(s.artists.map((a) => a.name))}`}
                     disabled={save.isPending}
                     onClick={() => noMore(s.artists.map((a) => a.name))}
                     className="grid size-7 place-items-center rounded-md text-muted hover:bg-border hover:text-text"
@@ -130,11 +130,6 @@ export function NewsList({ libraryId, artists = false }: { libraryId: number; ar
       </ul>
     </div>
   )
-}
-
-/** "Blur", "Blur and Pulp", "Blur, Pulp and Suede". */
-function listed(names: string[]) {
-  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 /** A news widget's cog: the sources your news comes from, each on or off, and the
@@ -290,7 +285,7 @@ export function NewsAdminCard() {
       }
     >
       <div className={`text-sm ${enabled ? '' : 'pointer-events-none opacity-50'}`}>
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Everyone&rsquo;s feeds</p>
+        <p className="mb-1 text-[13px] font-semibold text-muted">Everyone&rsquo;s feeds</p>
         <ul className="divide-y divide-border" aria-label="Everyone’s feeds">
           {feeds.map((f) => (
             <FeedLine key={f.suggested ?? f.id} feed={f}>

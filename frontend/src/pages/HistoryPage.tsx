@@ -74,7 +74,7 @@ export function ListensPage() {
           <p className="text-sm text-muted">
             No scrobbles yet. What you play shows up here, and you can import your Last.fm or ListenBrainz history on{' '}
             <Link to="/settings/you/data/scrobbles" className="text-accent underline">
-              Settings → Import &amp; Export → History
+              Settings → Import &amp; Export → Scrobbles
             </Link>
             .
           </p>

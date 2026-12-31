@@ -19,6 +19,7 @@ from sqlalchemy import select, update
 
 from humpback import broadcasts, origins, sharing
 from humpback.api.routes.broadcasts import SAVE_EVERY, _counted, broadcast_line
+from humpback.artist_flags import FLAGS
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
@@ -565,7 +566,9 @@ async def test_about_and_lyrics(
     _, _, queue, token = await _on_air(app, plex, folder)
     first, second = (i["item_id"] for i in queue["items"])
     async with get_sessionmaker()() as db:
-        await db.execute(update(Artist).values(summary="A band from Oxfordshire."))
+        await db.execute(
+            update(Artist).values(summary="A band from Oxfordshire.", mbid=next(iter(FLAGS)))
+        )
         await db.commit()
     stranger = client_for(app)
     tracks = f"/api/broadcast/{token}/tracks"
@@ -579,6 +582,7 @@ async def test_about_and_lyrics(
         "url": None,
         "licence": None,
     }
+    assert said["flag"] == "hif"
     # Nothing of whose library it is.
     assert not {"plays", "user_rating", "your_listens", "item_key"} & set(said)
     assert (await stranger.get(f"{tracks}/{second}/about")).status_code == 200

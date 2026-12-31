@@ -253,7 +253,7 @@ def _read(
     """A bucket's page as a server gave it: the pack's text, its signature, its claims and
     the key to go on after. PairingError when it isn't signed by the server, or isn't what
     was asked for."""
-    unreadable = PairingError(f"{server.name} gave answers that can't be read.")
+    unreadable = PairingError(f"{server.name} sent answers that can't be read.")
     if not isinstance(answer, dict):
         raise unreadable
     body, signature, more = answer.get("pack"), answer.get("signature"), answer.get("next")
@@ -263,7 +263,7 @@ def _read(
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(server.public_key))
         public.verify(signing.unb64(signature), metadata.SIGNS + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{server.name} gave answers it hadn't signed.") from exc
+        raise PairingError(f"{server.name} sent answers it hadn't signed.") from exc
     try:
         read = metadata._PackIn.model_validate_json(body)
     except ValidationError as exc:
@@ -293,7 +293,7 @@ async def _keep(
     now: dt.datetime,
 ) -> int:
     """Keep a server's answers to what this one wants, apart and unused. How many."""
-    unreadable = PairingError(f"{server.name} gave answers that can't be read.")
+    unreadable = PairingError(f"{server.name} sent answers that can't be read.")
     if not given:
         return 0
     full = set(

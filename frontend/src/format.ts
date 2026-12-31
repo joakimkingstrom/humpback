@@ -91,17 +91,14 @@ export function formatBytes(bytes: number): string {
 }
 
 const TIME_UNITS: [string, number][] = [
-  ['y', 525_960], // minutes in a year of 365.25 days
-  ['mo', 43_830], // a twelfth of that
-  ['w', 10_080],
-  ['d', 1_440],
-  ['h', 60],
-  ['m', 1],
+  ['year', 525_960], // minutes in a year of 365.25 days
+  ['month', 43_830], // a twelfth of that
+  ['week', 10_080],
+  ['day', 1_440],
+  ['hour', 60],
+  ['minute', 1],
 ]
 
-/** Listening time in its two biggest units: 5,400,000 ms → "1 h 30 m"; past a day "3 d 4 h",
- * then weeks, months and years ("2 w 3 d", "4 mo 1 w", "1 y 2 mo"). A zero second unit is
- * left out ("2 d"). */
 /** How long something will take, roughly: "about 40 minutes", "about 9 hours", "about 2 days". */
 export function formatAbout(seconds: number): string {
   const minutes = seconds / 60
@@ -112,15 +109,20 @@ export function formatAbout(seconds: number): string {
   return `about ${Math.round(hours / 24)} days`
 }
 
+/** Listening time in its two biggest units: 5,400,000 ms → "1 h 30 m"; from a day in words,
+ * as "1 w 5 d" takes some working out: "3 days 4 hours", "1 week 5 days", "4 months". A zero
+ * second unit is left out. */
 export function formatListeningTime(ms: number): string {
   const minutes = Math.round(ms / 60_000)
   const first = TIME_UNITS.findIndex(([, size]) => minutes >= size)
   if (first === -1 || first === TIME_UNITS.length - 1) return `${minutes} m`
   const [name, size] = TIME_UNITS[first]
   const [nextName, nextSize] = TIME_UNITS[first + 1]
+  const said = (n: number, unit: string) =>
+    unit === 'minute' || name === 'hour' ? `${n} ${unit[0]}` : `${formatCount(n)} ${unit}${n === 1 ? '' : 's'}`
   const whole = Math.floor(minutes / size)
   const rest = Math.floor((minutes - whole * size) / nextSize)
-  return rest ? `${formatCount(whole)} ${name} ${rest} ${nextName}` : `${formatCount(whole)} ${name}`
+  return rest ? `${said(whole, name)} ${said(rest, nextName)}` : said(whole, name)
 }
 
 /** Change vs a previous value: "+12%", "−8%", or null when there's nothing to compare. */

@@ -203,7 +203,9 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
   const slide = slides[index]
   const next = slides[Math.min(last, index + 1)]
   // A pattern in the period's cover colours, a different kind on each slide.
-  const background = slide ? rewindBackground(index, slide.key, slide.colour, next?.colour ?? slide.colour) : { backgroundColor: '#17181c' }
+  const background = slide
+    ? rewindBackground(index, slide.key, slide.colour, next?.colour ?? slide.colour)
+    : { backgroundColor: 'color-mix(in srgb, var(--color-accent) 30%, #0b1018)' }
 
   return createPortal(
     <div

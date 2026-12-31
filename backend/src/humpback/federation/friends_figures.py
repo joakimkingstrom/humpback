@@ -75,7 +75,7 @@ def _read(peer: Peer, name: str, given: Any, now: dt.datetime) -> tuple[str, str
     """One of a paired server's records, once it's signed with its key and reads as that
     record: the text, the signature, and when it was made. PairingError otherwise."""
     module, most = RECORDS[name]
-    unreadable = PairingError(f"{peer.name} gave figures that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent figures that can't be read.")
     if not isinstance(given, dict):
         raise unreadable
     body, signature = given.get("record"), given.get("signature")
@@ -85,7 +85,7 @@ def _read(peer: Peer, name: str, given: Any, now: dt.datetime) -> tuple[str, str
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
         public.verify(signing.unb64(signature), module.SIGNS + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave figures it hadn't signed.") from exc
+        raise PairingError(f"{peer.name} sent figures it hadn't signed.") from exc
     found = module.read(body)
     if found is None or found[0].signer != peer.key_id:
         raise unreadable
@@ -108,7 +108,7 @@ async def take(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Peer
     try:
         answer = await metadata._ask(http, me, peer, PATH)
         if not isinstance(answer, dict):
-            raise PairingError(f"{name} gave figures that can't be read.")
+            raise PairingError(f"{name} sent figures that can't be read.")
         found = {
             kind: _read(peer, kind, answer[kind], now)
             for kind in RECORDS

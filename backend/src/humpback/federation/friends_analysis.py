@@ -183,7 +183,7 @@ class _PackIn(open_analysis._Given):
 async def _summary(http: httpx.AsyncClient, me: OurKey, peer: Peer, row: PeerExchange) -> bool:
     """The paired server's summary, fetched again when it has changed. Whether it had."""
     query = f"known={row.summary_version}" if row.summary_version and row.summary else ""
-    unreadable = PairingError(f"{peer.name} gave a summary of its analysis that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent a summary of its analysis that can't be read.")
     try:
         got = _SummaryIn.model_validate(
             await metadata._ask(http, me, peer, SUMMARY_PATH, query=query)
@@ -205,7 +205,7 @@ async def _summary(http: httpx.AsyncClient, me: OurKey, peer: Peer, row: PeerExc
 def _read_pack(peer: Peer, answer: Any) -> _PackIn:
     """A pack as a paired server gave it, once the signature is the server's own and it
     reads as it should. Raises PairingError otherwise."""
-    unreadable = PairingError(f"{peer.name} gave analysis that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent analysis that can't be read.")
     if not isinstance(answer, dict):
         raise unreadable
     body, signature = answer.get("pack"), answer.get("signature")
@@ -215,7 +215,7 @@ def _read_pack(peer: Peer, answer: Any) -> _PackIn:
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
         public.verify(signing.unb64(signature), SIGNS + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave analysis it hadn't signed.") from exc
+        raise PairingError(f"{peer.name} sent analysis it hadn't signed.") from exc
     try:
         read = _PackIn.model_validate_json(body)
     except ValidationError as exc:

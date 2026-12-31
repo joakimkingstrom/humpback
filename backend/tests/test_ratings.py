@@ -239,7 +239,7 @@ async def test_nothing_is_rated_in_a_plex_library(app: FastAPI, plex: FakePlex) 
         f"/api/libraries/{sid}/ratings", json={"item_key": 303, "rating": 4}, headers=CSRF
     )
     assert refused.status_code == 409, refused.text
-    assert "bring it over" in refused.json()["detail"]
+    assert "import it into" in refused.json()["detail"]
     assert (await owner.post(f"/api/libraries/{sid}/ratings/undo", headers=CSRF)).status_code == 409
     album = (await owner.get(f"/api/libraries/{sid}/library/albums/201")).json()
     assert {t["title"]: t["user_rating"] for t in album["tracks"]}["Lucky"] is None
