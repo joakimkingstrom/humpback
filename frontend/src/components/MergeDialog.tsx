@@ -83,7 +83,7 @@ export function MergeDialog({
     return (
       <Dialog
         title="Which one should be used?"
-        subtitle={`The other ${what}’s ${kind === 'artist' ? 'albums' : 'tracks'} become part of it. It keeps its name, its picture and its details.`}
+        subtitle={`The other ${what}’s ${kind === 'artist' ? 'albums' : 'tracks'} become part of it. It keeps its name, its picture, and its details.`}
         onClose={onClose}
       >
         <div className="space-y-3 text-sm">

@@ -13,7 +13,7 @@ import {
   type ImportPart,
 } from '../api/hooks'
 import { useSyncStatus } from '../api/library'
-import { formatRelative } from '../format'
+import { formatList, formatRelative } from '../format'
 import { useHoldStep } from '../getStarted'
 import { closeImportWizard, minimiseImportWizard, tellImportDoing, useImportWizard } from '../importWizard'
 import { ARTIST_PICTURES, AvailableServers, SectionPicker } from '../pages/LibrariesPage'
@@ -57,10 +57,6 @@ const PARTS: { id: ImportPart; label: string; about?: string }[] = [
   { id: 'pictures', label: 'Artists’ pictures', about: 'Plex’s picture of each artist, and the large one on their page.' },
 ]
 const ALL = PARTS.map((p) => p.id)
-
-/** "a, b and c". */
-const listed = (things: string[]) =>
-  things.length > 1 ? `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}` : (things[0] ?? '')
 
 export function ImportWizard() {
   const { open, minimised } = useImportWizard()
@@ -127,7 +123,7 @@ function usePlexImport(onBrought?: () => void) {
       <div key="bring" className="space-y-4 text-sm">
         <p className="text-muted">
           Choose what to import from {server.name} into the music folder&rsquo;s library. Tracks are matched by their files, or by artist,
-          album and title. Nothing is removed on either side, so you can import again.
+          album, and title. Nothing is removed on either side, so you can import again.
         </p>
         {library.isPending ? (
           <Spinner small />
@@ -328,9 +324,9 @@ function Connect({
 type Came = Schemas['OwnImportLastOut']
 const asked = (came: Came, part: ImportPart) => (came.parts ?? ALL).includes(part)
 
-/** "2 ratings, 1 play count and 4 playlists": what came, of the parts asked for. */
+/** "2 ratings, 1 play count, and 4 playlists": what came, of the parts asked for. */
 function brought(came: Came): string {
-  return listed(
+  return formatList(
     [
       asked(came, 'ratings') && count(came.ratings, 'rating'),
       asked(came, 'plays') && count(came.played, 'play count'),
