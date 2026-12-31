@@ -1316,3 +1316,19 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
+
+/* The gig map's zoom buttons, in the theme's colours (MapLibre's own are white). */
+.maplibregl-map .maplibregl-ctrl-group {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-border);
+}
+.maplibregl-map .maplibregl-ctrl-group button:not(:disabled):hover {
+  background: var(--color-surface-2);
+}
+:root:not([data-theme='light']) .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}

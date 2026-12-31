@@ -70,7 +70,7 @@ export function QueueList({
     <div data-pointers="" className="flex min-h-full flex-col">
       {heading && (
         <div ref={head} className={`sticky -top-2 z-[1] -mx-2 -mt-2 ${panelBar} px-4`}>
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-muted">
             {player.label ? `Queue · ${player.label}` : 'Queue'}
           </span>
           <Tooltip content={pinned ? 'Unpin' : 'Pin to the side'}>

@@ -21,12 +21,12 @@ A self-hosted music server and player for your own folders of music. Several peo
   - Your library as tiles, and as a table of tracks.
   - Now Playing, with lyrics and karaoke.
   - Gapless fades, casting, and keyboard shortcuts.
-  - Radio stations of your own, with DJs.
+  - Radios of your own, with DJs.
 - **Other apps**: your library also plays in any Subsonic or OpenSubsonic app, such as Symfonium or Feishin. Create a password for each in your profile.
 - **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other. It becomes part of their library, and plays straight from yours.
 - **Metadata, your way**: genres, release dates, labels, release types, countries, and band members, from MusicBrainz. Friends' servers share what they've looked up, so each thing is looked up only once.
   - You choose field by field: never, fill blanks, suggest, or replace.
-  - Titles are only ever suggested, and your files aren't changed.
+  - Titles are only ever suggested. Your files aren't changed unless you ask for it.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture. They open it as a link in their browser.
 - **Rate**: swipe cards on a phone, rate fifteen at a time on a computer, or play Guess the intro. You rate tracks, albums, and artists, and your ratings are your own.
 - **History**: every scrobble, and what you import from Last.fm and ListenBrainz.
@@ -38,10 +38,10 @@ A self-hosted music server and player for your own folders of music. Several peo
 
 | | |
 | --- | --- |
-| ![Now playing, with synced lyrics](docs/screenshots/now-playing.png) | ![Recording a mix tape](docs/screenshots/mixtape.png) |
-| ![The Tracks page](docs/screenshots/tracks.png) | ![The station editor, with its DJs](docs/screenshots/station.png) |
+| ![Now playing: the cover, and the progress curve](docs/screenshots/now-playing.png) | ![Recording a mix tape](docs/screenshots/mixtape.png) |
+| ![The Tracks page](docs/screenshots/tracks.png) | ![The radio editor, with its DJs](docs/screenshots/station.png) |
 
-<sub>All screenshots are from made-up music (`npm run screenshots` in `frontend/`).</sub>
+<sub>The listening history in the screenshots is made up. Album covers and artist pictures belong to their owners.</sub>
 
 ## Running with Docker
 
@@ -100,7 +100,7 @@ Compose pulls Humpback's published images from the GitHub Container Registry, on
 
 Each image holds only what its service uses. They're "distroless": Python, the libraries Humpback needs, and Humpback, with no shell or package manager. So `docker compose exec frontend humpback …` works, but a shell doesn't.
 
-They follow the releases: the `stable` tag is always the newest. To stay on one, set `HUMPBACK_VERSION` in `.env` to its version (`0.3.2131`, say).
+They follow the releases: the `stable` tag is always the newest. To stay on one, set `HUMPBACK_VERSION` in `.env` to its version (such as `0.6.2769`).
 
 To update, pull the newer images and start again:
 
@@ -158,7 +158,7 @@ Everyone has an account of their own, with a name and a password. Passkeys and y
 
 ### Coming from Plex
 
-**Get started** can import a Plex library once: ratings, play counts, playlists, radio stations, and what Plex knows about your artists and albums. Admins import everything, and everyone else their own ratings and play counts. Nothing else needs Plex.
+**Get started** can import a Plex library once: ratings, play counts, playlists, radios, and what Plex knows about your artists and albums. Admins import everything, and everyone else their own ratings and play counts. Nothing else needs Plex.
 
 ## Development
 
@@ -196,9 +196,11 @@ cd frontend && npm run lint && npm run format:check && npm run typecheck && npm 
 
 There's more for developers in [`docs/`](docs): the [architecture](docs/architecture.md), [how the features work](docs/how-it-works.md), and [ideas](docs/ideas.md).
 
-**Screenshots** for the website and this README come from the app with its API mocked, with made-up music and drawn covers, never a real library.
+**Screenshots** in this README and on the website are from a real server, signed in as a demo user with made-up scrobbles, ratings, and gigs. They never show the size of the library, the address of the server, or anything about a real listener.
 
-- `cd frontend && npm run screenshots` saves them in `frontend/screenshots-out/`.
+To see a change without a server, the app can also run with its API mocked, on made-up music with drawn covers:
+
+- `cd frontend && npm run screenshots` saves screenshots in `frontend/screenshots-out/`.
 - It needs Chrome. On anything but macOS, set `CHROME` to its path.
 - The mocks are in `frontend/scripts/screenshots/mocks.tsx`.
 
@@ -206,7 +208,7 @@ A pull request that changes a feature comes with an update to the [documentation
 
 ### Versions and releases
 
-Every image built from `main` gets the next version number (`0.2.<commits>`), shown in **Settings → About**. Each release has the API's `openapi.json` attached, and the website's API reference is made from it.
+Every image built from `main` gets the next version number (`0.6.<commits>`), shown in **Settings → About**. Each release has the API's `openapi.json` attached, and the website's API reference is made from it.
 
 ## Credits
 

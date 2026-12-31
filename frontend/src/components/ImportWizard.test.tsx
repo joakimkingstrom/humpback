@@ -144,7 +144,7 @@ it('imports, can be put away while the pictures come, and picks up where it was'
   fireEvent.click(await screen.findByRole('button', { name: 'Import from Home' }))
   expect(
     await screen.findByText(
-      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, similar artists for 3 artists and styles, moods, a release type, a biography or a review for 7 albums and artists came over/,
+      /3 of Home’s 6 tracks are here too. 2 ratings, 1 play count, 4 playlists, similar artists for 3 artists, and styles, moods, a release type, a biography, or a review for 7 albums and artists came over/,
     ),
   ).toBeTruthy()
   expect(current()).toBe('4. Done')
@@ -153,7 +153,7 @@ it('imports, can be put away while the pictures come, and picks up where it was'
   expect(sent).toEqual([['ratings', 'plays', 'playlists', 'similar', 'about', 'pictures']])
   // The tracks nothing came over for, when asked for.
   fireEvent.click(screen.getByRole('button', { name: 'Show the tracks that aren’t here' }))
-  expect(await screen.findByText(/3 tracks of Home’s are no matching track here/)).toBeTruthy()
+  expect(await screen.findByText(/3 tracks of Home’s have no matching track here/)).toBeTruthy()
   const left = within(screen.getByRole('list', { name: 'Tracks that aren’t here' }))
   expect(left.getByText('Portishead · Dummy · Roads')).toHaveAttribute('title', '/data/music/Portishead/Dummy/08 Roads.flac')
   expect(left.getByText('Untitled')).toBeTruthy()
@@ -175,7 +175,7 @@ it('imports, can be put away while the pictures come, and picks up where it was'
   show()
   expect(await bell().findByText('Done')).toBeTruthy()
   fireEvent.click(bell().getByRole('button', { name: 'Open' }))
-  expect(await screen.findByText('The pictures of 5 artists came over too.')).toBeTruthy()
+  expect(await screen.findByText('The pictures of 5 artists were imported too.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(localStorage.getItem('humpback-import')).toBeNull()

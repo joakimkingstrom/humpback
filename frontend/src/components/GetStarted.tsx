@@ -96,14 +96,14 @@ function steps(admin: boolean, own: Own): Step[] {
       id: 'history',
       name: 'Import scrobbles',
       about:
-        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Choose where it is; once it’s importing, go on whenever you like. Nothing to bring: skip this.',
+        'What you’ve played before, wherever it was scrobbled: for your stats, and for the analysis to start with what you play most. Choose where it is; once it’s importing, go on whenever you like. If you have nothing to import, skip this.',
       body: <ScrobbleImports />,
     },
     admin && {
       id: 'analysis',
       name: 'Sonic analysis',
       about:
-        'Humpback’s analyser listens to every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (the sonic profile). A quick pass gets the DJs and radios going first, then a thorough pass improves them. A large library takes a long time.',
+        'Humpback’s analyser processes every track, so the DJs and radios know what to play next and smooth fades work. It runs in its own container (the sonic profile). A quick pass gets the DJs and radios going first, then a thorough pass improves them. A large library takes a long time.',
       body: <Analyser />,
     },
     admin && {
@@ -116,7 +116,7 @@ function steps(admin: boolean, own: Own): Step[] {
     {
       id: 'done',
       name: 'Finished',
-      about: 'That’s the setting up. All of it is in Settings too, whenever you want to change it.',
+      about: 'Everything is set up. You can change any of it later in Settings.',
       body: (
         <div className={cardGrid}>
           {admin && <AnalysisStart />}
@@ -125,7 +125,7 @@ function steps(admin: boolean, own: Own): Step[] {
               <li>Your music folder: Settings → Library → Folders.</li>
               <li>Your history, in and out: Settings → Import &amp; Export.</li>
               {admin && <li>The analysis, and improving it with your own dials: Settings → Sonic analysis.</li>}
-              <li>Other apps (Symfonium, Feishin and the like), and passkeys: Settings → Account.</li>
+              <li>Other apps (Symfonium, Feishin, and the like), and passkeys: Settings → Account.</li>
             </ul>
           </Card>
         </div>

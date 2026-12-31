@@ -73,7 +73,7 @@ export function NetworkMapCard({ className = '', paired = false }: { className?:
   return (
     <Card
       title="Gaps in this library"
-      help={`Kinds of music ${on ? 'the network has' : 'the paired servers this one takes library shapes from have'} much more of than this library, based on how each library’s albums are spread over a shared map of sound. Worked out on this server and never sent anywhere.`}
+      help={`Kinds of music ${on ? 'the network has' : 'the paired servers this one requests library shapes from have'} much more of than this library, based on how each library’s albums are spread over a shared map of sound. Worked out on this server and never sent anywhere.`}
       className={className}
     >
       <div className="space-y-3 text-sm">
@@ -85,7 +85,7 @@ export function NetworkMapCard({ className = '', paired = false }: { className?:
           </p>
         ) : now.servers < now.needed ? (
           <p className="text-muted">
-            {`${formatCount(now.tracks)} tracks of ${formatCount(now.albums)} albums placed on the map. Gaps show once ${formatCount(now.needed)} ${them} have given their library’s shape: ${formatCount(now.servers)} so far`}
+            {`${formatCount(now.tracks)} tracks of ${formatCount(now.albums)} albums placed on the map. Gaps show once ${formatCount(now.needed)} ${them} have shared their library’s shape: ${formatCount(now.servers)} so far`}
             {now.waiting > 0
               ? `, and ${formatCount(now.waiting)} more that ${now.waiting === 1 ? 'hasn’t' : 'haven’t'} earned trust yet.`
               : '.'}
@@ -104,7 +104,7 @@ export function NetworkMapCard({ className = '', paired = false }: { className?:
         <SwitchRow
           className="border-t border-border pt-3"
           label="Share your library’s shape"
-          help={`${on ? 'Servers that meet this one, and the paired servers it gives its library shape to, are' : 'The paired servers this one gives its library shape to are'} sent what share of its albums falls in each of the map’s ${formatCount(now.cells)} parts, once a day. It shows what kinds of music there’s a lot of here, never which albums, artists, or tracks.`}
+          help={`${on ? 'Servers that meet this one, and the paired servers it shares its library shape with, are' : 'The paired servers this one shares its library shape with are'} sent what share of its albums falls in each of the map’s ${formatCount(now.cells)} parts, once a day. It shows what kinds of music there’s a lot of here, never which albums, artists, or tracks.`}
           on={now.shared}
           onChange={(on) => set.mutate(on)}
           disabled={set.isPending}

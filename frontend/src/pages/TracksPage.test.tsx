@@ -193,11 +193,11 @@ it('filters, searches, and plays from a track', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Decade' }))
   fireEvent.click(screen.getByRole('option', { name: '1990s' }))
   await waitFor(() => expect([last().get('year_from'), last().get('year_to')]).toEqual(['1990', '1999']))
-  fireEvent.click(screen.getByRole('button', { name: 'Genre, style or mood' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Genre, style, or mood' }))
   fireEvent.click(await screen.findByRole('option', { name: 'Trip Hop' }))
   await waitFor(() => expect(last().getAll('tag')).toEqual(['7']))
   expect(screen.getByRole('button', { name: 'Not Trip Hop' })).toBeTruthy()
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists, or albums' }), { target: { value: 'tear' } })
   await waitFor(() => expect(last().get('q')).toBe('tear'))
 
   fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
@@ -226,7 +226,7 @@ it('keeps a filter chosen while the search is still waiting to apply', async () 
   const table = await show()
   await within(table).findByText('Angel')
   // (The search waits a moment after typing; a filter chosen meanwhile stays.)
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists, or albums' }), { target: { value: 'tear' } })
   fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
   fireEvent.click(screen.getByRole('option', { name: 'Synced lyrics' }))
   await waitFor(() => expect(last().get('q')).toBe('tear'))
@@ -481,6 +481,26 @@ it('shows where each track’s artist is from', async () => {
   } finally {
     rows[0] = track(0, 'Angel')
   }
+})
+
+it('widens the columns still as narrow as they once started, and leaves chosen widths alone', async () => {
+  prefs = {
+    tracks_view: {
+      sort: 'artist',
+      desc: false,
+      then: [],
+      columns: [
+        { id: 'title', width: 300 },
+        { id: 'year', width: 72 },
+        { id: 'length', width: 80 },
+        { id: 'plays', width: 88 },
+      ],
+    },
+  }
+  const table = await show()
+  await within(table).findByText('Angel')
+  fireEvent.click(within(table).getByRole('button', { name: 'Scrobbles' }))
+  await waitFor(() => expect(savedView().columns.map((c) => c.width)).toEqual([300, 88, 80, 112]))
 })
 
 it('shows whose album each track is on beside who it’s by', async () => {

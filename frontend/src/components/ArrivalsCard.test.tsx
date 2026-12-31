@@ -55,7 +55,7 @@ afterEach(() => {
 it('lists the arrivals to check and marks them checked', async () => {
   const calls = serve(1)
   expect(await screen.findByText('New arrivals to check (1)')).toBeInTheDocument()
-  expect(screen.getByText('40 files tagged by themselves in the last 30 days · 3 waiting.')).toBeInTheDocument()
+  expect(screen.getByText('40 files tagged automatically in the last 30 days · 3 waiting.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Radiohead · OK Computer' })).toHaveAttribute('href', '/library/albums/7')
   expect(screen.getByText(/^12 files in music \(\/music\)/)).toBeInTheDocument()
   expect(screen.getByText(played.note)).toBeInTheDocument()

@@ -109,7 +109,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
       <Members band={band} />
       {al && (
         <section className="relative">
-          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">The album</h4>
+          <h4 className="mb-2 text-xs font-semibold text-muted">The album</h4>
           <p className="mb-1.5 flex flex-wrap items-center gap-x-1.5">
             <button
               type="button"
@@ -165,7 +165,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
       <TrackSound key={item.item_key} libraryId={libraryId} itemKey={item.item_key} />
       {a && a.similar.length > 0 && (
         <section className="relative">
-          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar</h4>
+          <h4 className="mb-2 text-xs font-semibold text-muted">Similar</h4>
           <div className="flex flex-wrap gap-1.5">
             {a.similar.slice(0, 10).map((x) =>
               x.item_key ? (
@@ -188,8 +188,8 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
       )}
       {a && (
         <p className="relative text-xs text-muted">
-          The bio from the library{band.length ? '; the members from MusicBrainz' : ''}; the picture from fanart.tv when the library has
-          none.
+          The bio is from the library, {band.length ? 'the members are from MusicBrainz, ' : ''}and the picture is from fanart.tv when the
+          library has none.
         </p>
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
@@ -256,7 +256,7 @@ function ArtistHead({
           )}
         </div>
       )}
-      <p className={`text-[11px] font-semibold uppercase tracking-wider text-accent ${logo ? 'mb-2' : ''}`}>About the artist</p>
+      <p className={`text-xs font-semibold text-accent ${logo ? 'mb-2' : ''}`}>About the artist</p>
       {logo ? (
         <h3 className="sr-only">{a.title}</h3>
       ) : (

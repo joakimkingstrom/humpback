@@ -24,7 +24,7 @@ export function ArrivalsCard({ libraryId }: { libraryId: number }) {
   const data = arrivals.data
   if (!data || data.folders === 0) return null
   const counts = [
-    data.tagged > 0 && `${formatCount(data.tagged)} ${data.tagged === 1 ? 'file' : 'files'} tagged by themselves in the last 30 days`,
+    data.tagged > 0 && `${formatCount(data.tagged)} ${data.tagged === 1 ? 'file' : 'files'} tagged automatically in the last 30 days`,
     data.waiting > 0 && `${formatCount(data.waiting)} waiting`,
   ].filter(Boolean)
   return (

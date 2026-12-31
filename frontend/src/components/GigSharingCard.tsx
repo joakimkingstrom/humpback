@@ -36,7 +36,7 @@ export function GigSharingCard() {
   return (
     <>
       <Card
-        help="Know of a gig that isn’t listed? Add it, and share it with other servers if you like. The share button on a gig overrides these switches for that gig. Only who’s playing, when, and where is shared: nothing about you."
+        help="Add a gig that isn’t listed, and share it with other servers if you like. The share button on a gig overrides these switches for that gig. Only who’s playing, when, and where is shared: nothing about you."
         title="Your gigs and sharing"
         collapsible="gig-sharing"
         action={add}

@@ -9,7 +9,7 @@ export function Facts({ facts }: { facts: [string, string][] }) {
     <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
       {facts.map(([k, v]) => (
         <div key={k}>
-          <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{k}</dt>
+          <dt className="text-xs font-semibold text-muted">{k}</dt>
           <dd className="font-medium">{v}</dd>
         </div>
       ))}
@@ -22,7 +22,7 @@ export function Members({ band }: { band: Member[] }) {
   if (!band.length) return null
   return (
     <section className="relative">
-      <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Members</h4>
+      <h4 className="mb-2 text-xs font-semibold text-muted">Members</h4>
       <ul className="space-y-1.5">
         {band.slice(0, 8).map((m) => (
           <li key={m.mbid ?? m.name} className={`flex items-center gap-2.5 ${m.current ? '' : 'opacity-60'}`}>

@@ -74,7 +74,7 @@ function MakeCard({ folders, busy }: { folders: Folder[]; busy: boolean }) {
   const [parts, setParts] = useState<Parts>({ covers: true, sonic: false })
   const s = sizes.data
   return (
-    <Card title="Make a backup">
+    <Card title="Create a backup">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           One file with the database (ratings, scrobbles, playlists, accounts, and settings), and the pictures and fonts kept on the server.
@@ -101,7 +101,7 @@ function MakeCard({ folders, busy }: { folders: Folder[]; busy: boolean }) {
             disabled={busy}
             onClick={() => make.mutate({ folder: folder === DOWNLOAD ? null : folder, ...parts })}
           >
-            Make a backup
+            Create backup
           </Button>
           {s && (
             <span className="text-muted">

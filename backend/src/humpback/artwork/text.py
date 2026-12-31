@@ -136,7 +136,7 @@ async def _font_url(
 async def check_font(http: httpx.AsyncClient, font: str) -> None:
     """Raise FontError unless Google Fonts has this family."""
     if not FONT_NAME.match(font):
-        raise FontError("Font names are letters, digits and spaces, as on fonts.google.com.")
+        raise FontError("Font names are letters, digits, and spaces, as on fonts.google.com.")
     await _font_url(http, font)
 
 

@@ -753,9 +753,7 @@ function TrackList({
       )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
-        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>
-          {fromAlbum ? item.artist : `${player.total} tracks`}
-        </span>
+        <span className={`block truncate text-[13px] font-semibold ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
         <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
       </div>
       <ol ref={list} className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
@@ -1001,7 +999,7 @@ function Info({
 /** "Playing from OK Computer": the album, the playlist, or the radio it came from. */
 export function PlayingFrom({ player, className = '' }: { player: PlayerState; className?: string }) {
   if (!player.label) return null
-  return <p className={`${className} text-xs font-semibold uppercase tracking-wider text-muted`}>Playing from {player.label}</p>
+  return <p className={`${className} text-[13px] font-semibold text-muted`}>Playing from {player.label}</p>
 }
 
 /** Beside the stars: its lyrics (a click shows them), whose library it's from, and its format. */

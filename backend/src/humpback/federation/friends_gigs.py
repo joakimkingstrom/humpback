@@ -74,7 +74,7 @@ async def exchanged(db: AsyncSession) -> bool:
 def _read(peer: Peer, given: Any, now: dt.datetime) -> tuple[str, str, dt.datetime, int]:
     """A record as a paired server gave it, once it's signed with its key and reads as one:
     the text, the signature, when it was made and how many gigs. PairingError otherwise."""
-    unreadable = PairingError(f"{peer.name} gave gigs that can't be read.")
+    unreadable = PairingError(f"{peer.name} sent gigs that can't be read.")
     if not isinstance(given, dict):
         raise unreadable
     body, signature = given.get("record"), given.get("signature")
@@ -86,7 +86,7 @@ def _read(peer: Peer, given: Any, now: dt.datetime) -> tuple[str, str, dt.dateti
         public = Ed25519PublicKey.from_public_bytes(signing.unb64(peer.public_key))
         public.verify(signing.unb64(signature), gigs.SIGNS + body.encode())
     except (InvalidSignature, ValueError, binascii.Error) as exc:
-        raise PairingError(f"{peer.name} gave gigs it hadn't signed.") from exc
+        raise PairingError(f"{peer.name} sent gigs it hadn't signed.") from exc
     found = gigs.read(body)
     if found is None or found[0].signer != peer.key_id:
         raise unreadable

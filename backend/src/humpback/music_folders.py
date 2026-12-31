@@ -318,7 +318,7 @@ async def remove(db: AsyncSession, server: Library, folder_id: int) -> None:
         raise NotAFolder("No such folder.")
     left = [f for f in folders if f.id != folder_id]
     if not left:
-        raise NotAFolder("The library's only folder can't be taken out.")
+        raise NotAFolder("The library's only folder can't be removed.")
     await db.delete(gone)
     # (The server's own row names the first folder.)
     server.library_path_prefix = server.local_path_prefix = left[0].path

@@ -737,13 +737,13 @@ async def test_a_server_that_alters_what_the_source_says_is_caught(
             await db.scalar(select(func.count()).select_from(Claim).where(Claim.spot == "due")) == 2
         )
 
-    # They don't match either: the server is stopped. Nothing more is taken from it, but
+    # They don't match either: the server is stopped. Nothing more is requested from it, but
     # nothing it gave is taken out: that's for the admin to look at and decide.
     await take_metadata.func()
     state = await _state(peer)
     assert (state.checked, state.mismatches, state.taken) == (3, 3, 3)
     assert state.stopped_at is not None and state.kept_at is None
-    assert "Nothing more is taken" in (state.problem or "")
+    assert "Nothing more is requested" in (state.problem or "")
     await _retaken()
     async with get_sessionmaker()() as db:
         assert sorted(str(p) for p in await db.scalars(select(Claim.peer_id))) == sorted(
@@ -915,7 +915,7 @@ async def test_a_pack_that_isnt_as_it_should_be_is_refused_whole(
     await _take(owner, peer)
     await _taken()
     state = await _state(peer)
-    assert state.taken == 0 and state.problem and "Away gave metadata" in state.problem
+    assert state.taken == 0 and state.problem and "Away sent metadata" in state.problem
     async with get_sessionmaker()() as db:
         assert await db.scalar(select(func.count()).select_from(Claim)) == 0
         assert await db.scalar(select(func.count()).select_from(ClaimPack)) == 0

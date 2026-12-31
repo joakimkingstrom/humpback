@@ -189,7 +189,7 @@ describe('Album covers', () => {
     expect(await screen.findByText('Saved the best match (iTunes, 1400×1400).')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Dummy/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Apply best match' }))
-    expect(await screen.findByText(/No match found: nothing on Deezer, iTunes, Tidal or the Cover Art Archive/)).toBeInTheDocument()
+    expect(await screen.findByText(/No match found: nothing on Deezer, iTunes, Tidal, or the Cover Art Archive/)).toBeInTheDocument()
 
     // Every album listed, in the background.
     fireEvent.click(screen.getByRole('button', { name: 'Apply best matches' }))

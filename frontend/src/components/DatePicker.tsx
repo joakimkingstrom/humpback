@@ -192,7 +192,7 @@ export function DatePicker({
 
           {view === 'days' && (
             <div ref={grid} role="grid" aria-label={titleFormat.format(active)} onKeyDown={onGridKey}>
-              <div role="row" className="grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <div role="row" className="grid grid-cols-7 text-center text-xs font-semibold text-muted">
                 {WEEKDAYS.map((d) => (
                   <span key={d} role="columnheader" className="py-1">
                     {d}

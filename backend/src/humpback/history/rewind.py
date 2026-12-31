@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Integer, and_, case, cast, extract, func, select
+from sqlalchemy import ColumnElement, Integer, and_, any_, case, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback.db.models import (
@@ -87,19 +87,18 @@ async def _firsts_in(
 ) -> list[Top]:
     """Artists or albums first played in the period, played at least OBSESSION_MIN times
     in it, most played first."""
-    group = (Listen.artist_key,) if kind == "artist" else (Listen.artist_key, Listen.album_key)
+    # (One text for both parts of an album's key: an array can hold it.)
+    key: ColumnElement[str] = Listen.artist_key.expression
+    group: list[Any] = [Listen.artist_key]
     base = [Listen.user_id == user_id, Listen.duplicate_of.is_(None)]
     if kind == "album":
+        key = Listen.artist_key + "\x1f" + Listen.album_key
+        group.append(Listen.album_key)
         base.append(Listen.album_key.is_not(None))
-    firsts = (
-        select(*group, func.min(Listen.listened_at).label("first"))
-        .where(*base, Listen.listened_at < end)
-        .group_by(*group)
-        .subquery()
-    )
-    new = select(*[firsts.c[c.key] for c in group]).where(
-        firsts.c.first >= start, firsts.c.first < end
-    )
+    first = func.min(Listen.listened_at)
+    new = select(key).where(*base, Listen.listened_at < end).group_by(*group).having(first >= start)
+    # An array, not a subquery to join with: Postgres expects far too few new artists, and
+    # would go through all of the person's listens once for each (15 seconds for a year).
     found = await stats.top(
         db,
         user_id,
@@ -107,13 +106,7 @@ async def _firsts_in(
         start,
         end,
         TOP * 4,
-        where=[
-            (
-                Listen.artist_key.in_(new)
-                if kind == "artist"
-                else func.row(Listen.artist_key, Listen.album_key).in_(new)
-            )
-        ],
+        where=[key == any_(func.array(new.scalar_subquery()))],
     )
     return [t for t in found if t.listens >= OBSESSION_MIN][:TOP]
 

@@ -42,7 +42,7 @@ const FOUND: Record<string, string> = {
  * the album's files at once, to edit. Check MusicBrainz finds the release and compares: a
  * tick where the files say the same, MusicBrainz's value below a field where it differs, and
  * in an empty field straight away (lit up, × to say no). Written on Save, as an edit that
- * can be undone in Edit → Tags → Changes.
+ * can be undone in Edit → Tags → History.
  */
 export function InfoTags({
   libraryId,
@@ -123,7 +123,7 @@ export function InfoTags({
     if (saving) return 'Saving…'
     if (setId === null) return ''
     if (!written || (written.status !== 'partial' && written.status !== 'failed')) return 'Saved'
-    if (written.status === 'partial') return 'Partly saved: see Edit → Tags → Changes'
+    if (written.status === 'partial') return 'Partly saved: see Edit → Tags → History'
     return `Not saved${written.error ? `: ${written.error}` : ''}`
   })()
 
@@ -178,7 +178,7 @@ export function InfoTags({
             {mb && <Match libraryId={libraryId} mb={mb} onAnother={() => setPicking(true)} />}
             {TAG_GROUPS.map((g) => (
               <section key={g.name} aria-label={g.name} className="mb-4">
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</h3>
+                <h3 className="mb-1.5 text-xs font-semibold text-muted">{g.name}</h3>
                 {g.rows.map((row) =>
                   Array.isArray(row) ? (
                     <div key={row.join()} className="grid gap-x-2 py-1 sm:grid-cols-[8.5rem_1fr]">
@@ -204,7 +204,7 @@ export function InfoTags({
       {files.length > 0 && !picking && (
         <div className="flex items-center gap-2.5 border-t border-border px-4 py-3">
           <Tooltip
-            content={`Saving writes the tags to the ${many ? 'files' : 'file'}. Every change can be undone in Edit → Tags → Changes.`}
+            content={`Saving writes the tags to the ${many ? 'files' : 'file'}. Every change can be undone in Edit → Tags → History.`}
           >
             <button
               type="button"

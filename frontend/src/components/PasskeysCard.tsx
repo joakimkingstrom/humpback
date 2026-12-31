@@ -21,7 +21,7 @@ export function PasskeysCard() {
         <Notice tone="warn">
           {inDesktopApp()
             ? 'The desktop app can’t use passkeys. Add them in a browser, and sign in with them there.'
-            : 'This browser can’t create a passkey here. It needs an up-to-date browser and an https address.'}
+            : 'This browser can’t create a passkey here. Passkeys need an up-to-date browser and an https address.'}
         </Notice>
       )}
       {works && (

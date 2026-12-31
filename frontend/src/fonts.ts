@@ -14,7 +14,7 @@ export const FONT_ROLES: { role: FontRole; label: string; about: string; own: st
   {
     role: 'heading',
     label: 'Headings',
-    about: 'The titles of pages, sections and cards.',
+    about: 'The titles of pages, sections, and cards.',
     own: 'Faculty Glyphic',
     variable: '--font-heading',
     behind: "'Faculty Glyphic', var(--font-display)",

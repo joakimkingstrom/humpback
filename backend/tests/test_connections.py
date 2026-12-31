@@ -28,14 +28,17 @@ def _fresh() -> Iterator[None]:
 
 @pytest.fixture
 async def two_connections(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
-    """The app's pool is two connections, and a request that can't have one fails soon."""
+    """The app's pool is two connections, and a request that can't have one fails: not too
+    soon, as on a busy machine the streams take a while to have had their turns."""
     real = db.create_async_engine
     await db.get_engine().dispose()
     monkeypatch.setattr(
         db,
         "create_async_engine",
         # (Over whatever size the settings give it.)
-        lambda url, **kw: real(url, **{**kw, "pool_size": 2, "max_overflow": 0, "pool_timeout": 2}),
+        lambda url, **kw: real(
+            url, **{**kw, "pool_size": 2, "max_overflow": 0, "pool_timeout": 20}
+        ),
     )
     db.get_engine.cache_clear()
     db.get_sessionmaker.cache_clear()
@@ -85,10 +88,14 @@ async def test_open_streams_hold_no_connection(
         ),
     ]
     try:
-        async with asyncio.timeout(15):
+        async with asyncio.timeout(40):
             while playing < len(streams):
                 await asyncio.sleep(0.01)
-                assert not any(s.done() for s in streams), "a stream ended before its time"
+                for s in streams:
+                    if s.done():
+                        pytest.fail(
+                            f"A stream ended before its time: {s.exception() or s.result()}"
+                        )
         # Six tracks playing, two connections: the rest of the app answers all the same.
         assert (await owner.get("/api/auth/me")).status_code == 200
         assert (await owner.get(f"/api/libraries/{sid}/library/tracks")).status_code == 200

@@ -28,7 +28,7 @@ const SAID: Record<LibraryItem['kind'], string> = {
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1 mt-3 px-1.5 text-xs font-semibold uppercase tracking-wide text-muted first:mt-0">{children}</h3>
+  return <h3 className="mb-1 mt-3 px-1.5 text-[13px] font-semibold text-muted first:mt-0">{children}</h3>
 }
 
 /** The year, at the left (`again`: the same as the line above's, so left blank). */
@@ -177,7 +177,7 @@ function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
       From{' '}
       {sources.map((s, i) => (
         <span key={s}>
-          {i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+          {i > 0 && (i < sources.length - 1 ? ', ' : i > 1 ? ', and ' : ' and ')}
           {SOURCES[s]}
         </span>
       ))}
@@ -322,7 +322,7 @@ export function TodayPeople({ libraryId }: { libraryId: number }) {
     <Today
       libraryId={libraryId}
       has={(t) => people(t).length > 0}
-      nothing="None of your artists were born, formed, split up or died on this day."
+      nothing="None of your artists were born, formed, split up, or died on this day."
       from={['wikidata', 'musicbrainz']}
     >
       {(t) =>
@@ -391,7 +391,7 @@ export function TodayMore({ libraryId }: { libraryId: number }) {
               <World key={`${x.kind}-${x.year}-${x.text}`} item={x} column>
                 {x.kind === 'film' ? (
                   <>
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Film</span>
+                    <span className="block text-xs font-semibold text-muted">Film</span>
                     <span className="block truncate font-medium">{x.text}</span>
                   </>
                 ) : (

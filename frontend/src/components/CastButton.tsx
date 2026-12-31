@@ -155,9 +155,7 @@ function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEle
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 max-h-[70vh] w-[300px] overflow-y-auto rounded-xl border border-border glass bg-surface p-2 text-text shadow-2xl"
     >
-      <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-        {hasAirPlay() ? 'Cast or AirPlay' : 'Cast to'}
-      </p>
+      <p className="px-2 pb-1 pt-1 text-[13px] font-semibold text-muted">{hasAirPlay() ? 'Cast or AirPlay' : 'Cast to'}</p>
       {hasAirPlay() && (
         <DeviceRow
           icon={<AirPlayIcon />}

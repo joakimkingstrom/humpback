@@ -59,8 +59,8 @@ function updateSays(plugin: PluginInfo, next: PluginIndexEntry): string {
   const fewer = plugin.hosts.filter((h) => !next.hosts.includes(h))
   if (more.length) said.push(`It will also ask ${more.join(', ')}.`)
   if (fewer.length) said.push(`It won’t ask ${fewer.join(', ')} any more.`)
-  if (next.key && !plugin.has_key) said.push('It needs a key of your own now, so it’s switched off until you give it one.')
-  else if (!next.key && plugin.key) said.push('It doesn’t need a key any more, so yours is forgotten.')
+  if (next.key && !plugin.has_key) said.push('It needs a key of your own now, so it’s switched off until you enter one.')
+  else if (!next.key && plugin.key) said.push('It doesn’t need a key any more, so yours is deleted.')
   else said.push(plugin.on ? 'It stays on.' : 'It stays off.')
   return said.join(' ')
 }
@@ -174,7 +174,7 @@ function PluginCard({ plugin, update }: { plugin: PluginInfo; update?: PluginInd
             onClick={() =>
               ask({
                 title: `Remove ${plugin.name}?`,
-                body: plugin.kind === 'picture' ? 'Pictures already chosen from it stay.' : 'What it found goes too.',
+                body: plugin.kind === 'picture' ? 'Pictures already chosen from it stay.' : 'What it found is removed too.',
                 yes: 'Remove',
                 danger: true,
                 then: () => remove.mutate(),
@@ -234,7 +234,7 @@ function IndexCard() {
   return (
     <Card
       title="From the plugin index"
-      help="Plugins listed in the plugin index. Each one is pinned, so what you add is exactly what the index lists, and a new version is offered as an update, never applied by itself."
+      help="Plugins listed in the plugin index. Each one is pinned, so what you add is exactly what the index lists, and a new version is offered as an update, never installed automatically."
     >
       {index.data.error ? (
         <Notice tone="warn">Couldn’t read the plugin index: {index.data.error}</Notice>

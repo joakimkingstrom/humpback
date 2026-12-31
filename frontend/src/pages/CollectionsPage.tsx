@@ -147,7 +147,7 @@ function NewCollection({ libraryId }: { libraryId: number }) {
       />
       <Segmented label="Of" value={kind} options={KINDS} onChange={setKind} />
       <Button type="submit" variant="primary" disabled={!title.trim()} busy={make.isPending}>
-        Make it
+        Create collection
       </Button>
       {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
     </form>
@@ -169,7 +169,7 @@ export function CollectionsPage() {
       ) : found.data.length === 0 ? (
         <p className="max-w-xl text-sm text-muted">
           No collections in this library yet.{' '}
-          {!play && 'Create one above, then add albums, artists or tracks from their menu (… → Add to a collection).'}
+          {!play && 'Create one above, then add albums, artists, or tracks from their menu (… → Add to a collection).'}
         </p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-5" aria-label="Collections">
@@ -385,7 +385,7 @@ export function CollectionPage() {
       <div className="flex flex-wrap items-end gap-5" {...menuProps(targetOf(libraryId, c))}>
         <Picture libraryId={libraryId} c={c} className="size-40 shrink-0 rounded-xl shadow-lg" />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Collection · {counted(c)}</p>
+          <p className="text-[13px] font-semibold text-muted">Collection · {counted(c)}</p>
           {renaming ? (
             <Rename libraryId={libraryId} c={c} onDone={() => setRenaming(false)} />
           ) : (

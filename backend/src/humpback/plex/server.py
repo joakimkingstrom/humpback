@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 PROBE_TIMEOUT = httpx.Timeout(5.0, connect=3.0)
 API_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
-READ_ONLY = "Nothing is changed in a Plex library: bring it over to a music folder first"
+READ_ONLY = "Nothing is changed in a Plex library: import it into a music folder first"
 
 
 class LibrarySection(BaseModel):

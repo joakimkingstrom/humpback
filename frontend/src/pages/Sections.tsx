@@ -27,7 +27,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       {
         to: '/library/collections',
         label: 'Collections',
-        help: 'Albums, artists or tracks picked by hand, in an order. Everyone using the library sees them; whoever created one can change it.',
+        help: 'Albums, artists, or tracks picked by hand, in an order. Everyone using the library sees them; whoever created one can change it.',
       },
       { to: '/library/stats', label: 'Stats' },
       {
@@ -55,7 +55,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       {
         to: '/library/edit/album-covers',
         label: 'Album covers',
-        help: 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv or the web. Changes are saved for everyone using the library.',
+        help: 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv, or the web. Changes are saved for everyone using the library.',
       },
       {
         to: '/library/edit/tags',

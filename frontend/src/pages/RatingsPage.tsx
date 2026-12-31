@@ -82,7 +82,7 @@ function RatedList({ libraryId }: { libraryId: number }) {
         <>
           {groups.map((group, g) => (
             <section key={`${group.label}-${g}`} aria-label={group.label}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{group.label}</h2>
+              <h2 className="mb-2 text-[13px] font-semibold text-muted">{group.label}</h2>
               <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
                 {group.items.map((item) => (
                   <RatedRow

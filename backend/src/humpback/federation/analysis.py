@@ -231,12 +231,12 @@ async def fetch(
                 await shared._get(http, me, peer, "/federation/analysis", f"after={after}", person)
             )
         except ValidationError as exc:
-            raise PairingError(f"{name} gave an analysis that can't be read.") from exc
+            raise PairingError(f"{name} sent an analysis that can't be read.") from exc
         theirs = got.version
         if not got.items:
             break
         if min(key for key, _ in got.items) <= after:
-            raise PairingError(f"{name} gave an analysis that can't be read.")
+            raise PairingError(f"{name} sent an analysis that can't be read.")
         there.update(got.items)
         after = max(key for key, _ in got.items)
     wanted = {ours[key]: audio for key, audio in there.items() if key in ours}
@@ -281,7 +281,7 @@ async def fetch(
         try:
             items = [_Analysed.model_validate(item) for item in said["items"]]
         except (ValidationError, KeyError, TypeError) as exc:
-            raise PairingError(f"{name} gave an analysis that can't be read.") from exc
+            raise PairingError(f"{name} sent an analysis that can't be read.") from exc
         rows = []
         numbers: list[tuple[str, str, bytes]] = []
         for item in items:

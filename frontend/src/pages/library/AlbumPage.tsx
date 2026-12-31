@@ -176,7 +176,7 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
             .sort((a, b) => a - b)
             .map((disc) => (
               <div key={disc}>
-                {discs.size > 1 && <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Disc {disc}</h3>}
+                {discs.size > 1 && <h3 className="mb-1 mt-3 text-[13px] font-semibold text-muted">Disc {disc}</h3>}
                 <TrackList
                   libraryId={libraryId}
                   tracks={al.tracks.filter((t) => (t.disc ?? 1) === disc)}

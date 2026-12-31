@@ -357,7 +357,7 @@ function Fact({
 }
 
 const ROW = 'grid gap-3.5 border-t border-border px-3.5 py-2.5 text-sm first:border-t-0 lg:items-center'
-const HEAD = 'text-[11px] uppercase tracking-wider text-muted max-lg:hidden'
+const HEAD = 'text-xs text-muted max-lg:hidden'
 const PLAYING_COLUMNS =
   'lg:grid-cols-[8rem_minmax(11rem,1.6fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(7rem,0.8fr)_minmax(8rem,1fr)_5.5rem]'
 
@@ -876,7 +876,7 @@ function Containers({ stats }: { stats: ServerStats }) {
                     [
                       'Bandwidth used',
                       formatBytes(cloudflare.through_today),
-                      'Everything through cloudflared’s tunnel since midnight, both ways: music, pages and pictures.',
+                      'Everything through cloudflared’s tunnel since midnight, both ways: music, pages, and pictures.',
                     ] as [string, string, string],
                   ]
                 : []),
@@ -957,7 +957,7 @@ function TopListeners({ playingNow }: { playingNow: Set<number> }) {
                   type="button"
                   aria-pressed={s === sort}
                   onClick={() => setSort(s)}
-                  className={`uppercase tracking-wider ${s === sort ? 'text-accent' : 'hover:text-text'}`}
+                  className={` ${s === sort ? 'text-accent' : 'hover:text-text'}`}
                 >
                   {SORT_NAMES[s]}
                   {s === sort ? ' ↓' : ''}

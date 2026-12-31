@@ -121,7 +121,7 @@ export function Handover({
   return (
     <section aria-label={`${name}'s turn`} className="mx-auto max-w-md space-y-6 py-6 text-center">
       <div className="space-y-1">
-        <p className="text-sm uppercase tracking-wider text-muted">{first ? 'First up' : 'Next up'}</p>
+        <p className="text-sm text-muted">{first ? 'First up' : 'Next up'}</p>
         <h2 className="font-display text-4xl font-bold">{name}</h2>
         <p className="text-muted">Hand it to {name}. The clock starts on Ready (or Enter).</p>
       </div>
@@ -149,7 +149,7 @@ export function PartyOver({
 }) {
   return (
     <section aria-label="The scores" className="mx-auto max-w-xl space-y-6 text-center">
-      <p className="text-sm uppercase tracking-wider text-muted">{title}</p>
+      <p className="text-sm text-muted">{title}</p>
       <p className="font-display text-5xl font-bold">{winnerLine(players, scores)}</p>
       <PartyScores players={players} scores={scores} big />
       <div className="flex justify-center gap-3">

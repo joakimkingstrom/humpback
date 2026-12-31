@@ -179,7 +179,7 @@ async def _get(
     try:
         return got.json()
     except ValueError as exc:
-        raise PairingError(f"{peer.name} gave an answer that can't be read.") from exc
+        raise PairingError(f"{peer.name} sent an answer that can't be read.") from exc
 
 
 def _said(answer: httpx.Response) -> str | None:
@@ -231,7 +231,7 @@ async def offers(db: AsyncSession, http: httpx.AsyncClient, me: OurKey, peer: Pe
     try:
         said = _SharesIn.model_validate(await _get(http, me, peer, "/federation/shares"))
     except ValidationError as exc:
-        raise PairingError(f"{peer.name} gave an answer that can't be read.") from exc
+        raise PairingError(f"{peer.name} sent an answer that can't be read.") from exc
     names = {name.lower() for name in said.people}
     users = (
         list(
@@ -586,11 +586,11 @@ async def _all(
         try:
             items = [shape.model_validate(item) for item in said["items"]]
         except (ValidationError, KeyError, TypeError) as exc:
-            raise PairingError(f"{peer.name} gave a catalogue that can't be read.") from exc
+            raise PairingError(f"{peer.name} sent a catalogue that can't be read.") from exc
         if not items:
             return out
         if items[0].key <= after or len(out) + len(items) > MOST_ITEMS:
-            raise PairingError(f"{peer.name} gave a catalogue that can't be read.")
+            raise PairingError(f"{peer.name} sent a catalogue that can't be read.")
         out.extend(items)
         after = max(item.key for item in items)
 

@@ -310,7 +310,7 @@ function Maker({
     <li
       key={`side-${side}`}
       data-head={side}
-      className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted first:pt-0"
+      className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-xs font-bold text-muted first:pt-0"
     >
       Side {side}
       {empty && <span className="font-normal normal-case tracking-normal">empty</span>}

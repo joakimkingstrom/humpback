@@ -20,12 +20,12 @@ const label = (field: string) => (field === PICTURE ? 'Album covers you chose' :
 const tips = (field: string): Record<Mode, string> =>
   field === PICTURE
     ? {
-        off: 'Not written by itself',
+        off: 'Not written automatically',
         fill: 'Embedded in the album’s files that have no cover',
         overwrite: 'Embedded in all the album’s files, replacing the cover they have',
       }
     : {
-        off: 'Not written by itself',
+        off: 'Not written automatically',
         fill: 'Written into files whose tag is empty',
         overwrite: 'Written into every file, over what its tag says',
       }
@@ -65,7 +65,7 @@ export function TagWritingCard({ libraryId }: { libraryId: number }) {
           your ratings, and the album covers you chose. Every write is an edit in the tag history, and can be undone there.
           <br />
           <br />
-          Titles, names, track numbers and MusicBrainz IDs say which track a file is: they’re never written by themselves. The tag editor’s
+          Titles, names, track numbers, and MusicBrainz IDs say which track a file is: they’re never written automatically. The tag editor’s
           “Fill in from the library” offers them, for the files you choose. Ratings written are those of whoever chose these settings last.
         </>
       }

@@ -284,7 +284,7 @@ export function PlaylistImagePicker({
             <Button size="sm" busy={upload.isPending} onClick={() => file.current?.click()}>
               {art.upload ? 'Choose another image' : 'Choose an image'}
             </Button>
-            <span className="text-xs text-muted">JPEG, PNG or WebP, up to 15 MB. It’s cropped to a square.</span>
+            <span className="text-xs text-muted">JPEG, PNG, or WebP, up to 15 MB. It’s cropped to a square.</span>
           </div>
           {upload.isError && <Notice tone="error">{errorMessage(upload.error)}</Notice>}
           <label className="flex items-center gap-2 text-sm">

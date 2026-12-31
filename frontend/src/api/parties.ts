@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
+import { formatList } from '../format'
 
 export type Party = Schemas['PartyOut']
 
@@ -84,5 +85,5 @@ export function winnerLine(players: string[], scores: number[]): string {
   const top = ranked(players, scores).filter((r) => r.place === 1)
   if (top.length === 1) return `${top[0].name} wins`
   if (top.length === players.length) return 'All level'
-  return `Level at the top: ${top.map((r) => r.name).join(' and ')}`
+  return `Level at the top: ${formatList(top.map((r) => r.name))}`
 }

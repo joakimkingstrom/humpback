@@ -95,7 +95,7 @@ export const TABS: Tab[] = [
                 slug: 'oidc',
                 label: 'OIDC',
                 about:
-                  'Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID and the like), and Cloudflare Access in front of Humpback.',
+                  'Signing in with an OpenID Connect provider (Authentik, Keycloak, Pocket ID, and the like), and Cloudflare Access in front of Humpback.',
                 keywords:
                   'OIDC OpenID Connect sign-in provider single sign-on SSO Authentik Keycloak Pocket ID issuer client ID secret redirect Cloudflare Access team domain audience tag AUD',
               },
@@ -251,13 +251,13 @@ export const TABS: Tab[] = [
               {
                 slug: 'taps',
                 label: 'Tapping and holding',
-                about: 'What a click, a tap or a hold on a cover or a track does in Play.',
+                about: 'What a click, a tap, or a hold on a cover or a track does in Play.',
                 keywords: 'play 1-tap 2-tap tap quick menu click hold long press swap',
               },
               {
                 slug: 'audio',
                 label: 'Audio',
-                about: 'How tracks reach you and what they sound like: the quality, the equaliser and the loudness.',
+                about: 'How tracks reach you and what they sound like: the quality, the equaliser, and the loudness.',
                 keywords:
                   'sound quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ',
               },

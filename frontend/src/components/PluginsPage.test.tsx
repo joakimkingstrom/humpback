@@ -110,7 +110,7 @@ it('says why a plugin can’t be added', async () => {
 it('asks before removing one, and what it found', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
-  expect(screen.getByText('What it found goes too.')).toBeInTheDocument()
+  expect(screen.getByText('What it found is removed too.')).toBeInTheDocument()
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!)
   await waitFor(() => expect(sent).toContainEqual(['DELETE', '/api/admin/plugins/example-gigs', null]))
 })

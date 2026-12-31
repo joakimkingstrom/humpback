@@ -326,7 +326,7 @@ const VIEWS: Record<string, () => ReactNode> = {
       what="to find artist logos and album covers"
       fixed={<CoverSourcesCard />}
       sources={[
-        { id: 'fanart', name: 'fanart.tv', about: 'Artist logos, pictures and album covers, by MusicBrainz ID.', card: <FanartKeyCard /> },
+        { id: 'fanart', name: 'fanart.tv', about: 'Artist logos, pictures, and album covers, by MusicBrainz ID.', card: <FanartKeyCard /> },
         { id: 'tidal', name: 'Tidal', about: 'Album covers from Tidal’s catalogue.', card: <TidalCard /> },
       ]}
     />
@@ -413,7 +413,7 @@ function Sidebar({ groups, at, all }: { groups: Group[]; at: string; all: boolea
   const within = (s: Section) => at === s.to || at.startsWith(`${s.to}/`)
   return groups.map((g) => (
     <div key={g.name} className="mb-5">
-      {g.name && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>}
+      {g.name && <p className="mb-1 px-3 text-xs font-semibold text-muted">{g.name}</p>}
       {g.sections.map((s) => (
         <div key={s.to}>
           <NavLink
