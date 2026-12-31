@@ -91,7 +91,7 @@ export function ShareSoniverse({ libraryId, onClose }: { libraryId: number; onCl
     <Dialog title="Share your soniverse" onClose={onClose} panelClassName="w-full max-w-md">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          Anyone with the link can look around: the artists, where they sit and their genres. Nothing on it plays.
+          Anyone with the link can look around: the artists, where they sit, and their genres. Nothing on it plays.
         </p>
         <SwitchRow
           label="Show artist names"

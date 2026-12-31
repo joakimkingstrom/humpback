@@ -129,7 +129,7 @@ export function ListenStep({
         </Button>
       </div>
       {silent && <Notice tone="warn">This browser can’t play any of these files. Try others, or carry on without listening.</Notice>}
-      {list.length === 0 && <Notice>There’s nothing to play in it yet. Go back and pick another genre.</Notice>}
+      {list.length === 0 && <Notice>There’s nothing to play in it yet. Go back and choose another genre.</Notice>}
       <ul className="-mx-2 flex flex-col">
         {list.map((e) => {
           const artist = artists.get(e.artist_key)

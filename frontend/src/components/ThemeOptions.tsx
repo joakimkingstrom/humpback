@@ -158,7 +158,7 @@ function Background({ glowing }: { glowing: boolean }) {
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-        <Help text="Dark and Light glow with the colours of the cover playing: darker ones in Dark, paler ones in Light. A cover with only black, grey and white keeps the theme’s own background, as does stopping. Black and White are plain, unless covers are behind them.">
+        <Help text="Dark and Light glow with the colours of the cover playing: darker ones in Dark, paler ones in Light. A cover with only black, grey, and white keeps the theme’s own background, as does stopping. Black and White are plain, unless covers are behind them.">
           Background
         </Help>
       </p>

@@ -265,7 +265,7 @@ export function SixDegreesGame({
                   Sounds like <span className="text-accent">{at.title}</span>
                 </h2>
                 <p className={`text-sm font-semibold ${direction ? DIRECTION_TEXT[direction] : 'text-muted'}`} aria-live="polite">
-                  {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Pick where to go first' : ''}
+                  {direction ? DIRECTION_WORDS[direction] : round.clicks === 0 ? 'Choose where to go first' : ''}
                 </p>
               </div>
               <ul className={`grid gap-2 ${round.choices.length === 4 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
