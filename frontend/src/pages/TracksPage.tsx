@@ -181,12 +181,12 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Country',
     width: 160,
     cell: (r) =>
-      r.country ? (
+      r.country || r.flag ? (
         <span className="inline-flex min-w-0 items-center gap-2">
           <span aria-hidden className="inline-flex shrink-0">
-            <FlagIcon code={r.country} className="h-3" />
+            <FlagIcon code={r.country} own={r.flag} className="h-3" />
           </span>
-          <span className="truncate">{countryName(r.country)}</span>
+          {r.country && <span className="truncate">{countryName(r.country)}</span>}
         </span>
       ) : (
         dash
