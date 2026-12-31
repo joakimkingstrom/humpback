@@ -69,6 +69,7 @@ from humpback.api.schemas import (
 )
 from humpback.appears_on import credits, leads
 from humpback.artist_countries import ArtistKey, artist_country, countries_for
+from humpback.artist_flags import flag_of
 from humpback.countries import NAMES as COUNTRY_NAMES
 from humpback.cover_songs import settled
 from humpback.db.fold import letters_first
@@ -817,6 +818,7 @@ async def get_artist(
             conn.library_id,
             ArtistKey(artist.item_key, artist.title, artist.mbid, artist.name_key),
         ),
+        flag=flag_of(mbid),
         years_active=years,
         years_looking=years_looking,
         tags=await _tags_for(db, conn.library_id, item_key),

@@ -9,6 +9,7 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from humpback.api.schemas.library import AboutTextOut
 from humpback.api.schemas.player import Handover, SkipFade
+from humpback.artist_flags import ArtistFlag
 from humpback.player.transcode import Quality
 
 Lasts = Literal["stop", "1", "7"]
@@ -234,6 +235,10 @@ class OnAirAbout(BaseModel):
     artist: str | None = None
     artist_text: AboutTextOut | None = None
     country: str | None = Field(default=None, description="ISO 3166.")
+    flag: ArtistFlag | None = Field(
+        default=None,
+        description="A flag of their own, shown in place of their country's; None: they have none.",
+    )
     genres: list[str] = Field(default_factory=list)
     members: list[OnAirMember] = Field(default_factory=list)
     similar: list[str] = Field(default_factory=list)

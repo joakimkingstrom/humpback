@@ -13936,6 +13936,11 @@ export interface components {
              * @description Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).
              */
             country?: string | null;
+            /**
+             * Flag
+             * @description A flag of their own, shown in place of their country's; None: they have none.
+             */
+            flag?: "hif" | null;
             /** @description The years they've been active, where a source says. */
             years_active?: components["schemas"]["YearsActiveOut"] | null;
             /**
@@ -21608,6 +21613,11 @@ export interface components {
              * @description ISO 3166.
              */
             country?: string | null;
+            /**
+             * Flag
+             * @description A flag of their own, shown in place of their country's; None: they have none.
+             */
+            flag?: "hif" | null;
             /** Genres */
             genres?: string[];
             /** Members */
@@ -30450,6 +30460,11 @@ export interface components {
              * @description Where its artist is from (an ISO code: "SE"): the library's country tag, else MusicBrainz's.
              */
             country?: string | null;
+            /**
+             * Flag
+             * @description Its artist's own flag, shown in place of their country's; None: they have none.
+             */
+            flag?: "hif" | null;
         };
         /**
          * TrackSoundOut

@@ -1,3 +1,4 @@
+import { FlagIcon } from '../../components/Flag'
 import { MoreButton, OutsideArtist } from '../../components/QuickMenu'
 import { menuProps } from '../../player/quickMenu'
 import { usePlayMode } from '../../player/mode'
@@ -86,12 +87,22 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
-  const flag = a.country && countryFlag(a.country) && (
-    <Tooltip content={countryName(a.country)}>
-      <span role="img" aria-label={`From ${countryName(a.country)}`} className={`shrink-0 leading-tight ${play ? 'text-2xl' : 'text-3xl'}`}>
-        {countryFlag(a.country)}
+  // (Their own flag, for the few with one, is drawn as tall as the emoji.)
+  const country = a.country && countryFlag(a.country) ? a.country : null
+  const flag = a.flag ? (
+    <Tooltip content={country ? countryName(country) : 'Their own flag'}>
+      <span className="flex shrink-0">
+        <FlagIcon code={country} own={a.flag} className={play ? 'h-[1.15rem]' : 'h-6'} />
       </span>
     </Tooltip>
+  ) : (
+    country && (
+      <Tooltip content={countryName(country)}>
+        <span role="img" aria-label={`From ${countryName(country)}`} className={`shrink-0 leading-tight ${play ? 'text-2xl' : 'text-3xl'}`}>
+          {countryFlag(country)}
+        </span>
+      </Tooltip>
+    )
   )
   // The years they've been active ("1968–75, 1981–"), beside the flag.
   const years = a.years_active && a.years_active.periods.length > 0 && (

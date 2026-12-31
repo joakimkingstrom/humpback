@@ -194,7 +194,7 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
       {/* Where they're from: its flag across the panel's foot, faded (as in the mockup). */}
-      <FlagBackdrop code={a?.country} />
+      <FlagBackdrop code={a?.country} own={a?.flag} />
     </div>
   )
 }

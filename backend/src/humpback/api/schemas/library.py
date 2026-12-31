@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from humpback.artist_flags import ArtistFlag
+
 
 class TagOut(BaseModel):
     id: int
@@ -351,6 +353,11 @@ class TrackRow(BaseModel):
         default=None,
         description='Where its artist is from (an ISO code: "SE"): the library\'s country tag, '
         "else MusicBrainz's.",
+    )
+    flag: ArtistFlag | None = Field(
+        default=None,
+        description="Its artist's own flag, shown in place of their country's; None: they have "
+        "none.",
     )
 
 
@@ -1393,6 +1400,10 @@ class ArtistDetail(ArtistSummary):
     country: str | None = Field(
         default=None,
         description="Where they're from: an ISO 3166 code (the library's, else MusicBrainz's).",
+    )
+    flag: ArtistFlag | None = Field(
+        default=None,
+        description="A flag of their own, shown in place of their country's; None: they have none.",
     )
     years_active: YearsActiveOut | None = Field(
         default=None, description="The years they've been active, where a source says."
