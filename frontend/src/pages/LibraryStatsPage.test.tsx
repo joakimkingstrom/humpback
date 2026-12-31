@@ -156,7 +156,7 @@ describe('Library stats', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Tracks about Love' })
     expect(within(dialog).getByText(/the 40 tracks with “Love” in the title/)).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Adjust it first' })).toHaveAttribute('href', '/library/playlists/new?word=Love')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Make the playlist' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create the playlist' }))
     const posted = async () =>
       Promise.all(
         (vi.mocked(fetch).mock.calls as [Request | string][])

@@ -134,7 +134,7 @@ function Review({ libraryId, data }: { libraryId: number; data: PlaylistImportPr
           <input value={name} onChange={(e) => setName(e.target.value)} className={`w-full ${fieldFrame} px-3 py-2`} />
         </label>
         <Button type="submit" variant="primary" disabled={!keys.length || !name.trim()} busy={create.isPending}>
-          Make it ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})
+          Create playlist ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})
         </Button>
       </form>
       {create.isError && <Notice tone="error">{errorMessage(create.error)}</Notice>}

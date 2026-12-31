@@ -56,7 +56,7 @@ describe('Importing a playlist', () => {
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip')
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Glory Box' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Make it (1 track)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create playlist (1 track)' }))
     expect(await screen.findByText('Made “Road trip” with 1 track.')).toBeInTheDocument()
     const sent = fetchMock.mock.calls.map(([r]) => r).find((r): r is Request => typeof r !== 'string')!
     expect(await sent.clone().json()).toEqual({ name: 'Road trip', item_keys: [301] })

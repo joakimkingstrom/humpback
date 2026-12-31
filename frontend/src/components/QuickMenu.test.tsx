@@ -58,7 +58,7 @@ it('makes a new playlist of an album’s songs', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add to a playlist' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'A new playlist…' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'The new playlist’s name' }), { target: { value: 'Mine' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Make it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
   await waitFor(() => expect(posted).toHaveLength(1))
   expect(posted[0]).toMatchObject({
     url: '/api/libraries/5/playlists',

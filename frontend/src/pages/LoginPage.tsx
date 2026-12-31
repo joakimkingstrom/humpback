@@ -83,7 +83,7 @@ function PasswordSignIn({ setupCode, onSignedIn }: { setupCode?: string; onSigne
         busy={login.isPending || first.isPending}
         disabled={making ? !setupCode || !validName(name) || password.length < MIN_PASSWORD : !name || !password}
       >
-        {making ? 'Make the admin account' : 'Sign in'}
+        {making ? 'Create the admin account' : 'Sign in'}
       </Button>
     </form>
   )

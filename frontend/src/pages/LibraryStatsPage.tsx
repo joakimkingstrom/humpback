@@ -128,7 +128,7 @@ function CountTile({
         />
       )}
       <span className="relative block">
-        <span className="block text-xs font-semibold uppercase tracking-wider text-muted">{label}</span>
+        <span className="block text-[13px] font-semibold text-muted">{label}</span>
         {/* (The count and, hovered, the share, in the same place: the tile keeps its size.) */}
         <span className="grid">
           <span className={`[grid-area:1/1] ${heard ? 'group-hover:invisible group-focus-visible:invisible' : ''}`}>
@@ -281,7 +281,7 @@ function CoverStats({ libraryId }: { libraryId: number }) {
       ))}
     </ol>
   )
-  const heading = 'mb-2 text-xs font-semibold uppercase tracking-wider text-muted'
+  const heading = 'mb-2 text-[13px] font-semibold text-muted'
   return (
     <Card title="Covers">
       <p className="mb-4 text-sm text-muted">
@@ -384,7 +384,7 @@ function SeenLive({ libraryId }: { libraryId: number }) {
         </div>
         {s.artists.length > 0 ? (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most seen live</p>
+            <p className="mb-2 text-[13px] font-semibold text-muted">Most seen live</p>
             {/* Bars standing up, side by side (sideways to the rest): each artist's share of
                 their tracks seen live, the share above it and the artist below. */}
             <ol
@@ -797,7 +797,7 @@ function SongsAbout({ libraryId, word, count, onClose }: { libraryId: number; wo
               )
             }
           >
-            Make the playlist
+            Create the playlist
           </Button>
           <Link to={`/library/playlists/new?word=${encodeURIComponent(word)}`} className={buttonClass('ghost')}>
             Adjust it first

@@ -65,7 +65,7 @@ it('makes one in the music folder, without the large covers', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Where to/ }))
   fireEvent.click(screen.getByRole('option', { name: 'Music folder' }))
   expect(screen.getByText('Kept in /music/.humpback-backup until you delete it.')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Make a backup' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create backup' }))
   await waitFor(() =>
     expect(sent).toEqual([{ method: 'POST', path: '/api/admin/backups', body: { folder: '/music', covers: false, sonic: true } }]),
   )
@@ -89,7 +89,7 @@ it('shows how far one is, lets it be stopped, and says why one failed', async ()
   ])
   expect(await screen.findByRole('progressbar', { name: 'Copying files' })).toHaveAttribute('aria-valuenow', '3')
   expect(screen.getByText('There isn’t enough free space there for the backup.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Make a backup' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Create backup' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(sent).toMatchObject([{ method: 'DELETE', path: '/api/admin/backups/5' }]))
 })
