@@ -19,6 +19,10 @@ def _pairing(primary: str, others: tuple[str, ...], window: str) -> TextClause:
     Pairs are matched one-to-one, nearest first, so a song played twice in a row keeps
     both plays. A primary listen may itself be a duplicate (of a Plex play); the other
     listen then points at it and is still skipped by stats.
+
+    The `+ 0` keeps Postgres from planning with the user's id on both sides. Just after an
+    import, its statistics say that user has about one listen, so it would compare every
+    listen with every other one. This way it looks each one up by user, artist, and track.
     """
     other_sources = ", ".join(f"'{s}'" for s in others)
     return text(
@@ -26,14 +30,14 @@ def _pairing(primary: str, others: tuple[str, ...], window: str) -> TextClause:
         WITH candidates AS (
             SELECT o.id AS other_id, p.id AS primary_id,
                    abs(extract(epoch FROM o.listened_at - p.listened_at)) AS gap
-            FROM listens o
-            JOIN listens p
-              ON p.user_id = o.user_id
-             AND p.source = '{primary}'
-             AND p.artist_key = o.artist_key
-             AND p.track_key = o.track_key
+            FROM listens p
+            JOIN listens o
+              ON o.user_id = p.user_id + 0
+             AND o.artist_key = p.artist_key
+             AND o.track_key = p.track_key
              AND abs(extract(epoch FROM o.listened_at - p.listened_at)) <= {window}
-            WHERE o.user_id = :user_id
+            WHERE p.user_id = :user_id
+              AND p.source = '{primary}'
               AND o.source IN ({other_sources})
               AND o.duplicate_of IS NULL
               AND NOT EXISTS (
