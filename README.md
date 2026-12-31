@@ -38,10 +38,10 @@ A self-hosted music server and player for your own folders of music. Several peo
 
 | | |
 | --- | --- |
-| ![Now playing, with synced lyrics](docs/screenshots/now-playing.png) | ![Recording a mix tape](docs/screenshots/mixtape.png) |
+| ![Now playing: the cover, and the progress curve](docs/screenshots/now-playing.png) | ![Recording a mix tape](docs/screenshots/mixtape.png) |
 | ![The Tracks page](docs/screenshots/tracks.png) | ![The radio editor, with its DJs](docs/screenshots/station.png) |
 
-<sub>All screenshots are from made-up music (`npm run screenshots` in `frontend/`).</sub>
+<sub>The listening history in the screenshots is made up. Album covers and artist pictures belong to their owners.</sub>
 
 ## Running with Docker
 
@@ -196,9 +196,11 @@ cd frontend && npm run lint && npm run format:check && npm run typecheck && npm 
 
 There's more for developers in [`docs/`](docs): the [architecture](docs/architecture.md), [how the features work](docs/how-it-works.md), and [ideas](docs/ideas.md).
 
-**Screenshots** for the website and this README come from the app with its API mocked, with made-up music and drawn covers, never a real library.
+**Screenshots** in this README and on the website are from a real server, signed in as a demo user with made-up scrobbles, ratings, and gigs. They never show the size of the library, the address of the server, or anything about a real listener.
 
-- `cd frontend && npm run screenshots` saves them in `frontend/screenshots-out/`.
+To see a change without a server, the app can also run with its API mocked, on made-up music with drawn covers:
+
+- `cd frontend && npm run screenshots` saves screenshots in `frontend/screenshots-out/`.
 - It needs Chrome. On anything but macOS, set `CHROME` to its path.
 - The mocks are in `frontend/scripts/screenshots/mocks.tsx`.
 
