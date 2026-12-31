@@ -13,6 +13,7 @@ from humpback import sonic_artists
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
 from humpback.db.models import (
+    Artist,
     ItemTag,
     Library,
     LibraryConnection,
@@ -128,3 +129,10 @@ async def test_sounds_like_on_a_library_of_our_own(
     # Playing them: their tracks.
     played = await owner.post(f"{soniverse}/tracks", json={"artists": [101]}, headers=CSRF)
     assert played.json() == {"item_keys": [304]}
+    # What compilations go under is nobody to place: it's left off the map.
+    async with get_sessionmaker()() as db:
+        named = Artist.library_id == library_id, Artist.item_key == 102
+        await db.execute(update(Artist).where(*named).values(title="Various Artists"))
+        await db.commit()
+    found = (await owner.get(soniverse)).json()
+    assert {a["key"] for a in found["artists"]} == {100, 101}
