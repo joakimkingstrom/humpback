@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-API_LEVEL = 66
+API_LEVEL = 67
 API_OLDEST = 48
 
 L = "/api/libraries/{library_id}"

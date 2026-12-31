@@ -23369,7 +23369,7 @@ export interface components {
             /**
              * Hide Artist Picture
              * @description Play mode: leave the artist's round picture off their page when its header has a picture (with their logo or their name on it).
-             * @default false
+             * @default true
              */
             hide_artist_picture: boolean;
             /**

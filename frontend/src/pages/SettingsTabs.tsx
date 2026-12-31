@@ -654,7 +654,7 @@ export function PlayLayout() {
                 'Hide round picture',
                 'Hides the round artist picture on their page when the header has a picture. Their logo is on it, or their name when there’s no logo.',
                 <Switch
-                  on={settings.hide_artist_picture ?? false}
+                  on={settings.hide_artist_picture ?? true}
                   onChange={(hide_artist_picture) => put({ hide_artist_picture })}
                   label="Hide round picture"
                 />,
