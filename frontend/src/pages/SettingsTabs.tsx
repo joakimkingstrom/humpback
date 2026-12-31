@@ -172,7 +172,7 @@ function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Pa
           <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
           <span>
             <span className="font-medium">
-              <Help text="When what you started ends (an album, playlist, artist, or mix), something keeps playing. Not after tracks you chose one by one, or a radio (which keeps playing anyway).">
+              <Help text="When an album, a playlist, an artist, or a mix you started ends, something keeps playing. This doesn’t happen after a radio (which keeps playing anyway), or tracks you chose one by one.">
                 On
               </Help>
             </span>

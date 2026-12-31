@@ -188,8 +188,8 @@ export function About({ libraryId, item }: { libraryId: number; item: QueueItem 
       )}
       {a && (
         <p className="relative text-xs text-muted">
-          The bio from the library{band.length ? '; the members from MusicBrainz' : ''}; the picture from fanart.tv when the library has
-          none.
+          The bio is from the library, {band.length ? 'the members are from MusicBrainz, ' : ''}and the picture is from fanart.tv when the
+          library has none.
         </p>
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
