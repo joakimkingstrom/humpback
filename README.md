@@ -13,9 +13,9 @@ A self-hosted music server and player for your own folders of music. Several peo
 > [!WARNING]
 > Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/humpback/releases), and take regular [backups](#backups).
 
-[![Play's home, with a play button: watch the tour](docs/screenshots/tour.png)](https://gethumpback.app/#see-it-in-action)
+https://github.com/user-attachments/assets/947488cf-db47-4580-a35b-ebc6b685a138
 
-<sub>A tour of Humpback, on the website: a minute and a half, without sound.</sub>
+<sub>A tour of Humpback: a minute and a half, without sound. Also on [gethumpback.app](https://gethumpback.app/#see-it-in-action).</sub>
 
 ## What Humpback does
 

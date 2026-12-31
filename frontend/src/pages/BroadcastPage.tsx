@@ -452,7 +452,7 @@ function AboutIt({ token, item }: { token: string; item: number }) {
         </section>
       )}
       {!a.artist && !a.album && <p className="text-muted">Nothing to tell about this one.</p>}
-      <FlagBackdrop code={a.country} />
+      <FlagBackdrop code={a.country} own={a.flag} />
     </div>
   )
 }

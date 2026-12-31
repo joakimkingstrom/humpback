@@ -50,6 +50,7 @@ from humpback.api.schemas import (
     TrackValues,
 )
 from humpback.artist_countries import countries_of
+from humpback.artist_flags import flags_of
 from humpback.db.fold import letters_first, sort_key
 from humpback.db.models import (
     Album,
@@ -971,9 +972,9 @@ async def list_tracks(
     }
 
     # Where their artists are from.
-    countries = await countries_of(
-        db, conn.library_id, {r[0].artist_item_key for r in rows if r[0].artist_item_key}
-    )
+    artist_keys = {r[0].artist_item_key for r in rows if r[0].artist_item_key}
+    countries = await countries_of(db, conn.library_id, artist_keys)
+    flags = await flags_of(db, conn.library_id, artist_keys)
 
     formats: list[str] = []
     if offset == 0:
@@ -1042,6 +1043,7 @@ async def list_tracks(
                 versions=count_of.get(track.item_key, 1),
                 cover_of=cover_ofs.get(track.item_key),
                 country=countries.get(track.artist_item_key or -1),
+                flag=flags.get(track.artist_item_key or -1),
                 **sounds.get(track.item_key, {}),
             )
         )

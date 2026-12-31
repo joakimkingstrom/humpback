@@ -50,6 +50,7 @@ from humpback.api.schemas import (
 from humpback.api.schemas.broadcasts import AnyKey, PlainText
 from humpback.api.schemas.player import PLAYER_ID
 from humpback.artist_countries import ArtistKey, artist_country
+from humpback.artist_flags import flag_of
 from humpback.config import Settings
 from humpback.db import get_sessionmaker, release
 from humpback.db.models import (
@@ -879,6 +880,7 @@ async def broadcast_about(
             conn.library_id,
             ArtistKey(artist.item_key, artist.title, artist.mbid, artist.name_key),
         )
+        out.flag = flag_of(artist.mbid)
         tags = await _tags_for(db, conn.library_id, artist.item_key)
         out.genres = [t.name for t in tags if t.kind == "genre"][:2]
         out.similar = list(
