@@ -9,7 +9,7 @@ from typing import Annotated, Literal, get_args
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from humpback.api.schemas.player import GuestDj
-from humpback.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
+from humpback.api.schemas.themes import BUILT_IN_STYLES, LATER_STYLES, ThemeDefinition
 from humpback.player.transcode import Quality
 
 
@@ -532,7 +532,7 @@ class PhoneSettings(BaseModel):
     style: str | None = Field(
         default=None,
         pattern=r"^[a-z][a-z0-9-]{1,29}$",
-        description="The style: soft, pop or the id of one of `themes`.",
+        description="The style: soft, pop, chart, receiver or the id of one of `themes`.",
     )
     cover_colours: bool | None = Field(
         default=None,
@@ -612,7 +612,8 @@ class Preferences(BaseModel):
         default=None,
         pattern=r"^[a-z][a-z0-9-]{1,29}$",
         description="The style on every device, kept with the theme: soft (the app's own), pop "
-        "(the website's look) or the id of one of `themes`; None: each browser's own choice.",
+        "(the website's look), chart, receiver or the id of one of `themes`; None: each "
+        "browser's own choice.",
     )
     themes: list[ThemeDefinition] = Field(
         default_factory=list,
@@ -760,6 +761,8 @@ class Preferences(BaseModel):
 
     @model_validator(mode="after")
     def _own_themes(self) -> Preferences:
+        # (Dropped rather than turned down: the rest of the account's themes stay.)
+        self.themes = [t for t in self.themes if t.id not in LATER_STYLES]
         ids = [t.id for t in self.themes]
         if any(i in BUILT_IN_STYLES for i in ids):
             raise ValueError("a theme of your own can't use the id of one of the app's own")

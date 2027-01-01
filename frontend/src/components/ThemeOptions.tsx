@@ -56,7 +56,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
       <div className="space-y-1.5">
         <p className="text-[13px] font-semibold text-muted">Style</p>
         {/* (A few side by side; more, the person's own themes say, in a list.) */}
-        {styles.length <= 3 ? (
+        {styles.length <= 4 ? (
           <Segmented
             label="Style"
             value={style}

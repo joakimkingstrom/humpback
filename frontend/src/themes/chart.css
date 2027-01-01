@@ -1,0 +1,110 @@
+/* Chart: a nautical chart. What its settings (chart.json) can't say: the type, the water behind
+   the page, the graduated border that frames it, and the scale along the play bar.
+   Blue is shallow water, the page's own colour is deep, and magenta is for notes and for what
+   you can press. A person's own accent and fonts win: they're set on the page itself. */
+@import '@fontsource/besley/500.css';
+@import '@fontsource/besley/600.css';
+@import '@fontsource/alegreya-sans/400.css';
+@import '@fontsource/alegreya-sans/400-italic.css';
+@import '@fontsource/alegreya-sans/500.css';
+@import '@fontsource/alegreya-sans/700.css';
+
+:root[data-style='chart'] {
+  --font-sans: 'Alegreya Sans', 'Gill Sans', ui-sans-serif, sans-serif;
+  --font-heading: 'Besley', 'Clarendon', Georgia, serif;
+  --font-display: 'Besley', 'Clarendon', Georgia, serif;
+  --color-accent: #ef86bd;
+  --color-accent-strong: #ffb7da;
+  --color-on-accent: #08131b;
+  --color-chart: #6fb4cf;
+  --chart-water: #1b4659;
+  --chart-coast: #90a9b5;
+  /* The border: a light and a dark length by turns, as degrees are marked along a chart's edge. */
+  --chart-border: repeating-linear-gradient(90deg, var(--chart-coast) 0 48px, var(--color-bg) 48px 96px);
+}
+:root[data-style='chart'][data-theme='light'] {
+  --color-accent: #a01f6c;
+  --color-accent-strong: #7d1453;
+  --color-on-accent: #ffffff;
+  --color-chart: #2b7a98;
+  --chart-water: #a5cfdf;
+  --chart-coast: #33424c;
+}
+/* (Alegreya Sans is small for its size: drawn so its letters are as tall as the app's own.) */
+:root[data-style='chart'] body {
+  font-size-adjust: 0.5;
+  /* (Its figures level, not rising and falling: they line up in lists.) */
+  font-feature-settings: 'lnum';
+}
+
+/* The water behind the page: its depths, and the lines between them (over the cover's glow). */
+:root[data-style='chart'] body::before,
+:root[data-style='chart'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -9;
+  pointer-events: none;
+}
+:root[data-style='chart'] body::before {
+  background: var(--chart-water);
+  mask: url('./chart-water.svg') center / cover no-repeat;
+  opacity: 0.7;
+}
+:root[data-style='chart'] body::after {
+  background: var(--chart-coast);
+  mask: url('./chart-depths.svg') center / cover no-repeat;
+  opacity: 0.32;
+}
+
+/* The graduated border: under the header, and along the top of the play bar, where it's the
+   track's progress (the part that's played in the accent). ([data-styled]: over what the
+   settings say, which comes later in the page.) */
+:root[data-style='chart'][data-styled] .pop-header {
+  border-bottom: 0;
+}
+:root[data-style='chart'][data-styled] .pop-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 7px;
+  border-block: 1px solid var(--chart-coast);
+  background: var(--chart-border);
+  pointer-events: none;
+}
+:root[data-style='chart'][data-styled] .np-track {
+  stroke: var(--chart-coast);
+  stroke-width: 7px;
+  stroke-dasharray: 48 48;
+  stroke-linecap: butt;
+  transform: translateY(3px);
+}
+:root[data-style='chart'] .np-played {
+  stroke-width: 7px;
+  stroke-linecap: butt;
+  transform: translateY(3px);
+}
+:root[data-style='chart'] .np-hot :is(.np-track, .np-played) {
+  stroke-width: 11px;
+  transform: translateY(5px);
+}
+:root[data-style='chart'][data-styled] .pop-track {
+  height: 9px;
+  border-radius: 0;
+  background: var(--chart-border);
+}
+:root[data-style='chart'][data-styled] .pop-track > * {
+  border-radius: 0;
+}
+
+/* (A long list and a toggle lie on a sheet of their own, so the lines don't run through their
+   words.) */
+:root[data-style='chart'][data-styled] :is(.pop-sheet, .pop-seg, .pop-mode) {
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+}
+
+/* What floats is a sheet of its own: a second line inside its edge. */
+:root[data-style='chart'] [role='dialog'].border {
+  outline: 1px solid var(--chart-coast);
+  outline-offset: -5px;
+}

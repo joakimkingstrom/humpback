@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "chart",
+  "name": "Chart",
+  "description": "A nautical chart: shoals behind the page, a graduated border, and magenta for notes",
+  "author": "Humpback",
+  "corners": 2,
+  "pills": "square",
+  "lines": { "width": 1, "colour": "muted" },
+  "outlines": { "width": 1, "colour": "border" },
+  "buttons": "outlined",
+  "toggles": "filled",
+  "pictures": 1,
+  "headings": { "weight": 500, "tracking": -0.01 },
+  "colours": {
+    "light": { "bg": "#fdfefe", "surface": "#ffffff", "surface_2": "#e3f0f5", "border": "#a9bfca", "text": "#17242d", "muted": "#4b606c" },
+    "dark": { "bg": "#08131b", "surface": "#0c1d28", "surface_2": "#143040", "border": "#36505e", "text": "#dfe9ec", "muted": "#92a9b3" }
+  }
+}

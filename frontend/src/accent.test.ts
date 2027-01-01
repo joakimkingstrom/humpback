@@ -6,11 +6,17 @@ import {
   contrast,
   COVER_LIMITS,
   coverAccent,
+  BRAND,
   PRESETS,
   rgbToHex,
+  styleAccent,
   toLch,
   type Theme,
 } from './accent'
+import chart from './themes/chart.json'
+import receiver from './themes/receiver.json'
+import chartCss from './themes/chart.css?raw'
+import receiverCss from './themes/receiver.css?raw'
 
 describe('accent colours', () => {
   it('keeps every preset at 3:1 or more against the surface in both themes', () => {
@@ -38,6 +44,31 @@ describe('accent colours', () => {
     expect(root.style.getPropertyValue('--color-accent')).toBeTruthy()
     applyAccent(null, 'light', root)
     expect(root.style.getPropertyValue('--color-accent')).toBe('')
+  })
+
+  it('lets the brand’s teal be chosen in a style with an accent of its own', () => {
+    const root = document.createElement('div')
+    applyAccent(BRAND, 'dark', root)
+    expect(root.style.getPropertyValue('--color-accent')).toBe('')
+    root.dataset.style = 'chart'
+    applyAccent(BRAND, 'dark', root)
+    expect(root.style.getPropertyValue('--color-accent')).toBe(BRAND)
+    applyAccent(null, 'dark', root)
+    expect(root.style.getPropertyValue('--color-accent')).toBe('')
+  })
+
+  it('knows the styles’ own accents as their stylesheets have them, readable on their colours', () => {
+    for (const [id, css, colours] of [
+      ['chart', chartCss, chart.colours],
+      ['receiver', receiverCss, receiver.colours],
+    ] as const)
+      for (const theme of ['dark', 'light'] as const) {
+        const accent = styleAccent(id, theme)!
+        expect(css).toContain(`--color-accent: ${accent};`)
+        for (const over of ['bg', 'surface'] as const) expect(contrast(accent, colours[theme][over])).toBeGreaterThanOrEqual(4.5)
+      }
+    expect(styleAccent('pop', 'dark')).toBeNull()
+    expect(styleAccent('constructor', 'dark')).toBeNull()
   })
 
   describe("a cover's accent", () => {

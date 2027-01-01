@@ -54,7 +54,7 @@ describe('the style', () => {
   it('has a name and a tip for each of the app’s own, Soft first', () => {
     const { result } = render()
     const options = result.current[2]
-    expect(options.map((o) => o.id)).toEqual(['soft', 'pop'])
+    expect(options.map((o) => o.id)).toEqual(['soft', 'pop', 'chart', 'receiver'])
     for (const s of options) expect(s.label && s.tip).toBeTruthy()
   })
 
@@ -65,6 +65,8 @@ describe('the style', () => {
     expect(result.current[2].map((o) => [o.id, o.own])).toEqual([
       ['soft', false],
       ['pop', false],
+      ['chart', false],
+      ['receiver', false],
       ['newsprint', true],
     ])
     act(() => result.current[1]('newsprint'))

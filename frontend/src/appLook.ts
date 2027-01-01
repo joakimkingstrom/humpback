@@ -14,6 +14,7 @@ export function useAppLook() {
   const [theme, setTheme, , themeName] = useTheme()
   // The user's accent colour, worked out for the current theme; or the main colour of the
   // cover playing ("Current track", as "Colours from what's playing" was before).
+  const [styleId, setStyle] = useStyle()
   const chosenAccent = me?.preferences?.accent ?? null
   const fromTrack = chosenAccent === 'track' || (chosenAccent === null && me?.preferences?.cover_colours === true)
   const accent = fromTrack ? null : chosenAccent
@@ -22,7 +23,8 @@ export function useAppLook() {
     applyAppColours(accent, cover, theme)
     // (Play's pointers are drawn in them.)
     applyPointers()
-  }, [accent, cover, theme])
+    // (The style too: one may have an accent of its own.)
+  }, [accent, cover, theme, styleId])
   // Fonts of their own choosing (Settings → You → Appearance).
   const fonts = me?.preferences?.fonts
   useEffect(() => applyFonts(fonts), [fonts])
@@ -36,7 +38,6 @@ export function useAppLook() {
   useEffect(() => {
     if (savedThemes) setOwnThemes(savedThemes)
   }, [savedThemes])
-  const [styleId, setStyle] = useStyle()
   const savedStyle = me?.preferences?.style ?? null
   useEffect(() => {
     if (savedStyle) setStyle(savedStyle)

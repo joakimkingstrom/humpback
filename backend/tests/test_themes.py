@@ -51,6 +51,9 @@ def test_own_themes_on_the_account() -> None:
         Preferences.model_validate({"themes": [mine, mine]})
     with pytest.raises(ValidationError, match="the app's own"):
         Preferences.model_validate({"themes": [{**mine, "id": "pop"}]})
+    # (One from before the app had its own by that name makes way for it; the rest stay.)
+    kept = Preferences.model_validate({"themes": [{**mine, "id": "chart"}, mine]})
+    assert [t.id for t in kept.themes] == ["newsprint"]
     with pytest.raises(ValidationError):
         Preferences.model_validate({"themes": [{**mine, "id": f"t{i}"} for i in range(11)]})
     with pytest.raises(ValidationError):

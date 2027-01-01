@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "receiver",
+  "name": "Receiver",
+  "description": "A seventies hi-fi: a brushed metal front, keys you press, and a lit tuning scale",
+  "author": "Humpback",
+  "corners": 5,
+  "pictures": 1,
+  "headings": { "weight": 600, "tracking": -0.02 },
+  "colours": {
+    "light": { "bg": "#d9d9d6", "surface": "#e6e6e3", "surface_2": "#cdcdc9", "border": "#a6a7a4", "text": "#1d1f20", "muted": "#4b5153" },
+    "dark": { "bg": "#1c1d1e", "surface": "#252728", "surface_2": "#313436", "border": "#46494b", "text": "#ecebe4", "muted": "#a8a9a3" }
+  }
+}

@@ -8,6 +8,14 @@ export type Theme = 'dark' | 'light'
 
 /** The brand's teal (Sonar); a user without a choice keeps the stylesheet's values. */
 export const BRAND = '#4fd1c5'
+/** The accent of the app's styles that have one of their own (as in their stylesheets): it takes
+ * the brand's place for a user without a choice, who can then choose the brand's teal too. */
+const STYLE_ACCENTS: Record<string, Record<Theme, string>> = {
+  chart: { dark: '#ef86bd', light: '#a01f6c' },
+  receiver: { dark: '#ff8163', light: '#a8300f' },
+}
+export const styleAccent = (style: string | undefined, theme: Theme): string | null =>
+  style !== undefined && Object.hasOwn(STYLE_ACCENTS, style) ? STYLE_ACCENTS[style][theme] : null
 const SURFACE: Record<Theme, string> = { dark: '#11263a', light: '#ffffff' }
 const INK = { dark: '#0b1c2c', light: '#ffffff' }
 const MIN_CONTRAST = 3
@@ -155,7 +163,7 @@ export function accentTokens(color: string, theme: Theme): Record<string, string
 /** Apply (or, with null, remove) a user's accent colour for the current theme. */
 export function applyAccent(color: string | null | undefined, theme: Theme, root = document.documentElement) {
   const names = ['--color-accent', '--color-accent-strong', '--color-on-accent', '--color-chart']
-  if (!color || color.toLowerCase() === BRAND) {
+  if (!color || (color.toLowerCase() === BRAND && !styleAccent(root.dataset.style, theme))) {
     names.forEach((n) => root.style.removeProperty(n))
     return
   }

@@ -1,0 +1,196 @@
+/* Receiver: the front of a seventies hi-fi, silver in light and black in dark, as they were sold.
+   What its settings (receiver.json) can't say: the brushed metal, the keys, the faders, and the
+   play bar, the one lit part, its tuning scale along the top with a needle where the track is.
+   A person's own accent and fonts win: they're set on the page itself. */
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root[data-style='receiver'] {
+  --font-sans: 'Archivo Variable', 'Helvetica Neue', ui-sans-serif, sans-serif;
+  --font-heading: 'Archivo Variable', 'Helvetica Neue', sans-serif;
+  --font-display: 'Archivo Variable', 'Helvetica Neue', sans-serif;
+  --color-accent: #ff8163;
+  --color-accent-strong: #ffa48d;
+  --color-on-accent: #1c1d1e;
+  --color-chart: #ff8163;
+  /* (The accent, whoever's it is, bright enough for the glass.) */
+  --lit: oklch(from var(--color-accent) max(l, 0.7) c h);
+  --metal-hi: #3b3e40;
+  --metal-lo: #060707;
+  --key: #3a3d3f;
+  --key-side: #121314;
+  --brush: repeating-linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.018) 0 1px,
+    transparent 1px 3px,
+    rgb(0 0 0 / 0.1) 3px 4px,
+    transparent 4px 7px
+  );
+}
+:root[data-style='receiver'][data-theme='light'] {
+  --color-accent: #a8300f;
+  --color-accent-strong: #7d2209;
+  --color-on-accent: #ffffff;
+  --color-chart: #a8300f;
+  --metal-hi: #f6f6f4;
+  --metal-lo: #9c9d9b;
+  --key: #efefec;
+  --key-side: #b0b1ae;
+  --brush: repeating-linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.05) 0 1px,
+    transparent 1px 3px,
+    rgb(0 0 0 / 0.018) 3px 4px,
+    transparent 4px 7px
+  );
+}
+:root[data-style='receiver'] :is(h1, h2) {
+  font-stretch: 112%;
+}
+
+/* The metal: brushed, over the page (and the cover's glow on it). */
+:root[data-style='receiver'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -9;
+  pointer-events: none;
+  background: var(--brush);
+}
+:root[data-style='receiver'] .pop-header {
+  border-bottom-color: var(--metal-lo);
+  box-shadow: 0 1px 0 var(--metal-hi);
+}
+:root[data-style='receiver'] .pop-card {
+  border: 1px solid var(--metal-lo);
+  box-shadow:
+    inset 0 1px 0 var(--metal-hi),
+    0 1px 0 var(--metal-hi);
+}
+
+/* The keys: they stand out from the front, and go in when they're pressed. */
+:root[data-style='receiver'] :is(button, a).pop-outline:not(.bg-accent),
+:root[data-style='receiver'] .pop-btn:not(.bg-accent) {
+  border-color: transparent;
+  background-color: var(--color-surface-2);
+  background-image: linear-gradient(var(--key), var(--color-surface-2));
+  box-shadow:
+    inset 0 1px 0 var(--metal-hi),
+    0 0 0 1px var(--metal-lo),
+    0 2px 0 1px var(--key-side);
+}
+:root[data-style='receiver'] :is(button, a).bg-accent:is(.pop-outline, .pop-btn) {
+  background-image: linear-gradient(rgb(255 255 255 / 0.16), transparent 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 0 0 1px var(--metal-lo),
+    0 2px 0 1px color-mix(in srgb, var(--color-accent) 55%, #000);
+}
+:root[data-style='receiver'] :is(button, a):is(.pop-outline, .pop-btn):active {
+  translate: 0 2px;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.35),
+    0 0 0 1px var(--metal-lo);
+}
+/* (A key that's in: the page you're on, and a menu that's open.) */
+:root[data-style='receiver'] :is(.pop-on, .pop-btn[aria-expanded='true']) {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.4),
+    0 1px 0 var(--metal-hi);
+}
+/* Toggles, fields and covers are set into the metal. */
+:root[data-style='receiver'] :is(.pop-seg, .pop-mode, .pop-field, .pop-switch) {
+  border-color: var(--metal-lo);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.3),
+    0 1px 0 var(--metal-hi);
+}
+
+/* Sliders are faders: a slot, and a cap with a line across it. */
+:root[data-style='receiver'] input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 20px;
+  margin-top: -8px;
+  border: 1px solid #000;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent 4px, #1d1f20 4px 6px, transparent 6px), linear-gradient(#f4f4f1, #a5a6a4);
+}
+:root[data-style='receiver'] input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  border: 1px solid #000;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent 4px, #1d1f20 4px 6px, transparent 6px), linear-gradient(#f4f4f1, #a5a6a4);
+}
+
+/* The glass: the play bar, dark and lit from behind in light and dark alike, with colours of
+   its own. (Not for what rises above it, the times and the curve: they're over the page.) */
+:root[data-style='receiver'] :is(.np-in > :is(.bar-glass, svg), nav.pop-bar) {
+  color-scheme: dark;
+  --color-bg: #07100f;
+  --color-surface: #0b1a18;
+  --color-surface-2: #14302c;
+  --color-border: #2a4d47;
+  --color-text: #effffc;
+  --color-muted: #8fc4bb;
+  --color-accent: var(--lit);
+  --color-accent-strong: color-mix(in srgb, var(--lit) 82%, #fff);
+  --color-on-accent: #07100f;
+  --metal-hi: #24443f;
+  --metal-lo: #000;
+  --key: #1d3f3a;
+  --key-side: #050b0a;
+  color: var(--color-text);
+}
+:root[data-style='receiver'] nav.pop-bar {
+  background: #07100f;
+}
+:root[data-style='receiver'] .np-in .bar-glass {
+  border-top-color: #000;
+  box-shadow: inset 0 3px 8px #000;
+}
+:root[data-style='receiver'] .np-in .bar-glass::before {
+  background:
+    repeating-linear-gradient(90deg, rgb(180 240 230 / 0.75) 0 1px, transparent 1px 80px) 0 0 / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, rgb(180 240 230 / 0.35) 0 1px, transparent 1px 16px) 0 0 / 100% 6px no-repeat,
+    radial-gradient(60% 130% at 50% 110%, #14352f 0, transparent 75%),
+    #07100f;
+  backdrop-filter: none;
+}
+:root[data-style='receiver'] .np-track {
+  stroke: #b4f0e6;
+  stroke-opacity: 0.5;
+  stroke-width: 1px;
+}
+:root[data-style='receiver'] .np-played {
+  stroke-width: 2px;
+}
+:root[data-style='receiver'] .np-needle {
+  display: block;
+  stroke: var(--color-accent);
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 5px var(--color-accent));
+}
+
+/* Now playing's progress is a strip of the same glass, its needle the end of what's played. */
+:root[data-style='receiver'] .pop-track {
+  height: 22px;
+  border-radius: 4px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, rgb(180 240 230 / 0.75) 0 1px, transparent 1px 40px) 0 0 / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, rgb(180 240 230 / 0.35) 0 1px, transparent 1px 8px) 0 0 / 100% 6px no-repeat,
+    #07100f;
+  box-shadow:
+    inset 0 2px 5px #000,
+    0 0 0 1px #000,
+    0 1px 0 1px var(--metal-hi);
+}
+:root[data-style='receiver'] .pop-track > :first-child {
+  border-right: 3px solid var(--lit);
+  border-radius: 0;
+  background: linear-gradient(var(--lit), var(--lit)) 0 0 / 100% 2px no-repeat;
+}
+:root[data-style='receiver'] .pop-track > :last-child {
+  display: none;
+}
