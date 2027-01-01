@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { NewButton } from '../components/NewButton'
 import { ShareLinksList } from '../components/SharingSettings'
 import { useLibrary } from '../components/useLibrary'
@@ -17,6 +18,7 @@ export function ShareMixesPage() {
             Share
           </Help>
         </h1>
+        <PageName name="Share" />
         <div className="flex flex-wrap gap-2">
           <NewButton to="/play/mixtape/new?kind=tape" label="Record a mix tape" />
           <NewButton to="/play/mixtape/new?kind=cd" label="Burn a CD" />

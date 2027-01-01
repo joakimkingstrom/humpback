@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { usePlayMode } from '../player/mode'
 import { useActiveLibrary } from '../api/library'
@@ -158,6 +159,7 @@ function LibraryTabs({
   return (
     <>
       <h1 className="sr-only">{title}</h1>
+      <PageName name={title} level="tab" />
       <div className={focus ? 'max-md:hidden' : ''}>
         <div className="pop-tabs flex items-end justify-between gap-3 border-b border-border">
           <nav ref={tabs.box} aria-label="Library" className="no-scrollbar relative flex gap-6 overflow-x-auto whitespace-nowrap">

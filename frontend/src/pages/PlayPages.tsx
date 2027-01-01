@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { Link } from 'react-router'
 import { imageUrl } from '../api/library'
 import { useLibrary } from '../components/useLibrary'
@@ -17,6 +18,7 @@ export function PlayRadiosPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold tracking-tight">Radios</h1>
+        <PageName name="Radios" />
         <NewButton to="/play/radios/new" label="New radio" />
       </div>
       <section className="space-y-3">

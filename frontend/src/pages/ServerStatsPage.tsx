@@ -1027,6 +1027,7 @@ export function ServerStatsPage() {
     <div className="flex flex-col gap-8">
       <div className="-mb-6 flex flex-wrap items-start gap-x-4">
         <PageTitle
+          name="Server stats"
           subtitle={
             <span className="inline-flex items-center gap-1.5">
               <span className="relative flex size-2">

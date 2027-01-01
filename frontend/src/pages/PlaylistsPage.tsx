@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { ArtistNames } from '../components/ArtistNames'
 import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
@@ -774,6 +775,7 @@ function PlaylistSongs({ libraryId, id }: { libraryId: number; id: number }) {
         />
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="text-3xl font-bold tracking-tight">{playlist.name}</h1>
+          <PageName name={playlist.name} />
           {playlist.description && <p className="text-sm leading-relaxed text-muted">{playlist.description}</p>}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {building ? (

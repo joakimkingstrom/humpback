@@ -1,3 +1,4 @@
+import { PageName } from '../../pageName'
 import { FlagIcon } from '../../components/Flag'
 import { MoreButton, OutsideArtist } from '../../components/QuickMenu'
 import { menuProps } from '../../player/quickMenu'
@@ -149,6 +150,7 @@ function ArtistView({ libraryId, artistKey }: { libraryId: number; artistKey: nu
         <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
+            <PageName name={a.title} />
             {!play && (
               <MoreButton
                 target={{ kind: 'artist', libraryId, key: a.item_key, title: a.title, thumb: a.thumb }}

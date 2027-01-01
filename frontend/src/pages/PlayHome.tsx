@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { focusOpener } from '../focus'
 import { useQuery } from '@tanstack/react-query'
 import { flushSync } from 'react-dom'
@@ -265,6 +266,7 @@ export function PlayHomePage() {
         <h1 data-head="title" className="font-display text-3xl font-bold tracking-tight">
           Home
         </h1>
+        <PageName name="Home" />
         {editing ? (
           <div data-head="tools" className="flex items-center gap-2">
             <Tooltip content="Restore the default widgets and sizes">

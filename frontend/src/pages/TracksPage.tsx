@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { focusOpener } from '../focus'
 import { ArtistNames } from '../components/ArtistNames'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
@@ -572,6 +573,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
       <div ref={above}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
+          <PageName name="Tracks" />
           <div className="flex items-center gap-2">
             {total > 0 && (
               <>

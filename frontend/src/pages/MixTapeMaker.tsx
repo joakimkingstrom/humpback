@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { useModalFocus } from '../focus'
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { moved } from '../reorder'
@@ -347,6 +348,7 @@ function Maker({
           </Button>
         </Tooltip>
         <h1 className="font-display text-3xl font-bold tracking-tight">{tape ? 'Record a mix tape' : 'Burn a CD'}</h1>
+        <PageName name={tape ? 'Record a mix tape' : 'Burn a CD'} />
       </div>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_22rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>

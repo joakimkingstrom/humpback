@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
@@ -391,6 +392,7 @@ export function CollectionPage() {
           ) : (
             <>
               <h1 className="font-display text-3xl font-bold tracking-tight">{c.title}</h1>
+              <PageName name={c.title} />
               {c.summary && <p className="max-w-2xl text-sm text-muted">{c.summary}</p>}
             </>
           )}

@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl } from '../api/library'
 import { useRediscover } from '../api/stats'
@@ -38,6 +39,7 @@ function Lists({ libraryId }: { libraryId: number }) {
         <h1 className="font-display text-3xl font-bold tracking-tight">
           <Help text="Highly rated tracks you haven’t played for a while.">Rediscover</Help>
         </h1>
+        <PageName name="Rediscover" />
       </div>
       <Tracks
         libraryId={libraryId}

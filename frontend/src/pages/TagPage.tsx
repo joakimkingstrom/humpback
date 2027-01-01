@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { Link, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useTag, type TagSort } from '../api/library'
@@ -49,6 +50,7 @@ function TagView({ libraryId, tagId }: { libraryId: number; tagId: number }) {
         <div>
           <p className="text-[13px] font-semibold text-muted">{kind}</p>
           <h1 className="text-3xl font-bold tracking-tight">{t.name}</h1>
+          <PageName name={t.name} />
           <p className="mt-1 text-sm text-muted">
             {plural(t.artist_count, 'artist', 'artists')} · {plural(t.album_count, 'album', 'albums')}
           </p>
