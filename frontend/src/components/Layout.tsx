@@ -470,7 +470,7 @@ export function Layout() {
             className={`page-blur pointer-events-none absolute inset-y-0 left-1/2 -z-[5] w-full -translate-x-1/2 ${play ? '' : 'max-w-6xl xl:max-w-[80rem]'}`}
           />
         )}
-        <InstallPrompt />
+        {import.meta.env.MODE !== 'demo' && <InstallPrompt />}
         <UpdateBanner />
         {!online && (
           <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs text-warn">
