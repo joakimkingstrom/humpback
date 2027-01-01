@@ -158,8 +158,10 @@
   --color-lyrics-none: #d8d6cf;
 }
 
+/* What the focus moves to is scrolled clear of the header and the play bar. */
 html {
   color-scheme: dark;
+  scroll-padding: calc(4.25rem + env(safe-area-inset-top)) 0 calc(var(--np-bottom, 0px) + 0.75rem);
 }
 
 :root[data-theme='light'] {
