@@ -31,7 +31,7 @@ import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
-import { Announce } from './Announce'
+import { Announce, SkipLink } from './Announce'
 import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
@@ -349,6 +349,7 @@ export function Layout() {
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
+      <SkipLink />
       {/* (Dark and Light's glow, unless the covers are behind the page instead.) */}
       {glows(themeName) && !coversShown && (
         <ThemeBackdrop
