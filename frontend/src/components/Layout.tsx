@@ -596,6 +596,11 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       ref={box}
       className="group/menu relative"
       onMouseLeave={() => setShut(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        box.current?.querySelector('a')?.focus()
+        setShut(true)
+      }}
       // (Focus moving on to something else; not the blur after a click, which goes nowhere.)
       onBlur={(e) => e.relatedTarget && !box.current?.contains(e.relatedTarget as Node) && setShut(false)}
     >

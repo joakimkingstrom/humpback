@@ -1,3 +1,4 @@
+import { focusAnchor, usePopoverFocus } from '../focus'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -101,9 +102,14 @@ function MoarSettings({
     el.style.top = `${at.top > window.innerHeight / 2 ? at.top - height - 10 : at.bottom + 10}px`
     el.style.visibility = 'visible'
   }, [anchor])
+  usePopoverFocus(box, () => anchor.current)
   useEffect(() => {
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node) && onClose()
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusAnchor(box.current, anchor.current)
+      onClose()
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', key, true)
     return () => {
@@ -135,6 +141,7 @@ function MoarSettings({
   return createPortal(
     <div
       ref={box}
+      tabIndex={-1}
       role="dialog"
       aria-label="What MOAR! adds"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}

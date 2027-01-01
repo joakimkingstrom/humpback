@@ -1,3 +1,4 @@
+import { useModalFocus } from '../focus'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -46,6 +47,7 @@ export function ColumnFilter({
   onClose: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
+  useModalFocus(box)
   useEffect(() => {
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && onClose()
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -72,7 +74,8 @@ export function ColumnFilter({
       ref={box}
       role="dialog"
       aria-label={`${label}: sort and filter`}
-      className="fixed z-50 w-72 rounded-xl border border-border glass bg-surface p-2 text-sm text-text shadow-2xl"
+      tabIndex={-1}
+      className="focus-in-box fixed z-50 w-72 rounded-xl border border-border glass bg-surface p-2 text-sm text-text shadow-2xl"
       style={place}
     >
       {sortable && (

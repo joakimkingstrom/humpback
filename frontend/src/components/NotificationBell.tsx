@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { Tooltip } from './Tooltip'
 import { useEffect, useId, useRef, useState } from 'react'
 import { iconButton } from './looks'
@@ -70,7 +71,9 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
       if (!root.current?.contains(e.target as Node) && !dialogUp()) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !dialogUp()) setOpen(false)
+      if (e.key !== 'Escape' || dialogUp()) return
+      focusOpener(root.current)
+      setOpen(false)
     }
     document.addEventListener('mousedown', onClick)
     document.addEventListener('keydown', onKey)

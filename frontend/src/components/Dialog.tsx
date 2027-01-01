@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useModalFocus } from '../focus'
 import { useScrollLock } from '../scrollLock'
 import { Tooltip } from './Tooltip'
 
@@ -46,7 +47,6 @@ export function Dialog({
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
-  const [previous] = useState(() => document.activeElement as HTMLElement | null)
   const away = onMinimise ?? onClose
   const onCloseRef = useRef(away)
   useEffect(() => {
@@ -54,30 +54,15 @@ export function Dialog({
   })
 
   useScrollLock()
+  useModalFocus(panel)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // (Esc that something inside already handled, like closing a dropdown, stays there.)
       if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current()
-      // Keep Tab inside the dialog.
-      if (e.key === 'Tab' && panel.current) {
-        const focusable = panel.current.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex]:not([tabindex="-1"])')
-        const first = focusable[0]
-        const last = focusable[focusable.length - 1]
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault()
-          last?.focus()
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault()
-          first?.focus()
-        }
-      }
     }
     document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      previous?.focus()
-    }
-  }, [previous])
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     if (!blurPage) return
@@ -96,9 +81,10 @@ export function Dialog({
         ref={panel}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={bare ? undefined : `${id}-title`}
         aria-label={bare ? title : undefined}
-        className={`flex ${panelClassName} flex-col rounded-t-2xl border border-border glass bg-surface shadow-2xl sm:rounded-2xl`}
+        className={`focus-in-box flex ${panelClassName} flex-col rounded-t-2xl border border-border glass bg-surface shadow-2xl sm:rounded-2xl`}
       >
         {bare ? (
           children

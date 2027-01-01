@@ -1,3 +1,4 @@
+import { useFocusBack } from '../focus'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMe, usePlayerSettings } from '../api/hooks'
@@ -274,6 +275,7 @@ function Menu({
             : undefined,
   })
 
+  useFocusBack(box)
   // On screen, near where it was opened; the first item focused (arrow keys move).
   useLayoutEffect(() => {
     const el = box.current

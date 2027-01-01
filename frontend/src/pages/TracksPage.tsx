@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { ArtistNames } from '../components/ArtistNames'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
@@ -996,7 +997,11 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(root.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
     return () => {

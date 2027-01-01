@@ -154,6 +154,7 @@ function PlayersList({
   return createPortal(
     <div
       ref={box}
+      tabIndex={-1}
       role="menu"
       aria-label="Playing on"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}

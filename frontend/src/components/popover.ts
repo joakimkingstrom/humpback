@@ -1,3 +1,4 @@
+import { focusAnchor, usePopoverFocus } from '../focus'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 /** A popover's box: beside its button (above it on the bar), on screen and no taller than the
@@ -28,11 +29,13 @@ export function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose:
       window.removeEventListener('resize', place)
     }
   }, [box, anchor])
+  usePopoverFocus(box, () => anchor.current)
   useEffect(() => {
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node) && onClose()
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
+      focusAnchor(box.current, anchor.current)
       onClose()
     }
     document.addEventListener('pointerdown', away)

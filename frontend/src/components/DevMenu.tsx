@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDevMode, usePlayerSettings, useSetPreferences } from '../api/hooks'
@@ -24,7 +25,11 @@ export function DevMenu() {
     const away = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(root.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape)
     return () => {

@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { useQuery } from '@tanstack/react-query'
 import { flushSync } from 'react-dom'
 import {
@@ -675,7 +676,11 @@ function WidgetSettings({ name, children }: { name: string; children: ReactNode 
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(box.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
     return () => {
