@@ -1,3 +1,5 @@
+import { PageName } from '../pageName'
+import { focusOpener } from '../focus'
 import { useQuery } from '@tanstack/react-query'
 import { flushSync } from 'react-dom'
 import {
@@ -264,6 +266,7 @@ export function PlayHomePage() {
         <h1 data-head="title" className="font-display text-3xl font-bold tracking-tight">
           Home
         </h1>
+        <PageName name="Home" />
         {editing ? (
           <div data-head="tools" className="flex items-center gap-2">
             <Tooltip content="Restore the default widgets and sizes">
@@ -675,7 +678,11 @@ function WidgetSettings({ name, children }: { name: string; children: ReactNode 
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(box.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
     return () => {
@@ -1266,7 +1273,7 @@ function Gigs({ libraryId }: { libraryId: number }) {
     return (
       <p className="text-sm text-muted">
         Set your location on{' '}
-        <Link to="/gigs" className="text-accent hover:underline">
+        <Link to="/gigs" className="text-accent underline">
           Gigs
         </Link>{' '}
         (in Explore) to see gigs near you by the artists you listen to.

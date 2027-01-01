@@ -1,3 +1,4 @@
+import { PageName } from '../../pageName'
 import { AlbumArtists } from '../../components/AlbumArtists'
 import { MoreButton } from '../../components/QuickMenu'
 import { menuProps } from '../../player/quickMenu'
@@ -137,6 +138,7 @@ function AlbumView({ libraryId, albumKey }: { libraryId: number; albumKey: numbe
         </AlbumCoverView>
         <div className="min-w-0 flex-1 space-y-3">
           <h1 className="text-3xl font-bold tracking-tight">{al.title}</h1>
+          <PageName name={al.title} />
           <p className="text-sm text-muted">
             {al.artist_title && <AlbumArtists libraryId={libraryId} album={al} />}
             {al.artist_title && (al.year || al.studio) ? ' · ' : ''}

@@ -31,6 +31,7 @@ import { PageEnter } from './PageEnter'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
 import { Loader, Mark, Wordmark } from './Mark'
+import { Announce, SkipLink } from './Announce'
 import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
@@ -348,6 +349,7 @@ export function Layout() {
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
+      <SkipLink />
       {/* (Dark and Light's glow, unless the covers are behind the page instead.) */}
       {glows(themeName) && !coversShown && (
         <ThemeBackdrop
@@ -487,7 +489,9 @@ export function Layout() {
           <div data-page-area className="flex min-w-0 flex-1">
             <main
               key={play ? 'play' : 'explore'}
-              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-6xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
+              id="content"
+              tabIndex={-1}
+              className={`focus-in-box mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-6xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >
@@ -512,6 +516,7 @@ export function Layout() {
           <InfoSide />
         </div>
         <Shortcuts />
+        <Announce />
         <SwipeArrow />
         {active && <RememberPlays libraryId={active.id} />}
         <LookUpLyrics />
@@ -596,6 +601,11 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       ref={box}
       className="group/menu relative"
       onMouseLeave={() => setShut(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        box.current?.querySelector('a')?.focus()
+        setShut(true)
+      }}
       // (Focus moving on to something else; not the blur after a click, which goes nowhere.)
       onBlur={(e) => e.relatedTarget && !box.current?.contains(e.relatedTarget as Node) && setShut(false)}
     >

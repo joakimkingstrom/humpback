@@ -1,3 +1,4 @@
+import { focusAnchor, PopoverFocus, usePopoverFocus } from '../focus'
 import { ArtistNames } from './ArtistNames'
 import {
   useEffect,
@@ -490,11 +491,16 @@ function SignalPathPanel({
     el.style.top = `${Math.max(8, r.top - height - 12)}px`
     el.style.visibility = 'visible'
   }, [anchor])
+  usePopoverFocus(box, () => anchor)
   useEffect(() => {
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node)) onClose()
     }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusAnchor(box.current, anchor)
+      onClose()
+    }
     document.addEventListener('pointerdown', away, true)
     document.addEventListener('keydown', key)
     return () => {
@@ -508,6 +514,7 @@ function SignalPathPanel({
       ref={box}
       role="dialog"
       aria-label="Signal path"
+      tabIndex={-1}
       className="fixed z-50 w-80 rounded-xl border border-border glass bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
@@ -870,7 +877,11 @@ function QueueButton({ player }: { player: PlayerState }) {
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false)
     }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusAnchor(list.current, box.current?.querySelector('button'))
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', key)
     return () => {
@@ -908,8 +919,12 @@ function QueueButton({ player }: { player: PlayerState }) {
         createPortal(
           <div
             ref={list}
+            role="dialog"
+            aria-label="Queue"
+            tabIndex={-1}
             className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border glass bg-surface p-2 shadow-2xl"
           >
+            <PopoverFocus box={list} anchor={() => box.current?.querySelector('button')} />
             <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
           </div>,
           document.body,

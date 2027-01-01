@@ -150,6 +150,7 @@ function DeviceList({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonEle
   return createPortal(
     <div
       ref={box}
+      tabIndex={-1}
       role="menu"
       aria-label={hasAirPlay() ? 'Cast or AirPlay' : 'Cast to'}
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}

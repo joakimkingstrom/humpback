@@ -1,3 +1,4 @@
+import { focusOpener, useModalFocus } from '../focus'
 import { ArtistNames } from './ArtistNames'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
@@ -122,6 +123,7 @@ export function NowPlayingScreen({
     mini || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
   const art = imageUrl(libraryId, item.thumb, 1200)
 
+  useModalFocus(root, open && !mini)
   // In: slides up while the bar's cover grows into the big one. Out: the other way round.
   useLayoutEffect(() => {
     const el = root.current
@@ -210,7 +212,8 @@ export function NowPlayingScreen({
       role="dialog"
       aria-label="Now playing"
       aria-modal={!mini}
-      className="np-full fixed inset-0 z-40 overflow-hidden text-text"
+      tabIndex={-1}
+      className="focus-in-box np-full fixed inset-0 z-40 overflow-hidden text-text"
       onPointerDown={(e) => {
         // A swipe in from the right edge (a finger, or the mouse) opens About and lyrics; on
         // the panel, a swipe right closes it.
@@ -366,7 +369,11 @@ function KaraokeButton({ libraryId, item }: { libraryId: number; item: QueueItem
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(box.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', key)
     return () => {

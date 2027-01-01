@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { useContext, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { useCardOpen } from './cardOpen'
 import { CardFolded, type CardEdit } from './cardEditing'
@@ -294,8 +295,11 @@ export function PageTitle({
   subtitle,
   help,
   action,
+  name,
 }: {
   children: ReactNode
+  /** The page's name in the window's title, where the title isn't just words. */
+  name?: string
   /** A fact about what's shown (a count, whose it is). */
   subtitle?: ReactNode
   /** What the page is for: a tooltip on its title. */
@@ -305,6 +309,7 @@ export function PageTitle({
 }) {
   return (
     <div className="mb-6">
+      <PageName name={name ?? (typeof children === 'string' ? children : null)} level="heading" />
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold tracking-tight">{help ? <Help text={help}>{children}</Help> : children}</h1>
         {action}

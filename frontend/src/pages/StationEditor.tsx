@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -129,6 +130,7 @@ function Editor({ libraryId, id, start }: { libraryId: number; id: number | null
           ←
         </Button>
         <h1 className="font-display text-3xl font-bold tracking-tight">{id === null ? 'New radio' : 'Edit radio'}</h1>
+        <PageName name={id === null ? 'New radio' : 'Edit radio'} />
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>

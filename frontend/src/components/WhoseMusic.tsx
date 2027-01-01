@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { usePlayerSettings, useSetPreferences, useShowShared } from '../api/hooks'
@@ -126,7 +127,11 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(box.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away, true)
     document.addEventListener('keydown', key)
     return () => {
@@ -173,6 +178,7 @@ function NavWhose({ server, compact }: { server: Schemas['LibraryOut']; compact:
                   aria-checked={o.value === whose.value}
                   onClick={() => {
                     whose.choose(o.value)
+                    focusOpener(box.current)
                     setOpen(false)
                   }}
                   className={`flex w-full items-center justify-between gap-3 ${navMenuItem(o.value === whose.value)}`}

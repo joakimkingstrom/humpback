@@ -61,7 +61,7 @@ export function ArrivalsCard({ libraryId }: { libraryId: number }) {
                         href={`https://musicbrainz.org/release/${a.release_id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-accent hover:underline"
+                        className="text-accent underline"
                       >
                         on MusicBrainz
                       </a>

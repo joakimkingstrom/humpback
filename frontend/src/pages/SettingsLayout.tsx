@@ -1,3 +1,4 @@
+import { PageName } from '../pageName'
 import { ScrobbleImports } from '../components/ScrobbleImports'
 import { MergedCard } from '../components/MergeDialog'
 import { useState, type ReactNode } from 'react'
@@ -493,6 +494,7 @@ export function SettingsLayout() {
   return (
     <>
       <PageTitle>Settings</PageTitle>
+      <PageName name={`${part?.label ?? page.label} · Settings`} level="tab" />
       <MarkedNav
         at={tab.slug}
         look={TAB_ON}

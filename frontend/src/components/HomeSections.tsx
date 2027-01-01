@@ -45,7 +45,7 @@ export function YourListening({ libraryId }: { libraryId: number | null }) {
       <Card title="Your listening">
         <p className="text-sm text-muted">
           No scrobbles yet. What you play shows up here, and you can import your scrobble history on{' '}
-          <Link to="/settings/you/data/scrobbles" className="text-accent hover:underline">
+          <Link to="/settings/you/data/scrobbles" className="text-accent underline">
             Settings → Import &amp; Export → Scrobbles
           </Link>
           .
@@ -246,7 +246,7 @@ export function UpcomingGigs({ libraryId }: { libraryId: number | null }) {
         {ticketed.length > 4 && (
           <p className="mt-2 text-sm text-muted">
             And {ticketed.length - 4} more on{' '}
-            <Link to="/gigs" className="text-accent hover:underline">
+            <Link to="/gigs" className="text-accent underline">
               Gigs
             </Link>
             .
@@ -259,7 +259,7 @@ export function UpcomingGigs({ libraryId }: { libraryId: number | null }) {
       <Card title="Gigs coming up">
         <p className="text-sm text-muted">
           Set your place on{' '}
-          <Link to="/gigs" className="text-accent hover:underline">
+          <Link to="/gigs" className="text-accent underline">
             Gigs
           </Link>{' '}
           to see gigs near you by the artists you listen to.

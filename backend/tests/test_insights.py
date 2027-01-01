@@ -71,6 +71,10 @@ def not_a_leap_day() -> None:
 async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_own_library(app)
     user_id = (await owner.get("/api/auth/me")).json()["id"]
+    # The day beside this one three years ago, in the same year: the day before, or on
+    # 1 January the day after.
+    that_day = years_ago(3)
+    beside = that_day + dt.timedelta(days=1 if (that_day.month, that_day.day) == (1, 1) else -1)
     await add(
         user_id,
         [
@@ -79,7 +83,7 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
             (years_ago(1), "Radiohead", "OK Computer", "Karma Police"),
             (years_ago(1), "Not In Library", "Demo", "Some Song"),
             (years_ago(3), "Portishead", "Dummy", "Glory Box"),
-            (years_ago(3) - dt.timedelta(days=1), "Portishead", "Dummy", "Glory Box"),
+            (beside, "Portishead", "Dummy", "Glory Box"),
             # This year's plays aren't "earlier years".
             (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5), "Portishead", "Dummy", "Glory Box"),
         ],
@@ -90,7 +94,7 @@ async def test_on_this_day_and_taste(app: FastAPI, plex: FakePlex) -> None:
     ).json()
     assert [(y["year"], y["listens"]) for y in day["years"]] == [
         (years_ago(1).year, 4),
-        (years_ago(3).year, 1),  # the day before doesn't count
+        (years_ago(3).year, 1),  # the day beside it doesn't count
     ]
     last_year = day["years"][0]
     assert [(a["name"], a["listens"], a["item_key"]) for a in last_year["artists"]] == [

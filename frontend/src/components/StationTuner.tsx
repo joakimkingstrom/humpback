@@ -160,6 +160,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
   return createPortal(
     <div
       ref={box}
+      tabIndex={-1}
       role="menu"
       aria-label="DJ"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
@@ -245,6 +246,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
     return createPortal(
       <div
         ref={box}
+        tabIndex={-1}
         role="menu"
         aria-label="The radio’s DJ"
         style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
@@ -271,6 +273,7 @@ function Tuner({ libraryId, anchor, onClose }: { libraryId: number; anchor: RefO
   return createPortal(
     <div
       ref={box}
+      tabIndex={-1}
       role="dialog"
       aria-label="The radio’s DJ and dials"
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}

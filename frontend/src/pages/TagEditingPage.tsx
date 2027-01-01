@@ -134,7 +134,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
     return (
       <Notice>
         Humpback needs to scan the files first: map the music folder and scan it on{' '}
-        <Link to="/settings/common/library/folders" className="text-accent hover:underline">
+        <Link to="/settings/common/library/folders" className="text-accent underline">
           Settings → Library
         </Link>
         .
@@ -236,7 +236,7 @@ function TagEditing({ libraryId }: { libraryId: number }) {
                 <p className="text-xs text-muted">
                   {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? 'file isn’t' : 'files aren’t'} in the library at
                   all: identify them by sound under{' '}
-                  <Link to="/library/edit/tags/unknown" className="text-accent hover:underline">
+                  <Link to="/library/edit/tags/unknown" className="text-accent underline">
                     Unknown files
                   </Link>
                   .
@@ -733,7 +733,7 @@ function BulkMusicBrainz({
                         href={`https://musicbrainz.org/release/${rel.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-accent hover:underline"
+                        className="text-accent underline"
                       >
                         {rel.title}
                       </a>{' '}

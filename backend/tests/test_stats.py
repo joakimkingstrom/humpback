@@ -202,7 +202,10 @@ async def test_your_listens_on_artist_and_album_pages(app: FastAPI, plex: FakePl
         ("Airbag", 1),
     ]
     this_year = dt.datetime.now(dt.UTC).year
-    assert mine["years"][-1] == {"year": this_year, "listens": 4}
+    # (Early in January, some of the last few days' are last year's.)
+    today = dt.datetime.now(dt.UTC)
+    recent = sum((today - dt.timedelta(days=days)).year == this_year for days in range(4))
+    assert mine["years"][-1] == {"year": this_year, "listens": recent}
     assert sum(y["listens"] for y in mine["years"]) == 5
     first_year = mine["years"][0]["year"]
     assert [y["year"] for y in mine["years"]] == list(range(first_year, this_year + 1))  # no gaps

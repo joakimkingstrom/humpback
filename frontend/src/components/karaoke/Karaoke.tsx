@@ -1,3 +1,4 @@
+import { useModalFocus } from '../../focus'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { imageUrl, useArtist } from '../../api/library'
@@ -57,6 +58,7 @@ const SIZES: [number, string][] = [
 function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: number; item: QueueItem }) {
   const player = usePlayer()
   const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root)
   const [awake, setAwake] = useState(true)
   const [quieter, setQuieter] = useState(false)
   const [nudge, setNudge] = useState(0)
@@ -134,7 +136,8 @@ function Screen({ mode, libraryId, item }: { mode: KaraokeMode; libraryId: numbe
       role="dialog"
       aria-modal="true"
       aria-label={mode === 'karaoke' ? 'Karaoke' : 'Sing along'}
-      className={`ko ${mode === 'sing' ? 'is-sing' : ''} ${awake ? 'is-awake' : ''}`}
+      tabIndex={-1}
+      className={`focus-in-box ko ${mode === 'sing' ? 'is-sing' : ''} ${awake ? 'is-awake' : ''}`}
       style={{ '--size': size } as CSSProperties}
       onMouseMove={wake}
       onKeyDown={wake}

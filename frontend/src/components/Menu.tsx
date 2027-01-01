@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { focusOpener } from '../focus'
 import { buttonClass, iconButton } from './looks'
 
 /** One thing in a menu: something to do, or a page to go to. (No tooltips: one would cover
@@ -35,7 +36,9 @@ export function MenuButton({
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key !== 'Escape') return
+      focusOpener(box.current)
+      setOpen(false)
     }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
@@ -44,7 +47,21 @@ export function MenuButton({
       document.removeEventListener('keydown', esc)
     }
   }, [open])
-  const close = () => setOpen(false)
+  // Opened by a key, its first item is focused; the arrow keys move between them.
+  const list = useRef<HTMLDivElement>(null)
+  const stepTo = (at: number) => {
+    const all = list.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? []
+    all[(at + all.length) % all.length]?.focus()
+  }
+  const byKey = useRef(false)
+  useEffect(() => {
+    if (open && byKey.current) stepTo(0)
+  }, [open])
+  // (Before what it does: a dialog it opens goes back to this button as it closes.)
+  const close = () => {
+    focusOpener(box.current)
+    setOpen(false)
+  }
   return (
     <div ref={box} className="relative">
       <button
@@ -53,7 +70,10 @@ export function MenuButton({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-label={icon && typeof label === 'string' ? label : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={(e) => {
+          byKey.current = e.detail === 0
+          setOpen(!open)
+        }}
         className={icon ? `${iconButton} ${on ? 'bg-surface-2 text-danger' : ''}` : `${buttonClass('secondary', 'sm')} gap-1.5`}
       >
         {icon ?? label}
@@ -65,8 +85,17 @@ export function MenuButton({
       </button>
       {open && (
         <div
+          ref={list}
           id={id}
           role="menu"
+          onKeyDown={(e) => {
+            const all = [...(list.current?.querySelectorAll('[role=menuitem]') ?? [])]
+            const at = all.indexOf(e.target as Element)
+            const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[e.key]
+            if (to === undefined) return
+            e.preventDefault()
+            stepTo(to)
+          }}
           className={`absolute top-full z-40 mt-1.5 flex min-w-56 flex-col gap-1 rounded-xl border border-border glass bg-surface p-1 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {items.map((x) =>

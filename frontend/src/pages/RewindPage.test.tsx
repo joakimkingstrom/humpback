@@ -163,3 +163,27 @@ describe('Rewind', () => {
     localStorage.clear()
   })
 })
+
+describe('the story by keyboard', () => {
+  it('has the focus, and Space presses the button it’s on instead of turning the page', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <RewindPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const open = await screen.findByRole('button', { name: `Play ${new Date().getFullYear()} so far` })
+    open.focus()
+    fireEvent.click(open)
+    const story = await screen.findByRole('dialog')
+    expect(story).toHaveFocus()
+    const close = screen.getByLabelText('Close Rewind')
+    close.focus()
+    // (Not prevented: the browser presses the button.)
+    expect(fireEvent.keyDown(close, { key: ' ' })).toBe(true)
+    fireEvent.keyDown(close, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(open).toHaveFocus()
+  })
+})

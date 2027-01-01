@@ -84,7 +84,7 @@ export function CastSettings() {
               <ol className="list-decimal space-y-1.5 pl-5 text-muted">
                 <li>
                   Sign in to Google’s{' '}
-                  <a href="https://cast.google.com/publish" target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                  <a href="https://cast.google.com/publish" target="_blank" rel="noreferrer" className="text-accent underline">
                     Cast developer console
                   </a>{' '}
                   (a one-off registration fee).

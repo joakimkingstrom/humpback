@@ -82,7 +82,7 @@ export function ListensPage() {
       ) : (
         <>
           <Summary summary={summary.data} />
-          <ListenList items={items} deletable />
+          <ListenList items={items} deletable level={2} />
           {listens.hasNextPage && (
             <div className="mt-6 flex justify-center">
               <Button busy={listens.isFetchingNextPage} onClick={() => void listens.fetchNextPage()}>

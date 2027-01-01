@@ -28,7 +28,7 @@ function Lyrics({ libraryId }: { libraryId: number }) {
     return (
       <Notice>
         Humpback needs to scan the files first: map the music folder and scan it on{' '}
-        <Link to="/settings/common/library/folders" className="text-accent hover:underline">
+        <Link to="/settings/common/library/folders" className="text-accent underline">
           Settings → Library
         </Link>
         .
@@ -41,7 +41,7 @@ function Lyrics({ libraryId }: { libraryId: number }) {
         <p className="mb-4 text-sm text-muted">
           From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you say so, and the
           edit can be undone. For a few albums, choose them on{' '}
-          <Link to="/library/edit/tags" className="text-accent hover:underline">
+          <Link to="/library/edit/tags" className="text-accent underline">
             Tag editing
           </Link>
           .

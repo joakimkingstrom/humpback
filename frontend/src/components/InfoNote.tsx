@@ -1,3 +1,4 @@
+import { focusOpener } from '../focus'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 /** A small (i) button, for a note too long for a tooltip: a click (or a tap) opens it under
@@ -11,7 +12,11 @@ export function InfoNote({ label, children }: { label: string; children: ReactNo
     const away = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(root.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape)
     return () => {

@@ -1,3 +1,5 @@
+import { PageName } from '../pageName'
+import { focusOpener } from '../focus'
 import { ArtistNames } from '../components/ArtistNames'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
@@ -571,6 +573,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
       <div ref={above}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
+          <PageName name="Tracks" />
           <div className="flex items-center gap-2">
             {total > 0 && (
               <>
@@ -996,7 +999,11 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      focusOpener(root.current)
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
     return () => {

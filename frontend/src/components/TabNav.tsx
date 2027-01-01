@@ -1,3 +1,4 @@
+import { usePageName } from '../pageName'
 import { NavLink, useLocation } from 'react-router'
 import { NAV_ON, navClass, TAB_ON } from './looks'
 import { useSlidingMarker } from './slidingPill'
@@ -16,6 +17,8 @@ export function TabNav({ label, tabs, className = '' }: { label: string; tabs: T
   const { pathname } = useLocation()
   const marker = useSlidingMarker<HTMLElement>(pathname, TAB_ON)
   const tab = ({ isActive }: { isActive: boolean }) => tabLook(isActive)
+  const open = tabs.find((t) => pathname === t.to || (!t.end && pathname.startsWith(`${t.to}/`)))
+  usePageName(open && `${open.label} · ${label}`, 'tab')
   return (
     <nav
       ref={marker.box}
