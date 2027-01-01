@@ -2,7 +2,7 @@
   "format": 1,
   "id": "pop",
   "name": "Pop",
-  "description": "Bold borders, solid shadows, and square corners, as plekstender.com has them",
+  "description": "Bold borders, solid shadows, and square corners",
   "author": "Humpback",
   "corners": 4,
   "pills": "square",

@@ -781,7 +781,7 @@ Electron has no AirPlay, and what the page plays can't be sent there. So the app
 
 - demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `HUMPBACK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`humpback-demo`, every address answered by the app).
 - In the demo, tracks really play: each is a silent WAV of its length, made in the browser, so time moves on, tracks end and the next one starts, lyrics and karaoke follow. Queues are built as asked (an album's tracks, the tracks given, a dozen from anywhere for a radio or a station) and changed as asked (MOAR!, the DJ, moving, shuffling); any other change is answered as done and forgotten on reload.
-- Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to plekstender.com.
+- Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to gethumpback.app.
 
 ## Your other playlists in Plex (3 Dec)
 
