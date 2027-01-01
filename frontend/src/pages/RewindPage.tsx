@@ -1,3 +1,4 @@
+import { useModalFocus } from '../focus'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -159,7 +160,8 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
   const libraryId = active && active.music_section_keys.length > 0 ? active.id : null
   const rewind = useRewind(range, libraryId)
   const [index, setIndex] = useState(0)
-  const closeButton = useRef<HTMLButtonElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root)
   const slides = useMemo(() => (rewind.data ? buildSlides(rewind.data, range, libraryId) : []), [rewind.data, range, libraryId])
   const last = slides.length - 1
   const go = useCallback((step: number) => setIndex((i) => Math.max(0, Math.min(last, i + step))), [last])
@@ -188,10 +190,10 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
 
   useScrollLock()
   useEffect(() => {
-    closeButton.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowRight' || e.key === ' ') go(1)
+      // (On a button or a link, Space presses it.)
+      else if (e.key === 'ArrowRight' || (e.key === ' ' && !(e.target as Element).closest?.('button, a'))) go(1)
       else if (e.key === 'ArrowLeft') go(-1)
       else return
       e.preventDefault()
@@ -209,11 +211,13 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
 
   return createPortal(
     <div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label={`Rewind: ${range.label}`}
+      tabIndex={-1}
       data-colour={slide?.colour}
-      className="fixed inset-0 z-50 flex flex-col text-white"
+      className="focus-in-box fixed inset-0 z-50 flex flex-col text-white"
       style={background}
     >
       <div className="flex items-center gap-2 pl-[max(1rem,var(--app-bar-left))] pr-[max(1rem,var(--app-bar-right))] pt-[max(1rem,env(safe-area-inset-top))]">
@@ -236,7 +240,6 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
           </button>
         )}
         <button
-          ref={closeButton}
           type="button"
           onClick={onClose}
           aria-label="Close Rewind"

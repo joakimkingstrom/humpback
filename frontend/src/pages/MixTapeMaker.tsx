@@ -1,3 +1,4 @@
+import { useModalFocus } from '../focus'
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { moved } from '../reorder'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -891,13 +892,15 @@ function Swatches<K extends string>({
 
 /** The page as they'll see it, over the app (Escape comes back). */
 function Trying({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
+  useModalFocus(root)
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label="Preview of the mix">
+    <div ref={root} role="dialog" aria-modal="true" aria-label="Preview of the mix" tabIndex={-1} className="focus-in-box">
       {children}
     </div>
   )

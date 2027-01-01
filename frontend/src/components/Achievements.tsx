@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from 'react'
+import { ModalFocus } from '../focus'
+import { useRef, useState, type CSSProperties } from 'react'
 import { GROUP_SYMBOL, useAchievements, useNewAchievements, useSeenAchievements, type Achievement } from '../api/achievements'
 import { formatCount, formatDate } from '../format'
 import { Pile } from './Pile'
@@ -121,6 +122,7 @@ export function AchievementCelebration({ enabled }: { enabled: boolean }) {
   const all = useAchievements()
   const seen = useSeenAchievements()
   const [index, setIndex] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
   const items = fresh.data?.enabled ? fresh.data.items : []
   const a = items.length ? items[Math.min(index, items.length - 1)] : null
   if (!a) return null
@@ -136,14 +138,17 @@ export function AchievementCelebration({ enabled }: { enabled: boolean }) {
   }
   return (
     <div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label="Achievement unlocked"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/60 px-4 backdrop-blur-sm motion-safe:animate-[fade-in_250ms_ease-out]"
+      tabIndex={-1}
+      className="focus-in-box fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/60 px-4 backdrop-blur-sm motion-safe:animate-[fade-in_250ms_ease-out]"
       onKeyDown={(e) => {
         if (e.key === 'Escape') close()
       }}
     >
+      <ModalFocus root={root} />
       <div className="pointer-events-none absolute inset-x-0 top-[18%] mx-auto hidden h-0 max-w-sm motion-safe:block" aria-hidden>
         {CONFETTI.map((i) => (
           <span
