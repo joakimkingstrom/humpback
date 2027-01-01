@@ -1414,8 +1414,8 @@ await import('../../src/main')
 if (DEMO) {
   // Saying what it is.
   const note = document.createElement('a')
-  note.href = 'https://plekstender.com'
-  note.textContent = 'Demo · made-up music, nothing saved · plekstender.com'
+  note.href = 'https://gethumpback.app'
+  note.textContent = 'Demo · made-up music, nothing saved · gethumpback.app'
   note.setAttribute(
     'style',
     'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9999;padding:3px 12px;border-radius:999px;font:600 11px/1.6 system-ui,sans-serif;letter-spacing:.02em;background:#f2ad45;color:#1c1d21;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)',
