@@ -85,13 +85,16 @@ it('keeps Tab in a dialog, whatever its last control is', () => {
   expect(screen.getByLabelText('Close')).toHaveFocus()
 })
 
-it('counts a group of radio buttons as one stop', () => {
+it('counts a group of radio buttons as one stop, and nothing that’s put away', () => {
   const { container } = render(
     <div>
       <input type="radio" name="a" aria-label="1" />
       <input type="radio" name="a" aria-label="2" defaultChecked />
       <input type="radio" name="a" aria-label="3" />
       <span tabIndex={-1} />
+      <div inert>
+        <button aria-label="4" />
+      </div>
     </div>,
   )
   expect(tabStops(container).map((el) => el.getAttribute('aria-label'))).toEqual(['2'])

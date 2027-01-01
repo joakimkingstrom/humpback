@@ -8,7 +8,11 @@ const OVER = '[role=menu], [role=dialog], [role=listbox]'
 /** Where Tab stops in `root`, in order. */
 export function tabStops(root: HTMLElement): HTMLElement[] {
   const all = [...root.querySelectorAll<HTMLElement>(STOPS)].filter(
-    (el) => el.tabIndex >= 0 && !el.matches(':disabled') && (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(':disabled') &&
+      !el.closest('[inert]') &&
+      (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
   )
   // (Of a group of radio buttons, Tab only stops at the chosen one.)
   const chosen = new Set(all.filter((el) => isRadio(el) && el.checked).map((el) => (el as HTMLInputElement).name))
