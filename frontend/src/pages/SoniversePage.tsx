@@ -615,7 +615,7 @@ function Legend({
   const ramp = [0, 0.5, 1].map((t) => css(densColour(genres[0], 0, t, black))).join(',')
   return (
     <>
-      <h3 className="mx-1.5 mb-1.5 mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--o-muted)]">
+      <h3 aria-level={2} className="mx-1.5 mb-1.5 mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--o-muted)]">
         {dens ? (
           <Help text="Each genre and its styles keep their colours: deeper where artists are crowded, paler where they’re spread out, the space between them included.">
             Genre, deeper where crowded
@@ -1123,7 +1123,9 @@ function KeysPanel({
       aria-label="Mouse and keys"
       className="absolute right-0 top-full z-30 mt-2 w-[340px] rounded-xl border border-border glass bg-surface p-3.5 text-sm shadow-2xl"
     >
-      <h3 className="mb-2 font-semibold">Mouse and keys</h3>
+      <h3 aria-level={2} className="mb-2 font-semibold">
+        Mouse and keys
+      </h3>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
         {rows.map(([what, how]) => (
           <div key={what} className="contents">

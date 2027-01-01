@@ -16,7 +16,16 @@ function groupByDay(items: Schemas['ListenOut'][]) {
 }
 
 /** Listens grouped by day, newest first; optionally with a delete button per listen. */
-export function ListenList({ items, deletable = false }: { items: Schemas['ListenOut'][]; deletable?: boolean }) {
+export function ListenList({
+  items,
+  deletable = false,
+  level = 3,
+}: {
+  items: Schemas['ListenOut'][]
+  deletable?: boolean
+  /** The days' place among the page's headings. */
+  level?: 2 | 3
+}) {
   const remove = useDeleteListen()
   const located = items.some((i) => i.location && i.network === 'wan')
   return (
@@ -24,7 +33,9 @@ export function ListenList({ items, deletable = false }: { items: Schemas['Liste
       {remove.isError && <Notice tone="error">{errorMessage(remove.error)}</Notice>}
       {groupByDay(items).map(({ day, items: dayItems }) => (
         <section key={day}>
-          <h3 className="mb-2 text-sm font-semibold text-muted">{day}</h3>
+          <h3 aria-level={level} className="mb-2 text-sm font-semibold text-muted">
+            {day}
+          </h3>
           <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
             {dayItems.map((listen) => (
               <li key={listen.id} className="group flex items-center gap-3 px-4 py-2.5">

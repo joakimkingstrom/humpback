@@ -101,7 +101,7 @@ export function ShareDialog({
             </div>
             <p className="text-xs text-muted">
               Works at any of the app’s https addresses (choose another above for the same link there).{' '}
-              <a href={`/s/${made!.token}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+              <a href={`/s/${made!.token}`} target="_blank" rel="noreferrer" className="text-accent underline">
                 Open its page
               </a>
             </p>

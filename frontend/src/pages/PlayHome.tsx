@@ -1273,7 +1273,7 @@ function Gigs({ libraryId }: { libraryId: number }) {
     return (
       <p className="text-sm text-muted">
         Set your location on{' '}
-        <Link to="/gigs" className="text-accent hover:underline">
+        <Link to="/gigs" className="text-accent underline">
           Gigs
         </Link>{' '}
         (in Explore) to see gigs near you by the artists you listen to.

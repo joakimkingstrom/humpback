@@ -132,7 +132,9 @@ export function ProfilePage() {
       <div className="flex items-center gap-4">
         <ProfilePicture url={p.thumb_url} name={p.username} />
         <div className="min-w-0">
-          <h3 className="truncate font-display text-2xl font-bold tracking-tight">{p.username}</h3>
+          <h3 aria-level={2} className="truncate font-display text-2xl font-bold tracking-tight">
+            {p.username}
+          </h3>
           <p className="text-sm text-muted">{[p.email, `Member since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}</p>
         </div>
         {p.is_admin && <Badge tone="accent">Admin</Badge>}

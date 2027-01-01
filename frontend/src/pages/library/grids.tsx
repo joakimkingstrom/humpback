@@ -106,7 +106,10 @@ function AlbumTile({ libraryId, al, size }: { libraryId: number; al: Schemas['Al
           .map((p) => ` · ${p}`)
           .join('')}
       </div>
-      <RateStars libraryId={libraryId} itemKey={al.item_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+      {/* (Room for what you press of the stars, which reaches below them.) */}
+      <div className="pb-2">
+        <RateStars libraryId={libraryId} itemKey={al.item_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+      </div>
     </>
   )
 }
@@ -239,7 +242,7 @@ function ArtistTile({
         </div>
         <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
       </Link>
-      <div className="flex justify-center">
+      <div className="flex justify-center pb-2">
         <RateStars libraryId={libraryId} itemKey={a.item_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
       </div>
     </>

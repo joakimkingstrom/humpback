@@ -580,7 +580,7 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
 
       <p className="border-t border-border pt-3 text-muted">
         Not on setlist.fm?{' '}
-        <button type="button" className="text-accent hover:underline" onClick={onByHand}>
+        <button type="button" className="text-accent underline" onClick={onByHand}>
           Add it manually
         </button>
       </p>
@@ -743,7 +743,7 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
           <p className="text-muted">
             {setlists.map((s) => `${s.artist} (${s.songs.length} ${s.songs.length === 1 ? 'track' : 'tracks'})`).join(', ')}. The tracks in
             your library are marked as seen live.{' '}
-            <button type="button" className="text-accent hover:underline" onClick={() => setSetlists([])}>
+            <button type="button" className="text-accent underline" onClick={() => setSetlists([])}>
               Remove
             </button>
           </p>

@@ -19,7 +19,7 @@ export function MyLibraryCard() {
       ) : (
         <p className="text-sm text-muted">
           Choose which of the server’s artists are yours, and your lists, search, and radios keep to them.{' '}
-          <Link to="/library/mine" className="text-accent hover:underline">
+          <Link to="/library/mine" className="text-accent underline">
             Create a library of my own
           </Link>
         </p>
@@ -39,7 +39,7 @@ function Strays({ libraryId, mine }: { libraryId: number; mine: MyLibrary }) {
     <div className="space-y-5 text-sm">
       <p className="text-muted">
         {`${formatCount(mine.artists)} ${mine.artists === 1 ? 'artist' : 'artists'} · ${formatCount(mine.tracks)} tracks. `}
-        <Link to="/library/mine" className="text-accent hover:underline">
+        <Link to="/library/mine" className="text-accent underline">
           Change what’s in it
         </Link>
       </p>

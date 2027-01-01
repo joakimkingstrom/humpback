@@ -157,7 +157,9 @@ function Stars5({
       aria-disabled={disabled || undefined}
       onKeyDown={onKey}
       onMouseLeave={() => setHover(null)}
-      className={`inline-flex shrink-0 items-center text-accent focus-visible:rounded focus-visible:outline-2 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
+      // (Small stars are easier to hit: what you press reaches a little past them, mostly below,
+      // where no link is.)
+      className={`-mb-2 -mt-0.5 inline-flex shrink-0 items-center pb-2 pt-0.5 text-accent focus-visible:rounded focus-visible:outline-2 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
     >
       {[1, 2, 3, 4, 5].map((star) => {
         const fill = Math.max(0, Math.min(1, (shown - (star - 1) * 2) / 2))
@@ -166,15 +168,23 @@ function Stars5({
             <Star fill={fill >= 1 ? 1 : fill >= 0.5 ? 0.5 : 0} size={size} />
             {/* Two hit areas per star: left = half, right = whole (whole stars: the star). */}
             {whole ? (
-              <span className="absolute inset-0" onMouseEnter={() => setHover(star * 2)} onClick={() => set(star * 2)} />
+              <span
+                className="absolute inset-x-0 -bottom-2 -top-0.5"
+                onMouseEnter={() => setHover(star * 2)}
+                onClick={() => set(star * 2)}
+              />
             ) : (
               <>
                 <span
-                  className="absolute inset-y-0 left-0 w-1/2"
+                  className="absolute -bottom-2 -top-0.5 left-0 w-1/2"
                   onMouseEnter={() => setHover(star * 2 - 1)}
                   onClick={() => set(star * 2 - 1)}
                 />
-                <span className="absolute inset-y-0 right-0 w-1/2" onMouseEnter={() => setHover(star * 2)} onClick={() => set(star * 2)} />
+                <span
+                  className="absolute -bottom-2 -top-0.5 right-0 w-1/2"
+                  onMouseEnter={() => setHover(star * 2)}
+                  onClick={() => set(star * 2)}
+                />
               </>
             )}
           </span>

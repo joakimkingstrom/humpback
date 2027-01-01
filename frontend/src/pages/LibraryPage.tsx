@@ -181,7 +181,7 @@ function AlbumsView({ libraryId }: { libraryId: number }) {
               const on = type === value
               return (
                 <Chip key={value ?? 'all'} on={on} onClick={() => setType(value)} className="shrink-0">
-                  {label} <span className="tabular-nums opacity-75">{formatCount(n)}</span>
+                  {label} <span className="tabular-nums">{formatCount(n)}</span>
                 </Chip>
               )
             },
