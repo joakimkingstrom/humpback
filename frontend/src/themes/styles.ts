@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { themeCss } from './compile'
 import { checkTheme, type ThemeDefinition } from './definition'
+import chart from './chart.json'
 import pop from './pop.json'
+import receiver from './receiver.json'
 
 /**
  * The style: the app's look, beside light or dark. Soft is the app's own (nothing added); every
@@ -12,8 +14,9 @@ import pop from './pop.json'
 export type StyleOption = { id: string; label: string; tip: string; author: string; own: boolean }
 
 const SOFT: StyleOption = { id: 'soft', label: 'Soft', tip: 'Rounded and soft, the app’s own look', author: '', own: false }
-// (The app's own themes go through the same check as anyone's.)
-const BUILT_IN: ThemeDefinition[] = [pop].map((t) => checkTheme(t).theme!).filter(Boolean)
+// (The app's own themes go through the same check as anyone's. Chart and Receiver have a
+// stylesheet of their own besides, for what the settings can't say: chart.css, receiver.css.)
+const BUILT_IN: ThemeDefinition[] = [pop, chart, receiver].map((t) => checkTheme(t).theme!).filter(Boolean)
 export const BUILT_IN_IDS = ['soft', ...BUILT_IN.map((t) => t.id)]
 
 /** The chosen theme of the person's own, kept in this browser too: the page has it from its

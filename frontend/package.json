@@ -20,6 +20,9 @@
     "duplicates": "jscpd src --min-lines 12 --min-tokens 90 --ignore '**/schema.d.ts,**/*.test.ts,**/*.test.tsx'"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.3",
+    "@fontsource/alegreya-sans": "^6.0.3",
+    "@fontsource/besley": "^6.0.2",
     "@fontsource/bricolage-grotesque": "^5.3.1",
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/faculty-glyphic": "^5.3.1",

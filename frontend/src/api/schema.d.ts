@@ -22997,7 +22997,7 @@ export interface components {
             theme?: ("dark" | "light" | "auto" | "black" | "white") | null;
             /**
              * Style
-             * @description The style: soft, pop or the id of one of `themes`.
+             * @description The style: soft, pop, chart, receiver or the id of one of `themes`.
              */
             style?: string | null;
             /**
@@ -24344,7 +24344,7 @@ export interface components {
             backdrop_strength?: number | null;
             /**
              * Style
-             * @description The style on every device, kept with the theme: soft (the app's own), pop (the website's look) or the id of one of `themes`; None: each browser's own choice.
+             * @description The style on every device, kept with the theme: soft (the app's own), pop (the website's look), chart, receiver or the id of one of `themes`; None: each browser's own choice.
              */
             style?: string | null;
             /**

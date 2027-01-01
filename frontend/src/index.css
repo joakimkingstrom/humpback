@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @import './theme.css';
+@import './themes/chart.css';
+@import './themes/receiver.css';
 
 /* Colours from what's playing: these are registered as colours, so a change of song glides from
    one cover's colours to the next (only while that's on: switching theme stays instant). */
@@ -393,6 +395,10 @@ input[type='checkbox']:disabled {
   stroke: var(--color-accent);
   stroke-width: 3px;
   transition: stroke-width 0.15s, transform 0.15s, opacity 0.3s;
+}
+.np-needle {
+  /* (Where the track is, as a needle: for the styles that draw one.) */
+  display: none;
 }
 .np-hot .np-track,
 .np-hot .np-played {
@@ -923,7 +929,8 @@ body.sizing .side-panel {
 
 /* The bar with the song's curve along its top: the plain line steps aside */
 .np-curved .np-track,
-.np-curved .np-played {
+.np-curved .np-played,
+.np-curved .np-needle {
   opacity: 0;
 }
 

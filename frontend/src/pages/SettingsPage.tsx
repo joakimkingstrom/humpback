@@ -1,7 +1,8 @@
 import { ServiceSwitch } from '../components/ServiceSwitch'
 import { useDeferredValue, useState } from 'react'
 import { ColorPicker, Stepper } from '../components/controls'
-import { BRAND, PRESETS } from '../accent'
+import { BRAND, PRESETS, styleAccent } from '../accent'
+import { useStyle, useTheme } from '../theme'
 import { Tooltip } from '../components/Tooltip'
 import { NavLink } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
@@ -540,15 +541,21 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
 export function AccentCard() {
   const me = useMe()
   const save = useSetPreferences()
+  const [theme] = useTheme()
+  const [style, , styles] = useStyle()
   if (me.isPending) return <Spinner />
   const prefs = me.data?.preferences
   // ("Colours from what's playing", from before, is the track's too.)
   const track = prefs?.accent === 'track' || (!prefs?.accent && prefs?.cover_colours === true)
-  const current = track ? 'track' : (prefs?.accent ?? BRAND)
+  // (Without a choice: the style's own accent where it has one, first in the row, or the brand's.)
+  const own = styleAccent(style, theme)
+  const plain = own ?? BRAND
+  const presets: [string, string][] = own ? [[styles.find((s) => s.id === style)!.label, own], ...PRESETS] : PRESETS
+  const current = track ? 'track' : (prefs?.accent ?? plain)
   // (Colours from what's playing, from before, is turned off with it.)
   const off = prefs?.cover_colours ? { cover_colours: false } : {}
-  const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex, ...off })
-  const isPreset = track || PRESETS.some(([, hex]) => hex === current)
+  const set = (hex: string) => save.mutate({ accent: hex === plain ? null : hex, ...off })
+  const isPreset = track || presets.some(([, hex]) => hex === current)
   return (
     <Card
       help="Used for buttons, links, stars, and charts. It’s saved to your account, so it’s on all your devices. Very light or dark colours are adjusted slightly so they stay readable in both themes. Current track takes the main colour of the cover playing, changing smoothly from track to track."
@@ -569,7 +576,7 @@ export function AccentCard() {
           />
           Current track
         </button>
-        {PRESETS.map(([name, hex]) => (
+        {presets.map(([name, hex]) => (
           <button
             key={hex}
             type="button"
@@ -589,7 +596,7 @@ export function AccentCard() {
       </div>
       <div className="mt-4 flex items-center gap-3 text-sm">
         <span>{isPreset ? 'Or choose your own' : 'Your colour'}</span>
-        <ColorPicker label="Custom accent colour" value={track ? BRAND : current} onChange={set} />
+        <ColorPicker label="Custom accent colour" value={track ? plain : current} onChange={set} />
       </div>
       {save.isError && (
         <div className="mt-3">

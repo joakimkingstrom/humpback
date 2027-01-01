@@ -626,7 +626,7 @@ function Tracks({ libraryId }: { libraryId: number }) {
           aria-label="Tracks"
           aria-rowcount={drawn + 1}
           // (isolate: its header stays below what opens over the page, as the theme menu)
-          className="relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
+          className="pop-sheet relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
           style={{ height: `max(360px, calc(100dvh - ${top}px - var(--np-bottom, 0px) - 16px))` }}
         >
           {/* A new sort or filter on its way: the list as it was, dimmed, a spinner over it. */}

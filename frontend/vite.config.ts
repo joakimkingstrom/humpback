@@ -29,5 +29,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     // (Many files run at once: on a busy machine, a page can take seconds to settle.)
     testTimeout: 20_000,
+    // (Stylesheets are empty in the tests, but for the styles' own: accent.test.ts reads them.)
+    css: { include: [/themes\/(chart|receiver)\.css/] },
   },
 })

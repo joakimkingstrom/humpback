@@ -1,8 +1,9 @@
 # Themes
 
 A theme changes what Humpback looks like: its corners, lines, shadows, outlines, and colours. It sits
-beside light and dark, so a theme can look right in both. The app comes with two: **Soft** (its
-own look) and **Pop** (bold borders and solid shadows). Anyone can make
+beside light and dark, so a theme can look right in both. The app comes with four: **Soft** (its
+own look), **Pop** (bold borders and solid shadows), **Chart** (a nautical chart), and
+**Receiver** (the front of a seventies hi-fi). Anyone can make
 another one, and upload it in **Settings → You → Appearance**.
 
 A theme is a small JSON file of settings. It holds no CSS, HTML, or script: the app writes the
@@ -48,7 +49,7 @@ Pop's own file is [frontend/src/themes/pop.json](../frontend/src/themes/pop.json
 | Setting       | What it is                                                                                             | Values                                    |
 | ------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | `format`      | The format's version.                                                                                  | `1`                                       |
-| `id`          | What the app knows it by. Not `soft` or `pop`.                                                          | 2–30 of `a-z`, `0-9` and `-`, a letter first |
+| `id`          | What the app knows it by. Not `soft`, `pop`, `chart`, or `receiver`.                                    | 2–30 of `a-z`, `0-9` and `-`, a letter first |
 | `name`        | What the app calls it.                                                                                 | 1–30 characters                           |
 | `description` | A line about it, shown under its name.                                                                 | Up to 140 characters                      |
 | `author`      | Who made it.                                                                                           | Up to 60 characters                       |
@@ -93,7 +94,7 @@ A theme file is refused, with the reasons, when:
 - it has a setting that isn't described here (spelling counts);
 - a number is out of range or not a whole number, or a choice isn't one of those listed;
 - a colour isn't `#rrggbb`, or the text would be hard to read;
-- its `id` is one of the app's own (`soft`, `pop`);
+- its `id` is one of the app's own (`soft`, `pop`, `chart`, `receiver`);
 - its `format` is newer than this version of the app knows.
 
 A theme with the same `id` as one you already have replaces it: that's how to update one. An
@@ -121,4 +122,10 @@ of these; the app's tests and the server's both check them.
   (`buttonClass`, `fieldClass`, `iconButton`, `pillClass`, `roundButton`, `statTile`). A new control uses one of them
   rather than copying its classes.
 - A new built-in theme is a JSON file next to `pop.json`, added to `BUILT_IN` in
-  [frontend/src/themes/styles.ts](../frontend/src/themes/styles.ts) and to `BUILT_IN_STYLES` on the server.
+  [frontend/src/themes/styles.ts](../frontend/src/themes/styles.ts) and to `LATER_STYLES` on the server
+  (a theme someone uploaded with that id before then makes way for it).
+- Chart and Receiver also have a stylesheet each, [chart.css](../frontend/src/themes/chart.css) and
+  [receiver.css](../frontend/src/themes/receiver.css), for what the settings can't say: their fonts,
+  the page behind, the play bar's scale, and an accent for anyone who hasn't chosen one (also in
+  `STYLE_ACCENTS` in [frontend/src/accent.ts](../frontend/src/accent.ts)). Uploaded themes can't
+  have one.

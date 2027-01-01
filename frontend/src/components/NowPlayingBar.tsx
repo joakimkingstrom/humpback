@@ -237,6 +237,7 @@ function Frame({ player, item, offer }: { player: PlayerState; item: QueueItem; 
           strokeLinecap={frac > 0 ? 'round' : 'butt'}
           style={colourLine ? { stroke: `url(#${lineColours})` } : undefined}
         />
+        <line x1={width * Math.min(1, frac)} x2={width * Math.min(1, frac)} y1={0} y2={18} className="np-needle" />
       </svg>
       {curvable && curve && <BarCurve key={item.item_id} curve={curve} bars={bars} stops={stops} done={frac} hot={hot} />}
       <Progress player={player} onHot={setHot} />

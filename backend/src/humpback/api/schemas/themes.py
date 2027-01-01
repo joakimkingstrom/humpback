@@ -19,6 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_v
 
 THEME_FORMAT = 1
 BUILT_IN_STYLES = ("soft", "pop")
+# The app's own styles that came after people could upload theirs: a theme kept from before with
+# one of these ids makes way for the app's.
+LATER_STYLES = ("chart", "receiver")
 
 ThemeColour = Literal["text", "muted", "border", "accent"]
 
