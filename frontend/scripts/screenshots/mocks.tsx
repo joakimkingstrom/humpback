@@ -1395,7 +1395,10 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // The demo: a change asked for is taken (and forgotten on reload), whatever it was.
   if (DEMO && req.method !== 'GET')
     return new Response(JSON.stringify(body ?? {}), { status: 200, headers: { 'Content-Type': 'application/json' } })
-  return new Response(JSON.stringify({ detail: 'mocked away' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify({ detail: DEMO ? 'This needs a real server.' : 'mocked away' }), {
+    status: 404,
+    headers: { 'Content-Type': 'application/json' },
+  })
 }
 localStorage.setItem('humpback-play-mode', '1')
 if (DEMO) {
@@ -1412,13 +1415,13 @@ if (DEMO) {
 }
 await import('../../src/main')
 if (DEMO) {
-  // Saying what it is.
+  // Saying what it is: a line above the app, in the page, so it's never on top of anything.
   const note = document.createElement('a')
   note.href = 'https://gethumpback.app'
   note.textContent = 'Demo · made-up music, nothing saved · gethumpback.app'
   note.setAttribute(
     'style',
-    'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9999;padding:3px 12px;border-radius:999px;font:600 11px/1.6 system-ui,sans-serif;letter-spacing:.02em;background:#f2ad45;color:#1c1d21;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)',
+    'display:block;padding:calc(3px + env(safe-area-inset-top)) 12px 3px;text-align:center;font:600 12px/1.6 system-ui,sans-serif;background:#f2ad45;color:#1c1d21;text-decoration:none',
   )
-  document.body.append(note)
+  document.body.prepend(note)
 }
